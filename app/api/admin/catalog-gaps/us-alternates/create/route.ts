@@ -171,7 +171,7 @@ export async function POST(req: NextRequest) {
         pricing[0];
       if (entry) {
         priceData = {
-          marketPrice: entry.marketPrice ?? entry.midPrice ?? null,
+          marketPrice: entry.marketPrice ?? null,
           midPrice: entry.midPrice ?? null,
           lowPrice: entry.lowPrice ?? null,
           highPrice: entry.highPrice ?? entry.directLowPrice ?? null,

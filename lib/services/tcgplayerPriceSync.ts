@@ -43,8 +43,10 @@ export const roundedPrice = (value?: number | null) =>
     : null;
 
 const toRoundedPrices = (pricing: PricingEntry): RoundedPrices => ({
-  // Si no hay Market Price (sin ventas recientes) usamos el Listed Median.
-  market: roundedPrice(pricing.marketPrice ?? pricing.midPrice),
+  // Solo el Market Price real (basado en ventas). Si TCGplayer no lo tiene se
+  // guarda null: NUNCA lo rellenamos con el Listed Median (un solo listado
+  // inflado se veía como "Market price" de $192k). El median va en `mid`.
+  market: roundedPrice(pricing.marketPrice),
   mid: roundedPrice(pricing.midPrice),
   low: roundedPrice(pricing.lowPrice),
   high: roundedPrice(pricing.highPrice),

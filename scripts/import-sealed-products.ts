@@ -141,7 +141,7 @@ async function main() {
       tcgUrl: s.url ?? `https://www.tcgplayer.com/product/${s.productId}`,
       tcgplayerProductId: String(s.productId),
       tcgplayerLinkStatus: true,
-      marketPrice: price?.marketPrice ?? price?.midPrice ?? null,
+      marketPrice: price?.marketPrice ?? null,
       lowPrice: price?.lowPrice ?? null,
       highPrice: price?.highPrice ?? price?.directLowPrice ?? null,
       priceCurrency: "USD",

@@ -11,16 +11,91 @@ export type LiveOverlayCard = {
   region?: string | null;
 };
 
-// Contadores del overlay de stream (los únicos que se suman en el sistema).
-export const LIVE_OVERLAY_RARITY_COUNTER_KEYS = ["AA", "SR", "💩"] as const;
+// ===========================================================================
+// Contadores dinámicos del overlay (CRUD desde el Live Desk)
+// ===========================================================================
 
-export type LiveOverlayRarityCounterKey =
-  (typeof LIVE_OVERLAY_RARITY_COUNTER_KEYS)[number];
+export type LiveOverlayCounter = {
+  id: string;
+  /** Nombre visible ("AA", "Packs abiertos"…). Puede ir vacío si hay ícono. */
+  label: string;
+  /** Emoji/ícono opcional ("💩", "🔥"…). */
+  icon: string;
+  value: number;
+  /** false = solo se ve en el Live Desk, no en el stream. */
+  visible: boolean;
+};
 
-export type LiveOverlayRarityCounters = Record<
-  LiveOverlayRarityCounterKey,
-  number
->;
+export const LIVE_OVERLAY_MAX_COUNTERS = 12;
+export const LIVE_OVERLAY_COUNTER_LABEL_MAX = 24;
+/** En code units: un emoji compuesto (bandera, familia, tono) ocupa varios. */
+export const LIVE_OVERLAY_COUNTER_ICON_MAX = 16;
+
+/** Los 3 contadores de siempre; también se usan al migrar el formato viejo. */
+export const DEFAULT_LIVE_OVERLAY_COUNTERS: LiveOverlayCounter[] = [
+  { id: "aa", label: "AA", icon: "", value: 0, visible: true },
+  { id: "sr", label: "SR", icon: "", value: 0, visible: true },
+  { id: "poop", label: "", icon: "💩", value: 0, visible: true },
+];
+
+// Formato viejo: objeto fijo { AA: n, SR: n, "💩": n } → id del contador nuevo.
+const LEGACY_KEY_BY_COUNTER_ID: Record<string, string> = {
+  aa: "AA",
+  sr: "SR",
+  poop: "💩",
+};
+
+const toCount = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value)
+    ? Math.max(0, Math.trunc(value))
+    : 0;
+
+export const cleanCounterLabel = (value: unknown) =>
+  String(value ?? "").trim().slice(0, LIVE_OVERLAY_COUNTER_LABEL_MAX);
+
+export const cleanCounterIcon = (value: unknown) =>
+  String(value ?? "").trim().slice(0, LIVE_OVERLAY_COUNTER_ICON_MAX);
+
+/** Texto para mostrar un contador: "🔥 Packs", "AA" o "💩". */
+export const counterDisplayName = (counter: Pick<LiveOverlayCounter, "label" | "icon">) =>
+  [counter.icon, counter.label].filter(Boolean).join(" ");
+
+/**
+ * Normaliza contadores de cualquier origen (DB, socket, estado viejo cacheado):
+ * - lista nueva → valida cada item, quita duplicados y vacíos, máx. 12.
+ * - objeto viejo { AA, SR, 💩 } → los 3 contadores de siempre con sus valores.
+ * - nada → los 3 contadores de siempre en 0.
+ */
+export const normalizeLiveOverlayCounters = (raw: unknown): LiveOverlayCounter[] => {
+  if (Array.isArray(raw)) {
+    const seen = new Set<string>();
+    const counters: LiveOverlayCounter[] = [];
+    for (const item of raw) {
+      if (!item || typeof item !== "object") continue;
+      const record = item as Record<string, unknown>;
+      const id = String(record.id ?? "").trim();
+      const label = cleanCounterLabel(record.label);
+      const icon = cleanCounterIcon(record.icon);
+      if (!id || seen.has(id) || (!label && !icon)) continue;
+      seen.add(id);
+      counters.push({
+        id,
+        label,
+        icon,
+        value: toCount(record.value),
+        visible: record.visible !== false,
+      });
+      if (counters.length >= LIVE_OVERLAY_MAX_COUNTERS) break;
+    }
+    return counters;
+  }
+
+  const legacy = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return DEFAULT_LIVE_OVERLAY_COUNTERS.map((counter) => ({
+    ...counter,
+    value: toCount(legacy[LEGACY_KEY_BY_COUNTER_ID[counter.id]]),
+  }));
+};
 
 // ===========================================================================
 // Motor de escenas (capas apilables del overlay)
@@ -398,7 +473,7 @@ export const applyPendingBattleDot = (
 
 export type LiveOverlayState = {
   currentCard: LiveOverlayCard | null;
-  rarityCounters: LiveOverlayRarityCounters;
+  counters: LiveOverlayCounter[];
   scenes: LiveOverlayScene[];
   bracket: LiveOverlayBracket | null;
   videoClips: LiveOverlayVideoClip[];
@@ -420,19 +495,11 @@ export type LiveOverlayState = {
 export const normalizeLiveOverlayState = (
   s: Partial<LiveOverlayState> | null | undefined
 ): LiveOverlayState => {
-  const rarityCounters = LIVE_OVERLAY_RARITY_COUNTER_KEYS.reduce(
-    (acc, key) => {
-      const v = (s?.rarityCounters as Record<string, unknown> | undefined)?.[
-        key
-      ];
-      acc[key] = typeof v === "number" && Number.isFinite(v) ? v : 0;
-      return acc;
-    },
-    {} as LiveOverlayRarityCounters
-  );
+  // Un estado viejo (cacheado en el Durable Object) aún trae `rarityCounters`.
+  const legacy = s as { rarityCounters?: unknown } | null | undefined;
   return {
     currentCard: s?.currentCard ?? null,
-    rarityCounters,
+    counters: normalizeLiveOverlayCounters(s?.counters ?? legacy?.rarityCounters),
     scenes: Array.isArray(s?.scenes) ? s!.scenes! : [],
     bracket: s?.bracket ?? null,
     videoClips: Array.isArray(s?.videoClips) ? s!.videoClips! : [],

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type {
@@ -12,9 +13,8 @@ import type {
   LiveOverlayBracketData,
   LiveOverlayCard,
   LiveOverlayChatItem,
+  LiveOverlayCounter,
   LiveOverlayLeaderboardEntry,
-  LiveOverlayRarityCounterKey,
-  LiveOverlayRarityCounters,
   LiveOverlayScene,
   LiveOverlaySceneType,
   LiveOverlayState,
@@ -24,9 +24,13 @@ import {
   BATTLE_POWER_DISPLAY,
   LIVE_OVERLAY_BATTLE_EVENT_MAX,
   LIVE_OVERLAY_CHAT_FEED_MAX,
+  DEFAULT_LIVE_OVERLAY_COUNTERS,
   LIVE_OVERLAY_LEADERBOARD_SIZE,
-  LIVE_OVERLAY_RARITY_COUNTER_KEYS,
+  LIVE_OVERLAY_MAX_COUNTERS,
   LIVE_OVERLAY_SCENE_TYPES,
+  cleanCounterIcon,
+  cleanCounterLabel,
+  normalizeLiveOverlayCounters,
   applyPendingBattleDot,
   createDefaultBattleConfig,
   createEmptyBracket,
@@ -53,15 +57,12 @@ import { findLiveOverlayCombo } from "@/lib/live-overlay/combos";
 // coincidiendo exactamente con un evento de TikTok es rara y se
 // autocorrige con el siguiente evento, así que no vale la pena el riesgo.
 
-const createDefaultRarityCounters = (): LiveOverlayRarityCounters =>
-  LIVE_OVERLAY_RARITY_COUNTER_KEYS.reduce((accumulator, key) => {
-    accumulator[key] = 0;
-    return accumulator;
-  }, {} as LiveOverlayRarityCounters);
+const createDefaultCounters = (): LiveOverlayCounter[] =>
+  DEFAULT_LIVE_OVERLAY_COUNTERS.map((counter) => ({ ...counter }));
 
 const createDefaultState = (): LiveOverlayState => ({
   currentCard: null,
-  rarityCounters: createDefaultRarityCounters(),
+  counters: createDefaultCounters(),
   scenes: [],
   bracket: null,
   videoClips: [],
@@ -354,18 +355,6 @@ const normalizeBattleRoster = (raw: unknown): LiveOverlayBattleRoster => {
   return roster;
 };
 
-/** Normaliza los contadores: rellena las rarezas faltantes con 0. */
-const normalizeCounters = (raw: unknown): LiveOverlayRarityCounters => {
-  const base = createDefaultRarityCounters();
-  if (raw && typeof raw === "object") {
-    for (const key of LIVE_OVERLAY_RARITY_COUNTER_KEYS) {
-      const v = (raw as Record<string, unknown>)[key];
-      if (typeof v === "number" && Number.isFinite(v)) base[key] = Math.max(0, Math.trunc(v));
-    }
-  }
-  return base;
-};
-
 /** Normaliza el stack de escenas: descarta lo inválido y ordena por z. */
 const normalizeScenes = (raw: unknown): LiveOverlayScene[] => {
   if (!Array.isArray(raw)) return [];
@@ -400,7 +389,7 @@ export const getLiveOverlayState = async (
   if (!row) return createDefaultState();
   return {
     currentCard: (row.currentCard as LiveOverlayCard | null) ?? null,
-    rarityCounters: normalizeCounters(row.rarityCounters),
+    counters: normalizeLiveOverlayCounters(row.counters),
     scenes: normalizeScenes((row as { scenes?: unknown }).scenes),
     bracket: normalizeBracket((row as { bracket?: unknown }).bracket),
     videoClips: normalizeVideoClips((row as { videoClips?: unknown }).videoClips),
@@ -427,7 +416,7 @@ export const getLiveOverlayState = async (
 
 type PersistPayload = {
   currentCard: LiveOverlayCard | null;
-  rarityCounters: LiveOverlayRarityCounters;
+  counters: LiveOverlayCounter[];
   scenes: LiveOverlayScene[];
   bracket: LiveOverlayBracket | null;
   videoClips: LiveOverlayVideoClip[];
@@ -445,7 +434,7 @@ const persist = async (
     next.currentCard === null
       ? Prisma.JsonNull
       : (next.currentCard as unknown as Prisma.InputJsonValue);
-  const rarityJson = next.rarityCounters as unknown as Prisma.InputJsonValue;
+  const countersJson = next.counters as unknown as Prisma.InputJsonValue;
   const scenesJson = next.scenes as unknown as Prisma.InputJsonValue;
   const bracketJson =
     next.bracket === null
@@ -462,7 +451,7 @@ const persist = async (
     create: {
       token,
       currentCard: currentCardJson,
-      rarityCounters: rarityJson,
+      counters: countersJson,
       scenes: scenesJson,
       bracket: bracketJson,
       videoClips: videoClipsJson,
@@ -473,7 +462,7 @@ const persist = async (
     },
     update: {
       currentCard: currentCardJson,
-      rarityCounters: rarityJson,
+      counters: countersJson,
       scenes: scenesJson,
       bracket: bracketJson,
       videoClips: videoClipsJson,
@@ -485,7 +474,7 @@ const persist = async (
   });
   return {
     currentCard: (saved.currentCard as LiveOverlayCard | null) ?? null,
-    rarityCounters: normalizeCounters(saved.rarityCounters),
+    counters: normalizeLiveOverlayCounters(saved.counters),
     scenes: normalizeScenes((saved as { scenes?: unknown }).scenes),
     bracket: normalizeBracket((saved as { bracket?: unknown }).bracket),
     videoClips: normalizeVideoClips(
@@ -519,7 +508,7 @@ const updateState = async (
   return persist(token, {
     currentCard:
       patch.currentCard !== undefined ? patch.currentCard : current.currentCard,
-    rarityCounters: patch.rarityCounters ?? current.rarityCounters,
+    counters: patch.counters ?? current.counters,
     scenes: patch.scenes ?? current.scenes,
     bracket: patch.bracket !== undefined ? patch.bracket : current.bracket,
     videoClips: patch.videoClips ?? current.videoClips,
@@ -537,54 +526,146 @@ const updateState = async (
 export const setLiveOverlayCard = (token: string, card: LiveOverlayCard) =>
   updateState(token, (state) => ({
     currentCard: card,
-    rarityCounters: state.rarityCounters,
+    counters: state.counters,
     scenes: state.scenes,
   }));
 
 export const clearLiveOverlayCard = (token: string) =>
   updateState(token, (state) => ({
     currentCard: null,
-    rarityCounters: state.rarityCounters,
+    counters: state.counters,
     scenes: state.scenes,
   }));
 
 // ---------------------------------------------------------------------------
-// Contadores por rareza
+// Contadores dinámicos (CRUD)
 // ---------------------------------------------------------------------------
 
-export const setLiveOverlayRarityCounter = (
+/** Error de validación de contadores → la API responde 400 con el mensaje. */
+export class LiveOverlayCounterError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "LiveOverlayCounterError";
+    // Sin esto `instanceof` falla cuando TS compila a ES5.
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+
+const newCounterId = () => randomUUID().slice(0, 8);
+
+const requireCounter = (counters: LiveOverlayCounter[], id: string) => {
+  const counter = counters.find((c) => c.id === id);
+  if (!counter) throw new LiveOverlayCounterError("Contador no encontrado");
+  return counter;
+};
+
+const withCounter = (
+  counters: LiveOverlayCounter[],
+  id: string,
+  change: (counter: LiveOverlayCounter) => LiveOverlayCounter
+) => {
+  requireCounter(counters, id);
+  return counters.map((c) => (c.id === id ? change(c) : c));
+};
+
+export type LiveOverlayCounterInput = {
+  label?: unknown;
+  icon?: unknown;
+  visible?: unknown;
+};
+
+export const createLiveOverlayCounter = (
   token: string,
-  rarity: LiveOverlayRarityCounterKey,
+  input: LiveOverlayCounterInput
+) =>
+  updateState(token, (state) => {
+    if (state.counters.length >= LIVE_OVERLAY_MAX_COUNTERS) {
+      throw new LiveOverlayCounterError(
+        `Máximo ${LIVE_OVERLAY_MAX_COUNTERS} contadores`
+      );
+    }
+    const label = cleanCounterLabel(input.label);
+    const icon = cleanCounterIcon(input.icon);
+    if (!label && !icon) {
+      throw new LiveOverlayCounterError("Ponle un nombre o un ícono");
+    }
+    return {
+      counters: [
+        ...state.counters,
+        { id: newCounterId(), label, icon, value: 0, visible: input.visible !== false },
+      ],
+    };
+  });
+
+export const updateLiveOverlayCounter = (
+  token: string,
+  id: string,
+  input: LiveOverlayCounterInput
+) =>
+  updateState(token, (state) => ({
+    counters: withCounter(state.counters, id, (counter) => {
+      const label =
+        input.label !== undefined ? cleanCounterLabel(input.label) : counter.label;
+      const icon =
+        input.icon !== undefined ? cleanCounterIcon(input.icon) : counter.icon;
+      if (!label && !icon) {
+        throw new LiveOverlayCounterError("Ponle un nombre o un ícono");
+      }
+      return {
+        ...counter,
+        label,
+        icon,
+        visible:
+          typeof input.visible === "boolean" ? input.visible : counter.visible,
+      };
+    }),
+  }));
+
+export const deleteLiveOverlayCounter = (token: string, id: string) =>
+  updateState(token, (state) => {
+    requireCounter(state.counters, id);
+    return { counters: state.counters.filter((c) => c.id !== id) };
+  });
+
+/** Nuevo orden por ids; los ids que falten se quedan al final en su orden. */
+export const reorderLiveOverlayCounters = (token: string, ids: string[]) =>
+  updateState(token, (state) => {
+    const byId = new Map(state.counters.map((c) => [c.id, c]));
+    const ordered = ids
+      .map((id) => byId.get(id))
+      .filter((c): c is LiveOverlayCounter => Boolean(c));
+    const rest = state.counters.filter((c) => !ids.includes(c.id));
+    return { counters: [...ordered, ...rest] };
+  });
+
+export const setLiveOverlayCounterValue = (
+  token: string,
+  id: string,
   value: number
 ) =>
   updateState(token, (state) => ({
-    currentCard: state.currentCard,
-    rarityCounters: {
-      ...state.rarityCounters,
-      [rarity]: Math.max(0, Math.trunc(value)),
-    },
-    scenes: state.scenes,
+    counters: withCounter(state.counters, id, (counter) => ({
+      ...counter,
+      value: Math.max(0, Math.trunc(value)),
+    })),
   }));
 
-export const incrementLiveOverlayRarityCounter = (
+export const incrementLiveOverlayCounter = (
   token: string,
-  rarity: LiveOverlayRarityCounterKey,
+  id: string,
   amount: number
 ) =>
   updateState(token, (state) => ({
-    currentCard: state.currentCard,
-    rarityCounters: {
-      ...state.rarityCounters,
-      [rarity]: Math.max(0, state.rarityCounters[rarity] + Math.trunc(amount)),
-    },
-    scenes: state.scenes,
+    counters: withCounter(state.counters, id, (counter) => ({
+      ...counter,
+      value: Math.max(0, counter.value + Math.trunc(amount)),
+    })),
   }));
 
-export const resetLiveOverlayRarityCounters = (token: string) =>
+/** Pone todos los valores en 0 (conserva los contadores). */
+export const resetLiveOverlayCounters = (token: string) =>
   updateState(token, (state) => ({
-    currentCard: state.currentCard,
-    rarityCounters: createDefaultRarityCounters(),
-    scenes: state.scenes,
+    counters: state.counters.map((counter) => ({ ...counter, value: 0 })),
   }));
 
 // ---------------------------------------------------------------------------
@@ -613,7 +694,7 @@ export const triggerLiveOverlayScene = (
 ) =>
   updateState(token, (state) => ({
     currentCard: state.currentCard,
-    rarityCounters: state.rarityCounters,
+    counters: state.counters,
     scenes: upsertScene(state.scenes, {
       id: type,
       type,
@@ -640,7 +721,7 @@ export const setLiveOverlayScene = (
     const existing = state.scenes.find((s) => s.id === scene.id);
     return {
       currentCard: state.currentCard,
-      rarityCounters: state.rarityCounters,
+      counters: state.counters,
       scenes: upsertScene(state.scenes, {
         id: scene.id,
         type: scene.type,
@@ -657,7 +738,7 @@ export const setLiveOverlayScene = (
 export const hideLiveOverlayScene = (token: string, id: string) =>
   updateState(token, (state) => ({
     currentCard: state.currentCard,
-    rarityCounters: state.rarityCounters,
+    counters: state.counters,
     scenes: state.scenes.map((s) =>
       s.id === id ? { ...s, visible: false } : s
     ),
@@ -667,7 +748,7 @@ export const hideLiveOverlayScene = (token: string, id: string) =>
 export const removeLiveOverlayScene = (token: string, id: string) =>
   updateState(token, (state) => ({
     currentCard: state.currentCard,
-    rarityCounters: state.rarityCounters,
+    counters: state.counters,
     scenes: state.scenes.filter((s) => s.id !== id),
   }));
 
@@ -675,7 +756,7 @@ export const removeLiveOverlayScene = (token: string, id: string) =>
 export const clearLiveOverlayScenes = (token: string) =>
   updateState(token, (state) => ({
     currentCard: state.currentCard,
-    rarityCounters: state.rarityCounters,
+    counters: state.counters,
     scenes: [],
   }));
 
@@ -688,7 +769,7 @@ export const triggerLiveOverlayStamp = (
 ) =>
   updateState(token, (state) => ({
     currentCard: state.currentCard,
-    rarityCounters: state.rarityCounters,
+    counters: state.counters,
     scenes: upsertScene(state.scenes, {
       id: "stamp",
       type: "stamp",
@@ -717,7 +798,7 @@ export const applyLiveOverlayCombo = (token: string, comboId: string) =>
     if (!combo) {
       return {
         currentCard: state.currentCard,
-        rarityCounters: state.rarityCounters,
+        counters: state.counters,
         scenes: state.scenes,
       };
     }
@@ -750,7 +831,7 @@ export const applyLiveOverlayCombo = (token: string, comboId: string) =>
     );
     return {
       currentCard: state.currentCard,
-      rarityCounters: state.rarityCounters,
+      counters: state.counters,
       scenes,
     };
   });
@@ -783,7 +864,7 @@ export const triggerLiveOverlayAlert = (
     const id = `alert-${now}-${Math.random().toString(36).slice(2, 8)}`;
     return {
       currentCard: state.currentCard,
-      rarityCounters: state.rarityCounters,
+      counters: state.counters,
       scenes: [
         ...alive,
         {
@@ -864,7 +945,7 @@ const bumpTikTokTally = async (
     await prisma.liveOverlayState.create({
       data: {
         token,
-        rarityCounters: createDefaultRarityCounters() as unknown as Prisma.InputJsonValue,
+        counters: createDefaultCounters() as unknown as Prisma.InputJsonValue,
         [column]: tallyJson,
       },
     });
@@ -905,7 +986,7 @@ export const resetLiveOverlayLeaderboards = async (token: string): Promise<LiveO
     where: { token },
     create: {
       token,
-      rarityCounters: createDefaultRarityCounters() as unknown as Prisma.InputJsonValue,
+      counters: createDefaultCounters() as unknown as Prisma.InputJsonValue,
       likerTallies: {},
       gifterTallies: {},
     },
@@ -976,7 +1057,7 @@ export const removeLiveOverlayVideoClip = (token: string, id: string) =>
 export const adjustLiveOverlayGoal = (token: string, amount: number) =>
   updateState(token, (state) => ({
     currentCard: state.currentCard,
-    rarityCounters: state.rarityCounters,
+    counters: state.counters,
     scenes: state.scenes.map((s) => {
       if (s.id !== "goal") return s;
       const current = Math.max(
@@ -1058,7 +1139,7 @@ const withBattleState = async (
     await prisma.liveOverlayState.create({
       data: {
         token,
-        rarityCounters: createDefaultRarityCounters() as unknown as Prisma.InputJsonValue,
+        counters: createDefaultCounters() as unknown as Prisma.InputJsonValue,
         battle: battleJson,
         battleRoster: rosterJson,
       },
@@ -1138,7 +1219,7 @@ export const startLiveOverlayBattleRound = async (token: string): Promise<LiveOv
     where: { token },
     create: {
       token,
-      rarityCounters: createDefaultRarityCounters() as unknown as Prisma.InputJsonValue,
+      counters: createDefaultCounters() as unknown as Prisma.InputJsonValue,
       battleRoster: {} as unknown as Prisma.InputJsonValue,
     },
     update: { battleRoster: {} as unknown as Prisma.InputJsonValue },

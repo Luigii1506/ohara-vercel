@@ -335,6 +335,36 @@ const ensureLanguageFilter = (filters: TcgSearchFilter[]) => {
   return filters;
 };
 
+// TCGplayer es el mercado US: solo las cartas US/EN (o sin región) tienen
+// producto. JP, KR, CN, FR, TC… nunca se pueden linkear.
+const TCG_REGIONS = new Set(["US", "EN"]);
+const isTcgRegion = (region?: string | null) =>
+  !region || TCG_REGIONS.has(region);
+
+type RegionScope = "tcg" | "all";
+const REGION_SCOPE_OPTIONS: { value: RegionScope; label: string }[] = [
+  { value: "tcg", label: "US / EN" },
+  { value: "all", label: "Todas" },
+];
+
+type CatalogSuggestion = TcgplayerProduct & {
+  number?: string | null;
+  rarity?: string | null;
+  linkedCardId: number | null;
+  variantMatch: boolean;
+};
+
+const readErrorMessage = (error: unknown) => {
+  const raw = error instanceof Error ? error.message : String(error);
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed?.error) return String(parsed.error);
+  } catch {
+    // no era JSON
+  }
+  return raw || "Error inesperado";
+};
+
 const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
   const [cards, setCards] = useState<CardWithCollectionData[]>(initialCards);
   useEffect(() => {
@@ -357,6 +387,14 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
   const [selectedAttributes, setSelectedAttributes] = useState<string[]>([]);
   const [selectedAltArts, setSelectedAltArts] = useState<string[]>([]);
   const [linkFilter, setLinkFilter] = useState<LinkStatusFilter>("all");
+  const [regionScope, setRegionScope] = useState<RegionScope>("tcg");
+  const regionScopedCards = useMemo(
+    () =>
+      regionScope === "all"
+        ? cards
+        : cards.filter((card) => isTcgRegion(card.region)),
+    [cards, regionScope]
+  );
 
   const linkStatusCounts = useMemo(() => {
     const counts: Record<LinkStatusFilter, number> = {
@@ -376,11 +414,11 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
       }
     };
 
-    if (!cards || cards.length === 0) {
+    if (!regionScopedCards.length) {
       return counts;
     }
 
-    for (const card of cards) {
+    for (const card of regionScopedCards) {
       registerStatus(card.tcgplayerLinkStatus);
       card.alternates?.forEach((alt) =>
         registerStatus(alt.tcgplayerLinkStatus)
@@ -388,7 +426,7 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
     }
 
     return counts;
-  }, [cards]);
+  }, [regionScopedCards]);
 
   const matchesLinkStatusFilter = useCallback(
     (status?: boolean | null) => {
@@ -455,6 +493,10 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
   const [linkedProduct, setLinkedProduct] =
     useState<TcgplayerProductDetail | null>(null);
   const [linking, setLinking] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [hideLinkedResults, setHideLinkedResults] = useState(true);
+  const [suggestions, setSuggestions] = useState<CatalogSuggestion[]>([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
   const [searchMode, setSearchMode] = useState<"filters" | "text">("filters");
   const [textSearchQuery, setTextSearchQuery] = useState("");
   const defaultQueryFields: Record<QueryFieldKey, boolean> = {
@@ -495,6 +537,19 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
     });
     return ids;
   }, [cards]);
+  // Productos ya usados por OTRA carta no se pueden elegir: por defecto se ocultan.
+  const visibleTcgResults = useMemo(
+    () =>
+      hideLinkedResults
+        ? tcgResults.filter(
+            (product) =>
+              !linkedProductIds.has(product.productId) ||
+              product.productId === linkedProductId
+          )
+        : tcgResults,
+    [hideLinkedResults, tcgResults, linkedProductIds, linkedProductId]
+  );
+  const hiddenLinkedCount = tcgResults.length - visibleTcgResults.length;
   const snapshotInfo = useMemo(() => {
     if (!selectedLinkCard?.marketPrice) return null;
     return {
@@ -785,9 +840,9 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
   };
 
   const filteredCards = useMemo(() => {
-    if (!cards || cards.length === 0) return [];
+    if (!regionScopedCards.length) return [];
 
-    return cards
+    return regionScopedCards
       .filter((card) => {
         const baseStatus = card.tcgplayerLinkStatus ?? null;
         const altStatuses = card.alternates?.map(
@@ -936,7 +991,7 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
             : sortByCollectionOrder
       );
   }, [
-    cards,
+    regionScopedCards,
     search,
     selectedColors,
     selectedRarities,
@@ -1106,6 +1161,7 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
       setQueryFields(freshFields);
       setSelectedLinkCard(targetCard as CardDetail);
       setLinkedProduct(null);
+      setLinkError(null);
       // Reconstruir búsqueda/filtros para la carta NUEVA. Antes quedaban los de
       // la carta anterior, así que "Search" repetía la búsqueda vieja y había que
       // pulsar "Reset filters" a mano.
@@ -1158,6 +1214,33 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedLinkCard, cardDetailLoading]);
 
+  // Sugerencias: productos del catálogo con el mismo código que la carta.
+  // Se recargan al cambiar de carta o al linkear/deslinkear.
+  const selectedLinkCardId = selectedLinkCard?.id ?? null;
+  const selectedLinkProductId = selectedLinkCard?.tcgplayerProductId ?? null;
+  useEffect(() => {
+    if (!selectedLinkCardId) {
+      setSuggestions([]);
+      return;
+    }
+    const controller = new AbortController();
+    setSuggestionsLoading(true);
+    fetchJSON<{ results: CatalogSuggestion[] }>(
+      `/api/admin/tcgplayer/suggestions?cardId=${selectedLinkCardId}`,
+      { signal: controller.signal }
+    )
+      .then((data) => setSuggestions(data.results ?? []))
+      .catch((error) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        console.error("Failed to load suggestions", error);
+        setSuggestions([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSuggestionsLoading(false);
+      });
+    return () => controller.abort();
+  }, [selectedLinkCardId, selectedLinkProductId]);
+
   const handleCardClick = async (
     e: MouseEvent<HTMLDivElement>,
     card: CardWithCollectionData,
@@ -1171,6 +1254,7 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
   const handleLinkProduct = async (product: TcgplayerProduct) => {
     if (!selectedLinkCard) return;
     setLinking(true);
+    setLinkError(null);
     try {
       let productDetail: TcgplayerProductDetail | null = null;
       try {
@@ -1217,6 +1301,7 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
       }
     } catch (error) {
       console.error("Failed to link card", error);
+      setLinkError(readErrorMessage(error));
     } finally {
       setLinking(false);
     }
@@ -1225,6 +1310,7 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
   const handleUnlinkProduct = async () => {
     if (!selectedLinkCard) return;
     setLinking(true);
+    setLinkError(null);
     try {
       const updated = await fetchJSON<CardDetail>(
         `/api/admin/cards/${selectedLinkCard.id}/tcgplayer`,
@@ -1236,6 +1322,7 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
       setLinkedProduct(null);
     } catch (error) {
       console.error("Failed to unlink card", error);
+      setLinkError(readErrorMessage(error));
     } finally {
       setLinking(false);
     }
@@ -1389,6 +1476,33 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
       >
         {/* Controles móviles */}
         <div className="flex p-3 flex-col gap-3 border-b border-[#f5f5f5]">
+          <div className="flex flex-col gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Región
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {REGION_SCOPE_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setRegionScope(option.value)}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                    regionScope === option.value
+                      ? "bg-[#2463eb] text-white shadow"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            {regionScope === "all" ? (
+              <p className="text-[11px] text-amber-700">
+                Solo las cartas US/EN existen en TCGplayer; las demás regiones
+                no se pueden linkear.
+              </p>
+            ) : null}
+          </div>
           <div className="flex flex-col gap-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Estado TCGplayer
@@ -1984,6 +2098,114 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
                     </div>
                   )}
 
+                  {linkError ? (
+                    <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                      {linkError}
+                    </div>
+                  ) : null}
+
+                  {!isTcgRegion(selectedLinkCard.region) ? (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                      Esta carta es de la región{" "}
+                      <strong>{selectedLinkCard.region}</strong>. TCGplayer solo
+                      vende cartas US/EN, así que normalmente no tiene producto
+                      para linkear.
+                    </div>
+                  ) : null}
+
+                  <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-indigo-900">
+                        Sugeridos por código ({selectedLinkCard.code})
+                      </p>
+                      {suggestionsLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+                      ) : null}
+                    </div>
+                    {!suggestionsLoading && suggestions.length === 0 ? (
+                      <p className="text-xs text-indigo-900/70">
+                        No hay productos en el catálogo con este código. Si de
+                        verdad no existe en TCGplayer, márcala como Missing.
+                      </p>
+                    ) : (
+                      <div className="grid gap-2 grid-cols-1 sm:grid-cols-2">
+                        {suggestions.map((product) => {
+                          const isThisCard =
+                            product.linkedCardId !== null &&
+                            String(product.linkedCardId) ===
+                              String(selectedLinkCard.id);
+                          const isTaken =
+                            product.linkedCardId !== null && !isThisCard;
+                          return (
+                            <div
+                              key={product.productId}
+                              className={`flex gap-3 rounded-xl border bg-white p-2 ${
+                                isThisCard
+                                  ? "border-emerald-400"
+                                  : isTaken
+                                  ? "opacity-60"
+                                  : product.variantMatch
+                                  ? "border-indigo-300"
+                                  : "border-gray-200"
+                              }`}
+                            >
+                              <div className="h-20 w-14 flex-shrink-0 overflow-hidden rounded-md border bg-gray-50">
+                                {product.imageUrl ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={product.imageUrl}
+                                    alt={product.name}
+                                    className="h-full w-full object-cover"
+                                    onMouseEnter={() =>
+                                      handlePreviewEnter(
+                                        product.imageUrl,
+                                        product.name
+                                      )
+                                    }
+                                    onMouseLeave={hidePreview}
+                                  />
+                                ) : null}
+                              </div>
+                              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                <p className="text-xs font-semibold leading-tight line-clamp-2">
+                                  {product.name}
+                                </p>
+                                <p className="text-[11px] text-muted-foreground truncate">
+                                  {product.groupName ?? "-"}
+                                  {product.rarity ? ` · ${product.rarity}` : ""}
+                                </p>
+                                {product.variantMatch && !isTaken ? (
+                                  <span className="w-fit rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                                    Coincide con la variante
+                                  </span>
+                                ) : null}
+                                {isThisCard ? (
+                                  <span className="text-[11px] font-semibold text-emerald-700">
+                                    Linkeado a esta carta
+                                  </span>
+                                ) : isTaken ? (
+                                  <span className="text-[11px] text-muted-foreground">
+                                    Ya linkeado a la carta #{product.linkedCardId}
+                                  </span>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    className="mt-auto h-7 w-fit text-xs"
+                                    disabled={linking}
+                                    onClick={() => handleLinkProduct(product)}
+                                  >
+                                    Linkear
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
                   <Tabs
                     value={searchMode}
                     onValueChange={(value) => {
@@ -2183,9 +2405,22 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
                           <>
                             <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800 flex items-center justify-between">
                               <span>
-                                Showing <strong>{tcgResults.length}</strong> results
+                                Showing <strong>{visibleTcgResults.length}</strong> results
                                 {tcgNextOffset !== null && " (more available)"}
                               </span>
+                              <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={hideLinkedResults}
+                                  onChange={(e) =>
+                                    setHideLinkedResults(e.target.checked)
+                                  }
+                                />
+                                Ocultar ya linkeados
+                                {hiddenLinkedCount > 0
+                                  ? ` (${hiddenLinkedCount})`
+                                  : ""}
+                              </label>
                               {tcgNextOffset !== null && (
                                 <span className="text-[11px] opacity-75">
                                   Click "Load more" below to see more results
@@ -2195,7 +2430,7 @@ const TcgLinker = ({ initialCards }: TcgLinkerLayoutProps) => {
                           </>
                         )}
                         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                          {tcgResults.map((product) => {
+                          {visibleTcgResults.map((product) => {
                             const isLinkedCard =
                               Boolean(linkedProductId) &&
                               linkedProductId === product.productId;

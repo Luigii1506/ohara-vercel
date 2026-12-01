@@ -121,6 +121,20 @@ async function bulkUpdateProducts(rows: PriceUpdate[], now: Date) {
   }
 }
 
+/** Cartas con historial ya registrado después de que tcgcsv generó el snapshot. */
+async function cardsLoggedForSnapshot(snapshot: TcgcsvPriceSnapshot) {
+  if (!snapshot.sourceUpdatedAt) return new Set<number>();
+  const rows = await prisma.cardPriceLog.findMany({
+    where: {
+      source: "TCGplayer",
+      collectedAt: { gte: snapshot.sourceUpdatedAt },
+    },
+    distinct: ["cardId"],
+    select: { cardId: true },
+  });
+  return new Set(rows.map((r) => r.cardId));
+}
+
 const snapshotSummary = (snapshot: TcgcsvPriceSnapshot) => ({
   sourceUpdatedAt: snapshot.sourceUpdatedAt?.toISOString() ?? null,
   groupsFailed: snapshot.groupsFailed,
@@ -157,6 +171,9 @@ export async function syncTcgplayerPrices(options: SyncOptions = {}) {
   const updates: PriceUpdate[] = [];
   const logs: Prisma.CardPriceLogCreateManyInput[] = [];
   let cardsWithoutPrice = 0;
+  // Idempotente: las cartas que ya tienen historial de ESTE snapshot de tcgcsv
+  // (re-run manual, cron + script el mismo día) no se vuelven a registrar.
+  const alreadyLogged = await cardsLoggedForSnapshot(snapshot);
 
   for (const card of cards) {
     const productId = toProductId(card.tcgplayerProductId);
@@ -168,20 +185,22 @@ export async function syncTcgplayerPrices(options: SyncOptions = {}) {
 
     const incoming = toRoundedPrices(pricing);
 
-    // Historial: un punto por corrida (lo usan gráficas, stats y alertas).
-    for (const [priceType, price] of [
-      ["MARKET", incoming.market],
-      ["LOW", incoming.low],
-      ["HIGH", incoming.high],
-    ] as const) {
-      if (price === null) continue;
-      logs.push({
-        cardId: card.id,
-        priceType,
-        price: new Prisma.Decimal(price.toFixed(2)),
-        collectedAt: now,
-        source: "TCGplayer",
-      });
+    // Historial: un punto por snapshot (lo usan gráficas, stats y alertas).
+    if (!alreadyLogged.has(card.id)) {
+      for (const [priceType, price] of [
+        ["MARKET", incoming.market],
+        ["LOW", incoming.low],
+        ["HIGH", incoming.high],
+      ] as const) {
+        if (price === null) continue;
+        logs.push({
+          cardId: card.id,
+          priceType,
+          price: new Prisma.Decimal(price.toFixed(2)),
+          collectedAt: now,
+          source: "TCGplayer",
+        });
+      }
     }
 
     if (pricesChanged(card, incoming, true)) {

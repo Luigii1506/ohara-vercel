@@ -1,36 +1,28 @@
 #!/usr/bin/env -S ts-node --project tsconfig.scripts.json
 
+/**
+ * Sincroniza el mirror local del catálogo de One Piece (TcgCatalogProduct)
+ * desde tcgcsv.com y después los precios.
+ *
+ * Uso:
+ *   npm run sync:tcg-catalog                 # dry-run (default)
+ *   npm run sync:tcg-catalog -- --dryRun=0   # escribe en la DB
+ *   npm run sync:tcg-catalog -- --dryRun=0 --limit=100
+ */
+
 import fs from "node:fs";
 import path from "node:path";
 import { config as loadEnv } from "dotenv";
 import { syncTcgCatalog } from "../lib/services/tcgCatalogSync";
-import { syncTcgplayerPrices } from "../lib/services/tcgplayerPriceSync";
-
-const DEFAULT_DELAY_MS = Number(process.env.TCGPLAYER_SYNC_DELAY_MS ?? 2000);
+import { syncAllPrices } from "../lib/services/tcgplayerPriceSync";
 
 interface CliOptions {
-  pageSize: number;
-  offset: number;
   limit?: number;
-  delayMs: number;
   dryRun?: boolean;
 }
 
-const DEFAULT_OPTIONS: CliOptions = {
-  pageSize: 100,
-  offset: 0,
-  delayMs: DEFAULT_DELAY_MS,
-};
-
-const REQUIRED_ENV = [
-  "DATABASE_URL",
-  "TCGPLAYER_PUBLIC_KEY",
-  "TCGPLAYER_PRIVATE_KEY",
-] as const;
-
 function loadEnvFiles() {
-  const envFiles = [".env", ".env.local"];
-  for (const file of envFiles) {
+  for (const file of [".env", ".env.local"]) {
     const fullPath = path.resolve(process.cwd(), file);
     if (fs.existsSync(fullPath)) {
       loadEnv({ path: fullPath, override: true });
@@ -38,40 +30,12 @@ function loadEnvFiles() {
   }
 }
 
-function ensureEnv() {
-  const missing = REQUIRED_ENV.filter((key) => !process.env[key]);
-  if (missing.length) {
-    throw new Error(
-      `Missing required environment variables: ${missing.join(", ")}`
-    );
-  }
-}
-
 function parseCliOptions(): CliOptions {
-  const options: CliOptions = { ...DEFAULT_OPTIONS };
-  const args = process.argv.slice(2);
-
-  for (const arg of args) {
+  const options: CliOptions = {};
+  for (const arg of process.argv.slice(2)) {
     if (!arg.startsWith("--")) continue;
-    const [rawKey, rawValue] = arg.substring(2).split("=");
-    const value = rawValue ?? "";
-    switch (rawKey) {
-      case "pageSize": {
-        const parsed = Number(value);
-        if (!Number.isFinite(parsed) || parsed < 1 || parsed > 100) {
-          throw new Error("--pageSize must be between 1 and 100");
-        }
-        options.pageSize = parsed;
-        break;
-      }
-      case "offset": {
-        const parsed = Number(value);
-        if (!Number.isFinite(parsed) || parsed < 0) {
-          throw new Error("--offset must be >= 0");
-        }
-        options.offset = parsed;
-        break;
-      }
+    const [key, value = ""] = arg.substring(2).split("=");
+    switch (key) {
       case "limit": {
         const parsed = Number(value);
         if (!Number.isFinite(parsed) || parsed <= 0) {
@@ -80,47 +44,32 @@ function parseCliOptions(): CliOptions {
         options.limit = parsed;
         break;
       }
-      case "delayMs": {
-        const parsed = Number(value);
-        if (!Number.isFinite(parsed) || parsed < 0) {
-          throw new Error("--delayMs must be >= 0");
-        }
-        options.delayMs = parsed;
-        break;
-      }
-      case "dryRun": {
+      case "dryRun":
         options.dryRun = value !== "0";
         break;
-      }
       default:
         console.warn(`Unknown argument ignored: ${arg}`);
     }
   }
-
   return options;
 }
 
-const log = (message: string, meta?: unknown) => {
-  if (meta === undefined) {
-    console.log(`[sync-tcg-catalog] ${message}`);
-    return;
-  }
-  console.log(`[sync-tcg-catalog] ${message}`, meta);
-};
+const log = (message: string, meta?: unknown) =>
+  meta === undefined
+    ? console.log(`[sync-tcg-catalog] ${message}`)
+    : console.log(`[sync-tcg-catalog] ${message}`, meta);
 
 async function main() {
   loadEnvFiles();
-  ensureEnv();
+  if (!process.env.DATABASE_URL) {
+    throw new Error("Missing required environment variable: DATABASE_URL");
+  }
   const options = parseCliOptions();
 
   log("Starting sync", options);
   const started = Date.now();
   const result = await syncTcgCatalog({
-    pageSize: options.pageSize,
-    offset: options.offset,
-    limit: options.limit,
-    delayMs: options.delayMs,
-    dryRun: options.dryRun,
+    ...options,
     logger: (message, meta) => log(message, meta),
   });
   const duration = ((Date.now() - started) / 1000).toFixed(2);
@@ -128,7 +77,7 @@ async function main() {
 
   if (!result.dryRun) {
     log("Starting price sync");
-    const priceResult = await syncTcgplayerPrices();
+    const priceResult = await syncAllPrices();
     log("Price sync completed", priceResult);
   }
 }

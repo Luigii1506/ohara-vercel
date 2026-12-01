@@ -2,45 +2,36 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import {
-  getTcgplayerProductPricing,
-  getTcgplayerProductsByIds,
-} from "@/lib/services/tcgplayerClient";
+  getCatalogProduct,
+  getCatalogProductPricing,
+} from "@/lib/services/tcgCatalogSearch";
 
+/** Detalle de un producto del catálogo local (+ precio actual de tcgcsv). */
 export async function GET(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   const productId = Number(params.id);
-  if (!Number.isFinite(productId) || productId <= 0) {
-    return NextResponse.json(
-      { error: "Invalid product id" },
-      { status: 400 }
-    );
+  if (!Number.isInteger(productId) || productId <= 0) {
+    return NextResponse.json({ error: "Invalid product id" }, { status: 400 });
   }
 
   try {
-    const includePricing =
-      req.nextUrl.searchParams.get("includePricing") === "true";
-
-    const [product] = await getTcgplayerProductsByIds([productId], true);
+    const product = await getCatalogProduct(productId);
     if (!product) {
       return NextResponse.json(
-        { error: "Product not found on TCGplayer" },
+        { error: "Product not found in the TCGplayer catalog" },
         { status: 404 }
       );
     }
 
+    const includePricing =
+      req.nextUrl.searchParams.get("includePricing") === "true";
     const pricing = includePricing
-      ? await getTcgplayerProductPricing([productId])
+      ? await getCatalogProductPricing(product)
       : null;
 
-    return NextResponse.json(
-      {
-        product,
-        pricing: pricing?.[0] ?? null,
-      },
-      { status: 200 }
-    );
+    return NextResponse.json({ product, pricing }, { status: 200 });
   } catch (error) {
     console.error("[admin/tcgplayer/products] Error:", error);
     return NextResponse.json(

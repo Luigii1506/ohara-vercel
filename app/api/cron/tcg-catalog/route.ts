@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { syncTcgCatalog } from "@/lib/services/tcgCatalogSync";
 
-// El sync pagina todo el catálogo (~7k productos); necesita margen.
+// Baja ~90 grupos de tcgcsv y hace upsert de ~8k productos; necesita margen.
 export const maxDuration = 300;
 
 const authenticate = (request: NextRequest) => {
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
       {
         status: "active",
         description:
-          "POST (o GET con Authorization header) para sincronizar el catálogo de One Piece desde TCGplayer",
+          "POST (o GET con Authorization header) para sincronizar el catálogo de One Piece desde tcgcsv.com",
       },
       { status: 200 }
     );

@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { tcgplayerFetch } from "@/lib/services/tcgplayerClient";
+import { getOnePieceGroup } from "@/lib/services/tcgcsv";
 import { findBestSetMatch, resolveTcgSetTargets } from "@/lib/services/catalogSetResolver";
 import { fetchLimitlessCardComparison } from "@/lib/services/limitlessCardData";
 
@@ -72,8 +72,7 @@ export async function GET(req: NextRequest) {
     let groupAbbreviation: string | null = null;
     if (groupId) {
       try {
-        const res: any = await tcgplayerFetch(`/catalog/groups/${groupId}`);
-        const group = res?.results?.[0] ?? res?.Results?.[0];
+        const group = await getOnePieceGroup(groupId);
         groupName = group?.name ?? null;
         groupAbbreviation = group?.abbreviation ?? null;
       } catch {

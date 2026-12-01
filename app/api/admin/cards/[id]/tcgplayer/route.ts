@@ -4,9 +4,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import {
-  getTcgplayerProductPricing,
-  getTcgplayerProductsByIds,
-} from "@/lib/services/tcgplayerClient";
+  getCatalogProduct,
+  getCatalogProductPricing,
+} from "@/lib/services/tcgCatalogSearch";
 import {
   markCatalogProductLinked,
   markCatalogProductUnlinked,
@@ -50,14 +50,35 @@ export async function POST(
       return NextResponse.json({ error: "Card not found" }, { status: 404 });
     }
 
-    const [productDetail] = await getTcgplayerProductsByIds(
-      [numericProductId],
-      true
-    );
-    const [pricingEntry] = await getTcgplayerProductPricing([numericProductId]);
+    // El producto debe existir en el catálogo local (mirror de tcgcsv).
+    const productDetail = await getCatalogProduct(numericProductId);
+    if (!productDetail) {
+      return NextResponse.json(
+        {
+          error:
+            "El producto no está en el catálogo local. Corre el sync de catálogo (npm run sync:tcg-catalog -- --dryRun=0).",
+        },
+        { status: 404 }
+      );
+    }
 
-    const resolvedPricing = pricing ?? pricingEntry ?? null;
-    const resolvedUrl = tcgUrl ?? productDetail?.url ?? card.tcgUrl ?? null;
+    // tcgplayerProductId es único: un producto solo puede ir a una carta.
+    const owner = await prisma.card.findFirst({
+      where: { tcgplayerProductId: String(numericProductId), NOT: { id: cardId } },
+      select: { id: true, code: true, alternateArt: true },
+    });
+    if (owner) {
+      return NextResponse.json(
+        {
+          error: `El producto ${numericProductId} ya está linkeado a la carta #${owner.id} (${owner.code}${owner.alternateArt ? ` · ${owner.alternateArt}` : ""}).`,
+        },
+        { status: 409 }
+      );
+    }
+
+    const resolvedPricing =
+      pricing ?? (await getCatalogProductPricing(productDetail));
+    const resolvedUrl = tcgUrl ?? productDetail.url ?? card.tcgUrl ?? null;
     const resolvedCurrency = currency ?? card.priceCurrency ?? "USD";
     const now = new Date();
     const data: Prisma.CardUpdateInput = {

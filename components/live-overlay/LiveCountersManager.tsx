@@ -1,20 +1,26 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
+  ArrowLeft,
+  ArrowRight,
   Check,
-  ChevronDown,
-  ChevronUp,
   Eye,
   EyeOff,
   Minus,
+  MoreHorizontal,
   Pencil,
   Plus,
+  SmilePlus,
   Trash2,
   X,
 } from "lucide-react";
 import {
-  LIVE_OVERLAY_COUNTER_ICON_MAX,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   LIVE_OVERLAY_COUNTER_LABEL_MAX,
   LIVE_OVERLAY_MAX_COUNTERS,
   counterDisplayName,
@@ -22,25 +28,36 @@ import {
 } from "@/lib/live-overlay/types";
 
 /**
- * CRUD de contadores del overlay (Live Desk): crear, renombrar, cambiar ícono,
- * mostrar/ocultar en el stream, reordenar, borrar y sumar/restar.
- * - variant "desktop": rejilla de tarjetas grandes.
- * - variant "mobile": lista compacta para gestionar desde el teléfono.
+ * CRUD de contadores del overlay (Live Desk).
+ * - El nombre es solo texto; el ícono se elige con un selector (IconPicker).
+ * - El número se puede escribir directo (EditableCount): tocas, escribes, Enter.
+ * - variant "desktop": rejilla de tarjetas · "mobile": lista a todo el ancho.
  */
 
 export type CounterActionResult = { ok: boolean; error?: string };
 
+type RunAction = (
+  payload: Record<string, unknown>,
+  loadingKey: string
+) => Promise<CounterActionResult>;
+
 type Props = {
   counters: LiveOverlayCounter[];
-  runAction: (
-    payload: Record<string, unknown>,
-    loadingKey: string
-  ) => Promise<CounterActionResult>;
+  runAction: RunAction;
   actionLoading: string | null;
   variant: "desktop" | "mobile";
 };
 
-const QUICK_ICONS = ["🔥", "💎", "⭐", "🃏", "📦", "🎁", "🏆", "❤️", "😱", "💩"];
+const MAX_COUNTER_VALUE = 99999;
+
+// Sin emojis verdes: el overlay va sobre chroma verde y se los comería.
+const COUNTER_ICONS = [
+  "🔥", "💎", "⭐", "✨", "⚡", "👑", "🏆", "🥇", "🥈", "🥉",
+  "🃏", "📦", "🎁", "🎯", "🎲", "🎉", "🚀", "💥", "💯", "❤️",
+  "💔", "😱", "😭", "🤯", "🥳", "🤑", "👀", "🙏", "💪", "💩",
+  "💰", "💵", "🪙", "☠️", "🏴‍☠️", "👒", "🍖", "⚓", "⚔️", "🗡️",
+  "🛡️", "🗺️", "🌊", "🍓", "🍩", "🐙", "🦀", "🦈",
+];
 
 export default function LiveCountersManager({
   counters,
@@ -49,6 +66,7 @@ export default function LiveCountersManager({
   variant,
 }: Props) {
   const [error, setError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const isDesktop = variant === "desktop";
   const atMax = counters.length >= LIVE_OVERLAY_MAX_COUNTERS;
 
@@ -69,32 +87,77 @@ export default function LiveCountersManager({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">
-          {counters.length}/{LIVE_OVERLAY_MAX_COUNTERS} contadores
-        </p>
+      {/* Encabezado: conteo + acciones globales */}
+      <div className="flex items-center gap-2">
+        <h2 className="mr-auto flex items-center gap-2 text-base font-bold text-slate-900">
+          Contadores
+          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-500">
+            {counters.length}/{LIVE_OVERLAY_MAX_COUNTERS}
+          </span>
+        </h2>
         {counters.length > 0 ? (
           <button
             type="button"
             onClick={() => act({ action: "reset_counters" }, "reset-all")}
-            className="text-xs font-semibold text-slate-500 hover:underline"
+            className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
           >
-            Poner todos en 0
+            Todo a 0
           </button>
         ) : null}
+        <button
+          type="button"
+          disabled={atMax}
+          onClick={() => setCreating(true)}
+          className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-40"
+          title={atMax ? `Máximo ${LIVE_OVERLAY_MAX_COUNTERS} contadores` : undefined}
+        >
+          <Plus className="h-4 w-4" /> Nuevo
+        </button>
       </div>
+      {counters.length > 0 ? (
+        <p className="-mt-2 text-xs text-slate-500">
+          Toca un número para escribirlo directo.
+        </p>
+      ) : null}
 
       {error ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
+        <div className="flex items-start justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <span>{error}</span>
+          <button type="button" aria-label="Cerrar" onClick={() => setError(null)}>
+            <X className="h-4 w-4" />
+          </button>
         </div>
+      ) : null}
+
+      {creating && !atMax ? (
+        <CounterForm
+          title="Nuevo contador"
+          submitLabel="Agregar"
+          onCancel={() => setCreating(false)}
+          onSubmit={async ({ label, icon }) => {
+            const ok = await act({ action: "create_counter", label, icon }, "counter-create");
+            if (ok) setCreating(false);
+            return ok;
+          }}
+        />
+      ) : null}
+
+      {counters.length === 0 && !creating ? (
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="flex min-h-[160px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 text-slate-500 hover:border-slate-400 hover:bg-slate-50"
+        >
+          <Plus className="h-6 w-6" />
+          <span className="text-sm font-semibold">Crea tu primer contador</span>
+        </button>
       ) : null}
 
       <div
         className={
           isDesktop
-            ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-            : "flex flex-col gap-3"
+            ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+            : "grid grid-cols-1 gap-3 min-[480px]:grid-cols-2"
         }
       >
         {counters.map((counter, index) => (
@@ -109,12 +172,14 @@ export default function LiveCountersManager({
             onMove={(direction) => move(index, direction)}
           />
         ))}
-
-        <NewCounterForm disabled={atMax} isDesktop={isDesktop} act={act} />
       </div>
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// Tarjeta de un contador
+// ---------------------------------------------------------------------------
 
 type CardProps = {
   counter: LiveOverlayCounter;
@@ -136,49 +201,49 @@ function CounterCard({
   onMove,
 }: CardProps) {
   const [editing, setEditing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [label, setLabel] = useState(counter.label);
-  const [icon, setIcon] = useState(counter.icon);
-  const saving = actionLoading === `edit-${counter.id}`;
+  const name = counterDisplayName(counter);
+  const stepping =
+    actionLoading === `plus-${counter.id}` || actionLoading === `minus-${counter.id}`;
 
-  const startEdit = () => {
-    setLabel(counter.label);
-    setIcon(counter.icon);
-    setEditing(true);
-  };
-
-  const save = async () => {
-    const ok = await act(
-      { action: "update_counter", counterId: counter.id, label, icon },
-      `edit-${counter.id}`
+  if (editing) {
+    return (
+      <CounterForm
+        title="Editar contador"
+        submitLabel="Guardar"
+        initialLabel={counter.label}
+        initialIcon={counter.icon}
+        onCancel={() => setEditing(false)}
+        onSubmit={async ({ label, icon }) => {
+          const ok = await act(
+            { action: "update_counter", counterId: counter.id, label, icon },
+            `edit-${counter.id}`
+          );
+          if (ok) setEditing(false);
+          return ok;
+        }}
+      />
     );
-    if (ok) setEditing(false);
-  };
+  }
 
   return (
     <div
-      className={`flex flex-col overflow-hidden rounded-3xl border bg-white shadow-sm ${
-        counter.visible ? "border-slate-200" : "border-dashed border-slate-300"
+      className={`flex flex-col overflow-hidden rounded-2xl border shadow-sm transition ${
+        counter.visible
+          ? "border-slate-200 bg-white"
+          : "border-dashed border-slate-300 bg-slate-50"
       }`}
     >
-      {/* Barra de herramientas */}
-      <div className="flex items-center gap-1 border-b border-slate-100 px-2 py-1.5">
-        <IconButton
-          label={isDesktop ? "Mover a la izquierda" : "Subir"}
-          disabled={isFirst}
-          onClick={() => onMove(-1)}
-        >
-          <ChevronUp className={`h-4 w-4 ${isDesktop ? "-rotate-90" : ""}`} />
-        </IconButton>
-        <IconButton
-          label={isDesktop ? "Mover a la derecha" : "Bajar"}
-          disabled={isLast}
-          onClick={() => onMove(1)}
-        >
-          <ChevronDown className={`h-4 w-4 ${isDesktop ? "-rotate-90" : ""}`} />
-        </IconButton>
-        <div className="flex-1" />
-        <IconButton
+      {/* Encabezado: ícono + nombre + visibilidad + menú */}
+      <div className="flex items-center gap-2 px-3 pt-3">
+        {counter.icon ? (
+          <span className="text-2xl leading-none">{counter.icon}</span>
+        ) : null}
+        <span className="min-w-0 flex-1 truncate font-black uppercase tracking-wide text-slate-700">
+          {counter.label}
+        </span>
+        <SmallButton
           label={counter.visible ? "Ocultar del stream" : "Mostrar en el stream"}
           onClick={() =>
             act(
@@ -192,228 +257,348 @@ function CounterCard({
           ) : (
             <EyeOff className="h-4 w-4 text-amber-600" />
           )}
-        </IconButton>
-        <IconButton label="Editar" onClick={startEdit}>
-          <Pencil className="h-4 w-4" />
-        </IconButton>
-        {confirmDelete ? (
-          <>
-            <button
-              type="button"
-              onClick={() =>
-                act({ action: "delete_counter", counterId: counter.id }, `delete-${counter.id}`)
-              }
-              className="h-8 rounded-lg bg-red-600 px-2.5 text-xs font-bold text-white hover:bg-red-700"
-            >
-              Borrar
-            </button>
-            <IconButton label="Cancelar" onClick={() => setConfirmDelete(false)}>
-              <X className="h-4 w-4" />
-            </IconButton>
-          </>
-        ) : (
-          <IconButton label="Borrar contador" onClick={() => setConfirmDelete(true)}>
-            <Trash2 className="h-4 w-4 text-red-500" />
-          </IconButton>
-        )}
-      </div>
-
-      {editing ? (
-        <form
-          className="flex flex-col gap-3 p-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            save();
+        </SmallButton>
+        <Popover
+          open={menuOpen}
+          onOpenChange={(open) => {
+            setMenuOpen(open);
+            if (!open) setConfirmDelete(false);
           }}
         >
-          <CounterFields icon={icon} label={label} onIcon={setIcon} onLabel={setLabel} />
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={(!label.trim() && !icon.trim()) || saving}
-              className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-40"
-            >
-              <Check className="h-4 w-4" /> Guardar
-            </button>
+          <PopoverTrigger asChild>
             <button
               type="button"
-              onClick={() => setEditing(false)}
-              className="h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600"
+              aria-label="Más opciones"
+              className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 data-[state=open]:bg-slate-100"
             >
-              Cancelar
+              <MoreHorizontal className="h-5 w-5" />
             </button>
-          </div>
-        </form>
-      ) : (
-        <>
-          <div
-            className={`flex flex-col items-center justify-center px-3 ${
-              isDesktop ? "py-6" : "py-3"
-            }`}
-          >
-            <span className="max-w-full truncate text-xl font-black uppercase tracking-wide text-slate-400">
-              {counterDisplayName(counter)}
-            </span>
-            <span
-              className={`font-black leading-none tabular-nums text-slate-900 ${
-                isDesktop ? "text-7xl" : "text-5xl"
-              }`}
-            >
-              {counter.value}
-            </span>
-            {!counter.visible ? (
-              <span className="mt-2 text-[11px] font-semibold text-amber-600">
-                Oculto en el stream
-              </span>
-            ) : null}
-          </div>
-          <div className="grid grid-cols-2 gap-px bg-slate-200">
-            <button
-              type="button"
-              aria-label={`Restar ${counterDisplayName(counter)}`}
-              disabled={counter.value <= 0}
-              onClick={() =>
-                act(
-                  { action: "decrement_counter", counterId: counter.id, amount: 1 },
-                  `minus-${counter.id}`
-                )
-              }
-              className="flex h-14 items-center justify-center bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-25"
-            >
-              <Minus className="h-7 w-7" strokeWidth={2.5} />
-            </button>
-            <button
-              type="button"
-              aria-label={`Sumar ${counterDisplayName(counter)}`}
-              onClick={() =>
-                act(
-                  { action: "increment_counter", counterId: counter.id, amount: 1 },
-                  `plus-${counter.id}`
-                )
-              }
-              className="flex h-14 items-center justify-center bg-amber-400 text-slate-900 hover:bg-amber-300"
-            >
-              <Plus className="h-8 w-8" strokeWidth={2.5} />
-            </button>
-          </div>
-        </>
-      )}
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-56 rounded-xl p-1.5">
+            <MenuItem
+              icon={Pencil}
+              label="Editar nombre / ícono"
+              onSelect={() => {
+                setMenuOpen(false);
+                setEditing(true);
+              }}
+            />
+            <MenuItem
+              icon={ArrowLeft}
+              label={isDesktop ? "Mover a la izquierda" : "Mover antes"}
+              disabled={isFirst}
+              onSelect={() => {
+                setMenuOpen(false);
+                onMove(-1);
+              }}
+            />
+            <MenuItem
+              icon={ArrowRight}
+              label={isDesktop ? "Mover a la derecha" : "Mover después"}
+              disabled={isLast}
+              onSelect={() => {
+                setMenuOpen(false);
+                onMove(1);
+              }}
+            />
+            <div className="my-1 h-px bg-slate-100" />
+            {confirmDelete ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  act({ action: "delete_counter", counterId: counter.id }, `delete-${counter.id}`);
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg bg-red-600 px-3 py-2.5 text-left text-sm font-bold text-white hover:bg-red-700"
+              >
+                <Trash2 className="h-4 w-4" /> Sí, borrar
+              </button>
+            ) : (
+              <MenuItem
+                icon={Trash2}
+                label="Borrar contador"
+                destructive
+                onSelect={() => setConfirmDelete(true)}
+              />
+            )}
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      {/* Número (toca para escribirlo) */}
+      <div
+        className={`flex flex-1 flex-col items-center justify-center px-3 ${
+          isDesktop ? "py-5" : "py-3"
+        }`}
+      >
+        <EditableCount
+          value={counter.value}
+          ariaLabel={`Valor de ${name}`}
+          onCommit={(value) =>
+            act({ action: "set_counter", counterId: counter.id, value }, `set-${counter.id}`)
+          }
+          className={`font-black leading-none tabular-nums text-slate-900 ${
+            isDesktop ? "text-7xl" : "text-6xl"
+          }`}
+        />
+        {!counter.visible ? (
+          <span className="mt-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+            Oculto en el stream
+          </span>
+        ) : null}
+      </div>
+
+      {/* − / + */}
+      <div className="grid grid-cols-2 gap-px border-t border-slate-200 bg-slate-200">
+        <button
+          type="button"
+          aria-label={`Restar ${name}`}
+          disabled={counter.value <= 0 || stepping}
+          onClick={() =>
+            act({ action: "decrement_counter", counterId: counter.id, amount: 1 }, `minus-${counter.id}`)
+          }
+          className="flex h-14 items-center justify-center bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 disabled:opacity-25"
+        >
+          <Minus className="h-7 w-7" strokeWidth={2.5} />
+        </button>
+        <button
+          type="button"
+          aria-label={`Sumar ${name}`}
+          disabled={stepping}
+          onClick={() =>
+            act({ action: "increment_counter", counterId: counter.id, amount: 1 }, `plus-${counter.id}`)
+          }
+          className="flex h-14 items-center justify-center bg-amber-400 text-slate-900 transition hover:bg-amber-300 active:scale-95 disabled:opacity-60"
+        >
+          <Plus className="h-8 w-8" strokeWidth={2.5} />
+        </button>
+      </div>
     </div>
   );
 }
 
-function NewCounterForm({
-  disabled,
-  isDesktop,
-  act,
-}: {
-  disabled: boolean;
-  isDesktop: boolean;
-  act: (payload: Record<string, unknown>, key: string) => Promise<boolean>;
-}) {
-  const [label, setLabel] = useState("");
-  const [icon, setIcon] = useState("");
-  const canSubmit = !disabled && (label.trim() || icon.trim());
+// ---------------------------------------------------------------------------
+// Formulario (crear / editar): ícono con selector + nombre en texto
+// ---------------------------------------------------------------------------
 
-  const submit = async () => {
-    if (!canSubmit) return;
-    const ok = await act({ action: "create_counter", label, icon }, "counter-create");
-    if (ok) {
-      setLabel("");
-      setIcon("");
-    }
-  };
+function CounterForm({
+  title,
+  submitLabel,
+  initialLabel = "",
+  initialIcon = "",
+  onCancel,
+  onSubmit,
+}: {
+  title: string;
+  submitLabel: string;
+  initialLabel?: string;
+  initialIcon?: string;
+  onCancel: () => void;
+  onSubmit: (values: { label: string; icon: string }) => Promise<boolean>;
+}) {
+  const [label, setLabel] = useState(initialLabel);
+  const [icon, setIcon] = useState(initialIcon);
+  const [saving, setSaving] = useState(false);
+  const canSubmit = Boolean(label.trim() || icon) && !saving;
 
   return (
     <form
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        submit();
+        if (!canSubmit) return;
+        setSaving(true);
+        await onSubmit({ label: label.trim(), icon });
+        setSaving(false);
       }}
-      className={`flex flex-col gap-3 rounded-3xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-4 ${
-        isDesktop ? "min-h-[220px] justify-center" : ""
-      }`}
+      className="flex flex-col gap-3 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm ring-4 ring-slate-100"
     >
-      <p className="text-sm font-bold text-slate-700">Nuevo contador</p>
-      {disabled ? (
-        <p className="text-xs text-slate-500">
-          Llegaste al máximo de {LIVE_OVERLAY_MAX_COUNTERS}. Borra uno para agregar otro.
-        </p>
-      ) : (
-        <>
-          <CounterFields icon={icon} label={label} onIcon={setIcon} onLabel={setLabel} />
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-amber-400 text-sm font-bold text-slate-900 hover:bg-amber-300 disabled:opacity-40"
-          >
-            <Plus className="h-4 w-4" /> Agregar
-          </button>
-        </>
-      )}
+      <p className="text-sm font-bold text-slate-900">{title}</p>
+      <div className="flex gap-2">
+        <IconPicker value={icon} onChange={setIcon} />
+        <input
+          autoFocus
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          maxLength={LIVE_OVERLAY_COUNTER_LABEL_MAX}
+          placeholder="Nombre (ej. Packs, AA, SR)"
+          aria-label="Nombre del contador"
+          className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-slate-400"
+        />
+      </div>
+      <p className="text-[11px] text-slate-400">Pon un nombre, un ícono o los dos.</p>
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={!canSubmit}
+          className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-40"
+        >
+          <Check className="h-4 w-4" /> {submitLabel}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+        >
+          Cancelar
+        </button>
+      </div>
     </form>
   );
 }
 
-function CounterFields({
-  icon,
-  label,
-  onIcon,
-  onLabel,
+/** Botón "Ícono" que abre la galería de emojis. */
+export function IconPicker({
+  value,
+  onChange,
 }: {
-  icon: string;
-  label: string;
-  onIcon: (value: string) => void;
-  onLabel: (value: string) => void;
+  value: string;
+  onChange: (icon: string) => void;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
-        <input
-          value={icon}
-          onChange={(e) => onIcon(e.target.value)}
-          maxLength={LIVE_OVERLAY_COUNTER_ICON_MAX}
-          placeholder="🙂"
-          aria-label="Ícono (emoji)"
-          className="h-10 w-16 rounded-xl border border-slate-200 bg-white text-center text-xl outline-none placeholder:opacity-30 placeholder:grayscale focus:border-slate-400"
-        />
-        <input
-          value={label}
-          onChange={(e) => onLabel(e.target.value)}
-          maxLength={LIVE_OVERLAY_COUNTER_LABEL_MAX}
-          placeholder="Nombre (ej. Packs, AA, SR)"
-          aria-label="Nombre del contador"
-          className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-400"
-        />
-      </div>
-      <div className="flex flex-wrap gap-1">
-        {QUICK_ICONS.map((emoji) => (
-          <button
-            key={emoji}
-            type="button"
-            onClick={() => onIcon(icon === emoji ? "" : emoji)}
-            aria-label={`Usar ${emoji}`}
-            className={`grid h-8 w-8 place-items-center rounded-lg text-lg transition ${
-              icon === emoji ? "bg-slate-900/10 ring-2 ring-slate-900/30" : "hover:bg-slate-200/70"
-            }`}
-          >
-            {emoji}
-          </button>
-        ))}
-      </div>
-      <p className="text-[11px] text-slate-400">Pon un nombre, un ícono o los dos.</p>
-    </div>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={value ? `Ícono ${value}, cambiar` : "Elegir ícono"}
+          className={`flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-semibold transition data-[state=open]:border-slate-400 ${
+            value
+              ? "w-14 border-slate-300 bg-slate-50 text-2xl"
+              : "border-dashed border-slate-300 text-slate-500 hover:bg-slate-50"
+          }`}
+        >
+          {value ? (
+            value
+          ) : (
+            <>
+              <SmilePlus className="h-4 w-4" /> Ícono
+            </>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" collisionPadding={12} className="w-[19rem] rounded-xl p-3">
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Elige un ícono
+          </p>
+          {value ? (
+            <button
+              type="button"
+              onClick={() => {
+                onChange("");
+                setOpen(false);
+              }}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-900 hover:underline"
+            >
+              Quitar ícono
+            </button>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-8 gap-1">
+          {COUNTER_ICONS.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              aria-label={`Usar ${emoji}`}
+              onClick={() => {
+                onChange(emoji);
+                setOpen(false);
+              }}
+              className={`grid aspect-square place-items-center rounded-lg text-xl transition hover:bg-slate-100 ${
+                value === emoji ? "bg-slate-900/10 ring-2 ring-slate-900/40" : ""
+              }`}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
-function IconButton({
+/**
+ * Número editable: se ve como texto; al tocarlo se vuelve un input numérico.
+ * Enter o salir del campo guarda; Esc cancela.
+ */
+export function EditableCount({
+  value,
+  onCommit,
+  className = "",
+  ariaLabel,
+}: {
+  value: number;
+  onCommit: (value: number) => void;
+  className?: string;
+  ariaLabel: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const cancelled = useRef(false);
+
+  const start = () => {
+    cancelled.current = false;
+    setDraft(String(value));
+    setEditing(true);
+  };
+
+  const finish = () => {
+    setEditing(false);
+    if (cancelled.current) return;
+    const parsed = Number(draft);
+    if (draft.trim() === "" || !Number.isFinite(parsed)) return;
+    const next = Math.min(MAX_COUNTER_VALUE, Math.max(0, Math.trunc(parsed)));
+    if (next !== value) onCommit(next);
+  };
+
+  if (editing) {
+    return (
+      <input
+        autoFocus
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={MAX_COUNTER_VALUE}
+        value={draft}
+        aria-label={ariaLabel}
+        onChange={(e) => setDraft(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()}
+        onBlur={finish}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            cancelled.current = true;
+            e.currentTarget.blur();
+          }
+        }}
+        className={`${className} w-full max-w-[6ch] rounded-xl border-2 border-slate-900 bg-white text-center outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+      />
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={start}
+      aria-label={`${ariaLabel}: ${value}. Toca para escribir otro número`}
+      title="Toca para escribir el número"
+      className={`${className} cursor-text rounded-xl px-2 transition hover:bg-slate-100 active:bg-slate-200`}
+    >
+      {value}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Piezas pequeñas
+// ---------------------------------------------------------------------------
+
+function SmallButton({
   label,
-  disabled,
   onClick,
   children,
 }: {
   label: string;
-  disabled?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -422,11 +607,38 @@ function IconButton({
       type="button"
       aria-label={label}
       title={label}
-      disabled={disabled}
       onClick={onClick}
-      className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-25"
+      className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800"
     >
       {children}
+    </button>
+  );
+}
+
+function MenuItem({
+  icon: Icon,
+  label,
+  destructive,
+  disabled,
+  onSelect,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  destructive?: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onSelect}
+      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition disabled:opacity-30 ${
+        destructive ? "text-red-600 hover:bg-red-50" : "text-slate-700 hover:bg-slate-100"
+      }`}
+    >
+      <Icon className={`h-4 w-4 ${destructive ? "text-red-500" : "text-slate-400"}`} />
+      {label}
     </button>
   );
 }

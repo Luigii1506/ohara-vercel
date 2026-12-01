@@ -8,6 +8,8 @@ import {
   type LiveOverlayScene,
   type LiveOverlayState,
 } from "@/lib/live-overlay/types";
+import { Lilita_One } from "next/font/google";
+import { PALM, outlinedText, stickerShadow } from "@/components/live-overlay/overlayTheme";
 import ConfettiLayer from "@/components/live-overlay/scenes/ConfettiLayer";
 import FxLayer, { type FxVariant } from "@/components/live-overlay/scenes/FxLayer";
 import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
@@ -311,6 +313,9 @@ function HitFlashSprite({ resetKey }: { resetKey: string }) {
   );
 }
 
+// Tipografía display del HUD (gruesa y redondeada, estilo Palmstreet).
+const hudFont = Lilita_One({ weight: "400", subsets: ["latin"], display: "swap" });
+
 const EMPTY_STATE: LiveOverlayState = {
   currentCard: null,
   counters: [],
@@ -330,7 +335,7 @@ const EMPTY_STATE: LiveOverlayState = {
 export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps) {
   const [state, setState] = useState<LiveOverlayState>(EMPTY_STATE);
   const visibleCounters = state.counters.filter((counter) => counter.visible);
-  const compactCounters = visibleCounters.length > 6;
+  const compactCounters = visibleCounters.length > 5;
   // Ráfagas de confeti (botón 🎊). Cada disparo AGREGA una ráfaga; las anteriores
   // terminan su transición sin reiniciarse. Cada una se auto-quita al terminar.
   const [confettiBursts, setConfettiBursts] = useState<string[]>([]);
@@ -734,6 +739,11 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
       {/* Lienzo FIJO 710×1265 (vertical) — fondo verde chroma-key. */}
       <div className="relative h-[1265px] w-[710px] shrink-0 overflow-hidden bg-[#28ce2b]">
         <style>{`
+          @keyframes overlay-counter-pop {
+            0%   { transform: scale(1); }
+            40%  { transform: scale(1.35) rotate(-4deg); }
+            100% { transform: scale(1) rotate(0); }
+          }
           @keyframes overlay-card-in {
             0%   { opacity: 0; transform: translateY(48px) scale(0.9); }
             100% { opacity: 1; transform: translateY(0) scale(1); }
@@ -854,35 +864,74 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           </div>
         ) : (
         <>
-        {/* Contadores (dinámicos, desde el Live Desk): píldoras en el borde
-            izquierdo. Con más de 6 visibles se compactan para no tapar la carta. */}
+        {/* Contadores (dinámicos, desde el Live Desk): marcadores Palmstreet
+            en columna a la izquierda, DENTRO de la zona segura (32px). Miden
+            120px de ancho: entre el borde seguro y la carta (que empieza en
+            x=180) queda aire, nunca la tapan. Con más de 5 visibles se compactan.
+            El número rebota cada vez que cambia. */}
         {visibleCounters.length > 0 ? (
           <div
-            className={`absolute left-0 top-1/2 z-10 flex -translate-y-1/2 flex-col ${
-              compactCounters ? "gap-2" : "gap-3"
+            className={`${hudFont.className} absolute left-8 top-1/2 z-10 flex w-[120px] -translate-y-1/2 flex-col ${
+              compactCounters ? "gap-4" : "gap-5"
             }`}
           >
             {visibleCounters.map((counter) => (
               <div
                 key={counter.id}
-                className={`-ml-8 flex max-w-[300px] items-center rounded-full border-[3px] border-cyan-400 bg-black shadow-[0_6px_22px_rgba(0,0,0,0.45)] ${
-                  compactCounters ? "gap-2 py-1.5 pl-10 pr-4" : "gap-3 py-2 pl-11 pr-6"
-                }`}
+                className="flex -rotate-2 flex-col overflow-hidden rounded-2xl border-[4px] text-center"
+                style={{
+                  background: PALM.ink,
+                  borderColor: PALM.ink,
+                  boxShadow: stickerShadow(compactCounters ? 5 : 7),
+                }}
               >
-                <span
-                  className={`min-w-0 truncate font-black uppercase leading-none tracking-tight text-white ${
-                    compactCounters ? "text-2xl" : "text-3xl"
+                <div
+                  className={`flex min-w-0 items-center justify-center gap-1.5 px-2 ${
+                    compactCounters ? "py-1" : "py-1.5"
                   }`}
+                  style={{ color: PALM.white }}
                 >
-                  {counterDisplayName(counter)}
-                </span>
-                <span
-                  className={`shrink-0 font-black leading-none tabular-nums text-[#ff2d6f] ${
-                    compactCounters ? "text-3xl" : "text-4xl"
+                  {counter.icon ? (
+                    <span
+                      className={`shrink-0 leading-none ${
+                        counter.label
+                          ? compactCounters
+                            ? "text-[18px]"
+                            : "text-[22px]"
+                          : compactCounters
+                            ? "text-[24px]"
+                            : "text-[30px]"
+                      }`}
+                    >
+                      {counter.icon}
+                    </span>
+                  ) : null}
+                  {counter.label ? (
+                    <span
+                      className={`min-w-0 truncate uppercase leading-none tracking-wide ${
+                        compactCounters ? "text-[18px]" : "text-[22px]"
+                      }`}
+                    >
+                      {counter.label}
+                    </span>
+                  ) : null}
+                </div>
+                <div
+                  className={`flex items-center justify-center border-t-[4px] ${
+                    compactCounters ? "py-0.5" : "py-1"
                   }`}
+                  style={{ background: PALM.lime, borderColor: PALM.ink }}
                 >
-                  {counter.value}
-                </span>
+                  <span
+                    key={counter.value}
+                    className={`inline-block leading-none tabular-nums [animation:overlay-counter-pop_0.4s_cubic-bezier(0.34,1.56,0.64,1)] ${
+                      compactCounters ? "text-[40px]" : "text-[56px]"
+                    }`}
+                    style={{ color: PALM.ink }}
+                  >
+                    {counter.value}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
@@ -905,12 +954,23 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
               />
             ) : null}
 
-            <div className="w-[290px] rounded-2xl bg-black/80 px-4 py-3.5 text-center text-white backdrop-blur">
-              <div className="text-4xl font-black leading-none tracking-tight">
+            <div
+              className={`${hudFont.className} mt-2 w-[300px] -rotate-1 rounded-2xl border-[4px] px-4 py-3.5 text-center`}
+              style={{
+                background: PALM.ink,
+                borderColor: PALM.ink,
+                color: PALM.white,
+                boxShadow: stickerShadow(7),
+              }}
+            >
+              <div className="text-[40px] leading-none tracking-wide">
                 {state.currentCard.code}
               </div>
               {state.currentCard.rarity || state.currentCard.alternateArt ? (
-                <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-base font-bold uppercase tracking-wide text-amber-300">
+                <div
+                  className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-lg uppercase tracking-wide"
+                  style={{ color: PALM.lime }}
+                >
                   {state.currentCard.rarity ? (
                     <span>{state.currentCard.rarity}</span>
                   ) : null}
@@ -920,7 +980,10 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
                 </div>
               ) : null}
               {state.currentCard.price != null ? (
-                <div className="mt-2 text-4xl font-black text-[#ff2d6f]">
+                <div
+                  className="mx-auto mt-3 w-fit -skew-x-6 rounded-xl border-[3px] px-4 py-1 text-[38px] leading-none"
+                  style={{ background: PALM.lime, borderColor: PALM.white, color: PALM.ink }}
+                >
                   $
                   {Number(state.currentCard.price).toLocaleString("en-US", {
                     minimumFractionDigits: 2,
@@ -936,49 +999,75 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* Modalidad: letrero animado arriba (SUBASTA, BATALLAS, PACKS…) */}
         {mode ? (
-          <div className="absolute inset-x-0 top-6 z-20 flex justify-center px-6">
+          <div className={`${hudFont.className} absolute inset-x-8 top-8 z-20 flex justify-center`}>
             <div
               key={String(mode.props.label)}
-              className="flex items-center gap-3 rounded-2xl border-[3px] px-8 py-3 shadow-[0_10px_40px_rgba(0,0,0,0.5)] [animation:overlay-mode-in_0.5s_cubic-bezier(0.34,1.56,0.64,1)]"
-              style={{
-                background: "rgba(0,0,0,0.82)",
-                borderColor: (mode.props.accent as string) || "#f5b301",
-              }}
+              className="[animation:overlay-mode-in_0.5s_cubic-bezier(0.34,1.56,0.64,1)]"
             >
-              {mode.props.emoji ? (
-                <span className="text-4xl leading-none">
-                  {String(mode.props.emoji)}
+              {/* Sticker lima inclinado con título blanco contorneado
+                  (estilo portada Palmstreet). El acento del modo es la franja. */}
+              <div
+                className="relative flex -rotate-2 -skew-x-6 items-center gap-3 overflow-hidden rounded-2xl border-[4px] px-8 pb-4 pt-2"
+                style={{
+                  background: PALM.lime,
+                  borderColor: PALM.ink,
+                  boxShadow: stickerShadow(9),
+                }}
+              >
+                {mode.props.emoji ? (
+                  <span className="text-[44px] leading-none">
+                    {String(mode.props.emoji)}
+                  </span>
+                ) : null}
+                <span
+                  className="text-[48px] uppercase leading-none tracking-wide"
+                  style={{ color: PALM.white, ...outlinedText(4, 6) }}
+                >
+                  {String(mode.props.label)}
                 </span>
-              ) : null}
-              <span className="text-4xl font-black uppercase tracking-wider text-white">
-                {String(mode.props.label)}
-              </span>
+                <span
+                  aria-hidden
+                  className="absolute inset-x-0 bottom-0 h-2"
+                  style={{ background: (mode.props.accent as string) || PALM.ink }}
+                />
+              </div>
             </div>
           </div>
         ) : null}
 
         {/* Barra de meta */}
         {goal ? (
-          <div className="absolute inset-x-0 top-[92px] z-20 flex justify-center px-8">
-            <div className="w-[560px] max-w-full rounded-2xl bg-black/80 px-5 py-3 shadow-[0_10px_40px_rgba(0,0,0,0.5)] backdrop-blur">
-              <div className="mb-1.5 flex items-baseline justify-between">
-                <span className="text-xl font-black uppercase tracking-wide text-white">
+          <div className={`${hudFont.className} absolute inset-x-8 top-[128px] z-20 flex justify-center`}>
+            <div
+              className="w-[560px] max-w-full rounded-2xl border-[4px] px-5 py-3"
+              style={{
+                background: PALM.ink,
+                borderColor: PALM.ink,
+                boxShadow: stickerShadow(7),
+              }}
+            >
+              <div className="mb-2 flex items-baseline justify-between">
+                <span
+                  className="text-2xl uppercase tracking-wide"
+                  style={{ color: PALM.white }}
+                >
                   {String(goal.props.label || "Meta")}
                 </span>
-                <span className="text-xl font-black tabular-nums text-amber-300">
+                <span className="text-2xl tabular-nums" style={{ color: PALM.lime }}>
                   {goalCurrent}
                   {goal.props.unit ? ` ${String(goal.props.unit)}` : ""}
-                  <span className="text-white/50"> / {goalTarget}</span>
+                  <span style={{ color: "rgba(255,255,255,0.55)" }}> / {goalTarget}</span>
                 </span>
               </div>
-              <div className="h-4 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-5 w-full overflow-hidden rounded-full border-[3px]"
+                style={{ background: "rgba(255,255,255,0.12)", borderColor: PALM.white }}
+              >
                 <div
                   className="h-full rounded-full transition-[width] duration-500 ease-out"
                   style={{
                     width: `${goalPct}%`,
-                    background:
-                      (goal.props.accent as string) ||
-                      "linear-gradient(90deg,#ff2d6f,#f5b301)",
+                    background: (goal.props.accent as string) || PALM.lime,
                   }}
                 />
               </div>
@@ -988,20 +1077,28 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* Banner persistente (lower-third) */}
         {banner ? (
-          <div className="absolute inset-x-0 bottom-16 z-20 flex justify-center px-6">
+          <div className={`${hudFont.className} absolute inset-x-8 bottom-16 z-20 flex justify-center`}>
             <div
-              className="max-w-[620px] rounded-2xl border-[3px] px-8 py-4 text-center shadow-[0_10px_40px_rgba(0,0,0,0.5)] backdrop-blur"
+              className="relative max-w-full overflow-hidden rounded-2xl border-[4px] px-8 pb-4 pt-5 text-center"
               style={{
-                background: "rgba(0,0,0,0.82)",
-                borderColor:
-                  (banner.props.accent as string) || "#f5b301",
+                background: PALM.ink,
+                borderColor: PALM.ink,
+                boxShadow: stickerShadow(8),
               }}
             >
-              <div className="text-4xl font-black leading-tight text-white">
+              <span
+                aria-hidden
+                className="absolute inset-x-0 top-0 h-2"
+                style={{ background: (banner.props.accent as string) || PALM.lime }}
+              />
+              <div className="text-[40px] leading-tight" style={{ color: PALM.white }}>
                 {String(banner.props.text ?? "")}
               </div>
               {banner.props.subtitle ? (
-                <div className="mt-1 text-xl font-bold uppercase tracking-wide text-amber-300">
+                <div
+                  className="mt-1 text-2xl uppercase tracking-wide"
+                  style={{ color: PALM.lime }}
+                >
                   {String(banner.props.subtitle)}
                 </div>
               ) : null}
@@ -1279,7 +1376,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* Aviso de audio bloqueado (solo hasta el primer clic; en OBS no sale) */}
         {!audioReady ? (
-          <div className="absolute bottom-4 left-1/2 z-[70] -translate-x-1/2 animate-pulse rounded-full bg-black/85 px-5 py-2.5 text-base font-bold text-white shadow-lg">
+          <div className="absolute bottom-8 left-1/2 z-[70] -translate-x-1/2 animate-pulse rounded-full bg-black/85 px-5 py-2.5 text-base font-bold text-white shadow-lg">
             🔊 Clic para activar sonido
           </div>
         ) : null}

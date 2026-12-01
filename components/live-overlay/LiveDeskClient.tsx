@@ -23,6 +23,7 @@ import { LIVE_OVERLAY_SFX } from "@/lib/live-overlay/sfx";
 import { LIVE_OVERLAY_COMBOS } from "@/lib/live-overlay/combos";
 import VideoTrimmer from "@/components/live-overlay/VideoTrimmer";
 import LiveCountersManager, {
+  EditableCount,
   type CounterActionResult,
 } from "@/components/live-overlay/LiveCountersManager";
 import { Copy, ExternalLink, Loader2, Minus, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
@@ -2790,7 +2791,7 @@ export default function LiveDeskClient({
               {searchBody}
             </>
           ) : desktopTab === "counters" ? (
-            <div className="mx-auto max-w-5xl">
+            <div className="mx-auto max-w-6xl">
               <LiveCountersManager
                 variant="desktop"
                 counters={state.counters}
@@ -2867,9 +2868,17 @@ export default function LiveDeskClient({
                     <span className="max-w-full truncate text-xl font-black uppercase tracking-wide text-slate-400">
                       {name}
                     </span>
-                    <span className="text-7xl font-black leading-none tabular-nums text-slate-900">
-                      {counter.value}
-                    </span>
+                    <EditableCount
+                      value={counter.value}
+                      ariaLabel={`Valor de ${name}`}
+                      onCommit={(value) =>
+                        runAction(
+                          { action: "set_counter", counterId: counter.id, value },
+                          `tset-${counter.id}`
+                        )
+                      }
+                      className="text-7xl font-black leading-none tabular-nums text-slate-900"
+                    />
                   </div>
                   <div className="grid grid-cols-2 gap-px bg-slate-200">
                     <button
@@ -3258,9 +3267,17 @@ export default function LiveDeskClient({
                           <span className="max-w-full truncate text-lg font-black uppercase leading-none tracking-wide text-slate-400">
                             {name}
                           </span>
-                          <span className="mt-1 text-6xl font-black leading-none tabular-nums text-slate-900">
-                            {counter.value}
-                          </span>
+                          <EditableCount
+                            value={counter.value}
+                            ariaLabel={`Valor de ${name}`}
+                            onCommit={(value) =>
+                              runAction(
+                                { action: "set_counter", counterId: counter.id, value },
+                                `mset-${counter.id}`
+                              )
+                            }
+                            className="mt-1 text-6xl font-black leading-none tabular-nums text-slate-900"
+                          />
                         </div>
 
                         <button

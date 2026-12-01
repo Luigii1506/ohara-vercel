@@ -1,7 +1,20 @@
 "use client";
 
 import React, { useState } from "react";
-import { Lock, Globe, MoreHorizontal } from "lucide-react";
+import {
+  Lock,
+  Globe,
+  MoreHorizontal,
+  Eye,
+  Share2,
+  Pencil,
+  Trash2,
+} from "lucide-react";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { UserList } from "@/types";
 import { getListPurposeLabel } from "@/lib/lists/purpose";
 
@@ -31,6 +44,10 @@ export const CollectionCard: React.FC<CollectionCardProps> = ({
   formatCurrency,
 }) => {
   const [showMenu, setShowMenu] = useState(false);
+  const runAndClose = (action: () => void) => {
+    setShowMenu(false);
+    action();
+  };
   const cardCount = list._count?.cards || 0;
   const hasValue = list.totalValue !== undefined && list.totalValue > 0;
   const themeColor = list.color || "#3B82F6";
@@ -107,57 +124,87 @@ export const CollectionCard: React.FC<CollectionCardProps> = ({
         >
           Agregar
         </button>
-        <div className="relative">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowMenu(!showMenu);
-            }}
-            className="w-9 sm:w-10 h-9 sm:h-10 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+        {/* Popover (portal): no lo recorta el overflow-hidden de la tarjeta. */}
+        <Popover open={showMenu} onOpenChange={setShowMenu}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label="Más opciones"
+              onClick={(e) => e.stopPropagation()}
+              className="w-9 sm:w-10 h-9 sm:h-10 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-700 transition-colors"
+            >
+              <MoreHorizontal className="w-5 h-5" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            side="top"
+            sideOffset={6}
+            collisionPadding={12}
+            className="w-52 p-1.5 rounded-xl"
+            onClick={(e) => e.stopPropagation()}
           >
-            <MoreHorizontal className="w-5 h-5" />
-          </button>
-          
-          {showMenu && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setShowMenu(false)} />
-              <div className="absolute right-0 bottom-11 w-36 bg-white rounded-lg shadow-lg border border-slate-200 py-1 z-50">
-                <button
-                  onClick={() => { onPreview(list); setShowMenu(false); }}
-                  className="w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
-                >
-                  Vista rápida
-                </button>
-                <button
-                  onClick={() => { onShare(list); setShowMenu(false); }}
-                  className="w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
-                >
-                  Compartir
-                </button>
-                <button
-                  onClick={() => { onEdit(list); setShowMenu(false); }}
-                  className="w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
-                >
-                  Editar
-                </button>
-                {list.isDeletable && (
-                  <>
-                    <div className="border-t border-slate-100 my-1" />
-                    <button
-                      onClick={() => { onDelete(list); setShowMenu(false); }}
-                      className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
-                    >
-                      Eliminar
-                    </button>
-                  </>
-                )}
-              </div>
-            </>
-          )}
-        </div>
+            <div role="menu" className="flex flex-col">
+              <MenuItem
+                icon={Eye}
+                label="Vista rápida"
+                onSelect={() => runAndClose(() => onPreview(list))}
+              />
+              <MenuItem
+                icon={Share2}
+                label="Compartir"
+                hint={list.isPublic ? undefined : "Privada"}
+                onSelect={() => runAndClose(() => onShare(list))}
+              />
+              <MenuItem
+                icon={Pencil}
+                label="Editar"
+                onSelect={() => runAndClose(() => onEdit(list))}
+              />
+              {list.isDeletable && (
+                <>
+                  <div className="my-1 h-px bg-slate-100" />
+                  <MenuItem
+                    icon={Trash2}
+                    label="Eliminar"
+                    destructive
+                    onSelect={() => runAndClose(() => onDelete(list))}
+                  />
+                </>
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
     </div>
   );
 };
+
+type MenuItemProps = {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  hint?: string;
+  destructive?: boolean;
+  onSelect: () => void;
+};
+
+const MenuItem = ({ icon: Icon, label, hint, destructive, onSelect }: MenuItemProps) => (
+  <button
+    type="button"
+    role="menuitem"
+    onClick={onSelect}
+    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors focus:outline-none ${
+      destructive
+        ? "text-red-600 hover:bg-red-50 focus-visible:bg-red-50"
+        : "text-slate-700 hover:bg-slate-100 focus-visible:bg-slate-100"
+    }`}
+  >
+    <Icon className={`h-4 w-4 shrink-0 ${destructive ? "text-red-500" : "text-slate-400"}`} />
+    <span className="flex-1">{label}</span>
+    {hint ? (
+      <span className="text-[11px] font-normal text-slate-400">{hint}</span>
+    ) : null}
+  </button>
+);
 
 export default CollectionCard;

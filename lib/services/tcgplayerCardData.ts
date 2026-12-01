@@ -232,6 +232,7 @@ export function classifyAlternateArt(
   if (/1st anniversary/.test(n)) return "1st Anniversary";
   if (/2nd anniversary/.test(n)) return "2nd Anniversary";
   if (/3rd anniversary/.test(n)) return "3rd Anniversary";
+  if (/4th anniversary/.test(n)) return "4th Anniversary";
   if (/jolly roger/.test(n)) return "Jolly Roger Foil";
   if (/textured/.test(n)) return "Textured Foil";
   if (/full art/.test(n)) return "Full Art";

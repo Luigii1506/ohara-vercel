@@ -1387,7 +1387,9 @@ model OfficialSyncItem {
 model LiveOverlayState {
   token          String   @id
   currentCard    Json?
-  rarityCounters Json
+  /// LiveOverlayCounter[] (contadores dinámicos). La columna conserva su
+  /// nombre histórico; filas viejas traen { AA, SR, 💩 } y se migran al leer.
+  counters       Json     @map("rarityCounters")
   scenes         Json?
   bracket        Json?
   videoClips     Json?

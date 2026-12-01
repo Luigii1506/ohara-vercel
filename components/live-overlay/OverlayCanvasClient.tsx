@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  LIVE_OVERLAY_RARITY_COUNTER_KEYS,
+  counterDisplayName,
   createDefaultBattleConfig,
   normalizeLiveOverlayState,
   type LiveOverlayScene,
@@ -313,13 +313,7 @@ function HitFlashSprite({ resetKey }: { resetKey: string }) {
 
 const EMPTY_STATE: LiveOverlayState = {
   currentCard: null,
-  rarityCounters: LIVE_OVERLAY_RARITY_COUNTER_KEYS.reduce(
-    (accumulator, key) => {
-      accumulator[key] = 0;
-      return accumulator;
-    },
-    {} as LiveOverlayState["rarityCounters"]
-  ),
+  counters: [],
   scenes: [],
   bracket: null,
   videoClips: [],
@@ -335,6 +329,8 @@ const EMPTY_STATE: LiveOverlayState = {
 
 export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps) {
   const [state, setState] = useState<LiveOverlayState>(EMPTY_STATE);
+  const visibleCounters = state.counters.filter((counter) => counter.visible);
+  const compactCounters = visibleCounters.length > 6;
   // Ráfagas de confeti (botón 🎊). Cada disparo AGREGA una ráfaga; las anteriores
   // terminan su transición sin reiniciarse. Cada una se auto-quita al terminar.
   const [confettiBursts, setConfettiBursts] = useState<string[]>([]);
@@ -858,22 +854,39 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           </div>
         ) : (
         <>
-        {/* Contadores: SIEMPRE los 5, píldoras compactas en el borde izquierdo. */}
-        <div className="absolute left-0 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-3">
-          {LIVE_OVERLAY_RARITY_COUNTER_KEYS.map((rarity) => (
-            <div
-              key={rarity}
-              className="-ml-8 flex items-center gap-3 rounded-full border-[3px] border-cyan-400 bg-black py-2 pl-11 pr-6 shadow-[0_6px_22px_rgba(0,0,0,0.45)]"
-            >
-              <span className="text-3xl font-black uppercase leading-none tracking-tight text-white">
-                {rarity}
-              </span>
-              <span className="text-4xl font-black leading-none text-[#ff2d6f]">
-                {state.rarityCounters[rarity]}
-              </span>
-            </div>
-          ))}
-        </div>
+        {/* Contadores (dinámicos, desde el Live Desk): píldoras en el borde
+            izquierdo. Con más de 6 visibles se compactan para no tapar la carta. */}
+        {visibleCounters.length > 0 ? (
+          <div
+            className={`absolute left-0 top-1/2 z-10 flex -translate-y-1/2 flex-col ${
+              compactCounters ? "gap-2" : "gap-3"
+            }`}
+          >
+            {visibleCounters.map((counter) => (
+              <div
+                key={counter.id}
+                className={`-ml-8 flex max-w-[300px] items-center rounded-full border-[3px] border-cyan-400 bg-black shadow-[0_6px_22px_rgba(0,0,0,0.45)] ${
+                  compactCounters ? "gap-2 py-1.5 pl-10 pr-4" : "gap-3 py-2 pl-11 pr-6"
+                }`}
+              >
+                <span
+                  className={`min-w-0 truncate font-black uppercase leading-none tracking-tight text-white ${
+                    compactCounters ? "text-2xl" : "text-3xl"
+                  }`}
+                >
+                  {counterDisplayName(counter)}
+                </span>
+                <span
+                  className={`shrink-0 font-black leading-none tabular-nums text-[#ff2d6f] ${
+                    compactCounters ? "text-3xl" : "text-4xl"
+                  }`}
+                >
+                  {counter.value}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
 
         {/* Carta en vivo: anclada por ARRIBA (top fijo) para que al agrandar la
             imagen crezca solo hacia abajo, donde hay espacio. El `key` por id

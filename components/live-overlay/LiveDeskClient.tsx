@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CardWithCollectionData } from "@/types";
 import {
-  LIVE_OVERLAY_RARITY_COUNTER_KEYS,
+  counterDisplayName,
   createDefaultBattleConfig,
   createEmptyBracket,
   deriveLiveOverlayBattleOutcome,
@@ -13,7 +13,6 @@ import {
   type LiveOverlayBattlePower,
   type LiveOverlayBracket,
   type LiveOverlayCard,
-  type LiveOverlayRarityCounterKey,
   type LiveOverlayState,
   type LiveOverlayVideoClip,
 } from "@/lib/live-overlay/types";
@@ -23,6 +22,9 @@ import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
 import { LIVE_OVERLAY_SFX } from "@/lib/live-overlay/sfx";
 import { LIVE_OVERLAY_COMBOS } from "@/lib/live-overlay/combos";
 import VideoTrimmer from "@/components/live-overlay/VideoTrimmer";
+import LiveCountersManager, {
+  type CounterActionResult,
+} from "@/components/live-overlay/LiveCountersManager";
 import { Copy, ExternalLink, Loader2, Minus, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import {
   colorOptions,
@@ -69,13 +71,7 @@ type ProductApiItem = {
 
 const EMPTY_STATE: LiveOverlayState = {
   currentCard: null,
-  rarityCounters: LIVE_OVERLAY_RARITY_COUNTER_KEYS.reduce(
-    (accumulator, key) => {
-      accumulator[key] = 0;
-      return accumulator;
-    },
-    {} as LiveOverlayState["rarityCounters"]
-  ),
+  counters: [],
   scenes: [],
   bracket: null,
   videoClips: [],
@@ -322,6 +318,10 @@ export default function LiveDeskClient({
   const [mobileTab, setMobileTab] = useState<
     "counters" | "cards" | "effects" | "bracket" | "battle"
   >("counters");
+  // Mobile → Contadores: "play" = steppers grandes, "manage" = CRUD.
+  const [mobileCountersMode, setMobileCountersMode] = useState<"play" | "manage">(
+    "play"
+  );
   const [desktopTab, setDesktopTab] = useState<
     "cards" | "counters" | "scenes" | "bracket" | "battle"
   >("cards");
@@ -674,8 +674,11 @@ export default function LiveDeskClient({
   }, [overlayToken, productPage, search, searchMode]);
 
   const runAction = useCallback(
-    async (payload: Record<string, unknown>, loadingKey: string) => {
-      if (!overlayToken) return;
+    async (
+      payload: Record<string, unknown>,
+      loadingKey: string
+    ): Promise<CounterActionResult> => {
+      if (!overlayToken) return { ok: false, error: "Sin token del overlay" };
 
       setActionLoading(loadingKey);
       try {
@@ -690,14 +693,16 @@ export default function LiveDeskClient({
           }),
         });
 
+        const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-          throw new Error("Overlay action failed");
+          // Los errores de validación (ej. contadores) traen un mensaje útil.
+          return { ok: false, error: data?.error ?? "Overlay action failed" };
         }
-
-        const data = await response.json();
         setState(data.state ?? EMPTY_STATE);
+        return { ok: true };
       } catch (error) {
         console.error("[live-desk] action failed:", error);
+        return { ok: false, error: "Error de conexión" };
       } finally {
         setActionLoading(null);
       }
@@ -2785,65 +2790,13 @@ export default function LiveDeskClient({
               {searchBody}
             </>
           ) : desktopTab === "counters" ? (
-            <div className="mx-auto max-w-4xl">
-              <div className="mb-3 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() =>
-                    runAction({ action: "reset_rarity_counters" }, "reset-all")
-                  }
-                  className="text-xs font-semibold text-slate-500 hover:underline"
-                >
-                  Reset all
-                </button>
-              </div>
-              <div className="grid grid-cols-3 gap-4">
-                {LIVE_OVERLAY_RARITY_COUNTER_KEYS.map((rarity) => {
-                  const value = state.rarityCounters[rarity] ?? 0;
-                  return (
-                    <div
-                      key={rarity}
-                      className="flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
-                    >
-                      <div className="flex flex-col items-center justify-center py-8">
-                        <span className="text-xl font-black uppercase tracking-wide text-slate-400">
-                          {rarity}
-                        </span>
-                        <span className="text-8xl font-black leading-none tabular-nums text-slate-900">
-                          {value}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-2 gap-px bg-slate-200">
-                        <button
-                          type="button"
-                          disabled={value <= 0}
-                          onClick={() =>
-                            runAction(
-                              { action: "decrement_rarity_counter", rarity, amount: 1 },
-                              `dminus-${rarity}`
-                            )
-                          }
-                          className="flex h-16 items-center justify-center bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-25"
-                        >
-                          <Minus className="h-7 w-7" strokeWidth={2.5} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            runAction(
-                              { action: "increment_rarity_counter", rarity, amount: 1 },
-                              `dplus-${rarity}`
-                            )
-                          }
-                          className="flex h-16 items-center justify-center bg-amber-400 text-slate-900 hover:bg-amber-300"
-                        >
-                          <Plus className="h-8 w-8" strokeWidth={2.5} />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+            <div className="mx-auto max-w-5xl">
+              <LiveCountersManager
+                variant="desktop"
+                counters={state.counters}
+                runAction={runAction}
+                actionLoading={actionLoading}
+              />
             </div>
           ) : desktopTab === "scenes" ? (
             <div>
@@ -2896,31 +2849,37 @@ export default function LiveDeskClient({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-          {/* Contadores: 3 steppers grandes */}
-          <div className="grid flex-[0.42] grid-cols-3 gap-4">
-            {LIVE_OVERLAY_RARITY_COUNTER_KEYS.map((rarity) => {
-              const value = state.rarityCounters[rarity] ?? 0;
+          {/* Contadores: steppers grandes (scroll si hay más de 3). */}
+          <div className="grid min-h-0 flex-[0.42] auto-rows-[minmax(11rem,1fr)] grid-cols-3 gap-4 overflow-y-auto">
+            {state.counters.length === 0 ? (
+              <div className="col-span-3 grid place-items-center rounded-3xl border border-dashed border-slate-300 text-sm text-slate-500">
+                Sin contadores — créalos en la pestaña Contadores (desktop o móvil)
+              </div>
+            ) : null}
+            {state.counters.map((counter) => {
+              const name = counterDisplayName(counter);
               return (
                 <div
-                  key={rarity}
+                  key={counter.id}
                   className="flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
                 >
-                  <div className="flex flex-1 flex-col items-center justify-center">
-                    <span className="text-xl font-black uppercase tracking-wide text-slate-400">
-                      {rarity}
+                  <div className="flex flex-1 flex-col items-center justify-center px-2">
+                    <span className="max-w-full truncate text-xl font-black uppercase tracking-wide text-slate-400">
+                      {name}
                     </span>
                     <span className="text-7xl font-black leading-none tabular-nums text-slate-900">
-                      {value}
+                      {counter.value}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-px bg-slate-200">
                     <button
                       type="button"
-                      disabled={value <= 0}
+                      aria-label={`Restar ${name}`}
+                      disabled={counter.value <= 0}
                       onClick={() =>
                         runAction(
-                          { action: "decrement_rarity_counter", rarity, amount: 1 },
-                          `tminus-${rarity}`
+                          { action: "decrement_counter", counterId: counter.id, amount: 1 },
+                          `tminus-${counter.id}`
                         )
                       }
                       className="flex h-16 items-center justify-center bg-white text-slate-700 active:bg-slate-100 disabled:opacity-25"
@@ -2929,10 +2888,11 @@ export default function LiveDeskClient({
                     </button>
                     <button
                       type="button"
+                      aria-label={`Sumar ${name}`}
                       onClick={() =>
                         runAction(
-                          { action: "increment_rarity_counter", rarity, amount: 1 },
-                          `tplus-${rarity}`
+                          { action: "increment_counter", counterId: counter.id, amount: 1 },
+                          `tplus-${counter.id}`
                         )
                       }
                       className="flex h-16 items-center justify-center bg-amber-400 text-slate-900 active:bg-amber-300"
@@ -3018,7 +2978,7 @@ export default function LiveDeskClient({
                 emoji: "🔄",
                 label: "Reset contadores",
                 onClick: () =>
-                  runAction({ action: "reset_rarity_counters" }, "reset-all"),
+                  runAction({ action: "reset_counters" }, "reset-all"),
                 disabled: false,
                 tone: "slate" as const,
               },
@@ -3222,76 +3182,116 @@ export default function LiveDeskClient({
 
         {mobileTab === "counters" ? (
           <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-            {/* Mando de rarezas: steppers horizontales grandes (pulgar-friendly),
-                repartidos parejo. − restar · número · + sumar (acción primaria).
-                Ocupa ~95% del alto disponible (el spacer deja un respiro abajo). */}
-            <div className="flex min-h-0 flex-[0.95] flex-col gap-2.5">
-              {LIVE_OVERLAY_RARITY_COUNTER_KEYS.map((rarity) => {
-                const value = state.rarityCounters[rarity] ?? 0;
-                const busy =
-                  actionLoading === `mplus-${rarity}` ||
-                  actionLoading === `mminus-${rarity}`;
-                return (
-                  <div
-                    key={rarity}
-                    className="flex flex-1 items-center gap-3 rounded-3xl border border-slate-200 bg-white px-3 shadow-sm"
-                  >
-                    {/* − restar */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        runAction(
-                          { action: "decrement_rarity_counter", rarity, amount: 1 },
-                          `mminus-${rarity}`
-                        )
-                      }
-                      disabled={value <= 0 || busy}
-                      aria-label={`Restar ${rarity}`}
-                      className="grid h-[68px] w-[68px] shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-700 transition active:scale-95 active:bg-slate-200 disabled:opacity-25"
-                    >
-                      <Minus className="h-8 w-8" strokeWidth={2.5} />
-                    </button>
-
-                    {/* etiqueta + número */}
-                    <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-                      <span className="text-lg font-black uppercase leading-none tracking-wide text-slate-400">
-                        {rarity}
-                      </span>
-                      <span className="mt-1 text-6xl font-black leading-none tabular-nums text-slate-900">
-                        {value}
-                      </span>
-                    </div>
-
-                    {/* + sumar (acción primaria, dominante) */}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        runAction(
-                          { action: "increment_rarity_counter", rarity, amount: 1 },
-                          `mplus-${rarity}`
-                        )
-                      }
-                      disabled={busy}
-                      aria-label={`Sumar ${rarity}`}
-                      className="grid h-[76px] w-[88px] shrink-0 place-items-center rounded-2xl bg-amber-400 text-slate-900 shadow-sm transition active:scale-95 active:bg-amber-300 disabled:opacity-50"
-                    >
-                      <Plus className="h-10 w-10" strokeWidth={2.5} />
-                    </button>
-                  </div>
-                );
-              })}
+            {/* Jugar (steppers) ↔ Gestionar (crear/editar/borrar). */}
+            <div className="grid shrink-0 grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
+              {(
+                [
+                  ["play", "Contar"],
+                  ["manage", "Gestionar"],
+                ] as const
+              ).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setMobileCountersMode(mode)}
+                  className={`h-9 rounded-xl text-sm font-bold transition ${
+                    mobileCountersMode === mode
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-500"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-            {/* Respiro del ~5% para que el mando no llegue de borde a borde. */}
-            <div className="flex-[0.05]" aria-hidden />
-            <button
-              type="button"
-              onClick={() =>
-                runAction({ action: "reset_rarity_counters" }, "reset-all")
-              }
-              className="h-12 shrink-0 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-500 active:bg-slate-50"
-            >
-              Reiniciar contadores
-            </button>
+
+            {mobileCountersMode === "manage" ? (
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <LiveCountersManager
+                  variant="mobile"
+                  counters={state.counters}
+                  runAction={runAction}
+                  actionLoading={actionLoading}
+                />
+              </div>
+            ) : (
+              <>
+                {/* Mando: steppers horizontales grandes (pulgar-friendly),
+                    repartidos parejo; con muchos contadores, hace scroll.
+                    − restar · número · + sumar (acción primaria). */}
+                <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+                  {state.counters.length === 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setMobileCountersMode("manage")}
+                      className="flex flex-1 items-center justify-center rounded-3xl border border-dashed border-slate-300 text-sm font-semibold text-slate-500"
+                    >
+                      Sin contadores — toca para crear uno
+                    </button>
+                  ) : null}
+                  {state.counters.map((counter) => {
+                    const name = counterDisplayName(counter);
+                    const busy =
+                      actionLoading === `mplus-${counter.id}` ||
+                      actionLoading === `mminus-${counter.id}`;
+                    return (
+                      <div
+                        key={counter.id}
+                        className="flex min-h-[96px] flex-1 items-center gap-3 rounded-3xl border border-slate-200 bg-white px-3 shadow-sm"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            runAction(
+                              { action: "decrement_counter", counterId: counter.id, amount: 1 },
+                              `mminus-${counter.id}`
+                            )
+                          }
+                          disabled={counter.value <= 0 || busy}
+                          aria-label={`Restar ${name}`}
+                          className="grid h-[68px] w-[68px] shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-700 transition active:scale-95 active:bg-slate-200 disabled:opacity-25"
+                        >
+                          <Minus className="h-8 w-8" strokeWidth={2.5} />
+                        </button>
+
+                        <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
+                          <span className="max-w-full truncate text-lg font-black uppercase leading-none tracking-wide text-slate-400">
+                            {name}
+                          </span>
+                          <span className="mt-1 text-6xl font-black leading-none tabular-nums text-slate-900">
+                            {counter.value}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            runAction(
+                              { action: "increment_counter", counterId: counter.id, amount: 1 },
+                              `mplus-${counter.id}`
+                            )
+                          }
+                          disabled={busy}
+                          aria-label={`Sumar ${name}`}
+                          className="grid h-[76px] w-[88px] shrink-0 place-items-center rounded-2xl bg-amber-400 text-slate-900 shadow-sm transition active:scale-95 active:bg-amber-300 disabled:opacity-50"
+                        >
+                          <Plus className="h-10 w-10" strokeWidth={2.5} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                {state.counters.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => runAction({ action: "reset_counters" }, "reset-all")}
+                    className="h-12 shrink-0 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-500 active:bg-slate-50"
+                  >
+                    Reiniciar contadores
+                  </button>
+                ) : null}
+              </>
+            )}
           </div>
         ) : mobileTab === "effects" ? (
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">

@@ -10,17 +10,22 @@ import {
   endLiveOverlayBattleRound,
   getLiveOverlayState,
   hideLiveOverlayScene,
-  incrementLiveOverlayRarityCounter,
+  createLiveOverlayCounter,
+  deleteLiveOverlayCounter,
+  incrementLiveOverlayCounter,
+  LiveOverlayCounterError,
+  reorderLiveOverlayCounters,
+  setLiveOverlayCounterValue,
+  updateLiveOverlayCounter,
   joinLiveOverlayBattleTeam,
   removeLiveOverlayScene,
-  resetLiveOverlayRarityCounters,
+  resetLiveOverlayCounters,
   addLiveOverlayVideoClip,
   removeLiveOverlayVideoClip,
   setLiveOverlayBattleConfig,
   setLiveOverlayBracket,
   setLiveOverlayBracketActive,
   setLiveOverlayCard,
-  setLiveOverlayRarityCounter,
   setLiveOverlayScene,
   startLiveOverlayBattleRound,
   triggerLiveOverlayScene,
@@ -31,12 +36,10 @@ import { createEmptyBracket, inferClipKind } from "@/lib/live-overlay/types";
 import { isLiveOverlayTokenValid } from "@/lib/live-overlay/token";
 import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import {
-  LIVE_OVERLAY_RARITY_COUNTER_KEYS,
   LIVE_OVERLAY_SCENE_TYPES,
   type LiveOverlayBattleConfig,
   type LiveOverlayBattlePower,
   type LiveOverlayCard,
-  type LiveOverlayRarityCounterKey,
   type LiveOverlaySceneType,
 } from "@/lib/live-overlay/types";
 
@@ -53,19 +56,44 @@ type OverlayAction =
       token: string;
     }
   | {
-      action: "set_rarity_counter";
+      action: "create_counter";
       token: string;
-      rarity: LiveOverlayRarityCounterKey;
+      label?: string;
+      icon?: string;
+      visible?: boolean;
+    }
+  | {
+      action: "update_counter";
+      token: string;
+      counterId: string;
+      label?: string;
+      icon?: string;
+      visible?: boolean;
+    }
+  | {
+      action: "delete_counter";
+      token: string;
+      counterId: string;
+    }
+  | {
+      action: "reorder_counters";
+      token: string;
+      counterIds: string[];
+    }
+  | {
+      action: "set_counter";
+      token: string;
+      counterId: string;
       value: number;
     }
   | {
-      action: "increment_rarity_counter" | "decrement_rarity_counter";
+      action: "increment_counter" | "decrement_counter";
       token: string;
-      rarity: LiveOverlayRarityCounterKey;
+      counterId: string;
       amount?: number;
     }
   | {
-      action: "reset_rarity_counters";
+      action: "reset_counters";
       token: string;
     }
   | {
@@ -234,17 +262,7 @@ const sanitizeCard = (card: LiveOverlayCard): LiveOverlayCard => ({
   region: card.region ? String(card.region) : null,
 });
 
-const sanitizeRarityKey = (
-  rarity: unknown
-): LiveOverlayRarityCounterKey | null => {
-  const normalized = String(rarity ?? "")
-    .trim()
-    .toUpperCase() as LiveOverlayRarityCounterKey;
-
-  return LIVE_OVERLAY_RARITY_COUNTER_KEYS.includes(normalized)
-    ? normalized
-    : null;
-};
+const sanitizeCounterId = (raw: unknown) => String(raw ?? "").trim();
 
 const sanitizeBattlePower = (raw: unknown): LiveOverlayBattlePower | null => {
   if (!raw || typeof raw !== "object") return null;
@@ -330,6 +348,18 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  try {
+    return await handlePost(request);
+  } catch (error) {
+    // Validación de contadores (nombre vacío, máximo, id inexistente…).
+    if (error instanceof LiveOverlayCounterError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    throw error;
+  }
+}
+
+async function handlePost(request: NextRequest) {
   const sessionToken = await getToken({
     req: request,
     secret: process.env.NEXTAUTH_SECRET,
@@ -363,44 +393,56 @@ export async function POST(request: NextRequest) {
       nextState = await clearLiveOverlayCard(overlayToken);
       break;
     }
-    case "set_rarity_counter": {
-      const rarity = sanitizeRarityKey(body.rarity);
-      if (!rarity) {
-        return NextResponse.json({ error: "Invalid rarity key" }, { status: 400 });
-      }
-      nextState = await setLiveOverlayRarityCounter(
+    case "create_counter": {
+      nextState = await createLiveOverlayCounter(overlayToken, {
+        label: body.label,
+        icon: body.icon,
+        visible: body.visible,
+      });
+      break;
+    }
+    case "update_counter": {
+      nextState = await updateLiveOverlayCounter(
         overlayToken,
-        rarity,
+        sanitizeCounterId(body.counterId),
+        { label: body.label, icon: body.icon, visible: body.visible }
+      );
+      break;
+    }
+    case "delete_counter": {
+      nextState = await deleteLiveOverlayCounter(
+        overlayToken,
+        sanitizeCounterId(body.counterId)
+      );
+      break;
+    }
+    case "reorder_counters": {
+      const ids = Array.isArray(body.counterIds)
+        ? body.counterIds.map(sanitizeCounterId).filter(Boolean)
+        : [];
+      nextState = await reorderLiveOverlayCounters(overlayToken, ids);
+      break;
+    }
+    case "set_counter": {
+      nextState = await setLiveOverlayCounterValue(
+        overlayToken,
+        sanitizeCounterId(body.counterId),
         sanitizeNumber(body.value, 0)
       );
       break;
     }
-    case "increment_rarity_counter": {
-      const rarity = sanitizeRarityKey(body.rarity);
-      if (!rarity) {
-        return NextResponse.json({ error: "Invalid rarity key" }, { status: 400 });
-      }
-      nextState = await incrementLiveOverlayRarityCounter(
+    case "increment_counter":
+    case "decrement_counter": {
+      const amount = Math.abs(sanitizeNumber(body.amount, 1));
+      nextState = await incrementLiveOverlayCounter(
         overlayToken,
-        rarity,
-        Math.abs(sanitizeNumber(body.amount, 1))
+        sanitizeCounterId(body.counterId),
+        body.action === "increment_counter" ? amount : -amount
       );
       break;
     }
-    case "decrement_rarity_counter": {
-      const rarity = sanitizeRarityKey(body.rarity);
-      if (!rarity) {
-        return NextResponse.json({ error: "Invalid rarity key" }, { status: 400 });
-      }
-      nextState = await incrementLiveOverlayRarityCounter(
-        overlayToken,
-        rarity,
-        -Math.abs(sanitizeNumber(body.amount, 1))
-      );
-      break;
-    }
-    case "reset_rarity_counters": {
-      nextState = await resetLiveOverlayRarityCounters(overlayToken);
+    case "reset_counters": {
+      nextState = await resetLiveOverlayCounters(overlayToken);
       break;
     }
     case "trigger_scene": {

@@ -155,11 +155,13 @@ const SEARCH_ALT_ART_MAP: Record<string, string> = {
   "1stanniversary": "1st Anniversary",
   "2ndanniversary": "2nd Anniversary",
   "3rdanniversary": "3rd Anniversary",
+  "4thanniversary": "4th Anniversary",
   "1st": "1st Anniversary",
   "2n": "2nd Anniversary",
   "2nd": "2nd Anniversary",
   "3r": "3rd Anniversary",
   "3rd": "3rd Anniversary",
+  "4th": "4th Anniversary",
   serial: "Serial",
   seriada: "Serial",
   reimpresion: "Reprint",
@@ -192,6 +194,7 @@ const SEARCH_ALT_ART_PHRASE_MAP: Record<string, string> = {
   "1st anniversary": "1st Anniversary",
   "2nd anniversary": "2nd Anniversary",
   "3rd anniversary": "3rd Anniversary",
+  "4th anniversary": "4th Anniversary",
 };
 
 const SEARCH_TRIGGER_MAP: Record<string, string> = {
@@ -291,6 +294,9 @@ export const parseSearchTokens = (search: string): SearchTokens => {
   }
   if (compactSearch.includes("3rdanniversary")) {
     altArts.add("3rd Anniversary");
+  }
+  if (compactSearch.includes("4thanniversary")) {
+    altArts.add("4th Anniversary");
   }
   if (
     compactSearch.includes("notrigger") ||

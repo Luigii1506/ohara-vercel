@@ -1,7 +1,10 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { fetchOnePiecePrices, type TcgcsvPriceSnapshot } from "./tcgcsv";
-import type { PricingEntry } from "./tcgplayerClient";
+import {
+  fetchOnePiecePrices,
+  type PricingEntry,
+  type TcgcsvPriceSnapshot,
+} from "./tcgcsv";
 import { evaluatePriceAlerts } from "./tcgplayerAlerts";
 
 /**

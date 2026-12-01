@@ -116,8 +116,8 @@ npm run migrate:update-db       # Actualizar URLs en DB
 npm run migrate:check-urls      # Verificar URLs de imágenes
 
 # Sync / Sincronización
-npm run sync:tcg-catalog        # Sincronizar catálogo TCG
-npm run sync:tcgplayer-prices   # Sincronizar precios TCGplayer
+npm run sync:tcg-catalog -- --dryRun=0  # Catálogo TCGplayer (tcgcsv.com) → TcgCatalogProduct
+npm run sync:tcgplayer-prices           # Precios TCGplayer (tcgcsv.com) de cartas y sellados
 npm run sync:sequences          # Sincronizar secuencias de cartas
 
 # Torneos
@@ -199,6 +199,25 @@ DATABASE_URL_UNPOOLED="postgresql://..."  # Para migraciones
 
 ---
 
+## 💲 TCGplayer: precios y catálogo (tcgcsv.com)
+
+Ya **no** tenemos la API oficial de TCGplayer. Todo sale de
+[tcgcsv.com](https://tcgcsv.com), un espejo público diario (~20:00 UTC) de
+TCGplayer con el mismo formato que su API. Categoría One Piece = `68`.
+
+- `lib/services/tcgcsv.ts` — cliente (grupos, productos, precios). Usar un
+  User-Agent honesto: tcgcsv responde 401 a los que fingen ser navegador.
+- `lib/services/tcgCatalogSync.ts` — mirror local `TcgCatalogProduct`
+  (cron `tcg-catalog`, 20:30 UTC).
+- `lib/services/tcgplayerPriceSync.ts` — precios de cartas y sellados
+  (cron `tcgplayer-price-sync`, 21:00 UTC). `marketPrice` es solo el Market
+  Price real (nunca el Listed Median); el historial es idempotente por snapshot.
+- `lib/services/tcgCatalogSearch.ts` — búsquedas del TCG Linker sobre el mirror.
+- Solo las cartas de región US/EN tienen producto en TCGplayer.
+- `lib/services/tcgplayerClient.ts` está **deprecado** (solo scripts de debug).
+
+---
+
 ## 🔐 Authentication / Autenticación
 
 ### NextAuth Configuration / Configuración
@@ -217,6 +236,9 @@ Ubicación: `app/api/auth/[...nextauth]/route.js`
 
 Middleware: `middleware.ts`
 - `/admin/*` → Requiere rol ADMIN
+- `/api/admin/*` → Requiere rol ADMIN **por defecto** (401/403 JSON). Excepciones
+  explícitas en `PUBLIC_READ_API` (GET del catálogo que usan páginas públicas)
+  y decks del propio usuario. Al crear rutas admin nuevas no hay que hacer nada.
 - Redirección a `/login` si no autenticado
 - Redirección a `/unauthorized` si no es admin
 
@@ -363,9 +385,8 @@ R2_BUCKET_NAME
 NEXT_PUBLIC_WORKER_URL
 
 # APIs
-TCGPLAYER_PUBLIC_KEY
-TCGPLAYER_PRIVATE_KEY
 GEMINI_API_KEY
+# (TCGplayer ya no usa llaves: precios y catálogo vienen de tcgcsv.com)
 ```
 
 ---
@@ -441,4 +462,4 @@ export function CardComponent({ cardId }: Props) {
 
 ---
 
-*Última actualización: Febrero 2026*
+*Última actualización: Diciembre 2026*

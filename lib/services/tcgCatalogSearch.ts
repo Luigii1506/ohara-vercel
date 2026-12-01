@@ -1,8 +1,7 @@
 import { Prisma, type TcgCatalogProduct } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { classifyAlternateArt } from "./tcgplayerCardData";
-import { fetchProductPricing } from "./tcgcsv";
-import type { PricingEntry } from "./tcgplayerClient";
+import { fetchProductPricing, type PricingEntry } from "./tcgcsv";
 
 /**
  * Búsquedas del TCG Linker sobre el mirror local `TcgCatalogProduct`

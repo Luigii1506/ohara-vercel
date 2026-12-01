@@ -1,60 +1,135 @@
-import { Prisma, Card } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getTcgplayerProductPricing } from "./tcgplayerClient";
+import { fetchOnePiecePrices, type TcgcsvPriceSnapshot } from "./tcgcsv";
+import type { PricingEntry } from "./tcgplayerClient";
 import { evaluatePriceAlerts } from "./tcgplayerAlerts";
 
-const BATCH_SIZE = 100;
+/**
+ * Sync masivo de precios de TCGplayer (cartas y sellados de One Piece).
+ *
+ * Fuente: tcgcsv.com (ver ./tcgcsv.ts). Se descarga TODO One Piece una vez y
+ * se cruza en memoria contra los `tcgplayerProductId` ya linkeados. Si un
+ * producto no aparece en tcgcsv se deja su precio como está (nunca se borra).
+ */
 
-type CardSnapshot = Pick<
-  Card,
-  | "id"
-  | "tcgplayerProductId"
-  | "marketPrice"
-  | "lowPrice"
-  | "highPrice"
-  | "priceCurrency"
->;
+const UPDATE_CHUNK = 500;
+const LOG_CHUNK = 1000;
 
 type SyncOptions = {
   onlyWatchlisted?: boolean;
+  /** Snapshot ya descargado, para reusarlo entre cartas y productos. */
+  snapshot?: TcgcsvPriceSnapshot;
 };
 
-const toDecimalOrNull = (value?: number | null) =>
-  value === undefined || value === null
-    ? null
-    : new Prisma.Decimal(value.toString());
+type RoundedPrices = {
+  market: number | null;
+  mid: number | null;
+  low: number | null;
+  high: number | null;
+};
 
-const hasChanged = (
-  current: Prisma.Decimal | null,
-  incoming?: number | null
-) => {
-  if (incoming === undefined) {
-    return false;
-  }
-  if (current === null) {
-    return incoming !== null && incoming !== undefined;
-  }
-  if (incoming === null || incoming === undefined) {
-    return true;
-  }
-  return !current.equals(incoming.toString());
+type PriceUpdate = RoundedPrices & { id: number };
+
+type StoredPrices = {
+  marketPrice: Prisma.Decimal | null;
+  midPrice?: Prisma.Decimal | null;
+  lowPrice: Prisma.Decimal | null;
+  highPrice: Prisma.Decimal | null;
 };
 
 export const roundedPrice = (value?: number | null) =>
-  typeof value === "number"
+  typeof value === "number" && Number.isFinite(value)
     ? Math.round((value + Number.EPSILON) * 100) / 100
     : null;
 
-export async function syncTcgplayerPrices(options: SyncOptions = {}) {
-  const whereClause: Prisma.CardWhereInput = {
-    tcgplayerProductId: { not: null },
-  };
-  if (options.onlyWatchlisted) {
-    whereClause.isWatchlisted = true;
+const toRoundedPrices = (pricing: PricingEntry): RoundedPrices => ({
+  // Si no hay Market Price (sin ventas recientes) usamos el Listed Median.
+  market: roundedPrice(pricing.marketPrice ?? pricing.midPrice),
+  mid: roundedPrice(pricing.midPrice),
+  low: roundedPrice(pricing.lowPrice),
+  high: roundedPrice(pricing.highPrice),
+});
+
+const sameDecimal = (current: Prisma.Decimal | null, incoming: number | null) =>
+  current === null || incoming === null
+    ? current === incoming
+    : current.equals(incoming.toFixed(2));
+
+const pricesChanged = (
+  stored: StoredPrices,
+  incoming: RoundedPrices,
+  includeMid: boolean
+) =>
+  !sameDecimal(stored.marketPrice, incoming.market) ||
+  !sameDecimal(stored.lowPrice, incoming.low) ||
+  !sameDecimal(stored.highPrice, incoming.high) ||
+  (includeMid && !sameDecimal(stored.midPrice ?? null, incoming.mid));
+
+const toProductId = (value: string | null) => {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+const decimalParam = (value: number | null) =>
+  value === null ? null : value.toFixed(2);
+
+const valuesList = (rows: PriceUpdate[]) =>
+  Prisma.join(
+    rows.map(
+      (r) =>
+        Prisma.sql`(${r.id}::int, ${decimalParam(r.market)}::numeric, ${decimalParam(r.mid)}::numeric, ${decimalParam(r.low)}::numeric, ${decimalParam(r.high)}::numeric)`
+    )
+  );
+
+/**
+ * Un UPDATE ... FROM (VALUES ...) por cada 500 filas, en vez de un UPDATE por
+ * carta: miles de filas en segundos y sin transacciones gigantes (Neon cortaba
+ * la conexión con las transacciones grandes).
+ */
+async function bulkUpdateCards(rows: PriceUpdate[], now: Date) {
+  for (let i = 0; i < rows.length; i += UPDATE_CHUNK) {
+    const chunk = rows.slice(i, i + UPDATE_CHUNK);
+    await prisma.$executeRaw`
+      UPDATE "Card" AS c SET
+        "marketPrice" = v.market,
+        "midPrice" = v.mid,
+        "lowPrice" = v.low,
+        "highPrice" = v.high,
+        "priceCurrency" = COALESCE(c."priceCurrency", 'USD'),
+        "priceUpdatedAt" = ${now},
+        "updatedAt" = ${now}
+      FROM (VALUES ${valuesList(chunk)}) AS v(id, market, mid, low, high)
+      WHERE c.id = v.id`;
   }
+}
+
+async function bulkUpdateProducts(rows: PriceUpdate[], now: Date) {
+  for (let i = 0; i < rows.length; i += UPDATE_CHUNK) {
+    const chunk = rows.slice(i, i + UPDATE_CHUNK);
+    await prisma.$executeRaw`
+      UPDATE "Product" AS p SET
+        "marketPrice" = v.market,
+        "lowPrice" = v.low,
+        "highPrice" = v.high,
+        "priceCurrency" = COALESCE(p."priceCurrency", 'USD'),
+        "priceUpdatedAt" = ${now},
+        "updatedAt" = ${now}
+      FROM (VALUES ${valuesList(chunk)}) AS v(id, market, mid, low, high)
+      WHERE p.id = v.id`;
+  }
+}
+
+const snapshotSummary = (snapshot: TcgcsvPriceSnapshot) => ({
+  sourceUpdatedAt: snapshot.sourceUpdatedAt?.toISOString() ?? null,
+  groupsFailed: snapshot.groupsFailed,
+});
+
+export async function syncTcgplayerPrices(options: SyncOptions = {}) {
+  const where: Prisma.CardWhereInput = { tcgplayerProductId: { not: null } };
+  if (options.onlyWatchlisted) where.isWatchlisted = true;
 
   const cards = await prisma.card.findMany({
-    where: whereClause,
+    where,
     select: {
       id: true,
       tcgplayerProductId: true,
@@ -62,7 +137,6 @@ export async function syncTcgplayerPrices(options: SyncOptions = {}) {
       midPrice: true,
       lowPrice: true,
       highPrice: true,
-      priceCurrency: true,
     },
   });
 
@@ -70,137 +144,57 @@ export async function syncTcgplayerPrices(options: SyncOptions = {}) {
     return {
       cardsProcessed: 0,
       cardsUpdated: 0,
+      cardsWithoutPrice: 0,
       logsCreated: 0,
+      alertsTriggered: 0,
     };
   }
 
+  const snapshot = options.snapshot ?? (await fetchOnePiecePrices());
   const now = new Date();
-  let cardsUpdated = 0;
+  const updates: PriceUpdate[] = [];
   const logs: Prisma.CardPriceLogCreateManyInput[] = [];
-  const updateOperations: Prisma.PrismaPromise<any>[] = [];
+  let cardsWithoutPrice = 0;
 
-  for (let i = 0; i < cards.length; i += BATCH_SIZE) {
-    const chunk = cards.slice(i, i + BATCH_SIZE);
-    const validProductIds = chunk
-      .map((card) => Number(card.tcgplayerProductId))
-      .filter((id) => Number.isFinite(id) && id > 0);
-
-    if (!validProductIds.length) {
+  for (const card of cards) {
+    const productId = toProductId(card.tcgplayerProductId);
+    const pricing = productId ? snapshot.prices.get(productId) : undefined;
+    if (!pricing) {
+      cardsWithoutPrice += 1;
       continue;
     }
 
-    const pricingEntries = await getTcgplayerProductPricing(validProductIds);
-    const priceMap = new Map(
-      pricingEntries.map((entry) => [entry.productId, entry])
-    );
+    const incoming = toRoundedPrices(pricing);
 
-    for (const card of chunk) {
-      const productId = Number(card.tcgplayerProductId);
-      const pricing = priceMap.get(productId);
-      if (!pricing) {
-        continue;
-      }
+    // Historial: un punto por corrida (lo usan gráficas, stats y alertas).
+    for (const [priceType, price] of [
+      ["MARKET", incoming.market],
+      ["LOW", incoming.low],
+      ["HIGH", incoming.high],
+    ] as const) {
+      if (price === null) continue;
+      logs.push({
+        cardId: card.id,
+        priceType,
+        price: new Prisma.Decimal(price.toFixed(2)),
+        collectedAt: now,
+        source: "TCGplayer",
+      });
+    }
 
-      const roundedMarket = roundedPrice(
-        pricing.marketPrice ?? pricing.midPrice ?? null
-      );
-      // "Listed Median" de TCGplayer = midPrice.
-      const roundedMid = roundedPrice(pricing.midPrice ?? null);
-      const roundedLow = roundedPrice(pricing.lowPrice ?? null);
-      const roundedHigh = roundedPrice(
-        pricing.highPrice ?? pricing.directLowPrice ?? null
-      );
-
-      const marketChanged = hasChanged(card.marketPrice, roundedMarket);
-      const midChanged = hasChanged(card.midPrice, roundedMid);
-      const lowChanged = hasChanged(card.lowPrice, roundedLow);
-      const highChanged = hasChanged(card.highPrice, roundedHigh);
-
-      if (roundedMarket !== null) {
-        logs.push({
-          cardId: card.id,
-          priceType: "MARKET",
-          price: toDecimalOrNull(roundedMarket)!,
-          collectedAt: now,
-          source: "TCGplayer",
-        });
-      }
-      if (roundedLow !== null) {
-        logs.push({
-          cardId: card.id,
-          priceType: "LOW",
-          price: toDecimalOrNull(roundedLow)!,
-          collectedAt: now,
-          source: "TCGplayer",
-        });
-      }
-      if (roundedHigh !== null) {
-        logs.push({
-          cardId: card.id,
-          priceType: "HIGH",
-          price: toDecimalOrNull(roundedHigh)!,
-          collectedAt: now,
-          source: "TCGplayer",
-        });
-      }
-
-      if (!marketChanged && !midChanged && !lowChanged && !highChanged) {
-        continue;
-      }
-
-      const data: Prisma.CardUpdateInput = {
-        priceUpdatedAt: now,
-        priceCurrency: card.priceCurrency || "USD",
-      };
-
-      if (marketChanged) {
-        data.marketPrice =
-          roundedMarket !== null ? toDecimalOrNull(roundedMarket) : null;
-      }
-
-      if (midChanged) {
-        data.midPrice = roundedMid !== null ? toDecimalOrNull(roundedMid) : null;
-      }
-
-      if (lowChanged) {
-        data.lowPrice =
-          roundedLow !== null ? toDecimalOrNull(roundedLow) : null;
-      }
-
-      if (highChanged) {
-        data.highPrice =
-          roundedHigh !== null ? toDecimalOrNull(roundedHigh) : null;
-      }
-
-      cardsUpdated += 1;
-      updateOperations.push(
-        prisma.card.update({
-          where: { id: card.id },
-          data,
-        })
-      );
+    if (pricesChanged(card, incoming, true)) {
+      updates.push({ id: card.id, ...incoming });
     }
   }
 
-  // Ejecutar los updates POR LOTES en vez de en una sola transacción gigante:
-  // con muchas cartas (p.ej. al backfillear midPrice) Neon cerraba la conexión.
-  if (updateOperations.length) {
-    const CHUNK = 100;
-    for (let i = 0; i < updateOperations.length; i += CHUNK) {
-      await prisma.$transaction(updateOperations.slice(i, i + CHUNK));
-    }
-  }
+  await bulkUpdateCards(updates, now);
 
-  const alertCardIds: number[] = [];
-  if (logs.length) {
-    const LOG_CHUNK = 1000;
-    for (let i = 0; i < logs.length; i += LOG_CHUNK) {
-      await prisma.cardPriceLog.createMany({ data: logs.slice(i, i + LOG_CHUNK) });
-    }
-    alertCardIds.push(...Array.from(new Set(logs.map((log) => log.cardId))));
+  for (let i = 0; i < logs.length; i += LOG_CHUNK) {
+    await prisma.cardPriceLog.createMany({ data: logs.slice(i, i + LOG_CHUNK) });
   }
 
   let alertsTriggered = 0;
+  const alertCardIds = Array.from(new Set(logs.map((log) => log.cardId)));
   if (alertCardIds.length) {
     const alertResult = await evaluatePriceAlerts(alertCardIds);
     alertsTriggered = alertResult.alertsTriggered;
@@ -208,19 +202,20 @@ export async function syncTcgplayerPrices(options: SyncOptions = {}) {
 
   return {
     cardsProcessed: cards.length,
-    cardsUpdated,
+    cardsUpdated: updates.length,
+    cardsWithoutPrice,
     logsCreated: logs.length,
     alertsTriggered,
   };
 }
 
 /**
- * Sincroniza los precios de los PRODUCTOS (sellados: boosters, displays, decks,
- * promo packs…) linkeados a TCGplayer. El cron de precios solo cubría cartas;
- * los sellados quedaban con precio viejo, lo que rompe cualquier cálculo de EV
- * ("¿cuánto vale un sobre?"). Mismo patrón que las cartas pero sin logs/alertas.
+ * Precios de los PRODUCTOS sellados (boosters, displays, decks, promo packs…)
+ * linkeados a TCGplayer. Necesarios para cálculos de EV. Sin logs ni alertas.
  */
-export async function syncProductPrices() {
+export async function syncProductPrices(
+  options: Pick<SyncOptions, "snapshot"> = {}
+) {
   const products = await prisma.product.findMany({
     where: { tcgplayerProductId: { not: null } },
     select: {
@@ -229,69 +224,46 @@ export async function syncProductPrices() {
       marketPrice: true,
       lowPrice: true,
       highPrice: true,
-      priceCurrency: true,
     },
   });
 
   if (!products.length) {
-    return { productsProcessed: 0, productsUpdated: 0 };
+    return { productsProcessed: 0, productsUpdated: 0, productsWithoutPrice: 0 };
   }
 
+  const snapshot = options.snapshot ?? (await fetchOnePiecePrices());
   const now = new Date();
-  let productsUpdated = 0;
-  const updateOperations: Prisma.PrismaPromise<any>[] = [];
+  const updates: PriceUpdate[] = [];
+  let productsWithoutPrice = 0;
 
-  for (let i = 0; i < products.length; i += BATCH_SIZE) {
-    const chunk = products.slice(i, i + BATCH_SIZE);
-    const validProductIds = chunk
-      .map((p) => Number(p.tcgplayerProductId))
-      .filter((id) => Number.isFinite(id) && id > 0);
-    if (!validProductIds.length) continue;
-
-    const pricingEntries = await getTcgplayerProductPricing(validProductIds);
-    const priceMap = new Map(
-      pricingEntries.map((entry) => [entry.productId, entry])
-    );
-
-    for (const product of chunk) {
-      const productId = Number(product.tcgplayerProductId);
-      const pricing = priceMap.get(productId);
-      if (!pricing) continue;
-
-      const roundedMarket = roundedPrice(
-        pricing.marketPrice ?? pricing.midPrice ?? null
-      );
-      const roundedLow = roundedPrice(pricing.lowPrice ?? null);
-      const roundedHigh = roundedPrice(
-        pricing.highPrice ?? pricing.directLowPrice ?? null
-      );
-
-      const marketChanged = hasChanged(product.marketPrice, roundedMarket);
-      const lowChanged = hasChanged(product.lowPrice, roundedLow);
-      const highChanged = hasChanged(product.highPrice, roundedHigh);
-      if (!marketChanged && !lowChanged && !highChanged) continue;
-
-      const data: Prisma.ProductUpdateInput = {
-        priceUpdatedAt: now,
-        priceCurrency: product.priceCurrency || "USD",
-      };
-      if (marketChanged) data.marketPrice = toDecimalOrNull(roundedMarket);
-      if (lowChanged) data.lowPrice = toDecimalOrNull(roundedLow);
-      if (highChanged) data.highPrice = toDecimalOrNull(roundedHigh);
-
-      productsUpdated += 1;
-      updateOperations.push(
-        prisma.product.update({ where: { id: product.id }, data })
-      );
+  for (const product of products) {
+    const productId = toProductId(product.tcgplayerProductId);
+    const pricing = productId ? snapshot.prices.get(productId) : undefined;
+    if (!pricing) {
+      productsWithoutPrice += 1;
+      continue;
+    }
+    const incoming = toRoundedPrices(pricing);
+    if (pricesChanged(product, incoming, false)) {
+      updates.push({ id: product.id, ...incoming });
     }
   }
 
-  if (updateOperations.length) {
-    const CHUNK = 100;
-    for (let i = 0; i < updateOperations.length; i += CHUNK) {
-      await prisma.$transaction(updateOperations.slice(i, i + CHUNK));
-    }
-  }
+  await bulkUpdateProducts(updates, now);
 
-  return { productsProcessed: products.length, productsUpdated };
+  return {
+    productsProcessed: products.length,
+    productsUpdated: updates.length,
+    productsWithoutPrice,
+  };
+}
+
+/** Barrido completo: descarga tcgcsv una sola vez y actualiza cartas + sellados. */
+export async function syncAllPrices(options: { onlyWatchlisted?: boolean } = {}) {
+  const snapshot = await fetchOnePiecePrices();
+  const cards = await syncTcgplayerPrices({ ...options, snapshot });
+  const products = options.onlyWatchlisted
+    ? { productsProcessed: 0, productsUpdated: 0, productsWithoutPrice: 0 }
+    : await syncProductPrices({ snapshot });
+  return { ...cards, ...products, ...snapshotSummary(snapshot) };
 }

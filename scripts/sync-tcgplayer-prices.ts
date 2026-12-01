@@ -1,7 +1,7 @@
-import { syncTcgplayerPrices } from "../lib/services/tcgplayerPriceSync";
+import { syncAllPrices } from "../lib/services/tcgplayerPriceSync";
 
 async function main() {
-  console.log("🔄 Starting TCGplayer price sync...\n");
+  console.log("🔄 Starting TCGplayer price sync (tcgcsv.com)...\n");
 
   const watchlistOnly = process.argv.includes("--watchlist");
 
@@ -13,15 +13,20 @@ async function main() {
 
   try {
     const started = Date.now();
-    const result = await syncTcgplayerPrices({
-      onlyWatchlisted: watchlistOnly,
-    });
+    const result = await syncAllPrices({ onlyWatchlisted: watchlistOnly });
     const duration = ((Date.now() - started) / 1000).toFixed(2);
 
     console.log("\n✅ Price sync completed successfully!");
     console.log("\n📊 Results:");
     console.log(`   - Cards processed: ${result.cardsProcessed}`);
     console.log(`   - Cards updated: ${result.cardsUpdated}`);
+    console.log(`   - Cards without price in tcgcsv: ${result.cardsWithoutPrice}`);
+    console.log(`   - Products processed: ${result.productsProcessed}`);
+    console.log(`   - Products updated: ${result.productsUpdated}`);
+    console.log(`   - tcgcsv data from: ${result.sourceUpdatedAt ?? "n/a"}`);
+    if (result.groupsFailed.length) {
+      console.log(`   - ⚠️ Groups failed: ${result.groupsFailed.map((g) => g.name).join(", ")}`);
+    }
     console.log(`   - Price logs created: ${result.logsCreated}`);
     console.log(`   - Alerts triggered: ${result.alertsTriggered || 0}`);
     console.log(`   - Duration: ${duration}s\n`);

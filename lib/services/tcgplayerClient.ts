@@ -80,7 +80,7 @@ export interface CategorySearchOptions {
   includeExtendedFields?: boolean;
 }
 
-interface PricingEntry {
+export interface PricingEntry {
   productId: number;
   marketPrice?: number | null;
   midPrice?: number | null;
@@ -90,7 +90,7 @@ interface PricingEntry {
   subTypeName?: string | null;
 }
 
-const scorePricingEntry = (entry: PricingEntry | undefined) => {
+export const scorePricingEntry = (entry: PricingEntry | undefined) => {
   if (!entry) return -Infinity;
   const values = [
     entry.marketPrice,

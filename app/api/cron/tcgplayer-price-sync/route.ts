@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  syncTcgplayerPrices,
-  syncProductPrices,
-} from "@/lib/services/tcgplayerPriceSync";
+import { syncAllPrices } from "@/lib/services/tcgplayerPriceSync";
+
+// Descarga ~90 archivos de tcgcsv + actualiza miles de filas.
+export const maxDuration = 300;
+export const dynamic = "force-dynamic";
 
 const authenticate = (request: NextRequest) => {
   const authHeader = request.headers.get("authorization");
@@ -23,30 +24,19 @@ async function runPriceSync(request: NextRequest) {
   const watchlistOnly = request.nextUrl.searchParams.get("watchlist") === "true";
 
   console.log(
-    `🔄 Starting TCGplayer price sync (watchlistOnly=${watchlistOnly})`
+    `🔄 Starting TCGplayer price sync via tcgcsv (watchlistOnly=${watchlistOnly})`
   );
   const started = Date.now();
-  const result = await syncTcgplayerPrices({
-    onlyWatchlisted: watchlistOnly,
-  });
-  // Los sellados (boosters, displays, decks…) solo se sincronizan en el barrido
-  // completo, no en el modo watchlist (rápido).
-  const productResult = watchlistOnly
-    ? { productsProcessed: 0, productsUpdated: 0 }
-    : await syncProductPrices();
+  // Los sellados solo se sincronizan en el barrido completo, no en watchlist.
+  const result = await syncAllPrices({ onlyWatchlisted: watchlistOnly });
   const duration = ((Date.now() - started) / 1000).toFixed(2);
 
-  console.log("✅ Price sync completed", {
-    ...result,
-    ...productResult,
-    duration,
-  });
+  console.log("✅ Price sync completed", { ...result, duration });
   return NextResponse.json(
     {
       success: true,
       duration,
       ...result,
-      ...productResult,
     },
     { status: 200 }
   );

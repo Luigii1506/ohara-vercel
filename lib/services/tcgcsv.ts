@@ -1,4 +1,3 @@
-import { scorePricingEntry, type PricingEntry } from "./tcgplayerClient";
 
 /**
  * Precios de TCGplayer vía tcgcsv.com (espejo público y gratuito de la API de
@@ -9,6 +8,36 @@ import { scorePricingEntry, type PricingEntry } from "./tcgplayerClient";
  * No hay endpoint por productId: se baja todo One Piece (~90 grupos, una
  * petición por grupo) y se arma un mapa productId → precio en memoria.
  */
+
+/** Una fila de precios de TCGplayer (mismo formato que su API /pricing). */
+export interface PricingEntry {
+  productId: number;
+  marketPrice?: number | null;
+  midPrice?: number | null;
+  lowPrice?: number | null;
+  highPrice?: number | null;
+  directLowPrice?: number | null;
+  subTypeName?: string | null;
+}
+
+/**
+ * Un producto puede traer varias variantes (Normal / Foil). Nos quedamos con
+ * la que traiga más precios, prefiriendo Normal.
+ */
+export const scorePricingEntry = (entry: PricingEntry | undefined) => {
+  if (!entry) return -Infinity;
+  const defined = [
+    entry.marketPrice,
+    entry.midPrice,
+    entry.lowPrice,
+    entry.highPrice,
+    entry.directLowPrice,
+  ].filter((value) => typeof value === "number" && Number.isFinite(value)).length;
+  const subtype = entry.subTypeName?.toLowerCase() ?? "";
+  const normalBonus = subtype === "normal" ? 2 : 0;
+  const foilPenalty = subtype.includes("foil") ? -1 : 0;
+  return defined * 10 + normalBonus + foilPenalty;
+};
 
 const TCGCSV_BASE_URL = "https://tcgcsv.com";
 export const ONE_PIECE_CATEGORY_ID = 68;

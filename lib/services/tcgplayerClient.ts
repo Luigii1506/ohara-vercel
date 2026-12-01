@@ -1,3 +1,15 @@
+/**
+ * @deprecated Cliente de la API OFICIAL de TCGplayer. Perdimos el acceso: ya
+ * no se usa en la app (precios, catálogo y linker usan tcgcsv.ts). Solo lo
+ * importan scripts de debug viejos en scripts/debug-*.ts. No usar en código
+ * nuevo.
+ */
+import { scorePricingEntry, type PricingEntry } from "./tcgcsv";
+
+// Tipos/reglas compartidos ahora viven en tcgcsv.ts; se re-exportan para los
+// scripts de debug que todavía importan desde este archivo.
+export { scorePricingEntry, type PricingEntry };
+
 try {
   require("server-only");
 } catch (error) {
@@ -79,34 +91,6 @@ export interface CategorySearchOptions {
   offset?: number;
   includeExtendedFields?: boolean;
 }
-
-export interface PricingEntry {
-  productId: number;
-  marketPrice?: number | null;
-  midPrice?: number | null;
-  lowPrice?: number | null;
-  highPrice?: number | null;
-  directLowPrice?: number | null;
-  subTypeName?: string | null;
-}
-
-export const scorePricingEntry = (entry: PricingEntry | undefined) => {
-  if (!entry) return -Infinity;
-  const values = [
-    entry.marketPrice,
-    entry.midPrice,
-    entry.lowPrice,
-    entry.highPrice,
-    entry.directLowPrice,
-  ];
-  const defined = values.filter(
-    (value) => typeof value === "number" && Number.isFinite(value)
-  ).length;
-  const subtype = entry.subTypeName?.toLowerCase() ?? "";
-  const normalBonus = subtype === "normal" ? 2 : 0;
-  const foilPenalty = subtype.includes("foil") ? -1 : 0;
-  return defined * 10 + normalBonus + foilPenalty;
-};
 
 let tokenCache: TokenCache | null = null;
 

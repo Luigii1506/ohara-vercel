@@ -13,6 +13,8 @@ import {
   Lock,
   Trash2,
   FolderOpen,
+  Copy,
+  Share2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -81,6 +83,35 @@ export function ListsWorkspace({
     open: boolean;
     list: UserList | null;
   }>({ open: false, list: null });
+
+  // El enlace público de una lista es su propia página (/lists/:id); la vista
+  // se adapta sola si quien la abre no es el dueño.
+  const shareUrl =
+    shareModal.list && typeof window !== "undefined"
+      ? `${window.location.origin}/lists/${shareModal.list.id}`
+      : "";
+  const canNativeShare =
+    typeof navigator !== "undefined" && typeof navigator.share === "function";
+
+  const copyShareUrl = async () => {
+    if (!shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success("Enlace copiado al portapapeles");
+    } catch {
+      toast.error("No se pudo copiar el enlace");
+    }
+  };
+
+  const nativeShare = async () => {
+    if (!shareUrl || !shareModal.list) return;
+    try {
+      await navigator.share({ title: shareModal.list.name, url: shareUrl });
+    } catch (error) {
+      // El usuario canceló el share sheet: no es un error.
+      if ((error as DOMException)?.name !== "AbortError") await copyShareUrl();
+    }
+  };
   const [deleteModal, setDeleteModal] = useState<{
     open: boolean;
     list: UserList | null;
@@ -662,19 +693,34 @@ export function ListsWorkspace({
           </DialogHeader>
           <div className="py-4">
             {shareModal.list?.isPublic ? (
-              <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200">
-                <p className="text-sm text-emerald-800 mb-2">
-                  Esta lista es pública y puede ser vista por cualquiera
+              <div className="space-y-3">
+                <p className="text-sm text-slate-600">
+                  Cualquiera con este enlace puede ver la lista.
                 </p>
-                <p className="text-xs text-emerald-600">
-                  Copia el enlace para compartirla
-                </p>
+                <div className="flex items-center gap-2">
+                  <Input
+                    readOnly
+                    value={shareUrl}
+                    onFocus={(e) => e.currentTarget.select()}
+                    className="h-11 font-mono text-xs"
+                    aria-label="Enlace de la lista"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={copyShareUrl}
+                    className="h-11 shrink-0"
+                    aria-label="Copiar enlace"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="p-4 bg-amber-50 rounded-xl border border-amber-200">
                 <p className="text-sm text-amber-800 mb-2">Esta lista es privada</p>
                 <p className="text-xs text-amber-600">
-                  Ve a configuración para hacerla pública
+                  Edita la lista y márcala como pública para poder compartirla.
                 </p>
               </div>
             )}
@@ -687,24 +733,37 @@ export function ListsWorkspace({
             >
               Cerrar
             </Button>
-            {shareModal.list?.isPublic && (
-              <Button
-                onClick={async () => {
-                  if (!shareModal.list) return;
-                  try {
-                    const url = `${window.location.origin}/shared-lists/${shareModal.list.id}`;
-                    await navigator.clipboard.writeText(url);
-                    toast.success("Enlace copiado al portapapeles");
+            {shareModal.list?.isPublic ? (
+              canNativeShare ? (
+                <Button
+                  onClick={nativeShare}
+                  className="h-11 bg-blue-500 hover:bg-blue-600"
+                >
+                  <Share2 className="w-4 h-4 mr-2" />
+                  Compartir
+                </Button>
+              ) : (
+                <Button
+                  onClick={copyShareUrl}
+                  className="h-11 bg-blue-500 hover:bg-blue-600"
+                >
+                  <Copy className="w-4 h-4 mr-2" />
+                  Copiar enlace
+                </Button>
+              )
+            ) : (
+              shareModal.list && (
+                <Button
+                  onClick={() => {
+                    const id = shareModal.list?.id;
                     setShareModal({ open: false, list: null });
-                  } catch {
-                    toast.error("Error al copiar el enlace");
-                  }
-                }}
-                className="h-11 bg-blue-500 hover:bg-blue-600"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Copiar Enlace
-              </Button>
+                    if (id) router.push(`/lists/${id}/edit`);
+                  }}
+                  className="h-11"
+                >
+                  Editar lista
+                </Button>
+              )
             )}
           </DialogFooter>
         </DialogContent>

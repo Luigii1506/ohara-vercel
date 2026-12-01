@@ -139,6 +139,18 @@ const withPWA = withPWAInit({
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Enlaces viejos del botón "Compartir" de listas apuntaban a /shared-lists/:id
+  // (ruta que nunca existió). La página real de una lista es /lists/:id.
+  async redirects() {
+    return [
+      {
+        source: "/shared-lists/:id",
+        destination: "/lists/:id",
+        permanent: true,
+      },
+    ];
+  },
+
   // Optimizaciones de rendimiento
   compress: true, // Habilitar compresión gzip
   swcMinify: true, // Minificación más rápida con SWC

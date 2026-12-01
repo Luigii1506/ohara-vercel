@@ -7,8 +7,8 @@
  *   sobre el "Release Event" normal de OP17 ("The World's Strongest
  *   Warriors Release Event Cards"), así que tomamos ESE grupo pero
  *   etiquetamos las alternas como "4th Anniversary" en vez de "Release event".
- * - Trae las cartas del set desde la API OFICIAL de TCGplayer (el scraping web
- *   dejó de funcionar por el anti-bot, ver process-release-event-set.ts).
+ * - Trae las cartas del set desde tcgcsv.com (mirror público de TCGplayer; ya
+ *   no tenemos la API oficial y el scraping web lo bloquea el anti-bot).
  * - Busca la carta base (isFirstEdition: true) por código+región y crea una
  *   alterna con alternateArt="4th Anniversary", ya vinculada a TCGplayer
  *   (tcgUrl / tcgplayerProductId / tcgplayerLinkStatus).
@@ -20,7 +20,7 @@
  */
 
 import "dotenv/config";
-import { tcgplayerFetch } from "../lib/services/tcgplayerClient";
+import { fetchGroupProducts } from "../lib/services/tcgcsv";
 import {
   PrismaClient,
   type Card,
@@ -162,33 +162,27 @@ function deduplicateApiCards(cards: ApiCard[]) {
   return Array.from(byCode.values());
 }
 
-// Trae las cartas del set desde la API OFICIAL de TCGplayer (code + imagen + url).
+// Trae las cartas del set desde tcgcsv.com (mirror de TCGplayer): code + imagen + url.
 async function fetchCardsFromApi(groupId: number): Promise<ApiCard[]> {
   console.log(`[api] grupo id=${groupId}`);
   const out: ApiCard[] = [];
-  for (let offset = 0; offset < 5000; offset += 100) {
-    const res: any = await tcgplayerFetch(
-      `/catalog/products?categoryId=${ONE_PIECE_CATEGORY_ID}&groupId=${groupId}&getExtendedFields=true&limit=100&offset=${offset}`
-    );
-    const products = res?.results ?? [];
-    if (!products.length) break;
-    for (const p of products) {
-      const numberField = (p.extendedData ?? []).find((e: any) =>
-        /^number$/i.test(e.name)
-      )?.value;
-      const code = (numberField || extractCode(p.name || p.cleanName)).toUpperCase();
-      if (!code) continue;
-      // _200w → _400w (mejor resolución disponible en el CDN).
-      const image = String(p.imageUrl || "").replace(/_200w\.(jpg|png)/i, "_400w.$1");
-      out.push({
-        code,
-        title: p.name || p.cleanName || code,
-        image,
-        productId: p.productId,
-        url: p.url ?? null,
-      });
-    }
-    if (products.length < 100) break;
+  // tcgcsv.com publica el grupo completo en una sola respuesta.
+  const products = await fetchGroupProducts(groupId);
+  for (const p of products) {
+    const numberField = (p.extendedData ?? []).find((e: any) =>
+      /^number$/i.test(e.name)
+    )?.value;
+    const code = (numberField || extractCode(p.name || p.cleanName)).toUpperCase();
+    if (!code) continue;
+    // _200w → _400w (mejor resolución disponible en el CDN).
+    const image = String(p.imageUrl || "").replace(/_200w\.(jpg|png)/i, "_400w.$1");
+    out.push({
+      code,
+      title: p.name || p.cleanName || code,
+      image,
+      productId: p.productId,
+      url: p.url ?? null,
+    });
   }
   return out;
 }

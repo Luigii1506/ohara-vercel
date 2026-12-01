@@ -1,18 +1,29 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma";
 import {
-  type TcgplayerProduct,
-  listTcgplayerProducts,
-} from "./tcgplayerClient";
+  fetchOnePieceProducts,
+  type TcgcsvProduct,
+} from "./tcgcsv";
 
-const ONE_PIECE_CATEGORY_ID = 68;
+/**
+ * Mirror local del catálogo de One Piece de TCGplayer (`TcgCatalogProduct`).
+ *
+ * Fuente: tcgcsv.com (ya no tenemos la API oficial). Se baja el catálogo
+ * completo (~90 grupos) y se hace upsert en bloque. Las columnas de vínculo
+ * (linkedCardId, linkedProductId, linkedAt, linkedById) NUNCA se tocan aquí.
+ *
+ * Este mirror alimenta el TCG Linker, la reconciliación de catálogo y la
+ * detección de cartas nuevas del mercado US.
+ */
+
+const UPSERT_CHUNK = 500;
+const PRODUCT_LINE_NAME = "One Piece Card Game";
 
 export interface CatalogSyncOptions {
-  pageSize?: number;
-  offset?: number;
+  /** Procesa solo los primeros N productos (pruebas). No marca removidos. */
   limit?: number;
-  delayMs?: number;
   logger?: (message: string, meta?: Record<string, unknown>) => void;
+  /** Por defecto lee TCG_CATALOG_DRY_RUN (dry-run salvo que valga "0"). */
   dryRun?: boolean;
 }
 
@@ -22,245 +33,147 @@ export interface CatalogSyncResult {
   reportedTotal?: number | null;
   syncTimestamp: Date;
   dryRun: boolean;
+  groupsFailed: { groupId: number; name: string; error: string }[];
 }
-
-type CatalogProductResult = TcgplayerProduct & {
-  productLineName?: string | null;
-  url?: string | null;
-  sku?: string | null;
-};
-
-const DEFAULT_DELAY_MS = Number(process.env.TCGPLAYER_SYNC_DELAY_MS ?? 2000);
 
 export async function syncTcgCatalog(
   options: CatalogSyncOptions = {}
 ): Promise<CatalogSyncResult> {
   const logger = options.logger ?? (() => {});
-  const pageSize = clamp(options.pageSize ?? 100, 1, 100);
   const syncTimestamp = new Date();
-  const dryRunEnv = (process.env.TCG_CATALOG_DRY_RUN ?? "1") !== "0";
-  const dryRun = options.dryRun ?? dryRunEnv;
-  let processed = 0;
-  let offset = Math.max(options.offset ?? 0, 0);
-  let reportedTotal: number | null = null;
+  const dryRun =
+    options.dryRun ?? (process.env.TCG_CATALOG_DRY_RUN ?? "1") !== "0";
 
-  logger("catalogSync:start", {
-    pageSize,
-    offset,
-    limit: options.limit,
-    delayMs: options.delayMs ?? DEFAULT_DELAY_MS,
-    dryRun,
+  logger("catalogSync:start", { limit: options.limit, dryRun });
+
+  const snapshot = await fetchOnePieceProducts();
+
+  // Un producto por productId (ON CONFLICT no admite dos veces la misma fila
+  // en un mismo INSERT).
+  const unique = Array.from(
+    new Map(snapshot.products.map((p) => [p.productId, p])).values()
+  );
+  const products =
+    typeof options.limit === "number" ? unique.slice(0, options.limit) : unique;
+
+  logger("catalogSync:fetched", {
+    products: products.length,
+    groupsTotal: snapshot.groupsTotal,
+    groupsFailed: snapshot.groupsFailed.length,
   });
 
-  while (true) {
-    const remaining =
-      typeof options.limit === "number" ? options.limit - processed : null;
-    if (remaining !== null && remaining <= 0) {
-      break;
-    }
-
-    const currentPageSize =
-      remaining !== null ? Math.min(pageSize, remaining) : pageSize;
-
-    logger("catalogSync:fetch", {
-      offset,
-      pageSize: currentPageSize,
+  if (dryRun) {
+    logger("catalogSync:preview", {
+      sample: products.slice(0, 5).map((p) => ({
+        productId: p.productId,
+        name: p.name,
+        number: getExtendedValue(p, "Number"),
+        rarity: getExtendedValue(p, "Rarity"),
+        isSealed: isSealedProduct(p),
+        groupName: p.groupName,
+      })),
     });
-
-    const { products, totalResults } = await fetchCatalogChunk(
-      offset,
-      currentPageSize
-    );
-
-    if (typeof totalResults === "number") {
-      reportedTotal = Math.max(reportedTotal ?? 0, totalResults);
-    }
-
-    if (!products.length) {
-      logger("catalogSync:emptyPage", { offset });
-      break;
-    }
-
-    if (dryRun) {
-      logger("catalogSync:preview", {
-        sampleSize: Math.min(products.length, 5),
-        sample: products.slice(0, 5).map((product) => ({
-          productId: product.productId,
-          name: product.name,
-          cleanName: product.cleanName,
-          cardType: getExtendedValue(product, "CardType"),
-          rarity: getExtendedValue(product, "Rarity"),
-          isSealed: isSealedProduct(product),
-          url: product.url,
-        })),
+  } else {
+    for (let i = 0; i < products.length; i += UPSERT_CHUNK) {
+      await upsertProducts(products.slice(i, i + UPSERT_CHUNK), syncTimestamp);
+      logger("catalogSync:saved", {
+        processed: Math.min(i + UPSERT_CHUNK, products.length),
       });
-    } else {
-      await saveProducts(products, syncTimestamp);
     }
-    processed += products.length;
-
-    logger("catalogSync:saved", {
-      processed,
-      batchSize: products.length,
-    });
-
-    if (remaining !== null && processed >= options.limit!) {
-      logger("catalogSync:cliLimitReached", {});
-      break;
-    }
-
-    offset += products.length;
-    if (products.length < currentPageSize) {
-      logger("catalogSync:lastPageReached", {
-        batchSize: products.length,
-      });
-      break;
-    }
-    await delay(options.delayMs ?? DEFAULT_DELAY_MS);
   }
 
-  const removedCount = dryRun ? 0 : await markRemovedProducts(syncTimestamp);
+  // Solo marcamos "removed" con un barrido COMPLETO: si faltó algún grupo o se
+  // limitó la corrida, sus productos se marcarían como borrados por error.
+  const isFullSweep =
+    typeof options.limit !== "number" && snapshot.groupsFailed.length === 0;
+  const removedCount =
+    !dryRun && isFullSweep ? await markRemovedProducts(syncTimestamp) : 0;
 
   logger("catalogSync:finished", {
-    processed,
+    processed: products.length,
     removedCount,
-    reportedTotal,
     dryRun,
   });
 
   return {
-    processed,
+    processed: products.length,
     removedCount,
-    reportedTotal,
+    reportedTotal: unique.length,
     syncTimestamp,
     dryRun,
+    groupsFailed: snapshot.groupsFailed,
   };
 }
 
-async function fetchCatalogChunk(
-  offset: number,
-  pageSize: number
-) {
-  const { results, totalItems } = await listTcgplayerProducts({
-    categoryId: ONE_PIECE_CATEGORY_ID,
-    limit: pageSize,
-    offset,
-    includeExtendedFields: true,
+async function upsertProducts(products: TcgcsvProduct[], syncTimestamp: Date) {
+  const rows = products.map((product) => {
+    const number = getExtendedValue(product, "Number");
+    const cleanName = product.cleanName?.trim() || product.name?.trim() || null;
+    return Prisma.sql`(
+      ${product.productId}::int,
+      ${product.name?.trim() || cleanName || `Product ${product.productId}`},
+      ${cleanName},
+      ${PRODUCT_LINE_NAME},
+      ${product.url || `https://www.tcgplayer.com/product/${product.productId}`},
+      ${product.imageUrl ?? null},
+      ${JSON.stringify(product)}::jsonb,
+      ${number ? number.toUpperCase().trim() : null},
+      ${getExtendedValue(product, "CardType")},
+      ${getExtendedValue(product, "Rarity")},
+      ${isSealedProduct(product)},
+      ${syncTimestamp},
+      'active',
+      ${syncTimestamp},
+      ${syncTimestamp}
+    )`;
   });
 
-  const products = (results ?? []).filter((product): product is CatalogProductResult =>
-    Boolean(product && typeof product.productId === "number")
-  );
-
-  return {
-    products,
-    totalResults: totalItems ?? products.length,
-  };
-}
-
-async function saveProducts(
-  products: CatalogProductResult[],
-  syncTimestamp: Date
-) {
-  const operations: ReturnType<typeof prisma.tcgCatalogProduct.upsert>[] = [];
-  const chunkSize = 25;
-
-  for (const product of products) {
-    const payload = buildCatalogPayload(product, syncTimestamp);
-    operations.push(
-      prisma.tcgCatalogProduct.upsert({
-        where: { productId: payload.productId },
-        update: payload.update,
-        create: payload.create,
-      })
-    );
-
-    if (operations.length >= chunkSize) {
-      await prisma.$transaction(operations.splice(0));
-    }
-  }
-
-  if (operations.length) {
-    await prisma.$transaction(operations);
-  }
-}
-
-function buildCatalogPayload(
-  product: CatalogProductResult,
-  syncTimestamp: Date
-) {
-  if (typeof product.productId !== "number") {
-    throw new Error("Product is missing productId");
-  }
-
-  const normalizedLineName =
-    product.productLineName?.trim() || product.categoryName?.trim() || "One Piece Card Game";
-  const cleanName = product.cleanName?.trim() || product.name?.trim() || "";
-  const fallbackUrl =
-    product.url ||
-    (product.productId
-      ? `https://www.tcgplayer.com/product/${product.productId}`
-      : null);
-
-  const metadata = product as unknown as Prisma.InputJsonValue;
-  const cardTypeValue = getExtendedValue(product, "CardType");
-  const rarityValue = getExtendedValue(product, "Rarity");
-  const numberValue = getExtendedValue(product, "Number");
-  const isSealed = isSealedProduct(product);
-  const baseData = {
-    name: product.name?.trim() || cleanName || `Product ${product.productId}`,
-    cleanName: cleanName || null,
-    productLineName: normalizedLineName,
-    number: numberValue ? String(numberValue).toUpperCase().trim() : null,
-    cardType: cardTypeValue,
-    rarity: rarityValue,
-    isSealed,
-    url: fallbackUrl,
-    sku: product.sku ?? null,
-    imageUrl: product.imageUrl ?? null,
-    metadata,
-    lastSyncedAt: syncTimestamp,
-    productStatus: "active" as const,
-  };
-
-  return {
-    productId: product.productId,
-    create: {
-      productId: product.productId,
-      ...baseData,
-    },
-    update: baseData,
-  };
+  await prisma.$executeRaw`
+    INSERT INTO "TcgCatalogProduct" (
+      "productId", "name", "cleanName", "productLineName", "url", "imageUrl",
+      "metadata", "number", "cardType", "rarity", "isSealed", "lastSyncedAt",
+      "productStatus", "createdAt", "updatedAt"
+    )
+    VALUES ${Prisma.join(rows)}
+    ON CONFLICT ("productId") DO UPDATE SET
+      "name" = EXCLUDED."name",
+      "cleanName" = EXCLUDED."cleanName",
+      "productLineName" = EXCLUDED."productLineName",
+      "url" = EXCLUDED."url",
+      "imageUrl" = EXCLUDED."imageUrl",
+      "metadata" = EXCLUDED."metadata",
+      "number" = EXCLUDED."number",
+      "cardType" = EXCLUDED."cardType",
+      "rarity" = EXCLUDED."rarity",
+      "isSealed" = EXCLUDED."isSealed",
+      "lastSyncedAt" = EXCLUDED."lastSyncedAt",
+      "productStatus" = 'active',
+      "updatedAt" = EXCLUDED."updatedAt"`;
 }
 
 async function markRemovedProducts(syncTimestamp: Date) {
   const result = await prisma.tcgCatalogProduct.updateMany({
     where: {
-      lastSyncedAt: {
-        lt: syncTimestamp,
-      },
+      productStatus: { not: "removed" },
+      OR: [{ lastSyncedAt: { lt: syncTimestamp } }, { lastSyncedAt: null }],
     },
-    data: {
-      productStatus: "removed",
-    },
+    data: { productStatus: "removed" },
   });
-
   return result.count;
 }
 
-function getExtendedValue(product: CatalogProductResult, key: string) {
+export function getExtendedValue(
+  product: Pick<TcgcsvProduct, "extendedData">,
+  key: string
+) {
   const entry = product.extendedData?.find((item) => item.name === key);
-  if (!entry) return null;
-  const value = entry.value;
-  if (value === null || value === undefined) return null;
-  return String(value);
+  if (entry?.value === null || entry?.value === undefined) return null;
+  const value = String(entry.value).trim();
+  return value.length ? value : null;
 }
 
-function isSealedProduct(product: CatalogProductResult) {
-  const cardType = getExtendedValue(product, "CardType");
-  if (cardType && cardType.trim().length > 0) {
-    return false;
-  }
+function isSealedProduct(product: TcgcsvProduct) {
+  if (getExtendedValue(product, "CardType")) return false;
   const name = (product.name ?? product.cleanName ?? "").toLowerCase();
   const keywords = [
     "booster",
@@ -274,17 +187,5 @@ function isSealedProduct(product: CatalogProductResult) {
     "promo pack",
     "treasure",
   ];
-  if (keywords.some((keyword) => name.includes(keyword))) {
-    return true;
-  }
-  return false;
-}
-
-function delay(ms: number) {
-  if (ms <= 0) return Promise.resolve();
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
+  return keywords.some((keyword) => name.includes(keyword));
 }

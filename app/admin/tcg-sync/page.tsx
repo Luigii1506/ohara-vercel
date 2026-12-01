@@ -329,7 +329,7 @@ const AdminTcgSyncPage = () => {
   }, [response?.result.totalItems, pageSize]);
 
   const handleCopyCommand = async () => {
-    const command = `TCG_CATALOG_DRY_RUN=0 npm run sync:tcg-catalog -- --limit=6000`;
+    const command = `npm run sync:tcg-catalog -- --dryRun=0`;
     try {
       setIsCopyingCommand(true);
       await navigator.clipboard.writeText(command);

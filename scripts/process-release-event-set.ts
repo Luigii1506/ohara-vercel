@@ -15,7 +15,7 @@
  */
 
 import "dotenv/config";
-import { tcgplayerFetch } from "../lib/services/tcgplayerClient";
+import { fetchGroupProducts, fetchOnePieceGroups } from "../lib/services/tcgcsv";
 import {
   PrismaClient,
   type Card,
@@ -663,49 +663,35 @@ async function uploadImageVariants(filename: string, buffer: Buffer) {
 
 const ONE_PIECE_CATEGORY_ID = 68;
 
-// Resuelve el groupId del set: por --groupId o buscando por título en la API.
+// Resuelve el groupId del set: por --groupId o buscando por título en tcgcsv.
 async function resolveGroupId(): Promise<number> {
   if (cli.groupId) return cli.groupId;
   const target = TARGET_SET_TITLE.trim().toLowerCase();
-  for (let offset = 0; offset < 5000; offset += 100) {
-    const res: any = await tcgplayerFetch(
-      `/catalog/categories/${ONE_PIECE_CATEGORY_ID}/groups?limit=100&offset=${offset}`
-    );
-    const groups = res?.results ?? [];
-    if (!groups.length) break;
-    const match = groups.find(
-      (g: any) => String(g.name).trim().toLowerCase() === target
-    );
-    if (match) return match.groupId;
-    if (groups.length < 100) break;
-  }
+  const match = (await fetchOnePieceGroups()).find(
+    (g) => String(g.name).trim().toLowerCase() === target
+  );
+  if (match) return match.groupId;
   throw new Error(
-    `No encontré el grupo "${TARGET_SET_TITLE}" en la API de TCGplayer. Pasa --groupId=N.`
+    `No encontré el grupo "${TARGET_SET_TITLE}" en tcgcsv. Pasa --groupId=N.`
   );
 }
 
-// Trae las cartas del set desde la API OFICIAL de TCGplayer (code + imagen).
+// Trae las cartas del set desde tcgcsv.com (mirror de TCGplayer): code + imagen.
 async function fetchCardsFromApi(): Promise<ScrapedCard[]> {
   const groupId = await resolveGroupId();
   console.log(`[api] grupo id=${groupId}`);
   const out: ScrapedCard[] = [];
-  for (let offset = 0; offset < 5000; offset += 100) {
-    const res: any = await tcgplayerFetch(
-      `/catalog/products?categoryId=${ONE_PIECE_CATEGORY_ID}&groupId=${groupId}&getExtendedFields=true&limit=100&offset=${offset}`
-    );
-    const products = res?.results ?? [];
-    if (!products.length) break;
-    for (const p of products) {
-      const numberField = (p.extendedData ?? []).find((e: any) =>
-        /^number$/i.test(e.name)
-      )?.value;
-      const code = (numberField || extractCode(p.name || p.cleanName)).toUpperCase();
-      if (!code) continue;
-      // _200w → _400w (mejor resolución disponible en el CDN).
-      const image = String(p.imageUrl || "").replace(/_200w\.(jpg|png)/i, "_400w.$1");
-      out.push({ code, title: p.name || p.cleanName || code, image });
-    }
-    if (products.length < 100) break;
+  // tcgcsv.com publica el grupo completo en una sola respuesta.
+  const products = await fetchGroupProducts(groupId);
+  for (const p of products) {
+    const numberField = (p.extendedData ?? []).find((e: any) =>
+      /^number$/i.test(e.name)
+    )?.value;
+    const code = (numberField || extractCode(p.name || p.cleanName)).toUpperCase();
+    if (!code) continue;
+    // _200w → _400w (mejor resolución disponible en el CDN).
+    const image = String(p.imageUrl || "").replace(/_200w\.(jpg|png)/i, "_400w.$1");
+    out.push({ code, title: p.name || p.cleanName || code, image });
   }
   return out;
 }

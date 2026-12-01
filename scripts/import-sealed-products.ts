@@ -12,10 +12,7 @@
  */
 import "dotenv/config";
 import { prisma } from "../lib/prisma";
-import {
-  tcgplayerFetch,
-  getTcgplayerProductPricing,
-} from "../lib/services/tcgplayerClient";
+import { fetchOnePieceGroups, fetchOnePiecePrices } from "../lib/services/tcgcsv";
 import type { ProductType } from "@prisma/client";
 
 const APPLY = process.argv.includes("--apply");
@@ -56,18 +53,10 @@ async function main() {
   });
   console.log(`Sellados en el mirror: ${sealed.length}`);
 
-  // Mapa groupId → nombre (del catálogo de grupos de TCGplayer).
-  const groupName = new Map<number, string>();
-  let offset = 0;
-  while (true) {
-    const res: any = await tcgplayerFetch(
-      `/catalog/categories/68/groups?limit=100&offset=${offset}`
-    );
-    const results = res?.results ?? res?.Results ?? [];
-    for (const g of results) groupName.set(g.groupId, g.name);
-    if (results.length < 100) break;
-    offset += 100;
-  }
+  // Mapa groupId → nombre (grupos de One Piece desde tcgcsv).
+  const groupName = new Map<number, string>(
+    (await fetchOnePieceGroups()).map((g) => [g.groupId, g.name])
+  );
   console.log(`Grupos TCGplayer: ${groupName.size}`);
 
   // Sets con conteo de cartas para un match inteligente.
@@ -101,21 +90,16 @@ async function main() {
     return ex?.id ?? null; // último recurso: exacto aunque tenga 0 cartas
   };
 
-  // Precios en lote.
-  const pids = sealed.map((s) => s.productId);
+  // Precios: todo One Piece de una vez desde tcgcsv.
   const priceMap = new Map<number, any>();
-  for (let i = 0; i < pids.length; i += 100) {
-    const chunk = pids.slice(i, i + 100);
-    try {
-      const pricing = await getTcgplayerProductPricing(chunk);
-      for (const e of pricing as any[]) {
-        const prev = priceMap.get(e.productId);
-        if (!prev || (e.marketPrice != null && prev.marketPrice == null))
-          priceMap.set(e.productId, e);
-      }
-    } catch (e) {
-      console.warn("pricing chunk falló:", (e as Error).message);
+  try {
+    const { prices } = await fetchOnePiecePrices();
+    for (const s of sealed) {
+      const entry = prices.get(s.productId);
+      if (entry) priceMap.set(s.productId, entry);
     }
+  } catch (e) {
+    console.warn("precios no disponibles:", (e as Error).message);
   }
   console.log(`Con precio: ${priceMap.size}`);
 
@@ -143,7 +127,7 @@ async function main() {
       tcgplayerLinkStatus: true,
       marketPrice: price?.marketPrice ?? null,
       lowPrice: price?.lowPrice ?? null,
-      highPrice: price?.highPrice ?? price?.directLowPrice ?? null,
+      highPrice: price?.highPrice ?? null,
       priceCurrency: "USD",
       priceUpdatedAt: price ? new Date() : null,
     };

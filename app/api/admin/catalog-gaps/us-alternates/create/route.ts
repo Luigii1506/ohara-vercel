@@ -4,10 +4,7 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { uploadTcgplayerCardImage } from "@/lib/services/pendingCardImage";
-import {
-  tcgplayerFetch,
-  getTcgplayerProductPricing,
-} from "@/lib/services/tcgplayerClient";
+import { fetchProductPricing, getOnePieceGroup } from "@/lib/services/tcgcsv";
 import {
   parseTcgCard,
   classifyAlternateArt,
@@ -71,8 +68,7 @@ async function resolveSetIds(
   let groupName: string | null = null;
   let groupAbbrev: string | null = null;
   try {
-    const res: any = await tcgplayerFetch(`/catalog/groups/${groupId}`);
-    const grp = res?.results?.[0] ?? res?.Results?.[0];
+    const grp = await getOnePieceGroup(groupId);
     groupName = grp?.name ?? null;
     groupAbbrev = grp?.abbreviation ?? null;
   } catch {
@@ -154,8 +150,8 @@ export async function POST(req: NextRequest) {
     const filename = `${code}-tcg${pid}-${Date.now().toString(36)}`;
     const { src: r2Url, pendingImage } = await uploadTcgplayerCardImage(pid, filename);
 
-    // Precio: traerlo de TCGplayer al momento (para ver la data al instante, sin
-    // esperar al sync). Elegimos la entrada con market/mid disponible.
+    // Precio: traerlo de tcgcsv al momento (para ver la data al instante, sin
+    // esperar al sync). Market solo si es real (nunca el median).
     let priceData: {
       marketPrice?: number | null;
       midPrice?: number | null;
@@ -165,16 +161,13 @@ export async function POST(req: NextRequest) {
       priceUpdatedAt?: Date;
     } = {};
     try {
-      const pricing = await getTcgplayerProductPricing([pid]);
-      const entry =
-        pricing.find((e: any) => e.marketPrice != null || e.midPrice != null) ??
-        pricing[0];
+      const entry = groupId ? await fetchProductPricing(pid, groupId) : null;
       if (entry) {
         priceData = {
           marketPrice: entry.marketPrice ?? null,
           midPrice: entry.midPrice ?? null,
           lowPrice: entry.lowPrice ?? null,
-          highPrice: entry.highPrice ?? entry.directLowPrice ?? null,
+          highPrice: entry.highPrice ?? null,
           priceCurrency: "USD",
           priceUpdatedAt: new Date(),
         };

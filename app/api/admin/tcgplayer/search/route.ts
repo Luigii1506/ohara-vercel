@@ -2,21 +2,15 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import {
-  searchTcgplayerCategoryProducts,
-  CategorySearchFilter,
-} from "@/lib/services/tcgplayerClient";
+  searchCatalogByFilters,
+  type CatalogSearchFilter,
+} from "@/lib/services/tcgCatalogSearch";
 
-const ONE_PIECE_CATEGORY_ID = 68;
-
+/** Búsqueda por filtros sobre el catálogo local (mirror de tcgcsv). */
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const parsedCategoryId = Number(body?.categoryId);
-    const categoryId =
-      Number.isFinite(parsedCategoryId) && parsedCategoryId > 0
-        ? parsedCategoryId
-        : ONE_PIECE_CATEGORY_ID;
-    const rawFilters = body?.filters as CategorySearchFilter[] | undefined;
+    const rawFilters = body?.filters as CatalogSearchFilter[] | undefined;
 
     const filters = (rawFilters ?? [])
       .map((filter) => ({
@@ -25,13 +19,16 @@ export async function POST(req: NextRequest) {
           ? filter.values.map((value) => String(value).trim()).filter(Boolean)
           : [],
       }))
-      .filter((filter) => filter.name && filter.values.length);
+      .filter(
+        (filter) =>
+          filter.name &&
+          filter.values.length &&
+          filter.name.toLowerCase() !== "language"
+      );
 
     if (!filters.length) {
       return NextResponse.json(
-        {
-          error: "At least one filter is required",
-        },
+        { error: "At least one filter is required" },
         { status: 400 }
       );
     }
@@ -43,14 +40,7 @@ export async function POST(req: NextRequest) {
     const offset =
       typeof body.offset === "number" && body.offset >= 0 ? body.offset : 0;
 
-    const result = await searchTcgplayerCategoryProducts({
-      categoryId,
-      filters,
-      limit,
-      offset,
-      sort: body.sort,
-      includeExtendedFields: Boolean(body.includeExtendedFields),
-    });
+    const result = await searchCatalogByFilters(filters, { limit, offset });
     return NextResponse.json(result, { status: 200 });
   } catch (error) {
     console.error("[admin/tcgplayer/search] Error:", error);

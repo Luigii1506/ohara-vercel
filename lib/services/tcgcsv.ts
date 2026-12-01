@@ -20,9 +20,11 @@ const CONCURRENCY = 6;
 // dejar el catálogo medio actualizado sin darnos cuenta.
 const MAX_FAILED_GROUP_RATIO = 0.1;
 
+// User-Agent honesto: tcgcsv responde 401 a los que se hacen pasar por
+// navegador ("Mozilla/5.0 ...").
 const HEADERS = {
   Accept: "application/json",
-  "User-Agent": "Mozilla/5.0 (compatible; price-sync/1.0)",
+  "User-Agent": "tcg-price-sync/1.0",
 };
 
 type TcgcsvResponse<T> = {
@@ -108,39 +110,29 @@ async function mapWithConcurrency<T>(
   await Promise.all(runners);
 }
 
-/**
- * Descarga los precios actuales de TODO One Piece desde tcgcsv.
- *
- * Por producto se queda con una sola variante (Normal sobre Foil, la que traiga
- * más precios), igual que hacía el cliente de la API.
- *
- * Lanza error si no se puede leer la lista de grupos, si no llega ningún
- * precio o si fallan demasiados grupos.
- */
-export async function fetchOnePiecePrices(): Promise<TcgcsvPriceSnapshot> {
-  const [groups, sourceUpdatedAt] = await Promise.all([
-    fetchResults<TcgcsvGroup>(`/tcgplayer/${ONE_PIECE_CATEGORY_ID}/groups`),
-    fetchSourceUpdatedAt(),
-  ]);
+type GroupFailure = { groupId: number; name: string; error: string };
 
+/**
+ * Baja `/{groupId}/{kind}` de TODOS los grupos de One Piece. Los grupos que
+ * fallan se reportan; si fallan demasiados se lanza error.
+ */
+async function fetchAllGroups<T>(kind: "prices" | "products") {
+  const groups = await fetchResults<TcgcsvGroup>(
+    `/tcgplayer/${ONE_PIECE_CATEGORY_ID}/groups`
+  );
   if (!groups.length) {
     throw new Error("tcgcsv no devolvió grupos para One Piece");
   }
 
-  const prices: TcgcsvPriceMap = new Map();
-  const groupsFailed: TcgcsvPriceSnapshot["groupsFailed"] = [];
+  const byGroup: { group: TcgcsvGroup; results: T[] }[] = [];
+  const groupsFailed: GroupFailure[] = [];
 
   await mapWithConcurrency(groups, CONCURRENCY, async (group) => {
     try {
-      const entries = await fetchResults<PricingEntry>(
-        `/tcgplayer/${ONE_PIECE_CATEGORY_ID}/${group.groupId}/prices`
+      const results = await fetchResults<T>(
+        `/tcgplayer/${ONE_PIECE_CATEGORY_ID}/${group.groupId}/${kind}`
       );
-      for (const entry of entries) {
-        const current = prices.get(entry.productId);
-        if (!current || scorePricingEntry(entry) >= scorePricingEntry(current)) {
-          prices.set(entry.productId, entry);
-        }
-      }
+      byGroup.push({ group, results });
     } catch (error) {
       groupsFailed.push({
         groupId: group.groupId,
@@ -150,14 +142,131 @@ export async function fetchOnePiecePrices(): Promise<TcgcsvPriceSnapshot> {
     }
   });
 
-  if (!prices.size) {
-    throw new Error("tcgcsv no devolvió precios para One Piece");
-  }
   if (groupsFailed.length / groups.length > MAX_FAILED_GROUP_RATIO) {
     throw new Error(
-      `tcgcsv: fallaron ${groupsFailed.length}/${groups.length} grupos; se aborta el sync para no dejar precios a medias`
+      `tcgcsv: fallaron ${groupsFailed.length}/${groups.length} grupos de ${kind}; se aborta para no dejar datos a medias`
     );
   }
 
-  return { prices, sourceUpdatedAt, groupsTotal: groups.length, groupsFailed };
+  return { byGroup, groupsTotal: groups.length, groupsFailed };
+}
+
+/** Normal sobre Foil / la variante que traiga más precios (igual que la API). */
+function keepBestEntry(map: TcgcsvPriceMap, entry: PricingEntry) {
+  const current = map.get(entry.productId);
+  if (!current || scorePricingEntry(entry) >= scorePricingEntry(current)) {
+    map.set(entry.productId, entry);
+  }
+}
+
+/**
+ * Descarga los precios actuales de TODO One Piece desde tcgcsv.
+ *
+ * Lanza error si no se puede leer la lista de grupos, si no llega ningún
+ * precio o si fallan demasiados grupos.
+ */
+export async function fetchOnePiecePrices(): Promise<TcgcsvPriceSnapshot> {
+  const [{ byGroup, groupsTotal, groupsFailed }, sourceUpdatedAt] =
+    await Promise.all([
+      fetchAllGroups<PricingEntry>("prices"),
+      fetchSourceUpdatedAt(),
+    ]);
+
+  const prices: TcgcsvPriceMap = new Map();
+  for (const { results } of byGroup) {
+    for (const entry of results) keepBestEntry(prices, entry);
+  }
+  if (!prices.size) {
+    throw new Error("tcgcsv no devolvió precios para One Piece");
+  }
+
+  return { prices, sourceUpdatedAt, groupsTotal, groupsFailed };
+}
+
+let groupsCache: { at: number; groups: TcgcsvGroup[] } | null = null;
+const GROUPS_CACHE_MS = 60 * 60 * 1000;
+
+/** Todos los grupos (sets) de One Piece. Cacheado 1h. */
+export async function fetchOnePieceGroups(): Promise<TcgcsvGroup[]> {
+  if (!groupsCache || Date.now() - groupsCache.at > GROUPS_CACHE_MS) {
+    const groups = await fetchResults<TcgcsvGroup>(
+      `/tcgplayer/${ONE_PIECE_CATEGORY_ID}/groups`
+    );
+    groupsCache = { at: Date.now(), groups };
+  }
+  return groupsCache.groups;
+}
+
+/** Nombre y abreviatura de un grupo (set) de One Piece. */
+export async function getOnePieceGroup(
+  groupId: number
+): Promise<TcgcsvGroup | null> {
+  const groups = await fetchOnePieceGroups();
+  return groups.find((g) => g.groupId === groupId) ?? null;
+}
+
+/** Productos (con extendedData) de UN grupo. */
+export async function fetchGroupProducts(
+  groupId: number
+): Promise<Omit<TcgcsvProduct, "groupName">[]> {
+  return fetchResults<Omit<TcgcsvProduct, "groupName">>(
+    `/tcgplayer/${ONE_PIECE_CATEGORY_ID}/${groupId}/products`
+  );
+}
+
+/** Precio de UN producto: baja solo los precios de su grupo (1 petición). */
+export async function fetchProductPricing(
+  productId: number,
+  groupId: number
+): Promise<PricingEntry | null> {
+  const entries = await fetchResults<PricingEntry>(
+    `/tcgplayer/${ONE_PIECE_CATEGORY_ID}/${groupId}/prices`
+  );
+  const map: TcgcsvPriceMap = new Map();
+  for (const entry of entries) {
+    if (entry.productId === productId) keepBestEntry(map, entry);
+  }
+  return map.get(productId) ?? null;
+}
+
+/** Producto del catálogo tal como lo publica tcgcsv (= formato de la API). */
+export type TcgcsvProduct = {
+  productId: number;
+  name: string;
+  cleanName: string | null;
+  imageUrl: string | null;
+  categoryId: number;
+  groupId: number;
+  url: string | null;
+  modifiedOn?: string | null;
+  extendedData?: { name: string; displayName?: string; value: string }[];
+  presaleInfo?: unknown;
+  /** Nombre del grupo (set) — lo agregamos nosotros desde /groups. */
+  groupName: string;
+};
+
+export type TcgcsvCatalogSnapshot = {
+  products: TcgcsvProduct[];
+  groupsTotal: number;
+  groupsFailed: GroupFailure[];
+};
+
+/** Descarga el catálogo completo de One Piece (cartas + sellados). */
+export async function fetchOnePieceProducts(): Promise<TcgcsvCatalogSnapshot> {
+  const { byGroup, groupsTotal, groupsFailed } = await fetchAllGroups<
+    Omit<TcgcsvProduct, "groupName">
+  >("products");
+
+  const products: TcgcsvProduct[] = [];
+  for (const { group, results } of byGroup) {
+    for (const product of results) {
+      if (typeof product.productId !== "number") continue;
+      products.push({ ...product, groupName: group.name });
+    }
+  }
+  if (!products.length) {
+    throw new Error("tcgcsv no devolvió productos para One Piece");
+  }
+
+  return { products, groupsTotal, groupsFailed };
 }

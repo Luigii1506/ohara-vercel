@@ -43,10 +43,82 @@ type RunAction = (
 
 type Props = {
   counters: LiveOverlayCounter[];
+  /** Interruptor general (state.countersEnabled). */
+  enabled: boolean;
   runAction: RunAction;
   actionLoading: string | null;
   variant: "desktop" | "mobile";
+  /** El móvil ya pinta el interruptor arriba de "Contar / Gestionar". */
+  hideMasterToggle?: boolean;
 };
+
+/**
+ * Interruptor general de contadores: prende/apaga TODOS en el overlay sin
+ * tocar el ojo (visibilidad) de cada uno. Ideal para despejar la pantalla.
+ */
+export function CountersMasterToggle({
+  enabled,
+  runAction,
+  actionLoading,
+  size = "md",
+}: {
+  enabled: boolean;
+  runAction: RunAction;
+  actionLoading: string | null;
+  size?: "md" | "lg";
+}) {
+  const loading = actionLoading === "counters-enabled";
+  const big = size === "lg";
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      disabled={loading}
+      onClick={() =>
+        runAction({ action: "set_counters_enabled", enabled: !enabled }, "counters-enabled")
+      }
+      className={`flex w-full items-center gap-3 rounded-2xl border text-left transition disabled:opacity-60 ${
+        big ? "px-4 py-3" : "px-3 py-2.5"
+      } ${
+        enabled
+          ? "border-emerald-200 bg-emerald-50"
+          : "border-slate-200 bg-slate-100"
+      }`}
+    >
+      <span
+        className={`flex shrink-0 items-center justify-center rounded-xl ${
+          big ? "h-11 w-11" : "h-9 w-9"
+        } ${enabled ? "bg-emerald-500 text-white" : "bg-slate-300 text-slate-600"}`}
+      >
+        {enabled ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className={`font-bold text-slate-900 ${big ? "text-base" : "text-sm"}`}>
+          {enabled ? "Contadores en el stream" : "Contadores ocultos"}
+        </span>
+        <span className="text-xs text-slate-500">
+          {enabled
+            ? "Se muestran en el overlay. Toca para ocultarlos todos."
+            : "No salen en el overlay. Toca para mostrarlos."}
+        </span>
+      </span>
+      {/* Switch visual */}
+      <span
+        aria-hidden
+        className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+          enabled ? "bg-emerald-500" : "bg-slate-300"
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${
+            enabled ? "left-[22px]" : "left-0.5"
+          }`}
+        />
+      </span>
+    </button>
+  );
+}
 
 const MAX_COUNTER_VALUE = 99999;
 
@@ -61,9 +133,11 @@ const COUNTER_ICONS = [
 
 export default function LiveCountersManager({
   counters,
+  enabled,
   runAction,
   actionLoading,
   variant,
+  hideMasterToggle = false,
 }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -118,6 +192,16 @@ export default function LiveCountersManager({
         <p className="-mt-2 text-xs text-slate-500">
           Toca un número para escribirlo directo.
         </p>
+      ) : null}
+
+      {!hideMasterToggle ? (
+        <div className={isDesktop ? "max-w-md" : undefined}>
+          <CountersMasterToggle
+            enabled={enabled}
+            runAction={runAction}
+            actionLoading={actionLoading}
+          />
+        </div>
       ) : null}
 
       {error ? (

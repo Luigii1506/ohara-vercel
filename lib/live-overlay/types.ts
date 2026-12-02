@@ -26,7 +26,8 @@ export type LiveOverlayCounter = {
   visible: boolean;
 };
 
-export const LIVE_OVERLAY_MAX_COUNTERS = 12;
+/** 4 por columna en el overlay (dos columnas a los costados). */
+export const LIVE_OVERLAY_MAX_COUNTERS = 8;
 export const LIVE_OVERLAY_COUNTER_LABEL_MAX = 24;
 /** En code units: un emoji compuesto (bandera, familia, tono) ocupa varios. */
 export const LIVE_OVERLAY_COUNTER_ICON_MAX = 16;
@@ -474,6 +475,8 @@ export const applyPendingBattleDot = (
 export type LiveOverlayState = {
   currentCard: LiveOverlayCard | null;
   counters: LiveOverlayCounter[];
+  /** Interruptor general de contadores en el overlay (default: prendidos). */
+  countersEnabled: boolean;
   scenes: LiveOverlayScene[];
   bracket: LiveOverlayBracket | null;
   videoClips: LiveOverlayVideoClip[];
@@ -500,6 +503,7 @@ export const normalizeLiveOverlayState = (
   return {
     currentCard: s?.currentCard ?? null,
     counters: normalizeLiveOverlayCounters(s?.counters ?? legacy?.rarityCounters),
+    countersEnabled: s?.countersEnabled !== false,
     scenes: Array.isArray(s?.scenes) ? s!.scenes! : [],
     bracket: s?.bracket ?? null,
     videoClips: Array.isArray(s?.videoClips) ? s!.videoClips! : [],

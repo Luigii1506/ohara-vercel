@@ -2,14 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  LIVE_OVERLAY_MAX_COUNTERS,
   counterDisplayName,
   createDefaultBattleConfig,
   normalizeLiveOverlayState,
+  type LiveOverlayCounter,
   type LiveOverlayScene,
   type LiveOverlayState,
 } from "@/lib/live-overlay/types";
 import { Lilita_One } from "next/font/google";
-import { PALM, outlinedText, stickerShadow } from "@/components/live-overlay/overlayTheme";
+import { PALM, SAFE_ZONE, stickerShadow } from "@/components/live-overlay/overlayTheme";
 import ConfettiLayer from "@/components/live-overlay/scenes/ConfettiLayer";
 import FxLayer, { type FxVariant } from "@/components/live-overlay/scenes/FxLayer";
 import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
@@ -319,6 +321,7 @@ const hudFont = Lilita_One({ weight: "400", subsets: ["latin"], display: "swap" 
 const EMPTY_STATE: LiveOverlayState = {
   currentCard: null,
   counters: [],
+  countersEnabled: true,
   scenes: [],
   bracket: null,
   videoClips: [],
@@ -332,16 +335,96 @@ const EMPTY_STATE: LiveOverlayState = {
   updatedAt: new Date(0).toISOString(),
 };
 
+// ---- Layout del escenario (zona segura Palmstreet) ----
+const STAGE_GAP = 12;
+const GOAL_STRIP_H = 70;
+const BANNER_STRIP_H = 86;
+/** Las sombras sticker caen abajo-derecha: se reserva ese espacio. */
+const SHADOW_ROOM = 12;
+/** Proporción de una carta (ancho / alto). */
+const CARD_ASPECT = 63 / 88;
+/**
+ * Contadores en DOS columnas a los costados (3+3, máx. 4+4) para dejar el
+ * centro libre: ahí se ve el stream (o la carta en vivo).
+ */
+const COUNTER_COL_W = 96;
+/** Alto máximo de un marcador: discretos, no tienen que llenar la columna. */
+const COUNTER_TILE_MAX_H = 100;
+/** Hueco vertical entre marcadores (el anillo + sombra se comen ~11px). */
+const COUNTER_VGAP = 22;
+/** Aire entre una columna de contadores y el centro. */
+const COUNTER_COL_GAP = 14;
+const COUNTER_MAX_ON_SCREEN = LIVE_OVERLAY_MAX_COUNTERS;
+
+/** Marcador Palmstreet (cabecera negra con ícono/nombre + número lima). */
+function CounterTile({
+  counter,
+  width,
+  height,
+}: {
+  counter: LiveOverlayCounter;
+  width: number;
+  height: number;
+}) {
+  const headerH = Math.round(Math.min(34, Math.max(22, height * 0.3)));
+  const headerFont = Math.round(headerH * (counter.label ? 0.58 : 0.76));
+  const digits = String(counter.value).length;
+  const numberFont = Math.round(
+    Math.min((height - headerH - 12) * 0.85, (width - 18) / (Math.max(2, digits) * 0.58))
+  );
+  return (
+    <div
+      className="flex -rotate-1 flex-col overflow-hidden rounded-2xl border-[4px] text-center"
+      style={{
+        width,
+        height,
+        background: PALM.ink,
+        borderColor: PALM.ink,
+        boxShadow: stickerShadow(height > 110 ? 6 : 5),
+      }}
+    >
+      <div
+        className="flex min-w-0 shrink-0 items-center justify-center gap-1 px-1.5"
+        style={{ height: headerH, color: PALM.white }}
+      >
+        {counter.icon ? (
+          <span className="shrink-0 leading-none" style={{ fontSize: headerFont }}>
+            {counter.icon}
+          </span>
+        ) : null}
+        {counter.label ? (
+          <span
+            className="min-w-0 truncate uppercase leading-none tracking-wide"
+            style={{ fontSize: headerFont }}
+          >
+            {counter.label}
+          </span>
+        ) : null}
+      </div>
+      <div
+        className="flex min-h-0 flex-1 items-center justify-center border-t-[4px]"
+        style={{ background: PALM.lime, borderColor: PALM.ink }}
+      >
+        <span
+          key={counter.value}
+          className="inline-block leading-none tabular-nums [animation:overlay-counter-pop_0.4s_cubic-bezier(0.34,1.56,0.64,1)]"
+          style={{ color: PALM.ink, fontSize: numberFont }}
+        >
+          {counter.value}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** Tamaño de fuente para que `text` quepa en `width` px (Lilita One ≈ 0.62em/carácter). */
+function fitFont(text: string, width: number, max: number, min = 18) {
+  const size = width / (Math.max(1, text.length) * 0.62);
+  return Math.round(Math.max(min, Math.min(max, size)));
+}
+
 export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps) {
   const [state, setState] = useState<LiveOverlayState>(EMPTY_STATE);
-  const visibleCounters = state.counters.filter((counter) => counter.visible);
-  // 3 tamaños para que hasta 12 marcadores quepan en el alto seguro (1009px).
-  const compactCounters = visibleCounters.length > 5;
-  const tinyCounters = visibleCounters.length > 9;
-  // Columna principal (letreros, meta, carta, banner): a la derecha de los
-  // contadores cuando hay, para que nunca se encimen. Ver SAFE_ZONE.
-  const mainColumnX =
-    visibleCounters.length > 0 ? "left-[210px] right-[92px]" : "left-[80px] right-[92px]";
   // Ráfagas de confeti (botón 🎊). Cada disparo AGREGA una ráfaga; las anteriores
   // terminan su transición sin reiniciarse. Cada una se auto-quita al terminar.
   const [confettiBursts, setConfettiBursts] = useState<string[]>([]);
@@ -445,9 +528,6 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
     (s: LiveOverlayScene) => s.type === "banner" && s.visible
   );
   const sound = state.scenes.find((s: LiveOverlayScene) => s.type === "sound");
-  const mode = state.scenes.find(
-    (s: LiveOverlayScene) => s.type === "mode" && s.visible
-  );
   const goal = state.scenes.find(
     (s: LiveOverlayScene) => s.type === "goal" && s.visible
   );
@@ -738,6 +818,53 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   const goalTarget = Math.max(1, Number(goal?.props?.target ?? 100));
   const goalPct = Math.min(100, Math.round((goalCurrent / goalTarget) * 100));
 
+  // ---- Escenario dentro de la zona segura (ver SAFE_ZONE) ----
+  // Interruptor general del Live Desk: apagado = no se muestra ningún contador.
+  const visibleCounters = state.countersEnabled
+    ? state.counters.filter((counter) => counter.visible)
+    : [];
+  const stageH =
+    SAFE_ZONE.height -
+    (goal ? GOAL_STRIP_H + STAGE_GAP : 0) -
+    (banner ? BANNER_STRIP_H + STAGE_GAP : 0);
+  // Columnas laterales: izquierda = primera mitad, derecha = el resto.
+  const shownCounters = visibleCounters.slice(0, COUNTER_MAX_ON_SCREEN);
+  const leftCounters = shownCounters.slice(0, Math.ceil(shownCounters.length / 2));
+  const rightCounters = shownCounters.slice(leftCounters.length);
+  const perColumn = Math.max(1, leftCounters.length);
+  const counterTileH = Math.floor(
+    Math.min(
+      COUNTER_TILE_MAX_H,
+      (stageH - SHADOW_ROOM - COUNTER_VGAP * (perColumn - 1)) / perColumn
+    )
+  );
+  const hasCounters = shownCounters.length > 0;
+  // Centro libre entre columnas (o todo el ancho si no hay contadores).
+  const centerW =
+    SAFE_ZONE.width -
+    SHADOW_ROOM -
+    (hasCounters ? 2 * (COUNTER_COL_W + COUNTER_COL_GAP) : 0);
+  // Carta con contadores: va en el centro con la ficha encimada abajo.
+  const centerCardW = Math.floor(
+    Math.min(centerW - 12, (stageH - 46) * CARD_ASPECT)
+  );
+  // Carta sin contadores: imagen + ficha al lado.
+  const cardImgW = state.currentCard?.imageUrl ? Math.round(stageH * CARD_ASPECT) : 0;
+  const cardPanelW = Math.min(
+    320,
+    SAFE_ZONE.width - SHADOW_ROOM - cardImgW - (cardImgW ? STAGE_GAP + 4 : 0)
+  );
+  const cardMeta = state.currentCard
+    ? [state.currentCard.rarity, state.currentCard.alternateArt].filter(Boolean).join(" · ")
+    : "";
+  const cardPrice =
+    state.currentCard?.price != null
+      ? `$${Number(state.currentCard.price).toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })}`
+      : "";
+
   return (
     // Contenedor a pantalla completa (gutter oscuro para preview en navegador).
     // En OBS pon la Browser Source EXACTAMENTE a 710×1265 y el lienzo la llena.
@@ -870,217 +997,53 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           </div>
         ) : (
         <>
-        {/* Contadores (dinámicos, desde el Live Desk): marcadores Palmstreet
-            en columna a la izquierda, DENTRO de la zona segura (x ≥ 80px,
-            centrados en el alto seguro). Miden 110px; la columna principal
-            empieza en x=210, así que nunca tapan la carta. Con más de 5
-            visibles se compactan y con más de 9 se achican otra vez.
-            El número rebota cada vez que cambia. */}
-        {visibleCounters.length > 0 ? (
-          <div
-            className={`${hudFont.className} absolute left-[80px] top-1/2 z-10 flex w-[110px] -translate-y-1/2 flex-col ${
-              tinyCounters ? "gap-2.5" : compactCounters ? "gap-4" : "gap-5"
-            }`}
-          >
-            {visibleCounters.map((counter) => (
-              <div
-                key={counter.id}
-                className="flex -rotate-2 flex-col overflow-hidden rounded-2xl border-[4px] text-center"
-                style={{
-                  background: PALM.ink,
-                  borderColor: PALM.ink,
-                  boxShadow: stickerShadow(tinyCounters ? 4 : compactCounters ? 5 : 7),
-                }}
-              >
-                <div
-                  className={`flex min-w-0 items-center justify-center gap-1.5 px-2 ${
-                    compactCounters ? "py-1" : "py-1.5"
-                  }`}
-                  style={{ color: PALM.white }}
-                >
-                  {counter.icon ? (
-                    <span
-                      className={`shrink-0 leading-none ${
-                        counter.label
-                          ? tinyCounters
-                            ? "text-[15px]"
-                            : compactCounters
-                              ? "text-[18px]"
-                              : "text-[22px]"
-                          : tinyCounters
-                            ? "text-[18px]"
-                            : compactCounters
-                              ? "text-[24px]"
-                              : "text-[30px]"
-                      }`}
-                    >
-                      {counter.icon}
-                    </span>
-                  ) : null}
-                  {counter.label ? (
-                    <span
-                      className={`min-w-0 truncate uppercase leading-none tracking-wide ${
-                        tinyCounters
-                          ? "text-[15px]"
-                          : compactCounters
-                            ? "text-[18px]"
-                            : "text-[22px]"
-                      }`}
-                    >
-                      {counter.label}
-                    </span>
-                  ) : null}
-                </div>
-                <div
-                  className={`flex items-center justify-center border-t-[4px] ${
-                    compactCounters ? "py-0.5" : "py-1"
-                  }`}
-                  style={{ background: PALM.lime, borderColor: PALM.ink }}
-                >
-                  <span
-                    key={counter.value}
-                    className={`inline-block leading-none tabular-nums [animation:overlay-counter-pop_0.4s_cubic-bezier(0.34,1.56,0.64,1)] ${
-                      tinyCounters
-                        ? "text-[30px]"
-                        : compactCounters
-                          ? "text-[40px]"
-                          : "text-[56px]"
-                    }`}
-                    style={{ color: PALM.ink }}
-                  >
-                    {counter.value}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : null}
-
-        {/* Carta en vivo: anclada por ARRIBA (debajo de letrero + meta) en la
-            columna principal. 320px de ancho → la ficha termina ~y=970 y el
-            banner empieza ~y=1007. El `key` por id re-dispara la animación de
-            entrada cada vez que cambia la carta. */}
-        {state.currentCard ? (
-          <div
-            key={state.currentCard.id}
-            className={`absolute ${mainColumnX} top-[332px] flex flex-col items-center gap-3 [animation:overlay-card-in_0.55s_cubic-bezier(0.22,1,0.36,1)]`}
-          >
-            {state.currentCard.imageUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={state.currentCard.imageUrl}
-                alt={state.currentCard.code}
-                className="w-[320px] rounded-2xl shadow-[0_18px_50px_rgba(0,0,0,0.55)]"
-              />
-            ) : null}
-
+        {/* ===================== ESCENARIO (zona segura) =====================
+            Palmstreet tapa casi todo el lienzo (controles arriba, chat y
+            botones abajo). Solo la caja SAFE_ZONE (~x 79–631 / y 237–670 del
+            overlay = X 120–960 / Y 360–1020 en OBS) se ve siempre, así que
+            TODO el HUD vive en una sola columna ahí dentro y se muestra UNA
+            cosa a la vez:
+              · meta (franja arriba, solo si está activa)
+              · escenario: la CARTA si hay una en vivo; si no, los CONTADORES
+              · banner (franja abajo, solo si está activo)
+            El escenario usa todo el alto que dejan las franjas, y carta y
+            contadores se escalan para llenarlo. */}
+        <div
+          className={`${hudFont.className} absolute z-10 flex flex-col`}
+          style={{
+            left: SAFE_ZONE.left,
+            top: SAFE_ZONE.top,
+            width: SAFE_ZONE.width,
+            height: SAFE_ZONE.height,
+            gap: STAGE_GAP,
+          }}
+        >
+          {/* Meta: franja compacta */}
+          {goal ? (
             <div
-              className={`${hudFont.className} mt-2 w-[300px] -rotate-1 rounded-2xl border-[4px] px-4 py-3.5 text-center`}
+              className="flex shrink-0 flex-col justify-center rounded-2xl border-[4px] px-4"
               style={{
+                height: GOAL_STRIP_H,
                 background: PALM.ink,
                 borderColor: PALM.ink,
-                color: PALM.white,
-                boxShadow: stickerShadow(7),
+                boxShadow: stickerShadow(6),
               }}
             >
-              <div className="text-[40px] leading-none tracking-wide">
-                {state.currentCard.code}
-              </div>
-              {state.currentCard.rarity || state.currentCard.alternateArt ? (
-                <div
-                  className="mt-2 flex flex-wrap items-center justify-center gap-1.5 text-lg uppercase tracking-wide"
-                  style={{ color: PALM.lime }}
-                >
-                  {state.currentCard.rarity ? (
-                    <span>{state.currentCard.rarity}</span>
-                  ) : null}
-                  {state.currentCard.alternateArt ? (
-                    <span>· {state.currentCard.alternateArt}</span>
-                  ) : null}
-                </div>
-              ) : null}
-              {state.currentCard.price != null ? (
-                <div
-                  className="mx-auto mt-3 w-fit -skew-x-6 rounded-xl border-[3px] px-4 py-1 text-[38px] leading-none"
-                  style={{ background: PALM.lime, borderColor: PALM.white, color: PALM.ink }}
-                >
-                  $
-                  {Number(state.currentCard.price).toLocaleString("en-US", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </div>
-              ) : null}
-            </div>
-          </div>
-        ) : null}
-
-        {/* ===================== ESCENAS (stack de capas) ===================== */}
-
-        {/* Modalidad: letrero animado arriba (SUBASTA, BATALLAS, PACKS…) */}
-        {mode ? (
-          <div className={`${hudFont.className} absolute ${mainColumnX} top-[128px] z-20 flex justify-center`}>
-            <div
-              key={String(mode.props.label)}
-              className="max-w-full [animation:overlay-mode-in_0.5s_cubic-bezier(0.34,1.56,0.64,1)]"
-            >
-              {/* Sticker lima inclinado con título blanco contorneado
-                  (estilo portada Palmstreet). El acento del modo es la franja. */}
-              <div
-                className="relative flex -rotate-2 -skew-x-6 items-center gap-3 overflow-hidden rounded-2xl border-[4px] px-8 pb-4 pt-2"
-                style={{
-                  background: PALM.lime,
-                  borderColor: PALM.ink,
-                  boxShadow: stickerShadow(9),
-                }}
-              >
-                {mode.props.emoji ? (
-                  <span className="text-[44px] leading-none">
-                    {String(mode.props.emoji)}
-                  </span>
-                ) : null}
+              <div className="mb-1.5 flex items-baseline justify-between gap-3">
                 <span
-                  className="text-[48px] uppercase leading-none tracking-wide"
-                  style={{ color: PALM.white, ...outlinedText(4, 6) }}
-                >
-                  {String(mode.props.label)}
-                </span>
-                <span
-                  aria-hidden
-                  className="absolute inset-x-0 bottom-0 h-2"
-                  style={{ background: (mode.props.accent as string) || PALM.ink }}
-                />
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {/* Barra de meta */}
-        {goal ? (
-          <div className={`${hudFont.className} absolute ${mainColumnX} top-[226px] z-20 flex justify-center`}>
-            <div
-              className="w-[560px] max-w-full rounded-2xl border-[4px] px-5 py-3"
-              style={{
-                background: PALM.ink,
-                borderColor: PALM.ink,
-                boxShadow: stickerShadow(7),
-              }}
-            >
-              <div className="mb-2 flex items-baseline justify-between">
-                <span
-                  className="text-2xl uppercase tracking-wide"
+                  className="min-w-0 truncate text-[22px] uppercase leading-none tracking-wide"
                   style={{ color: PALM.white }}
                 >
                   {String(goal.props.label || "Meta")}
                 </span>
-                <span className="text-2xl tabular-nums" style={{ color: PALM.lime }}>
+                <span className="shrink-0 text-[22px] leading-none tabular-nums" style={{ color: PALM.lime }}>
                   {goalCurrent}
                   {goal.props.unit ? ` ${String(goal.props.unit)}` : ""}
                   <span style={{ color: "rgba(255,255,255,0.55)" }}> / {goalTarget}</span>
                 </span>
               </div>
               <div
-                className="h-5 w-full overflow-hidden rounded-full border-[3px]"
+                className="h-4 w-full overflow-hidden rounded-full border-[3px]"
                 style={{ background: "rgba(255,255,255,0.12)", borderColor: PALM.white }}
               >
                 <div
@@ -1092,39 +1055,188 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
                 />
               </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {/* Banner persistente (lower-third) */}
-        {banner ? (
-          <div className={`${hudFont.className} absolute ${mainColumnX} bottom-[140px] z-20 flex justify-center`}>
+          {/* Escenario: contadores a los costados + centro libre (carta) */}
+          <div className="relative min-h-0 flex-1">
+            {hasCounters ? (
+              <>
+                <div
+                  className="absolute inset-y-0 left-0 flex flex-col justify-center"
+                  style={{ width: COUNTER_COL_W, gap: COUNTER_VGAP, paddingBottom: SHADOW_ROOM }}
+                >
+                  {leftCounters.map((counter) => (
+                    <CounterTile
+                      key={counter.id}
+                      counter={counter}
+                      width={COUNTER_COL_W}
+                      height={counterTileH}
+                    />
+                  ))}
+                </div>
+                {rightCounters.length > 0 ? (
+                  <div
+                    className="absolute inset-y-0 flex flex-col justify-center"
+                    style={{
+                      right: SHADOW_ROOM,
+                      width: COUNTER_COL_W,
+                      gap: COUNTER_VGAP,
+                      paddingBottom: SHADOW_ROOM,
+                    }}
+                  >
+                    {rightCounters.map((counter) => (
+                      <CounterTile
+                        key={counter.id}
+                        counter={counter}
+                        width={COUNTER_COL_W}
+                        height={counterTileH}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+
+            {state.currentCard && hasCounters ? (
+              // Carta en el centro, entre las columnas; la ficha (código +
+              // precio) se encima en la parte de abajo de la carta.
+              <div
+                key={state.currentCard.id}
+                className="absolute inset-y-0 flex flex-col items-center justify-center [animation:overlay-card-in_0.55s_cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  left: COUNTER_COL_W + COUNTER_COL_GAP,
+                  width: centerW,
+                  paddingBottom: SHADOW_ROOM,
+                }}
+              >
+                {state.currentCard.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={state.currentCard.imageUrl}
+                    alt={state.currentCard.code}
+                    className="shrink-0 rounded-2xl shadow-[0_14px_40px_rgba(0,0,0,0.55)]"
+                    style={{ width: centerCardW, height: Math.round(centerCardW / CARD_ASPECT) }}
+                  />
+                ) : null}
+                <div
+                  className={`${state.currentCard.imageUrl ? "-mt-7" : ""} flex max-w-full -rotate-2 items-center gap-2 whitespace-nowrap rounded-2xl border-[4px] px-3 py-1.5 leading-none`}
+                  style={{
+                    background: PALM.ink,
+                    borderColor: PALM.ink,
+                    color: PALM.white,
+                    boxShadow: stickerShadow(6),
+                  }}
+                >
+                  <span style={{ fontSize: fitFont(state.currentCard.code, centerW * 0.45, 30, 16) }}>
+                    {state.currentCard.code}
+                  </span>
+                  {cardPrice ? (
+                    <span
+                      className="-skew-x-6 rounded-lg border-[3px] px-2 py-0.5"
+                      style={{
+                        background: PALM.lime,
+                        borderColor: PALM.white,
+                        color: PALM.ink,
+                        fontSize: fitFont(cardPrice, centerW * 0.42, 32, 16),
+                      }}
+                    >
+                      {cardPrice}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ) : state.currentCard ? (
+              // Sin contadores: carta grande + ficha al lado.
+              <div
+                key={state.currentCard.id}
+                className="absolute inset-0 flex items-center justify-center [animation:overlay-card-in_0.55s_cubic-bezier(0.22,1,0.36,1)]"
+                style={{ gap: STAGE_GAP + 4 }}
+              >
+                {state.currentCard.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={state.currentCard.imageUrl}
+                    alt={state.currentCard.code}
+                    className="shrink-0 rounded-2xl shadow-[0_14px_40px_rgba(0,0,0,0.55)]"
+                    style={{ height: stageH, width: cardImgW }}
+                  />
+                ) : null}
+
+                <div
+                  className="flex min-w-0 -rotate-1 flex-col items-center justify-center rounded-2xl border-[4px] px-3 py-4 text-center"
+                  style={{
+                    width: cardPanelW,
+                    background: PALM.ink,
+                    borderColor: PALM.ink,
+                    color: PALM.white,
+                    boxShadow: stickerShadow(7),
+                  }}
+                >
+                  <div
+                    className="max-w-full whitespace-nowrap leading-none tracking-wide"
+                    style={{ fontSize: fitFont(state.currentCard.code, cardPanelW - 32, 52) }}
+                  >
+                    {state.currentCard.code}
+                  </div>
+                  {cardMeta ? (
+                    <div
+                      className="mt-2 max-w-full uppercase leading-tight tracking-wide"
+                      style={{
+                        color: PALM.lime,
+                        fontSize: fitFont(cardMeta, cardPanelW - 32, 24, 16),
+                      }}
+                    >
+                      {cardMeta}
+                    </div>
+                  ) : null}
+                  {cardPrice ? (
+                    <div
+                      className="mt-3 max-w-full -skew-x-6 whitespace-nowrap rounded-xl border-[3px] px-3 py-1 leading-none"
+                      style={{
+                        background: PALM.lime,
+                        borderColor: PALM.white,
+                        color: PALM.ink,
+                        fontSize: fitFont(cardPrice, cardPanelW - 56, 56),
+                      }}
+                    >
+                      {cardPrice}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Banner (lower-third) como franja abajo del escenario */}
+          {banner ? (
             <div
-              className="relative max-w-full overflow-hidden rounded-2xl border-[4px] px-8 pb-4 pt-5 text-center"
+              className="relative flex shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl border-[4px] px-5 pt-1 text-center"
               style={{
+                height: BANNER_STRIP_H,
                 background: PALM.ink,
                 borderColor: PALM.ink,
-                boxShadow: stickerShadow(8),
+                boxShadow: stickerShadow(7),
               }}
             >
               <span
                 aria-hidden
-                className="absolute inset-x-0 top-0 h-2"
+                className="absolute inset-x-0 top-0 h-1.5"
                 style={{ background: (banner.props.accent as string) || PALM.lime }}
               />
-              <div className="text-[40px] leading-tight" style={{ color: PALM.white }}>
+              <div className="max-w-full truncate text-[34px] leading-tight" style={{ color: PALM.white }}>
                 {String(banner.props.text ?? "")}
               </div>
               {banner.props.subtitle ? (
                 <div
-                  className="mt-1 text-2xl uppercase tracking-wide"
+                  className="max-w-full truncate text-[22px] uppercase leading-tight tracking-wide"
                   style={{ color: PALM.lime }}
                 >
                   {String(banner.props.subtitle)}
                 </div>
               ) : null}
             </div>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
 
         {/* Sello one-shot (¡VENDIDO! etc) — centrado, encima de la carta */}
         {stampView ? (

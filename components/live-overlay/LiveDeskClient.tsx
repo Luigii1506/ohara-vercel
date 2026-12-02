@@ -23,6 +23,7 @@ import { LIVE_OVERLAY_SFX } from "@/lib/live-overlay/sfx";
 import { LIVE_OVERLAY_COMBOS } from "@/lib/live-overlay/combos";
 import VideoTrimmer from "@/components/live-overlay/VideoTrimmer";
 import LiveCountersManager, {
+  CountersMasterToggle,
   EditableCount,
   type CounterActionResult,
 } from "@/components/live-overlay/LiveCountersManager";
@@ -73,6 +74,7 @@ type ProductApiItem = {
 const EMPTY_STATE: LiveOverlayState = {
   currentCard: null,
   counters: [],
+  countersEnabled: true,
   scenes: [],
   bracket: null,
   videoClips: [],
@@ -2795,6 +2797,7 @@ export default function LiveDeskClient({
               <LiveCountersManager
                 variant="desktop"
                 counters={state.counters}
+                enabled={state.countersEnabled}
                 runAction={runAction}
                 actionLoading={actionLoading}
               />
@@ -2980,6 +2983,18 @@ export default function LiveDeskClient({
                 onClick: () =>
                   runAction({ action: "clear_scenes" }, "clear-scenes"),
                 disabled: state.scenes.length === 0,
+                tone: "slate" as const,
+              },
+              {
+                key: "counters-toggle",
+                emoji: state.countersEnabled ? "🙈" : "👁️",
+                label: state.countersEnabled ? "Ocultar contadores" : "Mostrar contadores",
+                onClick: () =>
+                  runAction(
+                    { action: "set_counters_enabled", enabled: !state.countersEnabled },
+                    "counters-enabled"
+                  ),
+                disabled: actionLoading === "counters-enabled",
                 tone: "slate" as const,
               },
               {
@@ -3191,6 +3206,14 @@ export default function LiveDeskClient({
 
         {mobileTab === "counters" ? (
           <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            {/* Interruptor general: prende/apaga todos en el overlay. */}
+            <div className="shrink-0">
+              <CountersMasterToggle
+                enabled={state.countersEnabled}
+                runAction={runAction}
+                actionLoading={actionLoading}
+              />
+            </div>
             {/* Jugar (steppers) ↔ Gestionar (crear/editar/borrar). */}
             <div className="grid shrink-0 grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
               {(
@@ -3218,7 +3241,9 @@ export default function LiveDeskClient({
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <LiveCountersManager
                   variant="mobile"
+                  hideMasterToggle
                   counters={state.counters}
+                  enabled={state.countersEnabled}
                   runAction={runAction}
                   actionLoading={actionLoading}
                 />

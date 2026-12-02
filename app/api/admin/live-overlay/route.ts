@@ -20,6 +20,7 @@ import {
   joinLiveOverlayBattleTeam,
   removeLiveOverlayScene,
   resetLiveOverlayCounters,
+  setLiveOverlayCountersEnabled,
   addLiveOverlayVideoClip,
   removeLiveOverlayVideoClip,
   setLiveOverlayBattleConfig,
@@ -95,6 +96,11 @@ type OverlayAction =
   | {
       action: "reset_counters";
       token: string;
+    }
+  | {
+      action: "set_counters_enabled";
+      token: string;
+      enabled: unknown;
     }
   | {
       action: "trigger_scene";
@@ -443,6 +449,13 @@ async function handlePost(request: NextRequest) {
     }
     case "reset_counters": {
       nextState = await resetLiveOverlayCounters(overlayToken);
+      break;
+    }
+    case "set_counters_enabled": {
+      if (typeof body.enabled !== "boolean") {
+        return NextResponse.json({ error: "enabled debe ser true/false" }, { status: 400 });
+      }
+      nextState = await setLiveOverlayCountersEnabled(overlayToken, body.enabled);
       break;
     }
     case "trigger_scene": {

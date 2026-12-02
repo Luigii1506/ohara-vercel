@@ -63,6 +63,7 @@ const createDefaultCounters = (): LiveOverlayCounter[] =>
 const createDefaultState = (): LiveOverlayState => ({
   currentCard: null,
   counters: createDefaultCounters(),
+  countersEnabled: true,
   scenes: [],
   bracket: null,
   videoClips: [],
@@ -390,6 +391,7 @@ export const getLiveOverlayState = async (
   return {
     currentCard: (row.currentCard as LiveOverlayCard | null) ?? null,
     counters: normalizeLiveOverlayCounters(row.counters),
+    countersEnabled: row.countersEnabled !== false,
     scenes: normalizeScenes((row as { scenes?: unknown }).scenes),
     bracket: normalizeBracket((row as { bracket?: unknown }).bracket),
     videoClips: normalizeVideoClips((row as { videoClips?: unknown }).videoClips),
@@ -417,6 +419,7 @@ export const getLiveOverlayState = async (
 type PersistPayload = {
   currentCard: LiveOverlayCard | null;
   counters: LiveOverlayCounter[];
+  countersEnabled: boolean;
   scenes: LiveOverlayScene[];
   bracket: LiveOverlayBracket | null;
   videoClips: LiveOverlayVideoClip[];
@@ -452,6 +455,7 @@ const persist = async (
       token,
       currentCard: currentCardJson,
       counters: countersJson,
+      countersEnabled: next.countersEnabled,
       scenes: scenesJson,
       bracket: bracketJson,
       videoClips: videoClipsJson,
@@ -463,6 +467,7 @@ const persist = async (
     update: {
       currentCard: currentCardJson,
       counters: countersJson,
+      countersEnabled: next.countersEnabled,
       scenes: scenesJson,
       bracket: bracketJson,
       videoClips: videoClipsJson,
@@ -475,6 +480,7 @@ const persist = async (
   return {
     currentCard: (saved.currentCard as LiveOverlayCard | null) ?? null,
     counters: normalizeLiveOverlayCounters(saved.counters),
+    countersEnabled: saved.countersEnabled !== false,
     scenes: normalizeScenes((saved as { scenes?: unknown }).scenes),
     bracket: normalizeBracket((saved as { bracket?: unknown }).bracket),
     videoClips: normalizeVideoClips(
@@ -509,6 +515,7 @@ const updateState = async (
     currentCard:
       patch.currentCard !== undefined ? patch.currentCard : current.currentCard,
     counters: patch.counters ?? current.counters,
+    countersEnabled: patch.countersEnabled ?? current.countersEnabled,
     scenes: patch.scenes ?? current.scenes,
     bracket: patch.bracket !== undefined ? patch.bracket : current.bracket,
     videoClips: patch.videoClips ?? current.videoClips,
@@ -661,6 +668,10 @@ export const incrementLiveOverlayCounter = (
       value: Math.max(0, counter.value + Math.trunc(amount)),
     })),
   }));
+
+/** Prende/apaga TODOS los contadores en el overlay (no toca su visibilidad individual). */
+export const setLiveOverlayCountersEnabled = (token: string, enabled: boolean) =>
+  updateState(token, () => ({ countersEnabled: enabled }));
 
 /** Pone todos los valores en 0 (conserva los contadores). */
 export const resetLiveOverlayCounters = (token: string) =>

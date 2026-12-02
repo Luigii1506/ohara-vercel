@@ -21,18 +21,18 @@ export const PALM = {
 } as const;
 
 /**
- * ZONA SEGURA (Palmstreet): la app hace zoom sobre el stream y recorta los
- * bordes. En OBS el lienzo es 1080×1920 y este overlay (710×1265) se escala
- * ×1.52; el área segura del 10% es 108px a los lados y 192px arriba/abajo.
- * Traducido al lienzo del overlay, con algo de aire:
- *   - lados:        80px  (≈122px en OBS)
- *   - arriba/abajo: 128px (≈195px en OBS)
- * Nada del HUD (contadores, letreros, meta, carta, banner, avisos) sale de la
- * caja x 80–630 / y 128–1137. Las sombras sticker caen abajo-derecha, por eso
- * las cajas usan right 92px y el banner bottom 140px (la sombra queda dentro). Las escenas a pantalla completa (confeti,
- * batalla, bracket, video) quedan fuera de esta regla.
+ * ZONA SEGURA (Palmstreet): la app hace zoom y pone su UI encima del stream
+ * (barra del sistema y controles arriba, chat/botones/comentario abajo). Lo
+ * único que siempre se ve es el "área segura principal" de OBS (lienzo
+ * 1080×1920): X 120–960 / Y 360–1020 (840×660).
+ *
+ * Este overlay (710×1265) se escala ×1.52 en OBS, así que esa área es
+ * ~x 79–631 / y 237–670 del overlay. TODO el HUD (meta, carta, contadores,
+ * banner) vive en esta caja; deja a la derecha/abajo un margen para las
+ * sombras sticker. Las escenas a pantalla completa (confeti, batalla,
+ * bracket, video) y los sellos/alertas centrados quedan fuera de esta regla.
  */
-export const SAFE_ZONE = { x: 80, y: 128 } as const;
+export const SAFE_ZONE = { left: 82, top: 240, width: 538, height: 414 } as const;
 
 /** Sticker: borde de tinta + borde blanco + sombra dura desplazada. */
 export const stickerShadow = (offset = 8) =>

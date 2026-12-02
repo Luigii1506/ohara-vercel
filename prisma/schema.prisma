@@ -1390,6 +1390,9 @@ model LiveOverlayState {
   /// LiveOverlayCounter[] (contadores dinámicos). La columna conserva su
   /// nombre histórico; filas viejas traen { AA, SR, 💩 } y se migran al leer.
   counters       Json     @map("rarityCounters")
+  /// Interruptor general: false oculta TODOS los contadores en el overlay
+  /// (sin tocar la visibilidad individual de cada uno).
+  countersEnabled Boolean @default(true)
   scenes         Json?
   bracket        Json?
   videoClips     Json?

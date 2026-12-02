@@ -827,11 +827,12 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
     SAFE_ZONE.height -
     (goal ? GOAL_STRIP_H + STAGE_GAP : 0) -
     (banner ? BANNER_STRIP_H + STAGE_GAP : 0);
-  // Columnas laterales: izquierda = primera mitad, derecha = el resto.
+  // Columnas laterales: se llena primero la DERECHA (primera mitad) y la
+  // izquierda lleva el resto. Con un solo contador, va a la derecha.
   const shownCounters = visibleCounters.slice(0, COUNTER_MAX_ON_SCREEN);
-  const leftCounters = shownCounters.slice(0, Math.ceil(shownCounters.length / 2));
-  const rightCounters = shownCounters.slice(leftCounters.length);
-  const perColumn = Math.max(1, leftCounters.length);
+  const rightCounters = shownCounters.slice(0, Math.ceil(shownCounters.length / 2));
+  const leftCounters = shownCounters.slice(rightCounters.length);
+  const perColumn = Math.max(1, rightCounters.length);
   const counterTileH = Math.floor(
     Math.min(
       COUNTER_TILE_MAX_H,

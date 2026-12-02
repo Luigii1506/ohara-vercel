@@ -266,12 +266,12 @@ const toOverlayProduct = (product: ProductApiItem): LiveDeskProductResult => ({
   description: product.description ?? null,
 });
 
-// Modalidades prearmadas (letreros del overlay). Acentos chroma-safe (sin rosas/morados: el fondo es magenta).
+// Modalidades prearmadas (letreros del overlay). Acentos chroma-safe (sin verdes).
 const MODE_PRESETS: { label: string; emoji: string; accent: string }[] = [
   { label: "Subasta", emoji: "🔨", accent: "#f5b301" },
-  { label: "Batallas", emoji: "⚔️", accent: "#ff3b3b" },
+  { label: "Batallas", emoji: "⚔️", accent: "#ff2d6f" },
   { label: "Packs", emoji: "🎴", accent: "#3b82f6" },
-  { label: "Breaks", emoji: "📦", accent: "#14b8a6" },
+  { label: "Breaks", emoji: "📦", accent: "#a855f7" },
   { label: "Giveaway", emoji: "🎁", accent: "#ff7a1a" },
   { label: "Ranking", emoji: "🏆", accent: "#f59e0b" },
 ];

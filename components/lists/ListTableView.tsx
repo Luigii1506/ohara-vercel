@@ -447,7 +447,7 @@ export default function ListTableView<T extends TableListCard>({
               <table className="w-full text-sm">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
                   <tr>
-                    <th className="w-14 px-3 py-2.5" />
+                    <th className="w-24 px-3 py-2.5" />
                     <SortHeader k="name" />
                     <SortHeader k="code" />
                     <th className="px-3 py-2.5 font-semibold">Rareza</th>
@@ -474,7 +474,7 @@ export default function ListTableView<T extends TableListCard>({
                             src={listCard.card.src}
                             alt={listCard.card.name}
                             loading="lazy"
-                            className={`h-14 w-10 rounded-md object-cover shadow-sm ${
+                            className={`h-28 w-20 rounded-lg object-cover shadow-sm ${
                               listCard.isSold ? "opacity-50 grayscale" : ""
                             }`}
                           />
@@ -548,7 +548,7 @@ export default function ListTableView<T extends TableListCard>({
                       src={listCard.card.src}
                       alt={listCard.card.name}
                       loading="lazy"
-                      className={`h-16 w-12 shrink-0 rounded-md object-cover ${
+                      className={`h-32 w-24 shrink-0 rounded-lg object-cover shadow-sm ${
                         listCard.isSold ? "opacity-50 grayscale" : ""
                       }`}
                     />

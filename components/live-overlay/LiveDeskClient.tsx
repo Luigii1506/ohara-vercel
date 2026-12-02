@@ -35,6 +35,7 @@ import {
   altArtOptions,
 } from "@/helpers/constants";
 import { sortCards } from "@/lib/cards/sort";
+import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
 
 type LiveDeskClientProps = {
   overlayToken: string | null;
@@ -44,11 +45,14 @@ type LiveDeskClientProps = {
 type FlattenedCardResult = LiveOverlayCard & {
   baseId: string;
   itemType: "card";
+  /** Link a TCGplayer (solo para el botón del desk; no va al overlay). */
+  tcgUrl?: string | null;
 };
 
 type LiveDeskProductResult = LiveOverlayCard & {
   baseId: string;
   itemType: "product";
+  tcgUrl?: string | null;
   productType: string | null;
   description: string | null;
 };
@@ -233,6 +237,15 @@ const normalizePrice = (value?: number | string | null) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+/** URL de TCGplayer de una carta: tcgUrl guardado o el productId vinculado. */
+const getCardTcgUrl = (card: CardWithCollectionData): string | null => {
+  if (card.tcgUrl && card.tcgUrl.trim() !== "") return card.tcgUrl;
+  if (card.tcgplayerProductId) {
+    return `https://www.tcgplayer.com/product/${card.tcgplayerProductId}`;
+  }
+  return null;
+};
+
 const toOverlayCard = (card: CardWithCollectionData): LiveOverlayCard => ({
   id: String(card.id),
   name: card.name,
@@ -266,6 +279,7 @@ const toOverlayProduct = (product: ProductApiItem): LiveDeskProductResult => ({
   region: null,
   productType: product.productType ?? null,
   description: product.description ?? null,
+  tcgUrl: product.tcgUrl && product.tcgUrl.trim() !== "" ? product.tcgUrl : null,
 });
 
 // Modalidades prearmadas (letreros del overlay). Acentos chroma-safe (sin verdes).
@@ -566,6 +580,7 @@ export default function LiveDeskClient({
               ...toOverlayCard(card),
               baseId: String(card.id),
               itemType: "card",
+              tcgUrl: getCardTcgUrl(card),
             };
             const alternates: FlattenedCardResult[] = (
               card.alternates ?? []
@@ -573,6 +588,7 @@ export default function LiveDeskClient({
               ...toOverlayCard(alternate),
               baseId: String(card.id),
               itemType: "card",
+              tcgUrl: getCardTcgUrl(alternate),
             }));
           return [base, ...alternates];
           }
@@ -2387,11 +2403,11 @@ export default function LiveDeskClient({
           actionLoading === `show-${item.id}` ||
           actionLoading === `clear-${item.id}`;
         return (
+          <div key={`${item.baseId}-${item.id}`} className="relative">
           <button
-            key={`${item.baseId}-${item.id}`}
             type="button"
             onClick={() => toggleCard(item)}
-            className={`group relative overflow-hidden rounded-xl border bg-white text-left shadow-sm transition ${
+            className={`group relative w-full overflow-hidden rounded-xl border bg-white text-left shadow-sm transition ${
               isLive
                 ? "border-rose-500 ring-2 ring-rose-500"
                 : "border-slate-200 hover:-translate-y-0.5 hover:shadow-md"
@@ -2451,6 +2467,22 @@ export default function LiveDeskClient({
               ) : null}
             </div>
           </button>
+          {/* TCGplayer: abre en otra pestaña SIN mostrar la carta en el stream
+              (es hermano del botón, no hijo, así que su clic no lo activa). */}
+          {item.tcgUrl ? (
+            <a
+              href={item.tcgUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Abrir en TCGplayer"
+              aria-label={`Abrir ${item.name} en TCGplayer`}
+              className="absolute right-1.5 top-1.5 z-10 inline-flex h-7 items-center gap-1 rounded-lg border border-orange-200 bg-white/95 px-1.5 shadow-sm transition hover:bg-orange-50"
+            >
+              <TcgplayerLogo className="h-3.5 w-auto" />
+              <ExternalLink className="h-3 w-3 text-orange-600" />
+            </a>
+          ) : null}
+          </div>
         );
       })}
     </div>

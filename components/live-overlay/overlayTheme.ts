@@ -21,12 +21,18 @@ export const PALM = {
 } as const;
 
 /**
- * ZONA SEGURA: nada del HUD (contadores, letreros, banner, carta, avisos) puede
- * ir a menos de 32px de ningún borde del lienzo 710×1265. En Tailwind = `8`
- * (top-8 / left-8 / inset-x-8 / bottom-8). Las escenas a pantalla completa
- * (confeti, batalla, bracket, video) quedan fuera de esta regla.
+ * ZONA SEGURA (Palmstreet): la app hace zoom sobre el stream y recorta los
+ * bordes. En OBS el lienzo es 1080×1920 y este overlay (710×1265) se escala
+ * ×1.52; el área segura del 10% es 108px a los lados y 192px arriba/abajo.
+ * Traducido al lienzo del overlay, con algo de aire:
+ *   - lados:        80px  (≈122px en OBS)
+ *   - arriba/abajo: 128px (≈195px en OBS)
+ * Nada del HUD (contadores, letreros, meta, carta, banner, avisos) sale de la
+ * caja x 80–630 / y 128–1137. Las sombras sticker caen abajo-derecha, por eso
+ * las cajas usan right 92px y el banner bottom 140px (la sombra queda dentro). Las escenas a pantalla completa (confeti,
+ * batalla, bracket, video) quedan fuera de esta regla.
  */
-export const SAFE_INSET_PX = 32;
+export const SAFE_ZONE = { x: 80, y: 128 } as const;
 
 /** Sticker: borde de tinta + borde blanco + sombra dura desplazada. */
 export const stickerShadow = (offset = 8) =>

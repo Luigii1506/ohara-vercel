@@ -335,7 +335,13 @@ const EMPTY_STATE: LiveOverlayState = {
 export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps) {
   const [state, setState] = useState<LiveOverlayState>(EMPTY_STATE);
   const visibleCounters = state.counters.filter((counter) => counter.visible);
+  // 3 tamaños para que hasta 12 marcadores quepan en el alto seguro (1009px).
   const compactCounters = visibleCounters.length > 5;
+  const tinyCounters = visibleCounters.length > 9;
+  // Columna principal (letreros, meta, carta, banner): a la derecha de los
+  // contadores cuando hay, para que nunca se encimen. Ver SAFE_ZONE.
+  const mainColumnX =
+    visibleCounters.length > 0 ? "left-[210px] right-[92px]" : "left-[80px] right-[92px]";
   // Ráfagas de confeti (botón 🎊). Cada disparo AGREGA una ráfaga; las anteriores
   // terminan su transición sin reiniciarse. Cada una se auto-quita al terminar.
   const [confettiBursts, setConfettiBursts] = useState<string[]>([]);
@@ -865,14 +871,15 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
         ) : (
         <>
         {/* Contadores (dinámicos, desde el Live Desk): marcadores Palmstreet
-            en columna a la izquierda, DENTRO de la zona segura (32px). Miden
-            120px de ancho: entre el borde seguro y la carta (que empieza en
-            x=180) queda aire, nunca la tapan. Con más de 5 visibles se compactan.
+            en columna a la izquierda, DENTRO de la zona segura (x ≥ 80px,
+            centrados en el alto seguro). Miden 110px; la columna principal
+            empieza en x=210, así que nunca tapan la carta. Con más de 5
+            visibles se compactan y con más de 9 se achican otra vez.
             El número rebota cada vez que cambia. */}
         {visibleCounters.length > 0 ? (
           <div
-            className={`${hudFont.className} absolute left-8 top-1/2 z-10 flex w-[120px] -translate-y-1/2 flex-col ${
-              compactCounters ? "gap-4" : "gap-5"
+            className={`${hudFont.className} absolute left-[80px] top-1/2 z-10 flex w-[110px] -translate-y-1/2 flex-col ${
+              tinyCounters ? "gap-2.5" : compactCounters ? "gap-4" : "gap-5"
             }`}
           >
             {visibleCounters.map((counter) => (
@@ -882,7 +889,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
                 style={{
                   background: PALM.ink,
                   borderColor: PALM.ink,
-                  boxShadow: stickerShadow(compactCounters ? 5 : 7),
+                  boxShadow: stickerShadow(tinyCounters ? 4 : compactCounters ? 5 : 7),
                 }}
               >
                 <div
@@ -895,12 +902,16 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
                     <span
                       className={`shrink-0 leading-none ${
                         counter.label
-                          ? compactCounters
+                          ? tinyCounters
+                            ? "text-[15px]"
+                            : compactCounters
+                              ? "text-[18px]"
+                              : "text-[22px]"
+                          : tinyCounters
                             ? "text-[18px]"
-                            : "text-[22px]"
-                          : compactCounters
-                            ? "text-[24px]"
-                            : "text-[30px]"
+                            : compactCounters
+                              ? "text-[24px]"
+                              : "text-[30px]"
                       }`}
                     >
                       {counter.icon}
@@ -909,7 +920,11 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
                   {counter.label ? (
                     <span
                       className={`min-w-0 truncate uppercase leading-none tracking-wide ${
-                        compactCounters ? "text-[18px]" : "text-[22px]"
+                        tinyCounters
+                          ? "text-[15px]"
+                          : compactCounters
+                            ? "text-[18px]"
+                            : "text-[22px]"
                       }`}
                     >
                       {counter.label}
@@ -925,7 +940,11 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
                   <span
                     key={counter.value}
                     className={`inline-block leading-none tabular-nums [animation:overlay-counter-pop_0.4s_cubic-bezier(0.34,1.56,0.64,1)] ${
-                      compactCounters ? "text-[40px]" : "text-[56px]"
+                      tinyCounters
+                        ? "text-[30px]"
+                        : compactCounters
+                          ? "text-[40px]"
+                          : "text-[56px]"
                     }`}
                     style={{ color: PALM.ink }}
                   >
@@ -937,20 +956,21 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           </div>
         ) : null}
 
-        {/* Carta en vivo: anclada por ARRIBA (top fijo) para que al agrandar la
-            imagen crezca solo hacia abajo, donde hay espacio. El `key` por id
-            re-dispara la animación de entrada cada vez que cambia la carta. */}
+        {/* Carta en vivo: anclada por ARRIBA (debajo de letrero + meta) en la
+            columna principal. 320px de ancho → la ficha termina ~y=970 y el
+            banner empieza ~y=1007. El `key` por id re-dispara la animación de
+            entrada cada vez que cambia la carta. */}
         {state.currentCard ? (
           <div
             key={state.currentCard.id}
-            className="absolute inset-x-0 top-[273px] flex flex-col items-center gap-3 [animation:overlay-card-in_0.55s_cubic-bezier(0.22,1,0.36,1)]"
+            className={`absolute ${mainColumnX} top-[332px] flex flex-col items-center gap-3 [animation:overlay-card-in_0.55s_cubic-bezier(0.22,1,0.36,1)]`}
           >
             {state.currentCard.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={state.currentCard.imageUrl}
                 alt={state.currentCard.code}
-                className="w-[350px] rounded-2xl shadow-[0_18px_50px_rgba(0,0,0,0.55)]"
+                className="w-[320px] rounded-2xl shadow-[0_18px_50px_rgba(0,0,0,0.55)]"
               />
             ) : null}
 
@@ -999,10 +1019,10 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* Modalidad: letrero animado arriba (SUBASTA, BATALLAS, PACKS…) */}
         {mode ? (
-          <div className={`${hudFont.className} absolute inset-x-8 top-8 z-20 flex justify-center`}>
+          <div className={`${hudFont.className} absolute ${mainColumnX} top-[128px] z-20 flex justify-center`}>
             <div
               key={String(mode.props.label)}
-              className="[animation:overlay-mode-in_0.5s_cubic-bezier(0.34,1.56,0.64,1)]"
+              className="max-w-full [animation:overlay-mode-in_0.5s_cubic-bezier(0.34,1.56,0.64,1)]"
             >
               {/* Sticker lima inclinado con título blanco contorneado
                   (estilo portada Palmstreet). El acento del modo es la franja. */}
@@ -1037,7 +1057,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* Barra de meta */}
         {goal ? (
-          <div className={`${hudFont.className} absolute inset-x-8 top-[128px] z-20 flex justify-center`}>
+          <div className={`${hudFont.className} absolute ${mainColumnX} top-[226px] z-20 flex justify-center`}>
             <div
               className="w-[560px] max-w-full rounded-2xl border-[4px] px-5 py-3"
               style={{
@@ -1077,7 +1097,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* Banner persistente (lower-third) */}
         {banner ? (
-          <div className={`${hudFont.className} absolute inset-x-8 bottom-16 z-20 flex justify-center`}>
+          <div className={`${hudFont.className} absolute ${mainColumnX} bottom-[140px] z-20 flex justify-center`}>
             <div
               className="relative max-w-full overflow-hidden rounded-2xl border-[4px] px-8 pb-4 pt-5 text-center"
               style={{
@@ -1376,7 +1396,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* Aviso de audio bloqueado (solo hasta el primer clic; en OBS no sale) */}
         {!audioReady ? (
-          <div className="absolute bottom-8 left-1/2 z-[70] -translate-x-1/2 animate-pulse rounded-full bg-black/85 px-5 py-2.5 text-base font-bold text-white shadow-lg">
+          <div className="absolute bottom-[128px] left-1/2 z-[70] -translate-x-1/2 animate-pulse rounded-full bg-black/85 px-5 py-2.5 text-base font-bold text-white shadow-lg">
             🔊 Clic para activar sonido
           </div>
         ) : null}

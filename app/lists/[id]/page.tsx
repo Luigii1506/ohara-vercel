@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye } from "lucide-react";
+import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "react-toastify";
 import { MainContentSkeleton } from "@/components/skeletons";
@@ -15,6 +15,7 @@ import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
 import { useUser } from "@/app/context/UserContext";
 import { CollectionReportDrawer } from "@/components/lists/report";
 import { SnapshotsDrawer } from "@/components/lists/snapshots";
+import ListTableView from "@/components/lists/ListTableView";
 import { convertForListDisplay } from "@/lib/lists/currency";
 
 import { Oswald } from "next/font/google";
@@ -69,6 +70,17 @@ const ListDetailPage = () => {
 
   const snapshotParam = searchParams?.get("snapshot") ?? null;
   const viewingSnapshotId = snapshotParam ? Number(snapshotParam) : null;
+
+  // Modo lista/tabla (?view=table): buscar, filtrar y ordenar en tabla.
+  // Va en la URL para poder compartir el link ya en modo tabla.
+  const isTableView = searchParams?.get("view") === "table";
+  const setTableView = (on: boolean) => {
+    const next = new URLSearchParams(searchParams?.toString() ?? "");
+    if (on) next.set("view", "table");
+    else next.delete("view");
+    const qs = next.toString();
+    router.replace(qs ? `?${qs}` : "?", { scroll: false });
+  };
 
   // States
   const [list, setList] = useState<UserList | null>(null);
@@ -694,6 +706,16 @@ const ListDetailPage = () => {
                   <span className="hidden sm:inline">Snapshots</span>
                 </Button>
               )}
+              <Button
+                onClick={() => setTableView(true)}
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                title="Ver como lista/tabla para buscar, filtrar y ordenar"
+              >
+                <Table2 className="h-4 w-4" />
+                <span className="hidden sm:inline">Modo lista</span>
+              </Button>
               <div className="text-sm text-slate-600">
                 {safeFilteredCards.length} cartas
               </div>
@@ -874,7 +896,89 @@ const ListDetailPage = () => {
           </button>
         </div>
       )}
-      {list.isOrdered ? (
+      {isTableView ? (
+        <div
+          className={`${list.isOrdered ? "h-full" : "h-screen"} w-full overflow-hidden ${
+            viewingSnapshotId ? "pt-10" : ""
+          }`}
+        >
+          <ListTableView
+            listName={list.name}
+            isOrdered={list.isOrdered}
+            cards={displayedCards}
+            getPrice={(listCard) =>
+              listCard.isSold
+                ? getNumericPrice(listCard.soldPrice) ?? getListCardPriceValue(listCard)
+                : getListCardPriceValue(listCard)
+            }
+            getCurrency={(listCard) =>
+              listCard.customCurrency || listCard.card.priceCurrency
+            }
+            formatMoney={formatCurrency}
+            getTcgUrl={getTcgUrl}
+            onCardClick={handleCardClick}
+            onBack={() => router.push("/lists")}
+            onExitTable={() => setTableView(false)}
+            exitLabel={list.isOrdered ? "Modo carpeta" : "Modo cuadrícula"}
+            showTotal={isOwner || isAdmin}
+            actions={
+              <>
+                {!isOwner && isLoggedIn && (
+                  <Button
+                    onClick={handleImportList}
+                    disabled={importing}
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800"
+                  >
+                    {importing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                    <span className="hidden sm:inline">
+                      {importing ? "Importando…" : "Importar copia"}
+                    </span>
+                  </Button>
+                )}
+                {isAdmin && (
+                  <Button
+                    onClick={() => setShowListedMedian((v) => !v)}
+                    variant={showListedMedian ? "default" : "outline"}
+                    size="sm"
+                    className="gap-2 text-xs font-semibold"
+                    title="Solo admin: alternar entre Listed Median y Market Price"
+                  >
+                    {showListedMedian ? "Listed Median" : "Market Price"}
+                  </Button>
+                )}
+                {isAdmin && (
+                  <Button
+                    onClick={() => setShowReportDrawer(true)}
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:text-amber-800"
+                  >
+                    <FileText className="h-4 w-4" />
+                    <span className="hidden sm:inline">Report</span>
+                  </Button>
+                )}
+                {isOwner && !list.isCollection && (
+                  <Button
+                    onClick={() => setShowSnapshotsDrawer(true)}
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                  >
+                    <Camera className="h-4 w-4" />
+                    <span className="hidden sm:inline">Snapshots</span>
+                  </Button>
+                )}
+              </>
+            }
+          />
+        </div>
+      ) : list.isOrdered ? (
         <div
           className="h-full overflow-hidden w-full"
           onTouchStart={handleTouchStart}
@@ -958,7 +1062,7 @@ const ListDetailPage = () => {
       )}
 
       {/* Floating Admin Report Button for Folders */}
-      {isAdmin && list?.isOrdered && (
+      {isAdmin && list?.isOrdered && !isTableView && (
         <button
           onClick={() => setShowReportDrawer(true)}
           className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-full shadow-lg transition-all hover:scale-105"
@@ -971,7 +1075,7 @@ const ListDetailPage = () => {
 
       {/* Floating Snapshots Button para carpetas ordenadas (dueño, no Colección).
           Anclado a la izquierda para no chocar con el stack de botones de la derecha. */}
-      {isOwner && list?.isOrdered && !list?.isCollection && (
+      {isOwner && list?.isOrdered && !list?.isCollection && !isTableView && (
         <button
           onClick={() => setShowSnapshotsDrawer(true)}
           className="fixed bottom-6 left-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-full shadow-lg transition-all hover:scale-105"
@@ -985,7 +1089,7 @@ const ListDetailPage = () => {
       {/* Botones flotantes en carpetas: importar copia (si no es mía) + toggle admin.
           Abajo-derecha, apilados ARRIBA del botón Report (la izquierda/arriba
           chocaban con el navbar). */}
-      {list?.isOrdered && (!isOwner || isAdmin) && (
+      {list?.isOrdered && !isTableView && (
         <div
           className={`fixed right-6 z-[60] flex flex-col items-end gap-2 ${
             isAdmin && list?.isOrdered ? "bottom-24" : "bottom-6"
@@ -1021,6 +1125,15 @@ const ListDetailPage = () => {
               {showListedMedian ? "Listed Median" : "Market Price"}
             </button>
           )}
+          {/* Modo lista/tabla: para todos (buscar, filtrar, ordenar). */}
+          <button
+            onClick={() => setTableView(true)}
+            className="flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 transition-all hover:scale-105 hover:bg-slate-50"
+            title="Ver como lista/tabla para buscar, filtrar y ordenar"
+          >
+            <Table2 className="h-4 w-4" />
+            <span className="hidden sm:inline">Modo lista</span>
+          </button>
         </div>
       )}
     </>

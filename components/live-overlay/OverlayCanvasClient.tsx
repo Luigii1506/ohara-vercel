@@ -1112,7 +1112,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
             key={stampView.key}
             className="pointer-events-none absolute inset-0 z-[55] flex flex-col items-center justify-center [animation:overlay-stamp-in_0.4s_cubic-bezier(0.34,1.56,0.64,1)]"
           >
-            <div className="-rotate-6 rounded-3xl border-[6px] border-white bg-[#ff2d6f] px-10 py-5 shadow-[0_16px_60px_rgba(0,0,0,0.6)]">
+            <div className="-rotate-6 rounded-3xl border-[6px] border-white bg-[#FF3B3B] px-10 py-5 shadow-[0_16px_60px_rgba(0,0,0,0.6)]">
               <span className="text-7xl font-black uppercase italic tracking-tight text-white drop-shadow-[0_3px_0_rgba(0,0,0,0.35)]">
                 {stampView.text}
               </span>

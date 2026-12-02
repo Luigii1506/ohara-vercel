@@ -10,8 +10,9 @@ type Props = {
   onDone?: () => void;
 };
 
-const FIREWORK_COLORS = ["#ff2d6f", "#f5b301", "#ffffff", "#ff7a1a", "#7db3ff", "#c99bff"];
-const BUBBLE_COLORS = ["rgba(180,220,255,", "rgba(255,255,255,", "rgba(255,190,225,", "rgba(200,235,255,"];
+// Sin rosas/morados: el overlay va sobre chroma magenta (#FF00FF).
+const FIREWORK_COLORS = ["#ff3b3b", "#f5b301", "#ffffff", "#ff7a1a", "#7db3ff", "#e0ff1a"];
+const BUBBLE_COLORS = ["rgba(180,220,255,", "rgba(255,255,255,", "rgba(255,240,170,", "rgba(200,235,255,"];
 const DEFAULT_DURATION: Record<FxVariant, number> = {
   coins: 2800,
   fireworks: 2800,

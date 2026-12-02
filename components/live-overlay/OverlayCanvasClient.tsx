@@ -737,7 +737,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
     // En OBS pon la Browser Source EXACTAMENTE a 710×1265 y el lienzo la llena.
     <div className="flex min-h-screen w-full items-center justify-center overflow-hidden bg-neutral-900">
       {/* Lienzo FIJO 710×1265 (vertical) — fondo verde chroma-key. */}
-      <div className="relative h-[1265px] w-[710px] shrink-0 overflow-hidden bg-[#28ce2b]">
+      <div className="relative h-[1265px] w-[710px] shrink-0 overflow-hidden bg-[#FF00FF]">
         <style>{`
           @keyframes overlay-counter-pop {
             0%   { transform: scale(1); }

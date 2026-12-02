@@ -5,11 +5,10 @@ import type { CSSProperties } from "react";
  * + blanco, look de sticker (borde negro grueso, borde blanco y sombra dura
  * desplazada) y texto pesado en itálica con contorno.
  *
- * CHROMA: el lienzo va sobre verde #28ce2b que OBS/TikTok vuelven
- * transparente. El lima es un poco más AMARILLO que el de la marca para
- * quedar lejos del verde del key (misma distancia que el cian que ya se
- * usaba); el borde negro/blanco mantiene la forma aunque el key se coma algo.
- * Evita verdes/teales puros en cualquier pieza nueva.
+ * CHROMA: el lienzo va sobre magenta #FF00FF que OBS/TikTok vuelven
+ * transparente. El lima, negro, blanco, amarillo y rojo quedan lejos del
+ * magenta; el borde negro/blanco mantiene la forma aunque el key se coma algo.
+ * Evita rosas/morados/fucsias en cualquier pieza nueva.
  */
 
 export const PALM = {

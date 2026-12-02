@@ -24,16 +24,16 @@ type Particle = {
 };
 
 // Paleta temática (One Piece / Ohara). IMPORTANTE: el overlay va sobre fondo
-// magenta chroma (#FF00FF) que TikTok/OBS vuelve transparente, así que NADA de
-// rosas/morados o el chroma key se comería esas partículas. Rojo, dorado,
-// blanco, naranja, azul, lima — todos lejos del magenta.
+// fondo chroma magenta (#FF00FF) que TikTok/OBS vuelve transparente, así que NADA de
+// verdes/teales o el chroma key se comería esas partículas. Rojo, dorado,
+// blanco, naranja, azul, morado, rosa — todos lejos del verde.
 const COLORS = [
-  "#ff3b3b",
+  "#ff2d6f",
   "#f5b301",
   "#ffffff",
   "#ff7a1a",
   "#3b82f6",
-  "#e0ff1a",
+  "#a855f7",
 ];
 
 /**

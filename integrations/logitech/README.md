@@ -29,43 +29,36 @@ Crea `~/.ohara/live-device.json` (en Windows: `C:\Users\TU_USUARIO\.ohara\live-d
 
 ## 3. Instalar el plugin
 
-Requisitos: **Logi Options+**, **.NET SDK** (10 o más nuevo).
+Requisito: **Logi Options+** instalado (Windows o Mac).
+
+1. Descarga [`Ohara.lplug4`](./Ohara.lplug4) (en GitHub: botón *Download raw file*).
+2. **Doble clic** al archivo → Logi Options+ pregunta si quieres instalar el plugin "Ohara" → *Instalar*.
+3. Abre Logi Options+ → MX Creative Keypad → en la lista de acciones aparece **Ohara**.
+   Si no aparece: ajustes de Logi Options+ → *Restart Logi Plugin Service*.
+
+### Configurar qué hace cada botón
+
+En Logi Options+ arrastra una acción de **Ohara** a cada botón y elige el parámetro
+(p. ej. *Contador +1* → "Contador 1", *Efecto Ohara* → "Confeti"). Usa las páginas del
+Keypad si necesitas más de 9 botones.
+
+### Recompilar el plugin (solo si cambias el código)
+
+El proyecto está en [`OharaPlugin/`](./OharaPlugin). Requiere **.NET SDK 10**.
 
 ```bash
 dotnet tool install --global LogiPluginTool
-cd ~
-logiplugintool generate Ohara          # crea ~/OharaPlugin
+cd integrations/logitech/OharaPlugin
+dotnet build -c Release          # si Logi Options+ está en esta compu, se registra solo
+logiplugintool pack ./bin/Release/ ../Ohara.lplug4
+logiplugintool verify ../Ohara.lplug4
 ```
 
-Copia los archivos de esta carpeta al proyecto generado:
-
-| De aquí | A |
-|---|---|
-| `plugin/OharaClient.cs` | `~/OharaPlugin/src/OharaClient.cs` |
-| `plugin/Actions/*.cs` | `~/OharaPlugin/src/Actions/` |
-
-Borra los ejemplos que trae la plantilla en `src/Actions/` (CounterCommand,
-CounterAdjustment…) para que no se dupliquen.
-
-En `~/OharaPlugin/src/OharaPlugin.cs`:
-
-```csharp
-public override Boolean HasNoApplication => true;
-public override Boolean UsesApplicationApiOnly => true;
-
-public override void Load() => OharaClient.Start();
-public override void Unload() => OharaClient.Stop();
-```
-
-Compila (al compilar se registra solo en Logi Options+):
-
-```bash
-cd ~/OharaPlugin
-dotnet build
-```
-
-En Logi Options+ → MX Creative Keypad → **All Actions** → **Installed Plugins** → **Ohara**.
-Si no aparece: ajustes de Logi Options+ → *Restart Logi Plugin Service*.
+Notas del proyecto:
+- `src/package/metadata/LoupedeckPackage.yaml`: `supportedDevices` incluye
+  `LogitechCreativeFamily` (MX Creative Console) y `pluginFolderWin`/`pluginFolderMac`.
+- En `OharaPlugin.csproj` el paso que registra el plugin en macOS tiene
+  `ContinueOnError` para poder compilar en una Mac sin Logi Options+.
 
 ## 4. Acciones disponibles en Logi Options+
 

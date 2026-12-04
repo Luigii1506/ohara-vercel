@@ -1,0 +1,170 @@
+namespace Loupedeck.OharaPlugin
+{
+    using System;
+    using System.IO;
+    using System.Net.Http;
+    using System.Net.Http.Headers;
+    using System.Text;
+    using System.Text.Json;
+    using System.Threading;
+    using System.Threading.Tasks;
+
+    /// <summary>
+    /// Cliente de Ohara para el plugin de Logitech.
+    /// Habla con POST/GET https://www.oharatcg.com/api/live/device usando la
+    /// llave LIVE_DEVICE_KEY. La configuración vive FUERA del código, en
+    /// ~/.ohara/live-device.json:
+    ///   { "baseUrl": "https://www.oharatcg.com", "key": "TU_LLAVE" }
+    /// Cada 2 s consulta el estado para que los botones muestren los valores.
+    /// </summary>
+    public static class OharaClient
+    {
+        private static readonly HttpClient Http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        private static Timer _timer;
+        private static String _baseUrl = "https://www.oharatcg.com";
+        private static String _key;
+
+        /// <summary>Último estado recibido (null si aún no hay conexión).</summary>
+        public static JsonElement? State { get; private set; }
+
+        /// <summary>Último error (null si todo bien). Útil para mostrarlo en los botones.</summary>
+        public static String LastError { get; private set; }
+
+        /// <summary>Se dispara cada vez que llega un estado nuevo o cambia el error.</summary>
+        public static event Action StateChanged;
+
+        public static String ConfigPath =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ohara", "live-device.json");
+
+        public static void Start()
+        {
+            LoadConfig();
+            _timer = new Timer(async _ => await RefreshAsync(), null, TimeSpan.Zero, TimeSpan.FromSeconds(2));
+        }
+
+        public static void Stop()
+        {
+            _timer?.Dispose();
+            _timer = null;
+        }
+
+        private static void LoadConfig()
+        {
+            try
+            {
+                if (!File.Exists(ConfigPath))
+                {
+                    SetError($"Falta {ConfigPath}");
+                    return;
+                }
+                using var doc = JsonDocument.Parse(File.ReadAllText(ConfigPath));
+                if (doc.RootElement.TryGetProperty("baseUrl", out var url) && url.GetString() is String u && u.Length > 0)
+                {
+                    _baseUrl = u.TrimEnd('/');
+                }
+                if (doc.RootElement.TryGetProperty("key", out var key))
+                {
+                    _key = key.GetString();
+                }
+                if (String.IsNullOrWhiteSpace(_key))
+                {
+                    SetError("Falta \"key\" en live-device.json");
+                }
+            }
+            catch (Exception ex)
+            {
+                SetError($"Config inválida: {ex.Message}");
+            }
+        }
+
+        private static HttpRequestMessage NewRequest(HttpMethod method)
+        {
+            var request = new HttpRequestMessage(method, $"{_baseUrl}/api/live/device");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _key ?? "");
+            return request;
+        }
+
+        public static async Task RefreshAsync()
+        {
+            if (String.IsNullOrWhiteSpace(_key))
+            {
+                return;
+            }
+            try
+            {
+                using var response = await Http.SendAsync(NewRequest(HttpMethod.Get));
+                await HandleResponseAsync(response);
+            }
+            catch (Exception ex)
+            {
+                SetError($"Sin conexión: {ex.Message}");
+            }
+        }
+
+        /// <summary>Manda una acción (p. ej. { action = "increment_counter", counter = 1 }).</summary>
+        public static async Task SendAsync(Object payload)
+        {
+            if (String.IsNullOrWhiteSpace(_key))
+            {
+                LoadConfig();
+                if (String.IsNullOrWhiteSpace(_key))
+                {
+                    return;
+                }
+            }
+            try
+            {
+                using var request = NewRequest(HttpMethod.Post);
+                request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+                using var response = await Http.SendAsync(request);
+                await HandleResponseAsync(response);
+            }
+            catch (Exception ex)
+            {
+                SetError($"Sin conexión: {ex.Message}");
+            }
+        }
+
+        private static async Task HandleResponseAsync(HttpResponseMessage response)
+        {
+            var text = await response.Content.ReadAsStringAsync();
+            using var doc = JsonDocument.Parse(text);
+            if (!response.IsSuccessStatusCode)
+            {
+                var message = doc.RootElement.TryGetProperty("error", out var err) ? err.GetString() : response.ReasonPhrase;
+                SetError($"{(Int32)response.StatusCode}: {message}");
+                return;
+            }
+            if (doc.RootElement.TryGetProperty("state", out var state))
+            {
+                State = state.Clone();
+                LastError = null;
+                StateChanged?.Invoke();
+            }
+        }
+
+        private static void SetError(String message)
+        {
+            if (LastError == message)
+            {
+                return;
+            }
+            LastError = message;
+            StateChanged?.Invoke();
+        }
+
+        /// <summary>Contador en la posición (1-based) o null.</summary>
+        public static JsonElement? GetCounter(Int32 position)
+        {
+            if (State is not JsonElement state || !state.TryGetProperty("counters", out var counters))
+            {
+                return null;
+            }
+            var index = position - 1;
+            return index >= 0 && index < counters.GetArrayLength() ? counters[index] : null;
+        }
+
+        public static Boolean CountersEnabled =>
+            State is JsonElement s && s.TryGetProperty("countersEnabled", out var e) && e.GetBoolean();
+    }
+}

@@ -386,6 +386,10 @@ NEXT_PUBLIC_WORKER_URL
 
 # APIs
 GEMINI_API_KEY
+
+# Live (overlay/desk)
+LIVE_OVERLAY_TOKEN   # token del overlay /overlay/[token]
+LIVE_DEVICE_KEY      # llave de /api/live/device (Logitech, AutoHotkey…); ver integrations/logitech/README.md
 # (TCGplayer ya no usa llaves: precios y catálogo vienen de tcgcsv.com)
 ```
 

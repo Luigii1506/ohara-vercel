@@ -1469,6 +1469,8 @@ model LiveStreamOrder {
   /// Primera compra del cliente con este vendedor.
   firstPurchase Boolean?
   status      LiveStreamOrderStatus @default(PENDING)
+  /// [{ status, at, by? }] — cada cambio de estado (quién y cuándo).
+  statusHistory Json?
   note        String?
   /// Orden manual dentro de la cola (menor = antes). Por defecto = id.
   position    Int?

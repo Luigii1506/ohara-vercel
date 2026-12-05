@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
+import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
 import {
   LIVE_STREAM_ORDER_STATUS_LABEL,
   type LiveStreamOrderStatusValue,
@@ -142,6 +143,7 @@ export default function LiveStreamClient() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(false);
+  const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
   const knownOrderIds = useRef<Set<number> | null>(null);
 
   const load = useCallback(async () => {
@@ -307,7 +309,14 @@ export default function LiveStreamClient() {
       {!data ? (
         <p className="py-10 text-center text-sm text-slate-400">Cargando…</p>
       ) : tab === "orders" ? (
-        <OrdersTab orders={data.orders} counts={counts} act={act} busy={busy} liveId={data.liveId} />
+        <OrdersTab
+          orders={data.orders}
+          counts={counts}
+          act={act}
+          busy={busy}
+          liveId={data.liveId}
+          onOpen={setDetailOrderId}
+        />
       ) : tab === "chat" ? (
         <ChatTab events={data.events} activePoll={activePoll} />
       ) : tab === "polls" ? (
@@ -315,6 +324,13 @@ export default function LiveStreamClient() {
       ) : (
         <DebugTab events={rawEvents} reload={loadRaw} act={act} busy={busy} />
       )}
+
+      <OrderDetailDialog
+        orderId={detailOrderId}
+        onClose={() => setDetailOrderId(null)}
+        refreshKey={data?.orders}
+        onOpenOrder={setDetailOrderId}
+      />
     </div>
   );
 }
@@ -365,12 +381,14 @@ function OrdersTab({
   act,
   busy,
   liveId,
+  onOpen,
 }: {
   orders: Order[];
   counts: Record<string, number>;
   act: Act;
   busy: string | null;
   liveId: string | null;
+  onOpen: (orderId: number) => void;
 }) {
   const [filter, setFilter] = useState<(typeof ORDER_FILTERS)[number][0]>("active");
   const [byBuyer, setByBuyer] = useState(false);
@@ -467,7 +485,7 @@ function OrdersTab({
                 </div>
               </div>
               {group.map((order) => (
-                <OrderRow key={order.id} order={order} act={act} busy={busy} compact />
+                <OrderRow key={order.id} order={order} act={act} busy={busy} onOpen={onOpen} compact />
               ))}
             </div>
           ))}
@@ -476,7 +494,7 @@ function OrdersTab({
         <ol className="flex flex-col gap-2">
           {visible.map((order, index) => (
             <li key={order.id}>
-              <OrderRow order={order} act={act} busy={busy} position={index + 1} />
+              <OrderRow order={order} act={act} busy={busy} onOpen={onOpen} position={index + 1} />
             </li>
           ))}
         </ol>
@@ -491,12 +509,14 @@ function OrderRow({
   busy,
   position,
   compact,
+  onOpen,
 }: {
   order: Order;
   act: Act;
   busy: string | null;
   position?: number;
   compact?: boolean;
+  onOpen: (orderId: number) => void;
 }) {
   const [editingNote, setEditingNote] = useState(false);
   const [note, setNote] = useState(order.note ?? "");
@@ -519,7 +539,16 @@ function OrderRow({
         order.status === "PENDING" ? "border-amber-300" : "border-slate-200"
       } ${compact ? "border-slate-100 bg-slate-50 p-2" : ""}`}
     >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div
+        role="button"
+        tabIndex={0}
+        title="Ver detalle de la orden"
+        onClick={() => onOpen(order.id)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") onOpen(order.id);
+        }}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl hover:bg-slate-50"
+      >
         {position !== undefined && (
           <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-black text-slate-600">
             {position}
@@ -549,13 +578,22 @@ function OrderRow({
             )}
             {timeOf(order.createdAt)}
             {order.note && !editingNote && (
-              <button type="button" onClick={() => setEditingNote(true)} className="italic text-slate-500">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setEditingNote(true);
+                }}
+                className="italic text-slate-500"
+              >
                 “{order.note}”
               </button>
             )}
           </span>
           {editingNote && (
             <form
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
               className="mt-1 flex gap-1"
               onSubmit={async (event) => {
                 event.preventDefault();

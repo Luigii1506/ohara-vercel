@@ -1,0 +1,373 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Check, Copy } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  LIVE_STREAM_ORDER_STATUS_LABEL,
+  type LiveStreamOrderStatusValue,
+} from "@/lib/live-stream/types";
+
+/**
+ * Detalle de una orden del stream: qué compró, cuándo, por cuánto, quién, el
+ * historial de estados, lo que escribió en el chat y el aviso original de la
+ * plataforma (live_checkout_order_created) tal cual llegó.
+ */
+
+type HistoryEntry = { from?: string; status: LiveStreamOrderStatusValue; at: string; by?: string | null };
+
+type Detail = {
+  order: {
+    id: number;
+    username: string;
+    userId: string | null;
+    avatarUrl: string | null;
+    productName: string;
+    productId: string | null;
+    quantity: number;
+    priceCents: number | null;
+    currency: string | null;
+    externalOrderId: string | null;
+    firstPurchase: boolean | null;
+    status: LiveStreamOrderStatusValue;
+    statusHistory: HistoryEntry[] | null;
+    note: string | null;
+    liveId: string | null;
+    createdAt: string;
+  };
+  platformPayload: Record<string, unknown> | null;
+  eventSource: string | null;
+  buyer: {
+    totals: {
+      ordersAllTime: number;
+      spentAllTimeCents: number;
+      ordersThisLive: number;
+      spentThisLiveCents: number;
+      firstOrderAt: string | null;
+      lives: number;
+    };
+    orders: {
+      id: number;
+      liveId: string | null;
+      productName: string;
+      quantity: number;
+      priceCents: number | null;
+      currency: string | null;
+      status: LiveStreamOrderStatusValue;
+      createdAt: string;
+    }[];
+    chat: { id: number; text: string | null; createdAt: string }[];
+  };
+};
+
+const money = (cents: number | null | undefined, currency?: string | null) =>
+  cents === null || cents === undefined
+    ? "—"
+    : `$${(cents / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ""}`;
+
+const fullDate = (value: string | number | Date) =>
+  new Date(value).toLocaleString("es-MX", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+
+const shortTime = (value: string) =>
+  new Date(value).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+
+const STATUS_STYLE: Record<LiveStreamOrderStatusValue, string> = {
+  PENDING: "bg-amber-100 text-amber-800",
+  ACCEPTED: "bg-sky-100 text-sky-800",
+  OPENED: "bg-violet-100 text-violet-800",
+  DONE: "bg-emerald-100 text-emerald-800",
+  REJECTED: "bg-slate-200 text-slate-500",
+};
+
+function StatusBadge({ status }: { status: LiveStreamOrderStatusValue }) {
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[status]}`}>
+      {LIVE_STREAM_ORDER_STATUS_LABEL[status]}
+    </span>
+  );
+}
+
+/** Etiqueta arriba, valor abajo. */
+function Field({ label, children, copy }: { label: string; children: React.ReactNode; copy?: string | null }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-slate-50 px-3 py-2">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</span>
+      <span className="flex min-w-0 items-center gap-1.5 break-all text-sm font-semibold text-slate-900">
+        {children}
+        {copy && (
+          <button
+            type="button"
+            title="Copiar"
+            onClick={() => {
+              navigator.clipboard.writeText(copy).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1200);
+              });
+            }}
+            className="shrink-0 text-slate-400 hover:text-slate-700"
+          >
+            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          </button>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-sm font-black text-slate-900">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+const str = (value: unknown) =>
+  value === null || value === undefined || value === "" ? null : String(value);
+
+export default function OrderDetailDialog({
+  orderId,
+  onClose,
+  refreshKey,
+  onOpenOrder,
+}: {
+  orderId: number | null;
+  onClose: () => void;
+  /** Cambia cuando el panel recarga (para reflejar cambios de estado). */
+  refreshKey: unknown;
+  onOpenOrder: (id: number) => void;
+}) {
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!orderId) return;
+    try {
+      const res = await fetch(`/api/admin/live-stream/orders/${orderId}`, { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
+      setDetail(json as Detail);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    }
+  }, [orderId]);
+
+  useEffect(() => {
+    setDetail(null);
+    load();
+  }, [load]);
+
+  // Refresca cuando el panel trae datos nuevos (p. ej. cambió el estado).
+  useEffect(() => {
+    if (orderId) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshKey]);
+
+  const order = detail?.order;
+  const payload = detail?.platformPayload ?? null;
+  const data = (payload && typeof payload.payload === "object" ? payload.payload : {}) as Record<string, unknown>;
+  const platformTime = typeof payload?.timestamp === "number" ? payload.timestamp : null;
+  const history = Array.isArray(order?.statusHistory) ? order!.statusHistory! : [];
+  const unitCents =
+    order?.priceCents !== null && order?.priceCents !== undefined && order.quantity > 1
+      ? Math.round(order.priceCents / order.quantity)
+      : null;
+  const coupons = Array.isArray(data.applied_coupons) ? data.applied_coupons : null;
+
+  return (
+    <Dialog open={orderId !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogTitle className="sr-only">Detalle de la orden</DialogTitle>
+        {error ? (
+          <p className="text-sm text-red-600">{error}</p>
+        ) : !order || !detail ? (
+          <p className="py-10 text-center text-sm text-slate-400">Cargando…</p>
+        ) : (
+          <div className="flex flex-col gap-5">
+            {/* Encabezado */}
+            <header className="flex items-center gap-3">
+              {order.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={order.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
+              ) : (
+                <span className="grid h-12 w-12 place-items-center rounded-full bg-slate-900 text-lg font-black uppercase text-white">
+                  {order.username.slice(0, 1)}
+                </span>
+              )}
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="truncate text-xl font-black text-slate-900">{order.username}</span>
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <StatusBadge status={order.status} />
+                  {order.firstPurchase && (
+                    <span className="rounded-full bg-pink-100 px-2 py-0.5 text-xs font-semibold text-pink-700">
+                      1ª compra con nosotros
+                    </span>
+                  )}
+                  {order.externalOrderId ? (
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                      ✓ Verificada por Palmstreet
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">
+                      Manual / sin verificar
+                    </span>
+                  )}
+                </span>
+              </div>
+            </header>
+
+            {/* Compra */}
+            <Section title="Compra">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <div className="col-span-2 sm:col-span-3">
+                  <Field label="Producto">{order.productName}</Field>
+                </div>
+                <Field label="Cantidad">{order.quantity}</Field>
+                <Field label="Monto">{money(order.priceCents, order.currency)}</Field>
+                {unitCents !== null && <Field label="Por unidad">{money(unitCents, order.currency)}</Field>}
+                <div className="col-span-2 sm:col-span-3">
+                  <Field label="Hora de la compra">{fullDate(platformTime ?? order.createdAt)}</Field>
+                </div>
+                {order.externalOrderId && (
+                  <div className="col-span-2 sm:col-span-3">
+                    <Field label="Order ID (Palmstreet)" copy={order.externalOrderId}>
+                      <code className="font-mono text-xs">{order.externalOrderId}</code>
+                    </Field>
+                  </div>
+                )}
+                {order.productId && (
+                  <Field label="Product ID" copy={order.productId}>
+                    <code className="font-mono text-xs">{order.productId}</code>
+                  </Field>
+                )}
+                {str(data.sale_type) && <Field label="Tipo de venta">{str(data.sale_type)}</Field>}
+                {str(data.payment_count) && <Field label="Pagos">{str(data.payment_count)}</Field>}
+                {str(data.set_quantity) && <Field label="Stock del listing">{str(data.set_quantity)}</Field>}
+                {typeof data.sold === "boolean" && <Field label="Agotado">{data.sold ? "Sí" : "No"}</Field>}
+                {coupons && <Field label="Cupones">{coupons.length ? coupons.map(String).join(", ") : "Ninguno"}</Field>}
+              </div>
+            </Section>
+
+            {/* Comprador */}
+            <Section title="Comprador">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <Field label="En este live">
+                  {detail.buyer.totals.ordersThisLive} · {money(detail.buyer.totals.spentThisLiveCents, order.currency)}
+                </Field>
+                <Field label="Total con nosotros">
+                  {detail.buyer.totals.ordersAllTime} · {money(detail.buyer.totals.spentAllTimeCents, order.currency)}
+                </Field>
+                <Field label="Lives en que compró">{detail.buyer.totals.lives}</Field>
+                {detail.buyer.totals.firstOrderAt && (
+                  <Field label="Cliente desde">{new Date(detail.buyer.totals.firstOrderAt).toLocaleDateString("es-MX")}</Field>
+                )}
+                {order.userId && (
+                  <div className="col-span-2">
+                    <Field label="User ID (Palmstreet)" copy={order.userId}>
+                      <code className="font-mono text-xs">{order.userId}</code>
+                    </Field>
+                  </div>
+                )}
+              </div>
+            </Section>
+
+            {/* Historial */}
+            <Section title="Historial">
+              <ol className="flex flex-col gap-1.5 border-l-2 border-slate-200 pl-3">
+                <li className="flex flex-col">
+                  <span className="text-sm font-semibold text-slate-900">Compra registrada</span>
+                  <span className="text-xs text-slate-500">{fullDate(order.createdAt)}</span>
+                </li>
+                {history.map((entry, index) => (
+                  <li key={index} className="flex flex-col">
+                    <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                      → <StatusBadge status={entry.status} />
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {fullDate(entry.at)}
+                      {entry.by ? ` · ${entry.by}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              {order.note && <Field label="Nota">{order.note}</Field>}
+            </Section>
+
+            {/* Otras compras */}
+            {detail.buyer.orders.length > 1 && (
+              <Section title={`Compras de ${order.username}`}>
+                <ul className="flex flex-col gap-1">
+                  {detail.buyer.orders.map((row) => (
+                    <li key={row.id}>
+                      <button
+                        type="button"
+                        onClick={() => onOpenOrder(row.id)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm ${
+                          row.id === order.id ? "bg-slate-900 text-white" : "bg-slate-50 text-slate-800 hover:bg-slate-100"
+                        }`}
+                      >
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate font-semibold">
+                            {row.quantity > 1 ? `${row.quantity}× ` : ""}
+                            {row.productName}
+                          </span>
+                          <span className="text-xs opacity-70">
+                            {new Date(row.createdAt).toLocaleDateString("es-MX")} {shortTime(row.createdAt)}
+                            {row.liveId !== order.liveId ? " · otro live" : ""}
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 flex-col items-end">
+                          <span className="font-semibold">{money(row.priceCents, row.currency)}</span>
+                          <span className="text-xs opacity-70">{LIVE_STREAM_ORDER_STATUS_LABEL[row.status]}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Section>
+            )}
+
+            {/* Chat */}
+            <Section title="Lo que escribió en este live">
+              {detail.buyer.chat.length === 0 ? (
+                <p className="text-sm text-slate-400">No escribió nada en el chat.</p>
+              ) : (
+                <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-xl bg-slate-50 p-2">
+                  {detail.buyer.chat.map((message) => (
+                    <li key={message.id} className="flex gap-2 text-sm">
+                      <span className="shrink-0 text-xs text-slate-400">{shortTime(message.createdAt)}</span>
+                      <span className="break-words text-slate-800">{message.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+
+            {/* Datos originales */}
+            {payload && (
+              <details className="rounded-xl border border-slate-200 p-2">
+                <summary className="cursor-pointer text-sm font-semibold text-slate-600">
+                  Datos originales de Palmstreet
+                </summary>
+                <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-900 p-2 text-[11px] text-slate-100">
+                  {JSON.stringify(payload, null, 2)}
+                </pre>
+              </details>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

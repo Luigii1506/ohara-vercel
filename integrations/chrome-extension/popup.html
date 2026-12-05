@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ohara Live</title>
+    <style>
+      body { font: 13px/1.4 system-ui, sans-serif; width: 300px; margin: 0; padding: 14px; color: #0f172a; }
+      h1 { font-size: 15px; margin: 0 0 2px; }
+      p.sub { margin: 0 0 12px; color: #64748b; font-size: 12px; }
+      label { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; font-weight: 600; font-size: 12px; color: #475569; }
+      input[type="text"], input[type="password"] { height: 30px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 0 8px; font: inherit; color: #0f172a; }
+      .check { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; color: #0f172a; }
+      .row { display: flex; gap: 6px; margin: 4px 0 12px; }
+      button { flex: 1; height: 32px; border: 0; border-radius: 8px; font-weight: 700; cursor: pointer; background: #0f172a; color: #fff; }
+      button.ghost { background: #f1f5f9; color: #0f172a; }
+      #status { display: flex; flex-direction: column; gap: 2px; background: #f8fafc; border-radius: 8px; padding: 8px; font-size: 12px; }
+      #status b { color: #0f172a; }
+      .ok { color: #16a34a; } .err { color: #dc2626; }
+      a { color: #0f172a; font-weight: 600; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>Ohara Live · Palmstreet</h1>
+    <p class="sub">Lee el chat del broadcast y lo manda a Ohara.</p>
+
+    <label>URL de Ohara
+      <input id="baseUrl" type="text" placeholder="https://www.oharatcg.com" />
+    </label>
+    <label>Llave (LIVE_STREAM_INGEST_KEY o LIVE_DEVICE_KEY)
+      <input id="key" type="password" autocomplete="off" />
+    </label>
+    <label class="check"><input id="enabled" type="checkbox" /> Activa</label>
+    <label class="check"><input id="domFallback" type="checkbox" /> Leer avisos de compra de la pantalla (solo pista, no crea órdenes)</label>
+
+    <div class="row">
+      <button id="save">Guardar</button>
+      <button id="test" class="ghost">Probar conexión</button>
+    </div>
+
+    <div id="status"></div>
+    <p><a id="panel" href="#" target="_blank">Abrir panel del stream →</a></p>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -1409,6 +1409,120 @@ model LiveOverlayState {
   updatedAt      DateTime @updatedAt
 }
 
+// ─── Live Stream (chat de plataformas de venta: Palmstreet…) ────────────────
+// La extensión de Chrome (integrations/chrome-extension) lee el chat del
+// broadcast y manda los frames a /api/live/stream/ingest. Todo se guarda como
+// evento crudo-normalizado; compras, encuestas, etc. son procesadores encima.
+
+/// Un evento del chat de una plataforma (mensaje, compra, entrada, raw…).
+model LiveStreamEvent {
+  id         Int      @id @default(autoincrement())
+  platform   String // "palmstreet"
+  liveId     String?
+  /// "ws" (WebSocket de la plataforma) | "dom" (lectura de pantalla, respaldo)
+  source     String
+  /// chat | purchase | join | leave | broadcast | system | raw
+  kind       String
+  /// Id del mensaje en la plataforma (dedupe). null si la plataforma no da id.
+  externalId String?
+  username   String?
+  userId     String?
+  avatarUrl  String?
+  text       String?
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  orders LiveStreamOrder[]
+
+  @@unique([platform, externalId])
+  @@index([platform, liveId, id])
+  @@index([kind, id])
+}
+
+enum LiveStreamOrderStatus {
+  PENDING
+  ACCEPTED
+  OPENED
+  DONE
+  REJECTED
+}
+
+/// Cola de compras detectadas en el chat (el_primo purchased "Sobre Test").
+model LiveStreamOrder {
+  id          Int                   @id @default(autoincrement())
+  platform    String
+  liveId      String?
+  eventId     Int?
+  event       LiveStreamEvent?      @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  username    String
+  userId      String?
+  avatarUrl   String?
+  productName String
+  quantity    Int                   @default(1)
+  status      LiveStreamOrderStatus @default(PENDING)
+  note        String?
+  /// Orden manual dentro de la cola (menor = antes). Por defecto = id.
+  position    Int?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  @@unique([eventId])
+  @@index([platform, liveId, status])
+}
+
+enum LiveStreamPollStatus {
+  ACTIVE
+  CLOSED
+}
+
+/// Encuesta por chat: cada opción se vota con emojis o palabras clave.
+model LiveStreamPoll {
+  id          Int                  @id @default(autoincrement())
+  platform    String
+  liveId      String?
+  question    String
+  /// LiveStreamPollOption[]: { key, label, emojis: string[], keywords: string[] }
+  options     Json
+  /// true = si alguien vuelve a votar, cuenta su último voto.
+  allowChange Boolean              @default(true)
+  status      LiveStreamPollStatus @default(ACTIVE)
+  createdAt   DateTime             @default(now())
+  closedAt    DateTime?
+
+  votes LiveStreamPollVote[]
+
+  @@index([platform, status])
+}
+
+model LiveStreamPollVote {
+  id        Int            @id @default(autoincrement())
+  pollId    Int
+  poll      LiveStreamPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  /// username normalizado (minúsculas) — 1 voto por persona.
+  voter     String
+  username  String
+  userId    String?
+  optionKey String
+  text      String?
+  eventId   Int?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([pollId, voter])
+  @@index([pollId, optionKey])
+}
+
+/// Estado de la conexión de la extensión por plataforma (heartbeat).
+model LiveStreamConnection {
+  platform    String   @id
+  liveId      String?
+  viewerCount Int?
+  extVersion  String?
+  stats       Json?
+  lastSeenAt  DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 model CardPriceAlert {
   id                 Int                     @id @default(autoincrement())
   cardId             Int

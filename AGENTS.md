@@ -218,6 +218,25 @@ TCGplayer con el mismo formato que su API. Categoría One Piece = `68`.
 
 ---
 
+## 📺 Live Stream (chat de Palmstreet)
+
+Palmstreet no tiene API pública. Una extensión de Chrome propia
+(`integrations/chrome-extension/`) lee el WebSocket del broadcast
+(`wss.palmstreet.com`, socket.io: `RoomChatMessagesBroadcast`,
+`LiveRoomMemberJoin`, `LiveRoomMemberCountUpdate`…) y manda los frames crudos a
+`/api/live/stream/ingest` (Bearer `LIVE_STREAM_INGEST_KEY`, o `LIVE_DEVICE_KEY` si no existe).
+
+- `lib/live-stream/palmstreet.ts` — parser (vive en el servidor: corregirlo no
+  requiere reinstalar la extensión). Eventos no reconocidos → `kind: "raw"`.
+- `lib/live-stream/ingest.ts` — guarda `LiveStreamEvent` (dedupe por
+  `externalId`) y corre procesadores: cola de compras (`LiveStreamOrder`, a
+  partir de "X purchased “…”") y votos de la encuesta activa (`LiveStreamPoll*`).
+- Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
+- Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
+  otro procesador en `ingest.ts` sobre los mismos eventos.
+
+---
+
 ## 🔐 Authentication / Autenticación
 
 ### NextAuth Configuration / Configuración
@@ -390,6 +409,7 @@ GEMINI_API_KEY
 # Live (overlay/desk)
 LIVE_OVERLAY_TOKEN   # token del overlay /overlay/[token]
 LIVE_DEVICE_KEY      # llave de /api/live/device (Logitech, AutoHotkey…); ver integrations/logitech/README.md
+LIVE_STREAM_INGEST_KEY # llave de la extensión de Chrome → /api/live/stream/ingest (si falta, usa LIVE_DEVICE_KEY); ver integrations/chrome-extension/README.md
 # (TCGplayer ya no usa llaves: precios y catálogo vienen de tcgcsv.com)
 ```
 

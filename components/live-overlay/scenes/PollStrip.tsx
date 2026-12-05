@@ -36,9 +36,12 @@ const BORDER = 4;
 const HEAD_H = 30;
 const FOOT_H = 26;
 const GAP = 6;
-const VERSUS_H = 58;
-const TILE_H = 76;
-const TILE_H_COMPACT = 54;
+/** Fila de nombres arriba de la barra (1 línea grande o 2 chicas). */
+const VERSUS_NAMES_H = 36;
+const VERSUS_BAR_H = 48;
+const VERSUS_H = VERSUS_NAMES_H + 6 + VERSUS_BAR_H;
+const TILE_H = 84;
+const TILE_H_COMPACT = 60;
 /** Duración de la animación de salida antes de `hideAt`. */
 const LEAVE_MS = 450;
 
@@ -47,7 +50,7 @@ const bodyHeight = (count: number) =>
 
 /** Alto total de la franja (para que el escenario le haga espacio). */
 export function pollStripHeight(poll: LiveOverlayPoll) {
-  return BORDER * 2 + PAD * 2 + HEAD_H + GAP + bodyHeight(poll.options.length) + GAP + FOOT_H;
+  return BORDER * 2 + PAD * 2 + headHeight(poll) + GAP + bodyHeight(poll.options.length) + GAP + FOOT_H;
 }
 
 export type PollPhase = "hidden" | "shown" | "leaving";
@@ -129,16 +132,36 @@ function useVoteFlashes(poll: LiveOverlayPoll) {
   return flashes;
 }
 
-function NumberBadge({ index, color }: { index: number; color: string }) {
-  return (
-    <span
-      className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full border-[2px] text-[14px] leading-none"
-      style={{ background: PALM.ink, borderColor: color, color: PALM.white }}
-    >
-      {index + 1}
-    </span>
-  );
-}
+/**
+ * Tamaño de letra para una etiqueta que debe caber en `room` px (hasta 2
+ * líneas). Lilita One ≈ 0.58em por carácter en mayúsculas.
+ */
+const CHAR_EM = 0.63;
+/** Una línea si cabe con letra legible; si no, dos (más chica). */
+const labelLines = (text: string, room: number, max: number) =>
+  Math.min(max, Math.floor(room / (Math.max(text.length, 1) * CHAR_EM))) >= Math.min(max, 17) ? 1 : 2;
+const labelSize = (text: string, room: number, max: number, min: number) => {
+  const lines = labelLines(text, room, max);
+  const perLine = Math.ceil(text.length / lines);
+  // En 2 líneas la letra baja para que etiqueta + % quepan en el alto de la barra.
+  const cap = lines === 2 ? Math.min(max, 17) : max;
+  return Math.max(min, Math.min(cap, Math.floor(room / (Math.max(perLine, 1) * CHAR_EM))));
+};
+
+/** Nombre de opción sobre fondo negro: 1 línea si cabe con letra ≥15, si no 2. */
+const nameFont = (text: string, room: number) => {
+  // Lilita One en mayúsculas mide ~0.68em por letra (con los espacios).
+  const one = Math.min(22, Math.floor(room / (Math.max(text.length, 1) * 0.68)));
+  if (one >= 15) return { size: one, lines: 1 };
+  // En 2 líneas el corte cae en un espacio: damos ~15 % extra por línea.
+  const perLine = Math.ceil((text.length / 2) * 1.15);
+  return { size: Math.max(11, Math.min(15, Math.floor(room / (Math.max(perLine, 1) * 0.68)))), lines: 2 };
+};
+
+/** La pregunta va en 2 líneas cuando es larga (en vez de cortarse con "…"). */
+const QUESTION_2_LINES = 38;
+const questionLines = (poll: LiveOverlayPoll) => (poll.question.length > QUESTION_2_LINES ? 2 : 1);
+const headHeight = (poll: LiveOverlayPoll) => (questionLines(poll) === 2 ? 46 : HEAD_H);
 
 function FlashChip({ flash }: { flash: Flash | undefined }) {
   if (!flash) return null;
@@ -225,10 +248,13 @@ function Versus({
   poll,
   flashes,
   revealed,
+  width,
 }: {
   poll: LiveOverlayPoll;
   flashes: Record<string, Flash>;
   revealed: boolean;
+  /** Ancho interior de la franja (para que las etiquetas quepan sin cortarse). */
+  width: number;
 }) {
   const [a, b] = poll.options;
   // Sin votos: 50/50. Siempre se ven los dos colores (6–94 %).
@@ -236,59 +262,88 @@ function Versus({
   const won = (option: LiveOverlayPollOption) => revealed && poll.winnerKeys.includes(option.key);
   const lost = (option: LiveOverlayPollOption) => revealed && poll.winnerKeys.length > 0 && !poll.winnerKeys.includes(option.key);
 
-  const side = (option: LiveOverlayPollOption, index: number, align: "left" | "right") => (
+  // Los nombres van ARRIBA de la barra, sobre el fondo negro: así nunca chocan
+  // con el divisor (que se mueve con los votos) ni con las orillas de la barra.
+  // Cada nombre tiene media franja; descontamos el emoji y un hueco al centro.
+  const room = (option: LiveOverlayPollOption) =>
+    Math.max(70, Math.floor(width / 2) - 10 - (option.emoji ? 30 : 0) - (won(option) ? 24 : 0));
+  const font = Math.min(nameFont(a.label, room(a)).size, nameFont(b.label, room(b)).size);
+  const lines = Math.max(nameFont(a.label, room(a)).lines, nameFont(b.label, room(b)).lines);
+
+  const name = (option: LiveOverlayPollOption, align: "left" | "right") => (
     <div
-      className={`absolute inset-y-0 z-10 flex items-center gap-2 ${align === "left" ? "left-2.5" : "right-2.5 flex-row-reverse"}`}
+      className={`flex min-w-0 items-end gap-2 transition-opacity duration-500 ${align === "right" ? "flex-row-reverse text-right" : "text-left"} ${
+        lost(option) ? "opacity-45" : ""
+      }`}
+      style={{ maxWidth: "50%" }}
     >
-      <NumberBadge index={index} color={colorOf(index)} />
-      {option.emoji ? <span className="text-[28px] leading-none">{option.emoji}</span> : null}
-      <span className={`flex flex-col leading-none ${align === "left" ? "items-start" : "items-end"}`}>
-        <span className="flex items-center gap-1 text-[19px] uppercase" style={{ color: PALM.white, ...outlinedText(2, 2) }}>
-          {won(option) ? <span className="text-[18px]">👑</span> : null}
-          <span className="max-w-[150px] truncate">{option.label}</span>
-        </span>
-        <span className="text-[27px] tabular-nums" style={{ color: PALM.white, ...outlinedText(2, 3) }}>
-          {option.pct}%
-        </span>
+      {option.emoji ? <span className="shrink-0 text-[24px] leading-none">{option.emoji}</span> : null}
+      {won(option) ? <span className="shrink-0 text-[20px] leading-none">👑</span> : null}
+      <span
+        className={`min-w-0 break-words px-[3px] uppercase leading-[1.1] ${lines === 2 ? "line-clamp-2" : "whitespace-nowrap"}`}
+        style={{ color: align === "left" ? colorOf(0) : colorOf(1), fontSize: font }}
+      >
+        {option.label}
       </span>
     </div>
   );
 
-  return (
-    <div
-      className="relative overflow-hidden rounded-xl border-[3px]"
-      style={{ height: VERSUS_H, borderColor: PALM.white, background: PALM.ink }}
+  const pct = (option: LiveOverlayPollOption, align: "left" | "right") => (
+    <span
+      className={`absolute inset-y-0 z-10 flex items-center tabular-nums leading-none ${align === "left" ? "left-3" : "right-3"}`}
+      style={{ color: PALM.white, fontSize: 30, ...outlinedText(2, 3) }}
     >
-      <div
-        className="absolute inset-y-0 left-0 transition-[width] duration-700 ease-out"
-        style={{ width: `${split}%`, background: colorOf(0) }}
-      />
-      <div
-        className="absolute inset-y-0 right-0 transition-[width] duration-700 ease-out"
-        style={{ width: `${100 - split}%`, background: colorOf(1) }}
-      />
-      {lost(a) ? <div className="absolute inset-y-0 left-0 bg-black/55 transition-all duration-500" style={{ width: `${split}%` }} /> : null}
-      {lost(b) ? <div className="absolute inset-y-0 right-0 bg-black/55 transition-all duration-500" style={{ width: `${100 - split}%` }} /> : null}
-      {/* Divisor inclinado: es lo que "jala" cada voto. */}
-      <div
-        className="absolute -inset-y-2 z-[5] w-[12px] -skew-x-[14deg] transition-[left] duration-700 ease-out"
-        style={{ left: `calc(${split}% - 6px)`, background: PALM.white, boxShadow: `0 0 0 3px ${PALM.ink}` }}
-      />
-      {revealed && poll.winnerKeys.length === 1 ? (
-        <div className="pointer-events-none absolute inset-0 z-[6] overflow-hidden">
-          <div
-            className="absolute inset-y-0 w-1/3 [animation:poll-shine_1.4s_ease-out_0.3s_both]"
-            style={{ background: "linear-gradient(100deg, transparent, rgba(255,255,255,0.7), transparent)" }}
-          />
-        </div>
-      ) : null}
-      {side(a, 0, "left")}
-      {side(b, 1, "right")}
-      <div className="absolute left-[18%] top-0 z-20">
-        <FlashChip flash={flashes[a.key]} />
+      {option.pct}%
+    </span>
+  );
+
+  return (
+    <div className="flex flex-col" style={{ height: VERSUS_H, gap: GAP }}>
+      {/* Nombres (con su emoji, que es como se vota) */}
+      <div className="flex shrink-0 items-end justify-between gap-4" style={{ height: VERSUS_NAMES_H }}>
+        {name(a, "left")}
+        {name(b, "right")}
       </div>
-      <div className="absolute right-[18%] top-0 z-20">
-        <FlashChip flash={flashes[b.key]} />
+
+      {/* Barra: solo colores, divisor y porcentajes */}
+      <div className="relative min-h-0 flex-1">
+        <div
+          className="absolute inset-0 overflow-hidden rounded-xl border-[3px]"
+          style={{ borderColor: PALM.white, background: PALM.ink }}
+        >
+          <div
+            className="absolute inset-y-0 left-0 transition-[width] duration-700 ease-out"
+            style={{ width: `${split}%`, background: colorOf(0) }}
+          />
+          <div
+            className="absolute inset-y-0 right-0 transition-[width] duration-700 ease-out"
+            style={{ width: `${100 - split}%`, background: colorOf(1) }}
+          />
+          {lost(a) ? <div className="absolute inset-y-0 left-0 bg-black/55 transition-all duration-500" style={{ width: `${split}%` }} /> : null}
+          {lost(b) ? <div className="absolute inset-y-0 right-0 bg-black/55 transition-all duration-500" style={{ width: `${100 - split}%` }} /> : null}
+          {/* Divisor inclinado: es lo que "jala" cada voto. */}
+          <div
+            className="absolute -inset-y-2 z-[5] w-[12px] -skew-x-[14deg] transition-[left] duration-700 ease-out"
+            style={{ left: `calc(${split}% - 6px)`, background: PALM.white, boxShadow: `0 0 0 3px ${PALM.ink}` }}
+          />
+          {revealed && poll.winnerKeys.length === 1 ? (
+            <div className="pointer-events-none absolute inset-0 z-[6] overflow-hidden">
+              <div
+                className="absolute inset-y-0 w-1/3 [animation:poll-shine_1.4s_ease-out_0.3s_both]"
+                style={{ background: "linear-gradient(100deg, transparent, rgba(255,255,255,0.7), transparent)" }}
+              />
+            </div>
+          ) : null}
+        </div>
+        {/* Porcentajes encima, sin recorte (el contorno no se corta) */}
+        {pct(a, "left")}
+        {pct(b, "right")}
+        <div className="absolute left-[18%] top-0 z-20">
+          <FlashChip flash={flashes[a.key]} />
+        </div>
+        <div className="absolute right-[18%] top-0 z-20">
+          <FlashChip flash={flashes[b.key]} />
+        </div>
       </div>
     </div>
   );
@@ -299,16 +354,23 @@ function Tiles({
   poll,
   flashes,
   revealed,
+  width,
 }: {
   poll: LiveOverlayPoll;
   flashes: Record<string, Flash>;
   revealed: boolean;
+  /** Ancho interior de la franja. */
+  width: number;
 }) {
   const count = poll.options.length;
   const columns = count <= 4 ? count : Math.ceil(count / 2);
   const tileH = count <= 4 ? TILE_H : TILE_H_COMPACT;
   const compact = count > 4;
   const max = Math.max(1, ...poll.options.map((option) => option.votes));
+  // Ancho útil de cada ficha para el texto (borde, padding y emoji fuera).
+  const tileW = Math.floor((width - GAP * (columns - 1)) / columns);
+  const tileFont = (option: LiveOverlayPollOption) =>
+    labelSize(option.label, Math.max(50, tileW - 22), compact ? 14 : 16, 11);
 
   return (
     <div className="grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: GAP }}>
@@ -337,23 +399,28 @@ function Tiles({
                 style={{ height: `${option.pct}%`, background: colorOf(index), opacity: 0.92 }}
               />
               <div className="relative z-10 flex h-full flex-col justify-between px-2 py-1.5">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <NumberBadge index={index} color={colorOf(index)} />
-                  {option.emoji ? (
-                    <span className={compact ? "text-[18px] leading-none" : "text-[22px] leading-none"}>{option.emoji}</span>
-                  ) : null}
+                <div className="flex min-w-0 items-start">
+                  {/* px: line-clamp recorta (overflow hidden) y se comería el contorno de la 1.ª/última letra. */}
                   <span
-                    className="min-w-0 truncate uppercase leading-none"
-                    style={{ color: PALM.white, fontSize: compact ? 14 : 16, ...outlinedText(2, 2) }}
+                    className="line-clamp-2 min-w-0 break-words px-[4px] py-[2px] uppercase leading-[1.05]"
+                    style={{ color: PALM.white, fontSize: tileFont(option), ...outlinedText(2, 2) }}
                   >
                     {option.label}
                   </span>
                 </div>
-                <span
-                  className="self-end tabular-nums leading-none"
-                  style={{ color: PALM.white, fontSize: compact ? 20 : 28, ...outlinedText(2, 3) }}
-                >
-                  {option.pct}%
+                {/* Emoji (cómo votar) junto al %: la etiqueta usa todo el ancho. */}
+                <span className="flex items-end justify-between gap-2">
+                  {option.emoji ? (
+                    <span className={compact ? "text-[16px] leading-none" : "text-[20px] leading-none"}>{option.emoji}</span>
+                  ) : (
+                    <span />
+                  )}
+                  <span
+                    className="relative z-10 pr-1 tabular-nums leading-none"
+                    style={{ color: PALM.white, fontSize: compact ? 20 : 28, ...outlinedText(2, 3) }}
+                  >
+                    {option.pct}%
+                  </span>
                 </span>
               </div>
             </div>
@@ -437,20 +504,14 @@ export default function PollStrip({
         className="flex h-full flex-col rounded-2xl border-[4px]"
         style={{ background: PALM.ink, borderColor: PALM.ink, boxShadow: stickerShadow(6), padding: PAD, gap: GAP }}
       >
-        {/* Encabezado: etiqueta · pregunta · reloj */}
-        <div className="flex shrink-0 items-center gap-2" style={{ height: HEAD_H }}>
+        {/* Encabezado: pregunta · reloj (sin etiqueta "Encuesta": se entiende sola) */}
+        <div className="flex shrink-0 items-center gap-2" style={{ height: headHeight(poll) }}>
           <span
-            className="flex h-[24px] shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] uppercase leading-none tracking-wide"
-            style={{ background: active ? PALM.red : PALM.lime, color: active ? PALM.white : PALM.ink }}
-          >
-            {active ? (
-              <span className="h-2 w-2 rounded-full bg-white [animation:poll-dot_1.2s_ease-in-out_infinite]" />
-            ) : null}
-            {active ? "Encuesta" : "Resultado"}
-          </span>
-          <span
-            className="min-w-0 flex-1 truncate leading-none"
-            style={{ color: PALM.white, fontSize: fit(poll.question, 24, 16, 26) }}
+            className={`min-w-0 flex-1 pl-1 leading-[1.1] ${questionLines(poll) === 2 ? "line-clamp-2" : "truncate"}`}
+            style={{
+              color: PALM.white,
+              fontSize: questionLines(poll) === 2 ? fit(poll.question, 19, 14, 70) : fit(poll.question, 24, 17, 32),
+            }}
           >
             {poll.question}
           </span>
@@ -460,9 +521,9 @@ export default function PollStrip({
         {/* Cuerpo */}
         <div className="shrink-0">
           {poll.options.length <= 2 ? (
-            <Versus poll={poll} flashes={flashes} revealed={revealed} />
+            <Versus poll={poll} flashes={flashes} revealed={revealed} width={width - (BORDER + PAD) * 2} />
           ) : (
-            <Tiles poll={poll} flashes={flashes} revealed={revealed} />
+            <Tiles poll={poll} flashes={flashes} revealed={revealed} width={width - (BORDER + PAD) * 2} />
           )}
         </div>
 
@@ -470,9 +531,9 @@ export default function PollStrip({
         <div className="flex shrink-0 items-center justify-between gap-2" style={{ height: FOOT_H }}>
           <span className="min-w-0 truncate text-[14px] uppercase leading-none tracking-wide" style={{ color: PALM.lime }}>
             {active
-              ? poll.options.length <= 2 && poll.options.every((option) => option.emoji)
-                ? `Comenta ${poll.options[0].emoji} o ${poll.options[1].emoji} · 1 o 2`
-                : "Comenta el número o el emoji"
+              ? poll.options.every((option) => option.emoji)
+                ? `Comenta ${poll.options.map((option) => option.emoji).join(poll.options.length === 2 ? " o " : " · ")}`
+                : "Comenta tu opción en el chat"
               : poll.total
                 ? "¡Gracias por votar!"
                 : "Nadie votó"}

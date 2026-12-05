@@ -1512,10 +1512,38 @@ model LiveStreamPoll {
   status      LiveStreamPollStatus @default(ACTIVE)
   createdAt   DateTime             @default(now())
   closedAt    DateTime?
+  /// Temporizador: duración elegida y cuándo se cierra sola (null = manual).
+  durationSec Int?
+  endsAt      DateTime?
+  /// Se ve en el overlay del stream (/overlay/[token]).
+  showOnOverlay Boolean            @default(false)
+  /// Posición de la franja en la zona segura: "top" | "bottom".
+  overlayPosition String           @default("top")
+  /// Hasta cuándo se ve en el overlay ya cerrada (revelación del ganador).
+  /// null = se queda hasta ocultarla.
+  overlayUntil DateTime?
+  /// Sube con cada voto/cambio: firma para el overlay (polling condicional).
+  version     Int                  @default(0)
+  updatedAt   DateTime             @default(now()) @updatedAt
 
   votes LiveStreamPollVote[]
 
   @@index([platform, status])
+  @@index([showOnOverlay, updatedAt])
+}
+
+/// Plantillas de encuesta para lanzarlas con un clic desde el panel.
+model LiveStreamPollTemplate {
+  id          Int      @id @default(autoincrement())
+  name        String
+  question    String
+  /// LiveStreamPollOption[]
+  options     Json
+  allowChange Boolean  @default(true)
+  durationSec Int?
+  position    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
 }
 
 model LiveStreamPollVote {
@@ -1528,6 +1556,7 @@ model LiveStreamPollVote {
   userId    String?
   optionKey String
   text      String?
+  avatarUrl String?
   eventId   Int?
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt

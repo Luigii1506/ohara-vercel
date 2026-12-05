@@ -179,8 +179,28 @@ export const splitPollTokens = (value: string) =>
 /** Regex para detectar un emoji (Extended_Pictographic) en un token. */
 export const EMOJI_RE = new RegExp("\\p{Extended_Pictographic}", "u");
 
+const EXPLICIT_VOTE_RE = /^(?:!\s*(?:voto|vota|vote|v)\s*|#)?([1-9]|[a-j])\s*[.!]*$/;
+
+/**
+ * Voto explícito por posición: el mensaje ES solo "1", "2️⃣", "b", "#3",
+ * "!voto 2" o "!v b" (1/A = primera opción). Una letra suelta solo cuenta
+ * si es el mensaje completo ("voy a ir" no vota por la A).
+ */
+export function explicitPollIndex(text: string, count: number): number | null {
+  const clean = stripAccents(normalizeEmoji(text).replace(/\u20E3/g, "").trim().toLowerCase());
+  const match = EXPLICIT_VOTE_RE.exec(clean);
+  if (!match) return null;
+  const token = match[1];
+  const index = /[0-9]/.test(token) ? Number(token) - 1 : token.charCodeAt(0) - 97;
+  return index >= 0 && index < count ? index : null;
+}
+
+/** Letra de una opción por posición (A, B, C…). */
+export const pollOptionLetter = (index: number) => String.fromCharCode(65 + index);
+
 /**
  * Decide a qué opción vota un mensaje. Reglas:
+ * - Posición: "1" / "2️⃣" / "b" / "!voto 2" (ver explicitPollIndex). Manda.
  * - Emojis: el mensaje contiene el emoji de la opción (🌶️🌶️🌶️ cuenta como 🌶️).
  * - Palabras: el mensaje completo es la palabra, o la contiene como palabra suelta
  *   ("no", "yo digo no"). Sin acentos ni mayúsculas.
@@ -190,6 +210,8 @@ export function matchPollOption(
   options: LiveStreamPollOption[],
   text: string
 ): LiveStreamPollOption | null {
+  const explicit = explicitPollIndex(text, options.length);
+  if (explicit !== null) return options[explicit];
   const raw = normalizeEmoji(text);
   const plain = stripAccents(text.toLowerCase());
   let best: { option: LiveStreamPollOption; index: number } | null = null;

@@ -14,12 +14,12 @@ import {
   Plus,
   RotateCcw,
   ShoppingBag,
-  Trash2,
   Users,
   X,
 } from "lucide-react";
 import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
+import PollsPanel, { type Poll, type PollTemplate } from "@/components/live-stream/PollsPanel";
 import {
   LIVE_STREAM_ORDER_STATUS_LABEL,
   isOlderVersion,
@@ -67,25 +67,6 @@ type LiveEvent = {
   payload?: unknown;
 };
 
-type PollOption = {
-  key: string;
-  label: string;
-  emojis: string[];
-  keywords: string[];
-  count: number;
-  voters: { username: string; text: string | null; updatedAt: string }[];
-};
-
-type Poll = {
-  id: number;
-  question: string;
-  status: "ACTIVE" | "CLOSED";
-  allowChange: boolean;
-  createdAt: string;
-  options: PollOption[];
-  totalVotes: number;
-};
-
 type LiveHealth = {
   liveId: string;
   online: boolean;
@@ -117,6 +98,8 @@ type Snapshot = {
   orders: Order[];
   events: LiveEvent[];
   polls: Poll[];
+  templates: PollTemplate[];
+  pollDurations: number[];
   rawCount: number;
 };
 
@@ -348,7 +331,14 @@ export default function LiveStreamClient() {
       ) : tab === "chat" ? (
         <ChatTab events={data.events} activePoll={activePoll} />
       ) : tab === "polls" ? (
-        <PollsTab polls={data.polls} act={act} busy={busy} liveId={data.liveId} />
+        <PollsPanel
+          polls={data.polls}
+          templates={data.templates ?? []}
+          durations={data.pollDurations ?? [30, 60, 120, 300]}
+          act={act}
+          busy={busy}
+          liveId={data.liveId}
+        />
       ) : (
         <DebugTab events={rawEvents} reload={loadRaw} act={act} busy={busy} />
       )}
@@ -954,243 +944,6 @@ function ChatTab({ events, activePoll }: { events: LiveEvent[]; activePoll: Poll
         )}
       </div>
     </section>
-  );
-}
-
-// ─── Encuestas ────────────────────────────────────────────────────────────
-
-const POLL_PRESETS: { label: string; question: string; options: { label: string; triggers: string }[] }[] = [
-  {
-    label: "Sí / No (🔥 / 🌶️)",
-    question: "¿Abrimos otra caja?",
-    options: [
-      { label: "Sí", triggers: "🔥 si sí yes" },
-      { label: "No", triggers: "🌶️ no nel" },
-    ],
-  },
-  {
-    label: "1 / 2 / 3",
-    question: "¿Cuál sobre abrimos?",
-    options: [
-      { label: "Opción 1", triggers: "1 1️⃣" },
-      { label: "Opción 2", triggers: "2 2️⃣" },
-      { label: "Opción 3", triggers: "3 3️⃣" },
-    ],
-  },
-];
-
-function PollsTab({ polls, act, busy, liveId }: { polls: Poll[]; act: Act; busy: string | null; liveId: string | null }) {
-  const active = polls.find((poll) => poll.status === "ACTIVE");
-  const past = polls.filter((poll) => poll.status !== "ACTIVE");
-  const [creating, setCreating] = useState(!active);
-
-  return (
-    <section className="flex flex-col gap-4">
-      {active && <PollCard poll={active} act={act} busy={busy} />}
-      {creating ? (
-        <PollForm act={act} busy={busy} liveId={liveId} hasActive={Boolean(active)} onDone={() => setCreating(false)} />
-      ) : (
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className="flex h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-sm font-semibold text-slate-600"
-        >
-          <Plus className="h-4 w-4" /> Nueva encuesta
-        </button>
-      )}
-      {past.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-bold text-slate-500">Anteriores</h3>
-          {past.map((poll) => (
-            <PollCard key={poll.id} poll={poll} act={act} busy={busy} collapsed />
-          ))}
-        </div>
-      )}
-    </section>
-  );
-}
-
-function PollForm({
-  act,
-  busy,
-  liveId,
-  hasActive,
-  onDone,
-}: {
-  act: Act;
-  busy: string | null;
-  liveId: string | null;
-  hasActive: boolean;
-  onDone: () => void;
-}) {
-  const [question, setQuestion] = useState(POLL_PRESETS[0].question);
-  const [options, setOptions] = useState(POLL_PRESETS[0].options);
-  const [allowChange, setAllowChange] = useState(true);
-
-  return (
-    <form
-      className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (await act({ action: "create_poll", question, options, allowChange, liveId }, "create-poll")) onDone();
-      }}
-    >
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs font-semibold text-slate-500">Plantillas:</span>
-        {POLL_PRESETS.map((preset) => (
-          <button
-            key={preset.label}
-            type="button"
-            onClick={() => {
-              setQuestion(preset.question);
-              setOptions(preset.options);
-            }}
-            className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700"
-          >
-            {preset.label}
-          </button>
-        ))}
-      </div>
-      <label className="flex flex-col gap-1">
-        <span className="text-xs font-semibold text-slate-500">Pregunta</span>
-        <input value={question} onChange={(e) => setQuestion(e.target.value)} className="h-10 rounded-lg border border-slate-200 px-3 text-sm" />
-      </label>
-      <div className="flex flex-col gap-2">
-        {options.map((option, index) => (
-          <div key={index} className="flex flex-col gap-1.5 rounded-xl bg-slate-50 p-2 sm:flex-row sm:items-end">
-            <label className="flex flex-1 flex-col gap-1">
-              <span className="text-xs font-semibold text-slate-500">Opción {index + 1}</span>
-              <input
-                value={option.label}
-                onChange={(e) => setOptions(options.map((o, i) => (i === index ? { ...o, label: e.target.value } : o)))}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm"
-              />
-            </label>
-            <label className="flex flex-[2] flex-col gap-1">
-              <span className="text-xs font-semibold text-slate-500">Cuenta como voto si escriben (emojis o palabras, separados por espacio)</span>
-              <input
-                value={option.triggers}
-                onChange={(e) => setOptions(options.map((o, i) => (i === index ? { ...o, triggers: e.target.value } : o)))}
-                placeholder="🌶️ no nel"
-                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm"
-              />
-            </label>
-            {options.length > 2 && (
-              <IconButton title="Quitar opción" onClick={() => setOptions(options.filter((_, i) => i !== index))}>
-                <Trash2 className="h-4 w-4" />
-              </IconButton>
-            )}
-          </div>
-        ))}
-        {options.length < 10 && (
-          <button
-            type="button"
-            onClick={() => setOptions([...options, { label: "", triggers: "" }])}
-            className="self-start text-xs font-semibold text-slate-600"
-          >
-            + Agregar opción
-          </button>
-        )}
-      </div>
-      <label className="flex items-center gap-2 text-sm text-slate-700">
-        <input type="checkbox" checked={allowChange} onChange={(e) => setAllowChange(e.target.checked)} />
-        Si alguien vota otra vez, cuenta su último voto
-      </label>
-      <div className="flex gap-2">
-        <button type="submit" disabled={busy === "create-poll"} className="h-11 flex-1 rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-40">
-          {hasActive ? "Iniciar (cierra la actual)" : "Iniciar encuesta"}
-        </button>
-        {hasActive && (
-          <button type="button" onClick={onDone} className="h-11 rounded-xl px-4 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">
-            Cancelar
-          </button>
-        )}
-      </div>
-    </form>
-  );
-}
-
-function PollCard({ poll, act, busy, collapsed }: { poll: Poll; act: Act; busy: string | null; collapsed?: boolean }) {
-  const [open, setOpen] = useState(!collapsed);
-  const [showVoters, setShowVoters] = useState<string | null>(null);
-  const max = Math.max(1, ...poll.options.map((option) => option.count));
-  const key = (name: string) => `poll-${poll.id}-${name}`;
-
-  return (
-    <div className={`flex flex-col gap-3 rounded-2xl border bg-white p-4 ${poll.status === "ACTIVE" ? "border-violet-300" : "border-slate-200"}`}>
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-start justify-between gap-2 text-left">
-        <div className="flex flex-col">
-          <span className="text-xs font-semibold uppercase text-slate-400">
-            {poll.status === "ACTIVE" ? "🟣 En curso" : "Cerrada"} · {poll.totalVotes} votos
-          </span>
-          <span className="text-lg font-black text-slate-900">{poll.question}</span>
-        </div>
-      </button>
-      {open && (
-        <>
-          <div className="flex flex-col gap-2">
-            {poll.options.map((option) => {
-              const pct = poll.totalVotes ? Math.round((option.count / poll.totalVotes) * 100) : 0;
-              return (
-                <div key={option.key} className="flex flex-col gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setShowVoters(showVoters === option.key ? null : option.key)}
-                    className="relative h-11 overflow-hidden rounded-xl bg-slate-100 text-left"
-                  >
-                    <span
-                      className={`absolute inset-y-0 left-0 ${option.count === max && option.count > 0 ? "bg-violet-300" : "bg-slate-300"} transition-all`}
-                      style={{ width: `${(option.count / max) * 100}%` }}
-                    />
-                    <span className="relative flex h-full items-center justify-between px-3 text-sm">
-                      <span className="flex flex-col leading-tight">
-                        <b className="text-slate-900">{option.label}</b>
-                        <span className="text-[11px] text-slate-600">{[...option.emojis, ...option.keywords].join(" ")}</span>
-                      </span>
-                      <span className="flex flex-col items-end leading-tight">
-                        <b className="text-slate-900">{option.count}</b>
-                        <span className="text-[11px] text-slate-600">{pct}%</span>
-                      </span>
-                    </span>
-                  </button>
-                  {showVoters === option.key && (
-                    <div className="flex flex-wrap gap-1 px-1">
-                      {option.voters.length === 0 ? (
-                        <span className="text-xs text-slate-400">Nadie todavía</span>
-                      ) : (
-                        option.voters.map((voter) => (
-                          <span key={voter.username} title={voter.text ?? ""} className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
-                            {voter.username}
-                          </span>
-                        ))
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {poll.status === "ACTIVE" ? (
-              <button type="button" disabled={busy === key("close")} onClick={() => act({ action: "close_poll", pollId: poll.id }, key("close"))} className="h-9 rounded-xl bg-slate-900 px-3 text-sm font-bold text-white disabled:opacity-40">
-                Cerrar encuesta
-              </button>
-            ) : (
-              <button type="button" disabled={busy === key("reopen")} onClick={() => act({ action: "reopen_poll", pollId: poll.id }, key("reopen"))} className="h-9 rounded-xl px-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-200">
-                Reabrir
-              </button>
-            )}
-            <button type="button" disabled={busy === key("reset")} onClick={() => act({ action: "reset_poll_votes", pollId: poll.id }, key("reset"))} className="h-9 rounded-xl px-3 text-sm font-semibold text-slate-700 ring-1 ring-slate-200">
-              Reiniciar votos
-            </button>
-            <button type="button" disabled={busy === key("delete")} onClick={() => act({ action: "delete_poll", pollId: poll.id }, key("delete"))} className="h-9 rounded-xl px-3 text-sm font-semibold text-red-600 ring-1 ring-red-200">
-              Borrar
-            </button>
-          </div>
-          <p className="text-xs text-slate-400">Toca una opción para ver quién votó.</p>
-        </>
-      )}
-    </div>
   );
 }
 

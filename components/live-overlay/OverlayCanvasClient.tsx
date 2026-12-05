@@ -12,6 +12,7 @@ import {
 } from "@/lib/live-overlay/types";
 import { Lilita_One } from "next/font/google";
 import { PALM, SAFE_ZONE, stickerShadow } from "@/components/live-overlay/overlayTheme";
+import PollStrip, { pollStripHeight, usePollPhase } from "@/components/live-overlay/scenes/PollStrip";
 import ConfettiLayer from "@/components/live-overlay/scenes/ConfettiLayer";
 import FxLayer, { type FxVariant } from "@/components/live-overlay/scenes/FxLayer";
 import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
@@ -332,6 +333,7 @@ const EMPTY_STATE: LiveOverlayState = {
   viewerCount: 0,
   battle: createDefaultBattleConfig(),
   battleRoster: {},
+  poll: null,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -509,6 +511,37 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
       console.error("[overlay] failed to load state:", error);
     }
   }, [token, applyState]);
+
+  // ---- Encuesta del chat ----
+  const poll = state.poll;
+  const pollPhase = usePollPhase(poll);
+  const showPoll = Boolean(poll) && pollPhase !== "hidden";
+  const lastPollStart = useRef<number | null>(null);
+  const lastPollReveal = useRef<string | null>(null);
+  useEffect(() => {
+    if (!poll || pollPhase === "hidden") return;
+    // Arranque: un "whoosh" la primera vez que vemos esta encuesta activa.
+    if (poll.status === "ACTIVE" && lastPollStart.current !== poll.id) {
+      lastPollStart.current = poll.id;
+      playOverlaySfx("whoosh");
+    }
+    // Revelación: confeti + fanfarria una vez por cierre (y solo si es reciente).
+    if (poll.status === "CLOSED" && poll.winnerKeys.length && poll.closedAt) {
+      const key = `${poll.id}:${poll.closedAt}`;
+      if (lastPollReveal.current === key) return;
+      lastPollReveal.current = key;
+      if (Date.now() - Date.parse(poll.closedAt) > 8000) return;
+      playOverlaySfx("levelup");
+      const id = `poll:${key}#${burstSeq.current++}`;
+      setConfettiBursts((bursts) => [...bursts, id]);
+    }
+  }, [poll, pollPhase]);
+  // El reloj llegó a 0: pedir el estado (la lectura cierra la encuesta y trae
+  // el resultado). Reintento por si el reloj del server va un poco atrás.
+  const onPollExpired = useCallback(() => {
+    window.setTimeout(loadState, 400);
+    window.setTimeout(loadState, 2500);
+  }, [loadState]);
 
   useEffect(() => {
     loadState();
@@ -844,8 +877,10 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   const visibleCounters = state.countersEnabled
     ? state.counters.filter((counter) => counter.visible)
     : [];
+  const pollStripH = showPoll && poll ? pollStripHeight(poll) : 0;
   const stageH =
     SAFE_ZONE.height -
+    (pollStripH ? pollStripH + STAGE_GAP : 0) -
     (goal ? GOAL_STRIP_H + STAGE_GAP : 0) -
     (banner ? BANNER_STRIP_H + STAGE_GAP : 0);
   // Columnas laterales: se llena primero la DERECHA (primera mitad) y la
@@ -1079,6 +1114,17 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
             </div>
           ) : null}
 
+          {/* Encuesta del chat (arriba): franja compacta, no tapa el centro */}
+          {showPoll && poll && poll.position === "top" ? (
+            <PollStrip
+              key={poll.id}
+              poll={poll}
+              phase={pollPhase}
+              width={SAFE_ZONE.width - SHADOW_ROOM}
+              onExpired={onPollExpired}
+            />
+          ) : null}
+
           {/* Escenario: contadores a los costados + centro libre (carta) */}
           <div className="relative min-h-0 flex-1">
             {hasCounters ? (
@@ -1228,6 +1274,17 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
               </div>
             ) : null}
           </div>
+
+          {/* Encuesta del chat (abajo) */}
+          {showPoll && poll && poll.position === "bottom" ? (
+            <PollStrip
+              key={poll.id}
+              poll={poll}
+              phase={pollPhase}
+              width={SAFE_ZONE.width - SHADOW_ROOM}
+              onExpired={onPollExpired}
+            />
+          ) : null}
 
           {/* Banner (lower-third) como franja abajo del escenario */}
           {banner ? (

@@ -89,6 +89,7 @@ const EMPTY_STATE: LiveOverlayState = {
   viewerCount: 0,
   battle: createDefaultBattleConfig(),
   battleRoster: {},
+  poll: null,
   updatedAt: new Date(0).toISOString(),
 };
 

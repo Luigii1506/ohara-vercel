@@ -472,6 +472,73 @@ export const applyPendingBattleDot = (
   return changed ? next : roster;
 };
 
+/**
+ * Encuesta del chat (Palmstreet) tal como la pinta el overlay. NO vive en la
+ * fila del overlay: se calcula al leer el estado a partir de LiveStreamPoll
+ * (fuente de verdad) — ver lib/live-stream/polls.ts.
+ */
+export type LiveOverlayPollOption = {
+  key: string;
+  label: string;
+  /** Primer emoji de la opción (para la franja). */
+  emoji: string | null;
+  votes: number;
+  /** Porcentaje entero (0–100). */
+  pct: number;
+};
+
+export type LiveOverlayPollVoter = {
+  username: string;
+  avatarUrl: string | null;
+  optionKey: string;
+  at: string;
+};
+
+export type LiveOverlayPoll = {
+  id: number;
+  question: string;
+  status: "ACTIVE" | "CLOSED";
+  options: LiveOverlayPollOption[];
+  total: number;
+  /** Cierre automático (ISO) — el overlay hace la cuenta regresiva. */
+  endsAt: string | null;
+  durationSec: number | null;
+  closedAt: string | null;
+  /** Ya cerrada: opción(es) con más votos (empate = varias). */
+  winnerKeys: string[];
+  /** Últimos votantes (más reciente primero). */
+  recent: LiveOverlayPollVoter[];
+  position: "top" | "bottom";
+  /** El overlay se oculta solo a esta hora (revelación terminada). */
+  hideAt: string | null;
+  version: number;
+  updatedAt: string;
+};
+
+export const LIVE_OVERLAY_POLL_MAX_RECENT = 6;
+
+const normalizePollSnapshot = (raw: unknown): LiveOverlayPoll | null => {
+  if (!raw || typeof raw !== "object") return null;
+  const poll = raw as Partial<LiveOverlayPoll>;
+  if (typeof poll.id !== "number" || typeof poll.question !== "string" || !Array.isArray(poll.options)) return null;
+  return {
+    id: poll.id,
+    question: poll.question,
+    status: poll.status === "CLOSED" ? "CLOSED" : "ACTIVE",
+    options: poll.options,
+    total: typeof poll.total === "number" ? poll.total : 0,
+    endsAt: poll.endsAt ?? null,
+    durationSec: poll.durationSec ?? null,
+    closedAt: poll.closedAt ?? null,
+    winnerKeys: Array.isArray(poll.winnerKeys) ? poll.winnerKeys : [],
+    recent: Array.isArray(poll.recent) ? poll.recent : [],
+    position: poll.position === "bottom" ? "bottom" : "top",
+    hideAt: poll.hideAt ?? null,
+    version: typeof poll.version === "number" ? poll.version : 0,
+    updatedAt: typeof poll.updatedAt === "string" ? poll.updatedAt : new Date(0).toISOString(),
+  };
+};
+
 export type LiveOverlayState = {
   currentCard: LiveOverlayCard | null;
   counters: LiveOverlayCounter[];
@@ -487,6 +554,8 @@ export type LiveOverlayState = {
   viewerCount: number;
   battle: LiveOverlayBattleConfig;
   battleRoster: LiveOverlayBattleRoster;
+  /** Encuesta del chat visible en el overlay (o null). */
+  poll: LiveOverlayPoll | null;
   updatedAt: string;
 };
 
@@ -526,6 +595,7 @@ export const normalizeLiveOverlayState = (
       s?.battleRoster && typeof s.battleRoster === "object"
         ? (s.battleRoster as LiveOverlayBattleRoster)
         : {},
+    poll: normalizePollSnapshot(s?.poll),
     updatedAt:
       typeof s?.updatedAt === "string"
         ? s!.updatedAt!

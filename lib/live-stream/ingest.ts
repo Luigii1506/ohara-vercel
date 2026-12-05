@@ -3,6 +3,8 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { parsePalmstreetFrame, parsePurchaseText } from "./palmstreet";
 import { sanitizeOrdersSnapshot, syncPlatformOrders } from "./platformOrders";
+import { bumpPolls } from "./polls";
+import { pushOverlayState } from "./overlayPush";
 import {
   matchPollOption,
   normalizeVoter,
@@ -141,8 +143,10 @@ async function isDomDuplicate(platform: string, event: NormalizedLiveEvent) {
 }
 
 async function activePolls(platform: string) {
+  // Las vencidas por temporizador ya no aceptan votos (aunque nadie las haya
+  // cerrado todavía: el cierre es perezoso, al leer).
   const polls = await prisma.liveStreamPoll.findMany({
-    where: { platform, status: "ACTIVE" },
+    where: { platform, status: "ACTIVE", OR: [{ endsAt: null }, { endsAt: { gt: new Date() } }] },
     select: { id: true, options: true, allowChange: true },
   });
   return polls.map((poll) => ({
@@ -155,7 +159,14 @@ async function activePolls(platform: string) {
 async function recordVote(
   poll: { id: number; allowChange: boolean },
   voter: string,
-  data: { username: string; userId: string | null; optionKey: string; text: string | null; eventId: number }
+  data: {
+    username: string;
+    userId: string | null;
+    avatarUrl: string | null;
+    optionKey: string;
+    text: string | null;
+    eventId: number;
+  }
 ) {
   if (!poll.allowChange) {
     try {
@@ -191,6 +202,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
 
   let viewerCount: number | null = null;
   let polls: Awaited<ReturnType<typeof activePolls>> | null = null;
+  const votedPolls = new Set<number>();
 
   for (const event of parsed.events) {
     if (typeof event.viewerCount === "number") viewerCount = event.viewerCount;
@@ -262,13 +274,21 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         await recordVote(poll, normalizeVoter(event.username), {
           username: event.username,
           userId: event.userId ?? null,
+          avatarUrl: clip(event.avatarUrl, 1000),
           optionKey: option.key,
           text: clip(event.text, 300),
           eventId: stored.id,
         });
         result.votes += 1;
+        votedPolls.add(poll.id);
       }
     }
+  }
+
+  // Votos nuevos → el overlay los ve al instante (WebSocket del worker).
+  if (votedPolls.size) {
+    await bumpPolls(Array.from(votedPolls));
+    await pushOverlayState();
   }
 
   // ── Lista de órdenes de la plataforma (backfill + estados) ───────────────

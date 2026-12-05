@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { parsePalmstreetFrame, parsePurchaseText } from "./palmstreet";
+import { sanitizeOrdersSnapshot, syncPlatformOrders } from "./platformOrders";
 import {
   matchPollOption,
   normalizeVoter,
   type IngestBody,
   type LiveStreamPollOption,
   type NormalizedLiveEvent,
+  type PlatformOrdersSnapshot,
 } from "./types";
 
 /**
@@ -17,6 +19,8 @@ import {
  *     → filtro por cuarto (solo el live; nada del inbox del vendedor)
  *     → LiveStreamEvent (dedupe por externalId)
  *     → procesadores: cola de compras, votos de encuesta activa
+ *     → lista de órdenes de la plataforma: crea las que faltan (backfill) y
+ *       actualiza número/estado (cancelaciones, reembolsos)
  *     → LiveStreamLive (latido, espectadores, pestañas, resumen de ventas)
  *
  * Idempotente: reenviar el mismo lote (reintentos, dos pestañas, dos
@@ -41,6 +45,8 @@ export type IngestResult = {
   orders: number;
   votes: number;
   raw: number;
+  /** Lista de órdenes de la plataforma: leídas / creadas / actualizadas. */
+  platformOrders?: { seen: number; backfilled: number; updated: number; voided: number };
 };
 
 const clip = (value: string | null | undefined, max = MAX_TEXT) =>
@@ -56,11 +62,12 @@ type ParsedFrames = {
   otherRoom: number;
   sawSocketFrame: boolean;
   summary: { data: Record<string, unknown>; at: number } | null;
+  orders: { snapshot: PlatformOrdersSnapshot; at: number } | null;
 };
 
 function parseFrames(body: IngestBody, liveId: string | null): ParsedFrames {
   const frames = (body.frames ?? []).slice(0, MAX_FRAMES_PER_BATCH);
-  const out: ParsedFrames = { events: [], otherRoom: 0, sawSocketFrame: false, summary: null };
+  const out: ParsedFrames = { events: [], otherRoom: 0, sawSocketFrame: false, summary: null, orders: null };
 
   for (const frame of frames) {
     if (!frame || typeof frame !== "object") continue;
@@ -86,6 +93,10 @@ function parseFrames(body: IngestBody, liveId: string | null): ParsedFrames {
     } else if (frame.type === "summary" && frame.data && typeof frame.data === "object") {
       const at = Number(frame.t) || Date.now();
       if (!out.summary || at >= out.summary.at) out.summary = { data: frame.data, at };
+    } else if (frame.type === "orders" && frame.data && typeof frame.data === "object") {
+      const at = Number(frame.t) || Date.now();
+      const snapshot = sanitizeOrdersSnapshot(frame.data);
+      if (snapshot && (!out.orders || at >= out.orders.at)) out.orders = { snapshot, at };
     } else if (frame.type === "dom" && typeof frame.text === "string") {
       // v0.1: la pantalla es solo texto (no verificable). Pista, nunca orden.
       const purchase = parsePurchaseText(frame.text);
@@ -260,9 +271,22 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     }
   }
 
+  // ── Lista de órdenes de la plataforma (backfill + estados) ───────────────
+  // Después de los eventos: si el aviso en vivo llegó en el mismo lote, la
+  // orden ya existe y solo se completa.
+  if (liveId && parsed.orders) {
+    result.platformOrders = await syncPlatformOrders(
+      platform,
+      liveId,
+      parsed.orders.snapshot,
+      new Date(Math.min(parsed.orders.at, Date.now()))
+    );
+  }
+
   // ── Salud del live (latido) ───────────────────────────────────────────────
   if (liveId) {
     const now = new Date();
+    const ordersSnap = parsed.orders?.snapshot.complete ? parsed.orders : null;
     const tabs = body.tabs;
     const fields = {
       lastSeenAt: now,
@@ -275,6 +299,13 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         ? {
             platformSummary: pickSummary(parsed.summary.data) as Prisma.InputJsonValue,
             platformSummaryAt: new Date(Math.min(parsed.summary.at, now.getTime())),
+          }
+        : {}),
+      ...(ordersSnap
+        ? {
+            platformOrderCount: ordersSnap.snapshot.total ?? ordersSnap.snapshot.orders.length,
+            platformGmvCents: ordersSnap.snapshot.gmvCents ?? null,
+            platformOrdersAt: new Date(Math.min(ordersSnap.at, now.getTime())),
           }
         : {}),
     };

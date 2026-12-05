@@ -13,6 +13,8 @@
  *   por live, marca las pestañas como no descartables (ahorro de memoria) y
  *   avisa a Ohara que se sigue leyendo.
  * - Al instalar/actualizar, se reinyecta en las pestañas ya abiertas.
+ * - La lista de órdenes del live (inject.js la lee cada ~2 min) va en la misma
+ *   cola como frame "orders": Ohara crea las órdenes que falten.
  *
  * Config (chrome.storage.local): baseUrl, key, enabled.
  */
@@ -285,6 +287,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "summary" && message.data && message.liveId) {
     getConfig().then((cfg) => {
       if (cfg.enabled) enqueue(message.liveId, { type: "summary", t: message.t || Date.now(), data: message.data });
+    });
+    return false;
+  }
+  if (message.type === "orders" && message.data && message.liveId) {
+    getConfig().then((cfg) => {
+      if (!cfg.enabled) return;
+      enqueue(message.liveId, { type: "orders", t: message.t || Date.now(), data: message.data });
+      const count = Array.isArray(message.data.orders) ? message.data.orders.length : 0;
+      setStatus({ lastOrderListAt: Date.now(), orderListCount: count }).catch(() => {});
     });
     return false;
   }

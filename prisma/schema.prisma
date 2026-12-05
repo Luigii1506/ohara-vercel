@@ -1468,6 +1468,18 @@ model LiveStreamOrder {
   currency    String?
   /// Primera compra del cliente con este vendedor.
   firstPurchase Boolean?
+  /// De dónde salió: "live" (aviso del socket), "backfill" (lista de órdenes
+  /// de la plataforma; la extensión no estaba leyendo) o "manual".
+  origin      String                @default("live")
+  /// Datos de la lista de órdenes de la plataforma (se sincroniza cada ~2 min):
+  /// número de orden, estado de la orden y del pago (cancelaciones/reembolsos).
+  orderNumber      String?
+  platformStatus   String?
+  paymentStatus    String?
+  saleType         String?
+  /// Orden saneada de la plataforma (artículos, montos; sin dirección ni tarjeta).
+  platformData     Json?
+  platformSyncedAt DateTime?
   status      LiveStreamOrderStatus @default(PENDING)
   /// [{ status, at, by? }] — cada cambio de estado (quién y cuándo).
   statusHistory Json?
@@ -1544,6 +1556,11 @@ model LiveStreamLive {
   /// conciliar contra las órdenes registradas.
   platformSummary   Json?
   platformSummaryAt DateTime?
+  /// Lista de órdenes de la plataforma (última lectura completa): cuántas y
+  /// monto total, para conciliar orden por orden.
+  platformOrderCount Int?
+  platformGmvCents   Int?
+  platformOrdersAt   DateTime?
   updatedAt         DateTime  @updatedAt
 
   @@id([platform, liveId])

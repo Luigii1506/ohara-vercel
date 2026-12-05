@@ -343,6 +343,12 @@ const GOAL_STRIP_H = 70;
 const BANNER_STRIP_H = 86;
 /** Las sombras sticker caen abajo-derecha: se reserva ese espacio. */
 const SHADOW_ROOM = 12;
+/**
+ * La encuesta es ancha (texto en las orillas): la metemos 24 px por lado para
+ * que el zoom de Palmstreet no le corte los extremos.
+ */
+const POLL_SIDE_INSET = 24;
+const POLL_W = SAFE_ZONE.width - SHADOW_ROOM - POLL_SIDE_INSET * 2;
 /** Proporción de una carta (ancho / alto). */
 const CARD_ASPECT = 63 / 88;
 /**
@@ -1116,13 +1122,15 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
           {/* Encuesta del chat (arriba): franja compacta, no tapa el centro */}
           {showPoll && poll && poll.position === "top" ? (
-            <PollStrip
-              key={poll.id}
-              poll={poll}
-              phase={pollPhase}
-              width={SAFE_ZONE.width - SHADOW_ROOM}
-              onExpired={onPollExpired}
-            />
+            <div className="flex shrink-0" style={{ paddingLeft: POLL_SIDE_INSET }}>
+              <PollStrip
+                key={poll.id}
+                poll={poll}
+                phase={pollPhase}
+                width={POLL_W}
+                onExpired={onPollExpired}
+              />
+            </div>
           ) : null}
 
           {/* Escenario: contadores a los costados + centro libre (carta) */}
@@ -1277,13 +1285,15 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
           {/* Encuesta del chat (abajo) */}
           {showPoll && poll && poll.position === "bottom" ? (
-            <PollStrip
-              key={poll.id}
-              poll={poll}
-              phase={pollPhase}
-              width={SAFE_ZONE.width - SHADOW_ROOM}
-              onExpired={onPollExpired}
-            />
+            <div className="flex shrink-0" style={{ paddingLeft: POLL_SIDE_INSET }}>
+              <PollStrip
+                key={poll.id}
+                poll={poll}
+                phase={pollPhase}
+                width={POLL_W}
+                onExpired={onPollExpired}
+              />
+            </div>
           ) : null}
 
           {/* Banner (lower-third) como franja abajo del escenario */}

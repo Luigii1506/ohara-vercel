@@ -23,6 +23,7 @@ namespace Loupedeck.OharaPlugin
         private static Timer _timer;
         private static String _baseUrl = "https://www.oharatcg.com";
         private static String _key;
+        private static String _lastRaw;
 
         /// <summary>Último estado recibido (null si aún no hay conexión).</summary>
         public static JsonElement? State { get; private set; }
@@ -39,6 +40,7 @@ namespace Loupedeck.OharaPlugin
         public static void Start()
         {
             LoadConfig();
+            PluginLog.Info($"Ohara: config {ConfigPath} baseUrl={_baseUrl} key={(String.IsNullOrWhiteSpace(_key) ? "FALTA" : "ok")}");
             _timer = new Timer(async _ => await RefreshAsync(), null, TimeSpan.Zero, TimeSpan.FromSeconds(2));
         }
 
@@ -102,45 +104,66 @@ namespace Loupedeck.OharaPlugin
         }
 
         /// <summary>Manda una acción (p. ej. { action = "increment_counter", counter = 1 }).</summary>
-        public static async Task SendAsync(Object payload)
+        public static async Task<JsonElement?> SendAsync(Object payload)
         {
             if (String.IsNullOrWhiteSpace(_key))
             {
                 LoadConfig();
                 if (String.IsNullOrWhiteSpace(_key))
                 {
-                    return;
+                    return null;
                 }
             }
             try
             {
                 using var request = NewRequest(HttpMethod.Post);
-                request.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+                var body = JsonSerializer.Serialize(payload);
+                request.Content = new StringContent(body, Encoding.UTF8, "application/json");
                 using var response = await Http.SendAsync(request);
-                await HandleResponseAsync(response);
+                PluginLog.Info($"Ohara: POST {body} -> {(Int32)response.StatusCode}");
+                return await HandleResponseAsync(response);
             }
             catch (Exception ex)
             {
                 SetError($"Sin conexión: {ex.Message}");
+                return null;
             }
         }
 
-        private static async Task HandleResponseAsync(HttpResponseMessage response)
+        private static async Task<JsonElement?> HandleResponseAsync(HttpResponseMessage response)
         {
             var text = await response.Content.ReadAsStringAsync();
             using var doc = JsonDocument.Parse(text);
             if (!response.IsSuccessStatusCode)
             {
                 var message = doc.RootElement.TryGetProperty("error", out var err) ? err.GetString() : response.ReasonPhrase;
+                // Un 404 de "clip/contador no encontrado" no es caída: no pintes todo con ⚠️.
+                if ((Int32)response.StatusCode == 404)
+                {
+                    PluginLog.Warning($"Ohara: 404 {message}");
+                    return null;
+                }
                 SetError($"{(Int32)response.StatusCode}: {message}");
-                return;
+                return null;
             }
             if (doc.RootElement.TryGetProperty("state", out var state))
             {
-                State = state.Clone();
+                var raw = state.GetRawText();
+                var hadError = LastError != null;
+                if (hadError)
+                {
+                    PluginLog.Info("Ohara: conectado de nuevo");
+                }
                 LastError = null;
-                StateChanged?.Invoke();
+                State = state.Clone();
+                // Solo redibuja las teclas si algo cambió (el sondeo es cada 2 s).
+                if (hadError || raw != _lastRaw)
+                {
+                    _lastRaw = raw;
+                    StateChanged?.Invoke();
+                }
             }
+            return doc.RootElement.Clone();
         }
 
         private static void SetError(String message)
@@ -150,6 +173,7 @@ namespace Loupedeck.OharaPlugin
                 return;
             }
             LastError = message;
+            PluginLog.Warning($"Ohara: {message}");
             StateChanged?.Invoke();
         }
 

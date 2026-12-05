@@ -62,15 +62,31 @@ Notas del proyecto:
 
 ## 4. Acciones disponibles en Logi Options+
 
-| Acción | Parámetro | Qué hace | El botón muestra |
-|---|---|---|---|
-| Contador +1 | Contador 1–8 | Suma 1 al contador de esa posición del desk | `AA +` / valor |
-| Contador −1 | Contador 1–8 | Resta 1 | `AA −` / valor |
-| Contador (perilla) | Contador 1–8 | Girar suma/resta | valor |
-| Efecto Ohara | Confeti, Vendido, Hype, GG, Pull, Contadores on/off, Contadores a 0, Quitar carta, Limpiar escenas | Lo mismo que el botón del desk | nombre (on/off en vivo) |
+Cada acción es un botón independiente (sin submenú: Logi Options+ no siempre guarda el
+parámetro elegido, así que no usamos parámetros).
+
+| Grupo | Acciones | El botón muestra |
+|---|---|---|
+| Ohara · Contadores | `Contador 1 +1`, `Contador 1 −1` … hasta `Contador 8` | nombre (sin emoji), valor en vivo y + verde / − rojo |
+| Ohara · Efectos | 🎊 Confeti, 💰 Vendido, 🔥 Hype, 🏆 GG, 🃏 Pull, 👁 Contadores on/off, 🔄 Contadores a 0, ❌ Quitar carta, 🧹 Limpiar escenas | ícono dibujado + nombre sobre su color (on/off en vivo) |
+| Ohara · Sonidos | `Zelda` (+ 10 ráfagas de confeti), `Risser`, `Faaa` — clips de la biblioteca del Live Desk, buscados por nombre | ícono + nombre |
+| Ohara · Perillas | `Contador 1 (perilla)` … `Contador 8` (solo con Dialpad) | valor |
 
 La posición es el orden de los contadores en el Live Desk (1 = el primero).
 Si ves `Ohara ⚠️` en los botones, revisa la llave o la conexión.
+
+### Problemas comunes
+
+- **Triángulo amarillo / desaparecen los botones al cambiar de app**: Logi Options+ crea
+  perfiles por app (Chrome, VS Code…) y cambia los botones según la app activa. Borra esos
+  perfiles en el selector de apps del Keypad, o agrega los botones de Ohara también ahí.
+- **Rectángulos en vez de emojis**: la pantalla del Keypad no tiene fuente de emojis. El plugin
+  dibuja sus propios íconos (SVG en `KeyArt.cs`) y quita los emojis de los nombres de contadores.
+  Para ver las teclas como PNG crea la carpeta `~/.ohara/debug-keys/` (bórrala al terminar).
+- **Diagnóstico**: el log del plugin está en
+  `~/Library/Application Support/Logi/LogiPluginService/Logs/plugin_logs/Ohara.log`
+  (Windows: `%LOCALAPPDATA%\Logi\LogiPluginService\Logs\plugin_logs\Ohara.log`). Cada toque
+  escribe `Ohara: botón …` y `Ohara: POST … -> 200`.
 
 ## API (para AutoHotkey, curl, Stream Deck…)
 
@@ -92,7 +108,9 @@ curl -X POST https://www.oharatcg.com/api/live/device \
 | `set_counter` | `counter`, `value` |
 | `reset_counters`, `toggle_counters` | — |
 | `set_counters_enabled` | `enabled` (true/false) |
-| `confetti` | — |
+| `confetti` | `bursts` (opcional, 1–20 ráfagas a la vez) |
+| `play_clip` | `clip` (nombre, id o posición del clip del desk), `confetti` (opcional, N ráfagas). Responde `clip.triggeredAt` y `clip.durationMs` |
+| `end_clip` | `triggeredAt` (quita la escena del clip solo si sigue siendo ese disparo) |
 | `trigger_combo` | `combo`: `sold`, `hype`, `gg`, `pull` |
 | `trigger_stamp` | `text`, `subtitle` |
 | `trigger_scene` | `type`, `props` |

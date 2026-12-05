@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
   EMOJI_RE,
@@ -168,7 +170,25 @@ export async function POST(request: NextRequest) {
       const id = Number(body.orderId);
       const status = str(body.status) as LiveStreamOrderStatusValue;
       if (!id || !LIVE_STREAM_ORDER_STATUSES.includes(status)) return bad("orderId/status inválido");
-      const order = await prisma.liveStreamOrder.update({ where: { id }, data: { status } });
+      const current = await prisma.liveStreamOrder.findUnique({
+        where: { id },
+        select: { status: true, statusHistory: true },
+      });
+      if (!current) return bad("La orden no existe", 404);
+      if (current.status === status) return NextResponse.json({ ok: true });
+      // Historial: quién cambió el estado y cuándo.
+      const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+      const history = Array.isArray(current.statusHistory) ? current.statusHistory : [];
+      const entry = {
+        from: current.status,
+        status,
+        at: new Date().toISOString(),
+        by: (session?.name as string | undefined) ?? null,
+      };
+      const order = await prisma.liveStreamOrder.update({
+        where: { id },
+        data: { status, statusHistory: [...history, entry].slice(-50) as Prisma.InputJsonValue },
+      });
       return NextResponse.json({ ok: true, order });
     }
 

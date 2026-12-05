@@ -430,6 +430,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   const [confettiBursts, setConfettiBursts] = useState<string[]>([]);
   const lastConfettiTrigger = useRef<string | null | undefined>(undefined);
   const burstSeq = useRef(0);
+  const confettiTimers = useRef<number[]>([]);
   const lastSoundTrigger = useRef<string | null | undefined>(undefined);
   // Sello one-shot (¡VENDIDO! etc): se muestra un momento y se auto-oculta.
   const [stampView, setStampView] = useState<{
@@ -555,10 +556,30 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
     const ageMs = Date.now() - new Date(trigger).getTime();
     // Ventana generosa (ttl + margen para el polling y desfase de reloj).
     if (ageMs <= (confetti.ttlMs ?? 4500) + 6000) {
-      const id = `${trigger}#${burstSeq.current++}`;
-      setConfettiBursts((b) => [...b, id]);
+      // `props.bursts` (p. ej. 10 desde el Logitech): varias ráfagas en un solo
+      // disparo, escalonadas para que se vea como lluvia y no como una sola.
+      const requested = Math.floor(Number(confetti.props?.bursts ?? 1));
+      const count = Number.isFinite(requested)
+        ? Math.min(Math.max(requested, 1), 20)
+        : 1;
+      for (let i = 0; i < count; i++) {
+        const add = () => {
+          const id = `${trigger}#${burstSeq.current++}`;
+          setConfettiBursts((b) => [...b, id]);
+        };
+        if (i === 0) add();
+        else confettiTimers.current.push(window.setTimeout(add, i * 220));
+      }
     }
   }, [confetti, confetti?.triggeredAt, confetti?.ttlMs]);
+
+  useEffect(
+    () => () => {
+      confettiTimers.current.forEach((t) => window.clearTimeout(t));
+      confettiTimers.current = [];
+    },
+    []
+  );
 
   // Muestra el sello cuando su triggeredAt cambia (frescura) y lo auto-oculta
   // tras su ttl.

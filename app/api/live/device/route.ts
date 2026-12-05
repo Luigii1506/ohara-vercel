@@ -9,8 +9,10 @@ import {
 import { LIVE_OVERLAY_COMBOS } from "@/lib/live-overlay/combos";
 import {
   counterDisplayName,
+  inferClipKind,
   type LiveOverlayCounter,
   type LiveOverlayState,
+  type LiveOverlayVideoClip,
 } from "@/lib/live-overlay/types";
 
 /**
@@ -26,6 +28,12 @@ import {
  *
  * Contadores: en vez del id interno se puede mandar `counter` con el nombre
  * ("AA"), el ícono ("💩") o la posición (1, 2, 3…).
+ *
+ * Clips (sonidos/videos de la biblioteca del desk): `play_clip` con `clip` =
+ * nombre ("zelda"), id o posición; opcional `confetti: N` para lanzar N ráfagas
+ * a la vez. La respuesta trae `clip.triggeredAt` y `clip.durationMs`; al
+ * terminar, el dispositivo manda `end_clip` con ese triggeredAt para quitar la
+ * escena (igual que el auto-stop del desk; si ya sonó otro clip, no hace nada).
  *
  * Las acciones son las mismas del Live Desk (lib/live-overlay/actions.ts), así
  * que el desk y el overlay se actualizan solos por el socket.
@@ -50,7 +58,11 @@ const DEVICE_ACTIONS = new Set([
   "clear_scenes",
   "clear_card",
   "adjust_goal",
+  "play_clip",
+  "end_clip",
 ]);
+
+const MAX_CONFETTI_BURSTS = 20;
 
 const COUNTER_ACTIONS = new Set(["increment_counter", "decrement_counter", "set_counter"]);
 
@@ -105,6 +117,71 @@ function resolveCounter(
   );
 }
 
+/** Busca un clip por id, posición (1-based) o nombre (sin emojis/acentos). */
+function resolveClip(clips: LiveOverlayVideoClip[], ref: unknown): LiveOverlayVideoClip | null {
+  if (ref === null || ref === undefined) return null;
+  const raw = String(ref).trim();
+  if (!raw) return null;
+  const byId = clips.find((c) => c.id === raw);
+  if (byId) return byId;
+  if (/^\d+$/.test(raw)) {
+    const byPosition = clips[Number(raw) - 1];
+    if (byPosition) return byPosition;
+  }
+  const key = (v: string) => normalize(v).replace(/[^a-z0-9]+/g, "");
+  const wanted = key(raw);
+  if (!wanted) return null;
+  return (
+    clips.find((c) => key(c.label) === wanted) ??
+    clips.find((c) => key(c.label).includes(wanted)) ??
+    null
+  );
+}
+
+const clipDurationMs = (clip: LiveOverlayVideoClip): number | null => {
+  if (clip.loop || clip.endSec == null) return null;
+  const ms = Math.round((clip.endSec - (clip.startSec ?? 0)) * 1000);
+  return ms > 0 ? ms : null;
+};
+
+/** Mismas props que manda el Live Desk al disparar un clip. */
+const clipSceneProps = (clip: LiveOverlayVideoClip) => ({
+  clipId: clip.id,
+  url: clip.url,
+  kind: clip.kind ?? inferClipKind(clip.url),
+  loop: clip.loop === true,
+  muted: clip.muted === true,
+  fit: clip.fit ?? "cover",
+  ...(clip.startSec != null ? { startSec: clip.startSec } : {}),
+  ...(clip.endSec != null ? { endSec: clip.endSec } : {}),
+});
+
+const confettiBursts = (value: unknown): number => {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_CONFETTI_BURSTS) : 0;
+};
+
+/** Ejecuta una acción del desk; devuelve el estado o una respuesta de error. */
+async function run(
+  overlayToken: string,
+  payload: Record<string, unknown>
+): Promise<{ state: LiveOverlayState } | { error: NextResponse }> {
+  const response = await executeLiveOverlayAction(
+    overlayToken,
+    { ...payload, token: overlayToken } as unknown as OverlayAction
+  );
+  const data = (await response.json()) as { ok?: boolean; state?: LiveOverlayState; error?: string };
+  if (!response.ok || !data.ok || !data.state) {
+    return {
+      error: NextResponse.json(
+        { error: data.error ?? "No se pudo ejecutar la acción" },
+        { status: response.status >= 400 ? response.status : 500 }
+      ),
+    };
+  }
+  return { state: data.state };
+}
+
 /** Estado reducido para el dispositivo (sin feed, batalla, bracket…). */
 function compactState(state: LiveOverlayState) {
   return {
@@ -128,6 +205,13 @@ function compactState(state: LiveOverlayState) {
     scenes: state.scenes
       .filter((s) => s.visible)
       .map((s) => ({ id: s.id, type: s.type })),
+    clips: state.videoClips.map((c, index) => ({
+      id: c.id,
+      position: index + 1,
+      label: c.label,
+      kind: c.kind ?? inferClipKind(c.url),
+      durationMs: clipDurationMs(c),
+    })),
     updatedAt: state.updatedAt,
   };
 }
@@ -183,7 +267,16 @@ export async function POST(request: NextRequest) {
 
   // Atajos de dispositivo → acciones del desk.
   if (action === "confetti") {
-    payload = { token: overlayToken, action: "trigger_scene", type: "confetti" };
+    const bursts = confettiBursts(body.bursts);
+    payload = {
+      action: "trigger_scene",
+      type: "confetti",
+      props: bursts > 1 ? { bursts } : {},
+    };
+  }
+
+  if (action === "play_clip" || action === "end_clip") {
+    return handleClip(overlayToken, action, body);
   }
 
   if (action === "toggle_counters" || COUNTER_ACTIONS.has(action)) {
@@ -191,7 +284,6 @@ export async function POST(request: NextRequest) {
 
     if (action === "toggle_counters") {
       payload = {
-        token: overlayToken,
         action: "set_counters_enabled",
         enabled: !current.countersEnabled,
       };
@@ -213,18 +305,65 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const response = await executeLiveOverlayAction(
-    overlayToken,
-    payload as unknown as OverlayAction
-  );
-  const data = (await response.json()) as { ok?: boolean; state?: LiveOverlayState; error?: string };
+  const result = await run(overlayToken, payload);
+  if ("error" in result) return result.error;
+  return NextResponse.json({ ok: true, state: compactState(result.state) });
+}
 
-  if (!response.ok || !data.ok || !data.state) {
+async function handleClip(
+  overlayToken: string,
+  action: "play_clip" | "end_clip",
+  body: Record<string, unknown>
+) {
+  const current = await getLiveOverlayState(overlayToken);
+
+  if (action === "end_clip") {
+    // Solo quita la escena si sigue siendo ESE disparo (no corta un clip nuevo).
+    const video = current.scenes.find((s) => s.id === "video");
+    const wanted = String(body.triggeredAt ?? "");
+    if (!video || !wanted || video.triggeredAt !== wanted) {
+      return NextResponse.json({ ok: true, state: compactState(current), ended: false });
+    }
+    const result = await run(overlayToken, { action: "remove_scene", id: "video" });
+    if ("error" in result) return result.error;
+    return NextResponse.json({ ok: true, state: compactState(result.state), ended: true });
+  }
+
+  const clip = resolveClip(current.videoClips, body.clip ?? body.clipId);
+  if (!clip) {
     return NextResponse.json(
-      { error: data.error ?? "No se pudo ejecutar la acción" },
-      { status: response.status >= 400 ? response.status : 500 }
+      {
+        error: "Clip no encontrado",
+        clips: current.videoClips.map((c, i) => ({ position: i + 1, label: c.label })),
+      },
+      { status: 404 }
     );
   }
 
-  return NextResponse.json({ ok: true, state: compactState(data.state) });
+  const played = await run(overlayToken, {
+    action: "trigger_scene",
+    type: "video",
+    props: clipSceneProps(clip),
+  });
+  if ("error" in played) return played.error;
+  const triggeredAt =
+    played.state.scenes.find((s) => s.id === "video")?.triggeredAt ?? null;
+
+  let state = played.state;
+  const bursts = confettiBursts(body.confetti);
+  if (bursts > 0) {
+    const withConfetti = await run(overlayToken, {
+      action: "trigger_scene",
+      type: "confetti",
+      props: bursts > 1 ? { bursts } : {},
+    });
+    if ("error" in withConfetti) return withConfetti.error;
+    state = withConfetti.state;
+  }
+
+  return NextResponse.json({
+    ok: true,
+    state: compactState(state),
+    clip: { id: clip.id, label: clip.label, triggeredAt, durationMs: clipDurationMs(clip) },
+  });
 }

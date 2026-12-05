@@ -35,6 +35,12 @@ export type NormalizedLiveEvent = {
   payload?: unknown;
   /** Momento del evento según la plataforma (ms) si lo trae. */
   at?: number | null;
+  /**
+   * Cuarto al que pertenece el evento (roomId / channel_name). El socket de
+   * Palmstreet también trae el cuarto personal del vendedor (inbox); lo que no
+   * sea del live se descarta.
+   */
+  roomId?: string | null;
 };
 
 export type LiveStreamPurchase = {
@@ -51,6 +57,9 @@ export type LiveStreamPurchase = {
 /** Lo que manda la extensión en cada lote. */
 export type IngestFrame =
   | { type: "ws"; t: number; data: string }
+  /** Resumen de ventas que la página de la plataforma pide a su API. */
+  | { type: "summary"; t: number; data: Record<string, unknown> }
+  /** v0.1: texto leído de la pantalla (solo pista). */
   | { type: "dom"; t: number; username?: string; text: string };
 
 export type IngestBody = {
@@ -60,7 +69,27 @@ export type IngestBody = {
   frames?: IngestFrame[];
   /** Contadores de la extensión (para mostrar salud en el panel). */
   stats?: Record<string, number | string | null>;
+  /** Pestañas del broadcast abiertas para este live (latido). */
+  tabs?: { count: number; discarded: number };
 };
+
+/** Versión más reciente de la extensión (el panel avisa si hay una vieja). */
+export const LIVE_STREAM_EXT_LATEST = "0.2.0";
+
+/** Sin latido en este tiempo = la extensión dejó de leer ese live. */
+export const LIVE_STREAM_ONLINE_MS = 90_000;
+
+/** Compara "0.1.0" < "0.2.0". */
+export function isOlderVersion(version: string | null | undefined, latest: string) {
+  if (!version) return false;
+  const a = version.split(".").map(Number);
+  const b = latest.split(".").map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const diff = (a[i] ?? 0) - (b[i] ?? 0);
+    if (diff !== 0) return diff < 0;
+  }
+  return false;
+}
 
 export type LiveStreamPollOption = {
   key: string;

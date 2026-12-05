@@ -4,6 +4,8 @@ import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
   EMOJI_RE,
+  LIVE_STREAM_EXT_LATEST,
+  LIVE_STREAM_ONLINE_MS,
   LIVE_STREAM_ORDER_STATUSES,
   LIVE_STREAM_PLATFORMS,
   splitPollTokens,
@@ -22,10 +24,11 @@ import {
 export const dynamic = "force-dynamic";
 
 const EVENT_PAGE = 200;
-const ONLINE_MS = 45_000;
 
 const platformOf = (value: string | null) =>
   value && (LIVE_STREAM_PLATFORMS as readonly string[]).includes(value) ? value : "palmstreet";
+
+const isOnline = (lastSeenAt: Date) => Date.now() - lastSeenAt.getTime() < LIVE_STREAM_ONLINE_MS;
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -36,14 +39,27 @@ export async function GET(request: NextRequest) {
     .map((kind) => kind.trim())
     .filter(Boolean);
 
-  const connection = await prisma.liveStreamConnection.findUnique({ where: { platform } });
-  const requestedLive = params.get("liveId");
-  // Por defecto: el live que la extensión está leyendo ahora.
-  const liveId =
-    requestedLive === "all" ? null : requestedLive || connection?.liveId || null;
-  const liveWhere = liveId ? { liveId } : {};
+  // Lives vistos por la extensión (uno por live: dos abiertos no se pisan).
+  const liveRows = await prisma.liveStreamLive.findMany({
+    where: { platform },
+    orderBy: { lastSeenAt: "desc" },
+    take: 15,
+  });
+  const lives = liveRows.map((row) => ({ ...row, online: isOnline(row.lastSeenAt) }));
+  const onlineLives = lives.filter((row) => row.online);
+  // "Live actual": el que está recibiendo chat ahora (último frame real); si
+  // ninguno está en línea, el último que se vio.
+  const current =
+    [...onlineLives].sort(
+      (a, b) => (b.lastFrameAt?.getTime() ?? 0) - (a.lastFrameAt?.getTime() ?? 0)
+    )[0] ?? lives[0] ?? null;
 
-  const [orders, events, polls, recentLives, rawCount] = await Promise.all([
+  const requestedLive = params.get("liveId");
+  const liveId = requestedLive === "all" ? null : requestedLive || current?.liveId || null;
+  const liveWhere = liveId ? { liveId } : {};
+  const selected = liveId ? lives.find((row) => row.liveId === liveId) ?? null : null;
+
+  const [orders, events, polls, rawCount] = await Promise.all([
     prisma.liveStreamOrder.findMany({
       where: { platform, ...liveWhere },
       orderBy: [{ createdAt: "asc" }],
@@ -82,27 +98,37 @@ export async function GET(request: NextRequest) {
         },
       },
     }),
-    prisma.liveStreamEvent.groupBy({
-      by: ["liveId"],
-      where: { platform, liveId: { not: null } },
-      _max: { createdAt: true },
-      orderBy: { _max: { createdAt: "desc" } },
-      take: 10,
-    }),
     prisma.liveStreamEvent.count({ where: { platform, kind: "raw", ...liveWhere } }),
   ]);
+
+  // Conciliación: lo que Palmstreet dice que se vendió vs. órdenes verificadas.
+  let reconciliation: null | {
+    platformTotalCents: number;
+    oharaTotalCents: number;
+    currency: string | null;
+    at: Date | null;
+  } = null;
+  const summary = selected?.platformSummary as Record<string, unknown> | null | undefined;
+  if (summary && typeof summary.totalSales === "number") {
+    const verified = orders.filter((order) => order.externalOrderId && order.status !== "REJECTED");
+    reconciliation = {
+      platformTotalCents: Math.round(summary.totalSales * 100),
+      oharaTotalCents: verified.reduce((sum, order) => sum + (order.priceCents ?? 0), 0),
+      currency: typeof summary.currency === "string" ? summary.currency : null,
+      at: selected?.platformSummaryAt ?? null,
+    };
+  }
 
   return NextResponse.json({
     ok: true,
     platform,
     liveId,
-    connection: connection
-      ? {
-          ...connection,
-          online: Date.now() - connection.lastSeenAt.getTime() < ONLINE_MS,
-        }
-      : null,
-    lives: recentLives.map((row) => ({ liveId: row.liveId, lastAt: row._max.createdAt })),
+    extLatest: LIVE_STREAM_EXT_LATEST,
+    live: selected,
+    currentLiveId: current?.liveId ?? null,
+    lives: lives.map(({ stats, platformSummary, ...row }) => row),
+    onlineLiveIds: onlineLives.map((row) => row.liveId),
+    reconciliation,
     orders,
     events: events.reverse(),
     rawCount,

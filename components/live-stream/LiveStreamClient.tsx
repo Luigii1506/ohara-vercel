@@ -22,6 +22,7 @@ import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
 import {
   LIVE_STREAM_ORDER_STATUS_LABEL,
+  isOlderVersion,
   type LiveStreamOrderStatusValue,
 } from "@/lib/live-stream/types";
 
@@ -79,16 +80,31 @@ type Poll = {
   totalVotes: number;
 };
 
+type LiveHealth = {
+  liveId: string;
+  online: boolean;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  lastFrameAt: string | null;
+  viewerCount: number | null;
+  tabCount: number | null;
+  tabsDiscarded: number | null;
+  extVersion: string | null;
+};
+
 type Snapshot = {
   liveId: string | null;
-  connection: {
-    online: boolean;
-    lastSeenAt: string;
-    liveId: string | null;
-    viewerCount: number | null;
-    extVersion: string | null;
+  extLatest: string;
+  live: LiveHealth | null;
+  currentLiveId: string | null;
+  lives: LiveHealth[];
+  onlineLiveIds: string[];
+  reconciliation: {
+    platformTotalCents: number;
+    oharaTotalCents: number;
+    currency: string | null;
+    at: string | null;
   } | null;
-  lives: { liveId: string; lastAt: string }[];
   orders: Order[];
   events: LiveEvent[];
   polls: Poll[];
@@ -223,7 +239,7 @@ export default function LiveStreamClient() {
   }, [data?.orders]);
 
   const activePoll = data?.polls.find((poll) => poll.status === "ACTIVE") ?? null;
-  const connection = data?.connection;
+  const live = data?.live ?? null;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-3 sm:p-6">
@@ -236,21 +252,22 @@ export default function LiveStreamClient() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ConnectionPill connection={connection ?? null} />
+          <ConnectionPill live={live} hasData={Boolean(data)} />
           <select
             value={liveFilter}
             onChange={(event) => setLiveFilter(event.target.value)}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"
+            className="h-9 max-w-[16rem] rounded-lg border border-slate-200 bg-white px-2 text-sm"
           >
-            <option value="">Live actual{connection?.liveId ? ` (${connection.liveId.slice(0, 8)}…)` : ""}</option>
+            <option value="">
+              Live actual{data?.currentLiveId ? ` (${data.currentLiveId.slice(0, 8)}…)` : ""}
+            </option>
             <option value="all">Todos los lives</option>
-            {(data?.lives ?? [])
-              .filter((live) => live.liveId !== connection?.liveId)
-              .map((live) => (
-                <option key={live.liveId} value={live.liveId}>
-                  {live.liveId.slice(0, 10)}… · {new Date(live.lastAt).toLocaleDateString("es-MX")}
-                </option>
-              ))}
+            {(data?.lives ?? []).map((row) => (
+              <option key={row.liveId} value={row.liveId}>
+                {row.online ? "● " : ""}
+                {row.liveId.slice(0, 10)}… · {new Date(row.lastSeenAt).toLocaleDateString("es-MX")}
+              </option>
+            ))}
           </select>
           <button
             type="button"
@@ -278,6 +295,8 @@ export default function LiveStreamClient() {
           </button>
         </div>
       )}
+
+      {data && <HealthBanners data={data} liveFilter={liveFilter} onSelectLive={setLiveFilter} />}
 
       {/* ── Pestañas ───────────────────────────────────────────────────── */}
       <nav className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
@@ -335,29 +354,156 @@ export default function LiveStreamClient() {
   );
 }
 
-function ConnectionPill({ connection }: { connection: Snapshot["connection"] }) {
-  if (!connection) {
+function ConnectionPill({ live, hasData }: { live: LiveHealth | null; hasData: boolean }) {
+  if (!live) {
     return (
       <span className="flex h-9 items-center gap-1.5 rounded-lg bg-slate-100 px-3 text-sm text-slate-500">
-        <CircleDot className="h-4 w-4" /> Extensión sin conectar
+        <CircleDot className="h-4 w-4" /> {hasData ? "Extensión sin conectar" : "…"}
       </span>
     );
   }
   return (
     <span
       className={`flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${
-        connection.online ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
+        live.online ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
       }`}
-      title={`Último contacto ${timeOf(connection.lastSeenAt)}${connection.extVersion ? ` · ext v${connection.extVersion}` : ""}`}
+      title={`Último latido ${timeOf(live.lastSeenAt)}${live.extVersion ? ` · ext v${live.extVersion}` : ""}`}
     >
-      <span className={`h-2 w-2 rounded-full ${connection.online ? "animate-pulse bg-emerald-500" : "bg-slate-400"}`} />
-      {connection.online ? "Leyendo chat" : `Sin señal (${ago(connection.lastSeenAt)})`}
-      {typeof connection.viewerCount === "number" && (
+      <span className={`h-2 w-2 rounded-full ${live.online ? "animate-pulse bg-emerald-500" : "bg-red-500"}`} />
+      {live.online ? "Leyendo chat" : `Sin señal (${ago(live.lastSeenAt)})`}
+      {live.online && typeof live.viewerCount === "number" && (
         <span className="flex items-center gap-1 font-normal">
-          <Users className="h-3.5 w-3.5" /> {connection.viewerCount}
+          <Users className="h-3.5 w-3.5" /> {live.viewerCount}
         </span>
       )}
     </span>
+  );
+}
+
+const moneyCents = (cents: number, currency?: string | null) =>
+  `$${(cents / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ""}`;
+
+/** Avisos de salud: qué puede estar fallando y qué hacer. */
+function HealthBanners({
+  data,
+  liveFilter,
+  onSelectLive,
+}: {
+  data: Snapshot;
+  liveFilter: string;
+  onSelectLive: (liveId: string) => void;
+}) {
+  const live = data.live;
+  const banners: { tone: "red" | "amber" | "sky"; text: React.ReactNode; key: string }[] = [];
+
+  if (data.onlineLiveIds.length > 1) {
+    banners.push({
+      key: "multi",
+      tone: "amber",
+      text: (
+        <span className="flex flex-col gap-1.5">
+          <span>
+            Hay <b>{data.onlineLiveIds.length} lives abiertos</b> a la vez en Chrome. Cada uno se guarda por separado; elige cuál ver:
+          </span>
+          <span className="flex flex-wrap gap-1.5">
+            {data.onlineLiveIds.map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onSelectLive(id)}
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  data.liveId === id ? "bg-amber-800 text-white" : "bg-white text-amber-900 ring-1 ring-amber-300"
+                }`}
+              >
+                {id.slice(0, 10)}…
+              </button>
+            ))}
+          </span>
+        </span>
+      ),
+    });
+  }
+
+  if (live && !live.online && (liveFilter === "" || liveFilter === live.liveId)) {
+    banners.push({
+      key: "offline",
+      tone: "red",
+      text: (
+        <>
+          <b>La extensión no reporta desde {timeOf(live.lastSeenAt)}.</b> Revisa que la pestaña del broadcast siga abierta en
+          Chrome, que la computadora no esté dormida y que haya internet. Las compras que pasen mientras tanto no entran a la
+          cola.
+        </>
+      ),
+    });
+  }
+
+  if (live?.online && (live.tabsDiscarded ?? 0) > 0) {
+    banners.push({
+      key: "discarded",
+      tone: "red",
+      text: <><b>Chrome durmió la pestaña del broadcast.</b> Ábrela y recárgala para volver a leer el chat.</>,
+    });
+  }
+
+  if (live?.online && (live.tabCount ?? 0) > 1) {
+    banners.push({
+      key: "tabs",
+      tone: "sky",
+      text: (
+        <>
+          Este live está abierto en <b>{live.tabCount} pestañas</b>. No pasa nada: los mensajes repetidos se eliminan. Puedes
+          cerrar las que sobren.
+        </>
+      ),
+    });
+  }
+
+  if (live?.extVersion && isOlderVersion(live.extVersion, data.extLatest)) {
+    banners.push({
+      key: "version",
+      tone: "amber",
+      text: (
+        <>
+          La extensión está desactualizada (v{live.extVersion}, hay v{data.extLatest}). En <code>chrome://extensions</code> pulsa
+          ↻ en Ohara Live y recarga la pestaña del broadcast.
+        </>
+      ),
+    });
+  }
+
+  const rec = data.reconciliation;
+  if (rec && rec.platformTotalCents !== rec.oharaTotalCents) {
+    const diff = rec.platformTotalCents - rec.oharaTotalCents;
+    banners.push({
+      key: "reconcile",
+      tone: "amber",
+      text: (
+        <>
+          Palmstreet registra <b>{moneyCents(rec.platformTotalCents, rec.currency)}</b> vendidos en este live y la cola tiene{" "}
+          <b>{moneyCents(rec.oharaTotalCents, rec.currency)}</b> en órdenes verificadas (
+          {diff > 0 ? `faltan ${moneyCents(diff, rec.currency)}` : `sobran ${moneyCents(-diff, rec.currency)}`}). Puede ser una
+          compra hecha con la extensión apagada o un reembolso; revisa las órdenes en Palmstreet.
+          {rec.at && <span className="opacity-70"> (resumen de las {timeOf(rec.at)})</span>}
+        </>
+      ),
+    });
+  }
+
+  if (!banners.length) return null;
+  const toneClass = {
+    red: "border-red-200 bg-red-50 text-red-800",
+    amber: "border-amber-200 bg-amber-50 text-amber-900",
+    sky: "border-sky-200 bg-sky-50 text-sky-900",
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      {banners.map((banner) => (
+        <div key={banner.key} className={`rounded-xl border px-3 py-2 text-sm ${toneClass[banner.tone]}`}>
+          {banner.text}
+        </div>
+      ))}
+    </div>
   );
 }
 

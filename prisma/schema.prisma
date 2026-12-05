@@ -1524,7 +1524,8 @@ model LiveStreamPollVote {
   @@index([pollId, optionKey])
 }
 
-/// Estado de la conexión de la extensión por plataforma (heartbeat).
+/// DEPRECADO (reemplazado por LiveStreamLive). Se borra tras desplegar el
+/// código que ya no lo usa, para no romper la versión en producción.
 model LiveStreamConnection {
   platform    String   @id
   liveId      String?
@@ -1533,6 +1534,32 @@ model LiveStreamConnection {
   stats       Json?
   lastSeenAt  DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+/// Un live que la extensión está (o estuvo) leyendo: salud y conciliación.
+/// Uno por live, así dos lives abiertos a la vez no se pisan.
+model LiveStreamLive {
+  platform          String
+  liveId            String
+  firstSeenAt       DateTime  @default(now())
+  /// Último latido de la extensión (cada ~30 s mientras la pestaña esté abierta).
+  lastSeenAt        DateTime  @default(now())
+  /// Último frame real del socket de la plataforma.
+  lastFrameAt       DateTime?
+  viewerCount       Int?
+  /// Pestañas del broadcast abiertas para este live / cuántas dormidas.
+  tabCount          Int?
+  tabsDiscarded     Int?
+  extVersion        String?
+  stats             Json?
+  /// Resumen de ventas de la plataforma (Palmstreet ledger summary) para
+  /// conciliar contra las órdenes registradas.
+  platformSummary   Json?
+  platformSummaryAt DateTime?
+  updatedAt         DateTime  @updatedAt
+
+  @@id([platform, liveId])
+  @@index([platform, lastSeenAt])
 }
 
 model CardPriceAlert {

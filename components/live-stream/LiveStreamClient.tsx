@@ -23,6 +23,7 @@ import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
 import {
   LIVE_STREAM_ORDER_STATUS_LABEL,
   isOlderVersion,
+  isPlatformVoided,
   type LiveStreamOrderStatusValue,
 } from "@/lib/live-stream/types";
 
@@ -44,6 +45,11 @@ type Order = {
   priceCents: number | null;
   currency: string | null;
   firstPurchase: boolean | null;
+  /** "live" (aviso en vivo), "backfill" (recuperada de la lista) o "manual". */
+  origin: string;
+  orderNumber: string | null;
+  platformStatus: string | null;
+  paymentStatus: string | null;
   createdAt: string;
 };
 
@@ -100,8 +106,11 @@ type Snapshot = {
   lives: LiveHealth[];
   onlineLiveIds: string[];
   reconciliation: {
-    platformTotalCents: number;
+    source: "orders" | "summary";
+    platformTotalCents: number | null;
     oharaTotalCents: number;
+    platformCount: number | null;
+    oharaCount: number | null;
     currency: string | null;
     at: string | null;
   } | null;
@@ -473,7 +482,21 @@ function HealthBanners({
   }
 
   const rec = data.reconciliation;
-  if (rec && rec.platformTotalCents !== rec.oharaTotalCents) {
+  if (rec?.source === "orders" && rec.platformCount !== null && rec.oharaCount !== null && rec.oharaCount < rec.platformCount) {
+    // Con la lista de órdenes, las que faltan se crean solas en la siguiente
+    // lectura; si persiste, la lista vino incompleta.
+    banners.push({
+      key: "reconcile",
+      tone: "amber",
+      text: (
+        <>
+          Palmstreet tiene <b>{rec.platformCount}</b> órdenes en este live y Ohara <b>{rec.oharaCount}</b>. Las que faltan se
+          recuperan solas en la siguiente lectura de la lista (cada ~2 min).
+          {rec.at && <span className="opacity-70"> (lista de las {timeOf(rec.at)})</span>}
+        </>
+      ),
+    });
+  } else if (rec?.source === "summary" && rec.platformTotalCents !== null && rec.platformTotalCents !== rec.oharaTotalCents) {
     const diff = rec.platformTotalCents - rec.oharaTotalCents;
     banners.push({
       key: "reconcile",
@@ -482,8 +505,8 @@ function HealthBanners({
         <>
           Palmstreet registra <b>{moneyCents(rec.platformTotalCents, rec.currency)}</b> vendidos en este live y la cola tiene{" "}
           <b>{moneyCents(rec.oharaTotalCents, rec.currency)}</b> en órdenes verificadas (
-          {diff > 0 ? `faltan ${moneyCents(diff, rec.currency)}` : `sobran ${moneyCents(-diff, rec.currency)}`}). Puede ser una
-          compra hecha con la extensión apagada o un reembolso; revisa las órdenes en Palmstreet.
+          {diff > 0 ? `faltan ${moneyCents(diff, rec.currency)}` : `sobran ${moneyCents(-diff, rec.currency)}`}). Actualiza la
+          extensión a v{data.extLatest}: recupera sola las órdenes que falten.
           {rec.at && <span className="opacity-70"> (resumen de las {timeOf(rec.at)})</span>}
         </>
       ),
@@ -540,7 +563,7 @@ function OrdersTab({
   const [byBuyer, setByBuyer] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
 
-  const sold = orders.filter((order) => order.status !== "REJECTED");
+  const sold = orders.filter((order) => order.status !== "REJECTED" && !isPlatformVoided(order));
   const totalCents = sold.reduce((sum, order) => sum + (order.priceCents ?? 0), 0);
   const currency = sold.find((order) => order.currency)?.currency ?? null;
 
@@ -720,6 +743,19 @@ function OrderRow({
             {!order.externalOrderId && (
               <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-500" title="Sin order_id de la plataforma">
                 manual / sin verificar
+              </span>
+            )}
+            {order.origin === "backfill" && (
+              <span
+                className="rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-700"
+                title="No llegó el aviso en vivo (la extensión no estaba leyendo); se recuperó de la lista de órdenes de Palmstreet"
+              >
+                recuperada
+              </span>
+            )}
+            {isPlatformVoided(order) && (
+              <span className="rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-700" title={`Palmstreet: ${[order.platformStatus, order.paymentStatus].filter(Boolean).join(" / ")}`}>
+                cancelada en Palmstreet
               </span>
             )}
             {timeOf(order.createdAt)}

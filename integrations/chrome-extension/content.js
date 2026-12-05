@@ -76,6 +76,10 @@
       // Solo el resumen de ESTE live.
       if (typeof msg.url === "string" && !msg.url.includes(liveId)) return;
       send({ type: "summary", liveId, t: msg.t, data: msg.data });
+    } else if (msg.type === "orders" && msg.data && typeof msg.data === "object") {
+      // Solo la lista de ESTE live.
+      if (msg.liveId !== liveId || !Array.isArray(msg.data.orders)) return;
+      send({ type: "orders", liveId, t: msg.t, data: msg.data });
     }
   });
 

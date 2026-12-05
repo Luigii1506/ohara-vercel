@@ -59,8 +59,56 @@ export type IngestFrame =
   | { type: "ws"; t: number; data: string }
   /** Resumen de ventas que la página de la plataforma pide a su API. */
   | { type: "summary"; t: number; data: Record<string, unknown> }
+  /** Lista de órdenes del live que la extensión lee de la API de la plataforma. */
+  | { type: "orders"; t: number; data: PlatformOrdersSnapshot }
   /** v0.1: texto leído de la pantalla (solo pista). */
   | { type: "dom"; t: number; username?: string; text: string };
+
+/**
+ * Una orden de la lista de la plataforma, ya saneada por la extensión: nada de
+ * dirección, tarjeta, correo ni ids de pago. El servidor vuelve a validar todo.
+ */
+export type PlatformOrder = {
+  orderId: string;
+  orderNumber?: string | null;
+  /** Estado de la orden (Palmstreet: "created", …). */
+  status?: string | null;
+  /** Estado del pago (Palmstreet: "paid", …). */
+  paymentStatus?: string | null;
+  reason?: string | null;
+  /** ISO. */
+  createdAt?: string | null;
+  saleType?: string | null;
+  scenario?: string | null;
+  stage?: string | null;
+  currency?: string | null;
+  /** Lo que pagó el cliente, en centavos. */
+  totalCents?: number | null;
+  customer?: { userId?: string | null; name?: string | null; photoURL?: string | null } | null;
+  items?: {
+    productId?: string | null;
+    title?: string | null;
+    quantity?: number | null;
+    priceCents?: number | null;
+    totalCents?: number | null;
+  }[];
+};
+
+export type PlatformOrdersSnapshot = {
+  /** total_count de la plataforma. */
+  total?: number | null;
+  /** gmv_amount (centavos). */
+  gmvCents?: number | null;
+  /** true = se leyeron todas las páginas (la lista es la verdad completa). */
+  complete?: boolean;
+  orders: PlatformOrder[];
+};
+
+/** Estado de orden/pago de la plataforma que significa que ya no cuenta. */
+export const PLATFORM_VOID_RE = /cancel|refund|void|fail|reject|revers|declin|expire|chargeback/i;
+
+export const isPlatformVoided = (order: { platformStatus?: string | null; paymentStatus?: string | null }) =>
+  PLATFORM_VOID_RE.test(order.platformStatus ?? "") || PLATFORM_VOID_RE.test(order.paymentStatus ?? "");
 
 export type IngestBody = {
   platform: string;
@@ -74,7 +122,7 @@ export type IngestBody = {
 };
 
 /** Versión más reciente de la extensión (el panel avisa si hay una vieja). */
-export const LIVE_STREAM_EXT_LATEST = "0.2.0";
+export const LIVE_STREAM_EXT_LATEST = "0.3.0";
 
 /** Sin latido en este tiempo = la extensión dejó de leer ese live. */
 export const LIVE_STREAM_ONLINE_MS = 90_000;

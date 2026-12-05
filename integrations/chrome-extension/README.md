@@ -6,19 +6,26 @@ emoji/palabra** y el feed de chat: `/admin/live-stream`.
 
 ```
 Pestaña del broadcast (con tu sesión de Palmstreet)
-  inject.js      (mundo de la página) lee el WebSocket wss.palmstreet.com y el
-                 resumen de ventas que la página ya pide (solo lectura)
+  inject.js      (mundo de la página) lee el WebSocket wss.palmstreet.com, el
+                 resumen de ventas que la página ya pide y, cada ~2 min, la
+                 lista de órdenes del live (solo lectura)
   content.js     filtra lo que no sea del cuarto del live y lo pasa al momento
   background.js  dedupe entre pestañas · cola persistente · lotes · reintentos
                  · latido cada 30 s → POST {baseUrl}/api/live/stream/ingest
                     ▼
 Ohara: lib/live-stream/palmstreet.ts (parser) → LiveStreamEvent
        → órdenes (solo aviso oficial live_checkout_order_created, por order_id)
+       → lista de órdenes (lib/live-stream/platformOrders.ts): crea las que
+         falten ("recuperada") y sigue el estado (cancelada/reembolsada)
        → votos de encuesta · LiveStreamLive (salud + conciliación)
 ```
 
-La extensión **solo lee**: no manda nada a Palmstreet ni usa tu sesión para
-otra cosa. El parser vive en el servidor, así que si Palmstreet cambia el
+La extensión **solo lee**: nunca cambia nada en Palmstreet. Para la lista de
+órdenes hace la misma consulta que la pestaña *Sold* del broadcast
+(`GET api.plantstory.app/live/{live_id}/orders/merchant`) con la sesión que la
+página ya tiene; el token se queda en la página y a Ohara solo llega la orden
+saneada (comprador, artículos, montos, número y estado — sin dirección,
+tarjeta, correo ni ids de pago). El parser vive en el servidor, así que si Palmstreet cambia el
 formato se corrige en Ohara **sin reinstalar** la extensión (los eventos que
 no se entienden aparecen en la pestaña *Depurar* del panel).
 
@@ -55,7 +62,9 @@ aviso rojo "Ohara Live se actualizó", recárgala.
 | Ahorro de memoria de Chrome | La extensión marca la pestaña del broadcast como no descartable; si aun así se duerme, el panel lo avisa. |
 | Se cae internet / se reinicia el service worker | La cola se guarda en `chrome.storage.session` y se reintenta (1 s → 30 s). |
 | Llave mal puesta | Badge ERR, error en el popup; reintenta cada 60 s sin perder la cola. |
-| Se cerró la pestaña / PC dormida | El panel muestra "Sin señal" en rojo. Al volver, el **resumen de ventas** de Palmstreet se compara con las órdenes y avisa si falta alguna. |
+| Se cerró la pestaña / PC dormida | El panel muestra "Sin señal" en rojo. Al volver, la **lista de órdenes** del live se lee sola (al abrir la pestaña y cada ~2 min) y las compras que faltan aparecen en la cola con la etiqueta **recuperada**. |
+| Palmstreet cancela o reembolsa una orden | En la siguiente lectura la orden se marca **cancelada en Palmstreet**, deja de contar en "Vendido" y, si no se había abierto, pasa a Rechazada. |
+| Compra con varios artículos | La orden muestra cada artículo en el detalle. |
 | Alguien escribe "X purchased …" | No es orden: solo cuenta el aviso oficial del servidor de Palmstreet. |
 
 ## Servidor
@@ -65,6 +74,7 @@ aviso rojo "Ohara Live se actualizó", recárgala.
 | Ingesta (Bearer key) | `app/api/live/stream/ingest/route.ts` |
 | Parser de Palmstreet | `lib/live-stream/palmstreet.ts` |
 | Guardado + procesadores | `lib/live-stream/ingest.ts` |
+| Lista de órdenes (backfill + estados) | `lib/live-stream/platformOrders.ts` |
 | API del panel (ADMIN) | `app/api/admin/live-stream/route.ts` (+ `orders/[id]`) |
 | Panel | `app/admin/live-stream` → `components/live-stream/LiveStreamClient.tsx` |
 

@@ -5,7 +5,9 @@ import { Check, Copy } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   LIVE_STREAM_ORDER_STATUS_LABEL,
+  isPlatformVoided,
   type LiveStreamOrderStatusValue,
+  type PlatformOrder,
 } from "@/lib/live-stream/types";
 
 /**
@@ -29,6 +31,13 @@ type Detail = {
     currency: string | null;
     externalOrderId: string | null;
     firstPurchase: boolean | null;
+    origin: string;
+    orderNumber: string | null;
+    platformStatus: string | null;
+    paymentStatus: string | null;
+    saleType: string | null;
+    platformData: PlatformOrder | null;
+    platformSyncedAt: string | null;
     status: LiveStreamOrderStatusValue;
     statusHistory: HistoryEntry[] | null;
     note: string | null;
@@ -179,11 +188,16 @@ export default function OrderDetailDialog({
   const data = (payload && typeof payload.payload === "object" ? payload.payload : {}) as Record<string, unknown>;
   const platformTime = typeof payload?.timestamp === "number" ? payload.timestamp : null;
   const history = Array.isArray(order?.statusHistory) ? order!.statusHistory! : [];
+  const items = order?.platformData?.items ?? [];
+  // Precio por unidad solo si es un solo producto (no "sobre + envío").
   const unitCents =
-    order?.priceCents !== null && order?.priceCents !== undefined && order.quantity > 1
+    order?.priceCents !== null && order?.priceCents !== undefined && order.quantity > 1 && items.length <= 1
       ? Math.round(order.priceCents / order.quantity)
       : null;
   const coupons = Array.isArray(data.applied_coupons) ? data.applied_coupons : null;
+  const voided = order ? isPlatformVoided(order) : false;
+  const platformState = order ? [order.platformStatus, order.paymentStatus].filter(Boolean).join(" / ") : "";
+  const saleType = order?.saleType ?? str(data.sale_type);
 
   return (
     <Dialog open={orderId !== null} onOpenChange={(open) => !open && onClose()}>
@@ -214,6 +228,19 @@ export default function OrderDetailDialog({
                       1ª compra con nosotros
                     </span>
                   )}
+                  {voided && (
+                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
+                      Cancelada en Palmstreet ({platformState})
+                    </span>
+                  )}
+                  {order.origin === "backfill" && (
+                    <span
+                      className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700"
+                      title="No llegó el aviso en vivo; se recuperó de la lista de órdenes de Palmstreet"
+                    >
+                      Recuperada de la lista
+                    </span>
+                  )}
                   {order.externalOrderId ? (
                     <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                       ✓ Verificada por Palmstreet
@@ -233,6 +260,19 @@ export default function OrderDetailDialog({
                 <div className="col-span-2 sm:col-span-3">
                   <Field label="Producto">{order.productName}</Field>
                 </div>
+                {items.length > 1 && (
+                  <div className="col-span-2 flex flex-col gap-1 sm:col-span-3">
+                    {items.map((item, index) => (
+                      <div key={index} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-sm">
+                        <span className="min-w-0 truncate">
+                          {(item.quantity ?? 1) > 1 && <b>{item.quantity}× </b>}
+                          {item.title ?? "(producto)"}
+                        </span>
+                        <span className="shrink-0 font-semibold">{money(item.totalCents ?? null, order.currency)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <Field label="Cantidad">{order.quantity}</Field>
                 <Field label="Monto">{money(order.priceCents, order.currency)}</Field>
                 {unitCents !== null && <Field label="Por unidad">{money(unitCents, order.currency)}</Field>}
@@ -246,12 +286,22 @@ export default function OrderDetailDialog({
                     </Field>
                   </div>
                 )}
+                {order.orderNumber && (
+                  <Field label="Número de orden" copy={order.orderNumber}>
+                    <code className="font-mono text-xs">{order.orderNumber}</code>
+                  </Field>
+                )}
+                {platformState && (
+                  <Field label="Estado en Palmstreet">
+                    <span className={voided ? "text-red-700" : ""}>{platformState}</span>
+                  </Field>
+                )}
                 {order.productId && (
                   <Field label="Product ID" copy={order.productId}>
                     <code className="font-mono text-xs">{order.productId}</code>
                   </Field>
                 )}
-                {str(data.sale_type) && <Field label="Tipo de venta">{str(data.sale_type)}</Field>}
+                {saleType && <Field label="Tipo de venta">{saleType}</Field>}
                 {str(data.payment_count) && <Field label="Pagos">{str(data.payment_count)}</Field>}
                 {str(data.set_quantity) && <Field label="Stock del listing">{str(data.set_quantity)}</Field>}
                 {typeof data.sold === "boolean" && <Field label="Agotado">{data.sold ? "Sí" : "No"}</Field>}
@@ -286,14 +336,21 @@ export default function OrderDetailDialog({
             <Section title="Historial">
               <ol className="flex flex-col gap-1.5 border-l-2 border-slate-200 pl-3">
                 <li className="flex flex-col">
-                  <span className="text-sm font-semibold text-slate-900">Compra registrada</span>
+                  <span className="text-sm font-semibold text-slate-900">
+                    {order.origin === "backfill" ? "Compra (recuperada de la lista de Palmstreet)" : "Compra registrada"}
+                  </span>
                   <span className="text-xs text-slate-500">{fullDate(order.createdAt)}</span>
                 </li>
                 {history.map((entry, index) => (
                   <li key={index} className="flex flex-col">
-                    <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-                      → <StatusBadge status={entry.status} />
-                    </span>
+                    {entry.from === entry.status ? (
+                      // Cambio en la plataforma que no movió la cola.
+                      <span className="text-sm font-semibold text-slate-900">Cambio en Palmstreet</span>
+                    ) : (
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                        → <StatusBadge status={entry.status} />
+                      </span>
+                    )}
                     <span className="text-xs text-slate-500">
                       {fullDate(entry.at)}
                       {entry.by ? ` · ${entry.by}` : ""}
@@ -358,10 +415,23 @@ export default function OrderDetailDialog({
             {payload && (
               <details className="rounded-xl border border-slate-200 p-2">
                 <summary className="cursor-pointer text-sm font-semibold text-slate-600">
-                  Datos originales de Palmstreet
+                  Aviso en vivo de Palmstreet
                 </summary>
                 <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-900 p-2 text-[11px] text-slate-100">
                   {JSON.stringify(payload, null, 2)}
+                </pre>
+              </details>
+            )}
+            {order.platformData && (
+              <details className="rounded-xl border border-slate-200 p-2">
+                <summary className="cursor-pointer text-sm font-semibold text-slate-600">
+                  Lista de órdenes de Palmstreet
+                  {order.platformSyncedAt && (
+                    <span className="font-normal text-slate-400"> · actualizada {fullDate(order.platformSyncedAt)}</span>
+                  )}
+                </summary>
+                <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-900 p-2 text-[11px] text-slate-100">
+                  {JSON.stringify(order.platformData, null, 2)}
                 </pre>
               </details>
             )}

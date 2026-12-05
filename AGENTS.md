@@ -237,6 +237,11 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 - `LiveStreamLive` (uno por live): latido de la extensión, pestañas abiertas y
   resumen de ventas de Palmstreet para conciliar. Se descarta todo lo que no sea
   del cuarto del live (el socket también trae el inbox del vendedor).
+- Lista de órdenes: `inject.js` lee cada ~2 min `GET api.plantstory.app/live/{id}/orders/merchant`
+  (misma consulta que la pestaña *Sold*, con la sesión de la página; el token no sale de ahí)
+  y manda la orden saneada como frame `orders`. `lib/live-stream/platformOrders.ts` crea las
+  que falten (`origin: "backfill"`) y sigue `platformStatus`/`paymentStatus` (cancelada/
+  reembolsada → `isPlatformVoided`). Las órdenes con `externalOrderId` no se borran (volverían).
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
   otro procesador en `ingest.ts` sobre los mismos eventos.

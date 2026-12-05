@@ -8,6 +8,7 @@ import {
   LIVE_STREAM_ONLINE_MS,
   LIVE_STREAM_ORDER_STATUSES,
   LIVE_STREAM_PLATFORMS,
+  isPlatformVoided,
   splitPollTokens,
   type LiveStreamOrderStatusValue,
   type LiveStreamPollOption,
@@ -101,19 +102,41 @@ export async function GET(request: NextRequest) {
     prisma.liveStreamEvent.count({ where: { platform, kind: "raw", ...liveWhere } }),
   ]);
 
-  // Conciliación: lo que Palmstreet dice que se vendió vs. órdenes verificadas.
+  // Conciliación contra la plataforma. Preferida: la lista de órdenes (orden
+  // por orden, la extensión rellena las que falten). Si aún no hay lista
+  // (extensión vieja), el resumen de ventas.
   let reconciliation: null | {
-    platformTotalCents: number;
+    source: "orders" | "summary";
+    platformTotalCents: number | null;
     oharaTotalCents: number;
+    platformCount: number | null;
+    oharaCount: number | null;
     currency: string | null;
     at: Date | null;
   } = null;
+  // Lo que la plataforma cobró: órdenes con order_id, sin importar el estado en
+  // la cola de Ohara, salvo las que la plataforma canceló/reembolsó.
+  const charged = orders.filter((order) => order.externalOrderId && !isPlatformVoided(order));
+  const chargedCents = charged.reduce((sum, order) => sum + (order.priceCents ?? 0), 0);
   const summary = selected?.platformSummary as Record<string, unknown> | null | undefined;
-  if (summary && typeof summary.totalSales === "number") {
-    const verified = orders.filter((order) => order.externalOrderId && order.status !== "REJECTED");
+  if (selected?.platformOrdersAt && selected.platformOrderCount !== null) {
     reconciliation = {
+      source: "orders",
+      platformTotalCents: selected.platformGmvCents,
+      oharaTotalCents: chargedCents,
+      platformCount: selected.platformOrderCount,
+      // La plataforma cuenta también las canceladas: comparar contra todas.
+      oharaCount: orders.filter((order) => order.externalOrderId).length,
+      currency: charged[0]?.currency ?? (typeof summary?.currency === "string" ? summary.currency : null),
+      at: selected.platformOrdersAt,
+    };
+  } else if (summary && typeof summary.totalSales === "number") {
+    reconciliation = {
+      source: "summary",
       platformTotalCents: Math.round(summary.totalSales * 100),
-      oharaTotalCents: verified.reduce((sum, order) => sum + (order.priceCents ?? 0), 0),
+      oharaTotalCents: chargedCents,
+      platformCount: null,
+      oharaCount: null,
       currency: typeof summary.currency === "string" ? summary.currency : null,
       at: selected?.platformSummaryAt ?? null,
     };
@@ -240,6 +263,7 @@ export async function POST(request: NextRequest) {
           username,
           productName,
           quantity,
+          origin: "manual",
         },
       });
       return NextResponse.json({ ok: true, order });
@@ -248,6 +272,9 @@ export async function POST(request: NextRequest) {
     case "delete_order": {
       const id = Number(body.orderId);
       if (!id) return bad("orderId inválido");
+      const target = await prisma.liveStreamOrder.findUnique({ where: { id }, select: { externalOrderId: true } });
+      // Una orden de la plataforma volvería con la siguiente lectura de la lista.
+      if (target?.externalOrderId) return bad("Las órdenes de Palmstreet no se borran: márcala como Rechazada");
       await prisma.liveStreamOrder.delete({ where: { id } });
       return NextResponse.json({ ok: true });
     }

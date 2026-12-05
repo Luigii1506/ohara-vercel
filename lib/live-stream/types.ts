@@ -9,6 +9,8 @@ export type LiveStreamPlatform = (typeof LIVE_STREAM_PLATFORMS)[number];
 export type LiveStreamEventKind =
   | "chat"
   | "purchase"
+  /** Texto "X purchased" leído de la pantalla (no verificable, no crea orden). */
+  | "purchase_hint"
   | "join"
   | "leave"
   | "broadcast"
@@ -25,7 +27,7 @@ export type NormalizedLiveEvent = {
   avatarUrl?: string | null;
   text?: string | null;
   /** Datos de la compra si kind === "purchase". */
-  purchase?: { productName: string; quantity: number } | null;
+  purchase?: LiveStreamPurchase | null;
   /** Cuántos espectadores hay (LiveRoomMemberCountUpdate). No se guarda como evento. */
   viewerCount?: number | null;
   /** true = no guardar como evento (solo actualiza la conexión). */
@@ -33,6 +35,17 @@ export type NormalizedLiveEvent = {
   payload?: unknown;
   /** Momento del evento según la plataforma (ms) si lo trae. */
   at?: number | null;
+};
+
+export type LiveStreamPurchase = {
+  productName: string;
+  quantity: number;
+  /** Id de la orden en la plataforma (si viene del aviso oficial). */
+  orderId?: string | null;
+  productId?: string | null;
+  priceCents?: number | null;
+  currency?: string | null;
+  firstPurchase?: boolean | null;
 };
 
 /** Lo que manda la extensión en cada lote. */

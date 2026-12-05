@@ -38,8 +38,15 @@ type Order = {
   quantity: number;
   status: LiveStreamOrderStatusValue;
   note: string | null;
+  externalOrderId: string | null;
+  priceCents: number | null;
+  currency: string | null;
+  firstPurchase: boolean | null;
   createdAt: string;
 };
+
+const money = (cents: number, currency?: string | null) =>
+  `$${(cents / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ""}`;
 
 type LiveEvent = {
   id: number;
@@ -369,6 +376,10 @@ function OrdersTab({
   const [byBuyer, setByBuyer] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
 
+  const sold = orders.filter((order) => order.status !== "REJECTED");
+  const totalCents = sold.reduce((sum, order) => sum + (order.priceCents ?? 0), 0);
+  const currency = sold.find((order) => order.currency)?.currency ?? null;
+
   const visible = orders.filter((order) =>
     filter === "all" ? true : filter === "active" ? ACTIVE_STATUSES.includes(order.status) : order.status === filter
   );
@@ -419,6 +430,19 @@ function OrdersTab({
             <Plus className="h-3.5 w-3.5" /> Manual
           </button>
         </div>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        {[
+          ["Órdenes", String(sold.length)],
+          ["Vendido", money(totalCents, currency)],
+          ["Por atender", String(counts.PENDING ?? 0)],
+        ].map(([label, value]) => (
+          <div key={label} className="flex flex-col rounded-2xl border border-slate-200 bg-white px-3 py-2">
+            <span className="text-xs text-slate-500">{label}</span>
+            <span className="text-lg font-black text-slate-900">{value}</span>
+          </div>
+        ))}
       </div>
 
       {showAdd && <AddOrderForm act={act} busy={busy} liveId={liveId} onDone={() => setShowAdd(false)} />}
@@ -507,11 +531,22 @@ function OrderRow({
           <span className="truncate text-sm text-slate-700">
             {order.quantity > 1 && <b>{order.quantity}× </b>}
             {order.productName}
+            {order.priceCents !== null && (
+              <span className="text-slate-500"> · {money(order.priceCents, order.currency)}</span>
+            )}
           </span>
           <span className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
             <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_STYLE[order.status]}`}>
               {LIVE_STREAM_ORDER_STATUS_LABEL[order.status]}
             </span>
+            {order.firstPurchase && (
+              <span className="rounded-full bg-pink-100 px-2 py-0.5 font-semibold text-pink-700">1ª compra</span>
+            )}
+            {!order.externalOrderId && (
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-500" title="Sin order_id de la plataforma">
+                manual / sin verificar
+              </span>
+            )}
             {timeOf(order.createdAt)}
             {order.note && !editingNote && (
               <button type="button" onClick={() => setEditingNote(true)} className="italic text-slate-500">
@@ -601,6 +636,7 @@ function AddOrderForm({ act, busy, liveId, onDone }: { act: Act; busy: string | 
 
 const KIND_STYLE: Record<string, string> = {
   purchase: "bg-emerald-50 ring-1 ring-emerald-200",
+  purchase_hint: "bg-amber-50 ring-1 ring-amber-200",
   join: "opacity-60",
   leave: "opacity-40",
   broadcast: "bg-sky-50",
@@ -640,6 +676,7 @@ function ChatTab({ events, activePoll }: { events: LiveEvent[]; activePoll: Poll
         {[
           ["chat", "Mensajes"],
           ["purchase", "Compras"],
+          ["purchase_hint", "Compras (pantalla)"],
           ["join", "Entradas"],
           ["broadcast", "Avisos"],
           ["system", "Sistema"],

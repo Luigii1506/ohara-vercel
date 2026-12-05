@@ -1459,6 +1459,15 @@ model LiveStreamOrder {
   avatarUrl   String?
   productName String
   quantity    Int                   @default(1)
+  /// Id de la orden en la plataforma (Palmstreet order_id). Dedupe real.
+  externalOrderId String?
+  /// Id del producto en la plataforma (product_id).
+  productId   String?
+  /// Precio de la orden en centavos (order_price_amount) y moneda.
+  priceCents  Int?
+  currency    String?
+  /// Primera compra del cliente con este vendedor.
+  firstPurchase Boolean?
   status      LiveStreamOrderStatus @default(PENDING)
   note        String?
   /// Orden manual dentro de la cola (menor = antes). Por defecto = id.
@@ -1467,6 +1476,7 @@ model LiveStreamOrder {
   updatedAt   DateTime              @updatedAt
 
   @@unique([eventId])
+  @@unique([platform, externalOrderId])
   @@index([platform, liveId, status])
 }
 

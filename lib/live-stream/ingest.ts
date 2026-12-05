@@ -52,15 +52,14 @@ function parseFrames(body: IngestBody): NormalizedLiveEvent[] {
         }
       }
     } else if (frame.type === "dom" && typeof frame.text === "string") {
+      // La pantalla es solo texto: no se puede distinguir un aviso real de
+      // alguien que pegó "X purchased “Y”". Se guarda como pista, NUNCA crea orden.
       const purchase = parsePurchaseText(frame.text);
       events.push({
-        kind: purchase ? "purchase" : "chat",
+        kind: "purchase_hint",
         source: "dom",
         username: purchase?.username ?? frame.username ?? null,
         text: frame.text,
-        purchase: purchase
-          ? { productName: purchase.productName, quantity: purchase.quantity }
-          : null,
         at: frame.t,
       });
     }
@@ -72,18 +71,6 @@ function parseFrames(body: IngestBody): NormalizedLiveEvent[] {
 async function isDomDuplicate(platform: string, event: NormalizedLiveEvent) {
   if (!event.text) return true;
   const since = new Date(Date.now() - DOM_DEDUPE_WINDOW_MS);
-  if (event.purchase && event.username) {
-    const order = await prisma.liveStreamOrder.findFirst({
-      where: {
-        platform,
-        username: { equals: event.username, mode: "insensitive" },
-        productName: event.purchase.productName,
-        createdAt: { gte: since },
-      },
-      select: { id: true },
-    });
-    if (order) return true;
-  }
   const existing = await prisma.liveStreamEvent.findFirst({
     where: {
       platform,
@@ -161,9 +148,19 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
           avatarUrl: clip(event.avatarUrl, 1000),
           productName: clip(event.purchase.productName, 300) ?? "(producto)",
           quantity: event.purchase.quantity,
+          externalOrderId: clip(event.purchase.orderId, 120),
+          productId: clip(event.purchase.productId, 120),
+          priceCents: event.purchase.priceCents ?? null,
+          currency: clip(event.purchase.currency, 10),
+          firstPurchase: event.purchase.firstPurchase ?? null,
         },
-      });
-      result.orders += 1;
+      }).then(
+        () => (result.orders += 1),
+        (error) => {
+          // Misma orden ya registrada (order_id repetido) → ignorar.
+          if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")) throw error;
+        }
+      );
     }
 
     // ── Procesador: votos de encuestas activas ──────────────────────────────

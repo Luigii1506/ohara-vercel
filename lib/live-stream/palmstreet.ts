@@ -19,7 +19,9 @@ import type { NormalizedLiveEvent } from "./types";
  * de forma tolerante (from / sender / user / ext…).
  */
 
-const IGNORED_EVENTS = new Set(["Join", "Leave", "GetMetadata", "MetadataUpdate"]);
+// Solo se ignoran ecos de nuestras propias peticiones. MetadataUpdate y demás
+// eventos desconocidos se guardan como "raw" para estudiarlos (Depurar).
+const IGNORED_EVENTS = new Set(["Join", "Leave", "GetMetadata"]);
 
 /** "el_primo purchased “Sobre Test”" · "el_primo purchased 2x “Sobre”". */
 const PURCHASE_TEXT_RE =
@@ -150,15 +152,20 @@ function parseChatMessage(msg: Obj): NormalizedLiveEvent {
   const externalId = readId(msg);
   const at = readTime(msg);
 
-  const customPurchase = readCustomPurchase(msg);
-  const textPurchase = text ? parsePurchaseText(text) : null;
+  // SEGURIDAD: un mensaje de texto ("txt") lo escribe una persona en el chat.
+  // Aunque diga "X purchased “Y”" NO es una compra (cualquiera podría pegarlo).
+  // Solo cuentan los mensajes estructurados que manda la plataforma
+  // (type custom/system con customEvent de compra).
+  const type = String(msg.type ?? "").toLowerCase();
+  const isUserText = type === "" || type === "txt" || type === "text";
+  const customPurchase = isUserText ? null : readCustomPurchase(msg);
+  const textPurchase = !isUserText && text ? parsePurchaseText(text) : null;
   if (customPurchase || textPurchase) {
     return {
       kind: "purchase",
       source: "ws",
       externalId,
-      // En "X purchased …" el nombre del texto es el comprador real.
-      username: textPurchase?.username ?? username,
+      username: username ?? textPurchase?.username ?? null,
       userId,
       avatarUrl,
       text,
@@ -171,9 +178,8 @@ function parseChatMessage(msg: Obj): NormalizedLiveEvent {
     };
   }
 
-  const type = String(msg.type ?? "");
   return {
-    kind: type && type !== "txt" && type !== "text" && !text ? "system" : "chat",
+    kind: !isUserText && !text ? "system" : "chat",
     source: "ws",
     externalId,
     username,
@@ -195,6 +201,85 @@ function messagesIn(payload: unknown): Obj[] {
     if (key === "data" && isObj(value)) return messagesIn(value);
   }
   return [payload];
+}
+
+/**
+ * Avisos OFICIALES del cuarto (los manda el servidor de Palmstreet, no un
+ * usuario). Forma real capturada:
+ *
+ *   ["LiveRoomBroadcastMessage", { channel_name: <liveId>, payload: "<JSON>" }]
+ *   payload = { message_type, message_id, timestamp, payload: {...} }
+ *
+ * message_type "live_checkout_order_created" (el aviso con la bolsa):
+ *   { order_id, product_id, product_title, quantity, order_price_amount (centavos),
+ *     currency, first_purchase, customer: { user_id, name, photoURL }, sold, … }
+ *
+ * Es la ÚNICA fuente de órdenes: el texto "X purchased “Y”" que aparece en el
+ * chat es un mensaje txt enviado desde la cuenta del comprador y cualquiera
+ * podría escribirlo igual.
+ */
+function parseRoomBroadcast(payload: unknown): NormalizedLiveEvent[] {
+  if (!isObj(payload)) return [];
+  let inner: unknown = payload.payload ?? payload;
+  if (typeof inner === "string") {
+    try {
+      inner = JSON.parse(inner);
+    } catch {
+      return [{ kind: "raw", source: "ws", text: "LiveRoomBroadcastMessage", payload }];
+    }
+  }
+  if (!isObj(inner)) return [];
+
+  const messageType = String(inner.message_type ?? inner.type ?? "");
+  const data = isObj(inner.payload) ? (inner.payload as Obj) : {};
+  const at = readTime(inner);
+  const messageId = pick(inner, ["message_id", "messageId"], 0);
+
+  if (messageType === "live_checkout_order_created") {
+    const customer = isObj(data.customer) ? (data.customer as Obj) : {};
+    const orderId = pick(data, ["order_id"], 0);
+    const productName = pick(data, ["product_title", "title"], 0) ?? "(producto)";
+    const qty = Number(data.quantity ?? 1);
+    const quantity = Number.isFinite(qty) && qty > 0 ? Math.floor(qty) : 1;
+    const price = Number(data.order_price_amount);
+    const username = pick(customer, ["name", "username"], 0);
+    return [
+      {
+        kind: "purchase",
+        source: "ws",
+        // Dedupe por orden: aunque el aviso llegue dos veces, es 1 orden.
+        externalId: orderId ? `order:${orderId}` : messageId,
+        username,
+        userId: pick(customer, ["user_id", "userId", "uid"], 0),
+        avatarUrl: pick(customer, ["photoURL", "avatar"], 0),
+        text: `${username ?? "Alguien"} compró ${quantity > 1 ? `${quantity}× ` : ""}${productName}`,
+        purchase: {
+          productName,
+          quantity,
+          orderId,
+          productId: pick(data, ["product_id"], 0),
+          priceCents: Number.isFinite(price) ? Math.round(price) : null,
+          currency: pick(data, ["currency"], 0),
+          firstPurchase: typeof data.first_purchase === "boolean" ? data.first_purchase : null,
+        },
+        payload: inner,
+        at,
+      },
+    ];
+  }
+
+  // Otros avisos (subastas, giveaways, pagos…): se guardan para estudiarlos.
+  return [
+    {
+      kind: "broadcast",
+      source: "ws",
+      externalId: messageId,
+      username: isObj(data.customer) ? pick(data.customer, ["name"], 0) : null,
+      text: messageType || "LiveRoomBroadcastMessage",
+      payload: inner,
+      at,
+    },
+  ];
 }
 
 /**
@@ -242,11 +327,7 @@ export function parsePalmstreetFrame(frame: string): NormalizedLiveEvent[] {
     }
 
     case "LiveRoomBroadcastMessage":
-      // Puede traer avisos de compra/subasta: se tratan como mensajes.
-      return messagesIn(payload).map((msg) => {
-        const parsed = parseChatMessage(msg);
-        return parsed.kind === "chat" ? { ...parsed, kind: "broadcast" } : parsed;
-      });
+      return parseRoomBroadcast(payload);
 
     default:
       return [{ kind: "raw", source: "ws", text: event, payload: { event, args } }];

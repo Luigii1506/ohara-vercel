@@ -13,6 +13,13 @@ import {
   type LiveStreamOrderStatusValue,
   type LiveStreamPollOption,
 } from "@/lib/live-stream/types";
+import {
+  POLL_DURATIONS_SEC,
+  POLL_MAX_DURATION_SEC,
+  POLL_REVEAL_MS,
+  settleExpiredPolls,
+} from "@/lib/live-stream/polls";
+import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 
 /**
  * Panel /admin/live-stream (el middleware ya exige rol ADMIN en /api/admin/*).
@@ -40,6 +47,9 @@ export async function GET(request: NextRequest) {
     .map((kind) => kind.trim())
     .filter(Boolean);
 
+  // Temporizadores vencidos: cerrarlas ya (y avisar al overlay).
+  if (await settleExpiredPolls()) await pushOverlayState();
+
   // Lives vistos por la extensión (uno por live: dos abiertos no se pisan).
   const liveRows = await prisma.liveStreamLive.findMany({
     where: { platform },
@@ -60,7 +70,7 @@ export async function GET(request: NextRequest) {
   const liveWhere = liveId ? { liveId } : {};
   const selected = liveId ? lives.find((row) => row.liveId === liveId) ?? null : null;
 
-  const [orders, events, polls, rawCount] = await Promise.all([
+  const [orders, events, polls, rawCount, templates] = await Promise.all([
     prisma.liveStreamOrder.findMany({
       where: { platform, ...liveWhere },
       orderBy: [{ createdAt: "asc" }],
@@ -91,15 +101,16 @@ export async function GET(request: NextRequest) {
     prisma.liveStreamPoll.findMany({
       where: { platform },
       orderBy: { createdAt: "desc" },
-      take: 10,
+      take: 30,
       include: {
         votes: {
           orderBy: { updatedAt: "desc" },
-          select: { username: true, optionKey: true, text: true, updatedAt: true },
+          select: { username: true, avatarUrl: true, optionKey: true, text: true, updatedAt: true },
         },
       },
     }),
     prisma.liveStreamEvent.count({ where: { platform, kind: "raw", ...liveWhere } }),
+    listTemplates(),
   ]);
 
   // Conciliación contra la plataforma. Preferida: la lista de órdenes (orden
@@ -155,6 +166,9 @@ export async function GET(request: NextRequest) {
     orders,
     events: events.reverse(),
     rawCount,
+    templates,
+    pollDurations: POLL_DURATIONS_SEC,
+    serverNow: new Date().toISOString(),
     polls: polls.map((poll) => {
       const options = (Array.isArray(poll.options) ? poll.options : []) as LiveStreamPollOption[];
       return {
@@ -171,6 +185,98 @@ export async function GET(request: NextRequest) {
 }
 
 type Body = Record<string, unknown> & { action?: string };
+
+// ── Encuestas ──────────────────────────────────────────────────────────────
+
+/** Plantillas que se crean la primera vez (luego el usuario las edita/borra). */
+const DEFAULT_TEMPLATES = [
+  {
+    name: "¿Otro sobre?",
+    question: "¿Abro otro sobre?",
+    options: [
+      { key: "opt1", label: "Sí", emojis: ["🔥"], keywords: ["si", "sí", "yes", "dale"] },
+      { key: "opt2", label: "No", emojis: ["🌶️"], keywords: ["no", "nel"] },
+    ],
+    durationSec: 60,
+  },
+  {
+    name: "¿Cuál sobre?",
+    question: "¿Cuál sobre abrimos?",
+    options: [
+      { key: "opt1", label: "Sobre 1", emojis: ["1️⃣"], keywords: [] },
+      { key: "opt2", label: "Sobre 2", emojis: ["2️⃣"], keywords: [] },
+      { key: "opt3", label: "Sobre 3", emojis: ["3️⃣"], keywords: [] },
+    ],
+    durationSec: 60,
+  },
+  {
+    name: "¿Cuál set sigue?",
+    question: "¿Qué set abrimos después?",
+    options: [
+      { key: "opt1", label: "OP-13", emojis: ["🏴‍☠️"], keywords: ["op13"] },
+      { key: "opt2", label: "OP-12", emojis: ["⚓"], keywords: ["op12"] },
+      { key: "opt3", label: "EB-02", emojis: ["⭐"], keywords: ["eb02"] },
+    ],
+    durationSec: 120,
+  },
+  {
+    name: "¿Pull bueno?",
+    question: "¿Qué tan bueno fue ese pull?",
+    options: [
+      { key: "opt1", label: "Brutal", emojis: ["🔥"], keywords: ["brutal"] },
+      { key: "opt2", label: "Meh", emojis: ["😐"], keywords: ["meh"] },
+      { key: "opt3", label: "Malo", emojis: ["💩"], keywords: ["malo"] },
+    ],
+    durationSec: 30,
+  },
+];
+
+async function listTemplates() {
+  const rows = await prisma.liveStreamPollTemplate.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }] });
+  if (rows.length) return rows;
+  await prisma.liveStreamPollTemplate.createMany({
+    data: DEFAULT_TEMPLATES.map((template, position) => ({ ...template, position })),
+  });
+  return prisma.liveStreamPollTemplate.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }] });
+}
+
+const durationOf = (value: unknown) => {
+  const seconds = Math.floor(Number(value));
+  return Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, POLL_MAX_DURATION_SEC) : null;
+};
+
+const positionOf = (value: unknown) => (value === "bottom" ? "bottom" : "top");
+
+/** Lanza una encuesta: cierra la activa y quita del overlay las demás. */
+async function launchPoll(
+  platform: string,
+  data: {
+    question: string;
+    options: LiveStreamPollOption[];
+    allowChange: boolean;
+    durationSec: number | null;
+    showOnOverlay: boolean;
+    overlayPosition: string;
+    liveId: string | null;
+  }
+) {
+  const now = new Date();
+  await prisma.liveStreamPoll.updateMany({
+    where: { platform, status: "ACTIVE" },
+    data: { status: "CLOSED", closedAt: now, endsAt: null, overlayUntil: now },
+  });
+  if (data.showOnOverlay) {
+    await prisma.liveStreamPoll.updateMany({ where: { showOnOverlay: true }, data: { showOnOverlay: false } });
+  }
+  return prisma.liveStreamPoll.create({
+    data: {
+      platform,
+      ...data,
+      options: data.options as unknown as Prisma.InputJsonValue,
+      endsAt: data.durationSec ? new Date(now.getTime() + data.durationSec * 1000) : null,
+    },
+  });
+}
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -284,40 +390,134 @@ export async function POST(request: NextRequest) {
       const options = sanitizeOptions(body.options);
       if (!question) return bad("Escribe la pregunta");
       if (!options) return bad("Se necesitan al menos 2 opciones con emoji o palabra");
-      // Una sola encuesta activa a la vez: cerrar las anteriores.
-      await prisma.liveStreamPoll.updateMany({
-        where: { platform, status: "ACTIVE" },
-        data: { status: "CLOSED", closedAt: new Date() },
+      const poll = await launchPoll(platform, {
+        question,
+        options,
+        allowChange: body.allowChange !== false,
+        durationSec: durationOf(body.durationSec),
+        showOnOverlay: body.showOnOverlay !== false,
+        overlayPosition: positionOf(body.overlayPosition),
+        liveId: str(body.liveId, 120) || null,
       });
-      const poll = await prisma.liveStreamPoll.create({
-        data: {
-          platform,
-          liveId: str(body.liveId, 120) || null,
-          question,
-          options,
-          allowChange: body.allowChange !== false,
-        },
-      });
+      await pushOverlayState();
       return NextResponse.json({ ok: true, poll });
     }
 
-    case "close_poll":
+    case "relaunch_poll":
+    case "launch_template": {
+      const source =
+        body.action === "relaunch_poll"
+          ? await prisma.liveStreamPoll.findUnique({ where: { id: Number(body.pollId) || 0 } })
+          : await prisma.liveStreamPollTemplate.findUnique({ where: { id: Number(body.templateId) || 0 } });
+      if (!source) return bad("No existe", 404);
+      const options = sanitizeOptions(source.options);
+      if (!options) return bad("Opciones inválidas");
+      const poll = await launchPoll(platform, {
+        question: source.question,
+        options,
+        allowChange: source.allowChange,
+        durationSec: body.durationSec !== undefined ? durationOf(body.durationSec) : source.durationSec,
+        showOnOverlay: body.showOnOverlay !== false,
+        overlayPosition: positionOf(body.overlayPosition ?? ("overlayPosition" in source ? source.overlayPosition : "top")),
+        liveId: str(body.liveId, 120) || null,
+      });
+      await pushOverlayState();
+      return NextResponse.json({ ok: true, poll });
+    }
+
+    case "close_poll": {
+      const id = Number(body.pollId);
+      if (!id) return bad("pollId inválido");
+      const now = new Date();
+      // Revelación del ganador: queda en pantalla POLL_REVEAL_MS y se oculta sola.
+      const poll = await prisma.liveStreamPoll.update({
+        where: { id },
+        data: {
+          status: "CLOSED",
+          closedAt: now,
+          endsAt: null,
+          overlayUntil: new Date(now.getTime() + POLL_REVEAL_MS),
+          version: { increment: 1 },
+        },
+      });
+      await pushOverlayState();
+      return NextResponse.json({ ok: true, poll });
+    }
+
     case "reopen_poll": {
       const id = Number(body.pollId);
       if (!id) return bad("pollId inválido");
-      if (body.action === "reopen_poll") {
-        await prisma.liveStreamPoll.updateMany({
-          where: { platform, status: "ACTIVE", NOT: { id } },
-          data: { status: "CLOSED", closedAt: new Date() },
-        });
+      const durationSec = durationOf(body.durationSec);
+      await prisma.liveStreamPoll.updateMany({
+        where: { platform, status: "ACTIVE", NOT: { id } },
+        data: { status: "CLOSED", closedAt: new Date(), endsAt: null },
+      });
+      const poll = await prisma.liveStreamPoll.update({
+        where: { id },
+        data: {
+          status: "ACTIVE",
+          closedAt: null,
+          overlayUntil: null,
+          durationSec,
+          endsAt: durationSec ? new Date(Date.now() + durationSec * 1000) : null,
+          version: { increment: 1 },
+        },
+      });
+      await pushOverlayState();
+      return NextResponse.json({ ok: true, poll });
+    }
+
+    case "extend_poll": {
+      // +N s al temporizador (o arranca uno de N s si no tenía).
+      const id = Number(body.pollId);
+      const seconds = durationOf(body.seconds);
+      if (!id || !seconds) return bad("Datos inválidos");
+      const current = await prisma.liveStreamPoll.findUnique({ where: { id }, select: { status: true, endsAt: true } });
+      if (!current || current.status !== "ACTIVE") return bad("La encuesta no está activa");
+      const base = current.endsAt && current.endsAt.getTime() > Date.now() ? current.endsAt.getTime() : Date.now();
+      const poll = await prisma.liveStreamPoll.update({
+        where: { id },
+        data: { endsAt: new Date(base + seconds * 1000), version: { increment: 1 } },
+      });
+      await pushOverlayState();
+      return NextResponse.json({ ok: true, poll });
+    }
+
+    case "set_poll_timer": {
+      // durationSec = null → sin temporizador (se cierra a mano).
+      const id = Number(body.pollId);
+      if (!id) return bad("pollId inválido");
+      const durationSec = durationOf(body.durationSec);
+      const poll = await prisma.liveStreamPoll.update({
+        where: { id },
+        data: {
+          durationSec,
+          endsAt: durationSec ? new Date(Date.now() + durationSec * 1000) : null,
+          version: { increment: 1 },
+        },
+      });
+      await pushOverlayState();
+      return NextResponse.json({ ok: true, poll });
+    }
+
+    case "set_poll_overlay": {
+      const id = Number(body.pollId);
+      if (!id) return bad("pollId inválido");
+      const show = body.show !== false;
+      if (show) {
+        await prisma.liveStreamPoll.updateMany({ where: { showOnOverlay: true, NOT: { id } }, data: { showOnOverlay: false } });
       }
       const poll = await prisma.liveStreamPoll.update({
         where: { id },
-        data:
-          body.action === "close_poll"
-            ? { status: "CLOSED", closedAt: new Date() }
-            : { status: "ACTIVE", closedAt: null },
+        data: {
+          showOnOverlay: show,
+          // Mostrarla a mano = se queda hasta ocultarla.
+          ...(show ? { overlayUntil: null } : {}),
+          ...(body.position !== undefined ? { overlayPosition: positionOf(body.position) } : {}),
+          version: { increment: 1 },
+        },
       });
+      await pushOverlayState();
       return NextResponse.json({ ok: true, poll });
     }
 
@@ -325,6 +525,8 @@ export async function POST(request: NextRequest) {
       const id = Number(body.pollId);
       if (!id) return bad("pollId inválido");
       await prisma.liveStreamPollVote.deleteMany({ where: { pollId: id } });
+      await prisma.liveStreamPoll.update({ where: { id }, data: { version: { increment: 1 } } });
+      await pushOverlayState();
       return NextResponse.json({ ok: true });
     }
 
@@ -332,6 +534,36 @@ export async function POST(request: NextRequest) {
       const id = Number(body.pollId);
       if (!id) return bad("pollId inválido");
       await prisma.liveStreamPoll.delete({ where: { id } });
+      await pushOverlayState();
+      return NextResponse.json({ ok: true });
+    }
+
+    case "save_template": {
+      const name = str(body.name, 60);
+      const question = str(body.question, 200);
+      const options = sanitizeOptions(body.options);
+      if (!question) return bad("Escribe la pregunta");
+      if (!options) return bad("Se necesitan al menos 2 opciones con emoji o palabra");
+      const data = {
+        name: name || question.slice(0, 60),
+        question,
+        options: options as unknown as Prisma.InputJsonValue,
+        allowChange: body.allowChange !== false,
+        durationSec: durationOf(body.durationSec),
+      };
+      const id = Number(body.templateId) || 0;
+      const template = id
+        ? await prisma.liveStreamPollTemplate.update({ where: { id }, data })
+        : await prisma.liveStreamPollTemplate.create({
+            data: { ...data, position: (await prisma.liveStreamPollTemplate.count()) + 1 },
+          });
+      return NextResponse.json({ ok: true, template });
+    }
+
+    case "delete_template": {
+      const id = Number(body.templateId);
+      if (!id) return bad("templateId inválido");
+      await prisma.liveStreamPollTemplate.delete({ where: { id } });
       return NextResponse.json({ ok: true });
     }
 

@@ -242,6 +242,12 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   y manda la orden saneada como frame `orders`. `lib/live-stream/platformOrders.ts` crea las
   que falten (`origin: "backfill"`) y sigue `platformStatus`/`paymentStatus` (cancelada/
   reembolsada → `isPlatformVoided`). Las órdenes con `externalOrderId` no se borran (volverían).
+- Encuestas: `lib/live-stream/polls.ts` (fuente de verdad: `LiveStreamPoll`). Votan con emoji/palabra,
+  número/letra (`1`, `B`, `2️⃣`) o `!voto 1`. Temporizador sin cron: `settleExpiredPolls()` las cierra
+  al leer (overlay, panel). En el overlay se ven como franja en la zona segura
+  (`components/live-overlay/scenes/PollStrip.tsx`): `getLiveOverlayState` pega `state.poll` al leer
+  y cada lote de votos hace `pushOverlayState()` (WebSocket del worker). Al cerrar: ganador + confeti,
+  se oculta sola a los 12 s (`overlayUntil`). Plantillas en `LiveStreamPollTemplate`.
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
   otro procesador en `ingest.ts` sobre los mismos eventos.

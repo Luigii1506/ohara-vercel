@@ -1524,18 +1524,6 @@ model LiveStreamPollVote {
   @@index([pollId, optionKey])
 }
 
-/// DEPRECADO (reemplazado por LiveStreamLive). Se borra tras desplegar el
-/// código que ya no lo usa, para no romper la versión en producción.
-model LiveStreamConnection {
-  platform    String   @id
-  liveId      String?
-  viewerCount Int?
-  extVersion  String?
-  stats       Json?
-  lastSeenAt  DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
 /// Un live que la extensión está (o estuvo) leyendo: salud y conciliación.
 /// Uno por live, así dos lives abiertos a la vez no se pisan.
 model LiveStreamLive {

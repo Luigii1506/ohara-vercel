@@ -1,11 +1,45 @@
 /*
- * Ohara Live — service worker. Hace los POST a Ohara (el content script no
- * puede por CORS) y guarda el estado para el popup y el badge.
+ * Ohara Live — service worker.
  *
- * Config (chrome.storage.local): baseUrl, key, enabled (true), domFallback (false).
+ * Recibe cada frame de las pestañas del broadcast y lo manda a Ohara:
+ * - Dedupe entre pestañas: si el mismo live está abierto en 2 pestañas, el
+ *   mismo frame llega 2 veces; solo se manda una (hash, ventana de 60 s). El
+ *   servidor además es idempotente (otras computadoras, reintentos).
+ * - Cola persistente (chrome.storage.session): si el service worker se
+ *   reinicia o se cae internet, no se pierde lo pendiente.
+ * - Lotes de máx. ~512 KB, reintentos con espera creciente (1 s → 30 s).
+ * - Latido cada 30 s con chrome.alarms (no depende de los timers de la
+ *   pestaña, que Chrome congela en segundo plano): cuenta pestañas abiertas
+ *   por live, marca las pestañas como no descartables (ahorro de memoria) y
+ *   avisa a Ohara que se sigue leyendo.
+ * - Al instalar/actualizar, se reinyecta en las pestañas ya abiertas.
+ *
+ * Config (chrome.storage.local): baseUrl, key, enabled.
  */
 
-const DEFAULTS = { baseUrl: "https://www.oharatcg.com", key: "", enabled: true, domFallback: false };
+const VERSION = chrome.runtime.getManifest().version;
+const PLATFORM = "palmstreet";
+const BROADCAST_URLS = ["https://seller.palmstreet.com/seller/broadcast*"];
+const DEFAULTS = { baseUrl: "https://www.oharatcg.com", key: "", enabled: true };
+
+const MAX_QUEUE = 3000;
+const MAX_BATCH_BYTES = 512 * 1024;
+const DEDUPE_WINDOW_MS = 60_000;
+const FLUSH_DELAY_MS = 300;
+const MAX_BACKOFF_MS = 30_000;
+const AUTH_ERROR_RETRY_MS = 60_000;
+
+let queue = []; // [{ liveId, frame: { type, t, data } }]
+let queueLoaded = false;
+const seen = new Map(); // hash → timestamp
+let flushTimer = null;
+let persistTimer = null;
+let inflight = false;
+let retryCount = 0;
+let retryAt = 0;
+const stats = { framesIn: 0, framesDuplicated: 0, framesSent: 0, sendErrors: 0, droppedFull: 0 };
+
+// ── Config y estado ──────────────────────────────────────────────────────
 
 const getConfig = () =>
   new Promise((resolve) => chrome.storage.local.get(DEFAULTS, (cfg) => resolve({ ...DEFAULTS, ...cfg })));
@@ -14,67 +48,268 @@ const endpoint = (baseUrl) => `${String(baseUrl).replace(/\/+$/, "")}/api/live/s
 
 async function setStatus(patch) {
   const { status = {} } = await chrome.storage.local.get("status");
-  const next = { ...status, ...patch };
+  const next = { ...status, ...patch, queue: queue.length, version: VERSION };
   await chrome.storage.local.set({ status: next });
   const ok = next.lastOkAt && (!next.lastErrorAt || next.lastOkAt > next.lastErrorAt);
-  chrome.action.setBadgeText({ text: ok ? "ON" : next.lastErrorAt ? "ERR" : "" });
+  const reading = (next.tabs || []).length > 0;
+  chrome.action.setBadgeText({ text: !reading ? "" : ok ? "ON" : next.lastErrorAt ? "ERR" : "…" });
   chrome.action.setBadgeBackgroundColor({ color: ok ? "#16a34a" : "#dc2626" });
 }
 
-async function ingest(payload) {
-  const cfg = await getConfig();
-  if (!cfg.enabled) return { ok: false, disabled: true, error: "Extensión apagada" };
-  if (!cfg.baseUrl || !cfg.key) return { ok: false, disabled: true, error: "Falta URL o llave" };
+// ── Cola persistente ─────────────────────────────────────────────────────
 
+async function ensureQueueLoaded() {
+  if (queueLoaded) return;
+  queueLoaded = true;
+  try {
+    const { queue: saved = [] } = await chrome.storage.session.get("queue");
+    if (Array.isArray(saved) && saved.length) queue = saved.concat(queue).slice(-MAX_QUEUE);
+  } catch (_) {}
+}
+
+function persistQueueSoon() {
+  if (persistTimer) return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    chrome.storage.session.set({ queue: queue.slice(-MAX_QUEUE) }).catch(() => {});
+  }, 500);
+}
+
+async function hashOf(text) {
+  const bytes = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(bytes).slice(0, 10), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function enqueue(liveId, frame) {
+  await ensureQueueLoaded();
+  stats.framesIn += 1;
+  const key = await hashOf(`${liveId}|${frame.type}|${typeof frame.data === "string" ? frame.data : JSON.stringify(frame.data)}`);
+  const now = Date.now();
+  if (frame.type === "ws") {
+    const prev = seen.get(key);
+    if (prev && now - prev < DEDUPE_WINDOW_MS) {
+      stats.framesDuplicated += 1; // mismo frame desde otra pestaña
+      return;
+    }
+    seen.set(key, now);
+    if (seen.size > 3000) {
+      for (const [k, t] of seen) if (now - t > DEDUPE_WINDOW_MS) seen.delete(k);
+    }
+  }
+  queue.push({ liveId, frame });
+  if (queue.length > MAX_QUEUE) {
+    stats.droppedFull += queue.length - MAX_QUEUE;
+    queue = queue.slice(-MAX_QUEUE);
+  }
+  persistQueueSoon();
+  scheduleFlush(FLUSH_DELAY_MS);
+}
+
+function scheduleFlush(delay) {
+  if (flushTimer) return;
+  flushTimer = setTimeout(() => {
+    flushTimer = null;
+    flush();
+  }, Math.max(0, delay));
+}
+
+/** Arma un lote del mismo live, en orden, hasta MAX_BATCH_BYTES. */
+function takeBatch() {
+  if (!queue.length) return null;
+  const liveId = queue[0].liveId;
+  const items = [];
+  let bytes = 0;
+  for (const item of queue) {
+    if (item.liveId !== liveId) continue;
+    const size = JSON.stringify(item.frame).length;
+    if (items.length && bytes + size > MAX_BATCH_BYTES) break;
+    items.push(item);
+    bytes += size;
+    if (items.length >= 400) break;
+  }
+  return { liveId, items };
+}
+
+async function post(payload) {
+  const cfg = await getConfig();
+  if (!cfg.enabled) return { ok: false, paused: true, error: "Extensión apagada" };
+  if (!cfg.baseUrl || !cfg.key) return { ok: false, paused: true, error: "Falta URL o llave" };
   try {
     const res = await fetch(endpoint(cfg.baseUrl), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.key}` },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ platform: PLATFORM, extVersion: VERSION, stats, ...payload }),
     });
     const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      const error = json.error || `HTTP ${res.status}`;
-      await setStatus({ lastErrorAt: Date.now(), lastError: error });
-      // 401/503 = mal configurado: no tiene caso reintentar el mismo lote.
-      return { ok: false, disabled: res.status === 401 || res.status === 503, error };
-    }
-    const { status = {} } = await chrome.storage.local.get("status");
-    await setStatus({
-      lastOkAt: Date.now(),
-      liveId: payload.liveId,
-      framesSent: (status.framesSent || 0) + (payload.frames?.length || 0),
-      ordersFound: (status.ordersFound || 0) + (json.orders || 0),
-      votesFound: (status.votesFound || 0) + (json.votes || 0),
-    });
-    return { ok: true, ...json };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    await setStatus({ lastErrorAt: Date.now(), lastError: message });
-    return { ok: false, error: message };
-  }
-}
-
-async function testConnection() {
-  const cfg = await getConfig();
-  if (!cfg.baseUrl || !cfg.key) return { ok: false, error: "Falta URL o llave" };
-  try {
-    const res = await fetch(endpoint(cfg.baseUrl), { headers: { Authorization: `Bearer ${cfg.key}` } });
-    const json = await res.json().catch(() => ({}));
-    return res.ok ? { ok: true } : { ok: false, error: json.error || `HTTP ${res.status}` };
+    if (res.ok) return { ok: true, json };
+    return { ok: false, status: res.status, error: json.error || `HTTP ${res.status}` };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-  if (message?.type === "ingest") {
-    ingest(message.payload).then(sendResponse);
-    return true; // respuesta asíncrona
+async function flush() {
+  await ensureQueueLoaded();
+  if (inflight || !queue.length) return;
+  const wait = retryAt - Date.now();
+  if (wait > 0) return scheduleFlush(wait);
+
+  const batch = takeBatch();
+  if (!batch) return;
+  inflight = true;
+  const result = await post({ liveId: batch.liveId, frames: batch.items.map((item) => item.frame) });
+  inflight = false;
+
+  if (result.ok) {
+    const sent = new Set(batch.items);
+    queue = queue.filter((item) => !sent.has(item));
+    stats.framesSent += batch.items.length;
+    retryCount = 0;
+    retryAt = 0;
+    const { status = {} } = await chrome.storage.local.get("status");
+    await setStatus({
+      lastOkAt: Date.now(),
+      lastError: null,
+      ordersFound: (status.ordersFound || 0) + (result.json.orders || 0),
+      votesFound: (status.votesFound || 0) + (result.json.votes || 0),
+    });
+    persistQueueSoon();
+    if (queue.length) scheduleFlush(0);
+    return;
   }
-  if (message?.type === "test") {
-    testConnection().then(sendResponse);
-    return true;
+
+  stats.sendErrors += 1;
+  if (result.status === 400 || result.status === 413) {
+    // Lote inválido: descartarlo para no trabar la cola para siempre.
+    const bad = new Set(batch.items);
+    queue = queue.filter((item) => !bad.has(item));
+    persistQueueSoon();
+  }
+  if (result.paused || result.status === 401 || result.status === 503) {
+    retryAt = Date.now() + AUTH_ERROR_RETRY_MS; // mal configurado: reintento lento
+  } else {
+    retryCount += 1;
+    retryAt = Date.now() + Math.min(MAX_BACKOFF_MS, 1000 * 2 ** retryCount);
+  }
+  await setStatus({ lastErrorAt: Date.now(), lastError: result.error });
+  scheduleFlush(retryAt - Date.now());
+}
+
+// ── Pestañas del broadcast y latido ──────────────────────────────────────
+
+const liveIdFromUrl = (url) => {
+  try {
+    const u = new URL(url);
+    const id = u.pathname.includes("/broadcast") ? u.searchParams.get("live_id") : null;
+    return id && /^[A-Za-z0-9_-]{1,120}$/.test(id) ? id : null;
+  } catch (_) {
+    return null;
+  }
+};
+
+async function broadcastTabs() {
+  try {
+    return await chrome.tabs.query({ url: BROADCAST_URLS });
+  } catch (_) {
+    return [];
+  }
+}
+
+let heartbeatRunning = false;
+async function heartbeat() {
+  if (heartbeatRunning) return;
+  heartbeatRunning = true;
+  try {
+    const tabs = await broadcastTabs();
+    const byLive = new Map();
+    for (const tab of tabs) {
+      const liveId = liveIdFromUrl(tab.url);
+      if (!liveId) continue;
+      const entry = byLive.get(liveId) || { liveId, count: 0, discarded: 0 };
+      entry.count += 1;
+      if (tab.discarded) entry.discarded += 1;
+      byLive.set(liveId, entry);
+      // Que el ahorro de memoria de Chrome no duerma la pestaña del live.
+      if (tab.autoDiscardable !== false) chrome.tabs.update(tab.id, { autoDiscardable: false }).catch(() => {});
+    }
+    await setStatus({ tabs: [...byLive.values()] });
+    for (const entry of byLive.values()) {
+      const result = await post({ liveId: entry.liveId, frames: [], tabs: { count: entry.count, discarded: entry.discarded } });
+      if (result.ok) await setStatus({ lastOkAt: Date.now() });
+      else await setStatus({ lastErrorAt: Date.now(), lastError: result.error });
+    }
+    flush();
+  } finally {
+    heartbeatRunning = false;
+  }
+}
+
+async function ensureAlarm() {
+  const existing = await chrome.alarms.get("heartbeat");
+  if (!existing) chrome.alarms.create("heartbeat", { periodInMinutes: 0.5 });
+}
+
+/** Tras instalar/actualizar: engancharse a las pestañas que ya estaban abiertas. */
+async function reinjectOpenTabs() {
+  for (const tab of await broadcastTabs()) {
+    try {
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["inject.js"], world: "MAIN" });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] });
+    } catch (_) {
+      // pestaña dormida o sin permiso: se engancha al recargarla
+    }
+  }
+}
+
+chrome.runtime.onInstalled.addListener(async () => {
+  await ensureAlarm();
+  await reinjectOpenTabs();
+  heartbeat();
+});
+chrome.runtime.onStartup.addListener(ensureAlarm);
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "heartbeat") heartbeat();
+});
+ensureAlarm();
+
+let helloTimer = null;
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!message || typeof message !== "object") return false;
+
+  if (message.type === "frame" && typeof message.data === "string" && message.liveId) {
+    getConfig().then((cfg) => {
+      if (cfg.enabled) enqueue(message.liveId, { type: "ws", t: message.t || Date.now(), data: message.data });
+    });
+    return false;
+  }
+  if (message.type === "summary" && message.data && message.liveId) {
+    getConfig().then((cfg) => {
+      if (cfg.enabled) enqueue(message.liveId, { type: "summary", t: message.t || Date.now(), data: message.data });
+    });
+    return false;
+  }
+  if (message.type === "hello") {
+    if (sender.tab?.id) chrome.tabs.update(sender.tab.id, { autoDiscardable: false }).catch(() => {});
+    clearTimeout(helloTimer);
+    helloTimer = setTimeout(heartbeat, 1500);
+    return false;
+  }
+  if (message.type === "test") {
+    getConfig().then(async (cfg) => {
+      if (!cfg.baseUrl || !cfg.key) return sendResponse({ ok: false, error: "Falta URL o llave" });
+      try {
+        const res = await fetch(endpoint(cfg.baseUrl), { headers: { Authorization: `Bearer ${cfg.key}` } });
+        const json = await res.json().catch(() => ({}));
+        sendResponse(res.ok ? { ok: true } : { ok: false, error: json.error || `HTTP ${res.status}` });
+        if (res.ok) {
+          retryAt = 0; // config corregida: reintentar ya
+          heartbeat();
+        }
+      } catch (error) {
+        sendResponse({ ok: false, error: error instanceof Error ? error.message : String(error) });
+      }
+    });
+    return true; // respuesta asíncrona
   }
   return false;
 });

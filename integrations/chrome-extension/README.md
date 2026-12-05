@@ -6,12 +6,15 @@ emoji/palabra** y el feed de chat: `/admin/live-stream`.
 
 ```
 Pestaña del broadcast (con tu sesión de Palmstreet)
-  inject.js   (mundo de la página) escucha el WebSocket wss.palmstreet.com/socket.io
-  content.js  junta los frames y cada 1 s los pasa al service worker
-  background.js  POST {baseUrl}/api/live/stream/ingest  (Bearer <llave>)
+  inject.js      (mundo de la página) lee el WebSocket wss.palmstreet.com y el
+                 resumen de ventas que la página ya pide (solo lectura)
+  content.js     filtra lo que no sea del cuarto del live y lo pasa al momento
+  background.js  dedupe entre pestañas · cola persistente · lotes · reintentos
+                 · latido cada 30 s → POST {baseUrl}/api/live/stream/ingest
                     ▼
 Ohara: lib/live-stream/palmstreet.ts (parser) → LiveStreamEvent
-       → cola de compras (LiveStreamOrder) · votos (LiveStreamPollVote)
+       → órdenes (solo aviso oficial live_checkout_order_created, por order_id)
+       → votos de encuesta · LiveStreamLive (salud + conciliación)
 ```
 
 La extensión **solo lee**: no manda nada a Palmstreet ni usa tu sesión para
@@ -19,29 +22,41 @@ otra cosa. El parser vive en el servidor, así que si Palmstreet cambia el
 formato se corrige en Ohara **sin reinstalar** la extensión (los eventos que
 no se entienden aparecen en la pestaña *Depurar* del panel).
 
+## ¿Qué live lee?
+
+El de la pestaña: saca el `live_id` de la URL del broadcast
+(`…/seller/broadcast/obs?live_id=XXXX`). No hay nada que configurar por live.
+Cada mensaje del socket trae su cuarto (`roomId` / `channel_name`); lo que no
+sea de ese live (tu inbox de vendedor, mensajes privados) se descarta antes de
+salir del navegador.
+
 ## Instalar (modo desarrollador, sin Chrome Web Store)
 
 1. Abre `chrome://extensions` y prende **Modo de desarrollador** (arriba a la derecha).
 2. **Cargar descomprimida** → elige esta carpeta `integrations/chrome-extension`.
 3. Fija el ícono (🧩 → 📌) y ábrelo:
-   - **URL de Ohara**: `https://www.oharatcg.com` (producción; con `www`: sin él hay una redirección que pierde la llave) o `http://localhost:3000` (dev).
+   - **URL de Ohara**: `https://www.oharatcg.com` (con `www`: sin él hay una redirección que pierde la llave) o `http://localhost:3000` (dev).
    - **Llave**: el valor de `LIVE_STREAM_INGEST_KEY` (o `LIVE_DEVICE_KEY`) de ese entorno.
    - **Guardar** → **Probar conexión** debe decir "Conexión OK".
-4. **Recarga la pestaña del broadcast** (la extensión se engancha al cargar la página).
-5. El badge del ícono dice **ON** cuando está enviando y **ERR** si algo falla.
+4. El badge del ícono dice **ON** cuando está enviando, **ERR** si algo falla y
+   nada si no hay pestaña del broadcast abierta.
 
-Tras editar los archivos de la extensión: `chrome://extensions` → ↻ en la
-tarjeta de Ohara Live, y recarga la pestaña de Palmstreet.
+**Actualizar**: `chrome://extensions` → ↻ en la tarjeta de Ohara Live. La
+extensión se reengancha sola a las pestañas abiertas; si la pestaña muestra un
+aviso rojo "Ohara Live se actualizó", recárgala.
 
-## Consejos
+## Qué ya está cubierto
 
-- Deja la pestaña del broadcast abierta durante el live (es la que lee el chat).
-- Desactiva el ahorro de memoria para ese sitio: `chrome://settings/performance`
-  → "Mantener siempre activos estos sitios" → `seller.palmstreet.com`.
-- **Respaldo: leer compras de la pantalla** (apagado por defecto): además del
-  WebSocket, detecta en el DOM los avisos `X purchased "…"`. El servidor descarta
-  duplicados, pero el chat de Palmstreet es una lista virtualizada, así que úsalo
-  solo si el WebSocket deja de funcionar.
+| Situación | Qué pasa |
+|---|---|
+| El mismo live abierto en 2+ pestañas | Se manda una sola vez (dedupe en la extensión + servidor idempotente). El panel lo indica. |
+| Dos lives distintos abiertos | Cada uno se guarda por separado; el panel avisa y deja elegir. |
+| Pestaña en segundo plano | Los frames se reenvían al momento y el latido sale de `chrome.alarms` (no de timers de la pestaña, que Chrome congela). |
+| Ahorro de memoria de Chrome | La extensión marca la pestaña del broadcast como no descartable; si aun así se duerme, el panel lo avisa. |
+| Se cae internet / se reinicia el service worker | La cola se guarda en `chrome.storage.session` y se reintenta (1 s → 30 s). |
+| Llave mal puesta | Badge ERR, error en el popup; reintenta cada 60 s sin perder la cola. |
+| Se cerró la pestaña / PC dormida | El panel muestra "Sin señal" en rojo. Al volver, el **resumen de ventas** de Palmstreet se compara con las órdenes y avisa si falta alguna. |
+| Alguien escribe "X purchased …" | No es orden: solo cuenta el aviso oficial del servidor de Palmstreet. |
 
 ## Servidor
 
@@ -50,7 +65,9 @@ tarjeta de Ohara Live, y recarga la pestaña de Palmstreet.
 | Ingesta (Bearer key) | `app/api/live/stream/ingest/route.ts` |
 | Parser de Palmstreet | `lib/live-stream/palmstreet.ts` |
 | Guardado + procesadores | `lib/live-stream/ingest.ts` |
-| API del panel (ADMIN) | `app/api/admin/live-stream/route.ts` |
+| API del panel (ADMIN) | `app/api/admin/live-stream/route.ts` (+ `orders/[id]`) |
 | Panel | `app/admin/live-stream` → `components/live-stream/LiveStreamClient.tsx` |
 
 Variable de entorno: `LIVE_STREAM_INGEST_KEY` (si no existe se acepta `LIVE_DEVICE_KEY`).
+Al publicar una versión nueva de la extensión, sube también
+`LIVE_STREAM_EXT_LATEST` en `lib/live-stream/types.ts` para que el panel avise.

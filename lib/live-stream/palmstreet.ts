@@ -147,6 +147,10 @@ function readCustomPurchase(msg: Obj): { productName: string; quantity: number }
 
 /** Normaliza UN mensaje del chat (txt o custom). */
 function parseChatMessage(msg: Obj): NormalizedLiveEvent {
+  return { ...parseChatMessageInner(msg), roomId: pick(msg, ["roomId", "room_id", "channelId"], 0) };
+}
+
+function parseChatMessageInner(msg: Obj): NormalizedLiveEvent {
   const { username, userId, avatarUrl } = readSender(msg);
   const text = readText(msg);
   const externalId = readId(msg);
@@ -282,12 +286,30 @@ function parseRoomBroadcast(payload: unknown): NormalizedLiveEvent[] {
   ];
 }
 
+/** Cuarto del frame (roomId / channel_name / channelId del payload). */
+export function frameRoomId(frame: string): string | null {
+  const decoded = decodeSocketIoFrame(frame);
+  const payload = decoded?.args[0];
+  return isObj(payload) ? pick(payload, ["roomId", "channel_name", "channelId", "room_id"], 0) : null;
+}
+
 /**
  * Convierte un frame del WebSocket en eventos normalizados.
  * Devuelve [] si el frame no interesa (pings, acks, joins propios).
  * Un evento desconocido se devuelve como kind "raw" para poder estudiarlo.
+ *
+ * Con `liveId`, descarta lo que pertenezca a OTRO cuarto: el socket del
+ * vendedor también recibe su cuarto personal (inbox: entradas, mensajes
+ * privados), que no es del live.
  */
-export function parsePalmstreetFrame(frame: string): NormalizedLiveEvent[] {
+export function parsePalmstreetFrame(frame: string, liveId?: string | null): NormalizedLiveEvent[] {
+  const containerRoom = frameRoomId(frame);
+  return parsePalmstreetFrameInner(frame)
+    .map((event) => ({ ...event, roomId: event.roomId ?? containerRoom }))
+    .filter((event) => !liveId || !event.roomId || event.roomId === liveId);
+}
+
+function parsePalmstreetFrameInner(frame: string): NormalizedLiveEvent[] {
   if (!frame || frame === "2" || frame === "3" || frame.startsWith("0") || frame.startsWith("40")) {
     return [];
   }

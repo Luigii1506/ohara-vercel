@@ -231,6 +231,12 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 - `lib/live-stream/ingest.ts` — guarda `LiveStreamEvent` (dedupe por
   `externalId`) y corre procesadores: cola de compras (`LiveStreamOrder`, a
   partir de "X purchased “…”") y votos de la encuesta activa (`LiveStreamPoll*`).
+- Órdenes SOLO del aviso oficial `LiveRoomBroadcastMessage` →
+  `live_checkout_order_created` (dedupe por `order_id`). El texto "X purchased"
+  del chat lo envía la cuenta del comprador: es falsificable, nunca crea orden.
+- `LiveStreamLive` (uno por live): latido de la extensión, pestañas abiertas y
+  resumen de ventas de Palmstreet para conciliar. Se descarta todo lo que no sea
+  del cuarto del live (el socket también trae el inbox del vendedor).
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
   otro procesador en `ingest.ts` sobre los mismos eventos.

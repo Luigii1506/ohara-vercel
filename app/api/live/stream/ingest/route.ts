@@ -15,6 +15,8 @@ import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types"
 
 export const dynamic = "force-dynamic";
 
+const MAX_BODY_BYTES = 4_000_000;
+
 export async function GET(request: NextRequest) {
   const denied = authorizeLiveStreamIngest(request);
   if (denied) return denied;
@@ -24,6 +26,12 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const denied = authorizeLiveStreamIngest(request);
   if (denied) return denied;
+
+  // Vercel corta los cuerpos > 4.5 MB; la extensión manda lotes de ~0.5 MB.
+  const length = Number(request.headers.get("content-length") ?? 0);
+  if (length > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: "Lote demasiado grande" }, { status: 413 });
+  }
 
   let body: IngestBody;
   try {
@@ -37,6 +45,9 @@ export async function POST(request: NextRequest) {
   }
   if (body.frames !== undefined && !Array.isArray(body.frames)) {
     return NextResponse.json({ error: "frames debe ser un arreglo" }, { status: 400 });
+  }
+  if (body.liveId !== undefined && body.liveId !== null && !/^[A-Za-z0-9_-]{1,120}$/.test(String(body.liveId))) {
+    return NextResponse.json({ error: "liveId inválido" }, { status: 400 });
   }
 
   try {

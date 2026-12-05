@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Ohara Live — Palmstreet",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lee el chat del broadcast de Palmstreet y lo manda a Ohara: cola de compras, encuestas por emoji y más.",
-  "permissions": ["storage"],
+  "permissions": ["storage", "alarms", "scripting"],
   "host_permissions": [
+    "https://seller.palmstreet.com/*",
     "https://oharatcg.com/*",
     "https://*.oharatcg.com/*",
     "https://*.vercel.app/*",

@@ -1,128 +1,94 @@
 /*
  * Ohara Live — content script (mundo aislado) en seller.palmstreet.com.
  *
- * - Junta los frames que manda inject.js y cada segundo los envía en lote al
- *   background (que hace el POST a Ohara). Si el envío falla, los conserva y
- *   reintenta (hasta MAX_BUFFER).
- * - Manda un latido cada 15 s aunque no haya chat, para que el panel sepa que
- *   la extensión sigue viva.
- * - Respaldo opcional (apagado por defecto): lee del DOM los avisos
- *   "X purchased “…”" por si algún día el WebSocket cambia.
+ * Puente entre la página (inject.js) y el service worker (background.js):
+ * - Cada frame se reenvía AL MOMENTO (sin timers: Chrome congela los timers de
+ *   pestañas en segundo plano hasta 1 vez por minuto). El service worker hace
+ *   la cola, los lotes, los reintentos y el latido.
+ * - Privacidad: solo pasa lo que pertenece al cuarto del live (roomId /
+ *   channel_name = live_id). El socket del vendedor también recibe su inbox.
+ * - Si la extensión se actualiza/recarga, este script queda huérfano: lo
+ *   detecta y muestra un aviso en la página para recargarla.
  *
  * Solo trabaja en la página del broadcast (/seller/broadcast…?live_id=…).
  */
 (() => {
-  const SOURCE = "ohara-live";
-  const FLUSH_MS = 1000;
-  const HEARTBEAT_MS = 15000;
-  const MAX_BUFFER = 2000;
-  const MAX_BATCH = 400;
-  const VERSION = chrome.runtime.getManifest().version;
+  if (window.__oharaLiveContent && window.__oharaLiveContent === chrome.runtime?.id) return;
+  window.__oharaLiveContent = chrome.runtime?.id;
 
-  let buffer = [];
-  let sending = false;
-  let lastSentAt = 0;
-  const stats = { framesSeen: 0, framesSent: 0, sendErrors: 0, domSeen: 0 };
+  const SOURCE = "ohara-live";
+  let orphaned = false;
 
   const liveIdNow = () => {
     if (!location.pathname.includes("/broadcast")) return null;
-    return new URLSearchParams(location.search).get("live_id");
+    const id = new URLSearchParams(location.search).get("live_id");
+    return id && /^[A-Za-z0-9_-]{1,120}$/.test(id) ? id : null;
   };
 
-  const push = (frame) => {
-    if (!liveIdNow()) return;
-    buffer.push(frame);
-    if (buffer.length > MAX_BUFFER) buffer = buffer.slice(-MAX_BUFFER);
+  /** Cuarto de un frame socket.io `42["Evento", payload]`. */
+  const roomOf = (frame) => {
+    try {
+      const parsed = JSON.parse(frame.slice(2));
+      const payload = Array.isArray(parsed) ? parsed[1] : null;
+      if (!payload || typeof payload !== "object") return null;
+      return payload.roomId || payload.channel_name || payload.channelId || null;
+    } catch (_) {
+      return null;
+    }
   };
+
+  function showOrphanBanner() {
+    if (document.getElementById("ohara-live-orphan")) return;
+    const banner = document.createElement("div");
+    banner.id = "ohara-live-orphan";
+    banner.textContent = "Ohara Live se actualizó — recarga esta pestaña para seguir leyendo el chat.";
+    banner.style.cssText =
+      "position:fixed;z-index:2147483647;left:50%;top:12px;transform:translateX(-50%);" +
+      "background:#dc2626;color:#fff;font:600 14px system-ui,sans-serif;padding:10px 16px;" +
+      "border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);cursor:pointer";
+    banner.onclick = () => location.reload();
+    (document.body || document.documentElement).appendChild(banner);
+  }
+
+  function send(message) {
+    if (orphaned) return;
+    try {
+      if (!chrome.runtime?.id) throw new Error("orphaned");
+      chrome.runtime.sendMessage(message).catch(() => {});
+    } catch (_) {
+      orphaned = true;
+      showOrphanBanner();
+    }
+  }
 
   window.addEventListener("message", (event) => {
     if (event.source !== window || event.origin !== location.origin) return;
     const msg = event.data;
-    if (!msg || msg.source !== SOURCE || msg.type !== "ws" || typeof msg.data !== "string") return;
-    stats.framesSeen += 1;
-    push({ type: "ws", t: msg.t, data: msg.data });
-  });
-
-  async function flush() {
+    if (!msg || msg.source !== SOURCE) return;
     const liveId = liveIdNow();
-    if (sending || !liveId) return;
-    const heartbeatDue = Date.now() - lastSentAt > HEARTBEAT_MS;
-    if (buffer.length === 0 && !heartbeatDue) return;
+    if (!liveId) return;
 
-    const batch = buffer.slice(0, MAX_BATCH);
-    sending = true;
-    try {
-      const response = await chrome.runtime.sendMessage({
-        type: "ingest",
-        payload: { platform: "palmstreet", liveId, extVersion: VERSION, frames: batch, stats },
-      });
-      if (response && response.ok) {
-        buffer = buffer.slice(batch.length);
-        stats.framesSent += batch.length;
-        lastSentAt = Date.now();
-      } else {
-        stats.sendErrors += 1;
-        // Sin configurar / apagada: no acumular para siempre.
-        if (response && response.disabled) buffer = [];
-        lastSentAt = Date.now(); // no martillar con latidos fallidos
-      }
-    } catch (_) {
-      // El service worker se reinició (extensión recargada): reintento luego.
-      stats.sendErrors += 1;
-    } finally {
-      sending = false;
+    if (msg.type === "ws" && typeof msg.data === "string") {
+      const room = roomOf(msg.data);
+      if (room && room !== liveId) return; // inbox / otro cuarto: no sale de aquí
+      send({ type: "frame", liveId, t: msg.t, data: msg.data });
+    } else if (msg.type === "summary" && msg.data && typeof msg.data === "object") {
+      // Solo el resumen de ESTE live.
+      if (typeof msg.url === "string" && !msg.url.includes(liveId)) return;
+      send({ type: "summary", liveId, t: msg.t, data: msg.data });
     }
-  }
-
-  setInterval(flush, FLUSH_MS);
-
-  // ── Respaldo DOM (opcional): avisos de compra en pantalla ───────────────
-  const PURCHASE_RE = /^\s*(.+?)\s+purchased\s+(?:\d+\s*[x×]\s*)?[“"].+[”"]\s*$/i;
-  let observer = null;
-  let observingSince = 0;
-
-  function startDomFallback() {
-    if (observer || !document.body) return;
-    observingSince = Date.now();
-    observer = new MutationObserver((mutations) => {
-      // Ignora lo que ya estaba pintado al empezar (historial viejo).
-      if (Date.now() - observingSince < 3000) return;
-      for (const mutation of mutations) {
-        for (const node of mutation.addedNodes) {
-          const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
-          if (!el || !el.querySelectorAll) continue;
-          const candidates = [el, ...el.querySelectorAll("span,div")];
-          for (const candidate of candidates) {
-            if (candidate.children.length > 0) continue;
-            const text = (candidate.textContent || "").trim();
-            const match = PURCHASE_RE.exec(text);
-            if (match) {
-              stats.domSeen += 1;
-              push({ type: "dom", t: Date.now(), username: match[1], text });
-            }
-          }
-        }
-      }
-    });
-    observer.observe(document.body, { childList: true, subtree: true });
-  }
-
-  function stopDomFallback() {
-    if (observer) observer.disconnect();
-    observer = null;
-  }
-
-  function applySettings(settings) {
-    if (settings && settings.domFallback) {
-      if (document.body) startDomFallback();
-      else document.addEventListener("DOMContentLoaded", startDomFallback, { once: true });
-    } else {
-      stopDomFallback();
-    }
-  }
-
-  chrome.storage.local.get(["domFallback"], applySettings);
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.domFallback) applySettings({ domFallback: changes.domFallback.newValue });
   });
+
+  // Avisar al service worker que esta pestaña existe (latido inmediato).
+  const announce = () => {
+    const liveId = liveIdNow();
+    if (liveId) send({ type: "hello", liveId });
+  };
+  announce();
+  // Palmstreet es una SPA: si se navega a otro live sin recargar, re-anunciar.
+  // (Además el latido del service worker lee la URL de las pestañas cada 30 s.)
+  try {
+    window.navigation?.addEventListener("navigatesuccess", announce);
+  } catch (_) {}
+  window.addEventListener("popstate", announce);
 })();

@@ -207,6 +207,12 @@ export default function AdminDashboard() {
           icon: Activity,
           description: "Controla overlays y cartas para streaming en vivo",
         },
+        {
+          href: "/admin/live-stream",
+          label: "Stream Palmstreet",
+          icon: Activity,
+          description: "Chat del live, cola de compras y encuestas por emoji (extensión de Chrome)",
+        },
       ],
     },
     {

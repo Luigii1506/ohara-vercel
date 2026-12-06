@@ -71,7 +71,7 @@ namespace Loupedeck.OharaPlugin
     public class ZeldaConfettiButton : ClipButton
     {
         public ZeldaConfettiButton()
-            : base("zelda", "Zelda", "Sonido Zelda + 10 ráfagas de confeti", 10, KeyArt.IconMusic, new BitmapColor(147, 51, 234))
+            : base("zelda", "Zelda", "Sonido Zelda + 3 ráfagas de confeti", 3, KeyArt.IconMusic, new BitmapColor(147, 51, 234))
         {
         }
     }

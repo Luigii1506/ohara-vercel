@@ -16,12 +16,13 @@ export const setCodes = [
   "OP15",
   "OP16",
   "OP17",
+  "OP18",
   "EB01",
   "EB02",
   "EB03",
   "EB04",
+  "EB05",
   "PRB01",
-  
   "PRB02",
 ];
 
@@ -148,6 +149,10 @@ export const setOptions = [
     label: "OP17 The World's Strongest Warriors",
   },
   {
+    value: "OP18",
+    label: "OP18 The Dominance of God",
+  },
+  {
     value: "EB01",
     label: "EB01 Memorial Collection",
   },
@@ -158,6 +163,10 @@ export const setOptions = [
   {
     value: "EB03",
     label: "EB03 One Piece Heroines Edition",
+  },
+    {
+    value: "EB05",
+    label: "EB05 One Piece Heroines Edition vol.2",
   },
   {
     value: "PRB01",
@@ -333,11 +342,12 @@ export const setCodesOptions = [
   { value: "OP15", label: "OP15" },
   { value: "OP16", label: "OP16" },
   { value: "OP17", label: "OP17" },
+  { value: "OP18", label: "OP18" },
   { value: "EB01", label: "EB01" },
   { value: "EB02", label: "EB02" },
   { value: "EB03", label: "EB03" },
   { value: "EB04", label: "EB04" },
-
+  { value: "EB05", label: "EB05" },
   { value: "PRB01", label: "PRB01" },
   { value: "PRB02", label: "PRB02" },
   { value: "ST01", label: "ST01" },

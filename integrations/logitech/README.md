@@ -69,7 +69,7 @@ parámetro elegido, así que no usamos parámetros).
 |---|---|---|
 | Ohara · Contadores | `Contador 1 +1`, `Contador 1 −1` … hasta `Contador 8` | nombre (sin emoji), valor en vivo y + verde / − rojo |
 | Ohara · Efectos | 🎊 Confeti, 💰 Vendido, 🔥 Hype, 🏆 GG, 🃏 Pull, 👁 Contadores on/off, 🔄 Contadores a 0, ❌ Quitar carta, 🧹 Limpiar escenas | ícono dibujado + nombre sobre su color (on/off en vivo) |
-| Ohara · Sonidos | `Zelda` (+ 10 ráfagas de confeti), `Risser`, `Faaa` — clips de la biblioteca del Live Desk, buscados por nombre | ícono + nombre |
+| Ohara · Sonidos | `Zelda` (+ 3 ráfagas de confeti), `Risser`, `Faaa` — clips de la biblioteca del Live Desk, buscados por nombre | ícono + nombre |
 | Ohara · Perillas | `Contador 1 (perilla)` … `Contador 8` (solo con Dialpad) | valor |
 
 La posición es el orden de los contadores en el Live Desk (1 = el primero).

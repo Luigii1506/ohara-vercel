@@ -2,9 +2,28 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
   Bell,
   BellOff,
   Check,
+  Crown,
+  GripVertical,
   MessageSquare,
   Package,
   PackageOpen,
@@ -29,7 +48,8 @@ import {
 /**
  * Órdenes del stream y su fila (quién sigue para despachar su orden): controles de
  * la fila, vista del overlay (oculta/mini/lista), lista completa con filtros,
- * abrir/rechazar/regresar a la fila y orden manual.
+ * despachar/rechazar/regresar a la fila, orden manual, VIPs (agregar/quitar) y
+ * acomodar la fila a mano (arrastrar ⠿).
  *
  *   OrdersTab        → la pestaña "Compras" de /admin/live-stream (recibe los datos)
  *   LiveOrdersPanel  → lo mismo, autónomo (consulta cada 2 s): pestaña del Live Desk
@@ -38,6 +58,7 @@ import {
 export type Order = {
   id: number;
   username: string;
+  userId: string | null;
   avatarUrl: string | null;
   productName: string;
   quantity: number;
@@ -56,8 +77,10 @@ export type Order = {
   openedCount: number;
   /** Sobres de la orden (cantidad × "(N Sobres)" del producto). */
   packs: number;
-  /** Cliente VIP (lib/live-stream/vips.ts): se salta la fila. */
+  /** Cliente VIP (tabla LiveStreamVip): se salta la fila. */
   vip: boolean;
+  /** Acomodada a mano en la fila (arrastrada). */
+  manual?: boolean;
   /** Lugar en la fila del live actual (1 = la que se abre ahora) o null. */
   queuePosition: number | null;
   createdAt: string;
@@ -73,6 +96,19 @@ export type QueueInfo = {
   strip?: "top" | "bottom";
   /** Hasta cuándo se ve el tablero "fila completa" en el stream (ISO) o null. */
   boardUntil?: string | null;
+  /** Hay órdenes acomodadas a mano. */
+  manual?: boolean;
+};
+
+export type Vip = {
+  id: number;
+  userId: string | null;
+  username: string;
+  /** Cancelada con acceso hasta (ISO) o null. */
+  until: string | null;
+  createdBy: string | null;
+  /** Vigente (sin `until` o antes de esa fecha). */
+  active: boolean;
 };
 
 const STATUS_STYLE: Record<LiveStreamOrderStatusValue, string> = {
@@ -93,7 +129,7 @@ const ORDER_FILTERS = [
   ["all", "Todas"],
 ] as const;
 
-/** En fila: en el orden real (empezada → VIP → el que compró primero). */
+/** En fila: en el orden real (VIP → el que compró primero, salvo lo acomodado a mano). */
 const byQueue = (a: Order, b: Order) =>
   (a.queuePosition ?? Number.MAX_SAFE_INTEGER) - (b.queuePosition ?? Number.MAX_SAFE_INTEGER) ||
   a.createdAt.localeCompare(b.createdAt) ||
@@ -102,6 +138,7 @@ const byQueue = (a: Order, b: Order) =>
 export function OrdersTab({
   orders,
   queue,
+  vips = [],
   counts,
   act,
   busy,
@@ -110,6 +147,7 @@ export function OrdersTab({
 }: {
   orders: Order[];
   queue: QueueInfo;
+  vips?: Vip[];
   counts: Record<string, number>;
   act: Act;
   busy: string | null;
@@ -119,6 +157,7 @@ export function OrdersTab({
   const [filter, setFilter] = useState<(typeof ORDER_FILTERS)[number][0]>("active");
   const [byBuyer, setByBuyer] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  const [showVips, setShowVips] = useState(false);
 
   const sold = orders.filter((order) => order.status !== "REJECTED" && !isPlatformVoided(order));
   const totalCents = sold.reduce((sum, order) => sum + (order.priceCents ?? 0), 0);
@@ -171,6 +210,16 @@ export function OrdersTab({
           </button>
           <button
             type="button"
+            onClick={() => setShowVips((on) => !on)}
+            className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+              showVips ? "bg-amber-400 text-amber-950" : "bg-white text-slate-600 ring-1 ring-slate-200"
+            }`}
+          >
+            <Crown className="h-3.5 w-3.5" /> VIPs
+            <span className="opacity-60">{vips.filter((vip) => vip.active).length}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setShowAdd((on) => !on)}
             className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200"
           >
@@ -194,7 +243,27 @@ export function OrdersTab({
 
       <QueueControls queue={queue} head={head} following={following} act={act} busy={busy} />
 
+      {showVips && <VipManager vips={vips} act={act} busy={busy} />}
+
       {showAdd && <AddOrderForm act={act} busy={busy} liveId={liveId} onDone={() => setShowAdd(false)} />}
+
+      {filter === "active" && !byBuyer && queue.total > 1 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-500">
+          <span className="flex items-center gap-1">
+            <GripVertical className="h-3.5 w-3.5" /> Arrastra para cambiar el orden de la fila
+          </span>
+          {queue.manual ? (
+            <button
+              type="button"
+              disabled={busy === "queue-reset-order"}
+              onClick={() => act({ action: "queue_reset_order" }, "queue-reset-order")}
+              className="flex items-center gap-1 rounded-full bg-white px-3 py-1 font-semibold text-slate-600 ring-1 ring-slate-200 disabled:opacity-40"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Orden automático
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {visible.length === 0 ? (
         <EmptyState
@@ -221,17 +290,32 @@ export function OrdersTab({
             </div>
           ))}
         </div>
+      ) : filter === "active" ? (
+        <>
+          <SortableQueue
+            orders={visible.filter((order) => order.queuePosition !== null)}
+            act={act}
+            busy={busy}
+            onOpen={onOpen}
+          />
+          {/* En PENDING pero fuera de la fila (ej. cancelada en Palmstreet): no se arrastran. */}
+          {visible.some((order) => order.queuePosition === null) ? (
+            <ol className="flex flex-col gap-2">
+              {visible
+                .filter((order) => order.queuePosition === null)
+                .map((order) => (
+                  <li key={order.id}>
+                    <OrderRow order={order} act={act} busy={busy} onOpen={onOpen} />
+                  </li>
+                ))}
+            </ol>
+          ) : null}
+        </>
       ) : (
         <ol className="flex flex-col gap-2">
           {visible.map((order, index) => (
             <li key={order.id}>
-              <OrderRow
-                order={order}
-                act={act}
-                busy={busy}
-                onOpen={onOpen}
-                position={filter === "active" ? order.queuePosition ?? undefined : index + 1}
-              />
+              <OrderRow order={order} act={act} busy={busy} onOpen={onOpen} position={index + 1} />
             </li>
           ))}
         </ol>
@@ -280,7 +364,7 @@ function QueueControls({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-col">
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Fila del stream</span>
-          <span className="text-xs text-slate-400">VIP primero; entre VIPs y entre los demás, el que compró primero.</span>
+          <span className="text-xs text-slate-400">VIP primero; luego el que compró primero (o como la acomodes ⠿).</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
@@ -413,6 +497,7 @@ function OrderRow({
   position,
   compact,
   onOpen,
+  dragHandle,
 }: {
   order: Order;
   act: Act;
@@ -420,6 +505,8 @@ function OrderRow({
   position?: number;
   compact?: boolean;
   onOpen: (orderId: number) => void;
+  /** Agarradera para arrastrar (solo en la fila). */
+  dragHandle?: React.ReactNode;
 }) {
   const [editingNote, setEditingNote] = useState(false);
   const [note, setNote] = useState(order.note ?? "");
@@ -436,6 +523,8 @@ function OrderRow({
         order.status === "PENDING" ? "border-amber-300" : "border-slate-200"
       } ${compact ? "border-slate-100 bg-slate-50 p-2" : ""}`}
     >
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      {dragHandle}
       <div
         role="button"
         tabIndex={0}
@@ -467,6 +556,11 @@ function OrderRow({
             </span>
             {order.vip && (
               <span className="rounded-full bg-amber-300 px-2 py-0.5 font-black text-amber-950">👑 VIP</span>
+            )}
+            {order.manual && (
+              <span className="rounded-full bg-indigo-100 px-2 py-0.5 font-semibold text-indigo-700" title="Movida a mano en la fila">
+                movida a mano
+              </span>
             )}
             {order.firstPurchase && (
               <span className="rounded-full bg-pink-100 px-2 py-0.5 font-semibold text-pink-700">1ª compra</span>
@@ -529,6 +623,7 @@ function OrderRow({
           )}
         </div>
       </div>
+      </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {next && (
           <button
@@ -551,12 +646,213 @@ function OrderRow({
             <X className="h-4 w-4" />
           </IconButton>
         )}
+        <IconButton
+          title={order.vip ? "Quitar de VIPs" : "Hacer VIP (sus órdenes se saltan la fila)"}
+          disabled={busy?.startsWith("vip") ?? false}
+          onClick={() =>
+            act(
+              order.vip
+                ? { action: "vip_remove", userId: order.userId, username: order.username }
+                : { action: "vip_add", userId: order.userId, username: order.username },
+              `vip-${order.id}`
+            )
+          }
+        >
+          <Crown className={`h-4 w-4 ${order.vip ? "fill-amber-400 text-amber-500" : ""}`} />
+        </IconButton>
         {!editingNote && (
           <IconButton title="Nota" disabled={loading} onClick={() => setEditingNote(true)}>
             <MessageSquare className="h-4 w-4" />
           </IconButton>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * La fila en su orden real; se acomoda arrastrando la agarradera ⠿ (mouse,
+ * dedo o teclado: espacio + flechas). Mientras se guarda, se queda como la
+ * dejaste (no brinca de regreso con el siguiente refresco).
+ */
+function SortableQueue({
+  orders,
+  act,
+  busy,
+  onOpen,
+}: {
+  orders: Order[];
+  act: Act;
+  busy: string | null;
+  onOpen: (orderId: number) => void;
+}) {
+  const [pendingIds, setPendingIds] = useState<number[] | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
+  const byId = new Map(orders.map((order) => [order.id, order]));
+  const ids = pendingIds
+    ? [...pendingIds.filter((id) => byId.has(id)), ...orders.map((o) => o.id).filter((id) => !pendingIds.includes(id))]
+    : orders.map((order) => order.id);
+
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const next = arrayMove(ids, ids.indexOf(Number(active.id)), ids.indexOf(Number(over.id)));
+    const index = next.indexOf(Number(active.id));
+    setPendingIds(next);
+    void act(
+      { action: "queue_move", orderId: Number(active.id), afterOrderId: index > 0 ? next[index - 1] : null },
+      "queue-move"
+    ).finally(() => setPendingIds(null));
+  };
+
+  return (
+    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+        <ol className="flex flex-col gap-2">
+          {ids.map((id, index) => (
+            <SortableOrderRow
+              key={id}
+              order={byId.get(id)!}
+              position={index + 1}
+              act={act}
+              busy={busy}
+              onOpen={onOpen}
+            />
+          ))}
+        </ol>
+      </SortableContext>
+    </DndContext>
+  );
+}
+
+function SortableOrderRow({
+  order,
+  position,
+  act,
+  busy,
+  onOpen,
+}: {
+  order: Order;
+  position: number;
+  act: Act;
+  busy: string | null;
+  onOpen: (orderId: number) => void;
+}) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
+    id: order.id,
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={isDragging ? "relative z-10 rounded-2xl opacity-95 shadow-xl ring-2 ring-slate-900/20" : ""}
+    >
+      <OrderRow
+        order={order}
+        act={act}
+        busy={busy}
+        onOpen={onOpen}
+        position={position}
+        dragHandle={
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            aria-label={`Mover la orden de ${order.username}`}
+            title="Arrastra para mover"
+            className="grid h-9 w-7 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:cursor-grabbing"
+          >
+            <GripVertical className="h-4 w-4" />
+          </button>
+        }
+      />
+    </li>
+  );
+}
+
+const vipUntilLabel = (until: string) =>
+  new Date(until).toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" });
+
+/** Lista de VIPs (suscriptores): agregar por nombre (con fecha opcional) y quitar. */
+function VipManager({ vips, act, busy }: { vips: Vip[]; act: Act; busy: string | null }) {
+  const [username, setUsername] = useState("");
+  const [until, setUntil] = useState("");
+  const sorted = [...vips].sort(
+    (a, b) => Number(b.active) - Number(a.active) || a.username.localeCompare(b.username, "es", { sensitivity: "base" })
+  );
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
+      <div className="flex flex-col">
+        <span className="flex items-center gap-1.5 text-sm font-bold text-amber-950">
+          <Crown className="h-4 w-4" /> VIPs · {vips.filter((vip) => vip.active).length} activos
+        </span>
+        <span className="text-xs text-amber-900/70">
+          Sus órdenes se saltan la fila. Se reconocen por su cuenta de Palmstreet (aunque se cambien el nombre).
+        </span>
+      </div>
+      <form
+        className="flex flex-col gap-2 sm:flex-row"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (await act({ action: "vip_add", username, until: until || null }, "vip-add")) {
+            setUsername("");
+            setUntil("");
+          }
+        }}
+      >
+        <input
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          placeholder="Usuario de Palmstreet (ej. muito.jueginho)"
+          className="h-10 min-w-0 flex-1 rounded-lg border border-amber-200 bg-white px-3 text-sm"
+        />
+        <label className="flex h-10 items-center gap-2 rounded-lg border border-amber-200 bg-white px-3 text-xs text-slate-500">
+          Hasta
+          <input
+            type="date"
+            value={until}
+            onChange={(event) => setUntil(event.target.value)}
+            className="bg-transparent text-sm text-slate-800 outline-none"
+            title="Solo si canceló y tiene acceso hasta una fecha"
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={!username.trim() || busy === "vip-add"}
+          className="h-10 rounded-lg bg-amber-400 px-4 text-sm font-bold text-amber-950 disabled:opacity-40"
+        >
+          Agregar VIP
+        </button>
+      </form>
+      <ul className="flex flex-wrap gap-1.5">
+        {sorted.map((vip) => (
+          <li
+            key={vip.id}
+            className={`flex items-center gap-1.5 rounded-full py-1 pl-3 pr-1 text-xs font-semibold ring-1 ${
+              vip.active ? "bg-white text-slate-800 ring-amber-200" : "bg-slate-100 text-slate-400 ring-slate-200 line-through"
+            }`}
+            title={vip.userId ? `userId ${vip.userId}` : "Sin cuenta todavía: se reconoce por el nombre"}
+          >
+            {vip.username}
+            {vip.until ? (
+              <span className="rounded-full bg-amber-100 px-1.5 text-[10px] text-amber-800">hasta {vipUntilLabel(vip.until)}</span>
+            ) : null}
+            {!vip.userId ? <span className="rounded-full bg-slate-100 px-1.5 text-[10px] text-slate-500">por nombre</span> : null}
+            <button
+              type="button"
+              aria-label={`Quitar a ${vip.username} de VIPs`}
+              disabled={busy === `vip-del-${vip.id}`}
+              onClick={() => act({ action: "vip_remove", id: vip.id }, `vip-del-${vip.id}`)}
+              className="grid h-5 w-5 place-items-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -598,7 +894,7 @@ export function orderCounts(orders: Order[]): Record<string, number> {
 const POLL_MS = 2000;
 const PLATFORM = "palmstreet";
 
-type OrdersSnapshot = { liveId: string | null; orders: Order[]; queue: QueueInfo };
+type OrdersSnapshot = { liveId: string | null; orders: Order[]; queue: QueueInfo; vips: Vip[] };
 
 /**
  * Órdenes + fila, autónomo: consulta /api/admin/live-stream?view=orders cada
@@ -618,7 +914,7 @@ export default function LiveOrdersPanel() {
       const res = await fetch(`/api/admin/live-stream?platform=${PLATFORM}&view=orders`, { cache: "no-store" });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `HTTP ${res.status}`);
       const json = (await res.json()) as OrdersSnapshot;
-      setData({ liveId: json.liveId, orders: json.orders, queue: json.queue });
+      setData({ liveId: json.liveId, orders: json.orders, queue: json.queue, vips: json.vips ?? [] });
       setError(null);
       // Compra nueva → sonido (no en la primera carga).
       const ids = new Set(json.orders.map((order) => order.id));
@@ -699,6 +995,7 @@ export default function LiveOrdersPanel() {
         <OrdersTab
           orders={data.orders}
           queue={data.queue}
+          vips={data.vips}
           counts={counts}
           act={act}
           busy={busy}

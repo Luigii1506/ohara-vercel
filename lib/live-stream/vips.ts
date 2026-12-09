@@ -1,65 +1,88 @@
+import prisma from "@/lib/prisma";
+
 /**
- * Clientes VIP del stream: sus órdenes se saltan la fila (ver orderQueue.ts).
- * Entre VIPs, va primero el que compró primero.
+ * Clientes VIP del stream (suscriptores): sus órdenes se saltan la fila (ver
+ * orderQueue.ts). Entre VIPs, va primero el que compró primero.
  *
- * Son los suscriptores de Palmstreet (Seller Subscription → My subscribers).
- * Identifica a cada VIP por su `userId` de Palmstreet (no cambia aunque el
- * cliente se cambie el nombre). Lo ves en /admin/live-stream → toca una orden
- * del cliente → «User ID (Palmstreet)». El `username` es para que sepas quién
- * es; si una entrada no trae `userId`, se compara por nombre (sin mayúsculas ni @).
+ * Viven en la tabla LiveStreamVip y se agregan/quitan desde el panel
+ * (Live Desk → Órdenes → 👑 VIPs, o el botón 👑 de una orden).
  *
- * `until`: suscripción cancelada que sigue con acceso hasta esa fecha
- * ("Access until …"); después de ese día deja de ser VIP sola.
+ * Cada VIP se identifica por su `userId` de Palmstreet (no cambia aunque el
+ * cliente se cambie el nombre); si no lo trae, se compara por nombre (sin
+ * mayúsculas ni @). `until`: suscripción cancelada que sigue con acceso hasta
+ * esa fecha; después deja de ser VIP sola.
  *
  * Al agregar o quitar a alguien, sus órdenes en la fila se reacomodan solas.
  */
 
-export type LiveStreamVip = {
-  userId?: string;
+const PLATFORM = "palmstreet";
+/** La lista se relee a lo más cada 10 s (cada servidor tiene su copia). */
+const CACHE_MS = 10_000;
+
+export type LiveStreamVipRow = {
+  id: number;
+  userId: string | null;
   username: string;
-  /** Fecha (YYYY-MM-DD) hasta la que sigue siendo VIP — incluida. */
-  until?: string;
+  until: Date | null;
+  note: string | null;
+  createdBy: string | null;
+  createdAt: Date;
 };
 
-// Lista del 2026-12-08 (17 suscriptores: 15 activos + 2 cancelados con acceso).
-export const LIVE_STREAM_VIPS: LiveStreamVip[] = [
-  { userId: "U2NidtITS9VaQgydxgrk0QxKQQs2", username: "ARCTcg" },
-  { userId: "lbUs7R76Akh63SbRGt795R9rVxF2", username: "Doctoracai", until: "2027-01-07" }, // cancelada
-  { userId: "H1WQbBVBSiejUbye3SP0qtd8ZwD2", username: "sr.oscuro" },
-  { userId: "A1zNFKb03GUyUuBwTUUvzsMKopF2", username: "toledo100x" },
-  { userId: "dY3YKOOir5chEKnRwcPjt4R1Hg32", username: "ElMomo4200" },
-  { userId: "ky4uRRmW0ITp0C18gJFW6nlVR2B3", username: "TurkyUwU" },
-  { userId: "UbXMvto9jCcEslYahJa4mQIDFdA2", username: "kingSur" },
-  { userId: "Vq4YSEy1UkYWaz15ALfm40U3Lhf1", username: "Pakolaz" },
-  { userId: "50PzE3rnGHZ3JrerFTFyNzVM16r1", username: "ROCIOBIGMOMDEOHARA" },
-  { userId: "hYnLgard6ET6qRM9hNewBMHeDMy2", username: "Gimnasiodelaruta" },
-  { userId: "Fw7GIXEPyfY5n52ZHPB8R6nq5312", username: "RoyVerduras" },
-  // Sin userId todavía (no ha comprado ni escrito en un live): se compara por nombre.
-  { username: "Inoseke" },
-  { userId: "6P0QXFfLCSUjJ4S1ug460gjTig53", username: "luisbalsi" },
-  { userId: "u9eTLS5TwJb3nYKHpesAscrCDNF2", username: "Anita.la.huerfanita", until: "2026-12-28" }, // cancelada
-  { userId: "91X836ZRHvPVedfs4ijCyIN6CH02", username: "Z3uzdark" },
-  { userId: "DKcC6FMEycQvQ9BFp5jGu2PS5ii2", username: "Omar1132" },
-  { userId: "fLF3vmuNz2ZLh9LYxLYdQH2JJxr1", username: "JOSESITO" },
-  // 2026-12-08 · nuevo (ojo: "muito.juginho", sin "e", es OTRA cuenta).
-  { userId: "MpTuFO628oZ9Mh22eG7eDarAUCu1", username: "muito.jueginho" },
-];
+export type Buyer = { userId?: string | null; username?: string | null };
+export type VipMatcher = (buyer: Buyer) => boolean;
 
-const normalizeName = (value: string) => value.trim().replace(/^@/, "").toLowerCase();
+export const normalizeVipName = (value: string) => value.trim().replace(/^@/, "").toLowerCase();
 
-/** Vigente: sin `until`, o hasta el final de ese día (hora de México). */
-const isActive = (vip: LiveStreamVip, now: number) =>
-  !vip.until || now <= Date.parse(`${vip.until}T23:59:59-06:00`);
+/** Vigente: sin `until`, o hasta esa fecha. */
+export const isVipActive = (vip: { until: Date | null }, now = Date.now()) =>
+  !vip.until || now <= vip.until.getTime();
 
-export function isLiveStreamVip(buyer: { userId?: string | null; username?: string | null }): boolean {
-  const now = Date.now();
-  const name = buyer.username ? normalizeName(buyer.username) : null;
-  return LIVE_STREAM_VIPS.some(
-    (vip) =>
-      isActive(vip, now) &&
-      // Por userId cuando ambos lo traen; si no, por nombre.
-      (vip.userId && buyer.userId
-        ? vip.userId === buyer.userId
-        : name !== null && normalizeName(vip.username) === name)
-  );
+/**
+ * "YYYY-MM-DD" → final de ese día en hora de México (lo que dice Palmstreet:
+ * "Access until Dec 28"). null si viene vacío o no es fecha.
+ */
+export function parseVipUntil(value: unknown): Date | null {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return null;
+  const date = new Date(`${value.trim()}T23:59:59-06:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function listVips(platform = PLATFORM): Promise<LiveStreamVipRow[]> {
+  return prisma.liveStreamVip.findMany({
+    where: { platform },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, userId: true, username: true, until: true, note: true, createdBy: true, createdAt: true },
+  });
+}
+
+/**
+ * Comparador: por userId cuando el VIP y el comprador lo traen; si no, por
+ * nombre. Solo VIPs vigentes.
+ */
+export function makeVipMatcher(rows: LiveStreamVipRow[], now = Date.now()): VipMatcher {
+  const active = rows.filter((vip) => isVipActive(vip, now));
+  const ids = new Set(active.flatMap((vip) => (vip.userId ? [vip.userId] : [])));
+  const namesWithoutId = new Set(active.filter((vip) => !vip.userId).map((vip) => normalizeVipName(vip.username)));
+  const allNames = new Set(active.map((vip) => normalizeVipName(vip.username)));
+  return (buyer) => {
+    const name = buyer.username ? normalizeVipName(buyer.username) : null;
+    if (buyer.userId) return ids.has(buyer.userId) || (name !== null && namesWithoutId.has(name));
+    return name !== null && allNames.has(name);
+  };
+}
+
+let cache: { at: number; rows: LiveStreamVipRow[] } | null = null;
+
+/** Comparador con la lista actual (en caché ~10 s). */
+export async function getVipMatcher(): Promise<VipMatcher> {
+  if (!cache || Date.now() - cache.at > CACHE_MS) {
+    cache = { at: Date.now(), rows: await listVips() };
+  }
+  return makeVipMatcher(cache.rows);
+}
+
+/** Tras agregar/quitar un VIP: que este servidor relea la lista ya. */
+export function invalidateVipCache() {
+  cache = null;
 }

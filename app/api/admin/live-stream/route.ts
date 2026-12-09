@@ -22,7 +22,7 @@ import {
 } from "@/lib/live-stream/polls";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
-import { isLiveStreamVip } from "@/lib/live-stream/vips";
+import { getVipMatcher, isVipActive, listVips } from "@/lib/live-stream/vips";
 import { LIVE_OVERLAY_QUEUE_POSITIONS } from "@/lib/live-overlay/types";
 import {
   OrderQueueError,
@@ -32,6 +32,10 @@ import {
   dispatchCurrentOrder,
   pickCurrentLive,
   recordQueueStep,
+  addVip,
+  moveQueueOrder,
+  removeVip,
+  resetQueueOrder,
   setQueueBoard,
   setQueuePosition,
   setQueueView,
@@ -88,7 +92,7 @@ export async function GET(request: NextRequest) {
   const selected = liveId ? lives.find((row) => row.liveId === liveId) ?? null : null;
 
   const overlayToken = getLiveOverlayToken();
-  const [orders, events, polls, rawCount, templates, queue, queueLayout] = await Promise.all([
+  const [orders, events, polls, rawCount, templates, queue, queueLayout, vips, isVip] = await Promise.all([
     prisma.liveStreamOrder.findMany({
       where: { platform, ...liveWhere },
       orderBy: [{ createdAt: "asc" }],
@@ -131,6 +135,8 @@ export async function GET(request: NextRequest) {
     ordersOnly ? Promise.resolve([]) : listTemplates(),
     loadOrderQueue(platform),
     overlayToken ? getQueueLayout(overlayToken) : Promise.resolve(null),
+    listVips(platform),
+    getVipMatcher(),
   ]);
   // Posición en la fila (1 = la que se abre ahora). Solo órdenes del live actual.
   const queuePosition = new Map(queue.rows.map((row, index) => [row.id, index + 1]));
@@ -187,7 +193,9 @@ export async function GET(request: NextRequest) {
     reconciliation,
     orders: orders.map((order) => ({
       ...order,
-      vip: isLiveStreamVip(order),
+      vip: isVip(order),
+      /** Acomodada a mano en la fila (arrastrada en el panel). */
+      manual: order.status === "PENDING" && order.queueKey !== null,
       packs: packsOf(order),
       queuePosition: queuePosition.get(order.id) ?? null,
     })),
@@ -198,7 +206,10 @@ export async function GET(request: NextRequest) {
       side: queueLayout?.side ?? "right",
       strip: queueLayout?.strip ?? "top",
       boardUntil: queueLayout?.boardUntil ?? null,
+      /** Hay órdenes acomodadas a mano (para el botón "Orden automático"). */
+      manual: queue.rows.some((row) => row.queueKey !== null),
     },
+    vips: vips.map((vip) => ({ ...vip, active: isVipActive(vip) })),
     events: events.reverse(),
     rawCount,
     templates,
@@ -444,6 +455,56 @@ export async function POST(request: NextRequest) {
           const view = str(body.view);
           if (!["off", "mini", "list", "avatars", "toggle", "cycle"].includes(view)) return bad("view inválida");
           result = { view: await setQueueView(token, view as "off") };
+        }
+        await pushOverlayState();
+        return NextResponse.json({ ok: true, result });
+      } catch (error) {
+        if (error instanceof OrderQueueError) return bad(error.message, error.status);
+        throw error;
+      }
+    }
+
+    // ── Acomodar la fila a mano (arrastrar) ──────────────────────────────────
+    case "queue_move":
+    case "queue_reset_order": {
+      try {
+        let result: unknown;
+        if (body.action === "queue_move") {
+          const orderId = Number(body.orderId);
+          if (!Number.isInteger(orderId)) return bad("orderId inválido");
+          const after = body.afterOrderId == null ? null : Number(body.afterOrderId);
+          if (after !== null && !Number.isInteger(after)) return bad("afterOrderId inválido");
+          result = await moveQueueOrder(orderId, after);
+        } else {
+          result = await resetQueueOrder();
+        }
+        await pushOverlayState();
+        return NextResponse.json({ ok: true, result });
+      } catch (error) {
+        if (error instanceof OrderQueueError) return bad(error.message, error.status);
+        throw error;
+      }
+    }
+
+    // ── VIPs (suscriptores) ──────────────────────────────────────────────────
+    case "vip_add":
+    case "vip_remove": {
+      try {
+        let result: unknown;
+        if (body.action === "vip_add") {
+          const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+          result = await addVip({
+            username: str(body.username),
+            userId: str(body.userId) || null,
+            until: body.until,
+            by: `Panel${session?.name ? ` (${session.name})` : ""}`,
+          });
+        } else {
+          result = await removeVip({
+            id: Number.isInteger(Number(body.id)) && body.id != null ? Number(body.id) : null,
+            userId: str(body.userId) || null,
+            username: str(body.username) || null,
+          });
         }
         await pushOverlayState();
         return NextResponse.json({ ok: true, result });

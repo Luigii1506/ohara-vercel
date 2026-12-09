@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BarChart3, Bell, BellOff, Bug, CircleDot, MessageSquare, ShoppingBag, Users, X } from "lucide-react";
 import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
-import { OrdersTab, orderCounts, type Act, type Order, type QueueInfo } from "@/components/live-stream/OrdersPanel";
+import { OrdersTab, orderCounts, type Act, type Order, type QueueInfo, type Vip } from "@/components/live-stream/OrdersPanel";
 import { Avatar, EmptyState, timeOf } from "@/components/live-stream/ui";
 import PollsPanel, { type Poll, type PollTemplate } from "@/components/live-stream/PollsPanel";
 import { isOlderVersion } from "@/lib/live-stream/types";
@@ -56,6 +56,7 @@ type Snapshot = {
   } | null;
   orders: Order[];
   queue: QueueInfo;
+  vips?: Vip[];
   events: LiveEvent[];
   polls: Poll[];
   templates: PollTemplate[];
@@ -248,6 +249,7 @@ export default function LiveStreamClient() {
         <OrdersTab
           orders={data.orders}
           queue={data.queue}
+          vips={data.vips}
           counts={counts}
           act={act}
           busy={busy}

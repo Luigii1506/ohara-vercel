@@ -1493,12 +1493,33 @@ model LiveStreamOrder {
   openedCount  Int                  @default(0)
   /// Cuándo se abrió el último sobre (el botón 🔥 Hit celebra a ese comprador).
   lastOpenedAt DateTime?
+  /// Lugar puesto a mano en la fila (arrastrar en el panel). Misma escala que la
+  /// llave automática (ver autoQueueKey en lib/live-stream/orderQueue.ts);
+  /// null = automático (VIP → el que compró primero).
+  queueKey    Float?
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
 
   @@unique([eventId])
   @@unique([platform, externalOrderId])
   @@index([platform, liveId, status])
+}
+
+/// Cliente VIP del stream (suscriptor): sus órdenes se saltan la fila.
+/// Se identifica por `userId` de la plataforma; sin userId, por nombre.
+model LiveStreamVip {
+  id        Int       @id @default(autoincrement())
+  platform  String    @default("palmstreet")
+  userId    String?
+  username  String
+  /// Suscripción cancelada con acceso hasta esta fecha; después deja de ser VIP.
+  until     DateTime?
+  note      String?
+  createdBy String?
+  createdAt DateTime  @default(now())
+
+  @@unique([platform, userId])
+  @@index([platform])
 }
 
 enum LiveStreamPollStatus {

@@ -14,6 +14,15 @@ import { Lilita_One } from "next/font/google";
 import { PALM, SAFE_ZONE, stickerShadow } from "@/components/live-overlay/overlayTheme";
 import PollStrip, { pollStripHeight, usePollPhase } from "@/components/live-overlay/scenes/PollStrip";
 import ConfettiLayer from "@/components/live-overlay/scenes/ConfettiLayer";
+import {
+  QUEUE_LIST_W,
+  QUEUE_STRIP_H,
+  QueueAnnounceCard,
+  QueueKeyframes,
+  QueueList,
+  QueueStrip,
+  useQueueAnnounce,
+} from "@/components/live-overlay/scenes/OrderQueue";
 import FxLayer, { type FxVariant } from "@/components/live-overlay/scenes/FxLayer";
 import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
 import { playOverlaySfx, ensureOverlayAudio } from "@/lib/live-overlay/sfx";
@@ -334,6 +343,7 @@ const EMPTY_STATE: LiveOverlayState = {
   battle: createDefaultBattleConfig(),
   battleRoster: {},
   poll: null,
+  orderQueue: null,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -355,9 +365,9 @@ const CARD_ASPECT = 63 / 88;
  * Contadores en DOS columnas a los costados (3+3, máx. 4+4) para dejar el
  * centro libre: ahí se ve el stream (o la carta en vivo).
  */
-const COUNTER_COL_W = 96;
+const COUNTER_COL_W = 76;
 /** Alto máximo de un marcador: discretos, no tienen que llenar la columna. */
-const COUNTER_TILE_MAX_H = 100;
+const COUNTER_TILE_MAX_H = 80;
 /** Hueco vertical entre marcadores (el anillo + sombra se comen ~11px). */
 const COUNTER_VGAP = 22;
 /** Aire entre una columna de contadores y el centro. */
@@ -544,6 +554,17 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   }, [poll, pollPhase]);
   // El reloj llegó a 0: pedir el estado (la lectura cierra la encuesta y trae
   // el resultado). Reintento por si el reloj del server va un poco atrás.
+  // ---- Fila de órdenes: aviso grande (turno / prepárate / hit / VIP) ----
+  const queueAnnounce = useQueueAnnounce(state.orderQueue?.announce, () => {
+    // ¡Hit!: tres ráfagas de confeti escalonadas.
+    for (let i = 0; i < 3; i++) {
+      window.setTimeout(() => {
+        const id = `queue-hit#${burstSeq.current++}`;
+        setConfettiBursts((bursts) => [...bursts, id]);
+      }, i * 220);
+    }
+  });
+
   const onPollExpired = useCallback(() => {
     window.setTimeout(loadState, 400);
     window.setTimeout(loadState, 2500);
@@ -884,16 +905,29 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
     ? state.counters.filter((counter) => counter.visible)
     : [];
   const pollStripH = showPoll && poll ? pollStripHeight(poll) : 0;
+  // Fila de órdenes: franja mini arriba o lista a la izquierda (solo si hay alguien).
+  const orderQueue = state.orderQueue;
+  const showQueueMini = Boolean(orderQueue?.current) && orderQueue?.view === "mini";
+  const showQueueList = Boolean(orderQueue?.current) && orderQueue?.view === "list";
   const stageH =
     SAFE_ZONE.height -
     (pollStripH ? pollStripH + STAGE_GAP : 0) -
+    (showQueueMini ? QUEUE_STRIP_H + STAGE_GAP : 0) -
     (goal ? GOAL_STRIP_H + STAGE_GAP : 0) -
     (banner ? BANNER_STRIP_H + STAGE_GAP : 0);
   // Columnas laterales: se llena primero la DERECHA (primera mitad) y la
   // izquierda lleva el resto. Con un solo contador, va a la derecha.
+  // Con la lista de la fila a la izquierda, todos van a la derecha (en dos
+  // columnas si son más de 4).
   const shownCounters = visibleCounters.slice(0, COUNTER_MAX_ON_SCREEN);
-  const rightCounters = shownCounters.slice(0, Math.ceil(shownCounters.length / 2));
-  const leftCounters = shownCounters.slice(rightCounters.length);
+  const splitRight = showQueueList && shownCounters.length > 4;
+  const rightCounters = showQueueList
+    ? splitRight
+      ? shownCounters.slice(0, Math.ceil(shownCounters.length / 2))
+      : shownCounters
+    : shownCounters.slice(0, Math.ceil(shownCounters.length / 2));
+  const rightInnerCounters = splitRight ? shownCounters.slice(rightCounters.length) : [];
+  const leftCounters = showQueueList ? [] : shownCounters.slice(rightCounters.length);
   const perColumn = Math.max(1, rightCounters.length);
   const counterTileH = Math.floor(
     Math.min(
@@ -902,11 +936,14 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
     )
   );
   const hasCounters = shownCounters.length > 0;
-  // Centro libre entre columnas (o todo el ancho si no hay contadores).
-  const centerW =
-    SAFE_ZONE.width -
-    SHADOW_ROOM -
-    (hasCounters ? 2 * (COUNTER_COL_W + COUNTER_COL_GAP) : 0);
+  // Centro libre entre lo de la izquierda (lista o contadores) y la derecha.
+  const leftW = showQueueList
+    ? QUEUE_LIST_W + COUNTER_COL_GAP
+    : hasCounters
+      ? COUNTER_COL_W + COUNTER_COL_GAP
+      : 0;
+  const rightW = hasCounters ? (splitRight ? 2 : 1) * (COUNTER_COL_W + COUNTER_COL_GAP) : 0;
+  const centerW = SAFE_ZONE.width - SHADOW_ROOM - leftW - rightW;
   // Carta con contadores: va en el centro con la ficha encimada abajo.
   const centerCardW = Math.floor(
     Math.min(centerW - 12, (stageH - 46) * CARD_ASPECT)
@@ -1120,6 +1157,11 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
             </div>
           ) : null}
 
+          {/* Fila de órdenes (mini): una línea, quién va y quién sigue */}
+          {showQueueMini && orderQueue ? (
+            <QueueStrip queue={orderQueue} width={SAFE_ZONE.width - SHADOW_ROOM} />
+          ) : null}
+
           {/* Encuesta del chat (arriba): franja compacta, no tapa el centro */}
           {showPoll && poll && poll.position === "top" ? (
             <div className="flex shrink-0" style={{ paddingLeft: POLL_SIDE_INSET }}>
@@ -1135,6 +1177,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
           {/* Escenario: contadores a los costados + centro libre (carta) */}
           <div className="relative min-h-0 flex-1">
+            {showQueueList && orderQueue ? <QueueList queue={orderQueue} height={stageH - SHADOW_ROOM} /> : null}
             {hasCounters ? (
               <>
                 <div
@@ -1150,6 +1193,26 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
                     />
                   ))}
                 </div>
+                {rightInnerCounters.length > 0 ? (
+                  <div
+                    className="absolute inset-y-0 flex flex-col justify-center"
+                    style={{
+                      right: SHADOW_ROOM + COUNTER_COL_W + COUNTER_COL_GAP,
+                      width: COUNTER_COL_W,
+                      gap: COUNTER_VGAP,
+                      paddingBottom: SHADOW_ROOM,
+                    }}
+                  >
+                    {rightInnerCounters.map((counter) => (
+                      <CounterTile
+                        key={counter.id}
+                        counter={counter}
+                        width={COUNTER_COL_W}
+                        height={counterTileH}
+                      />
+                    ))}
+                  </div>
+                ) : null}
                 {rightCounters.length > 0 ? (
                   <div
                     className="absolute inset-y-0 flex flex-col justify-center"
@@ -1173,14 +1236,14 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
               </>
             ) : null}
 
-            {state.currentCard && hasCounters ? (
+            {state.currentCard && (hasCounters || showQueueList) ? (
               // Carta en el centro, entre las columnas; la ficha (código +
               // precio) se encima en la parte de abajo de la carta.
               <div
                 key={state.currentCard.id}
                 className="absolute inset-y-0 flex flex-col items-center justify-center [animation:overlay-card-in_0.55s_cubic-bezier(0.22,1,0.36,1)]"
                 style={{
-                  left: COUNTER_COL_W + COUNTER_COL_GAP,
+                  left: leftW,
                   width: centerW,
                   paddingBottom: SHADOW_ROOM,
                 }}
@@ -1326,6 +1389,10 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
             </div>
           ) : null}
         </div>
+
+        {/* Fila de órdenes: aviso grande unos segundos (turno / prepárate / hit / VIP) */}
+        <QueueKeyframes />
+        {queueAnnounce ? <QueueAnnounceCard key={queueAnnounce.id} announce={queueAnnounce} className={hudFont.className} /> : null}
 
         {/* Sello one-shot (¡VENDIDO! etc) — centrado, encima de la carta */}
         {stampView ? (

@@ -1406,6 +1406,9 @@ model LiveOverlayState {
   battle         Json?
   battleRoster   Json?
   battleVersion  Int      @default(0)
+  /// Fila de órdenes del stream en el overlay: { view, lastView, announce, undo }.
+  /// Las órdenes en sí salen de LiveStreamOrder (ver lib/live-stream/orderQueue.ts).
+  orderQueue     Json?
   updatedAt      DateTime @updatedAt
 }
 
@@ -1439,11 +1442,11 @@ model LiveStreamEvent {
   @@index([kind, id])
 }
 
+/// PENDING = en la fila (falta abrirla) · OPENED = ya se abrieron todos sus
+/// sobres · REJECTED = fuera de la fila (cancelada, prueba, error).
 enum LiveStreamOrderStatus {
   PENDING
-  ACCEPTED
   OPENED
-  DONE
   REJECTED
 }
 
@@ -1486,6 +1489,10 @@ model LiveStreamOrder {
   note        String?
   /// Orden manual dentro de la cola (menor = antes). Por defecto = id.
   position    Int?
+  /// Sobres ya abiertos (0..quantity). Al llegar a quantity la orden pasa a OPENED.
+  openedCount  Int                  @default(0)
+  /// Cuándo se abrió el último sobre (el botón 🔥 Hit celebra a ese comprador).
+  lastOpenedAt DateTime?
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
 

@@ -50,8 +50,18 @@ type Order = {
   orderNumber: string | null;
   platformStatus: string | null;
   paymentStatus: string | null;
+  /** Sobres ya abiertos (0..packs). */
+  openedCount: number;
+  /** Sobres de la orden (cantidad × "(N Sobres)" del producto). */
+  packs: number;
+  /** Cliente VIP (lib/live-stream/vips.ts): se salta la fila. */
+  vip: boolean;
+  /** Lugar en la fila del live actual (1 = la que se abre ahora) o null. */
+  queuePosition: number | null;
   createdAt: string;
 };
+
+type QueueInfo = { liveId: string | null; total: number; view: "off" | "mini" | "list" | null };
 
 const money = (cents: number, currency?: string | null) =>
   `$${(cents / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ""}`;
@@ -96,6 +106,7 @@ type Snapshot = {
     at: string | null;
   } | null;
   orders: Order[];
+  queue: QueueInfo;
   events: LiveEvent[];
   polls: Poll[];
   templates: PollTemplate[];
@@ -110,13 +121,11 @@ const PLATFORM = "palmstreet";
 
 const STATUS_STYLE: Record<LiveStreamOrderStatusValue, string> = {
   PENDING: "bg-amber-100 text-amber-800",
-  ACCEPTED: "bg-sky-100 text-sky-800",
-  OPENED: "bg-violet-100 text-violet-800",
-  DONE: "bg-emerald-100 text-emerald-800",
+  OPENED: "bg-emerald-100 text-emerald-800",
   REJECTED: "bg-slate-200 text-slate-500 line-through",
 };
 
-const ACTIVE_STATUSES: LiveStreamOrderStatusValue[] = ["PENDING", "ACCEPTED", "OPENED"];
+const ACTIVE_STATUSES: LiveStreamOrderStatusValue[] = ["PENDING"];
 
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -322,6 +331,7 @@ export default function LiveStreamClient() {
       ) : tab === "orders" ? (
         <OrdersTab
           orders={data.orders}
+          queue={data.queue}
           counts={counts}
           act={act}
           busy={busy}
@@ -525,17 +535,21 @@ function HealthBanners({
 type Act = (payload: Record<string, unknown>, key: string) => Promise<boolean>;
 
 const ORDER_FILTERS = [
-  ["active", "Activas"],
-  ["PENDING", "Pendientes"],
-  ["ACCEPTED", "Aceptadas"],
+  ["active", "En fila"],
   ["OPENED", "Abiertas"],
-  ["DONE", "Entregadas"],
   ["REJECTED", "Rechazadas"],
   ["all", "Todas"],
 ] as const;
 
+/** En fila: en el orden real (empezada → VIP → el que compró primero). */
+const byQueue = (a: Order, b: Order) =>
+  (a.queuePosition ?? Number.MAX_SAFE_INTEGER) - (b.queuePosition ?? Number.MAX_SAFE_INTEGER) ||
+  a.createdAt.localeCompare(b.createdAt) ||
+  a.id - b.id;
+
 function OrdersTab({
   orders,
+  queue,
   counts,
   act,
   busy,
@@ -543,6 +557,7 @@ function OrdersTab({
   onOpen,
 }: {
   orders: Order[];
+  queue: QueueInfo;
   counts: Record<string, number>;
   act: Act;
   busy: string | null;
@@ -560,6 +575,9 @@ function OrdersTab({
   const visible = orders.filter((order) =>
     filter === "all" ? true : filter === "active" ? ACTIVE_STATUSES.includes(order.status) : order.status === filter
   );
+  if (filter === "active") visible.sort(byQueue);
+  const head = orders.find((order) => order.queuePosition === 1) ?? null;
+  const following = orders.find((order) => order.queuePosition === 2) ?? null;
 
   const groups = useMemo(() => {
     const map = new Map<string, Order[]>();
@@ -613,7 +631,7 @@ function OrdersTab({
         {[
           ["Órdenes", String(sold.length)],
           ["Vendido", money(totalCents, currency)],
-          ["Por atender", String(counts.PENDING ?? 0)],
+          ["En fila", String(queue.total)],
         ].map(([label, value]) => (
           <div key={label} className="flex flex-col rounded-2xl border border-slate-200 bg-white px-3 py-2">
             <span className="text-xs text-slate-500">{label}</span>
@@ -621,6 +639,8 @@ function OrdersTab({
           </div>
         ))}
       </div>
+
+      <QueueControls queue={queue} head={head} following={following} act={act} busy={busy} />
 
       {showAdd && <AddOrderForm act={act} busy={busy} liveId={liveId} onDone={() => setShowAdd(false)} />}
 
@@ -653,12 +673,146 @@ function OrdersTab({
         <ol className="flex flex-col gap-2">
           {visible.map((order, index) => (
             <li key={order.id}>
-              <OrderRow order={order} act={act} busy={busy} onOpen={onOpen} position={index + 1} />
+              <OrderRow
+                order={order}
+                act={act}
+                busy={busy}
+                onOpen={onOpen}
+                position={filter === "active" ? order.queuePosition ?? undefined : index + 1}
+              />
             </li>
           ))}
         </ol>
       )}
     </section>
+  );
+}
+
+const QUEUE_VIEWS = [
+  ["off", "Oculta"],
+  ["mini", "Mini"],
+  ["list", "Lista"],
+] as const;
+
+/** Fila del stream: quién va, abrir sobre / terminar / deshacer, avisos y vista del overlay. */
+function QueueControls({
+  queue,
+  head,
+  following,
+  act,
+  busy,
+}: {
+  queue: QueueInfo;
+  head: Order | null;
+  following: Order | null;
+  act: Act;
+  busy: string | null;
+}) {
+  const loading = busy?.startsWith("queue") ?? false;
+  const small =
+    "flex h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-xs font-bold text-slate-700 ring-1 ring-slate-200 disabled:opacity-40";
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-col">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Fila del stream</span>
+          <span className="text-xs text-slate-400">VIP primero; entre VIPs y entre los demás, el que compró primero.</span>
+        </div>
+        <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+          {QUEUE_VIEWS.map(([view, label]) => (
+            <button
+              key={view}
+              type="button"
+              disabled={loading || queue.view === null}
+              onClick={() => act({ action: "queue_view", view }, `queue-view-${view}`)}
+              className={`rounded-lg px-3 py-1 text-xs font-bold ${
+                queue.view === view ? "bg-slate-900 text-white" : "text-slate-600"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {head ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Avatar name={head.username} url={head.avatarUrl} size={40} />
+            <div className="flex min-w-0 flex-col">
+              <span className="text-xs font-semibold uppercase text-slate-500">Ahora</span>
+              <span className="truncate font-black text-slate-900">
+                {head.vip && "👑 "}
+                {head.username}
+              </span>
+              <span className="truncate text-sm text-slate-600">
+                Sobre {Math.min(head.openedCount + 1, head.packs)} de {head.packs} · {head.productName}
+              </span>
+              {following && (
+                <span className="truncate text-xs text-slate-400">
+                  Sigue: {following.vip && "👑 "}
+                  {following.username}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() =>
+                act({ action: "queue_open_pack", orderId: head.id, opened: head.openedCount }, "queue-open")
+              }
+              className="flex h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white active:bg-slate-800 disabled:opacity-40"
+            >
+              <PackageOpen className="h-4 w-4" /> Abrí un sobre
+            </button>
+            {head.packs - head.openedCount > 1 && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => act({ action: "queue_finish_order", orderId: head.id }, "queue-finish")}
+                className="flex h-10 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-bold text-slate-700 ring-1 ring-slate-200 disabled:opacity-40"
+              >
+                <Package className="h-4 w-4" /> Terminar orden
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <p className="text-sm text-slate-400">La fila está vacía.</p>
+      )}
+
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" disabled={loading} onClick={() => act({ action: "queue_undo" }, "queue-undo")} className={small}>
+          <RotateCcw className="h-3.5 w-3.5" /> Deshacer
+        </button>
+        <button
+          type="button"
+          disabled={loading || !head}
+          onClick={() => act({ action: "queue_announce", kind: "turn" }, "queue-turn")}
+          className={small}
+        >
+          📣 Turno
+        </button>
+        <button
+          type="button"
+          disabled={loading || !following}
+          onClick={() => act({ action: "queue_announce", kind: "next" }, "queue-next")}
+          className={small}
+        >
+          👀 Prepárate
+        </button>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => act({ action: "queue_announce", kind: "hit" }, "queue-hit")}
+          className={small}
+        >
+          🔥 Hit
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -684,13 +838,7 @@ function OrderRow({
     act({ action: "set_order_status", orderId: order.id, status }, `order-${order.id}-${status}`);
 
   const next: { status: LiveStreamOrderStatusValue; label: string; icon: typeof Check } | null =
-    order.status === "PENDING"
-      ? { status: "ACCEPTED", label: "Aceptar", icon: Check }
-      : order.status === "ACCEPTED"
-        ? { status: "OPENED", label: "Abierto", icon: PackageOpen }
-        : order.status === "OPENED"
-          ? { status: "DONE", label: "Entregado", icon: Package }
-          : null;
+    order.status === "PENDING" ? { status: "OPENED", label: "Abierta", icon: PackageOpen } : null;
 
   return (
     <div
@@ -727,6 +875,14 @@ function OrderRow({
             <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_STYLE[order.status]}`}>
               {LIVE_STREAM_ORDER_STATUS_LABEL[order.status]}
             </span>
+            {order.vip && (
+              <span className="rounded-full bg-amber-300 px-2 py-0.5 font-black text-amber-950">👑 VIP</span>
+            )}
+            {order.status === "PENDING" && order.openedCount > 0 && (
+              <span className="rounded-full bg-violet-100 px-2 py-0.5 font-semibold text-violet-800">
+                abriendo {order.openedCount}/{order.packs}
+              </span>
+            )}
             {order.firstPurchase && (
               <span className="rounded-full bg-pink-100 px-2 py-0.5 font-semibold text-pink-700">1ª compra</span>
             )}
@@ -801,11 +957,11 @@ function OrderRow({
           </button>
         )}
         {order.status !== "PENDING" && (
-          <IconButton title="Volver a pendiente" disabled={loading} onClick={() => setStatus("PENDING")}>
+          <IconButton title="Regresar a la fila" disabled={loading} onClick={() => setStatus("PENDING")}>
             <RotateCcw className="h-4 w-4" />
           </IconButton>
         )}
-        {order.status !== "REJECTED" && order.status !== "DONE" && (
+        {order.status === "PENDING" && (
           <IconButton title="Rechazar" disabled={loading} onClick={() => setStatus("REJECTED")}>
             <X className="h-4 w-4" />
           </IconButton>

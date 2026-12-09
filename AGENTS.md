@@ -248,6 +248,13 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (`components/live-overlay/scenes/PollStrip.tsx`): `getLiveOverlayState` pega `state.poll` al leer
   y cada lote de votos hace `pushOverlayState()` (WebSocket del worker). Al cerrar: ganador + confeti,
   se oculta sola a los 12 s (`overlayUntil`). Plantillas en `LiveStreamPollTemplate`.
+- Fila de órdenes: `lib/live-stream/orderQueue.ts`. Estados: `PENDING` (en fila) → `OPENED`
+  (todos sus sobres) / `REJECTED`. Orden: empezada → VIP (`lib/live-stream/vips.ts`, por
+  `userId`) → el que compró primero; solo el live actual (`pickCurrentLive`). Sobre por sobre:
+  `openedCount` hasta `packsOf()` (cantidad × "(N Sobres)" del producto). En el overlay como
+  franja mini o lista lateral + avisos (`components/live-overlay/scenes/OrderQueue.tsx`); la
+  vista, el último aviso y el deshacer viven en `LiveOverlayState.orderQueue`. Teclado:
+  acciones `queue_*` de `/api/live/device` (página "Ohara · Fila" del plugin).
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
   otro procesador en `ingest.ts` sobre los mismos eventos.

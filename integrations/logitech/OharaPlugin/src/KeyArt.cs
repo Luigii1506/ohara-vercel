@@ -59,6 +59,28 @@ namespace Loupedeck.OharaPlugin
         public const String IconSpeaker =
             "<path d='M3 9 h4 l5 -4 v14 l-5 -4 H3 Z' fill='#fff'/><path d='M16 8.5 a5 5 0 0 1 0 7'/><path d='M19 5.5 a9 9 0 0 1 0 13'/>";
 
+        public const String IconBox =
+            "<path d='M3 7.5 L12 3 L21 7.5 L12 12 Z' fill='#fff' stroke='none'/>" +
+            "<path d='M3 7.5 v9 L12 21 V12'/><path d='M21 7.5 v9 L12 21'/>";
+
+        public const String IconDoubleCheck =
+            "<path d='M2 13 l4 4 L14 8'/><path d='M10 15.5 l1.5 1.5 L21 7.5'/>";
+
+        public const String IconMegaphone =
+            "<path d='M3 10 v4 h3 l9 5 V5 L6 10 Z' fill='#fff'/><path d='M7 14 l1.5 5 h2.5 l-1.3 -4.3'/>" +
+            "<path d='M18.5 9 a4 4 0 0 1 0 6'/>";
+
+        public const String IconLookNext =
+            "<circle cx='9' cy='8' r='3.5'/><path d='M3 20 c0 -4 3 -6 6 -6 s6 2 6 6'/><path d='M16 12 h6'/><path d='M19 9 l3 3 -3 3'/>";
+
+        public const String IconListView =
+            "<rect x='3' y='3' width='7' height='18' rx='1.5' fill='#fff' stroke='none'/>" +
+            "<path d='M13 6 h8'/><path d='M13 12 h8'/><path d='M13 18 h8'/>";
+
+        public const String IconStripView =
+            "<rect x='3' y='4' width='18' height='5' rx='1.5' fill='#fff' stroke='none'/>" +
+            "<rect x='3' y='12' width='18' height='8' rx='1.5'/>";
+
         private const String IconPlus = "<path d='M12 5 v14'/><path d='M5 12 h14'/>";
         private const String IconMinus = "<path d='M5 12 h14'/>";
         private const String IconWarning = "<path d='M12 3 L22 20 H2 Z'/><path d='M12 9 v5'/><circle cx='12' cy='17' r='0.6' fill='#fff'/>";
@@ -100,6 +122,29 @@ namespace Loupedeck.OharaPlugin
             var sign = (Int32)(badge * 0.8);
             b.DrawImage(Svg(plus ? IconPlus : IconMinus, 3.5f), badgeX + ((badge - sign) / 2), badgeY + ((badge - sign) / 2), sign, sign);
             return Save(b, $"counter-{Slug(label)}-{(plus ? "up" : "down")}");
+        }
+
+        /// <summary>Tecla de la fila: etiqueta arriba, texto principal grande, detalle abajo.</summary>
+        public static BitmapImage Queue(PluginImageSize size, String top, String main, String bottom, BitmapColor background)
+        {
+            using var b = new BitmapBuilder(size);
+            var w = b.Width;
+            var h = b.Height;
+            b.Clear(background);
+            b.DrawText(top, 2, (Int32)(h * 0.05), w - 4, (Int32)(h * 0.22), new BitmapColor(255, 255, 255, 210), FontFor(top, h, 0.15f));
+            b.DrawText(main, 2, (Int32)(h * 0.28), w - 4, (Int32)(h * 0.40), BitmapColor.White, FontFor(main, h, 0.24f));
+            if (!String.IsNullOrEmpty(bottom))
+            {
+                b.DrawText(bottom, 2, (Int32)(h * 0.70), w - 4, (Int32)(h * 0.25), BitmapColor.White, FontFor(bottom, h, 0.16f));
+            }
+            return Save(b, $"queue-{Slug(top)}");
+        }
+
+        /// <summary>Recorta un nombre largo para que se lea en la tecla.</summary>
+        public static String Short(String text, Int32 max = 11)
+        {
+            var clean = StripEmoji(text ?? "");
+            return clean.Length <= max ? clean : clean.Substring(0, max - 1) + "…";
         }
 
         /// <summary>Tecla de error (sin conexión / llave mala).</summary>

@@ -1,0 +1,410 @@
+import { createHash, randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import prisma from "@/lib/prisma";
+import {
+  LIVE_OVERLAY_QUEUE_MAX_NEXT,
+  LIVE_OVERLAY_QUEUE_VIEWS,
+  type LiveOverlayOrderQueue,
+  type LiveOverlayQueueAnnounce,
+  type LiveOverlayQueueItem,
+  type LiveOverlayQueueView,
+} from "@/lib/live-overlay/types";
+import { LIVE_STREAM_ONLINE_MS, isPlatformVoided, packsOf, type LiveStreamOrderStatusValue } from "./types";
+import { isLiveStreamVip } from "./vips";
+
+/**
+ * Fila virtual de órdenes del stream: quién sigue para abrir su sobre.
+ *
+ *   Entran: órdenes del live actual en PENDING (no canceladas en Palmstreet).
+ *   Orden:  1° la orden que ya empezaste a abrir (no se interrumpe a medias)
+ *           2° VIPs (lib/live-stream/vips.ts), del que compró primero
+ *           3° los demás, del que compró primero
+ *
+ * Se abre sobre por sobre: cada "abrí un sobre" suma 1 a `openedCount`; al
+ * llegar a sus sobres (packsOf: cantidad × "(N Sobres)" del producto) la orden
+ * pasa a OPENED y sale de la fila.
+ *
+ * Fuente de verdad: LiveStreamOrder. En LiveOverlayState.orderQueue solo vive
+ * el control de la vista: { view, lastView, announce, undo }.
+ */
+
+const PLATFORM = "palmstreet";
+/** Pasos que se pueden deshacer. */
+const UNDO_MAX = 30;
+
+export class OrderQueueError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+    this.name = "OrderQueueError";
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+
+// ─── Live actual ──────────────────────────────────────────────────────────
+
+type LiveRow = { liveId: string; lastSeenAt: Date; lastFrameAt: Date | null };
+
+/**
+ * El live que está recibiendo chat ahora (último frame real entre los que
+ * tienen latido); si ninguno está en línea, el último que se vio.
+ * `lives` debe venir ordenado por lastSeenAt descendente.
+ */
+export function pickCurrentLive<T extends LiveRow>(lives: T[]): T | null {
+  const now = Date.now();
+  const online = lives.filter((row) => now - row.lastSeenAt.getTime() < LIVE_STREAM_ONLINE_MS);
+  return (
+    [...online].sort((a, b) => (b.lastFrameAt?.getTime() ?? 0) - (a.lastFrameAt?.getTime() ?? 0))[0] ??
+    lives[0] ??
+    null
+  );
+}
+
+export async function getCurrentLiveId(platform = PLATFORM): Promise<string | null> {
+  const lives = await prisma.liveStreamLive.findMany({
+    where: { platform },
+    orderBy: { lastSeenAt: "desc" },
+    take: 10,
+    select: { liveId: true, lastSeenAt: true, lastFrameAt: true },
+  });
+  return pickCurrentLive(lives)?.liveId ?? null;
+}
+
+// ─── Orden de la fila ─────────────────────────────────────────────────────
+
+type Rankable = { id: number; createdAt: Date; openedCount: number; vip: boolean };
+
+/** Empezada → VIP → el que compró primero (empate: id). */
+export function compareQueue(a: Rankable, b: Rankable): number {
+  const startedA = a.openedCount > 0 ? 0 : 1;
+  const startedB = b.openedCount > 0 ? 0 : 1;
+  if (startedA !== startedB) return startedA - startedB;
+  if (a.vip !== b.vip) return a.vip ? -1 : 1;
+  const time = a.createdAt.getTime() - b.createdAt.getTime();
+  return time !== 0 ? time : a.id - b.id;
+}
+
+const QUEUE_SELECT = {
+  id: true,
+  username: true,
+  userId: true,
+  avatarUrl: true,
+  productName: true,
+  quantity: true,
+  openedCount: true,
+  createdAt: true,
+  platformStatus: true,
+  paymentStatus: true,
+} satisfies Prisma.LiveStreamOrderSelect;
+
+type QueueRow = Prisma.LiveStreamOrderGetPayload<{ select: typeof QUEUE_SELECT }> & { vip: boolean };
+
+/** La fila completa del live actual, ya ordenada. */
+export async function loadOrderQueue(platform = PLATFORM): Promise<{ liveId: string | null; rows: QueueRow[] }> {
+  const liveId = await getCurrentLiveId(platform);
+  if (!liveId) return { liveId: null, rows: [] };
+  const rows = await prisma.liveStreamOrder.findMany({
+    where: { platform, liveId, status: "PENDING" },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: 500,
+    select: QUEUE_SELECT,
+  });
+  return {
+    liveId,
+    rows: rows
+      .filter((row) => !isPlatformVoided(row))
+      .map((row) => ({ ...row, vip: isLiveStreamVip(row) }))
+      .sort(compareQueue),
+  };
+}
+
+/** Posición en la fila (1 = la actual) por id de orden, para el panel. */
+export async function queuePositions(platform = PLATFORM): Promise<Map<number, number>> {
+  const { rows } = await loadOrderQueue(platform);
+  return new Map(rows.map((row, index) => [row.id, index + 1]));
+}
+
+const toItem = (row: QueueRow): LiveOverlayQueueItem => ({
+  orderId: row.id,
+  username: row.username,
+  avatarUrl: row.avatarUrl,
+  productName: row.productName,
+  quantity: packsOf(row),
+  opened: Math.min(row.openedCount, packsOf(row)),
+  vip: row.vip,
+  createdAt: row.createdAt.toISOString(),
+});
+
+// ─── Control de la vista (LiveOverlayState.orderQueue) ────────────────────
+
+type UndoEntry = {
+  orderId: number;
+  prevOpened: number;
+  prevStatus: LiveStreamOrderStatusValue;
+  prevLastOpenedAt: string | null;
+  at: string;
+};
+
+type QueueControl = {
+  view: LiveOverlayQueueView;
+  /** Última vista visible (para volver a ella al prender). */
+  lastView: Exclude<LiveOverlayQueueView, "off">;
+  announce: LiveOverlayQueueAnnounce | null;
+  undo: UndoEntry[];
+};
+
+const isView = (value: unknown): value is LiveOverlayQueueView =>
+  LIVE_OVERLAY_QUEUE_VIEWS.includes(value as LiveOverlayQueueView);
+
+export function normalizeQueueControl(raw: unknown): QueueControl {
+  const r = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const announce = r.announce && typeof r.announce === "object" ? (r.announce as LiveOverlayQueueAnnounce) : null;
+  return {
+    // Sin configurar: franja mini (se oculta sola si la fila está vacía).
+    view: isView(r.view) ? r.view : "mini",
+    lastView: r.lastView === "list" ? "list" : "mini",
+    announce: announce && typeof announce.id === "string" ? announce : null,
+    undo: Array.isArray(r.undo) ? (r.undo as UndoEntry[]).filter((u) => u && typeof u.orderId === "number") : [],
+  };
+}
+
+async function readControl(token: string): Promise<QueueControl> {
+  const row = await prisma.liveOverlayState.findUnique({ where: { token }, select: { orderQueue: true } });
+  return normalizeQueueControl(row?.orderQueue);
+}
+
+async function writeControl(token: string, control: QueueControl): Promise<void> {
+  const json = { ...control, undo: control.undo.slice(-UNDO_MAX) } as unknown as Prisma.InputJsonValue;
+  await prisma.liveOverlayState.upsert({
+    where: { token },
+    create: { token, counters: [] as unknown as Prisma.InputJsonValue, orderQueue: json },
+    update: { orderQueue: json },
+  });
+}
+
+/** Vista actual de la fila en el overlay (para el panel). */
+export async function getQueueView(token: string): Promise<LiveOverlayQueueView> {
+  return (await readControl(token)).view;
+}
+
+const describe = (row: { quantity: number; productName: string }) =>
+  `${row.quantity > 1 ? `${row.quantity}× ` : ""}${row.productName}`;
+
+const makeAnnounce = (
+  kind: LiveOverlayQueueAnnounce["kind"],
+  row: { username: string; avatarUrl: string | null; quantity: number; productName: string; vip: boolean }
+): LiveOverlayQueueAnnounce => ({
+  id: randomUUID().slice(0, 12),
+  kind,
+  username: row.username,
+  avatarUrl: row.avatarUrl,
+  vip: row.vip,
+  detail: describe(row),
+  at: new Date().toISOString(),
+});
+
+// ─── Snapshot para el overlay / teclado ───────────────────────────────────
+
+/**
+ * La fila tal como la pinta el overlay + una firma corta (entra en el
+ * `updatedAt` del estado para que el polling condicional note cualquier cambio).
+ */
+export async function getOverlayOrderQueue(
+  token: string
+): Promise<{ queue: LiveOverlayOrderQueue; signature: string }> {
+  const [control, { rows }] = await Promise.all([readControl(token), loadOrderQueue()]);
+  const queue: LiveOverlayOrderQueue = {
+    view: control.view,
+    current: rows[0] ? toItem(rows[0]) : null,
+    next: rows.slice(1, 1 + LIVE_OVERLAY_QUEUE_MAX_NEXT).map(toItem),
+    total: rows.length,
+    vipCount: rows.filter((row) => row.vip).length,
+    announce: control.announce,
+  };
+  const signature = createHash("sha1").update(JSON.stringify(queue)).digest("hex").slice(0, 10);
+  return { queue, signature };
+}
+
+// ─── Acciones (teclado / panel) ───────────────────────────────────────────
+
+type Expect = { orderId?: number | null; opened?: number | null };
+
+const historyOf = (raw: Prisma.JsonValue | null) => (Array.isArray(raw) ? raw : []);
+
+/**
+ * Abre `count` sobres de la orden actual (count = "all" → los que falten).
+ *
+ * A prueba de doble clic: el teclado manda la orden y cuántos sobres llevaba
+ * cuando la vio (`expect`). Si ya no coincide (el primer clic ya contó), no
+ * hace nada y responde 409. El UPDATE además es condicional (compare-and-set).
+ */
+async function openPacks(token: string, count: number | "all", expect: Expect, by: string) {
+  const { rows } = await loadOrderQueue();
+  const head = rows[0];
+  if (!head) throw new OrderQueueError("La fila está vacía", 404);
+  if (
+    (expect.orderId != null && expect.orderId !== head.id) ||
+    (expect.opened != null && expect.opened !== head.openedCount)
+  ) {
+    throw new OrderQueueError("La fila cambió: revisa quién sigue", 409);
+  }
+
+  const quantity = packsOf(head);
+  const opened = count === "all" ? quantity : Math.min(quantity, head.openedCount + count);
+  const done = opened >= quantity;
+  const now = new Date();
+  const current = await prisma.liveStreamOrder.findUnique({
+    where: { id: head.id },
+    select: { statusHistory: true, lastOpenedAt: true },
+  });
+  const history = historyOf(current?.statusHistory ?? null);
+  const written = await prisma.liveStreamOrder.updateMany({
+    where: { id: head.id, openedCount: head.openedCount, status: "PENDING" },
+    data: {
+      openedCount: opened,
+      lastOpenedAt: now,
+      ...(done
+        ? {
+            status: "OPENED",
+            statusHistory: [
+              ...history,
+              { from: "PENDING", status: "OPENED", at: now.toISOString(), by },
+            ].slice(-50) as Prisma.InputJsonValue,
+          }
+        : {}),
+    },
+  });
+  if (written.count === 0) throw new OrderQueueError("La fila cambió: revisa quién sigue", 409);
+
+  const control = await readControl(token);
+  control.undo.push({
+    orderId: head.id,
+    prevOpened: head.openedCount,
+    prevStatus: "PENDING",
+    prevLastOpenedAt: current?.lastOpenedAt?.toISOString() ?? null,
+    at: now.toISOString(),
+  });
+  // Terminó su orden: aviso de turno para el siguiente.
+  const following = rows[1];
+  if (done && following) control.announce = makeAnnounce("turn", following);
+  await writeControl(token, control);
+
+  return { orderId: head.id, username: head.username, opened, quantity, done };
+}
+
+export const openNextPack = (token: string, expect: Expect = {}, by = "Fila") => openPacks(token, 1, expect, by);
+
+export const finishCurrentOrder = (token: string, expect: Expect = {}, by = "Fila") =>
+  openPacks(token, "all", { orderId: expect.orderId }, by);
+
+/** Deshace el último paso (un sobre, o la orden terminada de golpe). */
+export async function undoLastPack(token: string, by = "Fila") {
+  const control = await readControl(token);
+  const step = control.undo.pop();
+  if (!step) throw new OrderQueueError("No hay nada que deshacer", 404);
+  const order = await prisma.liveStreamOrder.findUnique({
+    where: { id: step.orderId },
+    select: { status: true, statusHistory: true, username: true },
+  });
+  if (order) {
+    const statusChanged = order.status !== step.prevStatus;
+    await prisma.liveStreamOrder.update({
+      where: { id: step.orderId },
+      data: {
+        openedCount: step.prevOpened,
+        lastOpenedAt: step.prevLastOpenedAt ? new Date(step.prevLastOpenedAt) : null,
+        status: step.prevStatus,
+        ...(statusChanged
+          ? {
+              statusHistory: [
+                ...historyOf(order.statusHistory),
+                { from: order.status, status: step.prevStatus, at: new Date().toISOString(), by: `${by} (deshacer)` },
+              ].slice(-50) as Prisma.InputJsonValue,
+            }
+          : {}),
+      },
+    });
+  }
+  // El aviso de turno que disparó ese paso ya no aplica.
+  control.announce = null;
+  await writeControl(token, control);
+  return { orderId: step.orderId, username: order?.username ?? null, opened: step.prevOpened };
+}
+
+/**
+ * Aviso grande en el overlay:
+ *   turn → "Turno de" la orden actual · next → "Prepárate" al siguiente
+ *   hit  → "¡Hit!" para quien era el último sobre abierto (aunque su orden ya
+ *          haya salido de la fila al abrir el último sobre)
+ */
+export async function announceQueue(token: string, kind: "turn" | "next" | "hit") {
+  let target:
+    | { username: string; avatarUrl: string | null; quantity: number; productName: string; vip: boolean }
+    | undefined;
+  if (kind === "hit") {
+    const liveId = await getCurrentLiveId();
+    const last = liveId
+      ? await prisma.liveStreamOrder.findFirst({
+          where: { platform: PLATFORM, liveId, lastOpenedAt: { not: null }, status: { not: "REJECTED" } },
+          orderBy: { lastOpenedAt: "desc" },
+          select: QUEUE_SELECT,
+        })
+      : null;
+    if (last) target = { ...last, vip: isLiveStreamVip(last) };
+    else target = (await loadOrderQueue()).rows[0];
+  } else {
+    const { rows } = await loadOrderQueue();
+    target = kind === "turn" ? rows[0] : rows[1];
+  }
+  if (!target) {
+    throw new OrderQueueError(kind === "next" ? "No hay nadie después" : "La fila está vacía", 404);
+  }
+  const control = await readControl(token);
+  control.announce = makeAnnounce(kind, target);
+  await writeControl(token, control);
+  return control.announce;
+}
+
+/**
+ * Vista de la fila en el overlay:
+ *   "off" | "mini" | "list" → esa vista
+ *   "toggle" → oculta / vuelve a la última visible
+ *   "cycle"  → mini ↔ lista (y la prende si estaba oculta)
+ */
+export async function setQueueView(token: string, view: LiveOverlayQueueView | "toggle" | "cycle") {
+  const control = await readControl(token);
+  let next: LiveOverlayQueueView;
+  if (view === "toggle") next = control.view === "off" ? control.lastView : "off";
+  else if (view === "cycle") next = (control.view === "off" ? control.lastView : control.view) === "mini" ? "list" : "mini";
+  else next = view;
+  control.view = next;
+  if (next !== "off") control.lastView = next;
+  await writeControl(token, control);
+  return next;
+}
+
+/**
+ * Tras registrar órdenes nuevas: si una VIP se saltó a alguien que compró
+ * antes, aviso "👑 VIP se adelanta". Devuelve true si avisó.
+ */
+export async function announceVipJumps(token: string, newOrderIds: number[]): Promise<boolean> {
+  if (!newOrderIds.length) return false;
+  const { rows } = await loadOrderQueue();
+  const jumped = rows.filter(
+    (row) =>
+      row.vip &&
+      newOrderIds.includes(row.id) &&
+      // Se saltó a alguien que esperaba (la orden que ya estás abriendo no cuenta).
+      rows.some(
+        (other) => !other.vip && other.openedCount === 0 && other.createdAt.getTime() < row.createdAt.getTime()
+      )
+  );
+  const latest = jumped[jumped.length - 1];
+  if (!latest) return false;
+  const control = await readControl(token);
+  control.announce = makeAnnounce("vip", latest);
+  await writeControl(token, control);
+  return true;
+}

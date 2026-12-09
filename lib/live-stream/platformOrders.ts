@@ -216,7 +216,7 @@ export async function syncPlatformOrders(
     // Cancelada/reembolsada en la plataforma: si aún no se abrió, sale de la cola.
     if (voided && !wasVoided) {
       result.voided += 1;
-      if (status === "PENDING" || status === "ACCEPTED") {
+      if (status === "PENDING") {
         nextHistory.push({ from: status, status: "REJECTED", at: nowIso, by: `Palmstreet: ${platformLabel(order)}` });
         status = "REJECTED";
       }

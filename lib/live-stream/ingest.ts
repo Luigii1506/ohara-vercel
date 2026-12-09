@@ -5,6 +5,8 @@ import { parsePalmstreetFrame, parsePurchaseText } from "./palmstreet";
 import { sanitizeOrdersSnapshot, syncPlatformOrders } from "./platformOrders";
 import { bumpPolls } from "./polls";
 import { pushOverlayState } from "./overlayPush";
+import { announceVipJumps } from "./orderQueue";
+import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import {
   matchPollOption,
   normalizeVoter,
@@ -203,6 +205,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   let viewerCount: number | null = null;
   let polls: Awaited<ReturnType<typeof activePolls>> | null = null;
   const votedPolls = new Set<number>();
+  const newOrderIds: number[] = [];
 
   for (const event of parsed.events) {
     if (typeof event.viewerCount === "number") viewerCount = event.viewerCount;
@@ -242,7 +245,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     // ── Procesador: cola de compras (solo avisos oficiales) ─────────────────
     if (event.kind === "purchase" && event.purchase) {
       try {
-        await prisma.liveStreamOrder.create({
+        const order = await prisma.liveStreamOrder.create({
           data: {
             platform,
             liveId,
@@ -258,7 +261,9 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
             currency: clip(event.purchase.currency, 10),
             firstPurchase: event.purchase.firstPurchase ?? null,
           },
+          select: { id: true },
         });
+        newOrderIds.push(order.id);
         result.orders += 1;
       } catch (error) {
         if (!isUniqueViolation(error)) throw error; // misma order_id ya registrada
@@ -286,9 +291,24 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   }
 
   // Votos nuevos → el overlay los ve al instante (WebSocket del worker).
+  let overlayDirty = false;
   if (votedPolls.size) {
     await bumpPolls(Array.from(votedPolls));
-    await pushOverlayState();
+    overlayDirty = true;
+  }
+
+  // Compras nuevas → entran a la fila del overlay; si una VIP se saltó a
+  // alguien, aviso "👑 VIP se adelanta".
+  if (newOrderIds.length) {
+    overlayDirty = true;
+    const token = getLiveOverlayToken();
+    if (token) {
+      try {
+        await announceVipJumps(token, newOrderIds);
+      } catch (error) {
+        console.error("[live-stream] VIP announce failed:", error);
+      }
+    }
   }
 
   // ── Lista de órdenes de la plataforma (backfill + estados) ───────────────
@@ -301,7 +321,11 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       parsed.orders.snapshot,
       new Date(Math.min(parsed.orders.at, Date.now()))
     );
+    // Recuperadas o canceladas: la fila cambió.
+    if (result.platformOrders.backfilled || result.platformOrders.voided) overlayDirty = true;
   }
+
+  if (overlayDirty) await pushOverlayState();
 
   // ── Salud del live (latido) ───────────────────────────────────────────────
   if (liveId) {

@@ -517,6 +517,72 @@ export type LiveOverlayPoll = {
 
 export const LIVE_OVERLAY_POLL_MAX_RECENT = 6;
 
+/**
+ * Fila de órdenes del stream (quién sigue para abrir su sobre). Igual que la
+ * encuesta, NO se guarda en el estado: se arma al leer a partir de
+ * LiveStreamOrder (fuente de verdad) — ver lib/live-stream/orderQueue.ts.
+ * Solo la vista (mini/lista/oculta) y el último aviso viven en la fila del overlay.
+ */
+export const LIVE_OVERLAY_QUEUE_VIEWS = ["off", "mini", "list"] as const;
+export type LiveOverlayQueueView = (typeof LIVE_OVERLAY_QUEUE_VIEWS)[number];
+
+export type LiveOverlayQueueItem = {
+  orderId: number;
+  username: string;
+  avatarUrl: string | null;
+  productName: string;
+  /** Sobres de la orden (cantidad × "(N Sobres)" del producto). */
+  quantity: number;
+  /** Sobres ya abiertos (0..quantity). */
+  opened: number;
+  vip: boolean;
+  createdAt: string;
+};
+
+/** Aviso grande de unos segundos: turno, prepárate, hit, VIP se adelantó. */
+export type LiveOverlayQueueAnnounce = {
+  id: string;
+  kind: "turn" | "next" | "hit" | "vip";
+  username: string;
+  avatarUrl: string | null;
+  vip: boolean;
+  /** Ej. "3× Sobre OP18". */
+  detail: string;
+  at: string;
+};
+
+export type LiveOverlayOrderQueue = {
+  view: LiveOverlayQueueView;
+  /** A quién le estás abriendo ahora (cabeza de la fila) o null si está vacía. */
+  current: LiveOverlayQueueItem | null;
+  /** Los que siguen, en orden (recortado; `total` dice cuántos hay). */
+  next: LiveOverlayQueueItem[];
+  /** Órdenes en la fila, contando la actual. */
+  total: number;
+  vipCount: number;
+  announce: LiveOverlayQueueAnnounce | null;
+};
+
+/** Cuántos "siguientes" viajan en el estado (la lista lateral muestra los que quepan). */
+export const LIVE_OVERLAY_QUEUE_MAX_NEXT = 10;
+/** Vida del aviso grande en pantalla. */
+export const LIVE_OVERLAY_QUEUE_ANNOUNCE_MS = 3200;
+
+const normalizeQueueSnapshot = (raw: unknown): LiveOverlayOrderQueue | null => {
+  if (!raw || typeof raw !== "object") return null;
+  const queue = raw as Partial<LiveOverlayOrderQueue>;
+  return {
+    view: LIVE_OVERLAY_QUEUE_VIEWS.includes(queue.view as LiveOverlayQueueView)
+      ? (queue.view as LiveOverlayQueueView)
+      : "off",
+    current: queue.current ?? null,
+    next: Array.isArray(queue.next) ? queue.next : [],
+    total: typeof queue.total === "number" ? queue.total : 0,
+    vipCount: typeof queue.vipCount === "number" ? queue.vipCount : 0,
+    announce: queue.announce ?? null,
+  };
+};
+
 const normalizePollSnapshot = (raw: unknown): LiveOverlayPoll | null => {
   if (!raw || typeof raw !== "object") return null;
   const poll = raw as Partial<LiveOverlayPoll>;
@@ -556,6 +622,8 @@ export type LiveOverlayState = {
   battleRoster: LiveOverlayBattleRoster;
   /** Encuesta del chat visible en el overlay (o null). */
   poll: LiveOverlayPoll | null;
+  /** Fila de órdenes del stream (o null si nunca se configuró). */
+  orderQueue: LiveOverlayOrderQueue | null;
   updatedAt: string;
 };
 
@@ -596,6 +664,7 @@ export const normalizeLiveOverlayState = (
         ? (s.battleRoster as LiveOverlayBattleRoster)
         : {},
     poll: normalizePollSnapshot(s?.poll),
+    orderQueue: normalizeQueueSnapshot(s?.orderQueue),
     updatedAt:
       typeof s?.updatedAt === "string"
         ? s!.updatedAt!

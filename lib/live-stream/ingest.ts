@@ -6,6 +6,7 @@ import { sanitizeOrdersSnapshot, syncPlatformOrders } from "./platformOrders";
 import { bumpPolls } from "./polls";
 import { pushOverlayState } from "./overlayPush";
 import { announceVipJumps } from "./orderQueue";
+import { parseSellerSubscription, recordVipSubscription } from "./vips";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import {
   matchPollOption,
@@ -22,7 +23,8 @@ import {
  *   frames → parser de la plataforma → eventos normalizados
  *     → filtro por cuarto (solo el live; nada del inbox del vendedor)
  *     → LiveStreamEvent (dedupe por externalId)
- *     → procesadores: cola de compras, votos de encuesta activa
+ *     → procesadores: cola de compras, votos de encuesta activa, VIP
+ *       automático al suscribirse (aviso oficial seller_subscription_created)
  *     → lista de órdenes de la plataforma: crea las que faltan (backfill) y
  *       actualiza número/estado (cancelaciones, reembolsos)
  *     → LiveStreamLive (latido, espectadores, pestañas, resumen de ventas)
@@ -49,6 +51,8 @@ export type IngestResult = {
   orders: number;
   votes: number;
   raw: number;
+  /** Suscripciones nuevas → VIP. */
+  vips?: number;
   /** Lista de órdenes de la plataforma: leídas / creadas / actualizadas. */
   platformOrders?: { seen: number; backfilled: number; updated: number; voided: number };
 };
@@ -206,6 +210,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   let polls: Awaited<ReturnType<typeof activePolls>> | null = null;
   const votedPolls = new Set<number>();
   const newOrderIds: number[] = [];
+  let newVips = 0;
 
   for (const event of parsed.events) {
     if (typeof event.viewerCount === "number") viewerCount = event.viewerCount;
@@ -270,6 +275,19 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       }
     }
 
+    // ── Procesador: suscripción a la tienda → VIP (solo el aviso oficial) ───
+    if (event.kind !== "chat") {
+      const subscription = parseSellerSubscription(event.payload);
+      if (subscription) {
+        try {
+          await recordVipSubscription(subscription);
+          newVips += 1;
+        } catch (error) {
+          console.error("[live-stream] VIP subscription failed:", error);
+        }
+      }
+    }
+
     // ── Procesador: votos de encuestas activas ──────────────────────────────
     if (event.kind === "chat" && event.text && event.username) {
       polls ??= await activePolls(platform);
@@ -323,6 +341,12 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     );
     // Recuperadas o canceladas: la fila cambió.
     if (result.platformOrders.backfilled || result.platformOrders.voided) overlayDirty = true;
+  }
+
+  // Nuevo VIP → sus órdenes pendientes se adelantan en la fila.
+  if (newVips) {
+    result.vips = newVips;
+    overlayDirty = true;
   }
 
   if (overlayDirty) await pushOverlayState();

@@ -790,7 +790,8 @@ function VipManager({ vips, act, busy }: { vips: Vip[]; act: Act; busy: string |
           <Crown className="h-4 w-4" /> VIPs · {vips.filter((vip) => vip.active).length} activos
         </span>
         <span className="text-xs text-amber-900/70">
-          Sus órdenes se saltan la fila. Se reconocen por su cuenta de Palmstreet (aunque se cambien el nombre).
+          Sus órdenes se saltan la fila. Se reconocen por su cuenta de Palmstreet (aunque se cambien el nombre). Quien se
+          suscribe en el live entra solo.
         </span>
       </div>
       <form
@@ -841,6 +842,11 @@ function VipManager({ vips, act, busy }: { vips: Vip[]; act: Act; busy: string |
               <span className="rounded-full bg-amber-100 px-1.5 text-[10px] text-amber-800">hasta {vipUntilLabel(vip.until)}</span>
             ) : null}
             {!vip.userId ? <span className="rounded-full bg-slate-100 px-1.5 text-[10px] text-slate-500">por nombre</span> : null}
+            {vip.createdBy?.startsWith("Palmstreet") ? (
+              <span className="rounded-full bg-emerald-100 px-1.5 text-[10px] text-emerald-700" title="Se suscribió en el live">
+                auto
+              </span>
+            ) : null}
             <button
               type="button"
               aria-label={`Quitar a ${vip.username} de VIPs`}

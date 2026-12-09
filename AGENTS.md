@@ -252,7 +252,10 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (despachada) / `REJECTED`. Se despacha POR ORDEN COMPLETA (`queue_dispatch`), aunque el
   producto diga "(3 Sobres)". Orden: VIP (tabla `LiveStreamVip`, `lib/live-stream/vips.ts`:
   suscriptores de Palmstreet, por `userId` o nombre, `until` para cancelados con acceso; se
-  agregan/quitan desde el panel: 👑 VIPs o la corona de una orden) → el que compró primero; solo
+  agregan/quitan desde el panel: 👑 VIPs o la corona de una orden; quien se suscribe en el live
+  entra solo por el aviso oficial `seller_subscription_created` de `live_show_system_uid` con
+  nuestro `seller_id` — NO `live_subscribed` ni `ext.subscriber_badge`, que arma el cliente) →
+  el que compró primero; solo
   el live actual (`pickCurrentLive`). Llave de orden: `queueKey ?? createdAt − (VIP ? 1e13 : 0)`;
   arrastrar en el panel (`queue_move`, dnd-kit) fija `queueKey` entre los vecinos y
   `queue_reset_order` vuelve al automático. En el overlay: franja mini (arriba/abajo), lista con nombres o solo

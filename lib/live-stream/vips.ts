@@ -13,9 +13,22 @@ import prisma from "@/lib/prisma";
  * esa fecha; después deja de ser VIP sola.
  *
  * Al agregar o quitar a alguien, sus órdenes en la fila se reacomodan solas.
+ *
+ * Automático: cuando alguien se suscribe en el live, Palmstreet manda al chat
+ * el aviso oficial `seller_subscription_created` (remitente del sistema
+ * `live_show_system_uid`, con buyer_id/buyer_name/plan_name/seller_id) y
+ * `ingest.ts` lo da de alta aquí (`recordVipSubscription`). OJO: NO confundir
+ * con `live_subscribed` (lo manda el propio usuario: es "recordarme el live",
+ * gratis) ni con la insignia `ext.subscriber_badge` de sus mensajes (el `ext`
+ * lo arma el cliente: no es prueba).
  */
 
 const PLATFORM = "palmstreet";
+/** Tienda de Ohara en Palmstreet (seller_id de los avisos de suscripción). */
+export const PALMSTREET_SELLER_ID = process.env.PALMSTREET_SELLER_ID || "fPmmCwg7jBPMX9eFgBIrQ40XxgC2";
+const PALMSTREET_SYSTEM_UID = "live_show_system_uid";
+/** createdBy de los VIPs dados de alta por una suscripción. */
+export const VIP_AUTO_SOURCE = "Palmstreet (suscripción)";
 /** La lista se relee a lo más cada 10 s (cada servidor tiene su copia). */
 const CACHE_MS = 10_000;
 
@@ -85,4 +98,62 @@ export async function getVipMatcher(): Promise<VipMatcher> {
 /** Tras agregar/quitar un VIP: que este servidor relea la lista ya. */
 export function invalidateVipCache() {
   cache = null;
+}
+
+// ─── Suscripciones automáticas ────────────────────────────────────────────
+
+export type VipSubscription = {
+  userId: string;
+  username: string;
+  plan: string | null;
+  subscriptionId: string | null;
+};
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+const asText = (value: unknown) => (typeof value === "string" && value.trim() ? value.trim() : null);
+
+/**
+ * Aviso oficial de suscripción a la tienda, o null. Solo cuenta si lo manda
+ * el sistema de Palmstreet y es de NUESTRA tienda.
+ */
+export function parseSellerSubscription(payload: unknown): VipSubscription | null {
+  const msg = asRecord(payload);
+  const body = asRecord(msg?.body);
+  if (!msg || !body || body.customEvent !== "seller_subscription_created") return null;
+  if (msg.fromUserId !== PALMSTREET_SYSTEM_UID) return null;
+  const exts = asRecord(body.customExts);
+  if (!exts || exts.seller_id !== PALMSTREET_SELLER_ID) return null;
+  const userId = asText(exts.buyer_id);
+  const username = asText(exts.buyer_name);
+  if (!userId || !username) return null;
+  return {
+    userId: userId.slice(0, 120),
+    username: username.replace(/^@/, "").slice(0, 120),
+    plan: asText(exts.plan_name),
+    subscriptionId: asText(exts.subscription_id),
+  };
+}
+
+/**
+ * Alta (o reactivación) de un VIP por suscripción: quita el `until` si estaba
+ * cancelado y le pega su userId si lo habían agregado solo por nombre.
+ */
+export async function recordVipSubscription(sub: VipSubscription) {
+  const note = [sub.plan, sub.subscriptionId && `suscripción ${sub.subscriptionId}`].filter(Boolean).join(" · ") || null;
+  const existing =
+    (await prisma.liveStreamVip.findFirst({ where: { platform: PLATFORM, userId: sub.userId } })) ??
+    (await prisma.liveStreamVip.findFirst({
+      where: { platform: PLATFORM, userId: null, username: { equals: sub.username, mode: "insensitive" } },
+    }));
+  const vip = existing
+    ? await prisma.liveStreamVip.update({
+        where: { id: existing.id },
+        data: { userId: sub.userId, username: sub.username, until: null, note },
+      })
+    : await prisma.liveStreamVip.create({
+        data: { platform: PLATFORM, userId: sub.userId, username: sub.username, note, createdBy: VIP_AUTO_SOURCE },
+      });
+  invalidateVipCache();
+  return { vip, created: !existing };
 }

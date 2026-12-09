@@ -5,6 +5,8 @@ import {
   LIVE_OVERLAY_QUEUE_ANNOUNCE_MS,
   LIVE_OVERLAY_QUEUE_BOARD_PAGE_MS,
   LIVE_OVERLAY_QUEUE_BOARD_PER_PAGE,
+  LIVE_OVERLAY_SHOUTOUT_MS,
+  type LiveOverlayShoutout,
   type LiveOverlayQueueBoard,
   type LiveOverlayQueueItem,
   type LiveOverlayOrderQueue,
@@ -428,6 +430,110 @@ export function QueueAnnounceCard({ announce, className = "" }: { announce: Live
             {announce.detail}
           </span>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+// ─── Agradecimientos: suscripción / propina ───────────────────────────────
+
+/** Solo se muestran si llegaron hace poco (recargar OBS no los repite). */
+const SHOUTOUT_FRESH_MS = 20_000;
+
+/**
+ * Cola de agradecimientos: cada uno una vez (por id), uno por uno, y espera
+ * mientras haya aviso de turno o tablero en pantalla (`blocked`). `onShow`
+ * lanza el confeti / sonido.
+ */
+export function useShoutouts(
+  list: LiveOverlayShoutout[] | undefined,
+  blocked: boolean,
+  onShow: (shoutout: LiveOverlayShoutout) => void
+) {
+  const [shown, setShown] = useState<LiveOverlayShoutout | null>(null);
+  const [pending, setPending] = useState(0);
+  const seen = useRef<Set<string>>(new Set());
+  const queue = useRef<LiveOverlayShoutout[]>([]);
+  const timer = useRef<number | undefined>(undefined);
+  const onShowRef = useRef(onShow);
+  onShowRef.current = onShow;
+
+  useEffect(() => {
+    let added = 0;
+    for (const item of list ?? []) {
+      if (seen.current.has(item.id)) continue;
+      seen.current.add(item.id);
+      if (Date.now() - Date.parse(item.at) <= SHOUTOUT_FRESH_MS) {
+        queue.current.push(item);
+        added += 1;
+      }
+    }
+    if (added) setPending((n) => n + added);
+  }, [list]);
+
+  useEffect(() => {
+    if (shown || blocked) return;
+    const next = queue.current.shift();
+    if (!next) return;
+    setShown(next);
+    setPending(queue.current.length);
+    onShowRef.current(next);
+    playOverlaySfx(next.kind === "sub" ? "levelup" : "coin");
+    timer.current = window.setTimeout(() => setShown(null), LIVE_OVERLAY_SHOUTOUT_MS);
+  }, [shown, blocked, pending]);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return shown;
+}
+
+const formatTip = (amount: number) =>
+  `$${amount.toLocaleString("es-MX", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+
+export function ShoutoutCard({ shoutout, className = "" }: { shoutout: LiveOverlayShoutout; className?: string }) {
+  const sub = shoutout.kind === "sub";
+  return (
+    // Centrada en la zona segura, igual que los avisos de la fila.
+    <div
+      className={`${className} pointer-events-none absolute z-[56] flex items-center justify-center`}
+      style={{ left: SAFE_ZONE.left, top: SAFE_ZONE.top, width: SAFE_ZONE.width, height: SAFE_ZONE.height }}
+    >
+      <div
+        key={shoutout.id}
+        className="flex max-w-full flex-col items-center gap-2.5 rounded-[26px] border-[5px] px-8 pb-5 pt-5 text-center"
+        style={{
+          background: PALM.ink,
+          borderColor: PALM.ink,
+          boxShadow: stickerShadow(10),
+          animation: `overlay-queue-announce ${LIVE_OVERLAY_SHOUTOUT_MS}ms cubic-bezier(0.34,1.4,0.5,1) forwards`,
+        }}
+      >
+        <span
+          className="-skew-x-6 rounded-2xl border-[4px] px-4 py-1.5 text-[34px] uppercase leading-none"
+          style={{ background: sub ? VIP : PALM.lime, color: PALM.ink, borderColor: PALM.white }}
+        >
+          {sub ? "⭐ ¡Nuevo suscriptor!" : "💸 ¡Propina!"}
+        </span>
+        <QueueAvatar item={shoutout} size={84} ring={sub ? VIP : PALM.lime} />
+        <span
+          className="max-w-full truncate text-[44px] leading-tight"
+          style={{ color: sub ? VIP : PALM.white, ...outlinedText(3, 4) }}
+        >
+          {handle(shoutout.username)}
+        </span>
+        {sub ? (
+          <span className="max-w-full truncate text-[22px] uppercase leading-none tracking-wide" style={{ color: PALM.lime }}>
+            👑 {shoutout.plan || "VIP"} · ¡Gracias!
+          </span>
+        ) : (
+          <>
+            <span className="text-[56px] leading-none tabular-nums" style={{ color: VIP, ...outlinedText(3, 4) }}>
+              {formatTip(shoutout.amount ?? 0)}
+            </span>
+            <span className="text-[22px] uppercase leading-none tracking-wide" style={{ color: PALM.lime }}>
+              ¡Gracias por el apoyo!
+            </span>
+          </>
+        )}
       </div>
     </div>
   );

@@ -560,6 +560,28 @@ export type LiveOverlayQueueAnnounce = {
 };
 
 /**
+ * Anuncio de agradecimiento (mismo estilo que los de la fila): alguien se
+ * suscribió (con confeti) o dio propina. Van en cola: no pisan el aviso de
+ * turno ni el tablero, esperan a que terminen.
+ */
+export type LiveOverlayShoutout = {
+  id: string;
+  kind: "sub" | "tip";
+  username: string;
+  avatarUrl: string | null;
+  /** Propina (en la moneda del live; Palmstreet MX = pesos). */
+  amount: number | null;
+  /** Suscripción: nombre del plan ("Tripulación VIP"). */
+  plan: string | null;
+  at: string;
+};
+
+/** Cuánto dura cada anuncio de agradecimiento en pantalla. */
+export const LIVE_OVERLAY_SHOUTOUT_MS = 5200;
+/** Solo se mandan al overlay los de los últimos 2 min (los viejos no se repiten). */
+export const LIVE_OVERLAY_SHOUTOUT_WINDOW_MS = 120_000;
+
+/**
  * Tablero "fila completa": toda la fila en páginas (2 columnas × 8) para que la
  * gente vea cuándo le toca. Se muestra unos segundos y se oculta solo.
  */
@@ -587,6 +609,8 @@ export type LiveOverlayOrderQueue = {
   board: LiveOverlayQueueBoard | null;
   /** Toda la fila, en orden (solo mientras el tablero está activo). */
   full: LiveOverlayQueueItem[];
+  /** Agradecimientos recientes (suscripción / propina), del más viejo al más nuevo. */
+  shoutouts?: LiveOverlayShoutout[];
 };
 
 /** Tablero: órdenes por página, tiempo por página y tope de órdenes. */
@@ -624,6 +648,9 @@ const normalizeQueueSnapshot = (raw: unknown): LiveOverlayOrderQueue | null => {
     full: Array.isArray(queue.full) ? queue.full : [],
     vipCount: typeof queue.vipCount === "number" ? queue.vipCount : 0,
     announce: queue.announce ?? null,
+    shoutouts: Array.isArray(queue.shoutouts)
+      ? queue.shoutouts.filter((item) => item && typeof item.id === "string" && typeof item.at === "string")
+      : [],
   };
 };
 

@@ -785,7 +785,8 @@ function VipManager({ vips, act, busy }: { vips: Vip[]; act: Act; busy: string |
   );
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-3">
-      <div className="flex flex-col">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex min-w-0 flex-col">
         <span className="flex items-center gap-1.5 text-sm font-bold text-amber-950">
           <Crown className="h-4 w-4" /> VIPs · {vips.filter((vip) => vip.active).length} activos
         </span>
@@ -793,6 +794,28 @@ function VipManager({ vips, act, busy }: { vips: Vip[]; act: Act; busy: string |
           Sus órdenes se saltan la fila. Se reconocen por su cuenta de Palmstreet (aunque se cambien el nombre). Quien se
           suscribe en el live entra solo.
         </span>
+      </div>
+        <div className="flex flex-col items-end gap-1">
+          <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-900/60">Probar anuncio (sale en el stream)</span>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              disabled={busy === "shoutout-sub"}
+              onClick={() => act({ action: "shoutout_test", kind: "sub" }, "shoutout-sub")}
+              className="h-8 rounded-full bg-white px-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 disabled:opacity-40"
+            >
+              ⭐ Suscripción
+            </button>
+            <button
+              type="button"
+              disabled={busy === "shoutout-tip"}
+              onClick={() => act({ action: "shoutout_test", kind: "tip" }, "shoutout-tip")}
+              className="h-8 rounded-full bg-white px-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-200 disabled:opacity-40"
+            >
+              💸 Propina
+            </button>
+          </div>
+        </div>
       </div>
       <form
         className="flex flex-col gap-2 sm:flex-row"

@@ -264,6 +264,10 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (`components/live-overlay/scenes/OrderQueue.tsx`); vista, posición, último aviso y deshacer
   viven en `LiveOverlayState.orderQueue`. Teclado: acciones `queue_*` de `/api/live/device`
   (página "Ohara · Fila" del plugin).
+- Agradecimientos en el overlay (`announceShoutout` → `LiveOverlayState.orderQueue.shoutouts`,
+  `ShoutoutCard` en `scenes/OrderQueue.tsx`): suscripción (con confeti) y propina (`send_tip`,
+  monto en `ext.amount`; sin aviso del sistema que la confirme, así que solo se usa para el
+  anuncio). Van en cola y esperan al aviso de turno / tablero. Probar: botones en 👑 VIPs.
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
   otro procesador en `ingest.ts` sobre los mismos eventos.

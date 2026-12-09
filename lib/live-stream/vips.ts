@@ -105,6 +105,7 @@ export function invalidateVipCache() {
 export type VipSubscription = {
   userId: string;
   username: string;
+  avatarUrl: string | null;
   plan: string | null;
   subscriptionId: string | null;
 };
@@ -130,6 +131,7 @@ export function parseSellerSubscription(payload: unknown): VipSubscription | nul
   return {
     userId: userId.slice(0, 120),
     username: username.replace(/^@/, "").slice(0, 120),
+    avatarUrl: asText(exts.buyer_avatar)?.slice(0, 1000) ?? null,
     plan: asText(exts.plan_name),
     subscriptionId: asText(exts.subscription_id),
   };
@@ -156,4 +158,36 @@ export async function recordVipSubscription(sub: VipSubscription) {
       });
   invalidateVipCache();
   return { vip, created: !existing };
+}
+
+// ─── Propinas ─────────────────────────────────────────────────────────────
+
+/** Tope de propina que se anuncia (por si alguien manda un monto absurdo). */
+const TIP_MAX = 100_000;
+
+export type LiveTip = { userId: string | null; username: string; avatarUrl: string | null; amount: number };
+
+/**
+ * Propina (`send_tip`): la manda la cuenta de quien dio la propina, con el
+ * monto en `ext.amount`. No hay aviso del sistema que la confirme, así que
+ * solo se usa para el anuncio en pantalla (no mueve dinero ni la fila).
+ */
+export function parseTip(payload: unknown): LiveTip | null {
+  const msg = asRecord(payload);
+  const body = asRecord(msg?.body);
+  const ext = asRecord(msg?.ext);
+  if (!msg || !body || !ext || body.customEvent !== "send_tip") return null;
+  const amount = typeof ext.amount === "number" ? ext.amount : Number(ext.amount);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > TIP_MAX) return null;
+  const userId = asText(msg.fromUserId) ?? asText(ext.user_id);
+  // El remitente tiene que ser el mismo que dice el mensaje.
+  if (ext.user_id && userId !== ext.user_id) return null;
+  const username = asText(ext.name);
+  if (!username) return null;
+  return {
+    userId,
+    username: username.replace(/^@/, "").slice(0, 120),
+    avatarUrl: asText(ext.avatar)?.slice(0, 1000) ?? null,
+    amount: Math.round(amount * 100) / 100,
+  };
 }

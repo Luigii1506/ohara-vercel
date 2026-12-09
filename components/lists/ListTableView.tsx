@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { ClaimChip } from "@/components/lists/claims/ClaimBadge";
+import type { ClaimBadge } from "@/components/lists/claims/useListClaims";
 import {
   ArrowDown,
   ArrowLeft,
@@ -28,6 +30,8 @@ export interface TableListCard {
   column: number | null;
   isMissing?: boolean;
   isSold?: boolean;
+  /** Apartada / tuya / en espera (carpeta de venta). */
+  claimBadge?: ClaimBadge | null;
   card: CardWithCollectionData;
 }
 
@@ -45,7 +49,7 @@ type Props<T extends TableListCard> = {
   getCurrency: (listCard: T) => string | null | undefined;
   formatMoney: (value: number, currency?: string | null) => string;
   getTcgUrl: (card: CardWithCollectionData) => string | null;
-  onCardClick: (card: CardWithCollectionData) => void;
+  onCardClick: (card: CardWithCollectionData, listCard?: T) => void;
   onBack: () => void;
   /** Vuelve a la vista visual (carpeta o cuadrícula). */
   onExitTable: () => void;
@@ -256,6 +260,8 @@ export default function ListTableView<T extends TableListCard>({
       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
         Faltante
       </span>
+    ) : listCard.claimBadge ? (
+      <ClaimChip badge={listCard.claimBadge} />
     ) : null;
 
   const priceText = (listCard: T, price: number | null) =>
@@ -465,7 +471,7 @@ export default function ListTableView<T extends TableListCard>({
                     return (
                       <tr
                         key={listCard.id}
-                        onClick={() => onCardClick(listCard.card)}
+                        onClick={() => onCardClick(listCard.card, listCard)}
                         className="cursor-pointer transition hover:bg-slate-50"
                       >
                         <td className="px-3 py-2">
@@ -540,7 +546,7 @@ export default function ListTableView<T extends TableListCard>({
                 return (
                   <div
                     key={listCard.id}
-                    onClick={() => onCardClick(listCard.card)}
+                    onClick={() => onCardClick(listCard.card, listCard)}
                     className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 shadow-sm active:bg-slate-50"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}

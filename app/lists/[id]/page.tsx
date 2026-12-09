@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2 } from "lucide-react";
+import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2, Hand } from "lucide-react";
 import Link from "next/link";
 import { toast } from "react-toastify";
 import { MainContentSkeleton } from "@/components/skeletons";
@@ -17,6 +17,15 @@ import { CollectionReportDrawer } from "@/components/lists/report";
 import { SnapshotsDrawer } from "@/components/lists/snapshots";
 import ListTableView from "@/components/lists/ListTableView";
 import { convertForListDisplay } from "@/lib/lists/currency";
+import {
+  ClaimPanel,
+  ClaimRibbon,
+  MyClaimsDrawer,
+  OwnerClaimsDrawer,
+  claimBadgeOf,
+  useListClaims,
+  type ClaimBadge,
+} from "@/components/lists/claims";
 
 import { Oswald } from "next/font/google";
 
@@ -39,6 +48,8 @@ interface ListCard {
   isSold?: boolean;
   soldAt?: string | null;
   soldPrice?: number | string | null;
+  /** Apartada / tuya / en espera (carpeta de venta). */
+  claimBadge?: ClaimBadge | null;
   card: CardWithCollectionData;
 }
 
@@ -50,6 +61,8 @@ interface UserList {
   isCollection: boolean;
   isPublic: boolean;
   hideTcgLink: boolean;
+  /** Carpeta de venta: se pueden apartar cartas. */
+  claimsEnabled?: boolean;
   displayCurrency?: string | null;
   exchangeRate?: number | string | null;
   totalPages: number;
@@ -129,9 +142,31 @@ const ListDetailPage = () => {
     }));
   }, [snapshotData]);
 
-  const displayedCards: ListCard[] = viewingSnapshotId
-    ? snapshotCards
-    : list?.cards ?? [];
+  // ---- Apartados (carpeta de venta compartida en el stream) ----
+  // Solo en vivo (no en snapshots), y si la carpeta acepta apartados o es mía
+  // (el dueño ve el panel aunque estén apagados, para prenderlos).
+  const claimsOn = Boolean(list && !viewingSnapshotId && (list.claimsEnabled || isOwner));
+  const claims = useListClaims(claimsOn && list ? list.id : null);
+  const [showMyClaims, setShowMyClaims] = useState(false);
+  const [showOwnerClaims, setShowOwnerClaims] = useState(false);
+  const claimsView = claimsOn ? claims.view : null;
+  // Con un panel de apartados abierto, los botones flotantes se esconden (en
+  // el celular quedarían encima de la hoja).
+  const claimsDrawerOpen = showMyClaims || showOwnerClaims;
+  const myClaims = claimsView?.mine ?? [];
+  const myOpenClaims = myClaims.filter((c) => c.status === "ACTIVE" || c.status === "WAITING");
+  const myClaimsTotal = myClaims
+    .filter((c) => c.status === "ACTIVE")
+    .reduce((sum, c) => sum + (c.price ?? 0), 0);
+
+  const displayedCards: ListCard[] = useMemo(() => {
+    const base = viewingSnapshotId ? snapshotCards : list?.cards ?? [];
+    if (!claimsView) return base;
+    return base.map((listCard) => ({
+      ...listCard,
+      claimBadge: claimBadgeOf(claimsView.cards[listCard.id]),
+    }));
+  }, [viewingSnapshotId, snapshotCards, list?.cards, claimsView]);
 
   // Helper functions for price handling
   const getNumericPrice = (value: any) => {
@@ -246,6 +281,9 @@ const ListDetailPage = () => {
 
   const [selectedCard, setSelectedCard] =
     useState<CardWithCollectionData | null>(null);
+  // La carta de la carpeta que se abrió (para apartarla). null si se abrió
+  // desde un lugar sin posición.
+  const [selectedListCardId, setSelectedListCardId] = useState<number | null>(null);
   const [showLargeImage, setShowLargeImage] = useState(false);
   const [backcardPositions, setBackcardPositions] = useState<
     Map<string, string | null>
@@ -490,6 +528,11 @@ const ListDetailPage = () => {
     fetchList();
   }, [listId]);
 
+  // Llegó con su link personal: ya ve sus apartados en este dispositivo.
+  useEffect(() => {
+    if (claims.recovered) toast.success("Listo: tus apartados están en este dispositivo");
+  }, [claims.recovered]);
+
   // Cuando la URL trae ?snapshot=<id>, cargamos ese snapshot congelado en
   // vez del estado en vivo de la carpeta.
   useEffect(() => {
@@ -527,9 +570,62 @@ const ListDetailPage = () => {
     router.push(`${url.pathname}${url.search}`);
   };
 
-  const handleCardClick = (card: CardWithCollectionData) => {
+  const handleCardClick = (card: CardWithCollectionData, listCard?: { id?: number } | null) => {
     setSelectedCard(card);
+    setSelectedListCardId(typeof listCard?.id === "number" ? listCard.id : null);
     setShowLargeImage(true);
+  };
+
+  // Botones de apartados: "Mis apartados" (público) / "Apartados" (dueño).
+  const renderClaimButtons = (variant: "floating" | "header") => {
+    if (!claimsOn) return null;
+    const floating = variant === "floating";
+    if (isOwner) {
+      const pending = claimsView?.summary ? claimsView.summary.active + claimsView.summary.waiting : 0;
+      return (
+        <button
+          onClick={() => setShowOwnerClaims(true)}
+          className={
+            floating
+              ? "flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg transition-all hover:scale-105 hover:bg-amber-300"
+              : "flex h-9 items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800 hover:bg-amber-100"
+          }
+          title="Quién apartó qué y cuánto te deben"
+        >
+          <Hand className="h-4 w-4" />
+          <span>Apartados</span>
+          {pending ? (
+            <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{pending}</span>
+          ) : null}
+          {!claimsView?.enabled ? <span className="text-[10px] font-semibold uppercase opacity-70">apagado</span> : null}
+        </button>
+      );
+    }
+    if (!claimsView?.enabled && myClaims.length === 0) return null;
+    return (
+      <button
+        onClick={() => setShowMyClaims(true)}
+        className={
+          floating
+            ? "flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg transition-all hover:scale-105 hover:bg-amber-300"
+            : "flex h-9 items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800 hover:bg-amber-100"
+        }
+        title="Ver y quitar tus apartados"
+      >
+        <Hand className="h-4 w-4" />
+        {myOpenClaims.length ? (
+          <>
+            <span>Mis apartados</span>
+            <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{myOpenClaims.length}</span>
+            {myClaimsTotal > 0 ? (
+              <span className="tabular-nums">{formatCurrency(myClaimsTotal, myClaims[0]?.currency)}</span>
+            ) : null}
+          </>
+        ) : (
+          <span>Toca una carta para apartarla</span>
+        )}
+      </button>
+    );
   };
 
   // Handle page change from flipbook
@@ -706,6 +802,7 @@ const ListDetailPage = () => {
                   <span className="hidden sm:inline">Snapshots</span>
                 </Button>
               )}
+              {renderClaimButtons("header")}
               <Button
                 onClick={() => setTableView(true)}
                 variant="outline"
@@ -732,7 +829,7 @@ const ListDetailPage = () => {
                   <div
                     key={listCard.id}
                     className="bg-white rounded-lg shadow-md overflow-hidden cursor-pointer hover:shadow-lg transition-all duration-200 hover:scale-105"
-                    onClick={() => handleCardClick(listCard.card)}
+                    onClick={() => handleCardClick(listCard.card, listCard)}
                   >
                     <div className="aspect-[3/4] relative">
                       <img
@@ -751,6 +848,9 @@ const ListDetailPage = () => {
                         <div className="pointer-events-none absolute inset-x-[-15%] top-[38%] -rotate-[18deg] bg-slate-900/85 py-1 text-center text-[10px] font-black uppercase tracking-widest text-white shadow-md">
                           Vendida
                         </div>
+                      )}
+                      {listCard.claimBadge && !listCard.isSold && (
+                        <ClaimRibbon badge={listCard.claimBadge} />
                       )}
                       {listCard.quantity > 1 && (
                         <div className="absolute -top-1 -right-1 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold border-2 border-white shadow-md">
@@ -923,6 +1023,7 @@ const ListDetailPage = () => {
             showTotal={isOwner || isAdmin}
             actions={
               <>
+                {renderClaimButtons("header")}
                 {!isOwner && isLoggedIn && (
                   <Button
                     onClick={handleImportList}
@@ -1000,7 +1101,9 @@ const ListDetailPage = () => {
             <div className="flex flex-col items-center gap-3 px-5 mb-3">
               <img
                 src={selectedCard.src}
-                className="max-w-full max-h-[calc(100dvh-200px)] object-contain rounded-lg shadow-2xl"
+                className={`max-w-full object-contain rounded-lg shadow-2xl ${
+                  claimsOn ? "max-h-[calc(100dvh-330px)]" : "max-h-[calc(100dvh-200px)]"
+                }`}
                 alt={selectedCard.name}
               />
               <div className="text-white text-lg font-[400] text-center px-5">
@@ -1034,10 +1137,52 @@ const ListDetailPage = () => {
                   return null;
                 })()}
               </div>
+              {claimsOn && selectedListCardId !== null ? (
+                <ClaimPanel
+                  listCardId={selectedListCardId}
+                  isSold={Boolean(list.cards.find((c) => c.id === selectedListCardId)?.isSold)}
+                  claims={claims}
+                  isLoggedIn={isLoggedIn}
+                />
+              ) : null}
             </div>
           </div>
         </div>
       )}
+
+      {/* "Mis apartados" (público) en carpetas: abajo a la izquierda, libre en el
+          celular (la pila de la derecha son solo íconos). */}
+      {list.isOrdered && !isTableView && !isOwner && claimsOn && !claimsDrawerOpen ? (
+        <div className="fixed bottom-6 left-4 z-[60] max-w-[calc(100vw-6rem)] sm:left-6">
+          {renderClaimButtons("floating")}
+        </div>
+      ) : null}
+
+      {/* Apartados: los míos (público) y el panel del dueño */}
+      {claimsOn && !isOwner ? (
+        <MyClaimsDrawer
+          isOpen={showMyClaims}
+          onClose={() => setShowMyClaims(false)}
+          claims={claims}
+          formatMoney={formatCurrency}
+          isLoggedIn={isLoggedIn}
+          onOpenCard={(item) => {
+            const listCard = list.cards.find((c) => c.id === item.listCardId);
+            if (!listCard) return;
+            setShowMyClaims(false);
+            handleCardClick(listCard.card, listCard);
+          }}
+        />
+      ) : null}
+      {claimsOn && isOwner ? (
+        <OwnerClaimsDrawer
+          isOpen={showOwnerClaims}
+          onClose={() => setShowOwnerClaims(false)}
+          claims={claims}
+          listName={list.name}
+          formatMoney={formatCurrency}
+        />
+      ) : null}
 
       {/* Admin Report Drawer */}
       {list && (
@@ -1062,7 +1207,7 @@ const ListDetailPage = () => {
       )}
 
       {/* Floating Admin Report Button for Folders */}
-      {isAdmin && list?.isOrdered && !isTableView && (
+      {isAdmin && list?.isOrdered && !isTableView && !claimsDrawerOpen && (
         <button
           onClick={() => setShowReportDrawer(true)}
           className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-full shadow-lg transition-all hover:scale-105"
@@ -1075,7 +1220,7 @@ const ListDetailPage = () => {
 
       {/* Floating Snapshots Button para carpetas ordenadas (dueño, no Colección).
           Anclado a la izquierda para no chocar con el stack de botones de la derecha. */}
-      {isOwner && list?.isOrdered && !list?.isCollection && !isTableView && (
+      {isOwner && list?.isOrdered && !list?.isCollection && !isTableView && !claimsDrawerOpen && (
         <button
           onClick={() => setShowSnapshotsDrawer(true)}
           className="fixed bottom-6 left-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-full shadow-lg transition-all hover:scale-105"
@@ -1089,12 +1234,13 @@ const ListDetailPage = () => {
       {/* Botones flotantes en carpetas: importar copia (si no es mía) + toggle admin.
           Abajo-derecha, apilados ARRIBA del botón Report (la izquierda/arriba
           chocaban con el navbar). */}
-      {list?.isOrdered && !isTableView && (
+      {list?.isOrdered && !isTableView && !claimsDrawerOpen && (
         <div
           className={`fixed right-6 z-[60] flex flex-col items-end gap-2 ${
             isAdmin && list?.isOrdered ? "bottom-24" : "bottom-6"
           }`}
         >
+          {isOwner ? renderClaimButtons("floating") : null}
           {!isOwner && isLoggedIn && (
             <button
               onClick={handleImportList}

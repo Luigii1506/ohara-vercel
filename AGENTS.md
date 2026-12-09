@@ -218,6 +218,26 @@ TCGplayer con el mismo formato que su API. Categoría One Piece = `68`.
 
 ---
 
+## 🖐️ Apartados en carpetas de venta (`/lists/[id]`)
+
+La gente del stream (con o sin cuenta) aparta cartas de una carpeta pública para comprarlas.
+
+- `lib/lists/claims.ts` — lógica (`UserListClaim`): el primero aparta (`ACTIVE`), los demás
+  quedan en espera (`WAITING`) por orden; cancelar/liberar sube al siguiente. Una carta con
+  `quantity` N admite N apartados. No vence: el dueño marca pagada (`PAID` → la carta queda
+  `isSold` al precio apartado) o libera (`RELEASED`). Apartar bloquea la fila de la carta
+  (`FOR UPDATE`) con lo mínimo dentro de la transacción (20 a la vez → 1 apartada, 19 en espera).
+- Invitados: el navegador guarda una llave aleatoria (`x-claim-key`, solo se guarda su sha256);
+  link personal `?apartados=<llave>` para otro dispositivo. Límite por invitado: `claimGuestLimit`.
+- API: `app/api/lists/[id]/claims` (GET vista, POST apartar, PATCH dueño: ajustes u
+  `op: paid|unpaid|release`) y `claims/[claimId]` (DELETE: cancelar lo propio).
+  La vista pública no trae contacto; el dueño ve compradores con contacto y totales.
+- UI: `components/lists/claims/` (panel en el visor de la carta, franja "Apartada" en la
+  carpeta/cuadrícula/tabla, "Mis apartados", panel del dueño). Se prende por carpeta
+  (`UserList.claimsEnabled`, apagado por defecto). Pensado para celular.
+
+---
+
 ## 📺 Live Stream (chat de Palmstreet)
 
 Palmstreet no tiene API pública. Una extensión de Chrome propia

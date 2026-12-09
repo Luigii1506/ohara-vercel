@@ -21,7 +21,8 @@ interface FolderContainerProps {
   shareUrl?: string;
   // Interaction handlers
   isEditing?: boolean;
-  onCardClick?: (card: CardWithCollectionData) => void;
+  /** `listCard` = la carta de la carpeta (posición, apartados…) cuando la hay. */
+  onCardClick?: (card: CardWithCollectionData, listCard?: any) => void;
   onPositionClick?: (row: number, col: number) => void;
   onDragHandlers?: {
     onDragOver: (e: React.DragEvent) => void;

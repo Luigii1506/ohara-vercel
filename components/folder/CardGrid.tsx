@@ -5,6 +5,7 @@ import { CardWithCollectionData } from "@/types";
 import { GridCard, FolderDimensions } from "./types";
 import { convertForListDisplay } from "@/lib/lists/currency";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { ClaimRibbon } from "@/components/lists/claims/ClaimBadge";
 
 interface CardGridProps {
   cards: GridCard[][];
@@ -16,7 +17,8 @@ interface CardGridProps {
   /** Moneda de despliegue de la carpeta (ej. "MXN") y su tipo de cambio fijo. */
   displayCurrency?: string | null;
   exchangeRate?: number | string | null;
-  onCardClick?: (card: CardWithCollectionData) => void;
+  /** `listCard` = la carta de la carpeta (posición, apartados…) cuando la hay. */
+  onCardClick?: (card: CardWithCollectionData, listCard?: any) => void;
   onPositionClick?: (row: number, col: number, page?: number) => void;
   onDragHandlers?: {
     onDragOver: (e: React.DragEvent) => void;
@@ -225,7 +227,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                             return;
                           }
                           if (onCardClick && cell.card) {
-                            onCardClick(cell.card);
+                            onCardClick(cell.card, cell.existing);
                           }
                         }}
                       >
@@ -252,6 +254,11 @@ export const CardGrid: React.FC<CardGridProps> = ({
                         <div className="pointer-events-none absolute inset-x-[-15%] top-[38%] z-10 -rotate-[18deg] bg-slate-900/85 py-1 text-center text-[10px] font-black uppercase tracking-widest text-white shadow-md">
                           Vendida
                         </div>
+                      )}
+
+                      {/* Apartada (carpeta de venta compartida en el stream) */}
+                      {cell.existing?.claimBadge && !cell.existing?.isSold && (
+                        <ClaimRibbon badge={cell.existing.claimBadge} />
                       )}
 
                       {/* Consignatario - a quién le pertenece esta carta dentro de la carpeta */}

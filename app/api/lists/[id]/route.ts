@@ -74,7 +74,8 @@ export async function GET(
       where: whereConditions,
       include: {
         user: {
-          select: { name: true, email: true },
+          // Sin email: esta respuesta es pública (carpetas compartidas).
+          select: { name: true },
         },
         _count: {
           select: { cards: true },

@@ -87,7 +87,11 @@ type ClaimRow = Prisma.UserListClaimGetPayload<{
         column: true;
         quantity: true;
         isSold: true;
-        card: { select: { id: true; name: true; code: true; src: true } };
+        customPrice: true;
+        customCurrency: true;
+        card: {
+          select: { id: true; name: true; code: true; src: true; midPrice: true; marketPrice: true; priceCurrency: true };
+        };
       };
     };
   };
@@ -142,14 +146,23 @@ export type ClaimsView = {
   summary?: { active: number; waiting: number; paid: number; activeTotal: number; paidTotal: number; buyers: number };
 };
 
+/**
+ * Precio del apartado: el de cuando se apartó (no cambia si TCGplayer sube o
+ * baja). Si en ese momento la carta no tenía precio, el actual.
+ */
+const claimPrice = (row: ClaimRow) => {
+  const saved = toNumber(row.price);
+  if (saved !== null) return { price: saved, currency: row.currency };
+  return priceOf(row.listCard);
+};
+
 const toItem = (row: ClaimRow, position: number | null): ClaimItem => ({
   id: row.id,
   listCardId: row.listCardId,
   status: row.status as ClaimStatus,
   position,
   name: row.name,
-  price: toNumber(row.price),
-  currency: row.currency,
+  ...claimPrice(row),
   createdAt: row.createdAt.toISOString(),
   card: {
     id: row.listCard.card.id,
@@ -182,7 +195,11 @@ export async function getClaimsView(
           column: true,
           quantity: true,
           isSold: true,
-          card: { select: { id: true, name: true, code: true, src: true } },
+          customPrice: true,
+          customCurrency: true,
+          card: {
+            select: { id: true, name: true, code: true, src: true, midPrice: true, marketPrice: true, priceCurrency: true },
+          },
         },
       },
     },
@@ -250,7 +267,7 @@ export async function getClaimsView(
       // El nombre / contacto más reciente que usó.
       buyer.name = row.name;
       if (row.contact) buyer.contact = row.contact;
-      const price = toNumber(row.price) ?? 0;
+      const price = claimPrice(row).price ?? 0;
       if (row.status === "ACTIVE") {
         buyer.activeCount += 1;
         buyer.activeTotal += price;
@@ -432,15 +449,32 @@ export async function applyOwnerOp(listId: number, claimIds: number[], op: Owner
       for (const claim of claims) {
         await lockListCard(tx, claim.listCardId);
         if (op === "paid" && claim.status === "ACTIVE") {
-          await tx.userListClaim.update({ where: { id: claim.id }, data: { status: "PAID", closedAt: new Date() } });
-          const [card, paid] = await Promise.all([
-            tx.userListCard.findUnique({ where: { id: claim.listCardId }, select: { quantity: true } }),
-            tx.userListClaim.count({ where: { listCardId: claim.listCardId, status: "PAID" } }),
-          ]);
+          const card = await tx.userListCard.findUnique({
+            where: { id: claim.listCardId },
+            select: {
+              quantity: true,
+              customPrice: true,
+              customCurrency: true,
+              card: { select: { midPrice: true, marketPrice: true, priceCurrency: true } },
+            },
+          });
+          // Se apartó sin precio: se cobra (y queda guardado) el precio actual.
+          let price = claim.price;
+          let currency = claim.currency;
+          if (price === null && card) {
+            const now = priceOf(card);
+            price = now.price === null ? null : new Prisma.Decimal(now.price);
+            currency = now.price === null ? currency : now.currency;
+          }
+          await tx.userListClaim.update({
+            where: { id: claim.id },
+            data: { status: "PAID", closedAt: new Date(), price, currency },
+          });
+          const paid = await tx.userListClaim.count({ where: { listCardId: claim.listCardId, status: "PAID" } });
           if (card && paid >= Math.max(1, card.quantity)) {
             await tx.userListCard.update({
               where: { id: claim.listCardId },
-              data: { isSold: true, soldAt: new Date(), soldPrice: claim.price },
+              data: { isSold: true, soldAt: new Date(), soldPrice: price },
             });
           }
           changed += 1;

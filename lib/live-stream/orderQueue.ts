@@ -3,7 +3,10 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
   LIVE_OVERLAY_QUEUE_MAX_NEXT,
+  LIVE_OVERLAY_QUEUE_BOARD_MAX,
   LIVE_OVERLAY_QUEUE_VIEWS,
+  queueBoardDurationMs,
+  type LiveOverlayQueueBoard,
   type LiveOverlayOrderQueue,
   type LiveOverlayQueueAnnounce,
   type LiveOverlayQueueItem,
@@ -160,8 +163,13 @@ type QueueControl = {
   /** Franja mini arriba o abajo del escenario. */
   strip: LiveOverlayQueueStrip;
   announce: LiveOverlayQueueAnnounce | null;
+  /** Tablero "fila completa" lanzado (vigente hasta at + durationMs). */
+  board: LiveOverlayQueueBoard | null;
   undo: UndoEntry[];
 };
+
+const boardActive = (board: LiveOverlayQueueBoard | null, now = Date.now()): board is LiveOverlayQueueBoard =>
+  Boolean(board && now < Date.parse(board.at) + board.durationMs);
 
 const isView = (value: unknown): value is LiveOverlayQueueView =>
   LIVE_OVERLAY_QUEUE_VIEWS.includes(value as LiveOverlayQueueView);
@@ -177,6 +185,10 @@ export function normalizeQueueControl(raw: unknown): QueueControl {
     side: r.side === "left" ? "left" : "right",
     strip: r.strip === "bottom" ? "bottom" : "top",
     announce: announce && typeof announce.id === "string" ? announce : null,
+    board:
+      r.board && typeof r.board === "object" && typeof (r.board as LiveOverlayQueueBoard).id === "string"
+        ? (r.board as LiveOverlayQueueBoard)
+        : null,
     undo: Array.isArray(r.undo) ? (r.undo as UndoEntry[]).filter((u) => u && typeof u.orderId === "number") : [],
   };
 }
@@ -221,11 +233,25 @@ async function updateControl(token: string, mutate: (control: QueueControl) => v
 }
 
 /** Vista actual de la fila en el overlay (para el panel). */
-export type QueueLayout = { view: LiveOverlayQueueView; side: LiveOverlayQueueSide; strip: LiveOverlayQueueStrip };
+export type QueueLayout = {
+  view: LiveOverlayQueueView;
+  side: LiveOverlayQueueSide;
+  strip: LiveOverlayQueueStrip;
+  /** Hasta cuándo se ve el tablero de la fila completa (ISO) o null. */
+  boardUntil: string | null;
+};
+
+const layoutOf = (control: QueueControl): QueueLayout => ({
+  view: control.view,
+  side: control.side,
+  strip: control.strip,
+  boardUntil: boardActive(control.board)
+    ? new Date(Date.parse(control.board.at) + control.board.durationMs).toISOString()
+    : null,
+});
 
 export async function getQueueLayout(token: string): Promise<QueueLayout> {
-  const { view, side, strip } = await readControl(token);
-  return { view, side, strip };
+  return layoutOf(await readControl(token));
 }
 
 const describe = (row: { quantity: number; productName: string }) =>
@@ -263,6 +289,9 @@ export async function getOverlayOrderQueue(
     total: rows.length,
     vipCount: rows.filter((row) => row.vip).length,
     announce: control.announce,
+    // Toda la fila solo mientras el tablero está en pantalla (no engorda el estado).
+    board: boardActive(control.board) ? control.board : null,
+    full: boardActive(control.board) ? rows.slice(0, LIVE_OVERLAY_QUEUE_BOARD_MAX).map(toItem) : [],
   };
   const signature = createHash("sha1").update(JSON.stringify(queue)).digest("hex").slice(0, 10);
   return { queue, signature };
@@ -444,7 +473,27 @@ export async function setQueuePosition(
     else if ((c.view === "off" ? c.lastView : c.view) === "mini") c.strip = c.strip === "top" ? "bottom" : "top";
     else c.side = c.side === "left" ? "right" : "left";
   });
-  return { view: control.view, side: control.side, strip: control.strip };
+  return layoutOf(control);
+}
+
+/**
+ * Tablero "fila completa" en el stream (toda la fila en páginas, para que la
+ * gente vea cuándo le toca). show: true lo lanza (o reinicia), false lo quita,
+ * "toggle" alterna. Dura una pasada por todas las páginas y se oculta solo.
+ */
+export async function setQueueBoard(token: string, show: boolean | "toggle"): Promise<QueueLayout> {
+  const { rows } = await loadOrderQueue();
+  let wanted = false;
+  const control = await updateControl(token, (c) => {
+    wanted = show === "toggle" ? !boardActive(c.board) : show;
+    // Fila vacía: no hay nada que mostrar.
+    c.board =
+      wanted && rows.length
+        ? { id: randomUUID().slice(0, 12), at: new Date().toISOString(), durationMs: queueBoardDurationMs(rows.length) }
+        : null;
+  });
+  if (wanted && !rows.length) throw new OrderQueueError("La fila está vacía", 404);
+  return layoutOf(control);
 }
 
 /**

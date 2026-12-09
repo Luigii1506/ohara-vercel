@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   LIVE_OVERLAY_QUEUE_ANNOUNCE_MS,
+  LIVE_OVERLAY_QUEUE_BOARD_PAGE_MS,
+  LIVE_OVERLAY_QUEUE_BOARD_PER_PAGE,
+  type LiveOverlayQueueBoard,
+  type LiveOverlayQueueItem,
   type LiveOverlayOrderQueue,
   type LiveOverlayQueueAnnounce,
 } from "@/lib/live-overlay/types";
@@ -19,6 +23,7 @@ import { playOverlaySfx } from "@/lib/live-overlay/sfx";
  *   (la columna va a la izquierda o a la derecha — `queue.side` — y la franja
  *   mini arriba o abajo del escenario — `queue.strip` —)
  *   aviso → tarjeta grande ~3 s en el centro: ¡TU TURNO! / PREPÁRATE / ¡HIT! / VIP SE ADELANTA
+ *   tablero → TODA la fila en páginas (2 × 8) para que la gente vea cuándo le toca
  *
  * Las vistas se ocultan solas si la fila está vacía. Datos: state.orderQueue
  * (se arma al leer desde LiveStreamOrder; ver lib/live-stream/orderQueue.ts).
@@ -46,6 +51,18 @@ const QUEUE_KEYFRAMES = `
   0% { opacity: 0; transform: translateX(-18px) scale(0.96); box-shadow: 0 0 0 0 rgba(255,230,0,0); }
   35% { opacity: 1; transform: translateX(0) scale(1.04); box-shadow: 0 0 0 6px rgba(255,230,0,0.85); }
   100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(255,230,0,0); }
+}
+@keyframes overlay-queue-board-in {
+  0% { opacity: 0; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes overlay-queue-page-in {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes overlay-queue-page-bar {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
 }
 @keyframes overlay-queue-announce {
   0% { opacity: 0; transform: scale(0.6) rotate(-6deg); }
@@ -399,6 +416,170 @@ export function QueueAnnounceCard({ announce, className = "" }: { announce: Live
             {announce.detail}
           </span>
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+// ─── Tablero: toda la fila en páginas ─────────────────────────────────────
+
+/**
+ * Cuándo mostrar el tablero: cada lanzamiento (id) una vez, solo si es
+ * reciente, durante `durationMs` contados desde que llegó aquí (no depende del
+ * reloj del servidor). Se quita antes si el tablero desaparece del estado.
+ * Devuelve el tablero visible y la página actual.
+ */
+export function useQueueBoard(board: LiveOverlayQueueBoard | null | undefined, total: number) {
+  const [shown, setShown] = useState<{ board: LiveOverlayQueueBoard; start: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const seen = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!board) {
+      setShown(null);
+      return;
+    }
+    if (board.id === seen.current) return;
+    seen.current = board.id;
+    const age = Date.now() - Date.parse(board.at);
+    if (!(age <= board.durationMs + 4000)) return;
+    setShown({ board, start: Date.now() });
+  }, [board]);
+
+  useEffect(() => {
+    if (!shown) return;
+    const tick = window.setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= shown.start + shown.board.durationMs) setShown(null);
+    }, 250);
+    return () => window.clearInterval(tick);
+  }, [shown]);
+
+  if (!shown) return null;
+  const pages = Math.max(1, Math.ceil(total / LIVE_OVERLAY_QUEUE_BOARD_PER_PAGE));
+  const page = Math.floor(Math.max(0, now - shown.start) / LIVE_OVERLAY_QUEUE_BOARD_PAGE_MS) % pages;
+  return { id: shown.board.id, page, pages };
+}
+
+const BOARD_ROWS = LIVE_OVERLAY_QUEUE_BOARD_PER_PAGE / 2;
+
+export function QueueBoard({
+  items,
+  total,
+  vipCount,
+  page,
+  pages,
+  className = "",
+}: {
+  items: LiveOverlayQueueItem[];
+  total: number;
+  vipCount: number;
+  page: number;
+  pages: number;
+  className?: string;
+}) {
+  const offset = page * LIVE_OVERLAY_QUEUE_BOARD_PER_PAGE;
+  const slice = items.slice(offset, offset + LIVE_OVERLAY_QUEUE_BOARD_PER_PAGE);
+  return (
+    // Ocupa la zona segura (lo de afuera lo tapa la interfaz de Palmstreet).
+    <div
+      className={`${className} pointer-events-none absolute z-[55]`}
+      style={{ left: SAFE_ZONE.left, top: SAFE_ZONE.top, width: SAFE_ZONE.width, height: SAFE_ZONE.height }}
+    >
+      <div
+        className="flex h-full flex-col gap-2 rounded-[24px] border-[5px] p-3 [animation:overlay-queue-board-in_0.35s_cubic-bezier(0.34,1.4,0.5,1)]"
+        style={{
+          width: SAFE_ZONE.width - 10,
+          height: SAFE_ZONE.height - 10,
+          background: PALM.ink,
+          borderColor: PALM.ink,
+          boxShadow: stickerShadow(8),
+        }}
+      >
+        {/* Encabezado */}
+        <div className="flex shrink-0 items-center gap-2.5" style={{ height: 40 }}>
+          <span
+            className="-skew-x-6 rounded-xl border-[3px] px-2.5 py-1 text-[24px] uppercase leading-none"
+            style={{ background: PALM.lime, color: PALM.ink, borderColor: PALM.white }}
+          >
+            Fila
+          </span>
+          <span className="min-w-0 flex-1 truncate text-[22px] leading-none" style={{ color: PALM.white }}>
+            ¿Cuándo me toca?
+          </span>
+          <span className="shrink-0 text-[18px] leading-none tabular-nums" style={{ color: "rgba(255,255,255,0.75)" }}>
+            {total} {total === 1 ? "orden" : "órdenes"}
+            {vipCount ? <span style={{ color: VIP }}> · 👑{vipCount}</span> : null}
+          </span>
+        </div>
+
+        {/* Página: columna izquierda 1–8, derecha 9–16 */}
+        <ol
+          key={page}
+          className="grid min-h-0 flex-1 grid-flow-col gap-x-3 gap-y-1 [animation:overlay-queue-page-in_0.35s_ease-out]"
+          style={{ gridTemplateRows: `repeat(${BOARD_ROWS}, minmax(0, 1fr))`, gridTemplateColumns: "1fr 1fr" }}
+        >
+          {slice.map((item, index) => {
+            const position = offset + index + 1;
+            const now = position === 1;
+            return (
+              <li
+                key={item.orderId}
+                className="flex min-w-0 items-center gap-2 rounded-xl px-1.5"
+                style={now ? { background: item.vip ? VIP : PALM.lime } : undefined}
+              >
+                <span
+                  className="grid h-[24px] min-w-[24px] shrink-0 place-items-center rounded-full px-1 text-[15px] leading-none tabular-nums"
+                  style={
+                    now
+                      ? { background: PALM.ink, color: PALM.white }
+                      : { background: item.vip ? VIP : PALM.white, color: PALM.ink }
+                  }
+                >
+                  {position}
+                </span>
+                <QueueAvatar item={item} size={24} ring={now ? PALM.ink : item.vip ? VIP : "rgba(255,255,255,0.8)"} />
+                <span
+                  className="min-w-0 truncate text-[18px] leading-none"
+                  style={{ color: now ? PALM.ink : item.vip ? VIP : PALM.white }}
+                >
+                  {item.vip ? "👑 " : ""}
+                  {handle(item.username)}
+                </span>
+                {now ? (
+                  <span className="ml-auto shrink-0 text-[11px] uppercase leading-none tracking-wide" style={{ color: PALM.ink }}>
+                    ahora
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* Pie: página + barra del tiempo de la página */}
+        <div className="flex shrink-0 items-center gap-2.5" style={{ height: 20 }}>
+          <span className="shrink-0 text-[14px] uppercase leading-none tabular-nums" style={{ color: "rgba(255,255,255,0.7)" }}>
+            Página {page + 1}/{pages}
+          </span>
+          <span className="relative h-2 min-w-0 flex-1 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.15)" }}>
+            {pages > 1 ? (
+              <span
+                key={page}
+                className="absolute inset-0 origin-left rounded-full"
+                style={{
+                  background: PALM.lime,
+                  animation: `overlay-queue-page-bar ${LIVE_OVERLAY_QUEUE_BOARD_PAGE_MS}ms linear forwards`,
+                }}
+              />
+            ) : null}
+          </span>
+          {total > items.length ? (
+            <span className="shrink-0 text-[13px] leading-none" style={{ color: "rgba(255,255,255,0.55)" }}>
+              +{total - items.length} más
+            </span>
+          ) : null}
+        </div>
       </div>
     </div>
   );

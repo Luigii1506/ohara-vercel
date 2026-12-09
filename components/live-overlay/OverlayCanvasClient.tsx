@@ -19,11 +19,13 @@ import {
   QUEUE_LIST_W,
   QUEUE_STRIP_H,
   QueueAnnounceCard,
+  QueueBoard,
   QueueKeyframes,
   QueueAvatars,
   QueueList,
   QueueStrip,
   useQueueAnnounce,
+  useQueueBoard,
 } from "@/components/live-overlay/scenes/OrderQueue";
 import FxLayer, { type FxVariant } from "@/components/live-overlay/scenes/FxLayer";
 import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
@@ -557,6 +559,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   // El reloj llegó a 0: pedir el estado (la lectura cierra la encuesta y trae
   // el resultado). Reintento por si el reloj del server va un poco atrás.
   // ---- Fila de órdenes: aviso grande (turno / prepárate / hit / VIP) ----
+  const queueBoard = useQueueBoard(state.orderQueue?.board, state.orderQueue?.full.length ?? 0);
   const queueAnnounce = useQueueAnnounce(state.orderQueue?.announce, () => {
     // ¡Hit!: tres ráfagas de confeti escalonadas.
     for (let i = 0; i < 3; i++) {
@@ -1448,6 +1451,17 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* Fila de órdenes: aviso grande unos segundos (turno / prepárate / hit / VIP) */}
         <QueueKeyframes />
+        {queueBoard && state.orderQueue && state.orderQueue.full.length > 0 ? (
+          <QueueBoard
+            key={queueBoard.id}
+            items={state.orderQueue.full}
+            total={state.orderQueue.total}
+            vipCount={state.orderQueue.vipCount}
+            page={queueBoard.page}
+            pages={queueBoard.pages}
+            className={hudFont.className}
+          />
+        ) : null}
         {queueAnnounce ? <QueueAnnounceCard key={queueAnnounce.id} announce={queueAnnounce} className={hudFont.className} /> : null}
 
         {/* Sello one-shot (¡VENDIDO! etc) — centrado, encima de la carta */}

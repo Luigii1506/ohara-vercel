@@ -83,11 +83,13 @@ página del Keypad con estos botones, en este orden:
 
 | | | |
 |---|---|---|
-| **1 · Despachar**: muestra a quién le toca (`@juan`, y de info `3 sobres`); al presionar despacha la orden **completa** y el overlay dice "¡Tu turno!" al siguiente | **2 · Lado**: voltea la fila del stream (columna izquierda ↔ derecha, o franja mini arriba ↔ abajo) | **3 · Deshacer**: la última orden despachada vuelve a la fila |
+| **1 · Despachar**: muestra a quién le toca (`@juan`, y de info `3 sobres`); al presionar despacha la orden **completa** y el overlay dice "¡Tu turno!" al siguiente | **2 · Fila completa**: muestra en el stream TODA la fila en páginas (16 por página, cambian solas) para que la gente vea cuándo le toca; se oculta sola, o presiona otra vez para quitarla | **3 · Deshacer**: la última orden despachada vuelve a la fila |
 | **4 · Siguiente**: muestra quién sigue; al presionar, "Prepárate @maria" en el stream | **5 · Hit**: "¡Hit!" + confeti con el nombre de la orden que estás abriendo | **6 · Turno**: vuelve a mostrar "¡Tu turno! @juan" |
 | **7 · Fila on/off**: muestra/oculta la fila en el stream | **8 · Mini/lista**: franja de una línea → lista con nombres → solo avatares | **9 · En fila**: cuántos hay y cuántos VIP (al presionar refresca) |
 
 Se despacha por orden completa: aunque el producto diga "(3 Sobres)", la orden es un solo turno.
+
+Extra: **Fila · Lado** voltea dónde va la fila en el stream (columna izquierda ↔ derecha, o franja mini arriba ↔ abajo). Ponla en otra página o en lugar de la que menos uses; también está en el panel.
 
 Doble clic sin querer: el botón 1 manda la orden que mostraba; si ya cambió, el servidor no
 despacha otra (409) y la tecla se redibuja.

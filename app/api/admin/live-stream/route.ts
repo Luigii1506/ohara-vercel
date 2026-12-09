@@ -32,6 +32,7 @@ import {
   dispatchCurrentOrder,
   pickCurrentLive,
   recordQueueStep,
+  setQueueBoard,
   setQueuePosition,
   setQueueView,
   undoLastPack,
@@ -196,6 +197,7 @@ export async function GET(request: NextRequest) {
       view: queueLayout?.view ?? null,
       side: queueLayout?.side ?? "right",
       strip: queueLayout?.strip ?? "top",
+      boardUntil: queueLayout?.boardUntil ?? null,
     },
     events: events.reverse(),
     rawCount,
@@ -412,7 +414,8 @@ export async function POST(request: NextRequest) {
     case "queue_undo":
     case "queue_announce":
     case "queue_view":
-    case "queue_position": {
+    case "queue_position":
+    case "queue_board": {
       const token = getLiveOverlayToken();
       if (!token) return bad("LIVE_OVERLAY_TOKEN no configurado", 503);
       const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
@@ -430,6 +433,9 @@ export async function POST(request: NextRequest) {
           const kind = str(body.kind);
           if (kind !== "turn" && kind !== "next" && kind !== "hit") return bad("kind inválido");
           result = await announceQueue(token, kind);
+        } else if (body.action === "queue_board") {
+          const show = body.show === undefined || body.show === "toggle" ? "toggle" : body.show === true;
+          result = await setQueueBoard(token, show);
         } else if (body.action === "queue_position") {
           const position = str(body.position);
           if (!(LIVE_OVERLAY_QUEUE_POSITIONS as readonly string[]).includes(position)) return bad("position inválida");

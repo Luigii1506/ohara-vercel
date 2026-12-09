@@ -253,7 +253,8 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   producto diga "(3 Sobres)". Orden: VIP (`lib/live-stream/vips.ts`: suscriptores de Palmstreet,
   por `userId`, `until` para cancelados con acceso) → el que compró primero; solo el live actual
   (`pickCurrentLive`). En el overlay: franja mini (arriba/abajo), lista con nombres o solo
-  avatares (columna izquierda/derecha; los contadores van al otro lado) + avisos
+  avatares (columna izquierda/derecha; los contadores van al otro lado), tablero "fila
+  completa" (`queue_board`: toda la fila en páginas de 16, se oculta solo) + avisos
   (`components/live-overlay/scenes/OrderQueue.tsx`); vista, posición, último aviso y deshacer
   viven en `LiveOverlayState.orderQueue`. Teclado: acciones `queue_*` de `/api/live/device`
   (página "Ohara · Fila" del plugin).

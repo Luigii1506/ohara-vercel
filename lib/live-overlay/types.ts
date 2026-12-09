@@ -559,6 +559,18 @@ export type LiveOverlayQueueAnnounce = {
   at: string;
 };
 
+/**
+ * Tablero "fila completa": toda la fila en páginas (2 columnas × 8) para que la
+ * gente vea cuándo le toca. Se muestra unos segundos y se oculta solo.
+ */
+export type LiveOverlayQueueBoard = {
+  id: string;
+  /** Cuándo se lanzó (ISO). */
+  at: string;
+  /** Cuánto dura en pantalla (todas las páginas). */
+  durationMs: number;
+};
+
 export type LiveOverlayOrderQueue = {
   view: LiveOverlayQueueView;
   side: LiveOverlayQueueSide;
@@ -571,7 +583,24 @@ export type LiveOverlayOrderQueue = {
   total: number;
   vipCount: number;
   announce: LiveOverlayQueueAnnounce | null;
+  /** Tablero de la fila completa (null = no se está mostrando). */
+  board: LiveOverlayQueueBoard | null;
+  /** Toda la fila, en orden (solo mientras el tablero está activo). */
+  full: LiveOverlayQueueItem[];
 };
+
+/** Tablero: órdenes por página, tiempo por página y tope de órdenes. */
+export const LIVE_OVERLAY_QUEUE_BOARD_PER_PAGE = 16;
+export const LIVE_OVERLAY_QUEUE_BOARD_PAGE_MS = 6000;
+export const LIVE_OVERLAY_QUEUE_BOARD_MAX = 128;
+
+/** Duración del tablero: una pasada por todas las páginas (mín. 8 s). */
+export const queueBoardDurationMs = (total: number) =>
+  Math.max(
+    8000,
+    Math.ceil(Math.min(Math.max(total, 1), LIVE_OVERLAY_QUEUE_BOARD_MAX) / LIVE_OVERLAY_QUEUE_BOARD_PER_PAGE) *
+      LIVE_OVERLAY_QUEUE_BOARD_PAGE_MS
+  );
 
 /** Cuántos "siguientes" viajan en el estado (la lista lateral muestra los que quepan). */
 export const LIVE_OVERLAY_QUEUE_MAX_NEXT = 10;
@@ -590,6 +619,9 @@ const normalizeQueueSnapshot = (raw: unknown): LiveOverlayOrderQueue | null => {
     current: queue.current ?? null,
     next: Array.isArray(queue.next) ? queue.next : [],
     total: typeof queue.total === "number" ? queue.total : 0,
+    board:
+      queue.board && typeof queue.board === "object" && typeof queue.board.id === "string" ? queue.board : null,
+    full: Array.isArray(queue.full) ? queue.full : [],
     vipCount: typeof queue.vipCount === "number" ? queue.vipCount : 0,
     announce: queue.announce ?? null,
   };

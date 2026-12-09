@@ -41,6 +41,8 @@ export const LIVE_STREAM_VIPS: LiveStreamVip[] = [
   { userId: "91X836ZRHvPVedfs4ijCyIN6CH02", username: "Z3uzdark" },
   { userId: "DKcC6FMEycQvQ9BFp5jGu2PS5ii2", username: "Omar1132" },
   { userId: "fLF3vmuNz2ZLh9LYxLYdQH2JJxr1", username: "JOSESITO" },
+  // 2026-12-08 · nuevo (ojo: "muito.juginho", sin "e", es OTRA cuenta).
+  { userId: "MpTuFO628oZ9Mh22eG7eDarAUCu1", username: "muito.jueginho" },
 ];
 
 const normalizeName = (value: string) => value.trim().replace(/^@/, "").toLowerCase();

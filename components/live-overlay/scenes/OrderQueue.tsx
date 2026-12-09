@@ -77,8 +77,23 @@ export function QueueKeyframes() {
   return <style>{QUEUE_KEYFRAMES}</style>;
 }
 
-function QueueAvatar({ item, size, ring }: { item: { username: string; avatarUrl: string | null }; size: number; ring: string }) {
-  const style = { width: size, height: size, boxShadow: `0 0 0 3px ${ring}` };
+function QueueAvatar({
+  item,
+  size,
+  ring,
+  outline,
+}: {
+  item: { username: string; avatarUrl: string | null };
+  size: number;
+  ring: string;
+  /** Contorno extra por fuera del aro (para que se lea sin panel detrás). */
+  outline?: string;
+}) {
+  const style = {
+    width: size,
+    height: size,
+    boxShadow: outline ? `0 0 0 3px ${ring}, 0 0 0 5px ${outline}, 3px 4px 0 5px ${outline}` : `0 0 0 3px ${ring}`,
+  };
   if (item.avatarUrl) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={item.avatarUrl} alt="" className="shrink-0 rounded-full object-cover" style={style} />;
@@ -274,19 +289,16 @@ export function QueueAvatars({
   const hidden = queue.total - 1 - shown.length;
   const place = columnPlacement(queue.side, rightInset);
   return (
+    // Sin panel: solo las fotos (con contorno) flotando sobre el stream. Nada de
+    // fondos semitransparentes: sobre el chroma magenta saldrían morados.
     <div
-      className={`${place.className} flex flex-col items-center overflow-hidden rounded-2xl border-[4px]`}
-      style={{
-        ...place.style,
-        width: QUEUE_AVATARS_W,
-        maxHeight: height,
-        padding: AV_PAD,
-        background: PALM.ink,
-        borderColor: PALM.ink,
-        boxShadow: stickerShadow(5),
-      }}
+      className={`${place.className} flex flex-col items-center`}
+      style={{ ...place.style, width: QUEUE_AVATARS_W, maxHeight: height, padding: AV_PAD }}
     >
-      <div className="flex shrink-0 items-baseline gap-1 leading-none" style={{ height: AV_HEAD_H }}>
+      <div
+        className="mb-1 flex shrink-0 items-baseline gap-1 rounded-full px-2 leading-none"
+        style={{ height: AV_HEAD_H - 4, paddingTop: 3, background: PALM.ink, boxShadow: stickerShadow(3) }}
+      >
         <span className="text-[13px] uppercase tracking-wide" style={{ color: PALM.lime }}>
           Fila
         </span>
@@ -301,7 +313,7 @@ export function QueueAvatars({
         className="relative flex shrink-0 justify-center pt-0.5 [animation:overlay-queue-in_0.45s_ease-out]"
         style={{ height: AV_CURRENT_H, width: "100%" }}
       >
-        <QueueAvatar item={current} size={AV_CURRENT} ring={current.vip ? VIP : PALM.lime} />
+        <QueueAvatar item={current} size={AV_CURRENT} ring={current.vip ? VIP : PALM.lime} outline={PALM.ink} />
         {current.vip ? (
           <span className="absolute -top-1 right-0 text-[16px] leading-none" aria-hidden>
             👑
@@ -319,7 +331,7 @@ export function QueueAvatars({
             }`}
             style={{ height: AV_ROW_H, width: AV_ROW + 8 }}
           >
-            <QueueAvatar item={item} size={AV_ROW} ring={item.vip ? VIP : "rgba(255,255,255,0.85)"} />
+            <QueueAvatar item={item} size={AV_ROW} ring={item.vip ? VIP : PALM.white} outline={PALM.ink} />
             <span
               className="absolute bottom-0.5 right-0 grid h-[17px] min-w-[17px] place-items-center rounded-full px-0.5 text-[11px] leading-none tabular-nums"
               style={{ background: item.vip ? VIP : PALM.white, color: PALM.ink, boxShadow: `0 0 0 2px ${PALM.ink}` }}
@@ -331,8 +343,8 @@ export function QueueAvatars({
       </ol>
       {hidden > 0 ? (
         <span
-          className="mt-auto shrink-0 pt-1 text-center text-[14px] leading-none tabular-nums"
-          style={{ color: "rgba(255,255,255,0.7)", height: AV_MORE_H }}
+          className="mt-1 shrink-0 rounded-full px-2 py-1 text-center text-[14px] leading-none tabular-nums"
+          style={{ background: PALM.ink, color: PALM.white, boxShadow: stickerShadow(3) }}
         >
           +{hidden}
         </span>

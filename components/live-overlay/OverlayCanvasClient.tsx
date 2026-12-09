@@ -19,12 +19,14 @@ import {
   QUEUE_LIST_W,
   QUEUE_STRIP_H,
   QueueAnnounceCard,
+  ShoutoutCard,
   QueueBoard,
   QueueKeyframes,
   QueueAvatars,
   QueueList,
   QueueStrip,
   useQueueAnnounce,
+  useShoutouts,
   useQueueBoard,
 } from "@/components/live-overlay/scenes/OrderQueue";
 import FxLayer, { type FxVariant } from "@/components/live-overlay/scenes/FxLayer";
@@ -568,6 +570,13 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
         setConfettiBursts((bursts) => [...bursts, id]);
       }, i * 220);
     }
+  });
+
+  // ---- Agradecimientos (suscripción con confeti / propina), en cola ----
+  const shoutout = useShoutouts(state.orderQueue?.shoutouts, Boolean(queueAnnounce || queueBoard), (item) => {
+    if (item.kind !== "sub") return;
+    const id = `shoutout:${item.id}#${burstSeq.current++}`;
+    setConfettiBursts((bursts) => [...bursts, id]);
   });
 
   const onPollExpired = useCallback(() => {
@@ -1463,6 +1472,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           />
         ) : null}
         {queueAnnounce ? <QueueAnnounceCard key={queueAnnounce.id} announce={queueAnnounce} className={hudFont.className} /> : null}
+        {shoutout && !queueAnnounce ? (
+          <ShoutoutCard key={shoutout.id} shoutout={shoutout} className={hudFont.className} />
+        ) : null}
 
         {/* Sello one-shot (¡VENDIDO! etc) — centrado, encima de la carta */}
         {stampView ? (

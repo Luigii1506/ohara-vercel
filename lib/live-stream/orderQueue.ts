@@ -9,6 +9,8 @@ import {
   type LiveOverlayQueueBoard,
   type LiveOverlayOrderQueue,
   type LiveOverlayQueueAnnounce,
+  type LiveOverlayShoutout,
+  LIVE_OVERLAY_SHOUTOUT_WINDOW_MS,
   type LiveOverlayQueueItem,
   type LiveOverlayQueuePosition,
   type LiveOverlayQueueSide,
@@ -177,8 +179,14 @@ type QueueControl = {
   announce: LiveOverlayQueueAnnounce | null;
   /** Tablero "fila completa" lanzado (vigente hasta at + durationMs). */
   board: LiveOverlayQueueBoard | null;
+  /** Agradecimientos (suscripción / propina), los últimos SHOUTOUTS_MAX. */
+  shoutouts: LiveOverlayShoutout[];
   undo: UndoEntry[];
 };
+
+const SHOUTOUTS_MAX = 12;
+const recentShoutouts = (list: LiveOverlayShoutout[], now = Date.now()) =>
+  list.filter((item) => now - Date.parse(item.at) < LIVE_OVERLAY_SHOUTOUT_WINDOW_MS);
 
 const boardActive = (board: LiveOverlayQueueBoard | null, now = Date.now()): board is LiveOverlayQueueBoard =>
   Boolean(board && now < Date.parse(board.at) + board.durationMs);
@@ -201,6 +209,9 @@ export function normalizeQueueControl(raw: unknown): QueueControl {
       r.board && typeof r.board === "object" && typeof (r.board as LiveOverlayQueueBoard).id === "string"
         ? (r.board as LiveOverlayQueueBoard)
         : null,
+    shoutouts: Array.isArray(r.shoutouts)
+      ? (r.shoutouts as LiveOverlayShoutout[]).filter((x) => x && typeof x.id === "string" && typeof x.at === "string")
+      : [],
     undo: Array.isArray(r.undo) ? (r.undo as UndoEntry[]).filter((u) => u && typeof u.orderId === "number") : [],
   };
 }
@@ -304,6 +315,7 @@ export async function getOverlayOrderQueue(
     // Toda la fila solo mientras el tablero está en pantalla (no engorda el estado).
     board: boardActive(control.board) ? control.board : null,
     full: boardActive(control.board) ? rows.slice(0, LIVE_OVERLAY_QUEUE_BOARD_MAX).map(toItem) : [],
+    shoutouts: recentShoutouts(control.shoutouts),
   };
   const signature = createHash("sha1").update(JSON.stringify(queue)).digest("hex").slice(0, 10);
   return { queue, signature };
@@ -531,6 +543,29 @@ export async function announceVipJumps(token: string, newOrderIds: number[]): Pr
     control.announce = announce;
   });
   return true;
+}
+
+/**
+ * Anuncio de agradecimiento en el overlay (suscripción con confeti, propina).
+ * Se encola: el overlay los muestra uno por uno.
+ */
+export async function announceShoutout(
+  token: string,
+  input: Omit<LiveOverlayShoutout, "id" | "at" | "amount" | "plan"> & { amount?: number | null; plan?: string | null }
+) {
+  const shoutout: LiveOverlayShoutout = {
+    id: randomUUID().slice(0, 12),
+    kind: input.kind,
+    username: input.username,
+    avatarUrl: input.avatarUrl || null,
+    amount: input.amount ?? null,
+    plan: input.plan ?? null,
+    at: new Date().toISOString(),
+  };
+  await updateControl(token, (control) => {
+    control.shoutouts = [...recentShoutouts(control.shoutouts), shoutout].slice(-SHOUTOUTS_MAX);
+  });
+  return shoutout;
 }
 
 /**

@@ -5,8 +5,8 @@ import { parsePalmstreetFrame, parsePurchaseText } from "./palmstreet";
 import { sanitizeOrdersSnapshot, syncPlatformOrders } from "./platformOrders";
 import { bumpPolls } from "./polls";
 import { pushOverlayState } from "./overlayPush";
-import { announceVipJumps } from "./orderQueue";
-import { parseSellerSubscription, recordVipSubscription } from "./vips";
+import { announceShoutout, announceVipJumps } from "./orderQueue";
+import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import {
   matchPollOption,
@@ -25,6 +25,7 @@ import {
  *     → LiveStreamEvent (dedupe por externalId)
  *     → procesadores: cola de compras, votos de encuesta activa, VIP
  *       automático al suscribirse (aviso oficial seller_subscription_created)
+ *       + anuncio con confeti, anuncio de propina (send_tip)
  *     → lista de órdenes de la plataforma: crea las que faltan (backfill) y
  *       actualiza número/estado (cancelaciones, reembolsos)
  *     → LiveStreamLive (latido, espectadores, pestañas, resumen de ventas)
@@ -211,6 +212,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   const votedPolls = new Set<number>();
   const newOrderIds: number[] = [];
   let newVips = 0;
+  const shoutouts: Parameters<typeof announceShoutout>[1][] = [];
 
   for (const event of parsed.events) {
     if (typeof event.viewerCount === "number") viewerCount = event.viewerCount;
@@ -275,7 +277,8 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       }
     }
 
-    // ── Procesador: suscripción a la tienda → VIP (solo el aviso oficial) ───
+    // ── Procesador: suscripción a la tienda → VIP + anuncio (aviso oficial) ─
+    // ── Procesador: propina → anuncio en pantalla ─────────────────────────
     if (event.kind !== "chat") {
       const subscription = parseSellerSubscription(event.payload);
       if (subscription) {
@@ -285,7 +288,15 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         } catch (error) {
           console.error("[live-stream] VIP subscription failed:", error);
         }
+        shoutouts.push({
+          kind: "sub",
+          username: subscription.username,
+          avatarUrl: subscription.avatarUrl,
+          plan: subscription.plan,
+        });
       }
+      const tip = parseTip(event.payload);
+      if (tip) shoutouts.push({ kind: "tip", username: tip.username, avatarUrl: tip.avatarUrl, amount: tip.amount });
     }
 
     // ── Procesador: votos de encuestas activas ──────────────────────────────
@@ -347,6 +358,21 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   if (newVips) {
     result.vips = newVips;
     overlayDirty = true;
+  }
+
+  // Suscripciones y propinas → anuncio en el overlay (en cola).
+  if (shoutouts.length) {
+    const token = getLiveOverlayToken();
+    if (token) {
+      for (const shoutout of shoutouts) {
+        try {
+          await announceShoutout(token, shoutout);
+          overlayDirty = true;
+        } catch (error) {
+          console.error("[live-stream] shoutout failed:", error);
+        }
+      }
+    }
   }
 
   if (overlayDirty) await pushOverlayState();

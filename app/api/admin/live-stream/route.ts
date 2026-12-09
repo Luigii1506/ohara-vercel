@@ -33,6 +33,7 @@ import {
   pickCurrentLive,
   recordQueueStep,
   addVip,
+  announceShoutout,
   moveQueueOrder,
   removeVip,
   resetQueueOrder,
@@ -484,6 +485,22 @@ export async function POST(request: NextRequest) {
         if (error instanceof OrderQueueError) return bad(error.message, error.status);
         throw error;
       }
+    }
+
+    // ── Probar el anuncio de suscripción / propina (sale en el stream) ──────
+    case "shoutout_test": {
+      const token = getLiveOverlayToken();
+      if (!token) return NextResponse.json({ error: "Falta LIVE_OVERLAY_TOKEN" }, { status: 500 });
+      const kind = body.kind === "tip" ? "tip" : "sub";
+      const shoutout = await announceShoutout(token, {
+        kind,
+        username: str(body.username) || "Ohara",
+        avatarUrl: null,
+        amount: kind === "tip" ? 20 : null,
+        plan: kind === "sub" ? "Tripulación VIP" : null,
+      });
+      await pushOverlayState();
+      return NextResponse.json({ ok: true, shoutout });
     }
 
     // ── VIPs (suscriptores) ──────────────────────────────────────────────────

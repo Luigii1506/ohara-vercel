@@ -41,6 +41,7 @@ import {
  *
  *   GET  ?platform=palmstreet&liveId=<id|all>&afterEventId=<n>&kinds=chat,purchase
  *        → conexión de la extensión, compras, eventos recientes, encuestas.
+ *        &view=orders → solo compras + fila (la pestaña Órdenes del Live Desk).
  *   POST { action, ... } → ver ACTIONS abajo.
  */
 
@@ -57,6 +58,8 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const platform = platformOf(params.get("platform"));
   const afterEventId = Number(params.get("afterEventId") ?? 0) || 0;
+  // Solo compras + fila: sin chat, encuestas ni depuración (se pide cada 2 s).
+  const ordersOnly = params.get("view") === "orders";
   const kinds = (params.get("kinds") ?? "")
     .split(",")
     .map((kind) => kind.trim())
@@ -89,7 +92,7 @@ export async function GET(request: NextRequest) {
       orderBy: [{ createdAt: "asc" }],
       take: 500,
     }),
-    prisma.liveStreamEvent.findMany({
+    ordersOnly ? Promise.resolve([]) : prisma.liveStreamEvent.findMany({
       where: {
         platform,
         ...liveWhere,
@@ -111,7 +114,7 @@ export async function GET(request: NextRequest) {
         payload: kinds.length === 1 && kinds[0] === "raw",
       },
     }),
-    prisma.liveStreamPoll.findMany({
+    ordersOnly ? Promise.resolve([]) : prisma.liveStreamPoll.findMany({
       where: { platform },
       orderBy: { createdAt: "desc" },
       take: 30,
@@ -122,8 +125,8 @@ export async function GET(request: NextRequest) {
         },
       },
     }),
-    prisma.liveStreamEvent.count({ where: { platform, kind: "raw", ...liveWhere } }),
-    listTemplates(),
+    ordersOnly ? Promise.resolve(0) : prisma.liveStreamEvent.count({ where: { platform, kind: "raw", ...liveWhere } }),
+    ordersOnly ? Promise.resolve([]) : listTemplates(),
     loadOrderQueue(platform),
     overlayToken ? getQueueView(overlayToken) : Promise.resolve(null),
   ]);

@@ -22,6 +22,7 @@ import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
 import { LIVE_OVERLAY_SFX } from "@/lib/live-overlay/sfx";
 import { LIVE_OVERLAY_COMBOS } from "@/lib/live-overlay/combos";
 import VideoTrimmer from "@/components/live-overlay/VideoTrimmer";
+import LiveOrdersPanel from "@/components/live-stream/OrdersPanel";
 import LiveCountersManager, {
   CountersMasterToggle,
   EditableCount,
@@ -335,14 +336,14 @@ export default function LiveDeskClient({
   // Mobile: pestaña del controlador ("counters" = mando de rarezas, "cards" =
   // buscar/seleccionar carta en vivo, "effects" = escenas/efectos).
   const [mobileTab, setMobileTab] = useState<
-    "counters" | "cards" | "effects" | "bracket" | "battle"
+    "counters" | "cards" | "effects" | "orders" | "bracket" | "battle"
   >("counters");
   // Mobile → Contadores: "play" = steppers grandes, "manage" = CRUD.
   const [mobileCountersMode, setMobileCountersMode] = useState<"play" | "manage">(
     "play"
   );
   const [desktopTab, setDesktopTab] = useState<
-    "cards" | "counters" | "scenes" | "bracket" | "battle"
+    "cards" | "counters" | "scenes" | "orders" | "bracket" | "battle"
   >("cards");
   const [bannerText, setBannerText] = useState("");
   const [bannerSubtitle, setBannerSubtitle] = useState("");
@@ -371,7 +372,7 @@ export default function LiveDeskClient({
   // Tablet (Stream Deck): drawer inferior para buscar carta, banner, escenas o
   // bracket.
   const [tabletDrawer, setTabletDrawer] = useState<
-    null | "search" | "banner" | "scenes" | "bracket" | "battle"
+    null | "search" | "banner" | "scenes" | "orders" | "bracket" | "battle"
   >(null);
   // Formulario del bracket de torneo.
   const [bracketForm, setBracketForm] = useState<LiveOverlayBracket>(
@@ -2800,6 +2801,7 @@ export default function LiveDeskClient({
               ["cards", "🃏 Cartas"],
               ["counters", "🔢 Contadores"],
               ["scenes", "🎬 Escenas y efectos"],
+              ["orders", "📦 Órdenes"],
               ["bracket", "🏆 Torneo"],
               ["battle", "🎮 Batalla"],
             ] as const
@@ -2852,6 +2854,10 @@ export default function LiveDeskClient({
                 </div>
               ) : null}
               {scenesPanel}
+            </div>
+          ) : desktopTab === "orders" ? (
+            <div className="mx-auto max-w-4xl">
+              <LiveOrdersPanel />
             </div>
           ) : desktopTab === "bracket" ? (
             <div className="mx-auto max-w-3xl">{bracketPanel}</div>
@@ -2995,6 +3001,14 @@ export default function LiveDeskClient({
                 tone: "slate" as const,
               },
               {
+                key: "orders",
+                emoji: "📦",
+                label: "Órdenes",
+                onClick: () => setTabletDrawer("orders"),
+                disabled: false,
+                tone: "slate" as const,
+              },
+              {
                 key: "card",
                 emoji: "🃏",
                 label: "Buscar carta",
@@ -3122,6 +3136,22 @@ export default function LiveDeskClient({
                     {bracketPanel}
                   </div>
                 </div>
+              ) : tabletDrawer === "orders" ? (
+                <div className="flex max-h-[80vh] flex-col gap-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-slate-900">📦 Órdenes y fila</span>
+                    <button
+                      type="button"
+                      onClick={() => setTabletDrawer(null)}
+                      className="text-sm font-bold text-slate-500"
+                    >
+                      Cerrar
+                    </button>
+                  </div>
+                  <div className="min-h-0 flex-1 overflow-y-auto">
+                    <LiveOrdersPanel />
+                  </div>
+                </div>
               ) : tabletDrawer === "battle" ? (
                 <div className="flex max-h-[80vh] flex-col gap-3">
                   <div className="flex items-center justify-between">
@@ -3196,6 +3226,7 @@ export default function LiveDeskClient({
               ["counters", "Contadores"],
               ["cards", "Cartas"],
               ["effects", "Efectos"],
+              ["orders", "Órdenes"],
               ["bracket", "Torneo"],
               ["battle", "Batalla"],
             ] as const
@@ -3383,6 +3414,10 @@ export default function LiveDeskClient({
                 Limpiar escenas
               </button>
             ) : null}
+          </div>
+        ) : mobileTab === "orders" ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+            <LiveOrdersPanel />
           </div>
         ) : mobileTab === "bracket" ? (
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">

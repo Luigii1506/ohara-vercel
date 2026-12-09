@@ -154,15 +154,15 @@ export function OrdersTab({
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-[1fr_1.7fr_1fr] gap-2">
         {[
           ["Órdenes", String(sold.length)],
           ["Vendido", money(totalCents, currency)],
           ["En fila", String(queue.total)],
         ].map(([label, value]) => (
-          <div key={label} className="flex flex-col rounded-2xl border border-slate-200 bg-white px-3 py-2">
+          <div key={label} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white px-3 py-2">
             <span className="text-xs text-slate-500">{label}</span>
-            <span className="text-lg font-black text-slate-900">{value}</span>
+            <span className="truncate text-base font-black tabular-nums text-slate-900 sm:text-lg">{value}</span>
           </div>
         ))}
       </div>
@@ -219,6 +219,7 @@ const QUEUE_VIEWS = [
   ["off", "Oculta"],
   ["mini", "Mini"],
   ["list", "Lista"],
+  ["avatars", "Avatares"],
 ] as const;
 
 /** Fila del stream: quién va, abrir sobre / terminar / deshacer, avisos y vista del overlay. */

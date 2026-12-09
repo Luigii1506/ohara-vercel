@@ -77,6 +77,11 @@ namespace Loupedeck.OharaPlugin
             "<rect x='3' y='3' width='7' height='18' rx='1.5' fill='#fff' stroke='none'/>" +
             "<path d='M13 6 h8'/><path d='M13 12 h8'/><path d='M13 18 h8'/>";
 
+        // Columna de solo avatares: tres círculos apilados.
+        public const String IconAvatarsView =
+            "<circle cx='12' cy='5' r='3' fill='#fff' stroke='none'/>" +
+            "<circle cx='12' cy='12' r='2.6'/><circle cx='12' cy='19' r='2.6'/>";
+
         public const String IconStripView =
             "<rect x='3' y='4' width='18' height='5' rx='1.5' fill='#fff' stroke='none'/>" +
             "<rect x='3' y='12' width='18' height='8' rx='1.5'/>";

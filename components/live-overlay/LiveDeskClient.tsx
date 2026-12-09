@@ -28,7 +28,25 @@ import LiveCountersManager, {
   EditableCount,
   type CounterActionResult,
 } from "@/components/live-overlay/LiveCountersManager";
-import { Copy, ExternalLink, Loader2, Minus, Plus, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import {
+  Clapperboard,
+  Copy,
+  ExternalLink,
+  Hash,
+  Layers,
+  Loader2,
+  Minus,
+  Package,
+  Plus,
+  Radio,
+  Search,
+  SlidersHorizontal,
+  Swords,
+  Trash2,
+  Trophy,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import {
   colorOptions,
   rarityOptions,
@@ -295,6 +313,115 @@ const MODE_PRESETS: { label: string; emoji: string; accent: string }[] = [
   { label: "Ranking", emoji: "🏆", accent: "#f59e0b" },
 ];
 
+// ─── Navegación del Live Desk ─────────────────────────────────────────────
+// Una sola definición de las secciones para desktop (pestañas arriba), móvil
+// (barra inferior) y los encabezados de cada sección.
+
+type DeskTab = "cards" | "counters" | "scenes" | "orders" | "bracket" | "battle";
+
+const DESK_TABS: {
+  key: DeskTab;
+  label: string;
+  short: string;
+  icon: LucideIcon;
+  description: string;
+  /** Ancho máximo del contenido en desktop. */
+  width: string;
+}[] = [
+  {
+    key: "cards",
+    label: "Cartas",
+    short: "Cartas",
+    icon: Layers,
+    description: "Busca una carta o producto y ponlo en vivo en el overlay.",
+    width: "max-w-[1600px]",
+  },
+  {
+    key: "counters",
+    label: "Contadores",
+    short: "Contar",
+    icon: Hash,
+    description: "Crea, ordena y ajusta los contadores que se ven en el stream.",
+    width: "max-w-6xl",
+  },
+  {
+    key: "scenes",
+    label: "Escenas y efectos",
+    short: "Efectos",
+    icon: Clapperboard,
+    description: "Banners, metas, sonidos, videos y efectos para el stream.",
+    width: "max-w-6xl",
+  },
+  {
+    key: "orders",
+    label: "Órdenes",
+    short: "Órdenes",
+    icon: Package,
+    description: "Fila de sobres del live: abre, rechaza y cambia la vista del overlay.",
+    width: "max-w-5xl",
+  },
+  {
+    key: "bracket",
+    label: "Torneo",
+    short: "Torneo",
+    icon: Trophy,
+    description: "Bracket del torneo en el overlay.",
+    width: "max-w-4xl",
+  },
+  {
+    key: "battle",
+    label: "Batalla",
+    short: "Batalla",
+    icon: Swords,
+    description: "Side Battle por equipos: poder, regalos y marcador.",
+    width: "max-w-4xl",
+  },
+];
+
+type MobileTab = "counters" | "cards" | "effects" | "orders" | "bracket" | "battle";
+
+const deskTab = (key: DeskTab) => DESK_TABS.find((tab) => tab.key === key)!;
+
+/** Móvil: contadores primero (lo que más se toca en vivo); "effects" = escenas. */
+const MOBILE_TABS: { key: MobileTab; tab: (typeof DESK_TABS)[number] }[] = [
+  { key: "counters", tab: deskTab("counters") },
+  { key: "cards", tab: deskTab("cards") },
+  { key: "effects", tab: deskTab("scenes") },
+  { key: "orders", tab: deskTab("orders") },
+  { key: "bracket", tab: deskTab("bracket") },
+  { key: "battle", tab: deskTab("battle") },
+];
+
+const FOCUS_RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/25 focus-visible:ring-offset-2";
+
+function DeskSectionHeader({
+  icon: Icon,
+  title,
+  description,
+  actions,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-900 text-white shadow-sm">
+          <Icon className="h-5 w-5" />
+        </span>
+        <div className="flex min-w-0 flex-col">
+          <h2 className="text-lg font-bold leading-tight text-slate-900">{title}</h2>
+          <p className="truncate text-sm text-slate-500">{description}</p>
+        </div>
+      </div>
+      {actions}
+    </div>
+  );
+}
+
 export default function LiveDeskClient({
   overlayToken,
   tokenEnvKey,
@@ -335,16 +462,12 @@ export default function LiveDeskClient({
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied">("idle");
   // Mobile: pestaña del controlador ("counters" = mando de rarezas, "cards" =
   // buscar/seleccionar carta en vivo, "effects" = escenas/efectos).
-  const [mobileTab, setMobileTab] = useState<
-    "counters" | "cards" | "effects" | "orders" | "bracket" | "battle"
-  >("counters");
+  const [mobileTab, setMobileTab] = useState<MobileTab>("counters");
   // Mobile → Contadores: "play" = steppers grandes, "manage" = CRUD.
   const [mobileCountersMode, setMobileCountersMode] = useState<"play" | "manage">(
     "play"
   );
-  const [desktopTab, setDesktopTab] = useState<
-    "cards" | "counters" | "scenes" | "orders" | "bracket" | "battle"
-  >("cards");
+  const [desktopTab, setDesktopTab] = useState<DeskTab>("cards");
   const [bannerText, setBannerText] = useState("");
   const [bannerSubtitle, setBannerSubtitle] = useState("");
   // TikTok LIVE: usuario a escuchar + estado de la conexión (worker ↔ Eulerstream).
@@ -2700,53 +2823,114 @@ export default function LiveDeskClient({
   );
 
   const liveCard = state.currentCard;
+  const activeDeskTab = DESK_TABS.find((tab) => tab.key === desktopTab) ?? DESK_TABS[0];
+
+  const drawerHeader = (title: string) => (
+    <div className="flex shrink-0 items-center justify-between gap-3">
+      <span className="text-base font-bold text-slate-900">{title}</span>
+      <button
+        type="button"
+        onClick={() => setTabletDrawer(null)}
+        aria-label="Cerrar"
+        className={`grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 ${FOCUS_RING}`}
+      >
+        <X className="h-5 w-5" />
+      </button>
+    </div>
+  );
+
+  // Carta/producto en vivo: ficha compacta (header en tablet/desktop, fila en móvil).
+  const liveCardChip = liveCard ? (
+    <div className="flex min-w-0 items-center gap-2.5 rounded-xl bg-slate-900 py-1.5 pl-3 pr-1.5 text-white shadow-sm">
+      <span className="relative flex h-2.5 w-2.5 shrink-0">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60" />
+        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
+      </span>
+      <span className="hidden shrink-0 text-[10px] font-bold uppercase tracking-wider text-rose-300 sm:inline">
+        En vivo
+      </span>
+      <span className="min-w-0 truncate text-sm font-semibold">
+        <span className="tabular-nums">{liveCard.code}</span>
+        <span className="text-white/40"> · </span>
+        {liveCard.name}
+      </span>
+      {liveCard.setTitle ? (
+        <span className="hidden min-w-0 shrink truncate text-xs text-white/45 2xl:inline">{liveCard.setTitle}</span>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => runAction({ action: "clear_card" }, "clear")}
+        aria-label="Quitar carta del overlay"
+        className={`ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-white/10 px-2 text-xs font-bold transition hover:bg-rose-600 ${FOCUS_RING}`}
+      >
+        <X className="h-3.5 w-3.5" />
+        <span className="hidden sm:inline">Quitar</span>
+      </button>
+    </div>
+  ) : (
+    <div className="flex min-w-0 items-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-1.5 text-sm text-slate-400">
+      <span className="h-2 w-2 shrink-0 rounded-full bg-slate-300" />
+      <span className="truncate">Sin carta ni producto en vivo</span>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen w-full bg-slate-50">
-      {/* Header compacto */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="flex w-full items-center gap-3 px-4 py-2.5 xl:px-6">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-            <span>Live Desk</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500">
-              {region || "US"}
+    // Llena exactamente el área bajo la barra del sitio (ClientLayout) y maneja
+    // su propio scroll: así el fondo, el header y las pestañas no se mueven.
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-slate-50 text-slate-900">
+      {/* Header: marca + estado · carta en vivo · overlay */}
+      <header className="z-30 shrink-0 border-b border-slate-200 bg-white">
+        <div className="flex h-14 items-center gap-3 px-3 sm:px-4 xl:px-6">
+          <div className="flex shrink-0 items-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-900 text-white">
+              <Radio className="h-4 w-4" />
             </span>
+            <span className="text-[15px] font-bold tracking-tight text-slate-900">Live Desk</span>
             <span
               title={socketConnected ? "En vivo por socket" : "Modo polling"}
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                 socketConnected
-                  ? "bg-emerald-100 text-emerald-700"
-                  : "bg-slate-100 text-slate-400"
+                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                  : "bg-slate-100 text-slate-500 ring-1 ring-slate-200"
               }`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  socketConnected
-                    ? "animate-pulse bg-emerald-500"
-                    : "bg-slate-300"
+                  socketConnected ? "animate-pulse bg-emerald-500" : "bg-slate-400"
                 }`}
               />
               {socketConnected ? "Socket" : "Polling"}
             </span>
+            <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 ring-1 ring-slate-200 sm:inline">
+              {region || "US"}
+            </span>
           </div>
-          <div className="ml-auto flex items-center gap-2">
+
+          <div className="hidden min-w-0 flex-1 justify-center md:flex">
+            <div className="w-full max-w-xl min-w-0">{liveCardChip}</div>
+          </div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0">
             {overlayUrl ? (
               <>
                 <button
                   type="button"
                   onClick={handleCopyOverlayUrl}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  title="Copiar URL del overlay"
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:px-3 ${FOCUS_RING}`}
                 >
                   <Copy className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">
-                    {copyStatus === "copied" ? "Copiada" : "Overlay URL"}
+                  <span className="hidden lg:inline">
+                    {copyStatus === "copied" ? "¡Copiada!" : "Overlay URL"}
                   </span>
                 </button>
                 <a
                   href={overlayUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  title="Abrir overlay"
+                  aria-label="Abrir overlay en otra pestaña"
+                  className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 ${FOCUS_RING}`}
                 >
                   <ExternalLink className="h-4 w-4" />
                 </a>
@@ -2757,79 +2941,69 @@ export default function LiveDeskClient({
       </header>
 
       {!overlayToken ? (
-        <div className="mx-auto max-w-7xl px-4 pt-4">
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900">
-            Falta configurar <code>{tokenEnvKey}</code> para habilitar el overlay.
-          </div>
+        <div className="shrink-0 border-b border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-900">
+          Falta configurar <code className="font-semibold">{tokenEnvKey}</code> para habilitar el overlay.
         </div>
       ) : null}
 
-      {/* ===================== DESKTOP (≥ xl) — tabs a todo el ancho ======== */}
-      <div className="hidden flex-col xl:flex">
-        {/* Carta en vivo (siempre visible) */}
-        <div className="flex items-center gap-3 bg-slate-900 px-6 py-2.5 text-white">
-          {liveCard ? (
-            <>
-              <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-500" />
-              <span className="truncate text-sm font-semibold">
-                {liveCard.code} · {liveCard.name}
-              </span>
-              {liveCard.setTitle ? (
-                <span className="truncate text-xs text-white/50">
-                  {liveCard.setTitle}
-                </span>
-              ) : null}
+      {/* ===================== DESKTOP (≥ xl) — pestañas + contenido ======== */}
+      <div className="hidden min-h-0 flex-1 flex-col xl:flex">
+        <nav
+          role="tablist"
+          aria-label="Secciones del Live Desk"
+          className="flex shrink-0 gap-1 border-b border-slate-200 bg-white px-4 xl:px-6"
+        >
+          {DESK_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = desktopTab === tab.key;
+            return (
               <button
+                key={tab.key}
                 type="button"
-                onClick={() => runAction({ action: "clear_card" }, "clear")}
-                className="ml-auto inline-flex items-center gap-1 rounded-lg bg-rose-600/90 px-3 py-1 text-sm font-bold"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setDesktopTab(tab.key)}
+                className={`relative inline-flex h-12 items-center gap-2 rounded-t-lg px-3.5 text-sm font-semibold transition ${FOCUS_RING} ${
+                  active ? "text-slate-900" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+                }`}
               >
-                <Trash2 className="h-3.5 w-3.5" /> Quitar
+                <Icon className={`h-4 w-4 ${active ? "text-slate-900" : "text-slate-400"}`} />
+                {tab.label}
+                <span
+                  className={`absolute inset-x-2 -bottom-px h-0.5 rounded-full transition ${
+                    active ? "bg-slate-900" : "bg-transparent"
+                  }`}
+                />
               </button>
-            </>
-          ) : (
-            <span className="text-sm font-medium text-white/50">
-              Sin carta o producto en vivo — busca uno en “Cartas”.
-            </span>
-          )}
-        </div>
+            );
+          })}
+        </nav>
 
-        {/* Tabs */}
-        <div className="sticky top-[49px] z-20 flex gap-1 border-b border-slate-200 bg-white/95 px-6 py-2 backdrop-blur">
-          {(
-            [
-              ["cards", "🃏 Cartas"],
-              ["counters", "🔢 Contadores"],
-              ["scenes", "🎬 Escenas y efectos"],
-              ["orders", "📦 Órdenes"],
-              ["bracket", "🏆 Torneo"],
-              ["battle", "🎮 Batalla"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setDesktopTab(key)}
-              className={`rounded-xl px-4 py-2 text-sm font-bold transition ${
-                desktopTab === key
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-500 hover:bg-slate-100"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Contenido a todo el ancho */}
-        <div className="px-6 py-5">
-          {desktopTab === "cards" ? (
-            <>
-              <div className="mb-4 max-w-2xl">{searchInput}</div>
-              {searchBody}
-            </>
-          ) : desktopTab === "counters" ? (
-            <div className="mx-auto max-w-6xl">
+        {/* Solo esta zona hace scroll. */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+          <div className={`mx-auto w-full px-6 py-6 2xl:px-8 ${activeDeskTab.width}`}>
+            <DeskSectionHeader
+              icon={activeDeskTab.icon}
+              title={activeDeskTab.key === "orders" ? "Órdenes y fila" : activeDeskTab.label}
+              description={activeDeskTab.description}
+              actions={
+                desktopTab === "scenes" && state.scenes.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => runAction({ action: "clear_scenes" }, "clear-scenes")}
+                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 ${FOCUS_RING}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Limpiar escenas
+                  </button>
+                ) : null
+              }
+            />
+            {desktopTab === "cards" ? (
+              <>
+                <div className="mb-4 max-w-2xl">{searchInput}</div>
+                {searchBody}
+              </>
+            ) : desktopTab === "counters" ? (
               <LiveCountersManager
                 variant="desktop"
                 counters={state.counters}
@@ -2837,66 +3011,29 @@ export default function LiveDeskClient({
                 runAction={runAction}
                 actionLoading={actionLoading}
               />
-            </div>
-          ) : desktopTab === "scenes" ? (
-            <div>
-              {state.scenes.length > 0 ? (
-                <div className="mb-3 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      runAction({ action: "clear_scenes" }, "clear-scenes")
-                    }
-                    className="text-xs font-semibold text-slate-500 hover:underline"
-                  >
-                    Limpiar escenas
-                  </button>
-                </div>
-              ) : null}
-              {scenesPanel}
-            </div>
-          ) : desktopTab === "orders" ? (
-            <div className="mx-auto max-w-4xl">
+            ) : desktopTab === "scenes" ? (
+              scenesPanel
+            ) : desktopTab === "orders" ? (
               <LiveOrdersPanel />
-            </div>
-          ) : desktopTab === "bracket" ? (
-            <div className="mx-auto max-w-3xl">{bracketPanel}</div>
-          ) : (
-            <div className="mx-auto max-w-3xl">{battlePanel}</div>
-          )}
+            ) : desktopTab === "bracket" ? (
+              bracketPanel
+            ) : (
+              battlePanel
+            )}
+          </div>
         </div>
       </div>
 
       {/* ===================== TABLET / iPad (md → xl) — Stream Deck ========= */}
-      <div className="relative hidden h-[calc(100dvh-49px)] flex-col overflow-hidden md:flex xl:hidden">
-        {/* Carta en vivo */}
-        <div className="flex shrink-0 items-center gap-2 bg-slate-900 px-4 py-2.5 text-white">
-          {liveCard ? (
-            <>
-              <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-rose-500" />
-              <span className="truncate text-sm font-semibold">
-                {liveCard.code} · {liveCard.name}
-              </span>
-              <button
-                type="button"
-                onClick={() => runAction({ action: "clear_card" }, "clear")}
-                className="ml-auto rounded-lg bg-rose-600/90 px-3 py-1 text-sm font-bold"
-              >
-                Quitar
-              </button>
-            </>
-          ) : (
-              <span className="text-sm font-medium text-white/50">
-              Sin carta o producto en vivo — usa "Buscar"
-            </span>
-          )}
-        </div>
-
-        <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      {/* La carta en vivo va en el header. Contadores arriba, deck de botones abajo. */}
+      <div className="relative hidden min-h-0 flex-1 flex-col overflow-hidden md:flex xl:hidden">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] lg:gap-5 lg:p-5">
           {/* Contadores: steppers grandes (scroll si hay más de 3). */}
-          <div className="grid min-h-0 flex-[0.42] auto-rows-[minmax(11rem,1fr)] grid-cols-3 gap-4 overflow-y-auto">
+          {/* Vertical (iPad parado): rejilla de 3. Horizontal (lg): una fila con
+              scroll lateral y snap, para que ningún contador quede cortado. */}
+          <div className="grid min-h-0 flex-[0.42] auto-rows-[minmax(10rem,1fr)] grid-cols-3 gap-4 overflow-y-auto overscroll-contain lg:auto-cols-[minmax(13rem,1fr)] lg:grid-flow-col lg:grid-cols-none lg:grid-rows-1 lg:overflow-x-auto lg:overflow-y-hidden lg:snap-x lg:snap-mandatory">
             {state.counters.length === 0 ? (
-              <div className="col-span-3 grid place-items-center rounded-3xl border border-dashed border-slate-300 text-sm text-slate-500">
+              <div className="col-span-full grid place-items-center rounded-3xl border border-dashed border-slate-300 bg-white/60 text-sm text-slate-500">
                 Sin contadores — créalos en la pestaña Contadores (desktop o móvil)
               </div>
             ) : null}
@@ -2905,10 +3042,10 @@ export default function LiveDeskClient({
               return (
                 <div
                   key={counter.id}
-                  className="flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
+                  className="flex min-h-0 snap-start flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
                 >
                   <div className="flex flex-1 flex-col items-center justify-center px-2">
-                    <span className="max-w-full truncate text-xl font-black uppercase tracking-wide text-slate-400">
+                    <span className="max-w-full truncate text-base font-black uppercase tracking-wide text-slate-400 lg:text-lg">
                       {name}
                     </span>
                     <EditableCount
@@ -2920,7 +3057,7 @@ export default function LiveDeskClient({
                           `tset-${counter.id}`
                         )
                       }
-                      className="text-7xl font-black leading-none tabular-nums text-slate-900"
+                      className="text-6xl font-black leading-none tabular-nums text-slate-900 lg:text-7xl"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-px bg-slate-200">
@@ -2958,7 +3095,7 @@ export default function LiveDeskClient({
           </div>
 
           {/* Deck de acciones: rejilla de botones grandes (Stream Deck) */}
-          <div className="grid flex-[0.58] auto-rows-fr grid-cols-3 gap-4">
+          <div className="grid min-h-0 flex-[0.58] auto-rows-fr grid-cols-3 gap-4 lg:grid-cols-4">
             {[
               {
                 key: "sold",
@@ -3060,14 +3197,14 @@ export default function LiveDeskClient({
                 type="button"
                 onClick={a.onClick}
                 disabled={a.disabled}
-                className={`flex flex-col items-center justify-center gap-2 rounded-3xl border text-center shadow-sm transition active:scale-[0.98] disabled:opacity-40 ${
+                className={`flex min-h-0 flex-col items-center justify-center gap-2 rounded-3xl border px-2 text-center shadow-sm transition active:scale-[0.98] disabled:opacity-40 ${FOCUS_RING} ${
                   a.tone === "fuchsia"
                     ? "border-transparent bg-gradient-to-br from-fuchsia-500 to-amber-400 text-white"
-                    : "border-slate-200 bg-white text-slate-800"
+                    : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
                 }`}
               >
-                <span className="text-5xl leading-none">{a.emoji}</span>
-                <span className="text-base font-bold">{a.label}</span>
+                <span className="text-4xl leading-none lg:text-5xl">{a.emoji}</span>
+                <span className="text-sm font-bold leading-tight lg:text-base">{a.label}</span>
               </button>
             ))}
           </div>
@@ -3076,114 +3213,64 @@ export default function LiveDeskClient({
         {/* Drawer inferior: buscar carta o editar banner */}
         {tabletDrawer ? (
           <div
-            className="absolute inset-0 z-30 flex flex-col justify-end bg-black/40"
+            className="absolute inset-0 z-30 flex flex-col justify-end bg-slate-950/40 backdrop-blur-[2px]"
             onClick={() => setTabletDrawer(null)}
           >
             <div
-              className="max-h-[85%] rounded-t-3xl bg-slate-50 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl"
+              role="dialog"
+              aria-modal="true"
+              className="flex max-h-[90%] min-h-0 flex-col rounded-t-3xl bg-slate-50 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300" />
+              <div className="mx-auto mb-3 h-1.5 w-12 shrink-0 rounded-full bg-slate-300" />
               {tabletDrawer === "search" ? (
-                <div className="flex max-h-[70vh] flex-col gap-3">
+                <div className="flex min-h-0 flex-1 flex-col gap-3">
                   <div className="flex items-center gap-2">
                     <div className="flex-1">{searchInput}</div>
                     <button
                       type="button"
                       onClick={() => setTabletDrawer(null)}
-                      className="h-12 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-600"
+                      aria-label="Cerrar"
+                      className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-600 ${FOCUS_RING}`}
                     >
-                      Cerrar
+                      <X className="h-5 w-5" />
                     </button>
                   </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto">
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                     {searchBody}
                   </div>
                 </div>
               ) : tabletDrawer === "scenes" ? (
-                <div className="flex max-h-[75vh] flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-slate-900">
-                      Escenas y efectos
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setTabletDrawer(null)}
-                      className="text-sm font-bold text-slate-500"
-                    >
-                      Cerrar
-                    </button>
-                  </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="flex min-h-0 flex-1 flex-col gap-3">
+                  {drawerHeader("Escenas y efectos")}
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                     {scenesPanel}
                   </div>
                 </div>
               ) : tabletDrawer === "bracket" ? (
-                <div className="flex max-h-[80vh] flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-slate-900">
-                      🏆 Torneo (Bracket)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setTabletDrawer(null)}
-                      className="text-sm font-bold text-slate-500"
-                    >
-                      Cerrar
-                    </button>
-                  </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="flex min-h-0 flex-1 flex-col gap-3">
+                  {drawerHeader("Torneo (bracket)")}
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                     {bracketPanel}
                   </div>
                 </div>
               ) : tabletDrawer === "orders" ? (
-                <div className="flex max-h-[80vh] flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-slate-900">📦 Órdenes y fila</span>
-                    <button
-                      type="button"
-                      onClick={() => setTabletDrawer(null)}
-                      className="text-sm font-bold text-slate-500"
-                    >
-                      Cerrar
-                    </button>
-                  </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="flex min-h-0 flex-1 flex-col gap-3">
+                  {drawerHeader("Órdenes y fila")}
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                     <LiveOrdersPanel />
                   </div>
                 </div>
               ) : tabletDrawer === "battle" ? (
-                <div className="flex max-h-[80vh] flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-slate-900">
-                      🎮 Batalla por equipos
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setTabletDrawer(null)}
-                      className="text-sm font-bold text-slate-500"
-                    >
-                      Cerrar
-                    </button>
-                  </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="flex min-h-0 flex-1 flex-col gap-3">
+                  {drawerHeader("Batalla por equipos")}
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                     {battlePanel}
                   </div>
                 </div>
               ) : (
                 <div className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-slate-900">
-                      Banner
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setTabletDrawer(null)}
-                      className="text-sm font-bold text-slate-500"
-                    >
-                      Cerrar
-                    </button>
-                  </div>
+                  {drawerHeader("Banner")}
                   <input
                     value={bannerText}
                     onChange={(e) => setBannerText(e.target.value)}
@@ -3215,62 +3302,15 @@ export default function LiveDeskClient({
       </div>
 
       {/* ===================== MOBILE (< md, teléfono) ===================== */}
-      {/* Ocupa EXACTAMENTE el viewport visible (viewport dinámico menos el
-          header) para que la barra del navegador no corte los botones de
-          abajo. Nada de alturas calculadas a mano ni scroll fantasma. */}
-      <div className="flex h-[calc(100dvh-49px)] flex-col overflow-hidden md:hidden">
-        {/* Pestañas */}
-        <div className="flex shrink-0 gap-1 border-b border-slate-200 bg-white px-2 py-2">
-          {(
-            [
-              ["counters", "Contadores"],
-              ["cards", "Cartas"],
-              ["effects", "Efectos"],
-              ["orders", "Órdenes"],
-              ["bracket", "Torneo"],
-              ["battle", "Batalla"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setMobileTab(key)}
-              className={`flex-1 rounded-xl py-2 text-xs font-bold transition ${
-                mobileTab === key
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-100 text-slate-500"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Carta en vivo (siempre visible) */}
-        <div className="flex shrink-0 items-center gap-2 bg-slate-900 px-3 py-2 text-white">
-          {liveCard ? (
-            <>
-              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-rose-500" />
-              <span className="truncate text-xs font-semibold">
-                {liveCard.code} · {liveCard.name}
-              </span>
-              <button
-                type="button"
-                onClick={() => runAction({ action: "clear_card" }, "clear")}
-                className="ml-auto rounded-lg bg-rose-600/90 px-2.5 py-1 text-xs font-bold"
-              >
-                Quitar
-              </button>
-            </>
-          ) : (
-            <span className="text-xs font-medium text-white/50">
-              Sin carta o producto en vivo — abre "Cartas" para elegir uno
-            </span>
-          )}
-        </div>
+      {/* Llena el espacio bajo el header; cada sección hace su propio scroll y
+          las pestañas van abajo (al alcance del pulgar, con safe-area). */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:hidden">
+        {liveCard ? (
+          <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-2">{liveCardChip}</div>
+        ) : null}
 
         {mobileTab === "counters" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
             {/* Interruptor general: prende/apaga todos en el overlay. */}
             <div className="shrink-0">
               <CountersMasterToggle
@@ -3401,7 +3441,7 @@ export default function LiveDeskClient({
             )}
           </div>
         ) : mobileTab === "effects" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
             {scenesPanel}
             {state.scenes.length > 0 ? (
               <button
@@ -3416,25 +3456,58 @@ export default function LiveDeskClient({
             ) : null}
           </div>
         ) : mobileTab === "orders" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
             <LiveOrdersPanel />
           </div>
         ) : mobileTab === "bracket" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
             {bracketPanel}
           </div>
         ) : mobileTab === "battle" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
             {battlePanel}
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
             <div className="sticky top-0 z-10 -mx-3 -mt-3 bg-slate-50 px-3 pb-2 pt-3">
               {searchInput}
             </div>
             {searchBody}
           </div>
         )}
+
+        {/* Pestañas (abajo) */}
+        <nav
+          role="tablist"
+          aria-label="Secciones del Live Desk"
+          className="grid shrink-0 grid-cols-6 border-t border-slate-200 bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        >
+          {MOBILE_TABS.map(({ key, tab }) => {
+            const Icon = tab.icon;
+            const active = mobileTab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setMobileTab(key)}
+                className={`flex h-[58px] min-w-0 flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${FOCUS_RING} ${
+                  active ? "text-slate-900" : "text-slate-400 active:text-slate-600"
+                }`}
+              >
+                <span
+                  className={`grid h-7 w-11 place-items-center rounded-full transition ${
+                    active ? "bg-slate-900 text-white" : ""
+                  }`}
+                >
+                  <Icon className="h-[18px] w-[18px]" />
+                </span>
+                <span className="max-w-full truncate px-0.5">{tab.short}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
     </div>
   );

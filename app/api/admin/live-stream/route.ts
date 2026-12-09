@@ -423,7 +423,7 @@ export async function POST(request: NextRequest) {
           result = await announceQueue(token, kind);
         } else {
           const view = str(body.view);
-          if (!["off", "mini", "list", "toggle", "cycle"].includes(view)) return bad("view inválida");
+          if (!["off", "mini", "list", "avatars", "toggle", "cycle"].includes(view)) return bad("view inválida");
           result = { view: await setQueueView(token, view as "off") };
         }
         await pushOverlayState();

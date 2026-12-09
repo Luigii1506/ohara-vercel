@@ -15,10 +15,12 @@ import { PALM, SAFE_ZONE, stickerShadow } from "@/components/live-overlay/overla
 import PollStrip, { pollStripHeight, usePollPhase } from "@/components/live-overlay/scenes/PollStrip";
 import ConfettiLayer from "@/components/live-overlay/scenes/ConfettiLayer";
 import {
+  QUEUE_AVATARS_W,
   QUEUE_LIST_W,
   QUEUE_STRIP_H,
   QueueAnnounceCard,
   QueueKeyframes,
+  QueueAvatars,
   QueueList,
   QueueStrip,
   useQueueAnnounce,
@@ -905,10 +907,13 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
     ? state.counters.filter((counter) => counter.visible)
     : [];
   const pollStripH = showPoll && poll ? pollStripHeight(poll) : 0;
-  // Fila de órdenes: franja mini arriba o lista a la izquierda (solo si hay alguien).
+  // Fila de órdenes: franja mini arriba, o columna a la izquierda — con
+  // nombres ("list") o solo avatares ("avatars") — (solo si hay alguien).
   const orderQueue = state.orderQueue;
   const showQueueMini = Boolean(orderQueue?.current) && orderQueue?.view === "mini";
-  const showQueueList = Boolean(orderQueue?.current) && orderQueue?.view === "list";
+  const showQueueList =
+    Boolean(orderQueue?.current) && (orderQueue?.view === "list" || orderQueue?.view === "avatars");
+  const queueSideW = orderQueue?.view === "avatars" ? QUEUE_AVATARS_W : QUEUE_LIST_W;
   const stageH =
     SAFE_ZONE.height -
     (pollStripH ? pollStripH + STAGE_GAP : 0) -
@@ -938,7 +943,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   const hasCounters = shownCounters.length > 0;
   // Centro libre entre lo de la izquierda (lista o contadores) y la derecha.
   const leftW = showQueueList
-    ? QUEUE_LIST_W + COUNTER_COL_GAP
+    ? queueSideW + COUNTER_COL_GAP
     : hasCounters
       ? COUNTER_COL_W + COUNTER_COL_GAP
       : 0;
@@ -1177,7 +1182,13 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
           {/* Escenario: contadores a los costados + centro libre (carta) */}
           <div className="relative min-h-0 flex-1">
-            {showQueueList && orderQueue ? <QueueList queue={orderQueue} height={stageH - SHADOW_ROOM} /> : null}
+            {showQueueList && orderQueue ? (
+              orderQueue.view === "avatars" ? (
+                <QueueAvatars queue={orderQueue} height={stageH - SHADOW_ROOM} />
+              ) : (
+                <QueueList queue={orderQueue} height={stageH - SHADOW_ROOM} />
+              )
+            ) : null}
             {hasCounters ? (
               <>
                 <div

@@ -43,8 +43,10 @@ export function OwnerClaimsDrawer({
 
   return (
     <BaseDrawer isOpen={isOpen} onClose={onClose} desktopModal desktopMaxWidth="max-w-2xl" maxHeight="90vh">
-      <div className="flex min-h-0 flex-col gap-4 px-5 pb-6 pt-2" onPointerDown={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
+      {/* Un solo scroll para todo el panel: BaseDrawer solo limita la altura
+          (su contenedor no tiene alto fijo, así que un scroll interno nunca se activa). */}
+      <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-6 md:max-h-[calc(85vh-1rem)]" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="sticky top-0 z-10 -mx-5 flex items-start justify-between gap-3 bg-white px-5 pb-2 pt-2">
           <div className="flex flex-col">
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
               <Hand className="h-5 w-5 text-amber-500" /> Apartados
@@ -112,7 +114,7 @@ export function OwnerClaimsDrawer({
 
         {claims.error ? <p className="text-sm font-semibold text-red-600">{claims.error}</p> : null}
 
-        <div className="flex min-h-0 flex-col gap-3 overflow-y-auto">
+        <div className="flex flex-col gap-3">
           {open.length === 0 ? (
             <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
               {view?.enabled ? "Nadie ha apartado todavía." : "Prende “Permitir apartar” y comparte el link en el stream."}

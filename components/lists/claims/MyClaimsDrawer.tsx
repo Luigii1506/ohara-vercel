@@ -48,8 +48,10 @@ export function MyClaimsDrawer({
 
   return (
     <BaseDrawer isOpen={isOpen} onClose={onClose} desktopModal desktopMaxWidth="max-w-md" maxHeight="85vh">
-      <div className="flex min-h-0 flex-col gap-4 px-5 pb-6 pt-2" onPointerDown={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3">
+      {/* Un solo scroll para todo el panel: BaseDrawer solo limita la altura
+          (su contenedor no tiene alto fijo, así que un scroll interno nunca se activa). */}
+      <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-6 md:max-h-[calc(85vh-1rem)]" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="sticky top-0 z-10 -mx-5 flex items-start justify-between gap-3 bg-white px-5 pb-2 pt-2">
           <div className="flex flex-col">
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
               <Hand className="h-5 w-5 text-amber-500" /> Mis apartados
@@ -72,7 +74,7 @@ export function MyClaimsDrawer({
             Todavía no apartas nada. Abre una carta y toca <b>Apartar</b>.
           </p>
         ) : (
-          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto">
+          <div className="flex flex-col gap-4">
             <Section title="Apartadas" items={active} claims={claims} formatMoney={formatMoney} onOpenCard={onOpenCard} />
             <Section title="En lista de espera" items={waiting} claims={claims} formatMoney={formatMoney} onOpenCard={onOpenCard} />
             <Section title="Pagadas" items={paid} claims={claims} formatMoney={formatMoney} onOpenCard={onOpenCard} />

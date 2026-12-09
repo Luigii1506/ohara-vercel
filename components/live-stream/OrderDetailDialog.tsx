@@ -90,16 +90,17 @@ const shortTime = (value: string) =>
 
 const STATUS_STYLE: Record<LiveStreamOrderStatusValue, string> = {
   PENDING: "bg-amber-100 text-amber-800",
-  ACCEPTED: "bg-sky-100 text-sky-800",
-  OPENED: "bg-violet-100 text-violet-800",
-  DONE: "bg-emerald-100 text-emerald-800",
+  OPENED: "bg-emerald-100 text-emerald-800",
   REJECTED: "bg-slate-200 text-slate-500",
 };
 
+/** Estados que ya no existen pero siguen en historiales viejos. */
+const LEGACY_STATUS_LABEL: Record<string, string> = { ACCEPTED: "Aceptada", DONE: "Entregada" };
+
 function StatusBadge({ status }: { status: LiveStreamOrderStatusValue }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[status]}`}>
-      {LIVE_STREAM_ORDER_STATUS_LABEL[status]}
+    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[status] ?? "bg-slate-100 text-slate-500"}`}>
+      {LIVE_STREAM_ORDER_STATUS_LABEL[status] ?? LEGACY_STATUS_LABEL[status] ?? status}
     </span>
   );
 }

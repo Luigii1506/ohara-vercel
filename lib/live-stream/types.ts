@@ -146,20 +146,24 @@ export type LiveStreamPollOption = {
   keywords: string[];
 };
 
-export const LIVE_STREAM_ORDER_STATUSES = [
-  "PENDING",
-  "ACCEPTED",
-  "OPENED",
-  "DONE",
-  "REJECTED",
-] as const;
+/**
+ * Sobres que hay que abrir en una orden: cantidad × los sobres del producto
+ * ("(3 Sobres) Sobre de One Piece TCG" ×2 = 6). Sin "(N Sobres)" en el nombre,
+ * 1 por unidad.
+ */
+export function packsOf(order: { quantity: number; productName: string }): number {
+  const match = /\((\d{1,2})\s*sobres?\)/i.exec(order.productName ?? "");
+  const perUnit = match ? Math.max(1, Number(match[1])) : 1;
+  return Math.max(1, order.quantity) * perUnit;
+}
+
+/** En fila → abierta (todos sus sobres). Rechazada = fuera de la fila. */
+export const LIVE_STREAM_ORDER_STATUSES = ["PENDING", "OPENED", "REJECTED"] as const;
 export type LiveStreamOrderStatusValue = (typeof LIVE_STREAM_ORDER_STATUSES)[number];
 
 export const LIVE_STREAM_ORDER_STATUS_LABEL: Record<LiveStreamOrderStatusValue, string> = {
-  PENDING: "Pendiente",
-  ACCEPTED: "Aceptada",
+  PENDING: "En fila",
   OPENED: "Abierta",
-  DONE: "Entregada",
   REJECTED: "Rechazada",
 };
 

@@ -9,6 +9,7 @@ import {
   LIVE_STREAM_ORDER_STATUSES,
   LIVE_STREAM_PLATFORMS,
   isPlatformVoided,
+  packsOf,
   splitPollTokens,
   type LiveStreamOrderStatusValue,
   type LiveStreamPollOption,
@@ -20,6 +21,20 @@ import {
   settleExpiredPolls,
 } from "@/lib/live-stream/polls";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
+import { getLiveOverlayToken } from "@/lib/live-overlay/token";
+import { isLiveStreamVip } from "@/lib/live-stream/vips";
+import {
+  OrderQueueError,
+  announceQueue,
+  finishCurrentOrder,
+  getQueueView,
+  loadOrderQueue,
+  openNextPack,
+  pickCurrentLive,
+  recordQueueStep,
+  setQueueView,
+  undoLastPack,
+} from "@/lib/live-stream/orderQueue";
 
 /**
  * Panel /admin/live-stream (el middleware ya exige rol ADMIN en /api/admin/*).
@@ -59,18 +74,16 @@ export async function GET(request: NextRequest) {
   const lives = liveRows.map((row) => ({ ...row, online: isOnline(row.lastSeenAt) }));
   const onlineLives = lives.filter((row) => row.online);
   // "Live actual": el que está recibiendo chat ahora (último frame real); si
-  // ninguno está en línea, el último que se vio.
-  const current =
-    [...onlineLives].sort(
-      (a, b) => (b.lastFrameAt?.getTime() ?? 0) - (a.lastFrameAt?.getTime() ?? 0)
-    )[0] ?? lives[0] ?? null;
+  // ninguno está en línea, el último que se vio. Es el live de la fila.
+  const current = pickCurrentLive(lives);
 
   const requestedLive = params.get("liveId");
   const liveId = requestedLive === "all" ? null : requestedLive || current?.liveId || null;
   const liveWhere = liveId ? { liveId } : {};
   const selected = liveId ? lives.find((row) => row.liveId === liveId) ?? null : null;
 
-  const [orders, events, polls, rawCount, templates] = await Promise.all([
+  const overlayToken = getLiveOverlayToken();
+  const [orders, events, polls, rawCount, templates, queue, queueView] = await Promise.all([
     prisma.liveStreamOrder.findMany({
       where: { platform, ...liveWhere },
       orderBy: [{ createdAt: "asc" }],
@@ -111,7 +124,11 @@ export async function GET(request: NextRequest) {
     }),
     prisma.liveStreamEvent.count({ where: { platform, kind: "raw", ...liveWhere } }),
     listTemplates(),
+    loadOrderQueue(platform),
+    overlayToken ? getQueueView(overlayToken) : Promise.resolve(null),
   ]);
+  // Posición en la fila (1 = la que se abre ahora). Solo órdenes del live actual.
+  const queuePosition = new Map(queue.rows.map((row, index) => [row.id, index + 1]));
 
   // Conciliación contra la plataforma. Preferida: la lista de órdenes (orden
   // por orden, la extensión rellena las que falten). Si aún no hay lista
@@ -163,7 +180,13 @@ export async function GET(request: NextRequest) {
     lives: lives.map(({ stats, platformSummary, ...row }) => row),
     onlineLiveIds: onlineLives.map((row) => row.liveId),
     reconciliation,
-    orders,
+    orders: orders.map((order) => ({
+      ...order,
+      vip: isLiveStreamVip(order),
+      packs: packsOf(order),
+      queuePosition: queuePosition.get(order.id) ?? null,
+    })),
+    queue: { liveId: queue.liveId, total: queue.rows.length, view: queueView },
     events: events.reverse(),
     rawCount,
     templates,
@@ -327,7 +350,14 @@ export async function POST(request: NextRequest) {
       if (!id || !LIVE_STREAM_ORDER_STATUSES.includes(status)) return bad("orderId/status inválido");
       const current = await prisma.liveStreamOrder.findUnique({
         where: { id },
-        select: { status: true, statusHistory: true },
+        select: {
+          status: true,
+          statusHistory: true,
+          quantity: true,
+          productName: true,
+          openedCount: true,
+          lastOpenedAt: true,
+        },
       });
       if (!current) return bad("La orden no existe", 404);
       if (current.status === status) return NextResponse.json({ ok: true });
@@ -340,11 +370,65 @@ export async function POST(request: NextRequest) {
         at: new Date().toISOString(),
         by: (session?.name as string | undefined) ?? null,
       };
+      // Abierta = todos sus sobres; de vuelta a la fila = desde cero.
+      const opened =
+        status === "OPENED"
+          ? { openedCount: packsOf(current), lastOpenedAt: new Date() }
+          : status === "PENDING"
+            ? { openedCount: 0 }
+            : {};
       const order = await prisma.liveStreamOrder.update({
         where: { id },
-        data: { status, statusHistory: [...history, entry].slice(-50) as Prisma.InputJsonValue },
+        data: { status, ...opened, statusHistory: [...history, entry].slice(-50) as Prisma.InputJsonValue },
       });
+      // "Deshacer" (teclado / panel) también revierte este cambio.
+      const overlayToken = getLiveOverlayToken();
+      if (overlayToken) {
+        await recordQueueStep(overlayToken, {
+          orderId: id,
+          prevOpened: current.openedCount,
+          prevStatus: current.status,
+          prevLastOpenedAt: current.lastOpenedAt,
+        });
+      }
+      await pushOverlayState();
       return NextResponse.json({ ok: true, order });
+    }
+
+    // ── Fila de órdenes (lo mismo que la página "Fila" del teclado) ──────────
+    case "queue_open_pack":
+    case "queue_finish_order":
+    case "queue_undo":
+    case "queue_announce":
+    case "queue_view": {
+      const token = getLiveOverlayToken();
+      if (!token) return bad("LIVE_OVERLAY_TOKEN no configurado", 503);
+      const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+      const by = `Panel${session?.name ? ` (${session.name})` : ""}`;
+      const expect = {
+        orderId: Number.isInteger(Number(body.orderId)) && body.orderId != null ? Number(body.orderId) : null,
+        opened: Number.isInteger(Number(body.opened)) && body.opened != null ? Number(body.opened) : null,
+      };
+      try {
+        let result: unknown;
+        if (body.action === "queue_open_pack") result = await openNextPack(token, expect, by);
+        else if (body.action === "queue_finish_order") result = await finishCurrentOrder(token, expect, by);
+        else if (body.action === "queue_undo") result = await undoLastPack(token, by);
+        else if (body.action === "queue_announce") {
+          const kind = str(body.kind);
+          if (kind !== "turn" && kind !== "next" && kind !== "hit") return bad("kind inválido");
+          result = await announceQueue(token, kind);
+        } else {
+          const view = str(body.view);
+          if (!["off", "mini", "list", "toggle", "cycle"].includes(view)) return bad("view inválida");
+          result = { view: await setQueueView(token, view as "off") };
+        }
+        await pushOverlayState();
+        return NextResponse.json({ ok: true, result });
+      } catch (error) {
+        if (error instanceof OrderQueueError) return bad(error.message, error.status);
+        throw error;
+      }
     }
 
     case "set_order_note": {
@@ -372,6 +456,7 @@ export async function POST(request: NextRequest) {
           origin: "manual",
         },
       });
+      await pushOverlayState();
       return NextResponse.json({ ok: true, order });
     }
 
@@ -382,6 +467,7 @@ export async function POST(request: NextRequest) {
       // Una orden de la plataforma volvería con la siguiente lectura de la lista.
       if (target?.externalOrderId) return bad("Las órdenes de Palmstreet no se borran: márcala como Rechazada");
       await prisma.liveStreamOrder.delete({ where: { id } });
+      await pushOverlayState();
       return NextResponse.json({ ok: true });
     }
 

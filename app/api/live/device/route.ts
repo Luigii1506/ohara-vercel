@@ -7,6 +7,15 @@ import {
   type OverlayAction,
 } from "@/lib/live-overlay/actions";
 import { LIVE_OVERLAY_COMBOS } from "@/lib/live-overlay/combos";
+import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
+import {
+  OrderQueueError,
+  announceQueue,
+  finishCurrentOrder,
+  openNextPack,
+  setQueueView,
+  undoLastPack,
+} from "@/lib/live-stream/orderQueue";
 import {
   counterDisplayName,
   inferClipKind,
@@ -37,6 +46,15 @@ import {
  *
  * Las acciones son las mismas del Live Desk (lib/live-overlay/actions.ts), así
  * que el desk y el overlay se actualizan solos por el socket.
+ *
+ * Fila de órdenes (página "Ohara · Fila" del teclado; ver lib/live-stream/orderQueue.ts):
+ *   queue_open_pack    { orderId, opened }  abrí un sobre de la orden actual
+ *   queue_finish_order { orderId }          abrí todos los sobres que le faltan
+ *   queue_undo                              deshace el último paso
+ *   queue_announce     { kind: "turn" | "next" | "hit" }   aviso grande
+ *   queue_view         { view: "off" | "mini" | "list" | "toggle" | "cycle" }
+ * `orderId`/`opened` son lo que la tecla mostraba: si la fila ya cambió (doble
+ * clic, otra persona abrió), responde 409 y no hace nada.
  */
 
 export const dynamic = "force-dynamic";
@@ -60,6 +78,11 @@ const DEVICE_ACTIONS = new Set([
   "adjust_goal",
   "play_clip",
   "end_clip",
+  "queue_open_pack",
+  "queue_finish_order",
+  "queue_undo",
+  "queue_announce",
+  "queue_view",
 ]);
 
 const MAX_CONFETTI_BURSTS = 20;
@@ -212,8 +235,78 @@ function compactState(state: LiveOverlayState) {
       kind: c.kind ?? inferClipKind(c.url),
       durationMs: clipDurationMs(c),
     })),
+    queue: compactQueue(state),
     updatedAt: state.updatedAt,
   };
+}
+
+/** Fila de órdenes para las teclas (quién va, cuántos sobres, quién sigue). */
+function compactQueue(state: LiveOverlayState) {
+  const queue = state.orderQueue;
+  if (!queue) return null;
+  const item = (i: NonNullable<typeof queue.current>) => ({
+    orderId: i.orderId,
+    username: i.username,
+    productName: i.productName,
+    quantity: i.quantity,
+    opened: i.opened,
+    vip: i.vip,
+  });
+  return {
+    view: queue.view,
+    current: queue.current ? item(queue.current) : null,
+    next: queue.next[0] ? item(queue.next[0]) : null,
+    total: queue.total,
+    vipCount: queue.vipCount,
+  };
+}
+
+const optionalInt = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isInteger(n) ? n : null;
+};
+
+async function handleQueue(overlayToken: string, action: string, body: Record<string, unknown>) {
+  const expect = { orderId: optionalInt(body.orderId), opened: optionalInt(body.opened) };
+  let result: unknown;
+  try {
+    switch (action) {
+      case "queue_open_pack":
+        result = await openNextPack(overlayToken, expect, "Teclado");
+        break;
+      case "queue_finish_order":
+        result = await finishCurrentOrder(overlayToken, expect, "Teclado");
+        break;
+      case "queue_undo":
+        result = await undoLastPack(overlayToken, "Teclado");
+        break;
+      case "queue_announce": {
+        const kind = String(body.kind ?? "turn");
+        if (kind !== "turn" && kind !== "next" && kind !== "hit") {
+          return NextResponse.json({ error: "kind: turn | next | hit" }, { status: 400 });
+        }
+        result = await announceQueue(overlayToken, kind);
+        break;
+      }
+      case "queue_view": {
+        const view = String(body.view ?? "toggle");
+        if (!["off", "mini", "list", "toggle", "cycle"].includes(view)) {
+          return NextResponse.json({ error: "view: off | mini | list | toggle | cycle" }, { status: 400 });
+        }
+        result = { view: await setQueueView(overlayToken, view as "off") };
+        break;
+      }
+    }
+  } catch (error) {
+    if (!(error instanceof OrderQueueError)) throw error;
+    // 409/404 traen el estado al día para que la tecla se redibuje bien.
+    const state = await getLiveOverlayState(overlayToken);
+    return NextResponse.json({ error: error.message, state: compactState(state) }, { status: error.status });
+  }
+  const state = await getLiveOverlayState(overlayToken);
+  await broadcastLiveOverlayState(overlayToken, state);
+  return NextResponse.json({ ok: true, result, state: compactState(state) });
 }
 
 const combos = LIVE_OVERLAY_COMBOS.map((c) => ({ id: c.id, label: c.label }));
@@ -277,6 +370,10 @@ export async function POST(request: NextRequest) {
 
   if (action === "play_clip" || action === "end_clip") {
     return handleClip(overlayToken, action, body);
+  }
+
+  if (action.startsWith("queue_")) {
+    return handleQueue(overlayToken, action, body);
   }
 
   if (action === "toggle_counters" || COUNTER_ACTIONS.has(action)) {

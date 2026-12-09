@@ -137,33 +137,45 @@ namespace Loupedeck.OharaPlugin
             if (!response.IsSuccessStatusCode)
             {
                 var message = doc.RootElement.TryGetProperty("error", out var err) ? err.GetString() : response.ReasonPhrase;
-                // Un 404 de "clip/contador no encontrado" no es caída: no pintes todo con ⚠️.
-                if ((Int32)response.StatusCode == 404)
+                var code = (Int32)response.StatusCode;
+                // 404 (clip/contador no encontrado, fila vacía) y 409 (la fila cambió:
+                // doble clic) no son caídas: no pintes todo con ⚠️. Si traen el estado
+                // al día, úsalo para redibujar las teclas.
+                if (code == 404 || code == 409)
                 {
-                    PluginLog.Warning($"Ohara: 404 {message}");
+                    PluginLog.Warning($"Ohara: {code} {message}");
+                    if (doc.RootElement.TryGetProperty("state", out var fresh) && fresh.ValueKind == JsonValueKind.Object)
+                    {
+                        ApplyState(fresh);
+                    }
                     return null;
                 }
-                SetError($"{(Int32)response.StatusCode}: {message}");
+                SetError($"{code}: {message}");
                 return null;
             }
             if (doc.RootElement.TryGetProperty("state", out var state))
             {
-                var raw = state.GetRawText();
-                var hadError = LastError != null;
-                if (hadError)
-                {
-                    PluginLog.Info("Ohara: conectado de nuevo");
-                }
-                LastError = null;
-                State = state.Clone();
-                // Solo redibuja las teclas si algo cambió (el sondeo es cada 2 s).
-                if (hadError || raw != _lastRaw)
-                {
-                    _lastRaw = raw;
-                    StateChanged?.Invoke();
-                }
+                ApplyState(state);
             }
             return doc.RootElement.Clone();
+        }
+
+        private static void ApplyState(JsonElement state)
+        {
+            var raw = state.GetRawText();
+            var hadError = LastError != null;
+            if (hadError)
+            {
+                PluginLog.Info("Ohara: conectado de nuevo");
+            }
+            LastError = null;
+            State = state.Clone();
+            // Solo redibuja las teclas si algo cambió (el sondeo es cada 2 s).
+            if (hadError || raw != _lastRaw)
+            {
+                _lastRaw = raw;
+                StateChanged?.Invoke();
+            }
         }
 
         private static void SetError(String message)
@@ -187,6 +199,14 @@ namespace Loupedeck.OharaPlugin
             var index = position - 1;
             return index >= 0 && index < counters.GetArrayLength() ? counters[index] : null;
         }
+
+        /// <summary>Fila de órdenes del stream ({ view, current, next, total, vipCount }) o null.</summary>
+        public static JsonElement? Queue =>
+            State is JsonElement s && s.TryGetProperty("queue", out var q) && q.ValueKind == JsonValueKind.Object ? q : null;
+
+        /// <summary>Un elemento de la fila: "current" (la que se abre) o "next" (la que sigue).</summary>
+        public static JsonElement? QueueItem(String which) =>
+            Queue is JsonElement q && q.TryGetProperty(which, out var item) && item.ValueKind == JsonValueKind.Object ? item : null;
 
         public static Boolean CountersEnabled =>
             State is JsonElement s && s.TryGetProperty("countersEnabled", out var e) && e.GetBoolean();

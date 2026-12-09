@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOverlayPoll } from "@/lib/live-stream/polls";
+import { getOverlayOrderQueue } from "@/lib/live-stream/orderQueue";
 import type {
   LiveOverlayBattleConfig,
   LiveOverlayBattleEvent,
@@ -76,6 +77,7 @@ const createDefaultState = (): LiveOverlayState => ({
   battle: createDefaultBattleConfig(),
   battleRoster: {},
   poll: null,
+  orderQueue: null,
   updatedAt: new Date(0).toISOString(),
 });
 
@@ -386,26 +388,35 @@ const normalizeScenes = (raw: unknown): LiveOverlayScene[] => {
 };
 
 /**
- * Pega la encuesta del chat (si hay una en pantalla) al estado. Su updatedAt
- * entra en la firma del estado: un voto nuevo cambia `updatedAt` y el polling
- * condicional del overlay lo recoge. Si algo falla, el overlay sigue sin ella.
+ * Pega lo que se calcula al leer (no se persiste en la fila del overlay):
+ *   · la encuesta del chat (si hay una en pantalla)
+ *   · la fila de órdenes del stream (quién sigue para abrir su sobre)
+ * Ambas entran en la firma del estado (`updatedAt`): un voto nuevo o una orden
+ * nueva la cambian y el polling condicional del overlay lo recoge. Si algo
+ * falla, el overlay sigue sin esa pieza.
  */
-const withPoll = async (state: LiveOverlayState): Promise<LiveOverlayState> => {
-  let poll = null;
-  try {
-    poll = await getOverlayPoll();
-  } catch (error) {
-    console.error("[live-overlay] poll snapshot failed:", error);
-  }
-  const updatedAt =
+const withExtras = async (token: string, state: LiveOverlayState): Promise<LiveOverlayState> => {
+  const [poll, queue] = await Promise.all([
+    getOverlayPoll().catch((error) => {
+      console.error("[live-overlay] poll snapshot failed:", error);
+      return null;
+    }),
+    getOverlayOrderQueue(token).catch((error) => {
+      console.error("[live-overlay] order queue snapshot failed:", error);
+      return null;
+    }),
+  ]);
+  let updatedAt =
     poll && poll.updatedAt > state.updatedAt ? poll.updatedAt : state.updatedAt;
   // Firma distinta si la encuesta aparece/desaparece aunque su hora sea vieja.
-  return { ...state, poll, updatedAt: poll ? `${updatedAt}#p${poll.id}.${poll.version}` : updatedAt };
+  if (poll) updatedAt = `${updatedAt}#p${poll.id}.${poll.version}`;
+  if (queue) updatedAt = `${updatedAt}#q${queue.signature}`;
+  return { ...state, poll, orderQueue: queue?.queue ?? null, updatedAt };
 };
 
 export const getLiveOverlayState = async (
   token: string
-): Promise<LiveOverlayState> => withPoll(await readLiveOverlayState(token));
+): Promise<LiveOverlayState> => withExtras(token, await readLiveOverlayState(token));
 
 const readLiveOverlayState = async (
   token: string
@@ -437,6 +448,7 @@ const readLiveOverlayState = async (
       normalizeBattleRoster((row as { battleRoster?: unknown }).battleRoster)
     ),
     poll: null,
+    orderQueue: null,
     updatedAt: row.updatedAt.toISOString(),
   };
 };
@@ -502,7 +514,7 @@ const persist = async (
       battle: battleJson,
     },
   });
-  return withPoll({
+  return withExtras(token, {
     currentCard: (saved.currentCard as LiveOverlayCard | null) ?? null,
     counters: normalizeLiveOverlayCounters(saved.counters),
     countersEnabled: saved.countersEnabled !== false,
@@ -521,6 +533,7 @@ const persist = async (
       normalizeBattleRoster((saved as { battleRoster?: unknown }).battleRoster)
     ),
     poll: null,
+    orderQueue: null,
     updatedAt: saved.updatedAt.toISOString(),
   });
 };
@@ -535,7 +548,7 @@ const updateState = async (
   token: string,
   updater: (state: LiveOverlayState) => Partial<PersistPayload>
 ): Promise<LiveOverlayState> => {
-  // Lectura sin la encuesta (no se persiste); persist() la pega al final.
+  // Lectura sin encuesta ni fila (no se persisten); persist() las pega al final.
   const current = await readLiveOverlayState(token);
   const patch = updater(current);
   return persist(token, {

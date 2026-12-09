@@ -640,6 +640,7 @@ model User {
   gameLogs           GameLog[]
   sessions           Session[]
   lists              UserList[]
+  listClaims         UserListClaim[]
   announcementEvents AnnouncementEvent[]
   collection         Collection?
   buylistSessions    BuylistSession[]
@@ -720,6 +721,10 @@ model UserList {
   hideTcgLink     Boolean            @default(false)
   displayCurrency String             @default("USD")
   exchangeRate    Decimal?
+  /// Carpeta de venta: la gente (con o sin cuenta) puede apartar cartas.
+  claimsEnabled   Boolean            @default(false)
+  /// Máximo de cartas apartadas (o en espera) por invitado sin cuenta. null = sin límite.
+  claimGuestLimit Int?               @default(5)
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
   user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -728,6 +733,7 @@ model UserList {
   snapshots       UserListSnapshot[]
   buylistSources  BuylistSession[]   @relation("BuylistSourceList")
   buylistResults  BuylistSession[]   @relation("BuylistResultList")
+  claims          UserListClaim[]
 
   @@unique([userId, name])
   @@index([userId, isPublic])
@@ -760,6 +766,7 @@ model UserListCard {
   card           Card      @relation(fields: [cardId], references: [id], onDelete: Cascade)
   list           UserList  @relation(fields: [listId], references: [id], onDelete: Cascade)
   consignor      Consignor? @relation(fields: [consignorId], references: [id], onDelete: SetNull)
+  claims         UserListClaim[]
 
   @@unique([listId, page, row, column], name: "unique_physical_position")
   @@index([listId, cardId])
@@ -768,6 +775,44 @@ model UserListCard {
   @@index([listId, isSold])
   @@index([cardId])
   @@index([consignorId])
+}
+
+/// Apartado de una carta de una carpeta de venta (se comparte en el stream).
+/// El primero la aparta (ACTIVE); los demás quedan en espera (WAITING) por
+/// orden de llegada y, si se libera, pasa al siguiente. No vence: el dueño la
+/// marca pagada (PAID → la carta queda vendida) o la libera (RELEASED); quien
+/// apartó puede cancelarla (CANCELLED).
+model UserListClaim {
+  id          Int          @id @default(autoincrement())
+  listId      Int
+  listCardId  Int
+  /// Con cuenta.
+  userId      Int?
+  /// Sin cuenta: sha256 de la llave que guarda su navegador.
+  guestKey    String?
+  /// Nombre que escribió (se ve en la carpeta: "Apartada por …").
+  name        String
+  /// WhatsApp / usuario del stream (solo lo ve el dueño).
+  contact     String?
+  /// ACTIVE | WAITING | PAID | CANCELLED | RELEASED
+  status      String       @default("ACTIVE")
+  /// Precio al apartar (precio propio o Listed Median de TCGplayer), en `currency`.
+  price       Decimal?
+  currency    String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  /// Cuándo quedó apartada (al apartar, o al subir desde la espera).
+  activatedAt DateTime?
+  /// Cuándo se pagó / canceló / liberó.
+  closedAt    DateTime?
+  list        UserList     @relation(fields: [listId], references: [id], onDelete: Cascade)
+  listCard    UserListCard @relation(fields: [listCardId], references: [id], onDelete: Cascade)
+  user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([listId, status])
+  @@index([listCardId, status])
+  @@index([userId])
+  @@index([guestKey])
 }
 
 // 📸 Snapshot congelado del estado de una carpeta de venta en un momento dado.

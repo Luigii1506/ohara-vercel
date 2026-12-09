@@ -71,6 +71,8 @@ export type QueueInfo = {
   side?: "left" | "right";
   /** Franja mini arriba o abajo. */
   strip?: "top" | "bottom";
+  /** Hasta cuándo se ve el tablero "fila completa" en el stream (ISO) o null. */
+  boardUntil?: string | null;
 };
 
 const STATUS_STYLE: Record<LiveStreamOrderStatusValue, string> = {
@@ -270,6 +272,7 @@ function QueueControls({
   busy: string | null;
 }) {
   const loading = busy?.startsWith("queue") ?? false;
+  const boardOn = Boolean(queue.boardUntil && Date.parse(queue.boardUntil) > Date.now());
   const small =
     "flex h-8 items-center gap-1 rounded-lg bg-white px-2.5 text-xs font-bold text-slate-700 ring-1 ring-slate-200 disabled:opacity-40";
   return (
@@ -388,6 +391,15 @@ function QueueControls({
           className={small}
         >
           🔥 Hit
+        </button>
+        {/* Toda la fila en el stream (páginas), para que la gente vea cuándo le toca. */}
+        <button
+          type="button"
+          disabled={loading || (!head && !boardOn)}
+          onClick={() => act({ action: "queue_board", show: !boardOn }, "queue-board")}
+          className={`${small} ${boardOn ? "!bg-slate-900 !text-white !ring-slate-900" : ""}`}
+        >
+          📋 {boardOn ? "Ocultar fila completa" : "Mostrar fila completa"}
         </button>
       </div>
     </div>

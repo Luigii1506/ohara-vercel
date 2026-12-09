@@ -11,9 +11,12 @@ namespace Loupedeck.OharaPlugin
     // VIP primero; entre VIPs y entre los demás, el que compró primero.
     // Arma una página de 9 teclas con estos botones:
     //
-    //   1 Despachar (@juan)  · 2 Lado (izq/der · arriba/abajo) · 3 Deshacer
-    //   4 Siguiente (@maria) · 5 Hit                           · 6 Turno
-    //   7 Fila on/off        · 8 Vista mini/lista/avatares     · 9 En fila (7 · VIP 2)
+    //   1 Despachar (@juan)  · 2 Fila completa (en el stream) · 3 Deshacer
+    //   4 Siguiente (@maria) · 5 Hit                          · 6 Turno
+    //   7 Fila on/off        · 8 Vista mini/lista/avatares    · 9 En fila (7 · VIP 2)
+    //
+    //   Extra (otra página o en lugar de alguno): "Fila · Lado" voltea la columna
+    //   izquierda ↔ derecha o la franja mini arriba ↔ abajo.
     //
     // Ver lib/live-stream/orderQueue.ts y POST /api/live/device (queue_*).
     public abstract class QueueButton : PluginDynamicCommand
@@ -131,13 +134,33 @@ namespace Loupedeck.OharaPlugin
         }
     }
 
-    // 2 · Dónde va la fila: voltea la columna izquierda ↔ derecha (lista /
-    //     avatares) o la franja mini arriba ↔ abajo. La tecla muestra dónde está.
-    //     (Nombre de clase heredado de "Terminar orden", que ya no existe porque
-    //     se despacha por orden completa: así la tecla 2 cambia sola.)
+    // 2 · Fila completa: muestra en el stream TODA la fila en páginas para que la
+    //     gente vea cuándo le toca (se oculta sola; al presionar otra vez, se quita).
+    //     (Nombre de clase heredado de "Terminar orden": así la tecla 2 cambia sola.)
     public class QueueFinishOrderButton : QueueButton
     {
         public QueueFinishOrderButton()
+            : base("Fila · Fila completa", "Muestra en el stream toda la fila en páginas; otra vez para quitarla")
+        {
+        }
+
+        protected override Object Payload() => new { action = "queue_board", show = "toggle" };
+
+        protected override BitmapImage Draw(PluginImageSize size)
+        {
+            var on = OharaClient.Queue is JsonElement q && q.TryGetProperty("board", out var b) && b.ValueKind == JsonValueKind.True;
+            var total = QueueInt("total");
+            return on
+                ? KeyArt.Queue(size, "EN PANTALLA", "Quitar", "fila completa", new BitmapColor(202, 138, 4))
+                : KeyArt.Queue(size, "FILA COMPLETA", total.ToString(CultureInfo.InvariantCulture), "mostrar", total > 0 ? new BitmapColor(37, 99, 235) : Off);
+        }
+    }
+
+    // Extra · Dónde va la fila: voltea la columna izquierda ↔ derecha (lista /
+    //     avatares) o la franja mini arriba ↔ abajo. La tecla muestra dónde está.
+    public class QueueSideButton : QueueButton
+    {
+        public QueueSideButton()
             : base("Fila · Lado", "Cambia la columna de la fila de izquierda a derecha, o la franja mini de arriba a abajo")
         {
         }

@@ -12,6 +12,7 @@ import {
   OrderQueueError,
   announceQueue,
   dispatchCurrentOrder,
+  setQueueBoard,
   setQueuePosition,
   setQueueView,
   undoLastPack,
@@ -55,6 +56,7 @@ import {
  *   queue_announce     { kind: "turn" | "next" | "hit" }   aviso grande
  *   queue_view         { view: "off" | "mini" | "list" | "avatars" | "toggle" | "cycle" }
  *   queue_position     { position: "left" | "right" | "top" | "bottom" | "flip" }
+ *   queue_board        { show: true | false | "toggle" }  tablero con TODA la fila (páginas, se oculta solo)
  *                      lado de la columna / franja mini arriba o abajo ("flip" voltea lo visible)
  * `orderId`/`opened` son lo que la tecla mostraba: si la fila ya cambió (doble
  * clic, otra persona abrió), responde 409 y no hace nada.
@@ -88,6 +90,7 @@ const DEVICE_ACTIONS = new Set([
   "queue_announce",
   "queue_view",
   "queue_position",
+  "queue_board",
 ]);
 
 const MAX_CONFETTI_BURSTS = 20;
@@ -261,6 +264,7 @@ function compactQueue(state: LiveOverlayState) {
     view: queue.view,
     side: queue.side,
     strip: queue.strip,
+    board: Boolean(queue.board),
     current: queue.current ? item(queue.current) : null,
     next: queue.next[0] ? item(queue.next[0]) : null,
     total: queue.total,
@@ -273,6 +277,15 @@ const optionalInt = (value: unknown): number | null => {
   const n = Number(value);
   return Number.isInteger(n) ? n : null;
 };
+
+const parseBoardShow = (value: unknown): boolean | "toggle" | null =>
+  value === undefined || value === null || value === "toggle"
+    ? "toggle"
+    : value === true || value === "true" || value === "show"
+      ? true
+      : value === false || value === "false" || value === "hide"
+        ? false
+        : null;
 
 async function handleQueue(overlayToken: string, action: string, body: Record<string, unknown>) {
   const expect = { orderId: optionalInt(body.orderId), opened: optionalInt(body.opened) };
@@ -309,6 +322,12 @@ async function handleQueue(overlayToken: string, action: string, body: Record<st
           return NextResponse.json({ error: "position: left | right | top | bottom | flip" }, { status: 400 });
         }
         result = await setQueuePosition(overlayToken, position as "flip");
+        break;
+      }
+      case "queue_board": {
+        const show = parseBoardShow(body.show);
+        if (show === null) return NextResponse.json({ error: "show: true | false | toggle" }, { status: 400 });
+        result = await setQueueBoard(overlayToken, show);
         break;
       }
     }

@@ -5,7 +5,6 @@ import {
   LIVE_OVERLAY_QUEUE_ANNOUNCE_MS,
   type LiveOverlayOrderQueue,
   type LiveOverlayQueueAnnounce,
-  type LiveOverlayQueueItem,
 } from "@/lib/live-overlay/types";
 import { PALM, SAFE_ZONE, outlinedText, stickerShadow } from "@/components/live-overlay/overlayTheme";
 import { playOverlaySfx } from "@/lib/live-overlay/sfx";
@@ -13,9 +12,12 @@ import { playOverlaySfx } from "@/lib/live-overlay/sfx";
 /**
  * Fila de órdenes del stream en el overlay (quién sigue para abrir su sobre).
  *
- *   mini  → franja de una línea arriba del escenario: AHORA @juan 1/3 · SIGUE 👑@maria · FILA 7
- *   lista → columna a la izquierda del escenario: AHORA grande + los siguientes numerados
- *   avatares → columna angosta a la izquierda, solo las fotos (sin nombres), numeradas
+ *   mini  → franja de una línea arriba o abajo del escenario: AHORA @juan · SIGUE 👑@maria · FILA 7
+ *   (se despacha por orden completa: no hay "sobre 1/3")
+ *   lista → columna a un lado del escenario: AHORA grande + los siguientes numerados
+ *   avatares → columna angosta a un lado, solo las fotos (sin nombres), numeradas
+ *   (la columna va a la izquierda o a la derecha — `queue.side` — y la franja
+ *   mini arriba o abajo del escenario — `queue.strip` —)
  *   aviso → tarjeta grande ~3 s en el centro: ¡TU TURNO! / PREPÁRATE / ¡HIT! / VIP SE ADELANTA
  *
  * Las vistas se ocultan solas si la fila está vacía. Datos: state.orderQueue
@@ -34,6 +36,10 @@ const VIP = PALM.yellow;
 const QUEUE_KEYFRAMES = `
 @keyframes overlay-queue-in {
   0% { opacity: 0; transform: translateX(-18px) scale(0.96); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes overlay-queue-in-right {
+  0% { opacity: 0; transform: translateX(18px) scale(0.96); }
   100% { opacity: 1; transform: translateX(0) scale(1); }
 }
 @keyframes overlay-queue-vip {
@@ -72,9 +78,6 @@ function QueueAvatar({ item, size, ring }: { item: { username: string; avatarUrl
 
 const handle = (username: string) => (username.startsWith("@") ? username : `@${username}`);
 
-/** "1/3" — el sobre que se está abriendo (opened + 1), sin pasarse. */
-const packOf = (item: LiveOverlayQueueItem) =>
-  `${Math.min(item.opened + 1, item.quantity)}/${item.quantity}`;
 
 // ─── Mini: franja de una línea ────────────────────────────────────────────
 
@@ -94,14 +97,6 @@ export function QueueStrip({ queue, width }: { queue: LiveOverlayOrderQueue; wid
           {current.vip ? "👑 " : ""}
           {handle(current.username)}
         </span>
-        {current.quantity > 1 ? (
-          <span
-            className="shrink-0 -skew-x-6 rounded-lg border-[3px] px-1.5 py-0.5 text-[17px] leading-none tabular-nums"
-            style={{ background: PALM.lime, borderColor: PALM.white, color: PALM.ink }}
-          >
-            {packOf(current)}
-          </span>
-        ) : null}
       </div>
 
       {/* Sigue */}
@@ -139,7 +134,22 @@ const LIST_CURRENT_H = 78;
 const LIST_ROW_H = 30;
 const LIST_MORE_H = 22;
 
-export function QueueList({ queue, height }: { queue: LiveOverlayOrderQueue; height: number }) {
+/** Posición de la columna: pegada a la izquierda, o a la derecha dejando el aire de la sombra. */
+const columnPlacement = (side: LiveOverlayOrderQueue["side"], rightInset: number) =>
+  side === "right"
+    ? { className: "absolute inset-y-0 [animation:overlay-queue-in-right_0.4s_ease-out]", style: { right: rightInset } }
+    : { className: "absolute inset-y-0 left-0 [animation:overlay-queue-in_0.4s_ease-out]", style: {} };
+
+export function QueueList({
+  queue,
+  height,
+  rightInset = 0,
+}: {
+  queue: LiveOverlayOrderQueue;
+  height: number;
+  /** Separación del borde derecho cuando va a la derecha (la sombra del sticker). */
+  rightInset?: number;
+}) {
   const current = queue.current;
   if (!current) return null;
   const inner = height - LIST_PAD * 2 - 8 - LIST_HEAD_H - LIST_CURRENT_H - 6;
@@ -147,10 +157,12 @@ export function QueueList({ queue, height }: { queue: LiveOverlayOrderQueue; hei
   const fitAll = Math.floor(inner / LIST_ROW_H);
   const shown = queue.next.length <= fitAll ? queue.next : queue.next.slice(0, Math.max(0, Math.floor((inner - LIST_MORE_H) / LIST_ROW_H)));
   const hidden = queue.total - 1 - shown.length;
+  const place = columnPlacement(queue.side, rightInset);
   return (
     <div
-      className="absolute inset-y-0 left-0 flex flex-col overflow-hidden rounded-2xl border-[4px] [animation:overlay-queue-in_0.4s_ease-out]"
+      className={`${place.className} flex flex-col overflow-hidden rounded-2xl border-[4px]`}
       style={{
+        ...place.style,
         width: QUEUE_LIST_W,
         maxHeight: height,
         padding: LIST_PAD,
@@ -175,7 +187,7 @@ export function QueueList({ queue, height }: { queue: LiveOverlayOrderQueue; hei
         className="flex shrink-0 flex-col justify-center gap-1 rounded-xl px-2 [animation:overlay-queue-in_0.45s_ease-out]"
         style={{ height: LIST_CURRENT_H, background: current.vip ? VIP : PALM.lime, color: PALM.ink }}
       >
-        <span className="text-[12px] uppercase leading-none tracking-wide opacity-70">Abriendo</span>
+        <span className="text-[12px] uppercase leading-none tracking-wide opacity-70">Ahora</span>
         <div className="flex min-w-0 items-center gap-2">
           <QueueAvatar item={current} size={30} ring={PALM.ink} />
           <span className="min-w-0 truncate text-[19px] leading-none">
@@ -183,10 +195,7 @@ export function QueueList({ queue, height }: { queue: LiveOverlayOrderQueue; hei
             {handle(current.username)}
           </span>
         </div>
-        <span className="truncate text-[13px] leading-none">
-          {current.quantity > 1 ? `Sobre ${packOf(current)} · ` : ""}
-          {current.productName}
-        </span>
+        <span className="truncate text-[13px] leading-none">{current.productName}</span>
       </div>
 
       {/* Siguientes */}
@@ -209,11 +218,6 @@ export function QueueList({ queue, height }: { queue: LiveOverlayOrderQueue; hei
               {item.vip ? "👑 " : ""}
               {handle(item.username)}
             </span>
-            {item.quantity > 1 ? (
-              <span className="ml-auto shrink-0 text-[12px] leading-none" style={{ color: "rgba(255,255,255,0.55)" }}>
-                ×{item.quantity}
-              </span>
-            ) : null}
           </li>
         ))}
       </ol>
@@ -231,22 +235,32 @@ export function QueueList({ queue, height }: { queue: LiveOverlayOrderQueue; hei
 const AV_PAD = 6;
 const AV_HEAD_H = 22;
 const AV_CURRENT = 52;
-const AV_CURRENT_H = AV_CURRENT + 14; // + espacio para la ficha "1/3"
+const AV_CURRENT_H = AV_CURRENT + 8;
 const AV_ROW = 38;
 const AV_ROW_H = 46;
 const AV_MORE_H = 22;
 
-export function QueueAvatars({ queue, height }: { queue: LiveOverlayOrderQueue; height: number }) {
+export function QueueAvatars({
+  queue,
+  height,
+  rightInset = 0,
+}: {
+  queue: LiveOverlayOrderQueue;
+  height: number;
+  rightInset?: number;
+}) {
   const current = queue.current;
   if (!current) return null;
   const inner = height - AV_PAD * 2 - 8 - AV_HEAD_H - AV_CURRENT_H - 6;
   const fitAll = Math.floor(inner / AV_ROW_H);
   const shown = queue.next.length <= fitAll ? queue.next : queue.next.slice(0, Math.max(0, Math.floor((inner - AV_MORE_H) / AV_ROW_H)));
   const hidden = queue.total - 1 - shown.length;
+  const place = columnPlacement(queue.side, rightInset);
   return (
     <div
-      className="absolute inset-y-0 left-0 flex flex-col items-center overflow-hidden rounded-2xl border-[4px] [animation:overlay-queue-in_0.4s_ease-out]"
+      className={`${place.className} flex flex-col items-center overflow-hidden rounded-2xl border-[4px]`}
       style={{
+        ...place.style,
         width: QUEUE_AVATARS_W,
         maxHeight: height,
         padding: AV_PAD,
@@ -274,14 +288,6 @@ export function QueueAvatars({ queue, height }: { queue: LiveOverlayOrderQueue; 
         {current.vip ? (
           <span className="absolute -top-1 right-0 text-[16px] leading-none" aria-hidden>
             👑
-          </span>
-        ) : null}
-        {current.quantity > 1 ? (
-          <span
-            className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-md border-[2px] px-1 text-[13px] leading-[16px] tabular-nums"
-            style={{ background: current.vip ? VIP : PALM.lime, borderColor: PALM.ink, color: PALM.ink }}
-          >
-            {packOf(current)}
           </span>
         ) : null}
       </div>

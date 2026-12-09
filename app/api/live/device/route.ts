@@ -11,14 +11,15 @@ import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import {
   OrderQueueError,
   announceQueue,
-  finishCurrentOrder,
-  openNextPack,
+  dispatchCurrentOrder,
+  setQueuePosition,
   setQueueView,
   undoLastPack,
 } from "@/lib/live-stream/orderQueue";
 import {
   counterDisplayName,
   inferClipKind,
+  LIVE_OVERLAY_QUEUE_POSITIONS,
   type LiveOverlayCounter,
   type LiveOverlayState,
   type LiveOverlayVideoClip,
@@ -48,11 +49,13 @@ import {
  * que el desk y el overlay se actualizan solos por el socket.
  *
  * Fila de órdenes (página "Ohara · Fila" del teclado; ver lib/live-stream/orderQueue.ts):
- *   queue_open_pack    { orderId, opened }  abrí un sobre de la orden actual
- *   queue_finish_order { orderId }          abrí todos los sobres que le faltan
- *   queue_undo                              deshace el último paso
+ *   queue_dispatch     { orderId, opened }  despacha la orden actual (completa) y pasa al siguiente
+ *                      (queue_open_pack / queue_finish_order: nombres viejos, hacen lo mismo)
+ *   queue_undo                              la última orden despachada vuelve a la fila
  *   queue_announce     { kind: "turn" | "next" | "hit" }   aviso grande
  *   queue_view         { view: "off" | "mini" | "list" | "avatars" | "toggle" | "cycle" }
+ *   queue_position     { position: "left" | "right" | "top" | "bottom" | "flip" }
+ *                      lado de la columna / franja mini arriba o abajo ("flip" voltea lo visible)
  * `orderId`/`opened` son lo que la tecla mostraba: si la fila ya cambió (doble
  * clic, otra persona abrió), responde 409 y no hace nada.
  */
@@ -78,11 +81,13 @@ const DEVICE_ACTIONS = new Set([
   "adjust_goal",
   "play_clip",
   "end_clip",
+  "queue_dispatch",
   "queue_open_pack",
   "queue_finish_order",
   "queue_undo",
   "queue_announce",
   "queue_view",
+  "queue_position",
 ]);
 
 const MAX_CONFETTI_BURSTS = 20;
@@ -254,6 +259,8 @@ function compactQueue(state: LiveOverlayState) {
   });
   return {
     view: queue.view,
+    side: queue.side,
+    strip: queue.strip,
     current: queue.current ? item(queue.current) : null,
     next: queue.next[0] ? item(queue.next[0]) : null,
     total: queue.total,
@@ -272,11 +279,10 @@ async function handleQueue(overlayToken: string, action: string, body: Record<st
   let result: unknown;
   try {
     switch (action) {
+      case "queue_dispatch":
       case "queue_open_pack":
-        result = await openNextPack(overlayToken, expect, "Teclado");
-        break;
       case "queue_finish_order":
-        result = await finishCurrentOrder(overlayToken, expect, "Teclado");
+        result = await dispatchCurrentOrder(overlayToken, expect, "Teclado");
         break;
       case "queue_undo":
         result = await undoLastPack(overlayToken, "Teclado");
@@ -295,6 +301,14 @@ async function handleQueue(overlayToken: string, action: string, body: Record<st
           return NextResponse.json({ error: "view: off | mini | list | avatars | toggle | cycle" }, { status: 400 });
         }
         result = { view: await setQueueView(overlayToken, view as "off") };
+        break;
+      }
+      case "queue_position": {
+        const position = String(body.position ?? "flip");
+        if (!(LIVE_OVERLAY_QUEUE_POSITIONS as readonly string[]).includes(position)) {
+          return NextResponse.json({ error: "position: left | right | top | bottom | flip" }, { status: 400 });
+        }
+        result = await setQueuePosition(overlayToken, position as "flip");
         break;
       }
     }

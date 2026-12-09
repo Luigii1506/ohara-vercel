@@ -3,15 +3,17 @@ namespace Loupedeck.OharaPlugin
     using System;
     using System.Globalization;
     using System.Text.Json;
+    using System.Text.RegularExpressions;
     using System.Threading.Tasks;
 
-    // Página "Ohara · Fila": la fila de órdenes del stream (quién sigue para
-    // abrir su sobre). VIP primero; entre VIPs y entre los demás, el que compró
-    // primero. Arma una página de 9 teclas con estos botones:
+    // Página "Ohara · Fila": la fila de órdenes del stream (a quién le toca).
+    // Se despacha POR ORDEN COMPLETA (aunque el producto traiga varios sobres).
+    // VIP primero; entre VIPs y entre los demás, el que compró primero.
+    // Arma una página de 9 teclas con estos botones:
     //
-    //   1 Abrí sobre (@juan 1/3) · 2 Terminar orden · 3 Deshacer
-    //   4 Siguiente (@maria)     · 5 Hit            · 6 Turno
-    //   7 Fila on/off            · 8 Vista mini/lista/avatares · 9 En fila (7 · VIP 2)
+    //   1 Despachar (@juan)  · 2 Lado (izq/der · arriba/abajo) · 3 Deshacer
+    //   4 Siguiente (@maria) · 5 Hit                           · 6 Turno
+    //   7 Fila on/off        · 8 Vista mini/lista/avatares     · 9 En fila (7 · VIP 2)
     //
     // Ver lib/live-stream/orderQueue.ts y POST /api/live/device (queue_*).
     public abstract class QueueButton : PluginDynamicCommand
@@ -82,69 +84,88 @@ namespace Loupedeck.OharaPlugin
 
         protected static String QueueView =>
             OharaClient.Queue is JsonElement q ? Str(q, "view") : "";
+
+        protected static String QueueField(String name) =>
+            OharaClient.Queue is JsonElement q ? Str(q, name) : "";
     }
 
-    // 1 · Abrí un sobre de la orden actual. La tecla muestra a quién y cuál sobre.
+    // 1 · Despacha la orden actual (completa) y pasa al siguiente. La tecla
+    //     muestra a quién le toca. (Nombre de clase heredado de "Abrí sobre":
+    //     se conserva para que la tecla ya asignada cambie sola.)
     public class QueueOpenPackButton : QueueButton
     {
         public QueueOpenPackButton()
-            : base("Fila · Abrí sobre", "Cuenta un sobre abierto de la orden actual; al terminar sus sobres sale de la fila")
+            : base("Fila · Despachar", "Despacha la orden actual completa y pasa al siguiente de la fila")
         {
         }
 
         protected override Object Payload()
         {
             // Manda lo que la tecla mostraba: si la fila ya cambió (doble clic), el
-            // servidor responde 409 y no cuenta otro sobre.
+            // servidor responde 409 y no despacha otra.
             if (OharaClient.QueueItem("current") is not JsonElement current)
             {
                 return null;
             }
-            return new { action = "queue_open_pack", orderId = Int(current, "orderId"), opened = Int(current, "opened") };
+            return new { action = "queue_dispatch", orderId = Int(current, "orderId"), opened = Int(current, "opened") };
         }
 
         protected override BitmapImage Draw(PluginImageSize size)
         {
             if (OharaClient.QueueItem("current") is not JsonElement current)
             {
-                return KeyArt.Queue(size, "ABRIR", "Fila", "vacía", Off);
+                return KeyArt.Queue(size, "DESPACHAR", "Fila", "vacía", Off);
             }
-            var quantity = Math.Max(1, Int(current, "quantity"));
-            var pack = Math.Min(Int(current, "opened") + 1, quantity);
-            var detail = quantity > 1 ? $"Sobre {pack}/{quantity}" : "1 sobre";
-            return KeyArt.Queue(size, Vip(current) ? "ABRIR · VIP" : "ABRIR", Handle(current), detail, Vip(current) ? Gold : Green);
+            return KeyArt.Queue(size, Vip(current) ? "DESPACHAR · VIP" : "DESPACHAR", Handle(current), Detail(current), Vip(current) ? Gold : Green);
+        }
+
+        private static readonly Regex Packs = new Regex(@"\((\d{1,2})\s*sobres?\)", RegexOptions.IgnoreCase);
+
+        // "3 sobres" / "2× · 3 sobres": informativo (la orden se despacha completa).
+        private static String Detail(JsonElement item)
+        {
+            var match = Packs.Match(Str(item, "productName"));
+            var packs = match.Success ? $"{match.Groups[1].Value} sobres" : "";
+            var quantity = Int(item, "quantity");
+            return quantity > 1 ? (packs.Length > 0 ? $"{quantity}× · {packs}" : $"{quantity}×") : packs;
         }
     }
 
-    // 2 · Abre todos los sobres que le faltan a la orden actual.
+    // 2 · Dónde va la fila: voltea la columna izquierda ↔ derecha (lista /
+    //     avatares) o la franja mini arriba ↔ abajo. La tecla muestra dónde está.
+    //     (Nombre de clase heredado de "Terminar orden", que ya no existe porque
+    //     se despacha por orden completa: así la tecla 2 cambia sola.)
     public class QueueFinishOrderButton : QueueButton
     {
         public QueueFinishOrderButton()
-            : base("Fila · Terminar orden", "Marca todos los sobres de la orden actual y pasa al siguiente")
+            : base("Fila · Lado", "Cambia la columna de la fila de izquierda a derecha, o la franja mini de arriba a abajo")
         {
         }
 
-        protected override Object Payload() =>
-            OharaClient.QueueItem("current") is JsonElement current
-                ? new { action = "queue_finish_order", orderId = Int(current, "orderId") }
-                : null;
+        protected override Object Payload() => new { action = "queue_position", position = "flip" };
 
         protected override BitmapImage Draw(PluginImageSize size)
         {
-            if (OharaClient.QueueItem("current") is not JsonElement current)
+            var view = QueueView;
+            var teal = new BitmapColor(13, 148, 136);
+            if (view == "mini")
             {
-                return KeyArt.Effect(size, KeyArt.IconDoubleCheck, Off, "Terminar");
+                return QueueField("strip") == "bottom"
+                    ? KeyArt.Effect(size, KeyArt.IconStripBottom, teal, "Abajo")
+                    : KeyArt.Effect(size, KeyArt.IconStripTop, teal, "Arriba");
             }
-            var left = Math.Max(1, Int(current, "quantity")) - Int(current, "opened");
-            return KeyArt.Effect(size, KeyArt.IconDoubleCheck, Slate, left > 1 ? $"Terminar\nfaltan {left}" : "Terminar");
+            var color = view == "off" || view == "" ? Off : teal;
+            return QueueField("side") == "left"
+                ? KeyArt.Effect(size, KeyArt.IconSideLeft, color, "Izquierda")
+                : KeyArt.Effect(size, KeyArt.IconSideRight, color, "Derecha");
         }
     }
 
-    // 3 · Deshace el último paso (un sobre, o una orden terminada de golpe).
+    // 3 · Deshace el último paso: la última orden despachada vuelve a la fila.
     public class QueueUndoButton : QueueButton
     {
         public QueueUndoButton()
-            : base("Fila · Deshacer", "Regresa el último sobre (o la última orden terminada)")
+            : base("Fila · Deshacer", "La última orden despachada vuelve a la fila")
         {
         }
 
@@ -174,11 +195,11 @@ namespace Loupedeck.OharaPlugin
         }
     }
 
-    // 5 · ¡Hit! con el nombre de quien era el último sobre abierto + confeti.
+    // 5 · ¡Hit! con el nombre de la orden que estás abriendo + confeti.
     public class QueueHitButton : QueueButton
     {
         public QueueHitButton()
-            : base("Fila · Hit", "Celebra un hit con el nombre del comprador del último sobre abierto")
+            : base("Fila · Hit", "Celebra un hit con el nombre de la orden que estás abriendo")
         {
         }
 

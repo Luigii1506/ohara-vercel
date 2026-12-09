@@ -23,15 +23,16 @@ import {
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import { isLiveStreamVip } from "@/lib/live-stream/vips";
+import { LIVE_OVERLAY_QUEUE_POSITIONS } from "@/lib/live-overlay/types";
 import {
   OrderQueueError,
   announceQueue,
-  finishCurrentOrder,
-  getQueueView,
+  getQueueLayout,
   loadOrderQueue,
-  openNextPack,
+  dispatchCurrentOrder,
   pickCurrentLive,
   recordQueueStep,
+  setQueuePosition,
   setQueueView,
   undoLastPack,
 } from "@/lib/live-stream/orderQueue";
@@ -86,7 +87,7 @@ export async function GET(request: NextRequest) {
   const selected = liveId ? lives.find((row) => row.liveId === liveId) ?? null : null;
 
   const overlayToken = getLiveOverlayToken();
-  const [orders, events, polls, rawCount, templates, queue, queueView] = await Promise.all([
+  const [orders, events, polls, rawCount, templates, queue, queueLayout] = await Promise.all([
     prisma.liveStreamOrder.findMany({
       where: { platform, ...liveWhere },
       orderBy: [{ createdAt: "asc" }],
@@ -128,7 +129,7 @@ export async function GET(request: NextRequest) {
     ordersOnly ? Promise.resolve(0) : prisma.liveStreamEvent.count({ where: { platform, kind: "raw", ...liveWhere } }),
     ordersOnly ? Promise.resolve([]) : listTemplates(),
     loadOrderQueue(platform),
-    overlayToken ? getQueueView(overlayToken) : Promise.resolve(null),
+    overlayToken ? getQueueLayout(overlayToken) : Promise.resolve(null),
   ]);
   // Posición en la fila (1 = la que se abre ahora). Solo órdenes del live actual.
   const queuePosition = new Map(queue.rows.map((row, index) => [row.id, index + 1]));
@@ -189,7 +190,13 @@ export async function GET(request: NextRequest) {
       packs: packsOf(order),
       queuePosition: queuePosition.get(order.id) ?? null,
     })),
-    queue: { liveId: queue.liveId, total: queue.rows.length, view: queueView },
+    queue: {
+      liveId: queue.liveId,
+      total: queue.rows.length,
+      view: queueLayout?.view ?? null,
+      side: queueLayout?.side ?? "right",
+      strip: queueLayout?.strip ?? "top",
+    },
     events: events.reverse(),
     rawCount,
     templates,
@@ -373,7 +380,7 @@ export async function POST(request: NextRequest) {
         at: new Date().toISOString(),
         by: (session?.name as string | undefined) ?? null,
       };
-      // Abierta = todos sus sobres; de vuelta a la fila = desde cero.
+      // Despachada = orden completa; de vuelta a la fila = desde cero.
       const opened =
         status === "OPENED"
           ? { openedCount: packsOf(current), lastOpenedAt: new Date() }
@@ -399,11 +406,13 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Fila de órdenes (lo mismo que la página "Fila" del teclado) ──────────
+    case "queue_dispatch":
     case "queue_open_pack":
     case "queue_finish_order":
     case "queue_undo":
     case "queue_announce":
-    case "queue_view": {
+    case "queue_view":
+    case "queue_position": {
       const token = getLiveOverlayToken();
       if (!token) return bad("LIVE_OVERLAY_TOKEN no configurado", 503);
       const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
@@ -414,13 +423,17 @@ export async function POST(request: NextRequest) {
       };
       try {
         let result: unknown;
-        if (body.action === "queue_open_pack") result = await openNextPack(token, expect, by);
-        else if (body.action === "queue_finish_order") result = await finishCurrentOrder(token, expect, by);
-        else if (body.action === "queue_undo") result = await undoLastPack(token, by);
+        if (body.action === "queue_dispatch" || body.action === "queue_open_pack" || body.action === "queue_finish_order") {
+          result = await dispatchCurrentOrder(token, expect, by);
+        } else if (body.action === "queue_undo") result = await undoLastPack(token, by);
         else if (body.action === "queue_announce") {
           const kind = str(body.kind);
           if (kind !== "turn" && kind !== "next" && kind !== "hit") return bad("kind inválido");
           result = await announceQueue(token, kind);
+        } else if (body.action === "queue_position") {
+          const position = str(body.position);
+          if (!(LIVE_OVERLAY_QUEUE_POSITIONS as readonly string[]).includes(position)) return bad("position inválida");
+          result = await setQueuePosition(token, position as "flip");
         } else {
           const view = str(body.view);
           if (!["off", "mini", "list", "avatars", "toggle", "cycle"].includes(view)) return bad("view inválida");

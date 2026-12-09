@@ -914,6 +914,8 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   const showQueueList =
     Boolean(orderQueue?.current) && (orderQueue?.view === "list" || orderQueue?.view === "avatars");
   const queueSideW = orderQueue?.view === "avatars" ? QUEUE_AVATARS_W : QUEUE_LIST_W;
+  const queueOnRight = showQueueList && orderQueue?.side === "right";
+  const queueStripBottom = orderQueue?.strip === "bottom";
   const stageH =
     SAFE_ZONE.height -
     (pollStripH ? pollStripH + STAGE_GAP : 0) -
@@ -922,18 +924,31 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
     (banner ? BANNER_STRIP_H + STAGE_GAP : 0);
   // Columnas laterales: se llena primero la DERECHA (primera mitad) y la
   // izquierda lleva el resto. Con un solo contador, va a la derecha.
-  // Con la lista de la fila a la izquierda, todos van a la derecha (en dos
-  // columnas si son más de 4).
+  // Con la columna de la fila en un lado, todos los contadores van al OTRO
+  // lado (en dos columnas si son más de 4).
   const shownCounters = visibleCounters.slice(0, COUNTER_MAX_ON_SCREEN);
-  const splitRight = showQueueList && shownCounters.length > 4;
-  const rightCounters = showQueueList
-    ? splitRight
-      ? shownCounters.slice(0, Math.ceil(shownCounters.length / 2))
-      : shownCounters
-    : shownCounters.slice(0, Math.ceil(shownCounters.length / 2));
-  const rightInnerCounters = splitRight ? shownCounters.slice(rightCounters.length) : [];
-  const leftCounters = showQueueList ? [] : shownCounters.slice(rightCounters.length);
-  const perColumn = Math.max(1, rightCounters.length);
+  const splitCounters = showQueueList && shownCounters.length > 4;
+  const outerHalf = splitCounters
+    ? shownCounters.slice(0, Math.ceil(shownCounters.length / 2))
+    : shownCounters;
+  const innerHalf = splitCounters ? shownCounters.slice(outerHalf.length) : [];
+  let rightCounters: typeof shownCounters;
+  let rightInnerCounters: typeof shownCounters = [];
+  let leftCounters: typeof shownCounters;
+  let leftInnerCounters: typeof shownCounters = [];
+  if (!showQueueList) {
+    rightCounters = shownCounters.slice(0, Math.ceil(shownCounters.length / 2));
+    leftCounters = shownCounters.slice(rightCounters.length);
+  } else if (queueOnRight) {
+    rightCounters = [];
+    leftCounters = outerHalf;
+    leftInnerCounters = innerHalf;
+  } else {
+    leftCounters = [];
+    rightCounters = outerHalf;
+    rightInnerCounters = innerHalf;
+  }
+  const perColumn = Math.max(1, rightCounters.length, leftCounters.length);
   const counterTileH = Math.floor(
     Math.min(
       COUNTER_TILE_MAX_H,
@@ -941,13 +956,18 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
     )
   );
   const hasCounters = shownCounters.length > 0;
-  // Centro libre entre lo de la izquierda (lista o contadores) y la derecha.
-  const leftW = showQueueList
-    ? queueSideW + COUNTER_COL_GAP
-    : hasCounters
+  // Centro libre entre lo de la izquierda y lo de la derecha (columna de la
+  // fila de un lado, contadores del otro; sin fila, contadores en ambos).
+  const countersW = hasCounters ? (splitCounters ? 2 : 1) * (COUNTER_COL_W + COUNTER_COL_GAP) : 0;
+  const queueW = queueSideW + COUNTER_COL_GAP;
+  const leftW = !showQueueList
+    ? hasCounters
       ? COUNTER_COL_W + COUNTER_COL_GAP
-      : 0;
-  const rightW = hasCounters ? (splitRight ? 2 : 1) * (COUNTER_COL_W + COUNTER_COL_GAP) : 0;
+      : 0
+    : queueOnRight
+      ? countersW
+      : queueW;
+  const rightW = !showQueueList ? countersW : queueOnRight ? queueW : countersW;
   const centerW = SAFE_ZONE.width - SHADOW_ROOM - leftW - rightW;
   // Carta con contadores: va en el centro con la ficha encimada abajo.
   const centerCardW = Math.floor(
@@ -1163,7 +1183,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           ) : null}
 
           {/* Fila de órdenes (mini): una línea, quién va y quién sigue */}
-          {showQueueMini && orderQueue ? (
+          {showQueueMini && orderQueue && !queueStripBottom ? (
             <QueueStrip queue={orderQueue} width={SAFE_ZONE.width - SHADOW_ROOM} />
           ) : null}
 
@@ -1184,9 +1204,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           <div className="relative min-h-0 flex-1">
             {showQueueList && orderQueue ? (
               orderQueue.view === "avatars" ? (
-                <QueueAvatars queue={orderQueue} height={stageH - SHADOW_ROOM} />
+                <QueueAvatars queue={orderQueue} height={stageH - SHADOW_ROOM} rightInset={SHADOW_ROOM} />
               ) : (
-                <QueueList queue={orderQueue} height={stageH - SHADOW_ROOM} />
+                <QueueList queue={orderQueue} height={stageH - SHADOW_ROOM} rightInset={SHADOW_ROOM} />
               )
             ) : null}
             {hasCounters ? (
@@ -1204,6 +1224,26 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
                     />
                   ))}
                 </div>
+                {leftInnerCounters.length > 0 ? (
+                  <div
+                    className="absolute inset-y-0 flex flex-col justify-center"
+                    style={{
+                      left: COUNTER_COL_W + COUNTER_COL_GAP,
+                      width: COUNTER_COL_W,
+                      gap: COUNTER_VGAP,
+                      paddingBottom: SHADOW_ROOM,
+                    }}
+                  >
+                    {leftInnerCounters.map((counter) => (
+                      <CounterTile
+                        key={counter.id}
+                        counter={counter}
+                        width={COUNTER_COL_W}
+                        height={counterTileH}
+                      />
+                    ))}
+                  </div>
+                ) : null}
                 {rightInnerCounters.length > 0 ? (
                   <div
                     className="absolute inset-y-0 flex flex-col justify-center"
@@ -1356,6 +1396,11 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
               </div>
             ) : null}
           </div>
+
+          {/* Fila de órdenes (mini) abajo del escenario */}
+          {showQueueMini && orderQueue && queueStripBottom ? (
+            <QueueStrip queue={orderQueue} width={SAFE_ZONE.width - SHADOW_ROOM} />
+          ) : null}
 
           {/* Encuesta del chat (abajo) */}
           {showPoll && poll && poll.position === "bottom" ? (

@@ -157,13 +157,13 @@ export function packsOf(order: { quantity: number; productName: string }): numbe
   return Math.max(1, order.quantity) * perUnit;
 }
 
-/** En fila → abierta (todos sus sobres). Rechazada = fuera de la fila. */
+/** En fila → despachada (la orden completa). Rechazada = fuera de la fila. */
 export const LIVE_STREAM_ORDER_STATUSES = ["PENDING", "OPENED", "REJECTED"] as const;
 export type LiveStreamOrderStatusValue = (typeof LIVE_STREAM_ORDER_STATUSES)[number];
 
 export const LIVE_STREAM_ORDER_STATUS_LABEL: Record<LiveStreamOrderStatusValue, string> = {
   PENDING: "En fila",
-  OPENED: "Abierta",
+  OPENED: "Despachada",
   REJECTED: "Rechazada",
 };
 

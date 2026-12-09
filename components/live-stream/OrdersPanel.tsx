@@ -1,7 +1,22 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bell, BellOff, Check, MessageSquare, Package, PackageOpen, Plus, RotateCcw, ShoppingBag, X } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  Check,
+  MessageSquare,
+  Package,
+  PackageOpen,
+  PanelBottom,
+  PanelLeft,
+  PanelRight,
+  PanelTop,
+  Plus,
+  RotateCcw,
+  ShoppingBag,
+  X,
+} from "lucide-react";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
 import { Avatar, EmptyState, IconButton, money, timeOf } from "@/components/live-stream/ui";
 import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
@@ -12,7 +27,7 @@ import {
 } from "@/lib/live-stream/types";
 
 /**
- * Órdenes del stream y su fila (quién sigue para abrir su sobre): controles de
+ * Órdenes del stream y su fila (quién sigue para despachar su orden): controles de
  * la fila, vista del overlay (oculta/mini/lista), lista completa con filtros,
  * abrir/rechazar/regresar a la fila y orden manual.
  *
@@ -48,7 +63,15 @@ export type Order = {
   createdAt: string;
 };
 
-export type QueueInfo = { liveId: string | null; total: number; view: "off" | "mini" | "list" | null };
+export type QueueInfo = {
+  liveId: string | null;
+  total: number;
+  view: "off" | "mini" | "list" | "avatars" | null;
+  /** Lado de la columna (lista / avatares) en el overlay. */
+  side?: "left" | "right";
+  /** Franja mini arriba o abajo. */
+  strip?: "top" | "bottom";
+};
 
 const STATUS_STYLE: Record<LiveStreamOrderStatusValue, string> = {
   PENDING: "bg-amber-100 text-amber-800",
@@ -63,7 +86,7 @@ export type Act = (payload: Record<string, unknown>, key: string) => Promise<boo
 
 const ORDER_FILTERS = [
   ["active", "En fila"],
-  ["OPENED", "Abiertas"],
+  ["OPENED", "Despachadas"],
   ["REJECTED", "Rechazadas"],
   ["all", "Todas"],
 ] as const;
@@ -222,7 +245,17 @@ const QUEUE_VIEWS = [
   ["avatars", "Avatares"],
 ] as const;
 
-/** Fila del stream: quién va, abrir sobre / terminar / deshacer, avisos y vista del overlay. */
+const QUEUE_SIDE_POSITIONS = [
+  ["left", "Izquierda", PanelLeft],
+  ["right", "Derecha", PanelRight],
+] as const;
+
+const QUEUE_STRIP_POSITIONS = [
+  ["top", "Arriba", PanelTop],
+  ["bottom", "Abajo", PanelBottom],
+] as const;
+
+/** Fila del stream: quién va, despachar / deshacer, avisos y vista del overlay. */
 function QueueControls({
   queue,
   head,
@@ -246,20 +279,45 @@ function QueueControls({
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Fila del stream</span>
           <span className="text-xs text-slate-400">VIP primero; entre VIPs y entre los demás, el que compró primero.</span>
         </div>
-        <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
-          {QUEUE_VIEWS.map(([view, label]) => (
-            <button
-              key={view}
-              type="button"
-              disabled={loading || queue.view === null}
-              onClick={() => act({ action: "queue_view", view }, `queue-view-${view}`)}
-              className={`rounded-lg px-3 py-1 text-xs font-bold ${
-                queue.view === view ? "bg-slate-900 text-white" : "text-slate-600"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+            {QUEUE_VIEWS.map(([view, label]) => (
+              <button
+                key={view}
+                type="button"
+                disabled={loading || queue.view === null}
+                onClick={() => act({ action: "queue_view", view }, `queue-view-${view}`)}
+                className={`rounded-lg px-3 py-1 text-xs font-bold ${
+                  queue.view === view ? "bg-slate-900 text-white" : "text-slate-600"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {/* Dónde va: columna izquierda/derecha, o franja arriba/abajo */}
+          {queue.view && queue.view !== "off" ? (
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+              {(queue.view === "mini" ? QUEUE_STRIP_POSITIONS : QUEUE_SIDE_POSITIONS).map(([position, label, Icon]) => {
+                const active = queue.view === "mini" ? (queue.strip ?? "top") === position : (queue.side ?? "right") === position;
+                return (
+                  <button
+                    key={position}
+                    type="button"
+                    disabled={loading}
+                    title={label}
+                    onClick={() => act({ action: "queue_position", position }, `queue-pos-${position}`)}
+                    className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold ${
+                      active ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200" : "text-slate-500"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -274,7 +332,8 @@ function QueueControls({
                 {head.username}
               </span>
               <span className="truncate text-sm text-slate-600">
-                Sobre {Math.min(head.openedCount + 1, head.packs)} de {head.packs} · {head.productName}
+                {head.quantity > 1 ? `${head.quantity}× ` : ""}
+                {head.productName}
               </span>
               {following && (
                 <span className="truncate text-xs text-slate-400">
@@ -285,26 +344,17 @@ function QueueControls({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            {/* La orden se despacha completa (aunque el producto traiga varios sobres). */}
             <button
               type="button"
               disabled={loading}
               onClick={() =>
-                act({ action: "queue_open_pack", orderId: head.id, opened: head.openedCount }, "queue-open")
+                act({ action: "queue_dispatch", orderId: head.id, opened: head.openedCount }, "queue-dispatch")
               }
               className="flex h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white active:bg-slate-800 disabled:opacity-40"
             >
-              <PackageOpen className="h-4 w-4" /> Abrí un sobre
+              <PackageOpen className="h-4 w-4" /> Despachar orden
             </button>
-            {head.packs - head.openedCount > 1 && (
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => act({ action: "queue_finish_order", orderId: head.id }, "queue-finish")}
-                className="flex h-10 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-bold text-slate-700 ring-1 ring-slate-200 disabled:opacity-40"
-              >
-                <Package className="h-4 w-4" /> Terminar orden
-              </button>
-            )}
           </div>
         </div>
       ) : (
@@ -366,7 +416,7 @@ function OrderRow({
     act({ action: "set_order_status", orderId: order.id, status }, `order-${order.id}-${status}`);
 
   const next: { status: LiveStreamOrderStatusValue; label: string; icon: typeof Check } | null =
-    order.status === "PENDING" ? { status: "OPENED", label: "Abierta", icon: PackageOpen } : null;
+    order.status === "PENDING" ? { status: "OPENED", label: "Despachar", icon: PackageOpen } : null;
 
   return (
     <div
@@ -405,11 +455,6 @@ function OrderRow({
             </span>
             {order.vip && (
               <span className="rounded-full bg-amber-300 px-2 py-0.5 font-black text-amber-950">👑 VIP</span>
-            )}
-            {order.status === "PENDING" && order.openedCount > 0 && (
-              <span className="rounded-full bg-violet-100 px-2 py-0.5 font-semibold text-violet-800">
-                abriendo {order.openedCount}/{order.packs}
-              </span>
             )}
             {order.firstPurchase && (
               <span className="rounded-full bg-pink-100 px-2 py-0.5 font-semibold text-pink-700">1ª compra</span>

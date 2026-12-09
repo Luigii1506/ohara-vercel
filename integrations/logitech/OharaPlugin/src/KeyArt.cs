@@ -82,6 +82,16 @@ namespace Loupedeck.OharaPlugin
             "<circle cx='12' cy='5' r='3' fill='#fff' stroke='none'/>" +
             "<circle cx='12' cy='12' r='2.6'/><circle cx='12' cy='19' r='2.6'/>";
 
+        // Dónde va la fila: columna izquierda/derecha, franja arriba/abajo (la parte llena).
+        public const String IconSideLeft =
+            "<rect x='3' y='3' width='7' height='18' rx='1.5' fill='#fff' stroke='none'/><rect x='3' y='3' width='18' height='18' rx='2'/>";
+        public const String IconSideRight =
+            "<rect x='14' y='3' width='7' height='18' rx='1.5' fill='#fff' stroke='none'/><rect x='3' y='3' width='18' height='18' rx='2'/>";
+        public const String IconStripTop =
+            "<rect x='3' y='3' width='18' height='6' rx='1.5' fill='#fff' stroke='none'/><rect x='3' y='3' width='18' height='18' rx='2'/>";
+        public const String IconStripBottom =
+            "<rect x='3' y='15' width='18' height='6' rx='1.5' fill='#fff' stroke='none'/><rect x='3' y='3' width='18' height='18' rx='2'/>";
+
         public const String IconStripView =
             "<rect x='3' y='4' width='18' height='5' rx='1.5' fill='#fff' stroke='none'/>" +
             "<rect x='3' y='12' width='18' height='8' rx='1.5'/>";

@@ -527,15 +527,21 @@ export const LIVE_OVERLAY_POLL_MAX_RECENT = 6;
  */
 export const LIVE_OVERLAY_QUEUE_VIEWS = ["off", "mini", "list", "avatars"] as const;
 export type LiveOverlayQueueView = (typeof LIVE_OVERLAY_QUEUE_VIEWS)[number];
+/** De qué lado va la columna (lista / avatares). */
+export type LiveOverlayQueueSide = "left" | "right";
+/** Dónde va la franja mini: arriba o abajo del escenario. */
+export type LiveOverlayQueueStrip = "top" | "bottom";
+export type LiveOverlayQueuePosition = LiveOverlayQueueSide | LiveOverlayQueueStrip;
+export const LIVE_OVERLAY_QUEUE_POSITIONS = ["left", "right", "top", "bottom", "flip"] as const;
 
 export type LiveOverlayQueueItem = {
   orderId: number;
   username: string;
   avatarUrl: string | null;
   productName: string;
-  /** Sobres de la orden (cantidad × "(N Sobres)" del producto). */
+  /** Cantidad comprada (informativo: la orden se despacha completa, es un turno). */
   quantity: number;
-  /** Sobres ya abiertos (0..quantity). */
+  /** `openedCount` de la orden: el teclado lo devuelve como candado anti doble clic. */
   opened: number;
   vip: boolean;
   createdAt: string;
@@ -555,6 +561,8 @@ export type LiveOverlayQueueAnnounce = {
 
 export type LiveOverlayOrderQueue = {
   view: LiveOverlayQueueView;
+  side: LiveOverlayQueueSide;
+  strip: LiveOverlayQueueStrip;
   /** A quién le estás abriendo ahora (cabeza de la fila) o null si está vacía. */
   current: LiveOverlayQueueItem | null;
   /** Los que siguen, en orden (recortado; `total` dice cuántos hay). */
@@ -577,6 +585,8 @@ const normalizeQueueSnapshot = (raw: unknown): LiveOverlayOrderQueue | null => {
     view: LIVE_OVERLAY_QUEUE_VIEWS.includes(queue.view as LiveOverlayQueueView)
       ? (queue.view as LiveOverlayQueueView)
       : "off",
+    side: queue.side === "left" ? "left" : "right",
+    strip: queue.strip === "bottom" ? "bottom" : "top",
     current: queue.current ?? null,
     next: Array.isArray(queue.next) ? queue.next : [],
     total: typeof queue.total === "number" ? queue.total : 0,

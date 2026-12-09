@@ -78,18 +78,19 @@ La posición es el orden de los contadores en el Live Desk (1 = el primero).
 ### Página "Fila" (9 botones)
 
 La fila de órdenes del stream: VIP primero (lista en `lib/live-stream/vips.ts`); entre VIPs y
-entre los demás, el que compró primero. Una orden ya empezada se termina antes de pasar al
-siguiente. Se abre **sobre por sobre**: una orden de 2× "(3 Sobres)" son 6 sobres. Arma una
+entre los demás, el que compró primero. Se despacha **por orden completa**. Arma una
 página del Keypad con estos botones, en este orden:
 
 | | | |
 |---|---|---|
-| **1 · Abrí sobre**: muestra `@juan` y `Sobre 1/3`; al presionar cuenta un sobre. Al terminar sus sobres, la orden sale de la fila y el overlay dice "¡Tu turno!" al siguiente | **2 · Terminar orden**: abre todos los sobres que le faltan | **3 · Deshacer**: regresa el último paso |
-| **4 · Siguiente**: muestra quién sigue; al presionar, "Prepárate @maria" en el stream | **5 · Hit**: "¡Hit!" + confeti con el nombre de quien era el último sobre abierto | **6 · Turno**: vuelve a mostrar "¡Tu turno! @juan" |
+| **1 · Despachar**: muestra a quién le toca (`@juan`, y de info `3 sobres`); al presionar despacha la orden **completa** y el overlay dice "¡Tu turno!" al siguiente | **2 · Lado**: voltea la fila del stream (columna izquierda ↔ derecha, o franja mini arriba ↔ abajo) | **3 · Deshacer**: la última orden despachada vuelve a la fila |
+| **4 · Siguiente**: muestra quién sigue; al presionar, "Prepárate @maria" en el stream | **5 · Hit**: "¡Hit!" + confeti con el nombre de la orden que estás abriendo | **6 · Turno**: vuelve a mostrar "¡Tu turno! @juan" |
 | **7 · Fila on/off**: muestra/oculta la fila en el stream | **8 · Mini/lista**: franja de una línea → lista con nombres → solo avatares | **9 · En fila**: cuántos hay y cuántos VIP (al presionar refresca) |
 
-Doble clic sin querer: el botón 1 manda la orden y el sobre que mostraba; si ya cambió, el
-servidor no cuenta otro (409) y la tecla se redibuja.
+Se despacha por orden completa: aunque el producto diga "(3 Sobres)", la orden es un solo turno.
+
+Doble clic sin querer: el botón 1 manda la orden que mostraba; si ya cambió, el servidor no
+despacha otra (409) y la tecla se redibuja.
 Si ves `Ohara ⚠️` en los botones, revisa la llave o la conexión.
 
 ### Problemas comunes

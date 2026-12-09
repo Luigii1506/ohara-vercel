@@ -15,9 +15,10 @@ import { playOverlaySfx } from "@/lib/live-overlay/sfx";
  *
  *   mini  → franja de una línea arriba del escenario: AHORA @juan 1/3 · SIGUE 👑@maria · FILA 7
  *   lista → columna a la izquierda del escenario: AHORA grande + los siguientes numerados
+ *   avatares → columna angosta a la izquierda, solo las fotos (sin nombres), numeradas
  *   aviso → tarjeta grande ~3 s en el centro: ¡TU TURNO! / PREPÁRATE / ¡HIT! / VIP SE ADELANTA
  *
- * Las dos vistas se ocultan solas si la fila está vacía. Datos: state.orderQueue
+ * Las vistas se ocultan solas si la fila está vacía. Datos: state.orderQueue
  * (se arma al leer desde LiveStreamOrder; ver lib/live-stream/orderQueue.ts).
  *
  * CHROMA: el lienzo es magenta #FF00FF — nada de rosas/morados; VIP va en
@@ -26,6 +27,7 @@ import { playOverlaySfx } from "@/lib/live-overlay/sfx";
 
 export const QUEUE_STRIP_H = 46;
 export const QUEUE_LIST_W = 172;
+export const QUEUE_AVATARS_W = 72;
 
 const VIP = PALM.yellow;
 
@@ -218,6 +220,98 @@ export function QueueList({ queue, height }: { queue: LiveOverlayOrderQueue; hei
       {hidden > 0 ? (
         <span className="mt-auto shrink-0 pt-1 text-center text-[14px] leading-none" style={{ color: "rgba(255,255,255,0.6)", height: LIST_MORE_H }}>
           + {hidden} más
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+// ─── Columna de avatares (sin nombres) ────────────────────────────────────
+
+const AV_PAD = 6;
+const AV_HEAD_H = 22;
+const AV_CURRENT = 52;
+const AV_CURRENT_H = AV_CURRENT + 14; // + espacio para la ficha "1/3"
+const AV_ROW = 38;
+const AV_ROW_H = 46;
+const AV_MORE_H = 22;
+
+export function QueueAvatars({ queue, height }: { queue: LiveOverlayOrderQueue; height: number }) {
+  const current = queue.current;
+  if (!current) return null;
+  const inner = height - AV_PAD * 2 - 8 - AV_HEAD_H - AV_CURRENT_H - 6;
+  const fitAll = Math.floor(inner / AV_ROW_H);
+  const shown = queue.next.length <= fitAll ? queue.next : queue.next.slice(0, Math.max(0, Math.floor((inner - AV_MORE_H) / AV_ROW_H)));
+  const hidden = queue.total - 1 - shown.length;
+  return (
+    <div
+      className="absolute inset-y-0 left-0 flex flex-col items-center overflow-hidden rounded-2xl border-[4px] [animation:overlay-queue-in_0.4s_ease-out]"
+      style={{
+        width: QUEUE_AVATARS_W,
+        maxHeight: height,
+        padding: AV_PAD,
+        background: PALM.ink,
+        borderColor: PALM.ink,
+        boxShadow: stickerShadow(5),
+      }}
+    >
+      <div className="flex shrink-0 items-baseline gap-1 leading-none" style={{ height: AV_HEAD_H }}>
+        <span className="text-[13px] uppercase tracking-wide" style={{ color: PALM.lime }}>
+          Fila
+        </span>
+        <span className="text-[15px] tabular-nums" style={{ color: PALM.white }}>
+          {queue.total}
+        </span>
+      </div>
+
+      {/* Ahora: foto grande + ficha del sobre */}
+      <div
+        key={current.orderId}
+        className="relative flex shrink-0 justify-center pt-0.5 [animation:overlay-queue-in_0.45s_ease-out]"
+        style={{ height: AV_CURRENT_H, width: "100%" }}
+      >
+        <QueueAvatar item={current} size={AV_CURRENT} ring={current.vip ? VIP : PALM.lime} />
+        {current.vip ? (
+          <span className="absolute -top-1 right-0 text-[16px] leading-none" aria-hidden>
+            👑
+          </span>
+        ) : null}
+        {current.quantity > 1 ? (
+          <span
+            className="absolute bottom-0 left-1/2 -translate-x-1/2 rounded-md border-[2px] px-1 text-[13px] leading-[16px] tabular-nums"
+            style={{ background: current.vip ? VIP : PALM.lime, borderColor: PALM.ink, color: PALM.ink }}
+          >
+            {packOf(current)}
+          </span>
+        ) : null}
+      </div>
+
+      {/* Siguientes */}
+      <ol className="mt-1.5 flex min-h-0 flex-col items-center">
+        {shown.map((item, index) => (
+          <li
+            key={item.orderId}
+            className={`relative grid shrink-0 place-items-center rounded-full ${
+              item.vip ? "[animation:overlay-queue-vip_1.2s_ease-out]" : "[animation:overlay-queue-in_0.4s_ease-out]"
+            }`}
+            style={{ height: AV_ROW_H, width: AV_ROW + 8 }}
+          >
+            <QueueAvatar item={item} size={AV_ROW} ring={item.vip ? VIP : "rgba(255,255,255,0.85)"} />
+            <span
+              className="absolute bottom-0.5 right-0 grid h-[17px] min-w-[17px] place-items-center rounded-full px-0.5 text-[11px] leading-none tabular-nums"
+              style={{ background: item.vip ? VIP : PALM.white, color: PALM.ink, boxShadow: `0 0 0 2px ${PALM.ink}` }}
+            >
+              {index + 2}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {hidden > 0 ? (
+        <span
+          className="mt-auto shrink-0 pt-1 text-center text-[14px] leading-none tabular-nums"
+          style={{ color: "rgba(255,255,255,0.7)", height: AV_MORE_H }}
+        >
+          +{hidden}
         </span>
       ) : null}
     </div>

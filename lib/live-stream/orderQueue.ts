@@ -164,7 +164,7 @@ export function normalizeQueueControl(raw: unknown): QueueControl {
   return {
     // Sin configurar: franja mini (se oculta sola si la fila está vacía).
     view: isView(r.view) ? r.view : "mini",
-    lastView: r.lastView === "list" ? "list" : "mini",
+    lastView: isView(r.lastView) && r.lastView !== "off" ? r.lastView : "mini",
     announce: announce && typeof announce.id === "string" ? announce : null,
     undo: Array.isArray(r.undo) ? (r.undo as UndoEntry[]).filter((u) => u && typeof u.orderId === "number") : [],
   };
@@ -397,15 +397,21 @@ export async function announceQueue(token: string, kind: "turn" | "next" | "hit"
 
 /**
  * Vista de la fila en el overlay:
- *   "off" | "mini" | "list" → esa vista
+ *   "off" | "mini" | "list" | "avatars" → esa vista
  *   "toggle" → oculta / vuelve a la última visible
- *   "cycle"  → mini ↔ lista (y la prende si estaba oculta)
+ *   "cycle"  → mini → lista → avatares → mini (y la prende si estaba oculta)
  */
+const QUEUE_VIEW_CYCLE: Record<Exclude<LiveOverlayQueueView, "off">, Exclude<LiveOverlayQueueView, "off">> = {
+  mini: "list",
+  list: "avatars",
+  avatars: "mini",
+};
+
 export async function setQueueView(token: string, view: LiveOverlayQueueView | "toggle" | "cycle") {
   let next: LiveOverlayQueueView = "off";
   await updateControl(token, (control) => {
     if (view === "toggle") next = control.view === "off" ? control.lastView : "off";
-    else if (view === "cycle") next = (control.view === "off" ? control.lastView : control.view) === "mini" ? "list" : "mini";
+    else if (view === "cycle") next = QUEUE_VIEW_CYCLE[control.view === "off" ? control.lastView : control.view];
     else next = view;
     control.view = next;
     if (next !== "off") control.lastView = next;

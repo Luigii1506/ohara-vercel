@@ -52,7 +52,7 @@ import {
  *   queue_finish_order { orderId }          abrí todos los sobres que le faltan
  *   queue_undo                              deshace el último paso
  *   queue_announce     { kind: "turn" | "next" | "hit" }   aviso grande
- *   queue_view         { view: "off" | "mini" | "list" | "toggle" | "cycle" }
+ *   queue_view         { view: "off" | "mini" | "list" | "avatars" | "toggle" | "cycle" }
  * `orderId`/`opened` son lo que la tecla mostraba: si la fila ya cambió (doble
  * clic, otra persona abrió), responde 409 y no hace nada.
  */
@@ -291,8 +291,8 @@ async function handleQueue(overlayToken: string, action: string, body: Record<st
       }
       case "queue_view": {
         const view = String(body.view ?? "toggle");
-        if (!["off", "mini", "list", "toggle", "cycle"].includes(view)) {
-          return NextResponse.json({ error: "view: off | mini | list | toggle | cycle" }, { status: 400 });
+        if (!["off", "mini", "list", "avatars", "toggle", "cycle"].includes(view)) {
+          return NextResponse.json({ error: "view: off | mini | list | avatars | toggle | cycle" }, { status: 400 });
         }
         result = { view: await setQueueView(overlayToken, view as "off") };
         break;

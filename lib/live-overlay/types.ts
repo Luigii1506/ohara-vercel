@@ -521,9 +521,11 @@ export const LIVE_OVERLAY_POLL_MAX_RECENT = 6;
  * Fila de órdenes del stream (quién sigue para abrir su sobre). Igual que la
  * encuesta, NO se guarda en el estado: se arma al leer a partir de
  * LiveStreamOrder (fuente de verdad) — ver lib/live-stream/orderQueue.ts.
- * Solo la vista (mini/lista/oculta) y el último aviso viven en la fila del overlay.
+ * Solo la vista (mini/lista/avatares/oculta) y el último aviso viven en la fila del overlay.
+ *   list    → columna con nombres
+ *   avatars → columna angosta solo con las fotos (sin nombres)
  */
-export const LIVE_OVERLAY_QUEUE_VIEWS = ["off", "mini", "list"] as const;
+export const LIVE_OVERLAY_QUEUE_VIEWS = ["off", "mini", "list", "avatars"] as const;
 export type LiveOverlayQueueView = (typeof LIVE_OVERLAY_QUEUE_VIEWS)[number];
 
 export type LiveOverlayQueueItem = {

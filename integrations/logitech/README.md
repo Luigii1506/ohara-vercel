@@ -86,7 +86,7 @@ página del Keypad con estos botones, en este orden:
 |---|---|---|
 | **1 · Abrí sobre**: muestra `@juan` y `Sobre 1/3`; al presionar cuenta un sobre. Al terminar sus sobres, la orden sale de la fila y el overlay dice "¡Tu turno!" al siguiente | **2 · Terminar orden**: abre todos los sobres que le faltan | **3 · Deshacer**: regresa el último paso |
 | **4 · Siguiente**: muestra quién sigue; al presionar, "Prepárate @maria" en el stream | **5 · Hit**: "¡Hit!" + confeti con el nombre de quien era el último sobre abierto | **6 · Turno**: vuelve a mostrar "¡Tu turno! @juan" |
-| **7 · Fila on/off**: muestra/oculta la fila en el stream | **8 · Mini/lista**: franja de una línea ↔ lista lateral | **9 · En fila**: cuántos hay y cuántos VIP (al presionar refresca) |
+| **7 · Fila on/off**: muestra/oculta la fila en el stream | **8 · Mini/lista**: franja de una línea → lista con nombres → solo avatares | **9 · En fila**: cuántos hay y cuántos VIP (al presionar refresca) |
 
 Doble clic sin querer: el botón 1 manda la orden y el sobre que mostraba; si ya cambió, el
 servidor no cuenta otro (409) y la tecla se redibuja.

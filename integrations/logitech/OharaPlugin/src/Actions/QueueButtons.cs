@@ -11,7 +11,7 @@ namespace Loupedeck.OharaPlugin
     //
     //   1 Abrí sobre (@juan 1/3) · 2 Terminar orden · 3 Deshacer
     //   4 Siguiente (@maria)     · 5 Hit            · 6 Turno
-    //   7 Fila on/off            · 8 Vista mini/lista · 9 En fila (7 · VIP 2)
+    //   7 Fila on/off            · 8 Vista mini/lista/avatares · 9 En fila (7 · VIP 2)
     //
     // Ver lib/live-stream/orderQueue.ts y POST /api/live/device (queue_*).
     public abstract class QueueButton : PluginDynamicCommand
@@ -219,11 +219,12 @@ namespace Loupedeck.OharaPlugin
         }
     }
 
-    // 8 · Cambia entre franja mini y lista lateral (y la prende si estaba oculta).
+    // 8 · Cambia entre franja mini → lista con nombres → solo avatares (y la
+    //     prende si estaba oculta).
     public class QueueViewButton : QueueButton
     {
         public QueueViewButton()
-            : base("Fila · Mini/lista", "Cambia la fila del stream entre franja mini y lista lateral")
+            : base("Fila · Mini/lista", "Cambia la fila del stream: franja mini → lista con nombres → solo avatares")
         {
         }
 
@@ -232,9 +233,13 @@ namespace Loupedeck.OharaPlugin
         protected override BitmapImage Draw(PluginImageSize size)
         {
             var view = QueueView;
-            return view == "list"
-                ? KeyArt.Effect(size, KeyArt.IconListView, new BitmapColor(124, 58, 237), "Lista")
-                : KeyArt.Effect(size, KeyArt.IconStripView, view == "off" ? Off : new BitmapColor(124, 58, 237), "Mini");
+            var violet = new BitmapColor(124, 58, 237);
+            return view switch
+            {
+                "list" => KeyArt.Effect(size, KeyArt.IconListView, violet, "Lista"),
+                "avatars" => KeyArt.Effect(size, KeyArt.IconAvatarsView, violet, "Avatares"),
+                _ => KeyArt.Effect(size, KeyArt.IconStripView, view == "off" ? Off : violet, "Mini"),
+            };
         }
     }
 

@@ -31,6 +31,7 @@ import {
   loadOrderQueue,
   openNextPack,
   pickCurrentLive,
+  recordQueueStep,
   setQueueView,
   undoLastPack,
 } from "@/lib/live-stream/orderQueue";
@@ -349,7 +350,14 @@ export async function POST(request: NextRequest) {
       if (!id || !LIVE_STREAM_ORDER_STATUSES.includes(status)) return bad("orderId/status inválido");
       const current = await prisma.liveStreamOrder.findUnique({
         where: { id },
-        select: { status: true, statusHistory: true, quantity: true, productName: true },
+        select: {
+          status: true,
+          statusHistory: true,
+          quantity: true,
+          productName: true,
+          openedCount: true,
+          lastOpenedAt: true,
+        },
       });
       if (!current) return bad("La orden no existe", 404);
       if (current.status === status) return NextResponse.json({ ok: true });
@@ -373,6 +381,16 @@ export async function POST(request: NextRequest) {
         where: { id },
         data: { status, ...opened, statusHistory: [...history, entry].slice(-50) as Prisma.InputJsonValue },
       });
+      // "Deshacer" (teclado / panel) también revierte este cambio.
+      const overlayToken = getLiveOverlayToken();
+      if (overlayToken) {
+        await recordQueueStep(overlayToken, {
+          orderId: id,
+          prevOpened: current.openedCount,
+          prevStatus: current.status,
+          prevLastOpenedAt: current.lastOpenedAt,
+        });
+      }
       await pushOverlayState();
       return NextResponse.json({ ok: true, order });
     }

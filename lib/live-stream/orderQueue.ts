@@ -175,13 +175,38 @@ async function readControl(token: string): Promise<QueueControl> {
   return normalizeQueueControl(row?.orderQueue);
 }
 
-async function writeControl(token: string, control: QueueControl): Promise<void> {
-  const json = { ...control, undo: control.undo.slice(-UNDO_MAX) } as unknown as Prisma.InputJsonValue;
-  await prisma.liveOverlayState.upsert({
-    where: { token },
-    create: { token, counters: [] as unknown as Prisma.InputJsonValue, orderQueue: json },
-    update: { orderQueue: json },
-  });
+/**
+ * Lee → cambia → guarda el control SIN pisar otra escritura: el UPDATE solo
+ * aplica si la fila del overlay no cambió desde que la leímos (`updatedAt`);
+ * si cambió (otra acción, una compra VIP, un contador…), reintenta desde una
+ * lectura fresca. `mutate` puede correr más de una vez: que solo toque `control`.
+ */
+async function updateControl(token: string, mutate: (control: QueueControl) => void): Promise<QueueControl> {
+  for (let attempt = 0; ; attempt += 1) {
+    const row = await prisma.liveOverlayState.findUnique({
+      where: { token },
+      select: { orderQueue: true, updatedAt: true },
+    });
+    const control = normalizeQueueControl(row?.orderQueue);
+    mutate(control);
+    control.undo = control.undo.slice(-UNDO_MAX);
+    const json = control as unknown as Prisma.InputJsonValue;
+    if (!row || attempt >= 6) {
+      // Sin fila todavía, o mucha contención: escritura directa.
+      await prisma.liveOverlayState.upsert({
+        where: { token },
+        create: { token, counters: [] as unknown as Prisma.InputJsonValue, orderQueue: json },
+        update: { orderQueue: json },
+      });
+      return control;
+    }
+    const written = await prisma.liveOverlayState.updateMany({
+      where: { token, updatedAt: row.updatedAt },
+      data: { orderQueue: json },
+    });
+    if (written.count > 0) return control;
+    await new Promise((resolve) => setTimeout(resolve, 10 + Math.random() * 40));
+  }
 }
 
 /** Vista actual de la fila en el overlay (para el panel). */
@@ -278,18 +303,19 @@ async function openPacks(token: string, count: number | "all", expect: Expect, b
   });
   if (written.count === 0) throw new OrderQueueError("La fila cambió: revisa quién sigue", 409);
 
-  const control = await readControl(token);
-  control.undo.push({
-    orderId: head.id,
-    prevOpened: head.openedCount,
-    prevStatus: "PENDING",
-    prevLastOpenedAt: current?.lastOpenedAt?.toISOString() ?? null,
-    at: now.toISOString(),
-  });
   // Terminó su orden: aviso de turno para el siguiente.
   const following = rows[1];
-  if (done && following) control.announce = makeAnnounce("turn", following);
-  await writeControl(token, control);
+  const turn = done && following ? makeAnnounce("turn", following) : null;
+  await updateControl(token, (control) => {
+    control.undo.push({
+      orderId: head.id,
+      prevOpened: head.openedCount,
+      prevStatus: "PENDING",
+      prevLastOpenedAt: current?.lastOpenedAt?.toISOString() ?? null,
+      at: now.toISOString(),
+    });
+    if (turn) control.announce = turn;
+  });
 
   return { orderId: head.id, username: head.username, opened, quantity, done };
 }
@@ -301,8 +327,12 @@ export const finishCurrentOrder = (token: string, expect: Expect = {}, by = "Fil
 
 /** Deshace el último paso (un sobre, o la orden terminada de golpe). */
 export async function undoLastPack(token: string, by = "Fila") {
-  const control = await readControl(token);
-  const step = control.undo.pop();
+  let step: UndoEntry | undefined;
+  await updateControl(token, (control) => {
+    step = control.undo.pop();
+    // El aviso de turno que disparó ese paso ya no aplica.
+    if (step) control.announce = null;
+  });
   if (!step) throw new OrderQueueError("No hay nada que deshacer", 404);
   const order = await prisma.liveStreamOrder.findUnique({
     where: { id: step.orderId },
@@ -327,9 +357,6 @@ export async function undoLastPack(token: string, by = "Fila") {
       },
     });
   }
-  // El aviso de turno que disparó ese paso ya no aplica.
-  control.announce = null;
-  await writeControl(token, control);
   return { orderId: step.orderId, username: order?.username ?? null, opened: step.prevOpened };
 }
 
@@ -361,10 +388,11 @@ export async function announceQueue(token: string, kind: "turn" | "next" | "hit"
   if (!target) {
     throw new OrderQueueError(kind === "next" ? "No hay nadie después" : "La fila está vacía", 404);
   }
-  const control = await readControl(token);
-  control.announce = makeAnnounce(kind, target);
-  await writeControl(token, control);
-  return control.announce;
+  const announce = makeAnnounce(kind, target);
+  await updateControl(token, (control) => {
+    control.announce = announce;
+  });
+  return announce;
 }
 
 /**
@@ -374,14 +402,14 @@ export async function announceQueue(token: string, kind: "turn" | "next" | "hit"
  *   "cycle"  → mini ↔ lista (y la prende si estaba oculta)
  */
 export async function setQueueView(token: string, view: LiveOverlayQueueView | "toggle" | "cycle") {
-  const control = await readControl(token);
-  let next: LiveOverlayQueueView;
-  if (view === "toggle") next = control.view === "off" ? control.lastView : "off";
-  else if (view === "cycle") next = (control.view === "off" ? control.lastView : control.view) === "mini" ? "list" : "mini";
-  else next = view;
-  control.view = next;
-  if (next !== "off") control.lastView = next;
-  await writeControl(token, control);
+  let next: LiveOverlayQueueView = "off";
+  await updateControl(token, (control) => {
+    if (view === "toggle") next = control.view === "off" ? control.lastView : "off";
+    else if (view === "cycle") next = (control.view === "off" ? control.lastView : control.view) === "mini" ? "list" : "mini";
+    else next = view;
+    control.view = next;
+    if (next !== "off") control.lastView = next;
+  });
   return next;
 }
 
@@ -403,8 +431,28 @@ export async function announceVipJumps(token: string, newOrderIds: number[]): Pr
   );
   const latest = jumped[jumped.length - 1];
   if (!latest) return false;
-  const control = await readControl(token);
-  control.announce = makeAnnounce("vip", latest);
-  await writeControl(token, control);
+  const announce = makeAnnounce("vip", latest);
+  await updateControl(token, (control) => {
+    control.announce = announce;
+  });
   return true;
+}
+
+/**
+ * Guarda un cambio hecho a mano en el panel (Abierta / Regresar a la fila /
+ * Rechazar) para que "Deshacer" también lo revierta.
+ */
+export async function recordQueueStep(
+  token: string,
+  step: { orderId: number; prevOpened: number; prevStatus: LiveStreamOrderStatusValue; prevLastOpenedAt: Date | null }
+) {
+  await updateControl(token, (control) => {
+    control.undo.push({
+      orderId: step.orderId,
+      prevOpened: step.prevOpened,
+      prevStatus: step.prevStatus,
+      prevLastOpenedAt: step.prevLastOpenedAt?.toISOString() ?? null,
+      at: new Date().toISOString(),
+    });
+  });
 }

@@ -250,9 +250,12 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   se oculta sola a los 12 s (`overlayUntil`). Plantillas en `LiveStreamPollTemplate`.
 - Fila de órdenes: `lib/live-stream/orderQueue.ts`. Estados: `PENDING` (en fila) → `OPENED`
   (despachada) / `REJECTED`. Se despacha POR ORDEN COMPLETA (`queue_dispatch`), aunque el
-  producto diga "(3 Sobres)". Orden: VIP (`lib/live-stream/vips.ts`: suscriptores de Palmstreet,
-  por `userId`, `until` para cancelados con acceso) → el que compró primero; solo el live actual
-  (`pickCurrentLive`). En el overlay: franja mini (arriba/abajo), lista con nombres o solo
+  producto diga "(3 Sobres)". Orden: VIP (tabla `LiveStreamVip`, `lib/live-stream/vips.ts`:
+  suscriptores de Palmstreet, por `userId` o nombre, `until` para cancelados con acceso; se
+  agregan/quitan desde el panel: 👑 VIPs o la corona de una orden) → el que compró primero; solo
+  el live actual (`pickCurrentLive`). Llave de orden: `queueKey ?? createdAt − (VIP ? 1e13 : 0)`;
+  arrastrar en el panel (`queue_move`, dnd-kit) fija `queueKey` entre los vecinos y
+  `queue_reset_order` vuelve al automático. En el overlay: franja mini (arriba/abajo), lista con nombres o solo
   avatares (columna izquierda/derecha; los contadores van al otro lado), tablero "fila
   completa" (`queue_board`: toda la fila en páginas de 16, se oculta solo) + avisos
   (`components/live-overlay/scenes/OrderQueue.tsx`); vista, posición, último aviso y deshacer

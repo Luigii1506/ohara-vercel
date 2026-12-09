@@ -16,16 +16,17 @@ import {
   type LiveOverlayQueueView,
 } from "@/lib/live-overlay/types";
 import { LIVE_STREAM_ONLINE_MS, isPlatformVoided, packsOf, type LiveStreamOrderStatusValue } from "./types";
-import { isLiveStreamVip } from "./vips";
+import { getVipMatcher, invalidateVipCache, normalizeVipName, parseVipUntil } from "./vips";
 
 /**
  * Fila virtual de órdenes del stream: quién sigue para abrir su sobre.
  *
  *   Entran: órdenes del live actual en PENDING (no canceladas en Palmstreet).
- *   Orden:  1° VIPs (lib/live-stream/vips.ts), del que compró primero
+ *   Orden:  1° VIPs (tabla LiveStreamVip, ver vips.ts), del que compró primero
  *           2° los demás, del que compró primero
- *           (órdenes viejas que quedaron a medias, de cuando se abría sobre por
- *           sobre, van antes que todo para cerrarlas)
+ *           …salvo las que se acomodaron a mano (arrastrar en el panel): esas
+ *           guardan su lugar en `queueKey` (misma escala que la llave automática,
+ *           así las órdenes nuevas se siguen acomodando solas alrededor).
  *
  * Se despacha POR ORDEN COMPLETA: aunque el producto diga "(3 Sobres)", la
  * orden es un solo turno. "Despachar" la pasa a OPENED y sale de la fila.
@@ -80,16 +81,23 @@ export async function getCurrentLiveId(platform = PLATFORM): Promise<string | nu
 
 // ─── Orden de la fila ─────────────────────────────────────────────────────
 
-type Rankable = { id: number; createdAt: Date; openedCount: number; vip: boolean };
+type Rankable = { id: number; createdAt: Date; vip: boolean; queueKey?: number | null };
 
-/** Empezada → VIP → el que compró primero (empate: id). */
+/** Los VIP van antes que cualquier otra orden (offset mucho mayor que cualquier fecha en ms). */
+const VIP_OFFSET = 1e13;
+/** Separación al poner una orden al principio o al final a mano. */
+const MANUAL_GAP = 1000;
+
+/** Llave automática: VIP primero, luego el que compró primero (ms). Menor = antes. */
+export const autoQueueKey = (row: { createdAt: Date; vip: boolean }) =>
+  row.createdAt.getTime() - (row.vip ? VIP_OFFSET : 0);
+
+/** Llave efectiva: la puesta a mano, o la automática. */
+export const queueKeyOf = (row: Rankable) => row.queueKey ?? autoQueueKey(row);
+
+/** VIP → el que compró primero, salvo lo acomodado a mano (empate: id). */
 export function compareQueue(a: Rankable, b: Rankable): number {
-  const startedA = a.openedCount > 0 ? 0 : 1;
-  const startedB = b.openedCount > 0 ? 0 : 1;
-  if (startedA !== startedB) return startedA - startedB;
-  if (a.vip !== b.vip) return a.vip ? -1 : 1;
-  const time = a.createdAt.getTime() - b.createdAt.getTime();
-  return time !== 0 ? time : a.id - b.id;
+  return queueKeyOf(a) - queueKeyOf(b) || a.id - b.id;
 }
 
 const QUEUE_SELECT = {
@@ -100,6 +108,7 @@ const QUEUE_SELECT = {
   productName: true,
   quantity: true,
   openedCount: true,
+  queueKey: true,
   createdAt: true,
   platformStatus: true,
   paymentStatus: true,
@@ -111,17 +120,20 @@ type QueueRow = Prisma.LiveStreamOrderGetPayload<{ select: typeof QUEUE_SELECT }
 export async function loadOrderQueue(platform = PLATFORM): Promise<{ liveId: string | null; rows: QueueRow[] }> {
   const liveId = await getCurrentLiveId(platform);
   if (!liveId) return { liveId: null, rows: [] };
-  const rows = await prisma.liveStreamOrder.findMany({
-    where: { platform, liveId, status: "PENDING" },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: 500,
-    select: QUEUE_SELECT,
-  });
+  const [rows, isVip] = await Promise.all([
+    prisma.liveStreamOrder.findMany({
+      where: { platform, liveId, status: "PENDING" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: 500,
+      select: QUEUE_SELECT,
+    }),
+    getVipMatcher(),
+  ]);
   return {
     liveId,
     rows: rows
       .filter((row) => !isPlatformVoided(row))
-      .map((row) => ({ ...row, vip: isLiveStreamVip(row) }))
+      .map((row) => ({ ...row, vip: isVip(row) }))
       .sort(compareQueue),
   };
 }
@@ -417,7 +429,7 @@ export async function announceQueue(token: string, kind: "turn" | "next" | "hit"
             select: QUEUE_SELECT,
           })
         : null;
-      if (last) target = { ...last, vip: isLiveStreamVip(last) };
+      if (last) target = { ...last, vip: (await getVipMatcher())(last) };
     }
   } else {
     const { rows } = await loadOrderQueue();
@@ -538,4 +550,123 @@ export async function recordQueueStep(
       at: new Date().toISOString(),
     });
   });
+}
+
+// ─── Acomodar a mano (arrastrar en el panel) ──────────────────────────────
+
+/**
+ * Mueve una orden de la fila justo después de `afterOrderId` (null = al
+ * principio). Guarda su lugar en `queueKey` a la mitad entre sus nuevos
+ * vecinos: lo demás no se toca y las órdenes nuevas se siguen acomodando
+ * solas (VIP → el que compró primero) alrededor.
+ */
+export async function moveQueueOrder(orderId: number, afterOrderId: number | null) {
+  const { rows } = await loadOrderQueue();
+  const moved = rows.find((row) => row.id === orderId);
+  if (!moved) throw new OrderQueueError("Esa orden ya no está en la fila", 404);
+  const rest = rows.filter((row) => row.id !== orderId);
+  const index = afterOrderId == null ? 0 : rest.findIndex((row) => row.id === afterOrderId) + 1;
+  if (afterOrderId != null && index === 0) throw new OrderQueueError("La fila cambió: vuelve a intentarlo", 409);
+  const prev = rest[index - 1];
+  const next = rest[index];
+  const prevKey = prev ? queueKeyOf(prev) : null;
+  const nextKey = next ? queueKeyOf(next) : null;
+  let key =
+    prevKey !== null && nextKey !== null
+      ? (prevKey + nextKey) / 2
+      : prevKey !== null
+        ? prevKey + MANUAL_GAP
+        : nextKey !== null
+          ? nextKey - MANUAL_GAP
+          : autoQueueKey(moved);
+
+  if ((prevKey !== null && key <= prevKey) || (nextKey !== null && key >= nextKey)) {
+    // Sin espacio entre los vecinos (misma llave): renumera la fila completa.
+    const ordered = [...rest.slice(0, index), moved, ...rest.slice(index)];
+    const base = queueKeyOf(ordered[0]);
+    await prisma.$transaction(
+      ordered.map((row, i) =>
+        prisma.liveStreamOrder.update({ where: { id: row.id }, data: { queueKey: base + i * MANUAL_GAP } })
+      )
+    );
+    return { orderId, position: index + 1 };
+  }
+  await prisma.liveStreamOrder.update({ where: { id: orderId }, data: { queueKey: key } });
+  return { orderId, position: index + 1 };
+}
+
+/** Quita todo lo acomodado a mano en el live actual: vuelve al orden automático. */
+export async function resetQueueOrder() {
+  const liveId = await getCurrentLiveId();
+  if (!liveId) return { count: 0 };
+  const { count } = await prisma.liveStreamOrder.updateMany({
+    where: { platform: PLATFORM, liveId, status: "PENDING", queueKey: { not: null } },
+    data: { queueKey: null },
+  });
+  return { count };
+}
+
+// ─── VIPs (panel) ─────────────────────────────────────────────────────────
+
+/** userIds con los que se ha visto ese nombre (órdenes y chat), del más usado al menos. */
+async function userIdsForName(username: string): Promise<string[]> {
+  const where = { platform: PLATFORM, username: { equals: username, mode: "insensitive" as const }, userId: { not: null } };
+  const [orders, events] = await Promise.all([
+    prisma.liveStreamOrder.groupBy({ by: ["userId"], where, _count: true }),
+    prisma.liveStreamEvent.groupBy({ by: ["userId"], where, _count: true }),
+  ]);
+  const counts = new Map<string, number>();
+  for (const row of [...orders, ...events]) {
+    if (row.userId) counts.set(row.userId, (counts.get(row.userId) ?? 0) + row._count);
+  }
+  return Array.from(counts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .map(([id]) => id);
+}
+
+/**
+ * Agrega un VIP. Sin `userId`, lo busca por el nombre en las órdenes y el chat
+ * guardados: si hay uno, lo usa; si no aparece, queda por nombre; si el nombre
+ * lo usaron varias cuentas, pide elegir (409).
+ */
+export async function addVip(input: { username: string; userId?: string | null; until?: unknown; by?: string }) {
+  const username = input.username.trim().replace(/^@/, "");
+  if (!username) throw new OrderQueueError("Falta el nombre", 400);
+  let userId = input.userId?.trim() || null;
+  if (!userId) {
+    const ids = await userIdsForName(username);
+    if (ids.length > 1) {
+      throw new OrderQueueError(`Varias cuentas se han llamado “${username}”: agrégalo desde una de sus órdenes`, 409);
+    }
+    userId = ids[0] ?? null;
+  }
+  const until = parseVipUntil(input.until);
+  const existing = await prisma.liveStreamVip.findFirst({
+    where: userId
+      ? { platform: PLATFORM, userId }
+      : { platform: PLATFORM, userId: null, username: { equals: username, mode: "insensitive" } },
+  });
+  const vip = existing
+    ? await prisma.liveStreamVip.update({ where: { id: existing.id }, data: { username, until } })
+    : await prisma.liveStreamVip.create({
+        data: { platform: PLATFORM, userId, username, until, createdBy: input.by ?? null },
+      });
+  invalidateVipCache();
+  return vip;
+}
+
+/** Quita un VIP (por id, o por la cuenta/nombre de una orden). */
+export async function removeVip(input: { id?: number | null; userId?: string | null; username?: string | null }) {
+  const name = input.username ? normalizeVipName(input.username) : null;
+  const rows = await prisma.liveStreamVip.findMany({ where: { platform: PLATFORM } });
+  const targets = rows.filter((vip) =>
+    input.id
+      ? vip.id === input.id
+      : (input.userId && vip.userId === input.userId) ||
+        (name !== null && (!vip.userId || !input.userId) && normalizeVipName(vip.username) === name)
+  );
+  if (!targets.length) throw new OrderQueueError("No está en la lista de VIPs", 404);
+  await prisma.liveStreamVip.deleteMany({ where: { id: { in: targets.map((vip) => vip.id) } } });
+  invalidateVipCache();
+  return { removed: targets.length };
 }

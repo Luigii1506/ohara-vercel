@@ -46,7 +46,7 @@ const TILE_GAP = 18;
  */
 const EXTRA_BOTTOM = 48;
 /** Todo el juego baja esto (arriba tapaba el banner de Palmstreet). */
-const TOP_OFFSET = 20;
+const TOP_OFFSET = 40;
 const STAGE_TOP = SAFE_ZONE.top + TOP_OFFSET;
 const COLS_H = SAFE_ZONE.height + EXTRA_BOTTOM - HEADER_H - GAP;
 const TILE_H = Math.floor((COLS_H - SHADOW - TILE_GAP * 2) / 3);

@@ -43,9 +43,27 @@ export type CheckoutItem = {
   mxn: number;
 };
 
+/**
+ * "Mis apartados" como carrito: lo que llevo apartado en pesos, con el dólar
+ * de hoy y la comisión (estimado: el link de pago congela el total real).
+ */
+export type CheckoutQuote = {
+  count: number;
+  subtotalUsd: number;
+  rate: number | null;
+  /** null si alguna carta no tiene precio o no hay tipo de cambio. */
+  subtotalMxn: number | null;
+  feeMxn: number | null;
+  totalMxn: number | null;
+  /** Puedo pagar desde aquí (Mercado Pago disponible y todo con precio). */
+  canPay: boolean;
+};
+
 /** Lo que ve el comprador en /pago/<token>. */
 export type PublicCheckout = {
   token: string;
+  /** Número de pedido para el comprador (#00042). */
+  reference: string;
   status: CheckoutStatus;
   expired: boolean;
   /** Algún apartado ya no está (liberado / cancelado): hay que pedir otro link. */

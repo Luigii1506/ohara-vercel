@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { CheckoutSettings, CheckoutSummary } from "@/lib/lists/checkoutTypes";
+import type { CheckoutQuote, CheckoutSettings, CheckoutSummary } from "@/lib/lists/checkoutTypes";
 
 /**
  * Apartados de una carpeta de venta (se comparte en el stream).
@@ -146,6 +146,8 @@ export type ClaimsView = {
   mine: ClaimItem[];
   /** Mi link de pago pendiente (o el último pagado). Lo agrega lib/lists/checkout.ts. */
   myCheckout?: CheckoutSummary | null;
+  /** Lo que llevo apartado en pesos (carrito). Lo agrega lib/lists/checkout.ts. */
+  myQuote?: CheckoutQuote | null;
   /** Solo el dueño. */
   buyers?: ClaimBuyer[];
   checkoutSettings?: CheckoutSettings;

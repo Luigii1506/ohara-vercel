@@ -617,7 +617,13 @@ const ListDetailPage = () => {
           <>
             <span>Mis apartados</span>
             <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{myOpenClaims.length}</span>
-            {myClaimsTotal > 0 ? (
+            {claimsView?.myQuote?.totalMxn != null ? (
+              <span className="tabular-nums">
+                {new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(
+                  claimsView.myQuote.totalMxn
+                )}
+              </span>
+            ) : myClaimsTotal > 0 ? (
               <span className="tabular-nums">{formatCurrency(myClaimsTotal, myClaims[0]?.currency)}</span>
             ) : null}
           </>

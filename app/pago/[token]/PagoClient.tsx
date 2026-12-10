@@ -1,7 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock, Loader2, ShieldCheck } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  CreditCard,
+  Loader2,
+  Lock,
+  ShieldCheck,
+  Store,
+  Wallet,
+} from "lucide-react";
 import type { PublicCheckout } from "@/lib/lists/checkoutTypes";
 
 const mxn = (value: number) =>
@@ -11,18 +23,39 @@ const usd = (value: number) =>
 const money = (value: number, currency: string) => (currency === "MXN" ? mxn(value) : usd(value));
 const dateTime = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
-const day = (iso: string) => new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+const day = (iso: string) =>
+  new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 
 const SOURCE_LABEL: Record<string, string> = {
   "open-er-api": "ExchangeRate-API",
   "banxico-fix": "FIX de Banxico",
 };
+const IN_PROGRESS = new Set(["pending", "in_process", "authorized"]);
+
+/** "Vence en 2 d 5 h" (se calcula en el navegador para no chocar con el render del servidor). */
+function useTimeLeft(iso: string) {
+  const [left, setLeft] = useState<string | null>(null);
+  useEffect(() => {
+    const update = () => {
+      const ms = new Date(iso).getTime() - Date.now();
+      if (ms <= 0) return setLeft("ya venció");
+      const h = Math.floor(ms / 3600e3);
+      const m = Math.floor((ms % 3600e3) / 60e3);
+      setLeft(h >= 24 ? `${Math.floor(h / 24)} d ${h % 24} h` : h >= 1 ? `${h} h ${m} min` : `${Math.max(1, m)} min`);
+    };
+    update();
+    const tick = window.setInterval(update, 30_000);
+    return () => window.clearInterval(tick);
+  }, [iso]);
+  return left;
+}
 
 /**
- * Link de pago: las cartas apartadas con su precio en dólares, el tipo de
- * cambio del día, el total en pesos y el botón de Mercado Pago.
+ * Checkout de los apartados: resumen del pedido (cartas, dólar del día,
+ * comisión, total en pesos) y pagar con Mercado Pago. En el celular el total y
+ * "Pagar" quedan fijos abajo; en computadora, el resumen va a la derecha.
  * Al regresar de Mercado Pago confirma el pago con su API y se queda revisando
- * unos minutos hasta que se apruebe.
+ * unos minutos hasta que se apruebe; pagado, la página es el comprobante.
  */
 export default function PagoClient({ initial }: { initial: PublicCheckout }) {
   const [checkout, setCheckout] = useState(initial);
@@ -30,6 +63,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
   const [error, setError] = useState<string | null>(null);
   const [returned, setReturned] = useState(false);
   const polls = useRef(0);
+  const timeLeft = useTimeLeft(checkout.expiresAt);
 
   const load = useCallback(
     async (sync: boolean, paymentId?: string | null) => {
@@ -69,7 +103,8 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
   }, [load, checkout.token]);
 
   // Mientras no se confirme (regresó de Mercado Pago o pago pendiente): revisar cada 5 s, hasta ~3 min.
-  const waiting = checkout.status === "PENDING" && (returned || checkout.mpStatus === "pending" || checkout.mpStatus === "in_process");
+  const inProgress = IN_PROGRESS.has(checkout.mpStatus ?? "");
+  const waiting = checkout.status === "PENDING" && (returned || inProgress);
   useEffect(() => {
     if (!waiting) return;
     const tick = window.setInterval(() => {
@@ -97,126 +132,227 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
 
   const paid = checkout.status === "PAID";
   const dead = !paid && (checkout.status === "CANCELLED" || checkout.expired || checkout.stale);
-  const canPay = !paid && !dead;
+  const canPay = !paid && !dead && checkout.mercadoPago;
+  const count = checkout.items.length;
+  const folderHref = `/lists/${checkout.listId}`;
+  const payLabel = inProgress ? "Pagar de otra forma" : `Pagar ${mxn(checkout.totalMxn)}`;
+
+  const payButton = (className = "") => (
+    <button
+      type="button"
+      onClick={pay}
+      disabled={paying}
+      className={`flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#009EE3] text-base font-bold text-white shadow-lg shadow-sky-500/20 transition hover:bg-[#008ACB] active:scale-[0.99] disabled:opacity-70 ${className}`}
+    >
+      {paying ? <Loader2 className="h-5 w-5 animate-spin" /> : <Lock className="h-4 w-4" />}
+      {paying ? "Abriendo Mercado Pago…" : payLabel}
+    </button>
+  );
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 pb-16 pt-6 sm:pt-10">
-      <div className="mx-auto flex w-full max-w-lg flex-col gap-4">
-        <header className="flex flex-col gap-1">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{checkout.listName}</span>
-          <h1 className="text-2xl font-black text-slate-900">Hola {checkout.buyerName} 👋</h1>
-          <p className="text-sm text-slate-600">
-            Estas son tus cartas apartadas. Revisa el total y paga aquí.
-          </p>
-        </header>
+    // El layout del sitio pone la página dentro de una fila flex con scroll: ocupar todo el ancho y crecer con el contenido.
+    <div className="min-h-full w-full min-w-0 shrink-0 self-start bg-slate-100 text-slate-900">
+      <main
+        className={`mx-auto grid w-full max-w-5xl gap-4 px-4 pt-5 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-6 lg:pt-8 ${
+          canPay ? "pb-36 lg:pb-12" : "pb-12"
+        }`}
+      >
+        {/* Columna principal */}
+        <div className="flex min-w-0 flex-col gap-4">
+          {paid ? (
+            <section className="flex flex-col items-center gap-2 rounded-3xl bg-white px-5 py-7 text-center ring-1 ring-slate-200">
+              <span className="grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-emerald-600">
+                <CheckCircle2 className="h-9 w-9" />
+              </span>
+              <h1 className="text-2xl font-black">¡Gracias, {checkout.buyerName}!</h1>
+              <p className="max-w-sm text-sm text-slate-600">
+                Recibimos tu pago de <b className="text-slate-900">{mxn(checkout.totalMxn)}</b>. El vendedor ya lo ve y te
+                contactará para el envío.
+              </p>
+              <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                <span>
+                  Pedido <b className="font-mono text-slate-700">{checkout.reference}</b>
+                </span>
+                {checkout.paidAt ? <span>{dateTime(checkout.paidAt)}</span> : null}
+                <span>Mercado Pago</span>
+              </div>
+              <p className="mt-1 text-[11px] text-slate-400">Guarda esta página: es tu comprobante.</p>
+            </section>
+          ) : (
+            <div className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Pedido <span className="font-mono">{checkout.reference}</span> · {checkout.listName}
+                </span>
+                <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                  <ShieldCheck className="h-3.5 w-3.5" /> Pago seguro
+                </span>
+              </div>
+              <h1 className="text-2xl font-black sm:text-3xl">Hola {checkout.buyerName}, este es tu pedido</h1>
+              <p className="text-sm text-slate-600">Revisa tus cartas y el total. Pagas en Mercado Pago y listo.</p>
+            </div>
+          )}
 
-        {/* Estado */}
-        {paid ? (
-          <Notice tone="ok" icon={<CheckCircle2 className="h-5 w-5" />} title="¡Pago recibido!">
-            {checkout.paidAt ? `Pagado el ${dateTime(checkout.paidAt)}. ` : ""}El vendedor ya lo ve y te contactará para el envío.
-          </Notice>
-        ) : dead ? (
-          <Notice tone="bad" icon={<AlertTriangle className="h-5 w-5" />} title="Este link ya no es válido">
-            {checkout.expired
-              ? "Venció (los links duran 72 horas)."
-              : checkout.stale
-                ? "Tu pedido cambió: una de las cartas ya no está apartada."
-                : "El vendedor lo canceló o generó uno nuevo."}{" "}
-            Pídele un link nuevo al vendedor.
-          </Notice>
-        ) : waiting ? (
-          <Notice tone="wait" icon={<Loader2 className="h-5 w-5 animate-spin" />} title="Confirmando tu pago…">
-            {checkout.mpStatus === "pending" || checkout.mpStatus === "in_process"
-              ? "Tu pago está pendiente (por ejemplo, en OXXO). En cuanto Mercado Pago lo confirme se marcará aquí solo."
-              : "Estamos revisando con Mercado Pago. Puede tardar unos segundos; no cierres esta página."}
-          </Notice>
-        ) : checkout.mpStatus === "rejected" ? (
-          <Notice tone="bad" icon={<AlertTriangle className="h-5 w-5" />} title="El pago no pasó">
-            Mercado Pago lo rechazó. Intenta con otra tarjeta o método.
-          </Notice>
-        ) : null}
+          {/* Avisos */}
+          {dead ? (
+            <Notice tone="bad" icon={<AlertTriangle className="h-5 w-5" />} title="Este link ya no es válido">
+              <span>
+                {checkout.expired
+                  ? "Venció (los links duran 72 horas)."
+                  : checkout.stale
+                    ? "Tu pedido cambió: una de las cartas ya no está apartada."
+                    : "Se reemplazó por un link más nuevo o el vendedor lo canceló."}{" "}
+                Abre la carpeta, entra a <b>Mis apartados</b> y toca <b>Pagar</b> para generar uno nuevo.
+              </span>
+              <a
+                href={folderHref}
+                className="mt-2 inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl bg-white px-4 text-sm font-bold text-red-900 ring-1 ring-red-200"
+              >
+                <ArrowLeft className="h-4 w-4" /> Ir a la carpeta
+              </a>
+            </Notice>
+          ) : !paid && waiting ? (
+            <Notice tone="wait" icon={<Loader2 className="h-5 w-5 animate-spin" />} title={inProgress ? "Tu pago está en proceso" : "Confirmando tu pago…"}>
+              {inProgress
+                ? "Si pagaste en OXXO o tu pago está en revisión, se marcará aquí solo en cuanto Mercado Pago lo confirme. Tus cartas siguen apartadas."
+                : "Estamos revisando con Mercado Pago. Puede tardar unos segundos; no cierres esta página."}
+            </Notice>
+          ) : !paid && checkout.mpStatus === "rejected" ? (
+            <Notice tone="bad" icon={<AlertTriangle className="h-5 w-5" />} title="El pago no pasó">
+              Mercado Pago lo rechazó y no se te cobró. Intenta de nuevo con otra tarjeta o método.
+            </Notice>
+          ) : null}
 
-        {/* Cartas */}
-        <section className="flex flex-col gap-2 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
-          <h2 className="px-1 text-xs font-bold uppercase tracking-wide text-slate-500">
-            Tus cartas · {checkout.items.length}
-          </h2>
-          <ul className="flex flex-col gap-1.5">
-            {checkout.items.map((item) => (
-              <li key={item.claimId} className="flex items-center gap-3 rounded-xl bg-slate-50 p-2">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={item.src} alt="" className="h-[68px] w-[49px] shrink-0 rounded-md object-cover" />
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-semibold text-slate-900">{item.name}</span>
-                  <span className="font-mono text-[11px] text-slate-500">{item.code}</span>
-                </div>
-                <div className="flex shrink-0 flex-col items-end">
-                  <span className="text-sm font-bold tabular-nums text-slate-900">{mxn(item.mxn)}</span>
-                  {item.currency !== "MXN" ? (
-                    <span className="text-[11px] tabular-nums text-slate-500">{money(item.price, item.currency)}</span>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+          {/* Cartas */}
+          <section className="flex flex-col rounded-3xl bg-white ring-1 ring-slate-200">
+            <h2 className="flex items-center justify-between px-4 pb-2 pt-4 text-sm font-bold">
+              <span>Tus cartas</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                {count} {count === 1 ? "carta" : "cartas"}
+              </span>
+            </h2>
+            <ul className="flex flex-col divide-y divide-slate-100 px-2 pb-2">
+              {checkout.items.map((item) => (
+                <li key={item.claimId} className="flex items-center gap-3 px-2 py-2.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.src}
+                    alt=""
+                    loading="lazy"
+                    className="h-[84px] w-[60px] shrink-0 rounded-lg object-cover shadow-sm ring-1 ring-slate-200"
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="line-clamp-2 text-sm font-semibold leading-snug">{item.name}</span>
+                    <span className="font-mono text-[11px] text-slate-500">{item.code}</span>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end">
+                    <span className="text-sm font-bold tabular-nums">{mxn(item.mxn)}</span>
+                    {item.currency !== "MXN" ? (
+                      <span className="text-[11px] tabular-nums text-slate-500">{money(item.price, item.currency)}</span>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
 
-        {/* Totales */}
-        <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+          {/* Cómo se calcula */}
           {checkout.subtotalUsd > 0 ? (
-            <>
-              <Row label="Total en dólares" value={usd(checkout.subtotalUsd)} />
-              <Row
-                label="Tipo de cambio"
-                value={`${mxn(checkout.fxRate)} por dólar`}
-                hint={[SOURCE_LABEL[checkout.fxSource] ?? checkout.fxSource, checkout.fxDate ? day(checkout.fxDate) : null]
-                  .filter(Boolean)
-                  .join(" · ")}
-              />
-            </>
+            <details className="group rounded-2xl bg-white px-4 py-3 text-sm ring-1 ring-slate-200">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold text-slate-700">
+                ¿Cómo se calcula el total?
+                <ChevronDown className="h-4 w-4 shrink-0 text-slate-400 transition group-open:rotate-180" />
+              </summary>
+              <div className="mt-2 flex flex-col gap-1.5 text-slate-600">
+                <p>
+                  Las cartas tienen precio en dólares ({usd(checkout.subtotalUsd)} en total). Las pasamos a pesos con el
+                  dólar del día: <b className="text-slate-900">{mxn(checkout.fxRate)}</b>
+                  {checkout.fxSource !== "none" ? (
+                    <>
+                      {" "}
+                      ({[SOURCE_LABEL[checkout.fxSource] ?? checkout.fxSource, checkout.fxDate ? day(checkout.fxDate) : null]
+                        .filter(Boolean)
+                        .join(", ")}
+                      )
+                    </>
+                  ) : null}
+                  .
+                </p>
+                {checkout.feeMxn > 0 ? (
+                  <p>La comisión de pago es lo que cobra Mercado Pago por procesar tu pago.</p>
+                ) : null}
+                <p>El total queda fijo en este link hasta que vence.</p>
+              </div>
+            </details>
           ) : null}
-          {checkout.feeMxn > 0 ? (
-            <>
-              <Row label="Cartas" value={mxn(checkout.subtotalMxn)} />
-              <Row label="Comisión de pago" value={mxn(checkout.feeMxn)} />
-            </>
-          ) : null}
-          <div className="mt-1 flex items-end justify-between gap-3 border-t border-slate-200 pt-3">
-            <span className="text-sm font-bold text-slate-900">Total a pagar</span>
-            <span className="text-3xl font-black tabular-nums text-slate-900">{mxn(checkout.totalMxn)}</span>
-          </div>
+
+          <a href={folderHref} className="flex items-center gap-1.5 self-start text-sm font-semibold text-slate-500 hover:text-slate-800">
+            <ArrowLeft className="h-4 w-4" /> Volver a la carpeta
+          </a>
+        </div>
+
+        {/* Resumen (derecha en computadora) */}
+        <aside className="flex flex-col gap-3 lg:sticky lg:top-6 lg:self-start">
+          <section className="flex flex-col gap-2.5 rounded-3xl bg-white p-5 ring-1 ring-slate-200">
+            <h2 className="text-sm font-bold">Resumen</h2>
+            <Row label={`Cartas (${count})`} value={mxn(checkout.subtotalMxn)} hint={checkout.subtotalUsd > 0 ? usd(checkout.subtotalUsd) : undefined} />
+            {checkout.feeMxn > 0 ? <Row label="Comisión de pago" value={mxn(checkout.feeMxn)} /> : null}
+            {checkout.subtotalUsd > 0 ? <Row label="Dólar del día" value={mxn(checkout.fxRate)} muted /> : null}
+            <div className="mt-1 flex items-end justify-between gap-3 border-t border-dashed border-slate-200 pt-3">
+              <span className="text-sm font-bold">{paid ? "Total pagado" : "Total a pagar"}</span>
+              <span className="text-3xl font-black tabular-nums">{mxn(checkout.totalMxn)}</span>
+            </div>
+            {paid ? (
+              <span className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                <CheckCircle2 className="h-4 w-4" /> Pagado
+              </span>
+            ) : !dead && timeLeft ? (
+              <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                <Clock className="h-3.5 w-3.5" /> El link vence en {timeLeft} ({dateTime(checkout.expiresAt)})
+              </span>
+            ) : null}
+            {canPay ? <div className="hidden pt-1 lg:block">{payButton()}</div> : null}
+          </section>
+
           {canPay ? (
-            <span className="flex items-center gap-1.5 text-xs text-slate-500">
-              <Clock className="h-3.5 w-3.5" /> Este link vence el {dateTime(checkout.expiresAt)}
-            </span>
+            <section className="flex flex-col gap-2 rounded-2xl bg-white p-4 text-xs text-slate-600 ring-1 ring-slate-200">
+              <span className="font-semibold text-slate-700">Formas de pago</span>
+              <div className="flex flex-wrap gap-1.5">
+                <Chip icon={<CreditCard className="h-3.5 w-3.5" />}>Tarjeta de crédito o débito</Chip>
+                <Chip icon={<Wallet className="h-3.5 w-3.5" />}>Saldo de Mercado Pago</Chip>
+                <Chip icon={<Store className="h-3.5 w-3.5" />}>Efectivo en OXXO</Chip>
+              </div>
+              <span className="flex items-start gap-1.5 text-slate-500">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                Pagas en la página de Mercado Pago. Nosotros nunca vemos los datos de tu tarjeta.
+              </span>
+            </section>
+          ) : !paid && !dead && !checkout.mercadoPago ? (
+            <p className="rounded-2xl bg-white p-4 text-center text-sm text-slate-500 ring-1 ring-slate-200">
+              El pago en línea no está disponible por ahora. Escríbele al vendedor.
+            </p>
           ) : null}
-        </section>
 
-        {/* Pagar */}
-        {canPay && checkout.mercadoPago ? (
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={pay}
-              disabled={paying}
-              className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-[#009EE3] text-base font-bold text-white shadow-sm transition hover:bg-[#008ACB] disabled:opacity-60"
-            >
-              {paying ? <Loader2 className="h-5 w-5 animate-spin" /> : null}
-              Pagar {mxn(checkout.totalMxn)} con Mercado Pago
-            </button>
-            <span className="flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
-              <ShieldCheck className="h-3.5 w-3.5" /> Tarjeta, saldo de Mercado Pago u OXXO. El pago se procesa en Mercado Pago.
-            </span>
+          {error ? <p className="text-center text-sm font-semibold text-red-600">{error}</p> : null}
+        </aside>
+      </main>
+
+      {/* Celular: total y pagar fijos abajo */}
+      {canPay ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_-15px_rgba(15,23,42,0.3)] backdrop-blur lg:hidden">
+          <div className="mx-auto flex max-w-lg flex-col gap-2">
+            <div className="flex items-baseline justify-between text-sm">
+              <span className="text-slate-600">
+                Total · {count} {count === 1 ? "carta" : "cartas"}
+              </span>
+              <span className="text-xl font-black tabular-nums">{mxn(checkout.totalMxn)}</span>
+            </div>
+            {payButton()}
+            {error ? <p className="text-center text-xs font-semibold text-red-600">{error}</p> : null}
           </div>
-        ) : null}
-
-        {error ? <p className="text-center text-sm font-semibold text-red-600">{error}</p> : null}
-
-        {canPay && !checkout.mercadoPago ? (
-          <p className="text-center text-sm text-slate-500">El pago con Mercado Pago no está disponible por ahora. Escríbele al vendedor.</p>
-        ) : null}
-      </div>
-    </main>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -226,13 +362,12 @@ function Notice({
   title,
   children,
 }: {
-  tone: "ok" | "bad" | "wait";
+  tone: "bad" | "wait";
   icon: React.ReactNode;
   title: string;
   children: React.ReactNode;
 }) {
   const styles = {
-    ok: "bg-emerald-50 text-emerald-900 ring-emerald-200",
     bad: "bg-red-50 text-red-900 ring-red-200",
     wait: "bg-sky-50 text-sky-900 ring-sky-200",
   }[tone];
@@ -241,20 +376,29 @@ function Notice({
       <span className="mt-0.5 shrink-0">{icon}</span>
       <div className="flex flex-col gap-0.5">
         <span className="text-sm font-bold">{title}</span>
-        <span className="text-sm">{children}</span>
+        <span className="flex flex-col text-sm">{children}</span>
       </div>
     </div>
   );
 }
 
-function Row({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Row({ label, value, hint, muted }: { label: string; value: string; hint?: string; muted?: boolean }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <span className="flex flex-col">
-        <span className="text-sm text-slate-600">{label}</span>
+    <div className="flex items-baseline justify-between gap-3 text-sm">
+      <span className={muted ? "text-slate-400" : "text-slate-600"}>{label}</span>
+      <span className="flex items-baseline gap-1.5 text-right tabular-nums">
         {hint ? <span className="text-[11px] text-slate-400">{hint}</span> : null}
+        <span className={muted ? "text-slate-500" : "font-semibold text-slate-900"}>{value}</span>
       </span>
-      <span className="text-right text-sm font-semibold tabular-nums text-slate-900">{value}</span>
     </div>
+  );
+}
+
+function Chip({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-700">
+      {icon}
+      {children}
+    </span>
   );
 }

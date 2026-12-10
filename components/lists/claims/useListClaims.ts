@@ -203,6 +203,23 @@ export function useListClaims(listId: number | null) {
     [listId, run]
   );
 
+  /** Comprador: mi link de pago con lo que tengo apartado (lo reutiliza si sigue igual). */
+  const payMine = useCallback(async () => {
+    let token: string | null = null;
+    const ok = await run("pay-mine", async () => {
+      const res = await fetch(`/api/lists/${listId}/claims/checkout`, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "x-claim-key": keyRef.current || readKey() },
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || `Error ${res.status}`);
+      token = json?.token ?? null;
+      return {};
+    });
+    return ok ? token : null;
+  }, [listId, run]);
+
   /** Dueño: cancelar un link de pago. */
   const checkoutOp = useCallback(
     (checkoutId: number, op: "cancel") =>
@@ -247,6 +264,7 @@ export function useListClaims(listId: number | null) {
     ownerOp,
     updateSettings,
     createCheckout,
+    payMine,
     checkoutOp,
     refresh,
     recoveryLink,

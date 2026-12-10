@@ -1,17 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CheckCircle2, Clock, CreditCard, Hand, Link2, Loader2, X } from "lucide-react";
+import { Check, CheckCircle2, Clock, Hand, Link2, Loader2, Lock, ShoppingBag, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { ClaimItem } from "@/lib/lists/claims";
 import type { ListClaimsApi } from "./useListClaims";
 
 type Money = (value: number, currency?: string | null) => string;
 
+const mxn = (value: number) =>
+  new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2 }).format(value);
+/** Junto a pesos, los dólares van como "US$" para no confundirlos. */
+const usd = (value: number) =>
+  `US${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(value)}`;
+
+/** Pago en proceso en Mercado Pago (OXXO esperando, revisión). */
+const IN_PROGRESS = new Set(["pending", "in_process", "authorized"]);
+
 /**
- * "Mis apartados": lo que aparté en esta carpeta, cuánto llevo, mi lugar en
- * las esperas y quitar lo que ya no quiero. Sin cuenta: link personal para
- * verlos en otro dispositivo.
+ * "Mis apartados" como carrito: lo que aparté en esta carpeta, el total en
+ * pesos (dólar de hoy + comisión) y "Pagar" abajo, siempre a la vista. Pagar
+ * genera (o reutiliza) mi link de pago y me lleva al checkout. Las esperas no
+ * se cobran. Sin cuenta: link personal para verlos en otro dispositivo.
  */
 export function MyClaimsDrawer({
   isOpen,
@@ -29,12 +39,17 @@ export function MyClaimsDrawer({
   onOpenCard?: (item: ClaimItem) => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const mine = claims.view?.mine ?? [];
+  const [going, setGoing] = useState(false);
+  const view = claims.view;
+  const mine = view?.mine ?? [];
   const active = mine.filter((c) => c.status === "ACTIVE");
   const waiting = mine.filter((c) => c.status === "WAITING");
   const paid = mine.filter((c) => c.status === "PAID");
-  const total = (items: ClaimItem[]) => items.reduce((sum, c) => sum + (c.price ?? 0), 0);
-  const currency = mine.find((c) => c.currency)?.currency ?? "USD";
+  const quote = view?.myQuote ?? null;
+  const checkout = view?.myCheckout ?? null;
+  const inProgress = checkout?.status === "PENDING" && !checkout.expired && IN_PROGRESS.has(checkout.mpStatus ?? "");
+  const pendingLink = checkout?.status === "PENDING" && !checkout.expired ? checkout : null;
+  const usdTotal = active.reduce((sum, c) => sum + (c.currency === "USD" || !c.currency ? c.price ?? 0 : 0), 0);
 
   const copyLink = async () => {
     try {
@@ -46,18 +61,41 @@ export function MyClaimsDrawer({
     }
   };
 
+  const pay = async () => {
+    setGoing(true);
+    const token = await claims.payMine();
+    if (token) {
+      window.location.href = `/pago/${token}`;
+      return; // se queda cargando hasta que cambie la página
+    }
+    setGoing(false);
+  };
+
+  /** Precio de una carta en pesos (con el dólar de hoy) y en su moneda. */
+  const priceOf = (item: ClaimItem) => {
+    if (item.price === null) return { main: "—", sub: null as string | null };
+    const currency = (item.currency || "USD").toUpperCase();
+    if (currency === "MXN") return { main: mxn(item.price), sub: null };
+    if (quote?.rate) return { main: mxn(item.price * quote.rate), sub: usd(item.price) };
+    return { main: currency === "USD" ? usd(item.price) : formatMoney(item.price, currency), sub: null };
+  };
+
   return (
     <BaseDrawer isOpen={isOpen} onClose={onClose} desktopModal desktopMaxWidth="max-w-md" maxHeight="85vh">
-      {/* Un solo scroll para todo el panel: BaseDrawer solo limita la altura
-          (su contenedor no tiene alto fijo, así que un scroll interno nunca se activa). */}
-      <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-6 md:max-h-[calc(85vh-1rem)]" onPointerDown={(event) => event.stopPropagation()}>
-        <div className="sticky top-0 z-10 -mx-5 flex items-start justify-between gap-3 bg-white px-5 pb-2 pt-2">
-          <div className="flex flex-col">
+      {/* Columna con alto máximo: lista con su propio scroll y el total + "Pagar" fijos abajo. */}
+      <div
+        className="flex max-h-[calc(90dvh-2.25rem)] flex-col md:max-h-[calc(85vh-1rem)]"
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-2">
+          <div className="flex flex-col gap-0.5">
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-              <Hand className="h-5 w-5 text-amber-500" /> Mis apartados
+              <ShoppingBag className="h-5 w-5 text-amber-500" /> Mis apartados
             </h2>
             <p className="text-xs text-slate-500">
-              Toca una carta de la carpeta para apartarla. El vendedor te manda tu link de pago y aparece aquí.
+              {active.length
+                ? "Siguen apartadas para ti. Paga cuando estés listo."
+                : "Toca una carta de la carpeta y luego “Apartar”."}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
@@ -65,77 +103,148 @@ export function MyClaimsDrawer({
           </button>
         </div>
 
-        {/* Link de pago que generó el vendedor */}
-        {claims.view?.myCheckout?.status === "PENDING" && !claims.view.myCheckout.expired ? (
-          <a
-            href={`/pago/${claims.view.myCheckout.token}`}
-            className="flex items-center justify-between gap-3 rounded-2xl bg-[#009EE3] p-3 text-white shadow-sm hover:bg-[#008ACB]"
-          >
-            <span className="flex flex-col">
-              <span className="flex items-center gap-1.5 text-sm font-bold">
-                <CreditCard className="h-4 w-4" /> Pagar mis cartas
-              </span>
-              <span className="text-xs text-white/85">
-                {claims.view.myCheckout.itemCount} carta{claims.view.myCheckout.itemCount === 1 ? "" : "s"} · Mercado Pago
-              </span>
-            </span>
-            <span className="text-lg font-black tabular-nums">
-              {new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(claims.view.myCheckout.totalMxn)}
-            </span>
-          </a>
-        ) : claims.view?.myCheckout?.status === "PAID" ? (
-          <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-200">
-            <CheckCircle2 className="h-5 w-5" /> ¡Pago recibido! El vendedor te contactará para el envío.
-          </div>
-        ) : null}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 pb-4">
+          {checkout?.status === "PAID" && !active.length ? (
+            <div className="flex gap-3 rounded-2xl bg-emerald-50 p-3 text-emerald-900 ring-1 ring-emerald-200">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
+              <div className="flex flex-col">
+                <span className="text-sm font-bold">¡Pago recibido!</span>
+                <span className="text-xs">El vendedor ya lo ve y te contactará para el envío.</span>
+                <a href={`/pago/${checkout.token}`} className="mt-1 text-xs font-semibold underline">
+                  Ver mi comprobante
+                </a>
+              </div>
+            </div>
+          ) : null}
 
-        <div className="grid grid-cols-3 gap-2">
-          <Stat label="Apartadas" value={String(active.length)} />
-          <Stat label="Por pagar" value={formatMoney(total(active), currency)} strong />
-          <Stat label="En espera" value={String(waiting.length)} />
+          {inProgress && pendingLink ? (
+            <a
+              href={`/pago/${pendingLink.token}`}
+              className="flex gap-3 rounded-2xl bg-sky-50 p-3 text-sky-900 ring-1 ring-sky-200"
+            >
+              <Clock className="mt-0.5 h-5 w-5 shrink-0" />
+              <span className="flex flex-col">
+                <span className="text-sm font-bold">Tienes un pago en proceso</span>
+                <span className="text-xs">
+                  Por ejemplo en OXXO. Cuando Mercado Pago lo confirme, tus cartas quedan pagadas solas. Toca para verlo.
+                </span>
+              </span>
+            </a>
+          ) : null}
+
+          {mine.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 rounded-2xl bg-slate-50 px-4 py-8 text-center">
+              <Hand className="h-8 w-8 text-amber-400" />
+              <p className="text-sm font-semibold text-slate-700">Todavía no apartas nada</p>
+              <p className="text-xs text-slate-500">
+                Abre una carta y toca <b>Apartar</b>. Aquí verás tu total para pagar.
+              </p>
+            </div>
+          ) : (
+            <>
+              <Section title="Apartadas" items={active} claims={claims} priceOf={priceOf} onOpenCard={onOpenCard} />
+              <Section
+                title="En lista de espera"
+                hint="No se cobran: si te toca, pasan a apartadas."
+                items={waiting}
+                claims={claims}
+                priceOf={priceOf}
+                onOpenCard={onOpenCard}
+              />
+              <Section title="Pagadas" items={paid} claims={claims} priceOf={priceOf} onOpenCard={onOpenCard} />
+            </>
+          )}
+
+          {!isLoggedIn ? (
+            <div className="flex flex-col gap-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
+              <p className="text-xs text-amber-900">
+                Sin cuenta, tus apartados viven en este navegador. Para verlos en otro celular o computadora, guarda tu link
+                personal (no lo compartas).
+              </p>
+              <button
+                type="button"
+                onClick={copyLink}
+                className="flex h-10 items-center justify-center gap-2 rounded-lg bg-white text-sm font-semibold text-amber-900 ring-1 ring-amber-300"
+              >
+                {copied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+                {copied ? "¡Link copiado!" : "Copiar mi link personal"}
+              </button>
+            </div>
+          ) : null}
         </div>
 
-        {mine.length === 0 ? (
-          <p className="rounded-xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
-            Todavía no apartas nada. Abre una carta y toca <b>Apartar</b>.
-          </p>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <Section title="Apartadas" items={active} claims={claims} formatMoney={formatMoney} onOpenCard={onOpenCard} />
-            <Section title="En lista de espera" items={waiting} claims={claims} formatMoney={formatMoney} onOpenCard={onOpenCard} />
-            <Section title="Pagadas" items={paid} claims={claims} formatMoney={formatMoney} onOpenCard={onOpenCard} />
-          </div>
-        )}
+        {/* Total y pagar: siempre a la vista */}
+        {active.length ? (
+          <div className="shrink-0 border-t border-slate-200 bg-white px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_-12px_rgba(15,23,42,0.18)]">
+            {quote?.totalMxn != null ? (
+              <div className="flex flex-col gap-1">
+                <Line
+                  label={`${active.length} carta${active.length === 1 ? "" : "s"}`}
+                  value={mxn(quote.subtotalMxn ?? 0)}
+                  hint={quote.subtotalUsd > 0 ? usd(quote.subtotalUsd) : undefined}
+                />
+                {quote.feeMxn ? <Line label="Comisión de pago" value={mxn(quote.feeMxn)} /> : null}
+                <div className="flex items-end justify-between gap-3 pt-1">
+                  <span className="flex flex-col">
+                    <span className="text-sm font-bold text-slate-900">Total</span>
+                    {quote.rate ? (
+                      <span className="text-[11px] text-slate-500">Dólar hoy: {mxn(quote.rate)}</span>
+                    ) : null}
+                  </span>
+                  <span className="text-2xl font-black tabular-nums text-slate-900">{mxn(quote.totalMxn)}</span>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-end justify-between gap-3">
+                <span className="text-sm font-bold text-slate-900">
+                  {active.length} carta{active.length === 1 ? "" : "s"}
+                </span>
+                <span className="text-2xl font-black tabular-nums text-slate-900">{usd(usdTotal)}</span>
+              </div>
+            )}
 
-        {claims.error ? <p className="text-sm font-semibold text-red-600">{claims.error}</p> : null}
-
-        {!isLoggedIn ? (
-          <div className="flex flex-col gap-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
-            <p className="text-xs text-amber-900">
-              Sin cuenta, tus apartados viven en este navegador: aunque recargues, siguen aquí. Para verlos en otro
-              celular o computadora, guarda tu link personal (no lo compartas).
-            </p>
-            <button
-              type="button"
-              onClick={copyLink}
-              className="flex h-10 items-center justify-center gap-2 rounded-lg bg-white text-sm font-semibold text-amber-900 ring-1 ring-amber-300"
-            >
-              {copied ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
-              {copied ? "¡Link copiado!" : "Copiar mi link personal"}
-            </button>
+            {quote?.canPay ? (
+              <button
+                type="button"
+                onClick={pay}
+                disabled={going || claims.busy === "pay-mine"}
+                className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#009EE3] text-base font-bold text-white shadow-sm transition hover:bg-[#008ACB] active:scale-[0.99] disabled:opacity-70"
+              >
+                {going || claims.busy === "pay-mine" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Lock className="h-4 w-4" />}
+                {quote.totalMxn != null ? `Pagar ${mxn(quote.totalMxn)}` : "Pagar"}
+              </button>
+            ) : pendingLink ? (
+              <a
+                href={`/pago/${pendingLink.token}`}
+                className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#009EE3] text-base font-bold text-white shadow-sm hover:bg-[#008ACB]"
+              >
+                <Lock className="h-4 w-4" /> Pagar {mxn(pendingLink.totalMxn)}
+              </a>
+            ) : (
+              <p className="mt-2 text-center text-xs text-slate-500">El vendedor te mandará tu link de pago.</p>
+            )}
+            {quote?.canPay || pendingLink ? (
+              <p className="mt-1.5 text-center text-[11px] text-slate-500">
+                Tarjeta, saldo Mercado Pago u OXXO · Pago seguro
+              </p>
+            ) : null}
+            {claims.error ? <p className="mt-1.5 text-center text-xs font-semibold text-red-600">{claims.error}</p> : null}
           </div>
+        ) : claims.error ? (
+          <p className="shrink-0 px-5 pb-4 text-center text-xs font-semibold text-red-600">{claims.error}</p>
         ) : null}
       </div>
     </BaseDrawer>
   );
 }
 
-function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Line({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="flex flex-col rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200">
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{label}</span>
-      <span className={`truncate tabular-nums ${strong ? "text-base font-black text-emerald-600" : "text-base font-bold text-slate-900"}`}>
-        {value}
+    <div className="flex items-baseline justify-between gap-3 text-sm">
+      <span className="text-slate-600">{label}</span>
+      <span className="flex items-baseline gap-1.5 tabular-nums">
+        {hint ? <span className="text-[11px] text-slate-400">{hint}</span> : null}
+        <span className="font-semibold text-slate-900">{value}</span>
       </span>
     </div>
   );
@@ -143,63 +252,71 @@ function Stat({ label, value, strong }: { label: string; value: string; strong?:
 
 function Section({
   title,
+  hint,
   items,
   claims,
-  formatMoney,
+  priceOf,
   onOpenCard,
 }: {
   title: string;
+  hint?: string;
   items: ClaimItem[];
   claims: ListClaimsApi;
-  formatMoney: Money;
+  priceOf: (item: ClaimItem) => { main: string; sub: string | null };
   onOpenCard?: (item: ClaimItem) => void;
 }) {
   if (!items.length) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
-        {title} · {items.length}
-      </h3>
+      <div className="flex flex-col">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+          {title} · {items.length}
+        </h3>
+        {hint ? <span className="text-[11px] text-slate-400">{hint}</span> : null}
+      </div>
       <ul className="flex flex-col gap-1.5">
-        {items.map((item) => (
-          <li key={item.id} className="flex items-center gap-3 rounded-xl bg-white p-2 ring-1 ring-slate-200">
-            <button type="button" onClick={() => onOpenCard?.(item)} className="shrink-0" title="Ver carta">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.card.src} alt="" className="h-14 w-10 rounded object-cover" />
-            </button>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-sm font-semibold text-slate-900">{item.card.name}</span>
-              <span className="font-mono text-[11px] text-slate-500">
-                {item.card.code}
-                {item.card.page ? ` · pág. ${item.card.page}` : ""}
-              </span>
-              {item.status === "WAITING" ? (
-                <span className="flex items-center gap-1 text-[11px] font-semibold text-sky-600">
-                  <Clock className="h-3 w-3" /> #{item.position ?? "?"} en espera
-                </span>
-              ) : null}
-            </div>
-            <span className="shrink-0 text-sm font-bold tabular-nums text-slate-800">
-              {item.price !== null ? formatMoney(item.price, item.currency) : "—"}
-            </span>
-            {item.status !== "PAID" ? (
-              <button
-                type="button"
-                aria-label={item.status === "WAITING" ? "Salir de la espera" : "Quitar apartado"}
-                title={item.status === "WAITING" ? "Salir de la espera" : "Quitar apartado"}
-                disabled={claims.busy === `cancel-${item.id}`}
-                onClick={() => claims.cancel(item.id)}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
-              >
-                {claims.busy === `cancel-${item.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+        {items.map((item) => {
+          const price = priceOf(item);
+          return (
+            <li key={item.id} className="flex items-center gap-3 rounded-xl bg-white p-2 ring-1 ring-slate-200">
+              <button type="button" onClick={() => onOpenCard?.(item)} className="shrink-0" title="Ver carta">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.card.src} alt="" className="h-14 w-10 rounded object-cover" />
               </button>
-            ) : (
-              <Check className="h-4 w-4 shrink-0 text-emerald-500" />
-            )}
-          </li>
-        ))}
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-semibold text-slate-900">{item.card.name}</span>
+                <span className="font-mono text-[11px] text-slate-500">
+                  {item.card.code}
+                  {item.card.page ? ` · pág. ${item.card.page}` : ""}
+                </span>
+                {item.status === "WAITING" ? (
+                  <span className="flex items-center gap-1 text-[11px] font-semibold text-sky-600">
+                    <Clock className="h-3 w-3" /> #{item.position ?? "?"} en espera
+                  </span>
+                ) : null}
+              </div>
+              <span className={`flex shrink-0 flex-col items-end ${item.status === "ACTIVE" ? "" : "opacity-60"}`}>
+                <span className="text-sm font-bold tabular-nums text-slate-900">{price.main}</span>
+                {price.sub ? <span className="text-[11px] tabular-nums text-slate-500">{price.sub}</span> : null}
+              </span>
+              {item.status !== "PAID" ? (
+                <button
+                  type="button"
+                  aria-label={item.status === "WAITING" ? "Salir de la espera" : "Quitar apartado"}
+                  title={item.status === "WAITING" ? "Salir de la espera" : "Quitar apartado"}
+                  disabled={claims.busy === `cancel-${item.id}`}
+                  onClick={() => claims.cancel(item.id)}
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                >
+                  {claims.busy === `cancel-${item.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <X className="h-4 w-4" />}
+                </button>
+              ) : (
+                <Check className="h-4 w-4 shrink-0 text-emerald-500" />
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 }
-

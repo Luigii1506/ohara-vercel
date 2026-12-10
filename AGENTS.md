@@ -238,7 +238,10 @@ La gente del stream (con o sin cuenta) aparta cartas de una carpeta pública par
 - **Cobro con Mercado Pago** (`lib/lists/checkout.ts`, modelo `UserListCheckout`): en el panel del dueño,
   "Generar link de pago" congela las cartas apartadas de un comprador (precio USD), el tipo de cambio
   del día (`lib/fx/usdMxn.ts`: open.er-api.com gratis y diario; FIX de Banxico si hay `BANXICO_TOKEN`)
-  y el total en MXN. Vence en 72 h; uno pendiente por comprador. El comprador paga en `/pago/<token>`
+  y el total en MXN. Vence en 72 h; uno pendiente por comprador. El comprador también paga solo:
+  "Mis apartados" es un carrito (`myQuote`: total en MXN con comisión) y "Pagar" llama
+  `POST /api/lists/[id]/claims/checkout` (`checkoutForViewer`: reutiliza su link si tiene las mismas
+  cartas o un pago en proceso, si no crea otro). El comprador paga en `/pago/<token>`
   (Checkout Pro, `lib/payments/mercadopago.ts`, REST sin SDK). Webhook
   `/api/payments/mercadopago/webhook` → se vuelve a pedir el pago a la API (nunca se confía en el aviso)
   → aprobado por el total → cobro `PAID` y apartados pagados (`applyOwnerOp paid`). Al regresar de

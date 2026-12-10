@@ -45,6 +45,9 @@ const TILE_GAP = 18;
  * tapa). Más alto = más aire entre la barra y los lugares.
  */
 const EXTRA_BOTTOM = 48;
+/** Todo el juego baja esto (arriba tapaba el banner de Palmstreet). */
+const TOP_OFFSET = 20;
+const STAGE_TOP = SAFE_ZONE.top + TOP_OFFSET;
 const COLS_H = SAFE_ZONE.height + EXTRA_BOTTOM - HEADER_H - GAP;
 const TILE_H = Math.floor((COLS_H - SHADOW - TILE_GAP * 2) / 3);
 const LEFT: ColorBreakColor[] = ["red", "green", "blue"];
@@ -61,12 +64,12 @@ function tileCenter(color: ColorBreakColor) {
   const index = leftIndex >= 0 ? leftIndex : RIGHT.indexOf(color);
   const x =
     leftIndex >= 0 ? SAFE_ZONE.left + TILE_W / 2 : SAFE_ZONE.left + SAFE_ZONE.width - SHADOW - TILE_W / 2;
-  const y = SAFE_ZONE.top + HEADER_H + GAP + index * (TILE_H + TILE_GAP) + TILE_H / 2;
+  const y = STAGE_TOP + HEADER_H + GAP + index * (TILE_H + TILE_GAP) + TILE_H / 2;
   return { x, y };
 }
 const STAGE_CENTER = {
   x: SAFE_ZONE.left + (SAFE_ZONE.width - SHADOW) / 2,
-  y: SAFE_ZONE.top + HEADER_H + GAP + COLS_H / 2,
+  y: STAGE_TOP + HEADER_H + GAP + COLS_H / 2,
 };
 
 /** Mezcla dos colores hex (t = cuánto del segundo). */
@@ -250,7 +253,7 @@ export default function ColorBreakStage({
           className="absolute flex flex-col"
           style={{
             left: side === 0 ? SAFE_ZONE.left : SAFE_ZONE.left + SAFE_ZONE.width - SHADOW - TILE_W,
-            top: SAFE_ZONE.top + HEADER_H + GAP,
+            top: STAGE_TOP + HEADER_H + GAP,
             width: TILE_W,
             gap: TILE_GAP,
           }}
@@ -329,7 +332,7 @@ function Header({
       className="absolute flex flex-col justify-center gap-1.5 rounded-2xl border-[4px] px-3.5"
       style={{
         left: SAFE_ZONE.left,
-        top: SAFE_ZONE.top,
+        top: STAGE_TOP,
         width: SAFE_ZONE.width - SHADOW,
         height: HEADER_H,
         background: PALM.ink,
@@ -679,7 +682,7 @@ function BannerCard({
   const box = (children: React.ReactNode, accent: string = PALM.lime, big = false) => (
     <div
       className="pointer-events-none absolute z-40 flex items-center justify-center"
-      style={{ left: SAFE_ZONE.left, top: SAFE_ZONE.top + HEADER_H + GAP, width: SAFE_ZONE.width - SHADOW, height: COLS_H }}
+      style={{ left: SAFE_ZONE.left, top: STAGE_TOP + HEADER_H + GAP, width: SAFE_ZONE.width - SHADOW, height: COLS_H }}
     >
       <div
         className={`relative flex max-w-[92%] flex-col items-center gap-2 rounded-[26px] border-[5px] text-center ${big ? "px-7 py-5" : "px-6 py-4"}`}

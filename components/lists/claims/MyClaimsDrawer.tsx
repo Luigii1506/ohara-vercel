@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Clock, Hand, Link2, Loader2, X } from "lucide-react";
+import { Check, CheckCircle2, Clock, CreditCard, Hand, Link2, Loader2, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { ClaimItem } from "@/lib/lists/claims";
 import type { ListClaimsApi } from "./useListClaims";
@@ -56,12 +56,38 @@ export function MyClaimsDrawer({
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
               <Hand className="h-5 w-5 text-amber-500" /> Mis apartados
             </h2>
-            <p className="text-xs text-slate-500">Toca una carta de la carpeta para apartarla. Aún no se cobran.</p>
+            <p className="text-xs text-slate-500">
+              Toca una carta de la carpeta para apartarla. El vendedor te manda tu link de pago y aparece aquí.
+            </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {/* Link de pago que generó el vendedor */}
+        {claims.view?.myCheckout?.status === "PENDING" && !claims.view.myCheckout.expired ? (
+          <a
+            href={`/pago/${claims.view.myCheckout.token}`}
+            className="flex items-center justify-between gap-3 rounded-2xl bg-[#009EE3] p-3 text-white shadow-sm hover:bg-[#008ACB]"
+          >
+            <span className="flex flex-col">
+              <span className="flex items-center gap-1.5 text-sm font-bold">
+                <CreditCard className="h-4 w-4" /> Pagar mis cartas
+              </span>
+              <span className="text-xs text-white/85">
+                {claims.view.myCheckout.itemCount} carta{claims.view.myCheckout.itemCount === 1 ? "" : "s"} · Mercado Pago
+              </span>
+            </span>
+            <span className="text-lg font-black tabular-nums">
+              {new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(claims.view.myCheckout.totalMxn)}
+            </span>
+          </a>
+        ) : claims.view?.myCheckout?.status === "PAID" ? (
+          <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 ring-1 ring-emerald-200">
+            <CheckCircle2 className="h-5 w-5" /> ¡Pago recibido! El vendedor te contactará para el envío.
+          </div>
+        ) : null}
 
         <div className="grid grid-cols-3 gap-2">
           <Stat label="Apartadas" value={String(active.length)} />

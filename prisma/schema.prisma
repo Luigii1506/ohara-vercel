@@ -725,6 +725,8 @@ model UserList {
   claimsEnabled   Boolean            @default(false)
   /// Máximo de cartas apartadas (o en espera) por invitado sin cuenta. null = sin límite.
   claimGuestLimit Int?               @default(5)
+  /// Cobro de apartados (lib/lists/checkout.ts): sumar la comisión de Mercado Pago al total del comprador.
+  checkoutPassFee     Boolean            @default(false)
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
   user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -734,6 +736,7 @@ model UserList {
   buylistSources  BuylistSession[]   @relation("BuylistSourceList")
   buylistResults  BuylistSession[]   @relation("BuylistResultList")
   claims          UserListClaim[]
+  checkouts       UserListCheckout[]
 
   @@unique([userId, name])
   @@index([userId, isPublic])
@@ -782,6 +785,50 @@ model UserListCard {
 /// orden de llegada y, si se libera, pasa al siguiente. No vence: el dueño la
 /// marca pagada (PAID → la carta queda vendida) o la libera (RELEASED); quien
 /// apartó puede cancelarla (CANCELLED).
+/// Cobro de los apartados de un comprador: foto fija de sus cartas, tipo de cambio y total en pesos.
+/// Se paga con Mercado Pago en el link público /pago/<token>. Ver lib/lists/checkout.ts.
+model UserListCheckout {
+  id             Int       @id @default(autoincrement())
+  listId         Int
+  /// Va en la URL del link de pago (aleatorio).
+  token          String    @unique
+  /// Comprador: "u:<userId>" o "g:<guestKey>" (igual que el panel del dueño).
+  buyerKey       String
+  buyerName      String
+  /// PENDING | PAID | CANCELLED
+  status         String    @default("PENDING")
+  /// Apartados que cubre (deben seguir apartados para poder pagar).
+  claimIds       Int[]
+  /// Foto fija: [{ claimId, listCardId, code, name, src, price, currency, mxn }]
+  items          Json
+  subtotalUsd    Decimal
+  /// Tipo de cambio del día (MXN por USD) y de dónde salió.
+  fxRate         Decimal
+  fxSource       String
+  /// Día del tipo de cambio (YYYY-MM-DD, según la fuente).
+  fxDate         String?
+  subtotalMxn    Decimal
+  /// Comisión de Mercado Pago sumada al comprador (0 si la absorbe el vendedor).
+  feeMxn         Decimal   @default(0)
+  totalMxn       Decimal
+  expiresAt      DateTime
+  mpPreferenceId String?
+  mpInitPoint    String?
+  mpPaymentId    String?
+  /// Último estado que reportó Mercado Pago (approved, pending, rejected, refunded…).
+  mpStatus       String?
+  paidAt         DateTime?
+  /// mercadopago
+  paidVia        String?
+  note           String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  list           UserList  @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@index([listId, status])
+  @@index([listId, buyerKey])
+}
+
 model UserListClaim {
   id          Int          @id @default(autoincrement())
   listId      Int

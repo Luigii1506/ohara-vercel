@@ -235,6 +235,17 @@ La gente del stream (con o sin cuenta) aparta cartas de una carpeta pública par
 - UI: `components/lists/claims/` (panel en el visor de la carta, franja "Apartada" en la
   carpeta/cuadrícula/tabla, "Mis apartados", panel del dueño). Se prende por carpeta
   (`UserList.claimsEnabled`, apagado por defecto). Pensado para celular.
+- **Cobro con Mercado Pago** (`lib/lists/checkout.ts`, modelo `UserListCheckout`): en el panel del dueño,
+  "Generar link de pago" congela las cartas apartadas de un comprador (precio USD), el tipo de cambio
+  del día (`lib/fx/usdMxn.ts`: open.er-api.com gratis y diario; FIX de Banxico si hay `BANXICO_TOKEN`)
+  y el total en MXN. Vence en 72 h; uno pendiente por comprador. El comprador paga en `/pago/<token>`
+  (Checkout Pro, `lib/payments/mercadopago.ts`, REST sin SDK). Webhook
+  `/api/payments/mercadopago/webhook` → se vuelve a pedir el pago a la API (nunca se confía en el aviso)
+  → aprobado por el total → cobro `PAID` y apartados pagados (`applyOwnerOp paid`). Al regresar de
+  Mercado Pago, `/api/pago/<token>?sync=1` confirma sin esperar al aviso. Liberar/cancelar un apartado
+  cancela el link pendiente. Comisión opcional al comprador (`UserList.checkoutPassFee`, 3.49 % + $4 +
+  IVA). Solo Mercado Pago (sin transferencia) y solo en carpetas de un ADMIN (el dinero llega a la
+  cuenta del token).
 
 ---
 
@@ -479,6 +490,11 @@ LIVE_OVERLAY_TOKEN   # token del overlay /overlay/[token]
 LIVE_DEVICE_KEY      # llave de /api/live/device (Logitech, AutoHotkey…); ver integrations/logitech/README.md
 LIVE_STREAM_INGEST_KEY # llave de la extensión de Chrome → /api/live/stream/ingest (si falta, usa LIVE_DEVICE_KEY); ver integrations/chrome-extension/README.md
 # (TCGplayer ya no usa llaves: precios y catálogo vienen de tcgcsv.com)
+
+# Cobro de apartados con Mercado Pago (lib/lists/checkout.ts)
+MERCADOPAGO_ACCESS_TOKEN    # credencial de PRODUCCIÓN (APP_USR-…) de tu app en mercadopago.com.mx/developers
+MERCADOPAGO_WEBHOOK_SECRET  # clave secreta de Webhooks (valida x-signature); URL: /api/payments/mercadopago/webhook, evento "Pagos"
+BANXICO_TOKEN               # opcional: FIX oficial de Banxico; sin él se usa open.er-api.com (gratis, diario)
 ```
 
 ---

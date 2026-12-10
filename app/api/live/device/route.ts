@@ -17,6 +17,7 @@ import {
   setQueueView,
   undoLastPack,
 } from "@/lib/live-stream/orderQueue";
+import { COLOR_BREAK_META, colorBreakStatus } from "@/lib/live-overlay/colorBreak";
 import {
   counterDisplayName,
   inferClipKind,
@@ -60,6 +61,11 @@ import {
  *                      lado de la columna / franja mini arriba o abajo ("flip" voltea lo visible)
  * `orderId`/`opened` son lo que la tecla mostraba: si la fila ya cambió (doble
  * clic, otra persona abrió), responde 409 y no hace nada.
+ *
+ * Break de colores (página "Ohara · Break"; ver lib/live-stream/colorBreak.ts):
+ *   break_add     { color: "rojo" | "verde" | "azul" | "morado" | "negro" | "amarillo" | 1..6 }  +1 sobre
+ *   break_undo                              deshace el último sobre
+ *   break_toggle                            juego en pantalla on/off
  */
 
 export const dynamic = "force-dynamic";
@@ -91,6 +97,9 @@ const DEVICE_ACTIONS = new Set([
   "queue_view",
   "queue_position",
   "queue_board",
+  "break_add",
+  "break_undo",
+  "break_toggle",
 ]);
 
 const MAX_CONFETTI_BURSTS = 20;
@@ -244,6 +253,7 @@ function compactState(state: LiveOverlayState) {
       durationMs: clipDurationMs(c),
     })),
     queue: compactQueue(state),
+    colorBreak: compactColorBreak(state),
     updatedAt: state.updatedAt,
   };
 }
@@ -269,6 +279,26 @@ function compactQueue(state: LiveOverlayState) {
     next: queue.next[0] ? item(queue.next[0]) : null,
     total: queue.total,
     vipCount: queue.vipCount,
+  };
+}
+
+/** Break de colores para las teclas: de quién es cada color y cuántos lleva. */
+function compactColorBreak(state: LiveOverlayState) {
+  const cb = state.colorBreak;
+  if (!cb) return null;
+  const { leaders, streak, opened } = colorBreakStatus(cb);
+  return {
+    active: cb.active,
+    opened,
+    boxSize: cb.boxSize,
+    seats: cb.seats.map((seat) => ({
+      color: seat.color,
+      label: COLOR_BREAK_META[seat.color].label,
+      username: seat.username,
+      count: seat.count,
+      leader: leaders.includes(seat.color),
+      streak: streak?.color === seat.color ? streak.length : 0,
+    })),
   };
 }
 
@@ -408,6 +438,10 @@ export async function POST(request: NextRequest) {
   if (action.startsWith("queue_")) {
     return handleQueue(overlayToken, action, body);
   }
+
+  if (action === "break_add") payload = { action: "color_break_pack", color: body.color };
+  if (action === "break_undo") payload = { action: "color_break_undo" };
+  if (action === "break_toggle") payload = { action: "color_break_active", active: "toggle" };
 
   if (action === "toggle_counters" || COUNTER_ACTIONS.has(action)) {
     const current = await getLiveOverlayState(overlayToken);

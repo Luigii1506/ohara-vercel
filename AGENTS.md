@@ -288,6 +288,15 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   `ShoutoutCard` en `scenes/OrderQueue.tsx`): suscripción (con confeti) y propina (`send_tip`,
   monto en `ext.amount`; sin aviso del sistema que la confirme, así que solo se usa para el
   anuncio). Van en cola y esperan al aviso de turno / tablero. Probar: botones en 👑 VIPs.
+- Break de colores (`lib/live-overlay/colorBreak.ts` puro + `lib/live-stream/colorBreak.ts` servidor;
+  columna JSON `LiveOverlayState.colorBreak`): 6 lugares (rojo, verde, azul, morado, negro, amarillo).
+  La primera orden "Break <color>" del live actual toma el lugar (`claimColorBreakSeatsFromOrders`
+  tras cada lote en `ingest.ts`; `usedOrderIds` evita que vuelvan tras "Nuevo break"/liberar); esas
+  órdenes NO entran a la fila de sobres (`loadOrderQueue`). Sobres = historial `packs` (contadores,
+  racha 2=calor/3+=fuego, líder, deshacer); cada +1 guarda un `event` (cambio de líder, empate,
+  racha apagada, caja terminada) que el overlay anima una vez. Prendido (`active`) el overlay solo
+  muestra el juego (`components/live-overlay/scenes/ColorBreak.tsx`). Panel: Live Desk → Contadores
+  (`ColorBreakPanel`); teclado: `break_add|break_undo|break_toggle` (página "Ohara · Break", plugin v1.5).
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
   otro procesador en `ingest.ts` sobre los mismos eventos.

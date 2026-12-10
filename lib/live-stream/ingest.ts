@@ -7,6 +7,7 @@ import { bumpPolls } from "./polls";
 import { pushOverlayState } from "./overlayPush";
 import { announceShoutout, announceVipJumps } from "./orderQueue";
 import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips";
+import { claimColorBreakSeatsFromOrders } from "./colorBreak";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import {
   matchPollOption,
@@ -28,6 +29,7 @@ import {
  *       + anuncio con confeti, anuncio de propina (send_tip)
  *     → lista de órdenes de la plataforma: crea las que faltan (backfill) y
  *       actualiza número/estado (cancelaciones, reembolsos)
+ *     → break de colores: las órdenes "Break Rojo"… toman su lugar
  *     → LiveStreamLive (latido, espectadores, pestañas, resumen de ventas)
  *
  * Idempotente: reenviar el mismo lote (reintentos, dos pestañas, dos
@@ -54,6 +56,8 @@ export type IngestResult = {
   raw: number;
   /** Suscripciones nuevas → VIP. */
   vips?: number;
+  /** Lugares del break de colores tomados por órdenes nuevas. */
+  colorBreakSeats?: number;
   /** Lista de órdenes de la plataforma: leídas / creadas / actualizadas. */
   platformOrders?: { seen: number; backfilled: number; updated: number; voided: number };
 };
@@ -371,6 +375,23 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         } catch (error) {
           console.error("[live-stream] shoutout failed:", error);
         }
+      }
+    }
+  }
+
+  // Break de colores: una orden "Break <color>" nueva (en vivo o recuperada)
+  // toma su lugar en el juego.
+  if (newOrderIds.length || result.platformOrders?.backfilled) {
+    const token = getLiveOverlayToken();
+    if (token) {
+      try {
+        const seats = await claimColorBreakSeatsFromOrders(token, platform);
+        if (seats) {
+          result.colorBreakSeats = seats;
+          overlayDirty = true;
+        }
+      } catch (error) {
+        console.error("[live-stream] color break seats failed:", error);
       }
     }
   }

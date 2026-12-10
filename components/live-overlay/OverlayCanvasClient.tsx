@@ -34,6 +34,7 @@ import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
 import { playOverlaySfx, ensureOverlayAudio } from "@/lib/live-overlay/sfx";
 import BracketView from "@/components/live-overlay/BracketView";
 import BattleArena from "@/components/live-overlay/BattleArena";
+import ColorBreakStage from "@/components/live-overlay/scenes/ColorBreak";
 
 type OverlayCanvasClientProps = {
   token: string;
@@ -350,6 +351,7 @@ const EMPTY_STATE: LiveOverlayState = {
   battleRoster: {},
   poll: null,
   orderQueue: null,
+  colorBreak: null,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -1132,6 +1134,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           <div className="absolute inset-0 z-[95]">
             <BattleArena config={state.battle} roster={state.battleRoster} variant="embedded" />
           </div>
+        ) : state.colorBreak?.active ? (
+          // Break de colores prendido: SOLO el juego (sin fila, encuesta, contadores…).
+          <ColorBreakStage colorBreak={state.colorBreak} className={hudFont.className} />
         ) : (
         <>
         {/* ===================== ESCENARIO (zona segura) =====================

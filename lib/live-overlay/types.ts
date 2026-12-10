@@ -1,3 +1,5 @@
+import { normalizeColorBreakSnapshot, type LiveOverlayColorBreak } from "./colorBreak";
+
 export type LiveOverlayCard = {
   id: string;
   name: string;
@@ -695,6 +697,8 @@ export type LiveOverlayState = {
   poll: LiveOverlayPoll | null;
   /** Fila de órdenes del stream (o null si nunca se configuró). */
   orderQueue: LiveOverlayOrderQueue | null;
+  /** Break de colores (o null si nunca se configuró). Ver colorBreak.ts. */
+  colorBreak: LiveOverlayColorBreak | null;
   updatedAt: string;
 };
 
@@ -736,6 +740,7 @@ export const normalizeLiveOverlayState = (
         : {},
     poll: normalizePollSnapshot(s?.poll),
     orderQueue: normalizeQueueSnapshot(s?.orderQueue),
+    colorBreak: normalizeColorBreakSnapshot(s?.colorBreak),
     updatedAt:
       typeof s?.updatedAt === "string"
         ? s!.updatedAt!

@@ -208,6 +208,37 @@ namespace Loupedeck.OharaPlugin
         public static JsonElement? QueueItem(String which) =>
             Queue is JsonElement q && q.TryGetProperty(which, out var item) && item.ValueKind == JsonValueKind.Object ? item : null;
 
+        /// <summary>Break de colores ({ active, opened, boxSize, seats }) o null.</summary>
+        public static JsonElement? Break =>
+            State is JsonElement s && s.TryGetProperty("colorBreak", out var b) && b.ValueKind == JsonValueKind.Object ? b : null;
+
+        /// <summary>Lugar de un color del break ("rojo", "verde"…) o null.</summary>
+        public static JsonElement? BreakSeat(String color)
+        {
+            var key = color switch
+            {
+                "rojo" => "red",
+                "verde" => "green",
+                "azul" => "blue",
+                "morado" => "purple",
+                "negro" => "black",
+                "amarillo" => "yellow",
+                _ => color,
+            };
+            if (Break is not JsonElement b || !b.TryGetProperty("seats", out var seats) || seats.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+            foreach (var seat in seats.EnumerateArray())
+            {
+                if (seat.TryGetProperty("color", out var c) && c.GetString() == key)
+                {
+                    return seat;
+                }
+            }
+            return null;
+        }
+
         public static Boolean CountersEnabled =>
             State is JsonElement s && s.TryGetProperty("countersEnabled", out var e) && e.GetBoolean();
     }

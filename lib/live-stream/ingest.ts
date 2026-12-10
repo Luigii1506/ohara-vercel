@@ -385,7 +385,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     const token = getLiveOverlayToken();
     if (token) {
       try {
-        const seats = await claimColorBreakSeatsFromOrders(token, platform);
+        const seats = await claimColorBreakSeatsFromOrders(token, platform, liveId);
         if (seats) {
           result.colorBreakSeats = seats;
           overlayDirty = true;

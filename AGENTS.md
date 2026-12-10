@@ -291,7 +291,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 - Break de colores (`lib/live-overlay/colorBreak.ts` puro + `lib/live-stream/colorBreak.ts` servidor;
   columna JSON `LiveOverlayState.colorBreak`): 6 lugares (rojo, verde, azul, morado, negro, amarillo).
   La primera orden "Break <color>" del live actual toma el lugar (`claimColorBreakSeatsFromOrders`
-  tras cada lote en `ingest.ts`; `usedOrderIds` evita que vuelvan tras "Nuevo break"/liberar); esas
+  tras cada lote en `ingest.ts`; `usedOrderIds` evita que vuelvan tras "Nuevo break"/liberar; el reset también descarta las órdenes "extra" hechas hasta el último lugar tomado, y deja entrar las que llegaron con la mesa llena). El juego puede bajar `EXTRA_BOTTOM` px de la zona segura (solo hacia abajo); esas
   órdenes NO entran a la fila de sobres (`loadOrderQueue`). Sobres = historial `packs` (contadores,
   racha 2=calor/3+=fuego, líder, deshacer); cada +1 guarda un `event` (cambio de líder, empate,
   racha apagada, caja terminada) que el overlay anima una vez. Prendido (`active`) el overlay solo

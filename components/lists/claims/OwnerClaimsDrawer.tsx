@@ -6,13 +6,15 @@ import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Switch } from "@/components/ui/switch";
 import type { ClaimBuyer } from "@/lib/lists/claims";
 import type { ListClaimsApi } from "./useListClaims";
+import { BuyerCheckout, CheckoutSettingsCard } from "./CheckoutPanel";
 
 type Money = (value: number, currency?: string | null) => string;
 
 /**
  * Panel del dueño: prender/apagar los apartados, límite para invitados y el
- * resumen para cobrar por comprador (cartas, total, copiar mensaje, marcar
- * pagado → la carta queda vendida, liberar → pasa al siguiente en espera).
+ * resumen para cobrar por comprador (cartas, total, link de pago con Mercado
+ * Pago, copiar mensaje, marcar pagado → la carta queda vendida, liberar →
+ * pasa al siguiente en espera).
  */
 export function OwnerClaimsDrawer({
   isOpen,
@@ -102,6 +104,8 @@ export function OwnerClaimsDrawer({
             </span>
           </form>
         </div>
+
+        {view?.checkoutSettings ? <CheckoutSettingsCard claims={claims} settings={view.checkoutSettings} /> : null}
 
         {summary ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -289,6 +293,8 @@ function BuyerCard({
         })}
       </ul>
 
+      <BuyerCheckout buyer={buyer} claims={claims} listName={listName} />
+
       {active.length ? (
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
           <button
@@ -297,7 +303,7 @@ function BuyerCard({
             className="col-span-2 flex h-10 items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
           >
             {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
-            {copied ? "Copiado" : "Copiar mensaje para cobrar"}
+            {copied ? "Copiado" : "Copiar resumen (sin link)"}
           </button>
           <button
             type="button"

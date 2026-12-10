@@ -171,9 +171,70 @@ export function useListClaims(listId: number | null) {
   );
 
   const updateSettings = useCallback(
-    (data: { claimsEnabled?: boolean; claimGuestLimit?: number | null }) =>
-      run("settings", () => request("", { method: "PATCH", body: JSON.stringify(data) })),
+    (
+      data: {
+        claimsEnabled?: boolean;
+        claimGuestLimit?: number | null;
+        checkoutPassFee?: boolean;
+      },
+      key = "settings"
+    ) => run(key, () => request("", { method: "PATCH", body: JSON.stringify(data) })),
     [request, run]
+  );
+
+  /** Dueño: link de pago con lo apartado de un comprador (reemplaza el pendiente). */
+  const createCheckout = useCallback(
+    async (buyerKey: string) => {
+      let token: string | null = null;
+      const ok = await run(`checkout-${buyerKey}`, async () => {
+        const res = await fetch(`/api/lists/${listId}/checkouts`, {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json", "x-claim-key": keyRef.current || readKey() },
+          body: JSON.stringify({ buyerKey }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(json?.error || `Error ${res.status}`);
+        token = json?.checkout?.token ?? null;
+        return json;
+      });
+      return ok ? token : null;
+    },
+    [listId, run]
+  );
+
+  /** Comprador: mi link de pago con lo que tengo apartado (lo reutiliza si sigue igual). */
+  const payMine = useCallback(async () => {
+    let token: string | null = null;
+    const ok = await run("pay-mine", async () => {
+      const res = await fetch(`/api/lists/${listId}/claims/checkout`, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "x-claim-key": keyRef.current || readKey() },
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || `Error ${res.status}`);
+      token = json?.token ?? null;
+      return {};
+    });
+    return ok ? token : null;
+  }, [listId, run]);
+
+  /** Dueño: cancelar un link de pago. */
+  const checkoutOp = useCallback(
+    (checkoutId: number, op: "cancel") =>
+      run(`checkout-${op}-${checkoutId}`, async () => {
+        const res = await fetch(`/api/lists/${listId}/checkouts/${checkoutId}`, {
+          method: "PATCH",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json", "x-claim-key": keyRef.current || readKey() },
+          body: JSON.stringify({ op }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(json?.error || `Error ${res.status}`);
+        return json;
+      }),
+    [listId, run]
   );
 
   /** Link para ver estos apartados en otro dispositivo (lleva la llave). */
@@ -202,6 +263,9 @@ export function useListClaims(listId: number | null) {
     cancel,
     ownerOp,
     updateSettings,
+    createCheckout,
+    payMine,
+    checkoutOp,
     refresh,
     recoveryLink,
     stateOf,

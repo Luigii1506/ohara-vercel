@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { CheckoutQuote, CheckoutSettings, CheckoutSummary } from "@/lib/lists/checkoutTypes";
 
 /**
  * Apartados de una carpeta de venta (se comparte en el stream).
@@ -61,7 +62,7 @@ const toNumber = (value: Prisma.Decimal | number | string | null | undefined) =>
 };
 
 /** Precio que ve el público: precio propio, si no Listed Median, si no Market Price. */
-function priceOf(listCard: {
+export function priceOf(listCard: {
   customPrice: Prisma.Decimal | null;
   customCurrency: string | null;
   card: { midPrice: Prisma.Decimal | null; marketPrice: Prisma.Decimal | null; priceCurrency: string | null };
@@ -129,6 +130,8 @@ export type ClaimBuyer = {
   claims: (ClaimItem & { contact: string | null })[];
   /** Por cobrar (apartadas). */
   activeCount: number;
+  /** Último cobro (link de pago) de este comprador. Lo agrega lib/lists/checkout.ts. */
+  checkout?: CheckoutSummary | null;
   activeTotal: number;
   waitingCount: number;
   paidCount: number;
@@ -141,8 +144,13 @@ export type ClaimsView = {
   isOwner: boolean;
   cards: Record<number, ClaimCardState>;
   mine: ClaimItem[];
+  /** Mi link de pago pendiente (o el último pagado). Lo agrega lib/lists/checkout.ts. */
+  myCheckout?: CheckoutSummary | null;
+  /** Lo que llevo apartado en pesos (carrito). Lo agrega lib/lists/checkout.ts. */
+  myQuote?: CheckoutQuote | null;
   /** Solo el dueño. */
   buyers?: ClaimBuyer[];
+  checkoutSettings?: CheckoutSettings;
   summary?: { active: number; waiting: number; paid: number; activeTotal: number; paidTotal: number; buyers: number };
 };
 
@@ -302,6 +310,18 @@ type Tx = Prisma.TransactionClient;
 const lockListCard = (tx: Tx, listCardId: number) =>
   tx.$queryRaw`SELECT id FROM "UserListCard" WHERE id = ${listCardId} FOR UPDATE`;
 
+/**
+ * Un link de pago cubre apartados exactos: si alguno se libera o se cancela,
+ * el link pendiente ya no sirve (el dueño genera otro).
+ */
+async function voidPendingCheckouts(tx: Tx, listId: number, claimIds: number[], note: string) {
+  if (!claimIds.length) return;
+  await tx.userListCheckout.updateMany({
+    where: { listId, status: "PENDING", claimIds: { hasSome: claimIds } },
+    data: { status: "CANCELLED", note },
+  });
+}
+
 /** Mientras haya lugar, sube a los que esperan (el más antiguo primero). */
 async function promoteWaiting(tx: Tx, listCardId: number) {
   const card = await tx.userListCard.findUnique({ where: { id: listCardId }, select: { quantity: true, isSold: true } });
@@ -419,6 +439,7 @@ export async function cancelClaim(listId: number, claimId: number, viewer: Claim
     if (!OPEN.includes(claim.status as ClaimStatus)) throw new ClaimError("Ese apartado ya no se puede cancelar", 409);
     await lockListCard(tx, claim.listCardId);
     await tx.userListClaim.update({ where: { id: claim.id }, data: { status: "CANCELLED", closedAt: new Date() } });
+    await voidPendingCheckouts(tx, listId, [claim.id], "El comprador quitó una carta");
     if (claim.status === "ACTIVE") await promoteWaiting(tx, claim.listCardId);
     return { id: claim.id, status: "CANCELLED" as const };
   }, { maxWait: 20_000, timeout: 20_000 });
@@ -491,6 +512,7 @@ export async function applyOwnerOp(listId: number, claimIds: number[], op: Owner
           changed += 1;
         }
       }
+      if (op === "release") await voidPendingCheckouts(tx, listId, claims.map((c) => c.id), "Se liberó una carta");
       for (const listCardId of Array.from(touched)) await promoteWaiting(tx, listCardId);
       return { changed };
     },

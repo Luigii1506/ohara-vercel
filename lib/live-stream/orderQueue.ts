@@ -19,6 +19,7 @@ import {
 } from "@/lib/live-overlay/types";
 import { LIVE_STREAM_ONLINE_MS, isPlatformVoided, packsOf, type LiveStreamOrderStatusValue } from "./types";
 import { getVipMatcher, invalidateVipCache, normalizeVipName, parseVipUntil } from "./vips";
+import { parseColorBreakProduct } from "@/lib/live-overlay/colorBreak";
 
 /**
  * Fila virtual de órdenes del stream: quién sigue para abrir su sobre.
@@ -32,6 +33,9 @@ import { getVipMatcher, invalidateVipCache, normalizeVipName, parseVipUntil } fr
  *
  * Se despacha POR ORDEN COMPLETA: aunque el producto diga "(3 Sobres)", la
  * orden es un solo turno. "Despachar" la pasa a OPENED y sale de la fila.
+ *
+ * Las órdenes del break de colores ("Break Rojo"…) no entran: compran un
+ * lugar en el juego, no un turno (ver colorBreak.ts).
  *
  * Fuente de verdad: LiveStreamOrder. En LiveOverlayState.orderQueue solo vive
  * el control de la vista: { view, lastView, announce, undo }.
@@ -134,7 +138,7 @@ export async function loadOrderQueue(platform = PLATFORM): Promise<{ liveId: str
   return {
     liveId,
     rows: rows
-      .filter((row) => !isPlatformVoided(row))
+      .filter((row) => !isPlatformVoided(row) && !parseColorBreakProduct(row.productName))
       .map((row) => ({ ...row, vip: isVip(row) }))
       .sort(compareQueue),
   };

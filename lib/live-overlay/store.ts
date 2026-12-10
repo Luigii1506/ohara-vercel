@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOverlayPoll } from "@/lib/live-stream/polls";
 import { getOverlayOrderQueue } from "@/lib/live-stream/orderQueue";
+import { getOverlayColorBreak } from "@/lib/live-stream/colorBreak";
 import type {
   LiveOverlayBattleConfig,
   LiveOverlayBattleEvent,
@@ -78,6 +79,7 @@ const createDefaultState = (): LiveOverlayState => ({
   battleRoster: {},
   poll: null,
   orderQueue: null,
+  colorBreak: null,
   updatedAt: new Date(0).toISOString(),
 });
 
@@ -391,12 +393,13 @@ const normalizeScenes = (raw: unknown): LiveOverlayScene[] => {
  * Pega lo que se calcula al leer (no se persiste en la fila del overlay):
  *   · la encuesta del chat (si hay una en pantalla)
  *   · la fila de órdenes del stream (quién sigue para abrir su sobre)
- * Ambas entran en la firma del estado (`updatedAt`): un voto nuevo o una orden
+ *   · el break de colores (su propia columna JSON)
+ * Todas entran en la firma del estado (`updatedAt`): un voto nuevo o una orden
  * nueva la cambian y el polling condicional del overlay lo recoge. Si algo
  * falla, el overlay sigue sin esa pieza.
  */
 const withExtras = async (token: string, state: LiveOverlayState): Promise<LiveOverlayState> => {
-  const [poll, queue] = await Promise.all([
+  const [poll, queue, colorBreak] = await Promise.all([
     getOverlayPoll().catch((error) => {
       console.error("[live-overlay] poll snapshot failed:", error);
       return null;
@@ -405,13 +408,24 @@ const withExtras = async (token: string, state: LiveOverlayState): Promise<LiveO
       console.error("[live-overlay] order queue snapshot failed:", error);
       return null;
     }),
+    getOverlayColorBreak(token).catch((error) => {
+      console.error("[live-overlay] color break snapshot failed:", error);
+      return null;
+    }),
   ]);
   let updatedAt =
     poll && poll.updatedAt > state.updatedAt ? poll.updatedAt : state.updatedAt;
   // Firma distinta si la encuesta aparece/desaparece aunque su hora sea vieja.
   if (poll) updatedAt = `${updatedAt}#p${poll.id}.${poll.version}`;
   if (queue) updatedAt = `${updatedAt}#q${queue.signature}`;
-  return { ...state, poll, orderQueue: queue?.queue ?? null, updatedAt };
+  if (colorBreak) updatedAt = `${updatedAt}#b${colorBreak.signature}`;
+  return {
+    ...state,
+    poll,
+    orderQueue: queue?.queue ?? null,
+    colorBreak: colorBreak?.colorBreak ?? null,
+    updatedAt,
+  };
 };
 
 export const getLiveOverlayState = async (
@@ -449,6 +463,7 @@ const readLiveOverlayState = async (
     ),
     poll: null,
     orderQueue: null,
+    colorBreak: null,
     updatedAt: row.updatedAt.toISOString(),
   };
 };
@@ -534,6 +549,7 @@ const persist = async (
     ),
     poll: null,
     orderQueue: null,
+    colorBreak: null,
     updatedAt: saved.updatedAt.toISOString(),
   });
 };

@@ -72,6 +72,7 @@ parámetro elegido, así que no usamos parámetros).
 | Ohara · Sonidos | `Zelda` (+ 3 ráfagas de confeti), `Risser`, `Faaa` — clips de la biblioteca del Live Desk, buscados por nombre | ícono + nombre |
 | Ohara · Perillas | `Contador 1 (perilla)` … `Contador 8` (solo con Dialpad) | valor |
 | Ohara · Fila | los 9 botones de la fila de órdenes (abajo) | quién va, cuántos sobres, quién sigue |
+| Ohara · Break | `Break · Rojo +1` … `Break · Amarillo +1`, `Break · Deshacer`, `Break · On/off` (abajo) | sobres de ese color, de quién es, `· 1°` si va ganando, racha |
 
 La posición es el orden de los contadores en el Live Desk (1 = el primero).
 
@@ -94,6 +95,19 @@ Extra: **Fila · Lado** voltea dónde va la fila en el stream (columna izquierda
 Doble clic sin querer: el botón 1 manda la orden que mostraba; si ya cambió, el servidor no
 despacha otra (409) y la tecla se redibuja.
 Si ves `Ohara ⚠️` en los botones, revisa la llave o la conexión.
+
+### Página "Break" (break de colores)
+
+Seis jugadores, uno por color (compraron "Break Rojo", "Break Verde"… en Palmstreet).
+Al abrir cada sobre, el color de la primera carta dice de quién es:
+
+| | | |
+|---|---|---|
+| 1 Rojo +1 | 2 Verde +1 | 3 Azul +1 |
+| 4 Morado +1 | 5 Negro +1 | 6 Amarillo +1 |
+| 7 Deshacer (quita el último sobre) | 8 Break on/off | |
+
+Requiere el plugin **v1.5** o más nuevo. API: `break_add { color }`, `break_undo`, `break_toggle`.
 
 ### Problemas comunes
 

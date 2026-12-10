@@ -31,6 +31,17 @@ import {
   triggerLiveOverlayStamp,
 } from "@/lib/live-overlay/store";
 import { findLiveOverlayCombo } from "@/lib/live-overlay/combos";
+import { getLiveOverlayState } from "@/lib/live-overlay/store";
+import { resolveColorBreakColor } from "@/lib/live-overlay/colorBreak";
+import {
+  ColorBreakError,
+  addColorBreakPack,
+  removeColorBreakPack,
+  resetColorBreak,
+  setColorBreakActive,
+  setColorBreakSeat,
+  undoColorBreakPack,
+} from "@/lib/live-stream/colorBreak";
 import { createEmptyBracket, inferClipKind } from "@/lib/live-overlay/types";
 import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import {
@@ -245,7 +256,14 @@ export type OverlayAction =
       token: string;
       user: string;
       power: unknown;
-    };
+    }
+  // Break de colores (lib/live-stream/colorBreak.ts)
+  | { action: "color_break_active"; token: string; active: boolean | "toggle" }
+  | { action: "color_break_pack"; token: string; color: string }
+  | { action: "color_break_unpack"; token: string; color: string }
+  | { action: "color_break_undo"; token: string }
+  | { action: "color_break_seat"; token: string; color: string; username?: string | null; avatarUrl?: string | null }
+  | { action: "color_break_reset"; token: string };
 
 const sanitizeSceneType = (value: unknown): LiveOverlaySceneType | null => {
   const normalized = String(value ?? "").trim() as LiveOverlaySceneType;
@@ -351,6 +369,9 @@ export async function executeLiveOverlayAction(
     // Validación de contadores (nombre vacío, máximo, id inexistente…).
     if (error instanceof LiveOverlayCounterError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    if (error instanceof ColorBreakError) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
     }
     throw error;
   }
@@ -689,6 +710,44 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
         return NextResponse.json({ error: "user y power válidos requeridos" }, { status: 400 });
       }
       nextState = await applyLiveOverlayBattleTestPower(overlayToken, { user, power });
+      break;
+    }
+    case "color_break_active": {
+      const active = body.active === "toggle" ? "toggle" : body.active === true;
+      await setColorBreakActive(overlayToken, active);
+      nextState = await getLiveOverlayState(overlayToken);
+      break;
+    }
+    case "color_break_pack":
+    case "color_break_unpack":
+    case "color_break_seat": {
+      const color = resolveColorBreakColor(body.color);
+      if (!color) {
+        return NextResponse.json(
+          { error: "Color inválido (rojo, verde, azul, morado, negro, amarillo)" },
+          { status: 400 }
+        );
+      }
+      if (body.action === "color_break_pack") await addColorBreakPack(overlayToken, color);
+      else if (body.action === "color_break_unpack") await removeColorBreakPack(overlayToken, color);
+      else {
+        await setColorBreakSeat(
+          overlayToken,
+          color,
+          body.username ? { username: body.username, avatarUrl: body.avatarUrl } : null
+        );
+      }
+      nextState = await getLiveOverlayState(overlayToken);
+      break;
+    }
+    case "color_break_undo": {
+      await undoColorBreakPack(overlayToken);
+      nextState = await getLiveOverlayState(overlayToken);
+      break;
+    }
+    case "color_break_reset": {
+      await resetColorBreak(overlayToken);
+      nextState = await getLiveOverlayState(overlayToken);
       break;
     }
     default:

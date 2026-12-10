@@ -23,6 +23,7 @@ import { LIVE_OVERLAY_SFX } from "@/lib/live-overlay/sfx";
 import { LIVE_OVERLAY_COMBOS } from "@/lib/live-overlay/combos";
 import VideoTrimmer from "@/components/live-overlay/VideoTrimmer";
 import LiveOrdersPanel from "@/components/live-stream/OrdersPanel";
+import ColorBreakPanel from "@/components/live-overlay/ColorBreakPanel";
 import LiveCountersManager, {
   CountersMasterToggle,
   EditableCount,
@@ -110,6 +111,7 @@ const EMPTY_STATE: LiveOverlayState = {
   battleRoster: {},
   poll: null,
   orderQueue: null,
+  colorBreak: null,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -464,7 +466,7 @@ export default function LiveDeskClient({
   // buscar/seleccionar carta en vivo, "effects" = escenas/efectos).
   const [mobileTab, setMobileTab] = useState<MobileTab>("counters");
   // Mobile → Contadores: "play" = steppers grandes, "manage" = CRUD.
-  const [mobileCountersMode, setMobileCountersMode] = useState<"play" | "manage">(
+  const [mobileCountersMode, setMobileCountersMode] = useState<"play" | "manage" | "break">(
     "play"
   );
   const [desktopTab, setDesktopTab] = useState<DeskTab>("cards");
@@ -3004,13 +3006,21 @@ export default function LiveDeskClient({
                 {searchBody}
               </>
             ) : desktopTab === "counters" ? (
-              <LiveCountersManager
-                variant="desktop"
-                counters={state.counters}
-                enabled={state.countersEnabled}
-                runAction={runAction}
-                actionLoading={actionLoading}
-              />
+              <div className="flex flex-col gap-6">
+                <LiveCountersManager
+                  variant="desktop"
+                  counters={state.counters}
+                  enabled={state.countersEnabled}
+                  runAction={runAction}
+                  actionLoading={actionLoading}
+                />
+                <ColorBreakPanel
+                  variant="desktop"
+                  colorBreak={state.colorBreak}
+                  runAction={runAction}
+                  actionLoading={actionLoading}
+                />
+              </div>
             ) : desktopTab === "scenes" ? (
               scenesPanel
             ) : desktopTab === "orders" ? (
@@ -3320,11 +3330,12 @@ export default function LiveDeskClient({
               />
             </div>
             {/* Jugar (steppers) ↔ Gestionar (crear/editar/borrar). */}
-            <div className="grid shrink-0 grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1">
+            <div className="grid shrink-0 grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1">
               {(
                 [
                   ["play", "Contar"],
                   ["manage", "Gestionar"],
+                  ["break", "🎨 Break"],
                 ] as const
               ).map(([mode, label]) => (
                 <button
@@ -3342,7 +3353,16 @@ export default function LiveDeskClient({
               ))}
             </div>
 
-            {mobileCountersMode === "manage" ? (
+            {mobileCountersMode === "break" ? (
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <ColorBreakPanel
+                  variant="mobile"
+                  colorBreak={state.colorBreak}
+                  runAction={runAction}
+                  actionLoading={actionLoading}
+                />
+              </div>
+            ) : mobileCountersMode === "manage" ? (
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <LiveCountersManager
                   variant="mobile"

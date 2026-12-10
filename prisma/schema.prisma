@@ -1454,6 +1454,9 @@ model LiveOverlayState {
   /// Fila de órdenes del stream en el overlay: { view, lastView, announce, undo }.
   /// Las órdenes en sí salen de LiveStreamOrder (ver lib/live-stream/orderQueue.ts).
   orderQueue     Json?
+  /// Break de colores: { active, seats, packs, fullAt, event, round, usedOrderIds }.
+  /// Ver lib/live-stream/colorBreak.ts.
+  colorBreak     Json?
   updatedAt      DateTime @updatedAt
 }
 

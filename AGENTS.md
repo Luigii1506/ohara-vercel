@@ -294,8 +294,10 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   tras cada lote en `ingest.ts`; `usedOrderIds` evita que vuelvan tras "Nuevo break"/liberar; el reset también descarta las órdenes "extra" hechas hasta el último lugar tomado, y deja entrar las que llegaron con la mesa llena). El juego va compacto: 3 lugares por lado (88 px), centro libre, centrado en el lienzo (margen 90 px por lado; si algún día no cabe, solo puede salirse de la zona segura hacia abajo); esas
   órdenes NO entran a la fila de sobres (`loadOrderQueue`). Sobres = historial `packs` (contadores,
   racha 2=calor/3+=fuego, líder, deshacer); cada +1 guarda un `event` (cambio de líder, empate,
-  racha apagada, caja terminada) que el overlay anima una vez. Prendido (`active`) el overlay solo
-  muestra el juego (`components/live-overlay/scenes/ColorBreak.tsx`). Panel: Live Desk → Contadores
+  racha apagada, caja terminada) que el overlay anima una vez. Prendido (`active`) el juego
+  (`components/live-overlay/scenes/ColorBreak.tsx`) oculta SOLO los otros contadores y la fila de compras
+  (franja/lista/tablero/avisos de turno); meta, carta, encuesta y banner van en el centro libre
+  (`COLOR_BREAK_CENTER`) y efectos, sonidos, videos y agradecimientos siguen igual. Panel: Live Desk → Contadores
   (`ColorBreakPanel`); teclado: `break_add|break_undo|break_toggle` (página "Ohara · Break", plugin v1.5).
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega

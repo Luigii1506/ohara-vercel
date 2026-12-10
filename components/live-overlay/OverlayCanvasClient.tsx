@@ -34,7 +34,7 @@ import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
 import { playOverlaySfx, ensureOverlayAudio } from "@/lib/live-overlay/sfx";
 import BracketView from "@/components/live-overlay/BracketView";
 import BattleArena from "@/components/live-overlay/BattleArena";
-import ColorBreakStage from "@/components/live-overlay/scenes/ColorBreak";
+import ColorBreakStage, { COLOR_BREAK_CENTER } from "@/components/live-overlay/scenes/ColorBreak";
 
 type OverlayCanvasClientProps = {
   token: string;
@@ -369,6 +369,7 @@ const POLL_SIDE_INSET = 24;
 const POLL_W = SAFE_ZONE.width - SHADOW_ROOM - POLL_SIDE_INSET * 2;
 /** Proporción de una carta (ancho / alto). */
 const CARD_ASPECT = 63 / 88;
+
 /**
  * Contadores en DOS columnas a los costados (3+3, máx. 4+4) para dejar el
  * centro libre: ahí se ve el stream (o la carta en vivo).
@@ -563,8 +564,13 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   // El reloj llegó a 0: pedir el estado (la lectura cierra la encuesta y trae
   // el resultado). Reintento por si el reloj del server va un poco atrás.
   // ---- Fila de órdenes: aviso grande (turno / prepárate / hit / VIP) ----
+  // Break de colores prendido: se ocultan los contadores y la fila de compras.
+  const breakOn = Boolean(state.colorBreak?.active);
+  const breakOnRef = useRef(breakOn);
+  breakOnRef.current = breakOn;
   const queueBoard = useQueueBoard(state.orderQueue?.board, state.orderQueue?.full.length ?? 0);
   const queueAnnounce = useQueueAnnounce(state.orderQueue?.announce, () => {
+    if (breakOnRef.current) return; // con el break la fila no se ve
     // ¡Hit!: tres ráfagas de confeti escalonadas.
     for (let i = 0; i < 3; i++) {
       window.setTimeout(() => {
@@ -575,7 +581,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   });
 
   // ---- Agradecimientos (suscripción con confeti / propina), en cola ----
-  const shoutout = useShoutouts(state.orderQueue?.shoutouts, Boolean(queueAnnounce || queueBoard), (item) => {
+  const shoutout = useShoutouts(state.orderQueue?.shoutouts, Boolean(!breakOn && (queueAnnounce || queueBoard)), (item) => {
     if (item.kind !== "sub") return;
     const id = `shoutout:${item.id}#${burstSeq.current++}`;
     setConfettiBursts((bursts) => [...bursts, id]);
@@ -1004,6 +1010,78 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
         })}`
       : "";
 
+  // Meta y banner: los usa el HUD normal y también el centro del break de colores.
+  const renderGoal = () =>
+    goal ? (
+            <div
+              className="flex shrink-0 flex-col justify-center rounded-2xl border-[4px] px-4"
+              style={{
+                height: GOAL_STRIP_H,
+                background: PALM.ink,
+                borderColor: PALM.ink,
+                boxShadow: stickerShadow(6),
+              }}
+            >
+              <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                <span
+                  className="min-w-0 truncate text-[22px] uppercase leading-none tracking-wide"
+                  style={{ color: PALM.white }}
+                >
+                  {String(goal.props.label || "Meta")}
+                </span>
+                <span className="shrink-0 text-[22px] leading-none tabular-nums" style={{ color: PALM.lime }}>
+                  {goalCurrent}
+                  {goal.props.unit ? ` ${String(goal.props.unit)}` : ""}
+                  <span style={{ color: "rgba(255,255,255,0.55)" }}> / {goalTarget}</span>
+                </span>
+              </div>
+              <div
+                className="h-4 w-full overflow-hidden rounded-full border-[3px]"
+                style={{ background: "rgba(255,255,255,0.12)", borderColor: PALM.white }}
+              >
+                <div
+                  className="h-full rounded-full transition-[width] duration-500 ease-out"
+                  style={{
+                    width: `${goalPct}%`,
+                    background: (goal.props.accent as string) || PALM.lime,
+                  }}
+                />
+              </div>
+            </div>
+          ) : null;
+  const renderBanner = (width: number) =>
+    banner ? (
+            <div
+              className="relative flex shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl border-[4px] px-5 pt-1 text-center"
+              style={{
+                height: BANNER_STRIP_H,
+                background: PALM.ink,
+                borderColor: PALM.ink,
+                boxShadow: stickerShadow(7),
+              }}
+            >
+              <span
+                aria-hidden
+                className="absolute inset-x-0 top-0 h-1.5"
+                style={{ background: (banner.props.accent as string) || PALM.lime }}
+              />
+              <div
+                className="max-w-full truncate leading-tight"
+                style={{ color: PALM.white, fontSize: fitFont(String(banner.props.text ?? ""), width - 44, 34, 18) }}
+              >
+                {String(banner.props.text ?? "")}
+              </div>
+              {banner.props.subtitle ? (
+                <div
+                  className="max-w-full truncate uppercase leading-tight tracking-wide"
+                  style={{ color: PALM.lime, fontSize: fitFont(String(banner.props.subtitle), width - 44, 22, 14) }}
+                >
+                  {String(banner.props.subtitle)}
+                </div>
+              ) : null}
+            </div>
+          ) : null;
+
   return (
     // Contenedor a pantalla completa (gutter oscuro para preview en navegador).
     // En OBS pon la Browser Source EXACTAMENTE a 710×1265 y el lienzo la llena.
@@ -1134,9 +1212,75 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           <div className="absolute inset-0 z-[95]">
             <BattleArena config={state.battle} roster={state.battleRoster} variant="embedded" />
           </div>
-        ) : state.colorBreak?.active ? (
-          // Break de colores prendido: SOLO el juego (sin fila, encuesta, contadores…).
-          <ColorBreakStage colorBreak={state.colorBreak} className={hudFont.className} />
+        ) : (
+        <>
+        {state.colorBreak?.active ? (
+          // Break de colores prendido: el juego reemplaza SOLO los contadores
+          // y la fila de compras. Meta, carta, encuesta y banner van en el
+          // centro libre; efectos, sonidos, videos y agradecimientos siguen igual.
+          <>
+            <ColorBreakStage colorBreak={state.colorBreak} className={hudFont.className} />
+            {/* Centro libre: meta arriba, la carta (o la encuesta) y el banner abajo.
+                Debajo del juego (z-10): los avisos del break quedan encima. */}
+            <div
+              className={`${hudFont.className} pointer-events-none absolute z-[5] flex flex-col`}
+              style={{ ...COLOR_BREAK_CENTER, gap: STAGE_GAP }}
+            >
+              {renderGoal()}
+              <div className="relative min-h-0 flex-1">
+                {state.currentCard ? (
+                  <div
+                    key={state.currentCard.id}
+                    className="absolute inset-0 flex flex-col items-center justify-center [animation:overlay-card-in_0.55s_cubic-bezier(0.22,1,0.36,1)]"
+                    style={{ paddingBottom: SHADOW_ROOM }}
+                  >
+                    {state.currentCard.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={state.currentCard.imageUrl}
+                        alt={state.currentCard.code}
+                        className="min-h-0 shrink rounded-2xl shadow-[0_14px_40px_rgba(0,0,0,0.55)]"
+                        style={{ height: "100%", maxWidth: "100%", aspectRatio: `${CARD_ASPECT}`, objectFit: "cover" }}
+                      />
+                    ) : null}
+                    <div
+                      className={`${state.currentCard.imageUrl ? "-mt-7" : ""} flex max-w-full shrink-0 -rotate-2 items-center gap-2 whitespace-nowrap rounded-2xl border-[4px] px-3 py-1.5 leading-none`}
+                      style={{ background: PALM.ink, borderColor: PALM.ink, color: PALM.white, boxShadow: stickerShadow(6) }}
+                    >
+                      <span style={{ fontSize: fitFont(state.currentCard.code, COLOR_BREAK_CENTER.width * 0.45, 28, 16) }}>
+                        {state.currentCard.code}
+                      </span>
+                      {cardPrice ? (
+                        <span
+                          className="-skew-x-6 rounded-lg border-[3px] px-2 py-0.5"
+                          style={{
+                            background: PALM.lime,
+                            borderColor: PALM.white,
+                            color: PALM.ink,
+                            fontSize: fitFont(cardPrice, COLOR_BREAK_CENTER.width * 0.42, 30, 16),
+                          }}
+                        >
+                          {cardPrice}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : showPoll && poll ? (
+                  // Encuesta en el centro (si hay carta, la carta manda mientras está).
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <PollStrip
+                      key={poll.id}
+                      poll={poll}
+                      phase={pollPhase}
+                      width={COLOR_BREAK_CENTER.width - SHADOW_ROOM}
+                      onExpired={onPollExpired}
+                    />
+                  </div>
+                ) : null}
+              </div>
+              {renderBanner(COLOR_BREAK_CENTER.width - SHADOW_ROOM)}
+            </div>
+          </>
         ) : (
         <>
         {/* ===================== ESCENARIO (zona segura) =====================
@@ -1161,43 +1305,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           }}
         >
           {/* Meta: franja compacta */}
-          {goal ? (
-            <div
-              className="flex shrink-0 flex-col justify-center rounded-2xl border-[4px] px-4"
-              style={{
-                height: GOAL_STRIP_H,
-                background: PALM.ink,
-                borderColor: PALM.ink,
-                boxShadow: stickerShadow(6),
-              }}
-            >
-              <div className="mb-1.5 flex items-baseline justify-between gap-3">
-                <span
-                  className="min-w-0 truncate text-[22px] uppercase leading-none tracking-wide"
-                  style={{ color: PALM.white }}
-                >
-                  {String(goal.props.label || "Meta")}
-                </span>
-                <span className="shrink-0 text-[22px] leading-none tabular-nums" style={{ color: PALM.lime }}>
-                  {goalCurrent}
-                  {goal.props.unit ? ` ${String(goal.props.unit)}` : ""}
-                  <span style={{ color: "rgba(255,255,255,0.55)" }}> / {goalTarget}</span>
-                </span>
-              </div>
-              <div
-                className="h-4 w-full overflow-hidden rounded-full border-[3px]"
-                style={{ background: "rgba(255,255,255,0.12)", borderColor: PALM.white }}
-              >
-                <div
-                  className="h-full rounded-full transition-[width] duration-500 ease-out"
-                  style={{
-                    width: `${goalPct}%`,
-                    background: (goal.props.accent as string) || PALM.lime,
-                  }}
-                />
-              </div>
-            </div>
-          ) : null}
+          {renderGoal()}
 
           {/* Fila de órdenes (mini): una línea, quién va y quién sigue */}
           {showQueueMini && orderQueue && !queueStripBottom ? (
@@ -1433,38 +1541,10 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           ) : null}
 
           {/* Banner (lower-third) como franja abajo del escenario */}
-          {banner ? (
-            <div
-              className="relative flex shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl border-[4px] px-5 pt-1 text-center"
-              style={{
-                height: BANNER_STRIP_H,
-                background: PALM.ink,
-                borderColor: PALM.ink,
-                boxShadow: stickerShadow(7),
-              }}
-            >
-              <span
-                aria-hidden
-                className="absolute inset-x-0 top-0 h-1.5"
-                style={{ background: (banner.props.accent as string) || PALM.lime }}
-              />
-              <div className="max-w-full truncate text-[34px] leading-tight" style={{ color: PALM.white }}>
-                {String(banner.props.text ?? "")}
-              </div>
-              {banner.props.subtitle ? (
-                <div
-                  className="max-w-full truncate text-[22px] uppercase leading-tight tracking-wide"
-                  style={{ color: PALM.lime }}
-                >
-                  {String(banner.props.subtitle)}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
+          {renderBanner(SAFE_ZONE.width - SHADOW_ROOM)}
         </div>
 
         {/* Fila de órdenes: aviso grande unos segundos (turno / prepárate / hit / VIP) */}
-        <QueueKeyframes />
         {queueBoard && state.orderQueue && state.orderQueue.full.length > 0 ? (
           <QueueBoard
             key={queueBoard.id}
@@ -1477,7 +1557,12 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
           />
         ) : null}
         {queueAnnounce ? <QueueAnnounceCard key={queueAnnounce.id} announce={queueAnnounce} className={hudFont.className} /> : null}
-        {shoutout && !queueAnnounce ? (
+        </>
+        )}
+
+        {/* Agradecimientos (suscripción / propina): también con el break prendido */}
+        <QueueKeyframes />
+        {shoutout && (breakOn || !queueAnnounce) ? (
           <ShoutoutCard key={shoutout.id} shoutout={shoutout} className={hudFont.className} />
         ) : null}
 

@@ -61,6 +61,16 @@ const RIGHT_X = CANVAS_W - MARGIN_X - SHADOW - TILE_W;
 /** La barra va de lado a lado, con el mismo margen visual que los lugares. */
 const HEADER_X = MARGIN_X + RING;
 const HEADER_W = CANVAS_W - MARGIN_X * 2 - RING - SHADOW;
+/**
+ * Centro libre entre las dos columnas (coordenadas del lienzo): ahí el overlay
+ * pone la carta que buscas mientras el break está prendido.
+ */
+export const COLOR_BREAK_CENTER = {
+  left: LEFT_X + TILE_W + SHADOW + 12,
+  top: TILES_TOP,
+  width: RIGHT_X - RING - 12 - (LEFT_X + TILE_W + SHADOW + 12),
+  height: COLS_H,
+} as const;
 const LEFT: ColorBreakColor[] = ["red", "green", "blue"];
 const RIGHT: ColorBreakColor[] = ["purple", "black", "yellow"];
 /** Un evento más viejo que esto ya no se anima (recarga del overlay). */

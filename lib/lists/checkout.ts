@@ -135,7 +135,7 @@ export async function getCheckoutSettings(listId: number, ownerRole: string | nu
     rate = null;
   }
   return {
-    passFee: Boolean(list?.checkoutPassFee),
+    passFee: list?.checkoutPassFee ?? true,
     mercadoPago: mp.ok,
     mercadoPagoReason: mp.reason,
     rate,
@@ -195,7 +195,8 @@ export async function createCheckout(list: { id: number }, buyerKey: string) {
   const subtotalMxn = round2(items.reduce((sum, item) => sum + item.mxn, 0));
 
   const settings = await prisma.userList.findUnique({ where: { id: list.id }, select: { checkoutPassFee: true } });
-  const feeMxn = settings?.checkoutPassFee ? round2(grossUpForFee(subtotalMxn) - subtotalMxn) : 0;
+  // La comisión de Mercado Pago la paga el comprador (salvo que el dueño lo apague en la carpeta).
+  const feeMxn = settings?.checkoutPassFee ?? true ? round2(grossUpForFee(subtotalMxn) - subtotalMxn) : 0;
   const totalMxn = round2(subtotalMxn + feeMxn);
   const buyerName = claims[claims.length - 1].name;
 

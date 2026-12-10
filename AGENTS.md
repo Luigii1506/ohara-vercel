@@ -243,8 +243,8 @@ La gente del stream (con o sin cuenta) aparta cartas de una carpeta pública par
   `/api/payments/mercadopago/webhook` → se vuelve a pedir el pago a la API (nunca se confía en el aviso)
   → aprobado por el total → cobro `PAID` y apartados pagados (`applyOwnerOp paid`). Al regresar de
   Mercado Pago, `/api/pago/<token>?sync=1` confirma sin esperar al aviso. Liberar/cancelar un apartado
-  cancela el link pendiente. Comisión opcional al comprador (`UserList.checkoutPassFee`, 3.49 % + $4 +
-  IVA). Solo Mercado Pago (sin transferencia) y solo en carpetas de un ADMIN (el dinero llega a la
+  cancela el link pendiente. La comisión (3.49 % + $4 + IVA) la paga el comprador
+  por defecto (`UserList.checkoutPassFee`, se puede apagar por carpeta). Solo Mercado Pago (sin transferencia) y solo en carpetas de un ADMIN (el dinero llega a la
   cuenta del token).
 
 ---

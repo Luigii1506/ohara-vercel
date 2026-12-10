@@ -725,8 +725,8 @@ model UserList {
   claimsEnabled   Boolean            @default(false)
   /// Máximo de cartas apartadas (o en espera) por invitado sin cuenta. null = sin límite.
   claimGuestLimit Int?               @default(5)
-  /// Cobro de apartados (lib/lists/checkout.ts): sumar la comisión de Mercado Pago al total del comprador.
-  checkoutPassFee     Boolean            @default(false)
+  /// Cobro de apartados (lib/lists/checkout.ts): sumar la comisión de Mercado Pago al total del comprador (por defecto sí: la paga el comprador).
+  checkoutPassFee     Boolean            @default(true)
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
   user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)

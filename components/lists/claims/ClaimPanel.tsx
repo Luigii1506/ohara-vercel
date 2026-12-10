@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Clock, Hand, Loader2, X } from "lucide-react";
+import { Check, Clock, Hand, Loader2, Lock, X } from "lucide-react";
 import type { ClaimCardState } from "@/lib/lists/claims";
 import type { ClaimProfile, ListClaimsApi } from "./useListClaims";
 
 /**
  * Debajo del precio en el visor de la carta: apartar, anotarse en la espera
- * o quitar el apartado. La primera vez pide nombre (y contacto opcional); el
+ * o quitar el apartado. Ya apartada: "Pagar" (todo lo que tengo apartado) ahí mismo. La primera vez pide nombre (y contacto opcional); el
  * navegador lo recuerda para las siguientes.
  */
 export function ClaimPanel({
@@ -37,6 +37,12 @@ export function ClaimPanel({
   const quantity = state?.quantity ?? 1;
   const available = held < quantity;
   const busy = claims.busy === `claim-${listCardId}` || (mine ? claims.busy === `cancel-${mine.id}` : false);
+  const quote = view.myQuote;
+  const paying = claims.busy === "pay-mine";
+  const pay = async () => {
+    const token = await claims.payMine();
+    if (token) window.location.href = `/pago/${token}`;
+  };
 
   if (view.isOwner) {
     if (!state) return null;
@@ -68,6 +74,18 @@ export function ClaimPanel({
           {waiting ? <Clock className="h-5 w-5" /> : <Check className="h-5 w-5" />}
           {waiting ? `Estás #${mine.position ?? "?"} en la lista de espera` : "La tienes apartada"}
         </p>
+        {!waiting && quote?.canPay && quote.totalMxn != null ? (
+          <button
+            type="button"
+            disabled={paying}
+            onClick={pay}
+            className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#009EE3] text-base font-bold text-white shadow-lg hover:bg-[#008ACB] disabled:opacity-70"
+          >
+            {paying ? <Loader2 className="h-5 w-5 animate-spin" /> : <Lock className="h-4 w-4" />}
+            Pagar {quote.count > 1 ? `mis ${quote.count} cartas` : "ahora"} ·{" "}
+            {new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(quote.totalMxn)} MXN
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={busy}

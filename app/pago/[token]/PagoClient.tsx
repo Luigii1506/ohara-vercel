@@ -16,8 +16,18 @@ import {
 } from "lucide-react";
 import type { PublicCheckout } from "@/lib/lists/checkoutTypes";
 
-const mxn = (value: number) =>
+/** Pesos sin el código (para los totales grandes, que ponen "MXN" aparte). */
+const mxnAmount = (value: number) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2 }).format(value);
+/** Pesos con "MXN" al final: junto a dólares, "$" solo se confunde. */
+const mxn = (value: number) => `${mxnAmount(value)} MXN`;
+/** Total grande: el monto y "MXN" más chico. */
+const BigMxn = ({ value }: { value: number }) => (
+  <span className="tabular-nums">
+    {mxnAmount(value)}
+    <span className="ml-1 text-[0.5em] font-bold text-slate-500">MXN</span>
+  </span>
+);
 const usd = (value: number) =>
   `US${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(value)}`;
 const money = (value: number, currency: string) => (currency === "MXN" ? mxn(value) : usd(value));
@@ -300,7 +310,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
             {checkout.subtotalUsd > 0 ? <Row label="Dólar del día" value={mxn(checkout.fxRate)} muted /> : null}
             <div className="mt-1 flex items-end justify-between gap-3 border-t border-dashed border-slate-200 pt-3">
               <span className="text-sm font-bold">{paid ? "Total pagado" : "Total a pagar"}</span>
-              <span className="text-3xl font-black tabular-nums">{mxn(checkout.totalMxn)}</span>
+              <span className="text-3xl font-black"><BigMxn value={checkout.totalMxn} /></span>
             </div>
             {paid ? (
               <span className="flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
@@ -345,7 +355,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
               <span className="text-slate-600">
                 Total · {count} {count === 1 ? "carta" : "cartas"}
               </span>
-              <span className="text-xl font-black tabular-nums">{mxn(checkout.totalMxn)}</span>
+              <span className="text-xl font-black"><BigMxn value={checkout.totalMxn} /></span>
             </div>
             {payButton()}
             {error ? <p className="text-center text-xs font-semibold text-red-600">{error}</p> : null}

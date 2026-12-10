@@ -207,11 +207,15 @@ const ListDetailPage = () => {
         ? convertForListDisplay(value, list)
         : { value, currency: sourceCurrency };
 
-    return new Intl.NumberFormat(undefined, {
+    const amount = new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: displayCurrencyCode,
       minimumFractionDigits: 2,
     }).format(displayValue);
+    // "$" solo no dice si son dólares o pesos (la carpeta mezcla precios en USD y el pago en MXN).
+    if (displayCurrencyCode === "USD") return `US${amount}`;
+    if (displayCurrencyCode === "MXN") return `${amount.replace("MX$", "$")} MXN`;
+    return amount;
   };
 
   const folderTotalValue = useMemo(() => {
@@ -610,21 +614,25 @@ const ListDetailPage = () => {
             ? "flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg transition-all hover:scale-105 hover:bg-amber-300"
             : "flex h-9 items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800 hover:bg-amber-100"
         }
-        title="Ver y quitar tus apartados"
+        title="Ver, quitar y pagar tus apartados"
       >
         <Hand className="h-4 w-4" />
         {myOpenClaims.length ? (
           <>
-            <span>Mis apartados</span>
+            <span className="whitespace-nowrap">Mis apartados</span>
             <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{myOpenClaims.length}</span>
             {claimsView?.myQuote?.totalMxn != null ? (
-              <span className="tabular-nums">
+              <span className="whitespace-nowrap tabular-nums">
                 {new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(
                   claimsView.myQuote.totalMxn
-                )}
+                )}{" "}
+                MXN
               </span>
             ) : myClaimsTotal > 0 ? (
               <span className="tabular-nums">{formatCurrency(myClaimsTotal, myClaims[0]?.currency)}</span>
+            ) : null}
+            {claimsView?.myQuote?.canPay ? (
+              <span className="rounded-full bg-[#009EE3] px-2 py-0.5 text-xs font-bold text-white">Pagar</span>
             ) : null}
           </>
         ) : (

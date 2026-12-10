@@ -8,8 +8,18 @@ import type { ListClaimsApi } from "./useListClaims";
 
 type Money = (value: number, currency?: string | null) => string;
 
-const mxn = (value: number) =>
+/** Pesos sin el código (para los totales grandes, que ponen "MXN" aparte). */
+const mxnAmount = (value: number) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2 }).format(value);
+/** Pesos con "MXN" al final: junto a dólares, "$" solo se confunde. */
+const mxn = (value: number) => `${mxnAmount(value)} MXN`;
+/** Total grande: el monto y "MXN" más chico. */
+const BigMxn = ({ value }: { value: number }) => (
+  <span className="tabular-nums">
+    {mxnAmount(value)}
+    <span className="ml-1 text-[0.5em] font-bold text-slate-500">MXN</span>
+  </span>
+);
 /** Junto a pesos, los dólares van como "US$" para no confundirlos. */
 const usd = (value: number) =>
   `US${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(value)}`;
@@ -191,7 +201,7 @@ export function MyClaimsDrawer({
                       <span className="text-[11px] text-slate-500">Dólar hoy: {mxn(quote.rate)}</span>
                     ) : null}
                   </span>
-                  <span className="text-2xl font-black tabular-nums text-slate-900">{mxn(quote.totalMxn)}</span>
+                  <span className="text-2xl font-black text-slate-900"><BigMxn value={quote.totalMxn} /></span>
                 </div>
               </div>
             ) : (

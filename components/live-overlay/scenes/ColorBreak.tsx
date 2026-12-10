@@ -19,10 +19,9 @@ import { playOverlaySfx } from "@/lib/live-overlay/sfx";
  * Break de colores en el overlay (cuando está prendido, es lo ÚNICO que se ve).
  *
  *   ┌──────── BREAK DE COLORES · 14/24 ────────┐   ← caja: un cuadrito por sobre
- *   │ ROJO  │                        │ MORADO │
- *   │ VERDE │   (centro libre: se    │ NEGRO  │   ← un lugar por color
- *   │ AZUL  │    ve cómo abres)      │ AMARI. │
- *   └──────────────────────────────────────────┘
+ *   [ROJO ]                          [MORADO]
+ *   [VERDE]   (centro libre: se      [NEGRO ]   ← lugares compactos
+ *   [AZUL ]    ve cómo abres)        [AMARI.]
  *
  * Todo dentro de la zona segura de Palmstreet. Animaciones:
  *   · lugar apagado → se prende cuando alguien lo compra (+ aviso)
@@ -34,22 +33,34 @@ import { playOverlaySfx } from "@/lib/live-overlay/sfx";
  * Cada evento se anima una sola vez (por id) y solo si es reciente.
  */
 
-const HEADER_H = 58;
-const GAP = 24;
-const SHADOW = 12;
-const TILE_W = 134;
-const TILE_GAP = 18;
 /**
- * El juego toma el overlay completo, así que se permite bajar un poco más
- * allá de la zona segura (solo hacia abajo: arriba y a los lados Palmstreet
- * tapa). Más alto = más aire entre la barra y los lugares.
+ * Layout compacto: 3 lugares a cada lado y el centro libre para el stream.
+ * Todo va centrado en el LIENZO (710 px), no en la zona segura (82–620, que
+ * está 8 px corrida): margen visual igual a los dos lados. Las piezas sticker
+ * miden de más 4 px a la izquierda (borde) y 10 px a la derecha (sombra).
  */
-const EXTRA_BOTTOM = 48;
+const CANVAS_W = 710;
+const CENTER_X = CANVAS_W / 2;
+/** Margen visual a cada lado (la zona segura deja 82 a la izq. y 90 a la der.). */
+const MARGIN_X = 90;
+const RING = 4;
+const SHADOW = 10;
+const TILE_W = 88;
+const TILE_H = 84;
+const TILE_GAP = 22;
+const HEADER_H = 58;
+/** Entre la barra y los lugares (deja aire para la corona). */
+const GAP = 24;
 /** Todo el juego baja esto (arriba tapaba el banner de Palmstreet). */
 const TOP_OFFSET = 40;
 const STAGE_TOP = SAFE_ZONE.top + TOP_OFFSET;
-const COLS_H = SAFE_ZONE.height + EXTRA_BOTTOM - HEADER_H - GAP;
-const TILE_H = Math.floor((COLS_H - SHADOW - TILE_GAP * 2) / 3);
+const TILES_TOP = STAGE_TOP + HEADER_H + GAP;
+const COLS_H = TILE_H * 3 + TILE_GAP * 2;
+const LEFT_X = MARGIN_X + RING;
+const RIGHT_X = CANVAS_W - MARGIN_X - SHADOW - TILE_W;
+/** La barra va de lado a lado, con el mismo margen visual que los lugares. */
+const HEADER_X = MARGIN_X + RING;
+const HEADER_W = CANVAS_W - MARGIN_X * 2 - RING - SHADOW;
 const LEFT: ColorBreakColor[] = ["red", "green", "blue"];
 const RIGHT: ColorBreakColor[] = ["purple", "black", "yellow"];
 /** Un evento más viejo que esto ya no se anima (recarga del overlay). */
@@ -62,14 +73,13 @@ const handle = (name: string) => `@${name.replace(/^@+/, "")}`;
 function tileCenter(color: ColorBreakColor) {
   const leftIndex = LEFT.indexOf(color);
   const index = leftIndex >= 0 ? leftIndex : RIGHT.indexOf(color);
-  const x =
-    leftIndex >= 0 ? SAFE_ZONE.left + TILE_W / 2 : SAFE_ZONE.left + SAFE_ZONE.width - SHADOW - TILE_W / 2;
-  const y = STAGE_TOP + HEADER_H + GAP + index * (TILE_H + TILE_GAP) + TILE_H / 2;
+  const x = (leftIndex >= 0 ? LEFT_X : RIGHT_X) + TILE_W / 2;
+  const y = TILES_TOP + index * (TILE_H + TILE_GAP) + TILE_H / 2;
   return { x, y };
 }
 const STAGE_CENTER = {
-  x: SAFE_ZONE.left + (SAFE_ZONE.width - SHADOW) / 2,
-  y: STAGE_TOP + HEADER_H + GAP + COLS_H / 2,
+  x: CENTER_X,
+  y: TILES_TOP + COLS_H / 2,
 };
 
 /** Mezcla dos colores hex (t = cuánto del segundo). */
@@ -252,8 +262,8 @@ export default function ColorBreakStage({
           key={side}
           className="absolute flex flex-col"
           style={{
-            left: side === 0 ? SAFE_ZONE.left : SAFE_ZONE.left + SAFE_ZONE.width - SHADOW - TILE_W,
-            top: STAGE_TOP + HEADER_H + GAP,
+            left: side === 0 ? LEFT_X : RIGHT_X,
+            top: TILES_TOP,
             width: TILE_W,
             gap: TILE_GAP,
           }}
@@ -331,9 +341,9 @@ function Header({
     <div
       className="absolute flex flex-col justify-center gap-1.5 rounded-2xl border-[4px] px-3.5"
       style={{
-        left: SAFE_ZONE.left,
+        left: HEADER_X,
         top: STAGE_TOP,
-        width: SAFE_ZONE.width - SHADOW,
+        width: HEADER_W,
         height: HEADER_H,
         background: PALM.ink,
         borderColor: PALM.ink,
@@ -404,7 +414,7 @@ function SeatTile({
     // Apagado: el color "sin luz", esperando comprador.
     return (
       <div
-        className="relative flex flex-col items-center justify-center gap-1 rounded-2xl border-[4px] border-dashed text-center"
+        className="relative flex flex-col items-center justify-center gap-1 rounded-xl border-[3px] border-dashed text-center"
         style={{
           height: TILE_H,
           transform: `rotate(${tilt}deg)`,
@@ -413,15 +423,15 @@ function SeatTile({
         }}
       >
         <span
-          className="rounded-lg px-2 py-0.5 text-[17px] uppercase leading-none tracking-wide"
+          className="rounded-md px-1.5 py-0.5 text-[13px] uppercase leading-none tracking-wide"
           style={{ background: mix(meta.hex, "#222222", 0.6), color: "#BDBDBD" }}
         >
           {meta.label}
         </span>
-        <span className="flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-dashed text-[18px]" style={{ borderColor: "#5A5A5A", color: "#7A7A7A" }}>
+        <span className="flex h-7 w-7 items-center justify-center rounded-full border-[2px] border-dashed text-[14px]" style={{ borderColor: "#5A5A5A", color: "#7A7A7A" }}>
           ?
         </span>
-        <span className="text-[13px] uppercase leading-none tracking-wider [animation:cb-breathe_2.4s_ease-in-out_infinite]" style={{ color: "#8A8A8A" }}>
+        <span className="text-[10px] uppercase leading-none tracking-wider [animation:cb-breathe_2.4s_ease-in-out_infinite]" style={{ color: "#8A8A8A" }}>
           Disponible
         </span>
       </div>
@@ -434,7 +444,7 @@ function SeatTile({
       {/* Corona / trofeo arriba del lugar */}
       {leader || winner ? (
         <span
-          className="absolute -top-[26px] left-1/2 z-30 text-[34px] leading-none [animation:cb-crown_1.6s_ease-in-out_infinite]"
+          className="absolute -top-[17px] left-1/2 z-30 text-[22px] leading-none [animation:cb-crown_1.6s_ease-in-out_infinite]"
           style={{ filter: "drop-shadow(0 0 8px rgba(255,214,10,0.95)) drop-shadow(0 2px 0 #0E0E0E)" }}
         >
           {winner ? "🏆" : "👑"}
@@ -445,12 +455,12 @@ function SeatTile({
 
       <div
         key={igniteKey ?? "tile"}
-        className="relative flex h-full flex-col overflow-hidden rounded-2xl border-[4px]"
+        className="relative flex h-full flex-col overflow-hidden rounded-xl border-[3px]"
         style={{
           background: `linear-gradient(160deg, ${meta.hex} 0%, ${meta.hex} 45%, ${meta.deep} 100%)`,
           borderColor: PALM.ink,
-          boxShadow: `0 0 0 4px ${ring}, 6px 6px 0 4px ${PALM.ink}${
-            fire ? `, 0 0 34px 10px rgba(255,140,0,0.75)` : warm ? `, 0 0 22px 4px rgba(255,138,61,0.6)` : leader || winner ? `, 0 0 26px 4px rgba(255,214,10,0.55)` : ""
+          boxShadow: `0 0 0 3px ${ring}, 5px 5px 0 3px ${PALM.ink}${
+            fire ? `, 0 0 24px 6px rgba(255,140,0,0.75)` : warm ? `, 0 0 16px 3px rgba(255,138,61,0.6)` : leader || winner ? `, 0 0 18px 3px rgba(255,214,10,0.55)` : ""
           }`,
           animation: igniteKey
             ? "cb-ignite 0.9s cubic-bezier(0.34,1.56,0.64,1) both"
@@ -468,27 +478,27 @@ function SeatTile({
           style={{ background: "linear-gradient(120deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 38%)" }}
         />
         {/* Nombre del color */}
-        <div className="relative flex items-center justify-between px-2.5 pt-2">
-          <span className="text-[15px] uppercase leading-none tracking-wide" style={{ color: meta.text, ...(meta.text === "#FFFFFF" ? outlinedText(1.5, 2) : {}) }}>
+        <div className="relative flex items-center justify-between px-1.5 pt-1.5">
+          <span className="text-[12px] uppercase leading-none tracking-wide" style={{ color: meta.text, ...(meta.text === "#FFFFFF" ? outlinedText(1.2, 1.5) : {}) }}>
             {meta.label}
           </span>
           {fire ? (
-            <span className="rounded-md px-1.5 py-[2px] text-[12px] leading-none" style={{ background: PALM.ink, color: "#FFB020" }}>
+            <span className="rounded px-1 py-[1px] text-[10px] leading-none" style={{ background: PALM.ink, color: "#FFB020" }}>
               🔥x{streak}
             </span>
           ) : null}
         </div>
         {/* Avatar + número */}
-        <div className="relative mt-1.5 flex flex-1 items-center justify-between gap-1 px-2.5">
+        <div className="relative flex flex-1 items-center justify-between gap-1 px-2">
           <div className="relative shrink-0">
-            <Avatar seat={seat} size={44} ring={PALM.white} />
+            <Avatar seat={seat} size={26} ring={PALM.white} thin />
           </div>
           <span
             key={hitKey ?? `n${seat.count}`}
-            className="text-[50px] leading-none tabular-nums"
+            className="text-[30px] leading-none tabular-nums"
             style={{
               color: PALM.white,
-              ...outlinedText(3, 4),
+              ...outlinedText(2.5, 3),
               animation: hitKey ? "cb-count 0.55s cubic-bezier(0.34,1.56,0.64,1) both" : undefined,
             }}
           >
@@ -497,7 +507,7 @@ function SeatTile({
           {hitKey ? (
             <span
               key={`plus-${hitKey}`}
-              className="absolute right-1 top-0 text-[24px] leading-none"
+              className="absolute -top-1 right-0 text-[18px] leading-none"
               style={{ color: PALM.lime, ...outlinedText(2, 3), animation: "cb-plus 1s ease-out forwards" }}
             >
               +1
@@ -506,7 +516,7 @@ function SeatTile({
         </div>
         {/* Usuario (o el aviso de racha) */}
         <div
-          className="relative flex h-[22px] shrink-0 items-center justify-center px-1.5 text-[13px] leading-none"
+          className="relative flex h-[18px] shrink-0 items-center justify-center px-1 text-[11px] leading-none"
           style={{ background: PALM.ink, color: warm ? "#FF9A4D" : fire ? "#FFB020" : PALM.white }}
         >
           {warm ? (
@@ -514,8 +524,8 @@ function SeatTile({
               <span className="absolute inset-x-1 truncate text-center [animation:cb-swap-a_3s_ease-in-out_infinite]" style={{ color: PALM.white }}>
                 {handle(seat.username!)}
               </span>
-              <span className="absolute inset-x-1 truncate text-center text-[12px] [animation:cb-swap-b_3s_ease-in-out_infinite]">
-                ENTRANDO EN CALOR
+              <span className="absolute inset-x-1 truncate text-center text-[11px] [animation:cb-swap-b_3s_ease-in-out_infinite]">
+                ¡EN CALOR!
               </span>
             </>
           ) : (
@@ -550,9 +560,21 @@ function SeatTile({
   );
 }
 
-function Avatar({ seat, size, ring }: { seat: Pick<ColorBreakSeat, "username" | "avatarUrl" | "color">; size: number; ring: string }) {
+function Avatar({
+  seat,
+  size,
+  ring,
+  thin = false,
+}: {
+  seat: Pick<ColorBreakSeat, "username" | "avatarUrl" | "color">;
+  size: number;
+  ring: string;
+  /** Aro más delgado (lugares compactos). */
+  thin?: boolean;
+}) {
   const meta = COLOR_BREAK_META[seat.color];
-  const style: CSSProperties = { width: size, height: size, boxShadow: `0 0 0 3px ${ring}, 0 0 0 6px ${PALM.ink}` };
+  const [a, b] = thin ? [2, 4] : [3, 6];
+  const style: CSSProperties = { width: size, height: size, boxShadow: `0 0 0 ${a}px ${ring}, 0 0 0 ${b}px ${PALM.ink}` };
   return seat.avatarUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={seat.avatarUrl} alt="" className="rounded-full object-cover" style={{ ...style, background: meta.deep }} />
@@ -682,7 +704,7 @@ function BannerCard({
   const box = (children: React.ReactNode, accent: string = PALM.lime, big = false) => (
     <div
       className="pointer-events-none absolute z-40 flex items-center justify-center"
-      style={{ left: SAFE_ZONE.left, top: STAGE_TOP + HEADER_H + GAP, width: SAFE_ZONE.width - SHADOW, height: COLS_H }}
+      style={{ left: MARGIN_X, top: TILES_TOP, width: CANVAS_W - MARGIN_X * 2, height: COLS_H }}
     >
       <div
         className={`relative flex max-w-[92%] flex-col items-center gap-2 rounded-[26px] border-[5px] text-center ${big ? "px-7 py-5" : "px-6 py-4"}`}

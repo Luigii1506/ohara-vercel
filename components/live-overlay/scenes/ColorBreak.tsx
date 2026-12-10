@@ -35,11 +35,17 @@ import { playOverlaySfx } from "@/lib/live-overlay/sfx";
  */
 
 const HEADER_H = 58;
-const GAP = 12;
+const GAP = 24;
 const SHADOW = 12;
 const TILE_W = 134;
-const TILE_GAP = 16;
-const COLS_H = SAFE_ZONE.height - HEADER_H - GAP;
+const TILE_GAP = 18;
+/**
+ * El juego toma el overlay completo, así que se permite bajar un poco más
+ * allá de la zona segura (solo hacia abajo: arriba y a los lados Palmstreet
+ * tapa). Más alto = más aire entre la barra y los lugares.
+ */
+const EXTRA_BOTTOM = 48;
+const COLS_H = SAFE_ZONE.height + EXTRA_BOTTOM - HEADER_H - GAP;
 const TILE_H = Math.floor((COLS_H - SHADOW - TILE_GAP * 2) / 3);
 const LEFT: ColorBreakColor[] = ["red", "green", "blue"];
 const RIGHT: ColorBreakColor[] = ["purple", "black", "yellow"];
@@ -459,7 +465,7 @@ function SeatTile({
           style={{ background: "linear-gradient(120deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 38%)" }}
         />
         {/* Nombre del color */}
-        <div className="relative flex items-center justify-between px-2 pt-1.5">
+        <div className="relative flex items-center justify-between px-2.5 pt-2">
           <span className="text-[15px] uppercase leading-none tracking-wide" style={{ color: meta.text, ...(meta.text === "#FFFFFF" ? outlinedText(1.5, 2) : {}) }}>
             {meta.label}
           </span>
@@ -470,7 +476,7 @@ function SeatTile({
           ) : null}
         </div>
         {/* Avatar + número */}
-        <div className="relative flex flex-1 items-center justify-between gap-1 px-2">
+        <div className="relative mt-1.5 flex flex-1 items-center justify-between gap-1 px-2.5">
           <div className="relative shrink-0">
             <Avatar seat={seat} size={44} ring={PALM.white} />
           </div>

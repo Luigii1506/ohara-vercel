@@ -243,13 +243,39 @@ export async function setColorBreakSeat(
   return toSnapshot(control);
 }
 
-/** Break nuevo: lugares y sobres en cero (las órdenes de este break ya no vuelven). */
-export async function resetColorBreak(token: string) {
+/**
+ * Break nuevo: lugares y sobres en cero. Las órdenes del break que termina no
+ * vuelven a tomar lugar: las que tenían lugar y también las "extra" (un
+ * segundo "Break Rojo" que no alcanzó) hechas hasta el último lugar tomado.
+ * Las que llegaron con la mesa ya llena (para el break siguiente) sí entran.
+ */
+export async function resetColorBreak(token: string, platform = PLATFORM) {
+  const { control: before } = await readControl(token);
+  const lastClaim = COLOR_BREAK_COLORS.map((color) => before.seats[color]?.at)
+    .filter((at): at is string => Boolean(at))
+    .sort()
+    .pop();
+  const liveId = lastClaim ? await getCurrentLiveId(platform) : null;
+  const extras =
+    lastClaim && liveId
+      ? await prisma.liveStreamOrder.findMany({
+          where: {
+            platform,
+            liveId,
+            productName: { contains: "break", mode: "insensitive" },
+            createdAt: { lte: new Date(lastClaim) },
+          },
+          select: { id: true, productName: true },
+          take: 200,
+        })
+      : [];
+  const extraIds = extras.filter((o) => parseColorBreakProduct(o.productName)).map((o) => o.id);
+
   const control = await updateBreak(token, (c) => {
     const seatedOrders = COLOR_BREAK_COLORS.map((color) => c.seats[color]?.orderId).filter(
       (id): id is number => typeof id === "number"
     );
-    c.usedOrderIds = [...c.usedOrderIds, ...seatedOrders];
+    c.usedOrderIds = Array.from(new Set([...c.usedOrderIds, ...seatedOrders, ...extraIds]));
     c.seats = {};
     c.packs = [];
     c.fullAt = null;
@@ -266,8 +292,13 @@ export async function resetColorBreak(token: string) {
  * primera de cada color). Idempotente: se puede llamar en cada lote de la
  * extensión. Devuelve cuántos lugares se tomaron.
  */
-export async function claimColorBreakSeatsFromOrders(token: string, platform = PLATFORM): Promise<number> {
-  const liveId = await getCurrentLiveId(platform);
+export async function claimColorBreakSeatsFromOrders(
+  token: string,
+  platform = PLATFORM,
+  /** El live del lote (la ingesta lo sabe aunque aún no esté registrado como "actual"). */
+  batchLiveId: string | null = null
+): Promise<number> {
+  const liveId = batchLiveId ?? (await getCurrentLiveId(platform));
   if (!liveId) return 0;
   const orders = await prisma.liveStreamOrder.findMany({
     where: { platform, liveId, productName: { contains: "break", mode: "insensitive" } },

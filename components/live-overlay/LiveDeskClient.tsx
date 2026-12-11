@@ -25,6 +25,7 @@ import VideoTrimmer from "@/components/live-overlay/VideoTrimmer";
 import LiveOrdersPanel from "@/components/live-stream/OrdersPanel";
 import ColorBreakPanel from "@/components/live-overlay/ColorBreakPanel";
 import DuelPanel from "@/components/live-overlay/DuelPanel";
+import SandboxPanel from "@/components/live-overlay/SandboxPanel";
 import LiveCountersManager, {
   CountersMasterToggle,
   EditableCount,
@@ -62,6 +63,8 @@ import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
 type LiveDeskClientProps = {
   overlayToken: string | null;
   tokenEnvKey: string;
+  /** Sandbox local (LIVE_SANDBOX=1): muestra la fila de prueba. */
+  sandbox?: boolean;
 };
 
 type FlattenedCardResult = LiveOverlayCard & {
@@ -438,6 +441,7 @@ function DeskSectionHeader({
 export default function LiveDeskClient({
   overlayToken,
   tokenEnvKey,
+  sandbox = false,
 }: LiveDeskClientProps) {
   const { region } = useRegion();
   const [origin, setOrigin] = useState("");
@@ -3033,17 +3037,23 @@ export default function LiveDeskClient({
                 />
               </div>
             ) : desktopTab === "duel" ? (
-              <DuelPanel
-                variant="desktop"
-                duel={state.duel}
-                queue={state.orderQueue}
-                runAction={runAction}
-                actionLoading={actionLoading}
-              />
+              <div className="flex flex-col gap-6">
+                {sandbox ? <SandboxPanel overlayToken={overlayToken} onChanged={() => loadState().catch(() => {})} /> : null}
+                <DuelPanel
+                  variant="desktop"
+                  duel={state.duel}
+                  queue={state.orderQueue}
+                  runAction={runAction}
+                  actionLoading={actionLoading}
+                />
+              </div>
             ) : desktopTab === "scenes" ? (
               scenesPanel
             ) : desktopTab === "orders" ? (
-              <LiveOrdersPanel />
+              <div className="flex flex-col gap-6">
+                {sandbox ? <SandboxPanel overlayToken={overlayToken} onChanged={() => loadState().catch(() => {})} /> : null}
+                <LiveOrdersPanel />
+              </div>
             ) : desktopTab === "bracket" ? (
               bracketPanel
             ) : (
@@ -3374,7 +3384,8 @@ export default function LiveDeskClient({
             </div>
 
             {mobileCountersMode === "duel" ? (
-              <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+                {sandbox ? <SandboxPanel overlayToken={overlayToken} onChanged={() => loadState().catch(() => {})} /> : null}
                 <DuelPanel
                   variant="mobile"
                   duel={state.duel}

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sandboxLiveId } from "@/lib/live-stream/sandbox";
 import { getToken } from "next-auth/jwt";
 import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
@@ -88,7 +89,7 @@ export async function GET(request: NextRequest) {
   const current = pickCurrentLive(lives);
 
   const requestedLive = params.get("liveId");
-  const liveId = requestedLive === "all" ? null : requestedLive || current?.liveId || null;
+  const liveId = requestedLive === "all" ? null : requestedLive || sandboxLiveId() || current?.liveId || null;
   const liveWhere = liveId ? { liveId } : {};
   const selected = liveId ? lives.find((row) => row.liveId === liveId) ?? null : null;
 

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { sandboxLiveId } from "./sandbox";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import {
@@ -76,6 +77,9 @@ export function pickCurrentLive<T extends LiveRow>(lives: T[]): T | null {
 }
 
 export async function getCurrentLiveId(platform = PLATFORM): Promise<string | null> {
+  // Sandbox local: la fila es la de prueba (ver sandbox.ts).
+  const sandbox = sandboxLiveId();
+  if (sandbox) return sandbox;
   const lives = await prisma.liveStreamLive.findMany({
     where: { platform },
     orderBy: { lastSeenAt: "desc" },

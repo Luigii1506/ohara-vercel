@@ -327,6 +327,10 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (choque VS, ganador/empate con confeti) en `components/live-overlay/scenes/Duel.tsx`. Panel:
   Live Desk → pestaña "Duelo 1vs1" (`DuelPanel`; en celular: Contadores → ⚔️ Duelo); teclado: `duel_add|duel_undo|duel_pack|duel_toggle|duel_start|
   duel_finish|duel_next|duel_cancel` (página "Ohara · Duelo", plugin v1.6).
+- **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
+  `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
+  el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para
+  crear compras falsas, simular chat (números del duelo) y borrarlas (`/api/admin/live-sandbox`).
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
   otro procesador en `ingest.ts` sobre los mismos eventos.

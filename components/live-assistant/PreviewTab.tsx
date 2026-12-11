@@ -1,0 +1,88 @@
+"use client";
+
+import { useState } from "react";
+import { Eye, Play } from "lucide-react";
+import { api, Button, Card, CopyButton, ErrorNote, inputClass, number } from "./shared";
+
+const TOOLS = [
+  { key: "live_ahora", label: "live_ahora", help: "Todo el contexto del live en una llamada: estado, fila, duelo, resumen, preguntas y chat reciente.", arg: null },
+  { key: "quien_es", label: "quien_es", help: "Una persona: perfil, compras, lore y lo último que escribió.", arg: "Nombre como lo dirías (ej. no soy yo)" },
+  { key: "buscar_chat", label: "buscar_chat", help: "Busca palabras en el chat de todos los lives.", arg: "Qué buscar (ej. manga luffy)" },
+  { key: "chisme", label: "chisme", help: "Lore y lo que ha pasado en otros lives.", arg: "Tema (opcional)" },
+  { key: "precio_carta", label: "precio_carta", help: "Precio de mercado de una carta (US$ y MXN).", arg: "Carta o código (ej. OP01-120)" },
+] as const;
+type ToolKey = (typeof TOOLS)[number]["key"];
+
+export default function PreviewTab() {
+  const [tool, setTool] = useState<ToolKey>("live_ahora");
+  const [arg, setArg] = useState("");
+  const [result, setResult] = useState<{ text: string; chars: number; ms: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const current = TOOLS.find((t) => t.key === tool)!;
+  const needsArg = current.arg !== null && tool !== "chisme";
+
+  const run = async () => {
+    setLoading(true);
+    setError(null);
+    const started = performance.now();
+    try {
+      const data = await api<{ text: string; chars: number }>(`view=preview&tool=${tool}&arg=${encodeURIComponent(arg.trim())}`);
+      setResult({ ...data, ms: Math.round(performance.now() - started) });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Card title="Lo que ve Muse" icon={Eye} description="Prueba cada herramienta del conector y ve exactamente el texto que le llega a Muse.">
+        <div className="flex flex-wrap gap-1.5">
+          {TOOLS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => {
+                setTool(t.key);
+                setResult(null);
+              }}
+              className={`rounded-full px-3 py-1.5 font-mono text-xs font-bold transition ${
+                tool === t.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <p className="text-sm text-slate-600">{current.help}</p>
+        <form
+          className="flex flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!needsArg || arg.trim()) run();
+          }}
+        >
+          {current.arg ? <input value={arg} onChange={(e) => setArg(e.target.value)} placeholder={current.arg} className={inputClass} /> : null}
+          <Button type="submit" icon={Play} busy={loading} disabled={needsArg && !arg.trim()}>
+            Ver
+          </Button>
+        </form>
+      </Card>
+
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
+      {result ? (
+        <Card
+          title={<span className="font-mono text-sm">{tool}</span>}
+          description={`${number(result.chars)} caracteres · ${(result.ms / 1000).toFixed(1)} s`}
+          action={<CopyButton text={result.text} />}
+        >
+          <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap break-words rounded-2xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-800">
+            {result.text}
+          </pre>
+        </Card>
+      ) : null}
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, Crown, Loader2, RefreshCw, RotateCcw, SkipForward, Swords, Undo2, UserX, X } from "lucide-react";
+import { ArrowLeftRight, Crown, Loader2, Repeat, RefreshCw, RotateCcw, SkipForward, Swords, Undo2, UserX, X } from "lucide-react";
 import {
   DUEL_SIDE_META,
   createEmptyDuel,
@@ -19,7 +19,7 @@ import type { CounterActionResult } from "@/components/live-overlay/LiveCounters
  *           (o lo pones aquí). Puedes cambiar a cualquiera por otra orden de la fila.
  *   Batalla → un botón por carta (poder en miles) a cada lado; "Pasar turno"
  *           cuando termina su sobre.
- *   Resultado → "Siguiente duelo" carga a los dos siguientes.
+ *   Resultado → "Siguiente duelo" carga a los dos siguientes, o "Revancha" repite con los mismos.
  * Lo mismo está en el teclado (página "Ohara · Duelo").
  */
 
@@ -179,13 +179,13 @@ export default function DuelPanel({
               </button>
               {confirm === "cancel" ? (
                 <ConfirmRow
-                  text="¿Cancelar la batalla? Se borran los puntos y vuelven al lobby (no se despacha nada)."
+                  text="¿Reiniciar la batalla? Se borran los puntos y vuelven al lobby los mismos dos con sus números (no se despacha nada)."
                   onYes={() => act({ action: "duel_cancel" }, "duel-cancel")}
                   onNo={() => setConfirm(null)}
                 />
               ) : (
                 <button type="button" onClick={() => setConfirm("cancel")} className="text-xs font-semibold text-slate-400 underline">
-                  Cancelar batalla
+                  Reiniciar batalla
                 </button>
               )}
               <p className="w-full text-xs text-slate-500">
@@ -193,7 +193,21 @@ export default function DuelPanel({
               </p>
             </div>
           ) : (
-            <ResultRow duel={duel} />
+            <div className="flex flex-col gap-2">
+              <ResultRow duel={duel} />
+              <button
+                type="button"
+                disabled={busy("duel-rematch")}
+                onClick={() => act({ action: "duel_rematch" }, "duel-rematch")}
+                className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-black text-slate-900 transition disabled:opacity-60"
+              >
+                {busy("duel-rematch") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Repeat className="h-4 w-4" />}
+                Revancha (mismos peleadores)
+              </button>
+              <p className="text-xs text-slate-500">
+                Vuelven al lobby con sus números (los pueden cambiar en el chat) y los puntos en cero. Sus órdenes ya salieron de la fila.
+              </p>
+            </div>
           )}
 
           {/* Siguiente duelo / reiniciar */}

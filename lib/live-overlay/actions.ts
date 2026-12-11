@@ -49,6 +49,7 @@ import {
   finishDuel,
   nextDuel,
   nextDuelPack,
+  rematchDuel,
   reloadDuelSeats,
   resetDuel,
   resolveDuelSide,
@@ -294,6 +295,7 @@ export type OverlayAction =
   | { action: "duel_undo"; token: string }
   | { action: "duel_finish"; token: string }
   | { action: "duel_cancel"; token: string }
+  | { action: "duel_rematch"; token: string }
   | { action: "duel_reset"; token: string };
 
 const sanitizeSceneType = (value: unknown): LiveOverlaySceneType | null => {
@@ -793,6 +795,7 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
     case "duel_undo":
     case "duel_finish":
     case "duel_cancel":
+    case "duel_rematch":
     case "duel_reset": {
       await runDuelAction(overlayToken, body);
       nextState = await getLiveOverlayState(overlayToken);
@@ -854,6 +857,8 @@ async function runDuelAction(token: string, body: DuelAction) {
       return finishDuel(token);
     case "duel_cancel":
       return cancelDuel(token);
+    case "duel_rematch":
+      return rematchDuel(token);
     case "duel_reset":
       return resetDuel(token);
   }

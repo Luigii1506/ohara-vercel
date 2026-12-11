@@ -213,6 +213,12 @@ export default function AdminDashboard() {
           icon: Activity,
           description: "Chat del live, cola de compras y encuestas por emoji (extensión de Chrome)",
         },
+        {
+          href: "/admin/live-assistant",
+          label: "Asistente (Muse)",
+          icon: Activity,
+          description: "Memoria del chat, perfiles de la comunidad y conector para tu Muse Charm",
+        },
       ],
     },
     {

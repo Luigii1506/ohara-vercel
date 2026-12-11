@@ -176,6 +176,7 @@ const NavBar = () => {
         { href: "/admin/tcg-sync", label: "TCG Sync", icon: RefreshCw, description: "Sincroniza catálogos con TCGplayer" },
         { href: "/admin/live-desk", label: "Live Desk", icon: Globe, description: "Overlay control para streaming y TikTok" },
         { href: "/admin/live-stream", label: "Stream Palmstreet", icon: Globe, description: "Chat, cola de compras y encuestas del live" },
+        { href: "/admin/live-assistant", label: "Asistente (Muse)", icon: Globe, description: "Memoria del chat y comunidad para tu Muse Charm" },
       ],
     },
     {

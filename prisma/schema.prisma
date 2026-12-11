@@ -1926,3 +1926,97 @@ enum EventCategory {
   INTERMEDIATE
   COMPETITIVE
 }
+
+// ─── Asistente del live (Muse / Muse Charm) ────────────────────────────────
+// Memoria que arma Ohara con el chat guardado (LiveStreamEvent) para que el
+// asistente de voz tenga contexto: perfil por espectador, resumen de cada live
+// y "lore" de la comunidad. Ver lib/live-assistant/.
+
+/// Perfil de un espectador (uno por cuenta de la plataforma).
+model LiveViewer {
+  id                Int       @id @default(autoincrement())
+  platform          String
+  /// userId de la plataforma, o "name:<usuario>" si no hay id.
+  viewerKey         String
+  userId            String?
+  username          String
+  /// Otros nombres con los que ha escrito.
+  aliases           String[]  @default([])
+  avatarUrl         String?
+  firstSeenAt       DateTime
+  lastSeenAt        DateTime
+  messageCount      Int       @default(0)
+  livesCount        Int       @default(0)
+  /// Perfil armado por la IA (LiveViewerProfile en lib/live-assistant/types.ts).
+  profile           Json?
+  /// Notas del dueño: mandan sobre lo que diga la IA.
+  ownerNotes        String?
+  /// Último LiveStreamEvent.id que la IA ya leyó de esta persona.
+  profiledThroughId Int       @default(0)
+  profiledAt        DateTime?
+  /// "!olvidame": sin perfil y fuera de todo lo que ve el asistente.
+  optOut            Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([platform, viewerKey])
+  @@index([platform, lastSeenAt])
+  @@index([platform, username])
+}
+
+/// Resumen vivo de un live (se actualiza cada ~1–2 min mientras hay chat).
+model LiveStreamDigest {
+  platform       String
+  liveId         String
+  summary        String    @default("")
+  /// { now, mood, topics[], openQuestions[], moments[] } (LiveDigestData).
+  data           Json?
+  /// Último LiveStreamEvent.id incluido en el resumen.
+  throughEventId Int       @default(0)
+  messageCount   Int       @default(0)
+  /// Pasada final al terminar el live (lore + perfiles).
+  consolidatedAt DateTime?
+  /// Candado para que dos procesos no lo actualicen a la vez.
+  lockedUntil    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@id([platform, liveId])
+}
+
+/// Chistes recurrentes, apodos y momentos memorables de la comunidad.
+model LiveCommunityLore {
+  id        Int      @id @default(autoincrement())
+  platform  String
+  /// gag | nickname | moment | fact
+  kind      String
+  title     String
+  text      String
+  usernames String[] @default([])
+  liveId    String?
+  /// LiveStreamEvent.id de donde salió.
+  evidence  Int[]    @default([])
+  /// Fijado por el dueño (siempre se manda).
+  pinned    Boolean  @default(false)
+  /// Oculto por el dueño (nunca se manda).
+  hidden    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([platform, hidden, updatedAt])
+}
+
+/// Configuración del asistente: cómo es el stream y la llave del conector.
+model LiveAssistantConfig {
+  platform         String    @id
+  /// Cómo es el stream, escrito por el dueño (humor, reglas, apodos…).
+  persona          String    @default("")
+  /// sha256 de la llave del conector (la llave solo se muestra al crearla).
+  connectorKeyHash String?
+  connectorKeyHint String?
+  connectorKeyAt   DateTime?
+  lastCallAt       DateTime?
+  lastTool         String?
+  callCount        Int       @default(0)
+  updatedAt        DateTime  @updatedAt
+}

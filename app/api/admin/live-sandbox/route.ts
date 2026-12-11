@@ -1,0 +1,107 @@
+import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/lib/prisma";
+import { getLiveOverlayToken } from "@/lib/live-overlay/token";
+import { getLiveOverlayState } from "@/lib/live-overlay/store";
+import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
+import { LIVE_SANDBOX_LIVE_ID, isLiveSandbox } from "@/lib/live-stream/sandbox";
+import { applyDuelChatTargets, fillDuelSeats } from "@/lib/live-stream/duel";
+import { fighterOf, isDuelSide } from "@/lib/live-overlay/duel";
+
+/**
+ * Sandbox local (ver lib/live-stream/sandbox.ts): órdenes de prueba en el live
+ * `sandbox-local` y chat simulado. Solo responde con LIVE_SANDBOX=1 en `next dev`.
+ *
+ *   GET                                   → órdenes de prueba
+ *   POST { op: "add", count?, product?, username? }   compras de prueba
+ *   POST { op: "chat", side?: "a"|"b", username?, text }  mensaje de chat simulado
+ *   POST { op: "clear" }                  borra las órdenes de prueba
+ */
+
+export const dynamic = "force-dynamic";
+
+const PLATFORM = "palmstreet";
+const NAMES = [
+  "luffy_fan", "zoro_sensei", "nami_money", "sanji_cook", "usopp_king", "chopper_md",
+  "robin_reads", "franky_super", "brook_yohoho", "jinbe_wave", "law_room", "ace_fire",
+  "shanks_red", "buggy_clown", "hancock_love", "yamato_oni", "kid_magnet", "smoker_g5",
+];
+const PRODUCTS = ["Sobre OP12", "Sobre OP11", "Sobre EB02", "Sobre OP10"];
+
+const disabled = () => NextResponse.json({ error: "Sandbox apagado: pon LIVE_SANDBOX=1 en .env.local (solo local)" }, { status: 404 });
+
+const listOrders = () =>
+  prisma.liveStreamOrder.findMany({
+    where: { platform: PLATFORM, liveId: LIVE_SANDBOX_LIVE_ID },
+    orderBy: { id: "asc" },
+    select: { id: true, username: true, productName: true, quantity: true, status: true, createdAt: true },
+  });
+
+async function refreshOverlay(token: string) {
+  const state = await getLiveOverlayState(token);
+  await broadcastLiveOverlayState(token, state).catch(() => {});
+}
+
+export async function GET() {
+  if (!isLiveSandbox()) return disabled();
+  return NextResponse.json({ ok: true, liveId: LIVE_SANDBOX_LIVE_ID, token: getLiveOverlayToken(), orders: await listOrders() });
+}
+
+export async function POST(request: NextRequest) {
+  if (!isLiveSandbox()) return disabled();
+  const token = getLiveOverlayToken();
+  if (!token) return NextResponse.json({ error: "Falta LIVE_OVERLAY_TOKEN" }, { status: 503 });
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+
+  switch (body.op) {
+    case "add": {
+      const count = Math.min(20, Math.max(1, Math.trunc(Number(body.count ?? 1)) || 1));
+      const existing = await prisma.liveStreamOrder.count({ where: { platform: PLATFORM, liveId: LIVE_SANDBOX_LIVE_ID } });
+      const product = typeof body.product === "string" && body.product.trim() ? body.product.trim() : null;
+      const custom = typeof body.username === "string" ? body.username.trim().replace(/^@+/, "") : "";
+      for (let i = 0; i < count; i += 1) {
+        const n = existing + i;
+        const username = custom || `${NAMES[n % NAMES.length]}${n >= NAMES.length ? Math.floor(n / NAMES.length) + 1 : ""}`;
+        await prisma.liveStreamOrder.create({
+          data: {
+            platform: PLATFORM,
+            liveId: LIVE_SANDBOX_LIVE_ID,
+            username,
+            userId: `sandbox-${username.toLowerCase()}`,
+            avatarUrl: null,
+            productName: product ?? PRODUCTS[n % PRODUCTS.length],
+            quantity: 1,
+            origin: "manual",
+            note: "sandbox",
+          },
+        });
+      }
+      await fillDuelSeats(token);
+      break;
+    }
+    case "chat": {
+      const text = String(body.text ?? "").trim();
+      if (!text) return NextResponse.json({ error: "Falta el texto" }, { status: 400 });
+      let username = typeof body.username === "string" ? body.username.trim().replace(/^@+/, "") : "";
+      let userId: string | null = username ? `sandbox-${username.toLowerCase()}` : null;
+      if (isDuelSide(body.side)) {
+        const state = await getLiveOverlayState(token);
+        const fighter = state.duel ? fighterOf(state.duel, body.side) : null;
+        if (!fighter) return NextResponse.json({ error: "Ese lado no tiene peleador" }, { status: 409 });
+        username = fighter.username;
+        userId = fighter.userId;
+      }
+      if (!username) return NextResponse.json({ error: "Falta quién escribe" }, { status: 400 });
+      await applyDuelChatTargets(token, [{ userId, username, text }]);
+      break;
+    }
+    case "clear": {
+      await prisma.liveStreamOrder.deleteMany({ where: { platform: PLATFORM, liveId: LIVE_SANDBOX_LIVE_ID } });
+      break;
+    }
+    default:
+      return NextResponse.json({ error: "op: add | chat | clear" }, { status: 400 });
+  }
+
+  await refreshOverlay(token);
+  return NextResponse.json({ ok: true, orders: await listOrders() });
+}

@@ -308,17 +308,14 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       if (tip) shoutouts.push({ kind: "tip", username: tip.username, avatarUrl: tip.avatarUrl, amount: tip.amount });
     }
 
-    // ── Procesador: número del duelo (mensaje que es SOLO un número) ────────
-    if (event.kind === "chat" && event.username && parseDuelTarget(event.text) !== null) {
-      duelNumbers.push({ userId: event.userId ?? null, username: event.username, text: event.text ?? "" });
-    }
-
     // ── Procesador: votos de encuestas activas ──────────────────────────────
+    let votedNow = false;
     if (event.kind === "chat" && event.text && event.username) {
       polls ??= await activePolls(platform);
       for (const poll of polls) {
         const option = matchPollOption(poll.options, event.text);
         if (!option) continue;
+        votedNow = true;
         await recordVote(poll, normalizeVoter(event.username), {
           username: event.username,
           userId: event.userId ?? null,
@@ -330,6 +327,13 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         result.votes += 1;
         votedPolls.add(poll.id);
       }
+    }
+
+    // ── Procesador: número del duelo (mensaje que es SOLO un número) ────────
+    // Si ese mismo mensaje fue un voto ("1", "2"…) de una encuesta activa, no
+    // cuenta como número del duelo.
+    if (!votedNow && event.kind === "chat" && event.username && parseDuelTarget(event.text) !== null) {
+      duelNumbers.push({ userId: event.userId ?? null, username: event.username, text: event.text ?? "" });
     }
   }
 

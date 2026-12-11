@@ -125,7 +125,12 @@ function seatFromQueue(duel: LiveOverlayDuel, rows: QueueRow[]) {
 }
 
 /** Duelo nuevo en el lobby con los dos primeros de la fila. */
-async function freshLobby(duel: LiveOverlayDuel, rows: QueueRow[]) {
+/** Sin movimiento del duelo en este tiempo = live nuevo: la cuenta vuelve a "Duelo #1". */
+const NEW_LIVE_GAP_MS = 6 * 60 * 60 * 1000;
+
+function freshLobby(duel: LiveOverlayDuel, rows: QueueRow[]) {
+  const last = duel.event?.at ?? duel.finishedAt ?? duel.startedAt;
+  if (!last || Date.now() - Date.parse(last) > NEW_LIVE_GAP_MS) duel.number = 0;
   duel.phase = "lobby";
   duel.round = newId();
   duel.number += 1;

@@ -1504,6 +1504,8 @@ model LiveOverlayState {
   /// Break de colores: { active, seats, packs, fullAt, event, round, usedOrderIds }.
   /// Ver lib/live-stream/colorBreak.ts.
   colorBreak     Json?
+  /// Duelo 1vs1: { active, phase, a, b, log, result, event… }. Ver lib/live-stream/duel.ts.
+  duel           Json?
   updatedAt      DateTime @updatedAt
 }
 

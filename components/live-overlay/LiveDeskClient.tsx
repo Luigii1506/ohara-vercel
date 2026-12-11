@@ -24,6 +24,7 @@ import { LIVE_OVERLAY_COMBOS } from "@/lib/live-overlay/combos";
 import VideoTrimmer from "@/components/live-overlay/VideoTrimmer";
 import LiveOrdersPanel from "@/components/live-stream/OrdersPanel";
 import ColorBreakPanel from "@/components/live-overlay/ColorBreakPanel";
+import DuelPanel from "@/components/live-overlay/DuelPanel";
 import LiveCountersManager, {
   CountersMasterToggle,
   EditableCount,
@@ -112,6 +113,7 @@ const EMPTY_STATE: LiveOverlayState = {
   poll: null,
   orderQueue: null,
   colorBreak: null,
+  duel: null,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -466,7 +468,7 @@ export default function LiveDeskClient({
   // buscar/seleccionar carta en vivo, "effects" = escenas/efectos).
   const [mobileTab, setMobileTab] = useState<MobileTab>("counters");
   // Mobile → Contadores: "play" = steppers grandes, "manage" = CRUD.
-  const [mobileCountersMode, setMobileCountersMode] = useState<"play" | "manage" | "break">(
+  const [mobileCountersMode, setMobileCountersMode] = useState<"play" | "manage" | "break" | "duel">(
     "play"
   );
   const [desktopTab, setDesktopTab] = useState<DeskTab>("cards");
@@ -3014,6 +3016,13 @@ export default function LiveDeskClient({
                   runAction={runAction}
                   actionLoading={actionLoading}
                 />
+                <DuelPanel
+                  variant="desktop"
+                  duel={state.duel}
+                  queue={state.orderQueue}
+                  runAction={runAction}
+                  actionLoading={actionLoading}
+                />
                 <ColorBreakPanel
                   variant="desktop"
                   colorBreak={state.colorBreak}
@@ -3330,11 +3339,12 @@ export default function LiveDeskClient({
               />
             </div>
             {/* Jugar (steppers) ↔ Gestionar (crear/editar/borrar). */}
-            <div className="grid shrink-0 grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1">
+            <div className="grid shrink-0 grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1">
               {(
                 [
                   ["play", "Contar"],
                   ["manage", "Gestionar"],
+                  ["duel", "⚔️ Duelo"],
                   ["break", "🎨 Break"],
                 ] as const
               ).map(([mode, label]) => (
@@ -3353,7 +3363,17 @@ export default function LiveDeskClient({
               ))}
             </div>
 
-            {mobileCountersMode === "break" ? (
+            {mobileCountersMode === "duel" ? (
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <DuelPanel
+                  variant="mobile"
+                  duel={state.duel}
+                  queue={state.orderQueue}
+                  runAction={runAction}
+                  actionLoading={actionLoading}
+                />
+              </div>
+            ) : mobileCountersMode === "break" ? (
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <ColorBreakPanel
                   variant="mobile"

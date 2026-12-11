@@ -313,6 +313,20 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (franja/lista/tablero/avisos de turno); meta, carta, encuesta y banner van en el centro libre
   (`COLOR_BREAK_CENTER`) y efectos, sonidos, videos y agradecimientos siguen igual. Panel: Live Desk → Contadores
   (`ColorBreakPanel`); teclado: `break_add|break_undo|break_toggle` (página "Ohara · Break", plugin v1.5).
+- Duelo 1vs1 (`lib/live-overlay/duel.ts` puro + `lib/live-stream/duel.ts` servidor; columna JSON
+  `LiveOverlayState.duel`): pelean dos órdenes de la fila (por defecto las 2 primeras de compradores
+  distintos; el dueño puede cambiarlas en el lobby). Fases `idle → lobby → fight → result`. Lobby: cada
+  peleador escribe en el chat SOLO un número (`parseDuelTarget`, por userId; `applyDuelChatTargets` en
+  `ingest.ts`) o el dueño lo pone; sin los dos no inicia. Desde el lobby quedan fijos (un VIP no les
+  quita el lugar); lugares vacíos se llenan con compras nuevas (`fillDuelSeats`). Batalla: sobres
+  alternados (`duel_pack` pasa el turno), cada carta suma su poder EN MILES (`duel_points`, 1–20) a
+  quien tiene el turno; todo sale de `log` (marcador, turno, deshacer). Gana el más cercano a su número
+  (distancia absoluta, pasarse no pierde; igual = empate). `duel_finish` anuncia y despacha las dos
+  órdenes (`dispatchOrderById`); `duel_next` carga a los siguientes. Overlay: barra compacta en la
+  columna de la zona segura (NO oculta nada; resta su alto al escenario) + escenas de unos segundos
+  (choque VS, ganador/empate con confeti) en `components/live-overlay/scenes/Duel.tsx`. Panel:
+  Live Desk → Contadores (`DuelPanel`); teclado: `duel_add|duel_undo|duel_pack|duel_toggle|duel_start|
+  duel_finish|duel_next|duel_cancel` (página "Ohara · Duelo", plugin v1.6).
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
   otro procesador en `ingest.ts` sobre los mismos eventos.

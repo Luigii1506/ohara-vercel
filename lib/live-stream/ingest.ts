@@ -8,6 +8,8 @@ import { pushOverlayState } from "./overlayPush";
 import { announceShoutout, announceVipJumps } from "./orderQueue";
 import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips";
 import { claimColorBreakSeatsFromOrders } from "./colorBreak";
+import { applyDuelChatTargets, fillDuelSeats, type DuelChatMessage } from "./duel";
+import { parseDuelTarget } from "@/lib/live-overlay/duel";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import {
   matchPollOption,
@@ -30,6 +32,8 @@ import {
  *     → lista de órdenes de la plataforma: crea las que faltan (backfill) y
  *       actualiza número/estado (cancelaciones, reembolsos)
  *     → break de colores: las órdenes "Break Rojo"… toman su lugar
+ *     → duelo 1vs1: el número que escribe cada peleador en el chat; las
+ *       compras nuevas llenan lugares vacíos del lobby
  *     → LiveStreamLive (latido, espectadores, pestañas, resumen de ventas)
  *
  * Idempotente: reenviar el mismo lote (reintentos, dos pestañas, dos
@@ -215,6 +219,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   let polls: Awaited<ReturnType<typeof activePolls>> | null = null;
   const votedPolls = new Set<number>();
   const newOrderIds: number[] = [];
+  const duelNumbers: DuelChatMessage[] = [];
   let newVips = 0;
   const shoutouts: Parameters<typeof announceShoutout>[1][] = [];
 
@@ -301,6 +306,11 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       }
       const tip = parseTip(event.payload);
       if (tip) shoutouts.push({ kind: "tip", username: tip.username, avatarUrl: tip.avatarUrl, amount: tip.amount });
+    }
+
+    // ── Procesador: número del duelo (mensaje que es SOLO un número) ────────
+    if (event.kind === "chat" && event.username && parseDuelTarget(event.text) !== null) {
+      duelNumbers.push({ userId: event.userId ?? null, username: event.username, text: event.text ?? "" });
     }
 
     // ── Procesador: votos de encuestas activas ──────────────────────────────
@@ -392,6 +402,19 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         }
       } catch (error) {
         console.error("[live-stream] color break seats failed:", error);
+      }
+    }
+  }
+
+  // Duelo 1vs1: números del chat de los peleadores + lugares vacíos del lobby.
+  if (duelNumbers.length || newOrderIds.length || result.platformOrders?.backfilled) {
+    const token = getLiveOverlayToken();
+    if (token) {
+      try {
+        if (duelNumbers.length && (await applyDuelChatTargets(token, duelNumbers))) overlayDirty = true;
+        if ((newOrderIds.length || result.platformOrders?.backfilled) && (await fillDuelSeats(token))) overlayDirty = true;
+      } catch (error) {
+        console.error("[live-stream] duel failed:", error);
       }
     }
   }

@@ -35,6 +35,7 @@ import { playOverlaySfx, ensureOverlayAudio } from "@/lib/live-overlay/sfx";
 import BracketView from "@/components/live-overlay/BracketView";
 import BattleArena from "@/components/live-overlay/BattleArena";
 import ColorBreakStage, { COLOR_BREAK_CENTER } from "@/components/live-overlay/scenes/ColorBreak";
+import { DUEL_BAR_H, DuelBar, DuelSplash } from "@/components/live-overlay/scenes/Duel";
 
 type OverlayCanvasClientProps = {
   token: string;
@@ -352,6 +353,7 @@ const EMPTY_STATE: LiveOverlayState = {
   poll: null,
   orderQueue: null,
   colorBreak: null,
+  duel: null,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -936,8 +938,12 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   const queueSideW = orderQueue?.view === "avatars" ? QUEUE_AVATARS_W : QUEUE_LIST_W;
   const queueOnRight = showQueueList && orderQueue?.side === "right";
   const queueStripBottom = orderQueue?.strip === "bottom";
+  // Duelo 1vs1: barra compacta en la columna (no oculta nada más).
+  const duel = state.duel;
+  const showDuelBar = Boolean(duel?.active && duel.phase !== "idle");
   const stageH =
     SAFE_ZONE.height -
+    (showDuelBar ? DUEL_BAR_H + STAGE_GAP : 0) -
     (pollStripH ? pollStripH + STAGE_GAP : 0) -
     (showQueueMini ? QUEUE_STRIP_H + STAGE_GAP : 0) -
     (goal ? GOAL_STRIP_H + STAGE_GAP : 0) -
@@ -1312,6 +1318,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
             <QueueStrip queue={orderQueue} width={SAFE_ZONE.width - SHADOW_ROOM} />
           ) : null}
 
+          {/* Duelo 1vs1: barra compacta (peleadores, números, marcador, turno) */}
+          {showDuelBar && duel ? <DuelBar duel={duel} width={SAFE_ZONE.width - SHADOW_ROOM + 10} /> : null}
+
           {/* Encuesta del chat (arriba): franja compacta, no tapa el centro */}
           {showPoll && poll && poll.position === "top" ? (
             <div className="flex shrink-0" style={{ paddingLeft: POLL_SIDE_INSET }}>
@@ -1559,6 +1568,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
         {queueAnnounce ? <QueueAnnounceCard key={queueAnnounce.id} announce={queueAnnounce} className={hudFont.className} /> : null}
         </>
         )}
+
+        {/* Duelo 1vs1: choque VS al iniciar y ganador al final (unos segundos) */}
+        {duel?.active ? <DuelSplash duel={duel} /> : null}
 
         {/* Agradecimientos (suscripción / propina): también con el break prendido */}
         <QueueKeyframes />

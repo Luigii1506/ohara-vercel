@@ -168,7 +168,7 @@ export default function LiveAssistantClient() {
   useEffect(loadOverview, [loadOverview]);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 pb-24">
+    <div className="mx-auto flex h-fit w-full max-w-5xl flex-col gap-4 self-start p-4 pb-24">
       <header className="flex flex-col gap-1">
         <h1 className="flex items-center gap-2 text-2xl font-black text-slate-900">
           <Bot className="h-7 w-7" /> Asistente del live
@@ -192,17 +192,17 @@ export default function LiveAssistantClient() {
         ) : null}
       </header>
 
-      <nav className="flex gap-1 overflow-x-auto rounded-2xl bg-slate-100 p-1">
+      <nav className="sticky top-2 z-20 grid shrink-0 grid-cols-5 gap-1 rounded-2xl border border-slate-200 bg-white/90 p-1 shadow-sm backdrop-blur">
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             type="button"
             onClick={() => setTab(key)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold transition ${
-              tab === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center text-[11px] font-bold leading-tight transition sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm ${
+              tab === key ? "bg-slate-900 text-white shadow-sm" : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
-            <Icon className="h-4 w-4" /> {label}
+            <Icon className="h-4 w-4 shrink-0" /> <span>{label}</span>
           </button>
         ))}
       </nav>

@@ -320,6 +320,32 @@ export async function cancelDuel(token: string) {
   });
 }
 
+/**
+ * Revancha: otra batalla con los MISMOS dos peleadores (desde el resultado o a
+ * mitad de una batalla). Vuelve al lobby con sus números (se pueden cambiar por
+ * chat o a mano) y los puntos en cero. No toca la fila: sus órdenes ya se
+ * despacharon al finalizar (o se despachan al finalizar esta).
+ */
+export async function rematchDuel(token: string) {
+  return updateDuel(token, (duel) => {
+    if (duel.phase !== "result" && duel.phase !== "fight") {
+      throw new DuelError("La revancha es después de una batalla", 409);
+    }
+    if (!duel.a || !duel.b) throw new DuelError("Faltan peleadores para la revancha", 409);
+    if (duel.phase === "result") {
+      duel.number += 1;
+      duel.round = newId();
+    }
+    duel.phase = "lobby";
+    duel.active = true;
+    duel.log = [];
+    duel.startedAt = null;
+    duel.finishedAt = null;
+    duel.result = null;
+    duel.event = { id: newId(), kind: "load", side: null, at: now() };
+  });
+}
+
 /** Apaga y limpia todo (no toca la fila). */
 export async function resetDuel(token: string) {
   return updateDuel(token, (duel) => {

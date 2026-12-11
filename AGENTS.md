@@ -322,11 +322,12 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   alternados (`duel_pack` pasa el turno), cada carta suma su poder EN MILES (`duel_points`, 1–20) a
   quien tiene el turno; todo sale de `log` (marcador, turno, deshacer). Gana el más cercano a su número
   (distancia absoluta, pasarse no pierde; igual = empate). `duel_finish` anuncia y despacha las dos
-  órdenes (`dispatchOrderById`); `duel_next` carga a los siguientes. Overlay: barra compacta en la
+  órdenes (`dispatchOrderById`); `duel_next` carga a los siguientes; `duel_rematch` ("Revancha") repite con los
+  mismos dos (al lobby con sus números, puntos en cero; desde el resultado suma un número al duelo). Overlay: barra compacta en la
   columna de la zona segura (NO oculta nada; resta su alto al escenario) + escenas de unos segundos
   (choque VS, ganador/empate con confeti) en `components/live-overlay/scenes/Duel.tsx`. Panel:
   Live Desk → pestaña "Duelo 1vs1" (`DuelPanel`; en celular: Contadores → ⚔️ Duelo); teclado: `duel_add|duel_undo|duel_pack|duel_toggle|duel_start|
-  duel_finish|duel_next|duel_cancel` (página "Ohara · Duelo", plugin v1.6).
+  duel_finish|duel_next|duel_cancel|duel_rematch` (página "Ohara · Duelo", plugin v1.6).
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para

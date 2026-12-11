@@ -77,6 +77,7 @@ import {
  *   duel_finish                             ganador + despacha las órdenes de los dos
  *   duel_next                               carga a los dos siguientes de la fila
  *   duel_cancel                             cancela la batalla (sin despachar), vuelve al lobby
+ *   duel_rematch                            revancha: mismos peleadores, otra batalla (vuelve al lobby)
  */
 
 export const dynamic = "force-dynamic";
@@ -119,6 +120,7 @@ const DEVICE_ACTIONS = new Set([
   "duel_finish",
   "duel_next",
   "duel_cancel",
+  "duel_rematch",
 ]);
 
 const MAX_CONFETTI_BURSTS = 20;
@@ -504,6 +506,7 @@ export async function POST(request: NextRequest) {
   if (action === "duel_finish") payload = { action: "duel_finish" };
   if (action === "duel_next") payload = { action: "duel_next" };
   if (action === "duel_cancel") payload = { action: "duel_cancel" };
+  if (action === "duel_rematch") payload = { action: "duel_rematch" };
 
   if (action === "toggle_counters" || COUNTER_ACTIONS.has(action)) {
     const current = await getLiveOverlayState(overlayToken);

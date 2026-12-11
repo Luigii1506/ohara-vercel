@@ -123,6 +123,7 @@ async function handle(message: RpcRequest) {
   switch (method) {
     case "initialize": {
       const requested = String(params.protocolVersion ?? "");
+      await recordConnectorCall("conexión");
       return rpcResult(id, {
         protocolVersion: SUPPORTED_VERSIONS.includes(requested) ? requested : SUPPORTED_VERSIONS[1],
         capabilities: { tools: { listChanged: false } },
@@ -140,7 +141,8 @@ async function handle(message: RpcRequest) {
       const args = (params.arguments && typeof params.arguments === "object" ? params.arguments : {}) as Record<string, unknown>;
       try {
         const text = await runTool(name, args);
-        void recordConnectorCall(name);
+        // Con await: en Vercel lo que queda pendiente tras responder se pierde.
+        await recordConnectorCall(name);
         return rpcResult(id, { content: [{ type: "text", text }], isError: false });
       } catch (error) {
         console.error(`[mcp] ${name} falló:`, error);

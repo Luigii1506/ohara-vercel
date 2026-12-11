@@ -2018,5 +2018,9 @@ model LiveAssistantConfig {
   lastCallAt       DateTime?
   lastTool         String?
   callCount        Int       @default(0)
+  /// Último intento rechazado (401) del conector, sin la llave: encabezados,
+  /// esquema, largo y últimos 4 caracteres, para diagnosticar la conexión.
+  lastRejectAt     DateTime?
+  lastReject       Json?
   updatedAt        DateTime  @updatedAt
 }

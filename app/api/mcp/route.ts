@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { recordConnectorCall, verifyConnectorKey } from "@/lib/live-assistant/config";
+import { recordConnectorCall, recordConnectorReject, verifyConnectorKey } from "@/lib/live-assistant/config";
 import { cardPrice, gossip, liveNow, searchChat, whoIs } from "@/lib/live-assistant/context";
 
 /**
@@ -195,7 +195,9 @@ function authFailureInfo(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   if (!(await verifyConnectorKey(bearer(request)))) {
-    console.warn("[mcp] 401", JSON.stringify(authFailureInfo(request)));
+    const info = authFailureInfo(request);
+    console.warn("[mcp] 401", JSON.stringify(info));
+    await recordConnectorReject({ ...info, method: "POST" });
     return NextResponse.json(rpcError(null, -32001, "Llave inválida"), {
       status: 401,
       headers: { "WWW-Authenticate": 'Bearer realm="ohara-live"' },
@@ -218,7 +220,9 @@ export async function POST(request: NextRequest) {
 
 /** Sin stream de servidor (SSE): el cliente usa solo POST. */
 export async function GET(request: NextRequest) {
-  console.warn("[mcp] GET", JSON.stringify(authFailureInfo(request)));
+  const info = authFailureInfo(request);
+  console.warn("[mcp] GET", JSON.stringify(info));
+  await recordConnectorReject({ ...info, method: "GET" });
   return NextResponse.json({ error: "Usa POST (MCP Streamable HTTP, sin SSE)" }, { status: 405, headers: { Allow: "POST" } });
 }
 

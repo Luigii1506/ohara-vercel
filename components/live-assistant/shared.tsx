@@ -17,6 +17,16 @@ export type Overview = {
     lastCallAt: string | null;
     lastTool: string | null;
     callCount: number;
+    lastRejectAt: string | null;
+    lastReject: {
+      method?: string;
+      ua?: string | null;
+      keyHeaders?: string[];
+      authScheme?: string | null;
+      keyLength?: number;
+      keyStart?: string | null;
+      keyEnd?: string | null;
+    } | null;
   };
   ai: { model: string; claude: boolean; deepseek: boolean };
   stats: { viewers: number; profiled: number; optOut: number; lore: number; digests: number; pendingProfiles: number };

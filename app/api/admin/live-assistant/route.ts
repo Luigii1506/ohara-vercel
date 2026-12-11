@@ -86,6 +86,8 @@ export async function GET(request: NextRequest) {
         lastCallAt: config.lastCallAt,
         lastTool: config.lastTool,
         callCount: config.callCount,
+        lastRejectAt: config.lastRejectAt,
+        lastReject: config.lastReject,
       },
       ai: {
         model: LIVE_ASSISTANT_MODEL,

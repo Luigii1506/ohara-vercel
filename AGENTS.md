@@ -319,6 +319,25 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 
 ---
 
+## 🔎 Escáner de cartas en vivo (`/admin/live-scan`)
+
+La cámara del stream (cenital, arriba de la mesa) ve la carta y una etiqueta muestra su precio.
+
+- `lib/cards/scanIdentify.ts` — reconocimiento compartido con `/scan`. Claude (Haiku 5.5,
+  `CARD_SCAN_MODEL`; llave `ANTHROPIC_API_KEY` o `CLAUDE_API_KEY`) lee nombre, costo, poder, color
+  y, si se alcanza, el código impreso (por webcam casi nunca: no debe inventar dígitos). Se buscan
+  candidatas por código + nombre y se ordenan por esos datos; `pickVariant` compara el arte contra
+  todas las versiones (normal, alterna, manga, SP…) porque el precio cambia mucho entre ellas.
+- `app/api/admin/live-card-scan` — `mode=read` (lee; devuelve la carta o las versiones a comparar)
+  y `mode=pick` (elige la versión). Dos pasos para mostrar el nombre rápido (~2.5 s) y el precio
+  después (~5 s). Las cartas vienen con la forma de `show_card` del overlay.
+- `components/live-scan/LiveScanClient.tsx` — cámara + zona (clic para moverla, carta acostada),
+  detector local (movimiento / cambio / zona vacía aprendida: la IA solo se llama con algo nuevo y
+  quieto), Espacio = escanear ya, historial con total, opción de mandar al overlay (`show_card`).
+- Costo aprox.: US$0.0006 por carta.
+
+---
+
 ## 🔐 Authentication / Autenticación
 
 ### NextAuth Configuration / Configuración

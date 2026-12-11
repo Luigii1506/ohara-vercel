@@ -62,6 +62,15 @@ type LoreReply = {
   update: { id: number; text: string; usernames: string[] }[];
 };
 
+/** Quita las referencias a mensajes (#123) que la IA a veces deja en el texto. */
+export const cleanLoreText = (text: unknown) =>
+  String(text ?? "")
+    .replace(/\s*\(\s*(?:#?\d+[\s,;y]*)*\)/g, "")
+    .replace(/\s*#\d{2,}/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim()
+    .slice(0, 500);
+
 const cleanNames = (names: unknown) =>
   (Array.isArray(names) ? names : []).map((n) => String(n).replace(/^@+/, "").slice(0, 60)).filter(Boolean).slice(0, 6);
 
@@ -107,7 +116,7 @@ export async function consolidateLiveLore(platform: string, liveId: string) {
         platform,
         kind,
         title: String(item.title).slice(0, 120),
-        text: String(item.text).slice(0, 500),
+        text: cleanLoreText(item.text),
         usernames: cleanNames(item.usernames),
         liveId,
         evidence: (item.evidence ?? []).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 4),
@@ -119,7 +128,7 @@ export async function consolidateLiveLore(platform: string, liveId: string) {
     if (!editable.has(Number(item.id)) || !item.text) continue;
     await prisma.liveCommunityLore.update({
       where: { id: Number(item.id) },
-      data: { text: String(item.text).slice(0, 500), usernames: cleanNames(item.usernames) },
+      data: { text: cleanLoreText(item.text), usernames: cleanNames(item.usernames) },
     });
     updated += 1;
   }

@@ -1,0 +1,211 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { Check, KeyRound, PlugZap, ShieldAlert, Sparkles, Wand2 } from "lucide-react";
+import { ago, Button, Card, CopyButton, formatShortDay, number, post, Stat, textareaClass, useBusy, type Overview } from "./shared";
+
+/** Texto de personalidad que se pega en Muse (Identidad → personalidad / memoria). */
+export function soulText(persona: string) {
+  return [
+    "Te llamas Ohara chan: eres mi compa y co-host en mis lives de Ohara TCG (abro y vendo sobres y cartas de One Piece TCG en Palmstreet). Te hablo por voz mientras transmito y el chat te habla como \"Ohara chan\".",
+    "",
+    "Tengo conectado \"Ohara Live\". Reglas:",
+    "1. Cuando te pregunte cualquier cosa del live, del chat, de alguien del chat (un @usuario o un nombre que suene a usuario), de ventas, la fila, el duelo, encuestas o la comunidad, SIEMPRE consulta primero Ohara Live sin preguntarme: live_ahora para el contexto general, quien_es para una persona, buscar_chat para algo específico, chisme para el lore, precio_carta para precios.",
+    "2. Contéstame corto (1–3 frases), como amigo, en español mexicano y con humor. Estoy en vivo.",
+    "3. Si te pido que le eches carrilla a alguien, que sea con cariño y usando su perfil; nunca de salud, cuerpo, religión, política, sexualidad, dinero o familia.",
+    "4. No inventes: si no viene en Ohara Live, dímelo.",
+    "5. Si te pregunto qué te dice el chat, revisa la sección \"Te hablan a ti\" de live_ahora y contéstales tú directo, con su @.",
+    "",
+    "Cómo es mi stream:",
+    persona,
+  ].join("\n");
+}
+
+function Step({ n, done, title, children }: { n: number; done: boolean; title: ReactNode; children?: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black ${
+          done ? "bg-emerald-500 text-white" : "bg-slate-100 text-slate-500"
+        }`}
+      >
+        {done ? <Check className="h-4 w-4" /> : n}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
+        <span className={`text-sm font-bold ${done ? "text-slate-500" : "text-slate-900"}`}>{title}</span>
+        {children ? <div className="text-sm text-slate-600">{children}</div> : null}
+      </div>
+    </li>
+  );
+}
+
+export default function MuseTab({ overview, onChanged }: { overview: Overview; onChanged: () => void }) {
+  const { config } = overview;
+  const [persona, setPersona] = useState(config.persona);
+  const [newKey, setNewKey] = useState<string | null>(null);
+  const { busy, run } = useBusy();
+  const hasKey = Boolean(config.keyHint || config.envKey);
+  const connected = config.callCount > 0;
+  const effectivePersona = persona.trim() || config.defaultPersona;
+  const personaDirty = persona !== config.persona;
+
+  const instruction = `Crea un conector personalizado llamado Ohara Live con el servidor MCP ${overview.mcpUrl}. Usa autenticación con llave en el encabezado Authorization: Bearer.`;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Estado */}
+      <Card
+        title={connected ? "Muse está conectado" : "Conecta a Ohara chan"}
+        icon={PlugZap}
+        description={
+          connected
+            ? "Muse ya está leyendo Ohara Live. Si cambias la llave, actualízala en Muse."
+            : "Sigue los pasos: al terminar, cada pregunta que le hagas al Charm trae el contexto del chat."
+        }
+      >
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Stat label="Último uso" value={ago(config.lastCallAt)} tone={connected ? "text-emerald-600" : "text-slate-900"} />
+          <Stat label="Llamadas" value={number(config.callCount)} />
+          <Stat label="Última herramienta" value={config.lastTool ?? "—"} />
+          <Stat
+            label="IA de la memoria"
+            value={overview.ai.claude ? "Claude" : overview.ai.deepseek ? "DeepSeek" : "Sin llave"}
+            hint={`${overview.ai.model}${overview.ai.deepseek ? " · respaldo DeepSeek" : ""}`}
+            tone={overview.ai.claude ? "text-slate-900" : "text-rose-600"}
+          />
+        </div>
+
+        <ol className="flex flex-col gap-4 pt-2">
+          <Step n={1} done={hasKey} title="Crea la llave del conector">
+            <div className="flex flex-col gap-2">
+              {newKey ? (
+                <div className="flex flex-col gap-2 rounded-2xl border-2 border-amber-300 bg-amber-50 p-3">
+                  <div className="flex items-center gap-2">
+                    <code className="min-w-0 flex-1 break-all text-sm font-bold text-slate-900">{newKey}</code>
+                    <CopyButton text={newKey} />
+                  </div>
+                  <p className="flex items-start gap-1.5 text-xs font-semibold text-amber-800">
+                    <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    Cópiala ahora: no se vuelve a mostrar. Pégala solo en la ventana segura de Muse (nunca en un chat).
+                  </p>
+                </div>
+              ) : (
+                <span>
+                  {config.keyHint
+                    ? `Llave activa que termina en …${config.keyHint} (creada ${config.keyAt ? formatShortDay(config.keyAt) : "—"}).`
+                    : config.envKey
+                      ? "Usando LIVE_ASSISTANT_KEY de las variables de entorno."
+                      : "Todavía no hay llave."}
+                </span>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  icon={KeyRound}
+                  busy={busy === "rotate"}
+                  disabled={busy !== null}
+                  onClick={() =>
+                    run("rotate", async () => {
+                      if (hasKey && !window.confirm("¿Crear una llave nueva? La anterior deja de funcionar y tendrás que actualizarla en Muse.")) return;
+                      const { key } = await post<{ key: string }>({ op: "rotate_key" });
+                      setNewKey(key);
+                      onChanged();
+                    })
+                  }
+                >
+                  {hasKey ? "Crear llave nueva" : "Crear llave"}
+                </Button>
+                {config.keyHint ? (
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    busy={busy === "revoke"}
+                    disabled={busy !== null}
+                    onClick={() =>
+                      run("revoke", async () => {
+                        if (!window.confirm("¿Revocar la llave? Muse ya no podrá leer Ohara Live.")) return;
+                        await post({ op: "revoke_key" });
+                        setNewKey(null);
+                        onChanged();
+                      })
+                    }
+                  >
+                    Revocar
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </Step>
+
+          <Step n={2} done={connected} title="Agrega el conector en Muse">
+            <div className="flex flex-col gap-2">
+              <span>En la app de Muse escríbele esto. Cuando te pida la llave, pégala en la ventana segura; en permisos elige &quot;Permitir siempre&quot; (solo lee).</span>
+              <div className="flex items-start gap-2 rounded-2xl bg-slate-50 p-3">
+                <p className="min-w-0 flex-1 text-sm italic text-slate-700">{instruction}</p>
+                <CopyButton text={instruction} />
+              </div>
+              <div className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 truncate rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs text-slate-700">{overview.mcpUrl}</code>
+                <CopyButton text={overview.mcpUrl} label="URL" />
+              </div>
+            </div>
+          </Step>
+
+          <Step n={3} done={false} title="Pega la personalidad en Muse">
+            Muse → Identidad → personalidad / memoria. Es el texto de abajo (incluye &quot;Cómo es tu stream&quot;).
+          </Step>
+
+          <Step n={4} done={false} title={`Apaga "mejorar la IA"`}>
+            Muse → Ajustes → Controles de datos. Son nombres y mensajes de tu comunidad.
+          </Step>
+
+          <Step n={5} done={connected} title="Pruébalo con el Charm">
+            Mantén presionado el botón (no el modo continuo) y pregunta: <i>&quot;¿qué onda con el chat?&quot;</i>,{" "}
+            <i>&quot;¿quién es Roy? échale carrilla&quot;</i>, <i>&quot;¿alguien me preguntó algo?&quot;</i>. Arriba cambia &quot;Último uso&quot;.
+          </Step>
+        </ol>
+      </Card>
+
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card
+          title="Cómo es tu stream"
+          icon={Wand2}
+          description="Tu humor, slang, reglas, apodos, quiénes son tus mods, cómo vendes… Va en cada respuesta de Ohara Live y en la personalidad."
+        >
+          <textarea
+            value={persona}
+            onChange={(e) => setPersona(e.target.value)}
+            placeholder={config.defaultPersona}
+            rows={12}
+            className={textareaClass}
+          />
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              icon={Check}
+              busy={busy === "persona"}
+              disabled={!personaDirty || busy !== null}
+              onClick={() =>
+                run("persona", async () => {
+                  await post({ op: "save_persona", persona });
+                  onChanged();
+                })
+              }
+            >
+              Guardar
+            </Button>
+            {personaDirty ? <span className="text-xs font-semibold text-amber-600">Sin guardar</span> : null}
+            {!persona.trim() ? <span className="text-xs text-slate-500">Vacío: se usa el texto de ejemplo.</span> : null}
+          </div>
+        </Card>
+
+        <Card title="Personalidad para Muse" icon={Sparkles} action={<CopyButton text={soulText(effectivePersona)} label="Copiar todo" />}>
+          <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-2xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
+            {soulText(effectivePersona)}
+          </pre>
+          {personaDirty ? <p className="text-xs font-semibold text-amber-600">Guarda &quot;Cómo es tu stream&quot; antes de copiar si cambiaste algo.</p> : null}
+        </Card>
+      </div>
+    </div>
+  );
+}

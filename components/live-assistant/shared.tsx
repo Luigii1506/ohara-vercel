@@ -1,0 +1,406 @@
+"use client";
+
+import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Check, Copy, Loader2, type LucideIcon } from "lucide-react";
+
+/** Piezas compartidas del panel del asistente del live (/admin/live-assistant). */
+
+// ─── Tipos de la API ───────────────────────────────────────────────────────
+
+export type Overview = {
+  config: {
+    persona: string;
+    defaultPersona: string;
+    keyHint: string | null;
+    keyAt: string | null;
+    envKey: boolean;
+    lastCallAt: string | null;
+    lastTool: string | null;
+    callCount: number;
+  };
+  ai: { model: string; claude: boolean; deepseek: boolean };
+  stats: { viewers: number; profiled: number; optOut: number; lore: number; digests: number; pendingProfiles: number };
+  live: { liveId: string; online: boolean; startedAt: string; lastSeenAt: string; viewerCount: number | null } | null;
+  memoryUpdatedAt: string | null;
+  mcpUrl: string;
+};
+
+export type ViewerItem = {
+  id: number;
+  username: string;
+  avatarUrl: string | null;
+  livesCount: number;
+  messageCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  optOut: boolean;
+  hasNotes: boolean;
+  summary: string | null;
+};
+
+export type Profile = {
+  summary: string;
+  vibe: string;
+  likes: string[];
+  collects: string[];
+  catchphrases: string[];
+  jokeMaterial: string[];
+  moments: { text: string }[];
+  friends: string[];
+  facts: { text: string }[];
+  avoid: string[];
+};
+
+export type ViewerDetail = {
+  viewer: ViewerItem & { ownerNotes: string | null; aliases: string[]; profile: Profile | null; profiledAt: string | null };
+  messages: { id: number; text: string | null; createdAt: string; liveId: string | null }[];
+  purchases: { orders: number; units: number; lives: number; recent: string[]; lastAt: string | null };
+  lore: { id: number; kind: LoreKind; title: string }[];
+  preview: string;
+};
+
+export type LoreKind = "gag" | "nickname" | "moment" | "fact";
+
+export type Lore = {
+  id: number;
+  kind: LoreKind;
+  title: string;
+  text: string;
+  usernames: string[];
+  liveId: string | null;
+  pinned: boolean;
+  hidden: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type LiveItem = {
+  liveId: string;
+  startedAt: string;
+  endedAt: string;
+  online: boolean;
+  chats: number;
+  chatters: number;
+  orders: number;
+  units: number;
+  topChatters: { username: string; n: number }[];
+  digest: {
+    summary: string;
+    updatedAt: string;
+    consolidatedAt: string | null;
+    data: {
+      now: string;
+      mood: string;
+      topics: string[];
+      moments: { text: string; usernames: string[] }[];
+      openQuestions: { username: string; question: string }[];
+    };
+  } | null;
+  backlog: number;
+};
+
+export const LORE_KIND: Record<LoreKind, { label: string; emoji: string; tone: string }> = {
+  gag: { label: "Chiste", emoji: "😂", tone: "bg-amber-100 text-amber-800" },
+  nickname: { label: "Apodo", emoji: "🏷️", tone: "bg-sky-100 text-sky-800" },
+  moment: { label: "Momento", emoji: "⭐", tone: "bg-violet-100 text-violet-800" },
+  fact: { label: "Dato", emoji: "📌", tone: "bg-emerald-100 text-emerald-800" },
+};
+
+// ─── API ───────────────────────────────────────────────────────────────────
+
+export async function api<T>(query: string): Promise<T> {
+  const res = await fetch(`/api/admin/live-assistant?${query}`, { cache: "no-store" });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `Error ${res.status}`);
+  return data as T;
+}
+
+export async function post<T = { ok: true }>(body: Record<string, unknown>): Promise<T> {
+  const res = await fetch("/api/admin/live-assistant", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `Error ${res.status}`);
+  return data as T;
+}
+
+/** GET con estado de carga/error y recarga. `query` null = no cargar. */
+export function useApi<T>(query: string | null) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(Boolean(query));
+
+  const reload = useCallback(async () => {
+    if (!query) return;
+    setLoading(true);
+    try {
+      setData(await api<T>(query));
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [query]);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  return { data, error, loading, reload, setData };
+}
+
+/** Corre una acción marcando cuál está ocupada; los errores se muestran con alert. */
+export function useBusy() {
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = useCallback(async (key: string, fn: () => Promise<unknown>) => {
+    setBusy(key);
+    try {
+      await fn();
+    } catch (e) {
+      window.alert((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }, []);
+  return { busy, run };
+}
+
+// ─── Fechas (hora de CDMX, como el stream) ─────────────────────────────────
+
+const TZ = "America/Mexico_City";
+const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-MX", { timeZone: TZ, ...opts });
+const dayFmt = fmt({ weekday: "short", day: "numeric", month: "short" });
+const longDayFmt = fmt({ weekday: "long", day: "numeric", month: "long" });
+const shortDayFmt = fmt({ day: "numeric", month: "short" });
+const timeFmt = fmt({ hour: "2-digit", minute: "2-digit", hour12: false });
+
+export const formatDay = (iso: string) => dayFmt.format(new Date(iso));
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const formatLongDay = (iso: string) => upperFirst(longDayFmt.format(new Date(iso)));
+export const formatShortDay = (iso: string) => shortDayFmt.format(new Date(iso));
+export const formatTime = (iso: string) => timeFmt.format(new Date(iso));
+
+export function ago(iso: string | null | undefined) {
+  if (!iso) return "nunca";
+  const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (min < 1) return "ahorita";
+  if (min < 60) return `hace ${min} min`;
+  if (min < 24 * 60) return `hace ${Math.round(min / 60)} h`;
+  const days = Math.round(min / (24 * 60));
+  if (days < 7) return `hace ${days} ${days === 1 ? "día" : "días"}`;
+  return formatShortDay(iso);
+}
+
+export function duration(fromIso: string, toIso: string) {
+  const min = Math.max(0, Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 60000));
+  const h = Math.floor(min / 60);
+  return h ? `${h} h ${min % 60} min` : `${min} min`;
+}
+
+export const number = (n: number) => n.toLocaleString("es-MX");
+
+// ─── UI ────────────────────────────────────────────────────────────────────
+
+export function Card({
+  title,
+  icon: Icon,
+  action,
+  description,
+  children,
+  className = "",
+}: {
+  title?: ReactNode;
+  icon?: LucideIcon;
+  action?: ReactNode;
+  description?: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={`flex min-w-0 flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 ${className}`}>
+      {title || action ? (
+        <header className="flex items-start gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            {title ? (
+              <h2 className="flex items-center gap-2 text-base font-black text-slate-900">
+                {Icon ? <Icon className="h-5 w-5 shrink-0 text-slate-500" /> : null}
+                {title}
+              </h2>
+            ) : null}
+            {description ? <p className="text-sm text-slate-500">{description}</p> : null}
+          </div>
+          {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
+        </header>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+const VARIANT = {
+  primary: "bg-slate-900 text-white hover:bg-slate-700",
+  soft: "bg-slate-100 text-slate-700 hover:bg-slate-200",
+  danger: "bg-rose-50 text-rose-700 hover:bg-rose-100",
+  success: "bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
+  ghost: "text-slate-500 hover:bg-slate-100 hover:text-slate-900",
+} as const;
+
+export function Button({
+  variant = "primary",
+  size = "md",
+  busy = false,
+  icon: Icon,
+  children,
+  className = "",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: keyof typeof VARIANT;
+  size?: "sm" | "md";
+  busy?: boolean;
+  icon?: LucideIcon;
+}) {
+  return (
+    <button
+      type="button"
+      {...props}
+      disabled={busy || props.disabled}
+      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+        size === "sm" ? "h-8 px-2.5 text-xs" : "h-10 px-3.5 text-sm"
+      } ${VARIANT[variant]} ${className}`}
+    >
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : Icon ? <Icon className="h-4 w-4" /> : null}
+      {children}
+    </button>
+  );
+}
+
+export function IconButton({
+  icon: Icon,
+  label,
+  tone = "default",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon; label: string; tone?: "default" | "danger" | "active" }) {
+  const toneClass =
+    tone === "danger" ? "text-rose-500 hover:bg-rose-50" : tone === "active" ? "text-amber-600 hover:bg-amber-50" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700";
+  return (
+    <button type="button" title={label} aria-label={label} {...props} className={`rounded-lg p-2 transition disabled:opacity-40 ${toneClass}`}>
+      <Icon className="h-4 w-4" />
+    </button>
+  );
+}
+
+export function CopyButton({ text, label = "Copiar", size = "sm" }: { text: string; label?: string; size?: "sm" | "md" }) {
+  const [done, setDone] = useState(false);
+  return (
+    <Button
+      size={size}
+      variant={done ? "success" : "primary"}
+      icon={done ? Check : Copy}
+      onClick={() =>
+        navigator.clipboard.writeText(text).then(() => {
+          setDone(true);
+          window.setTimeout(() => setDone(false), 1500);
+        })
+      }
+    >
+      {done ? "Copiado" : label}
+    </Button>
+  );
+}
+
+export function Chip({ children, tone = "bg-slate-100 text-slate-700", className = "" }: { children: ReactNode; tone?: string; className?: string }) {
+  return <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${tone} ${className}`}>{children}</span>;
+}
+
+/** Etiqueta arriba, valor abajo. */
+export function Stat({ label, value, hint, tone = "text-slate-900" }: { label: string; value: ReactNode; hint?: ReactNode; tone?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-2xl bg-slate-50 px-3 py-2.5">
+      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</span>
+      <span className={`truncate text-lg font-black leading-tight ${tone}`}>{value}</span>
+      {hint ? <span className="truncate text-xs text-slate-500">{hint}</span> : null}
+    </div>
+  );
+}
+
+export function Avatar({ url, name, size = 40 }: { url: string | null; name: string; size?: number }) {
+  const style = { width: size, height: size };
+  if (url) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={url} alt="" style={style} className="shrink-0 rounded-full bg-slate-100 object-cover" loading="lazy" />;
+  }
+  return (
+    <span style={{ ...style, fontSize: size * 0.4 }} className="flex shrink-0 items-center justify-center rounded-full bg-slate-200 font-black text-slate-500">
+      {name.replace(/^@+/, "").slice(0, 1).toUpperCase() || "?"}
+    </span>
+  );
+}
+
+export function Empty({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100">
+        <Icon className="h-6 w-6 text-slate-400" />
+      </span>
+      <span className="text-sm font-bold text-slate-700">{title}</span>
+      {children ? <span className="max-w-sm text-sm text-slate-500">{children}</span> : null}
+    </div>
+  );
+}
+
+export function Spinner({ label = "Cargando…" }: { label?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
+      <Loader2 className="h-5 w-5 animate-spin" /> {label}
+    </div>
+  );
+}
+
+export function ErrorNote({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+      <span className="flex-1">{children}</span>
+      {onRetry ? (
+        <Button size="sm" variant="danger" onClick={onRetry}>
+          Reintentar
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Botones tipo "pastilla" para filtrar. */
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: ReactNode }[];
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          onClick={() => onChange(o.value)}
+          className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
+            value === o.value ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const inputClass =
+  "h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100";
+export const textareaClass =
+  "w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100";

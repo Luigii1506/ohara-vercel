@@ -2,13 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { DEFAULT_PERSONA, getAssistantConfig, revokeConnectorKey, rotateConnectorKey } from "@/lib/live-assistant/config";
-import { cardPrice, gossip, liveNow, whoIs } from "@/lib/live-assistant/context";
+import { cardPrice, gossip, liveNow, searchChat, whoIs } from "@/lib/live-assistant/context";
 import { digestBacklog } from "@/lib/live-assistant/digest";
 import { LIVE_ASSISTANT_MODEL } from "@/lib/live-assistant/llm";
 import { countPendingProfiles, refreshViewerProfiles } from "@/lib/live-assistant/profiles";
-import { finishLive, runLiveAssistant } from "@/lib/live-assistant/run";
+import { currentLive, finishLive, runLiveAssistant } from "@/lib/live-assistant/run";
+import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
+import { isPlatformVoided, LIVE_STREAM_ONLINE_MS } from "@/lib/live-stream/types";
+import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { ASSISTANT_PLATFORM as P, LORE_KINDS, normalizeDigestData, normalizeViewerProfile } from "@/lib/live-assistant/types";
-import { syncViewerStats } from "@/lib/live-assistant/viewers";
+import { purchaseStats, syncViewerStats } from "@/lib/live-assistant/viewers";
 
 /** Panel del asistente del live (/admin/live-assistant). Solo ADMIN (middleware). */
 
@@ -22,12 +25,41 @@ function mcpUrl(request: NextRequest) {
   return `${base}/api/mcp`;
 }
 
+/**
+ * La transmisión de cada live: de los bloques de 10 min con ≥5 mensajes, el
+ * tramo continuo (cortes de hasta 1 h) con más mensajes. Así no cuentan los
+ * mensajes sueltos de antes del stream ni los latidos del día siguiente.
+ */
+function mainWindows(buckets: { liveId: string; bucket: Date; n: number }[]) {
+  const GAP_MS = 60 * 60 * 1000;
+  const SLOT_MS = 10 * 60 * 1000;
+  const best = new Map<string, { startedAt: Date; endedAt: Date; n: number }>();
+  let run: { liveId: string; startedAt: Date; endedAt: Date; n: number } | null = null;
+  const close = () => {
+    if (!run) return;
+    const prev = best.get(run.liveId);
+    if (!prev || run.n > prev.n) best.set(run.liveId, { startedAt: run.startedAt, endedAt: run.endedAt, n: run.n });
+  };
+  for (const b of buckets) {
+    const end = new Date(b.bucket.getTime() + SLOT_MS);
+    if (run && run.liveId === b.liveId && b.bucket.getTime() - run.endedAt.getTime() <= GAP_MS) {
+      run.endedAt = end;
+      run.n += b.n;
+    } else {
+      close();
+      run = { liveId: b.liveId, startedAt: b.bucket, endedAt: end, n: b.n };
+    }
+  }
+  close();
+  return best;
+}
+
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const view = params.get("view") ?? "overview";
 
   if (view === "overview") {
-    const [config, viewers, profiled, optOut, lore, digests, pending] = await Promise.all([
+    const [config, viewers, profiled, optOut, lore, digests, pending, live, lastDigest] = await Promise.all([
       getAssistantConfig(P),
       prisma.liveViewer.count({ where: { platform: P } }),
       prisma.liveViewer.count({ where: { platform: P, profile: { not: Prisma.DbNull } } }),
@@ -35,6 +67,8 @@ export async function GET(request: NextRequest) {
       prisma.liveCommunityLore.count({ where: { platform: P, hidden: false } }),
       prisma.liveStreamDigest.count({ where: { platform: P } }),
       countPendingProfiles(P),
+      currentLive(P),
+      prisma.liveStreamDigest.findFirst({ where: { platform: P }, orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
     ]);
     return NextResponse.json({
       config: {
@@ -53,24 +87,43 @@ export async function GET(request: NextRequest) {
         deepseek: Boolean(process.env.DEEPSEEK_API_KEY),
       },
       stats: { viewers, profiled, optOut, lore, digests, pendingProfiles: pending },
+      live: live
+        ? { liveId: live.liveId, online: live.online, startedAt: live.firstSeenAt, lastSeenAt: live.lastSeenAt, viewerCount: live.viewerCount }
+        : null,
+      memoryUpdatedAt: lastDigest?.updatedAt ?? null,
       mcpUrl: mcpUrl(request),
     });
   }
 
   if (view === "viewers") {
     const q = (params.get("q") ?? "").trim().replace(/^@+/, "");
-    const rows = await prisma.liveViewer.findMany({
-      where: { platform: P, ...(q ? { OR: [{ username: { contains: q, mode: "insensitive" } }, { aliases: { has: q } }] } : {}) },
-      orderBy: [{ messageCount: "desc" }],
-      take: 300,
-    });
+    const sort = params.get("sort") ?? "active";
+    const filter = params.get("filter") ?? "all";
+    const where: Prisma.LiveViewerWhereInput = {
+      platform: P,
+      ...(q ? { OR: [{ username: { contains: q, mode: "insensitive" } }, { aliases: { has: q } }] } : {}),
+      ...(filter === "notes" ? { ownerNotes: { not: null } } : {}),
+      ...(filter === "optout" ? { optOut: true } : {}),
+      ...(filter === "noprofile" ? { profile: { equals: Prisma.DbNull }, optOut: false } : {}),
+    };
+    const orderBy: Prisma.LiveViewerOrderByWithRelationInput[] =
+      sort === "recent"
+        ? [{ lastSeenAt: "desc" }]
+        : sort === "new"
+          ? [{ firstSeenAt: "desc" }]
+          : sort === "loyal"
+            ? [{ livesCount: "desc" }, { messageCount: "desc" }]
+            : [{ messageCount: "desc" }];
+    const [rows, total] = await Promise.all([prisma.liveViewer.findMany({ where, orderBy, take: 300 }), prisma.liveViewer.count({ where })]);
     return NextResponse.json({
+      total,
       viewers: rows.map((v) => ({
         id: v.id,
         username: v.username,
         avatarUrl: v.avatarUrl,
         livesCount: v.livesCount,
         messageCount: v.messageCount,
+        firstSeenAt: v.firstSeenAt,
         lastSeenAt: v.lastSeenAt,
         optOut: v.optOut,
         hasNotes: Boolean(v.ownerNotes),
@@ -82,9 +135,30 @@ export async function GET(request: NextRequest) {
   if (view === "viewer") {
     const viewer = await prisma.liveViewer.findUnique({ where: { id: Number(params.get("id")) } });
     if (!viewer) return bad("No existe", 404);
+    const who = viewer.userId ? { userId: viewer.userId } : { username: { equals: viewer.username, mode: "insensitive" as const } };
+    const [messages, buys, lore, preview] = await Promise.all([
+      viewer.optOut
+        ? Promise.resolve([])
+        : prisma.liveStreamEvent.findMany({
+            where: { platform: P, kind: "chat", ...who, NOT: { liveId: LIVE_SANDBOX_LIVE_ID } },
+            orderBy: { id: "desc" },
+            take: 25,
+            select: { id: true, text: true, createdAt: true, liveId: true },
+          }),
+      purchaseStats(P, viewer),
+      prisma.liveCommunityLore.findMany({
+        where: { platform: P, hidden: false, usernames: { has: viewer.username } },
+        select: { id: true, kind: true, title: true },
+        take: 8,
+      }),
+      whoIs(viewer.username),
+    ]);
     return NextResponse.json({
       viewer: { ...viewer, profile: normalizeViewerProfile(viewer.profile) },
-      preview: await whoIs(viewer.username),
+      messages,
+      purchases: { orders: buys.orders, units: buys.units, lives: buys.lives, recent: buys.recent, lastAt: buys.lastAt },
+      lore,
+      preview,
     });
   }
 
@@ -98,20 +172,77 @@ export async function GET(request: NextRequest) {
   }
 
   if (view === "lives") {
-    const digests = await prisma.liveStreamDigest.findMany({ where: { platform: P }, orderBy: { createdAt: "desc" }, take: 40 });
-    const lives = await Promise.all(
-      digests.map(async (d) => ({
-        liveId: d.liveId,
-        createdAt: d.createdAt,
-        updatedAt: d.updatedAt,
-        messageCount: d.messageCount,
-        summary: d.summary,
-        consolidatedAt: d.consolidatedAt,
-        data: normalizeDigestData(d.data),
-        backlog: await digestBacklog(P, d.liveId),
-      }))
+    // Horario real de cada live: los bloques de 10 min con chat de verdad (la
+    // extensión manda latidos y eventos sueltos aunque no haya transmisión).
+    const [spans, windows, digests, lives, buyers, talkers] = await Promise.all([
+      prisma.$queryRaw<{ liveId: string; firstAt: Date; lastAt: Date; chats: number; chatters: number }[]>`
+        SELECT "liveId", min("createdAt") AS "firstAt", max("createdAt") AS "lastAt",
+          count(*) FILTER (WHERE kind = 'chat')::int AS chats,
+          count(DISTINCT coalesce("userId", lower(username))) FILTER (WHERE kind = 'chat')::int AS chatters
+        FROM "LiveStreamEvent"
+        WHERE platform = ${P} AND "liveId" IS NOT NULL AND "liveId" <> ${LIVE_SANDBOX_LIVE_ID} AND kind IN ('chat', 'purchase')
+        GROUP BY "liveId" ORDER BY min("createdAt") DESC LIMIT 40`,
+      prisma.$queryRaw<{ liveId: string; bucket: Date; n: number }[]>`
+        SELECT "liveId", date_bin('10 minutes', "createdAt", timestamp '2000-01-01') AS bucket, count(*)::int AS n
+        FROM "LiveStreamEvent"
+        WHERE platform = ${P} AND "liveId" IS NOT NULL AND "liveId" <> ${LIVE_SANDBOX_LIVE_ID} AND kind IN ('chat', 'purchase')
+        GROUP BY 1, 2 HAVING count(*) >= 5 ORDER BY 1, 2`,
+      prisma.liveStreamDigest.findMany({ where: { platform: P } }),
+      prisma.liveStreamLive.findMany({ where: { platform: P }, select: { liveId: true, lastSeenAt: true } }),
+      prisma.liveStreamOrder.findMany({
+        where: { platform: P, liveId: { not: null }, status: { not: "REJECTED" } },
+        select: { liveId: true, quantity: true, platformStatus: true, paymentStatus: true },
+      }),
+      prisma.$queryRaw<{ liveId: string; username: string; n: number }[]>`
+        SELECT "liveId", username, n FROM (
+          SELECT "liveId", max(username) AS username, count(*)::int AS n,
+            row_number() OVER (PARTITION BY "liveId" ORDER BY count(*) DESC) AS rk
+          FROM "LiveStreamEvent"
+          WHERE platform = ${P} AND kind = 'chat' AND "liveId" IS NOT NULL AND username IS NOT NULL
+            AND coalesce("userId", '') <> ${PALMSTREET_SELLER_ID}
+            AND length(btrim(text)) >= 2 AND text !~ '^[0-9[:space:][:punct:]]+$'
+          GROUP BY "liveId", coalesce("userId", lower(username))
+        ) t WHERE rk <= 5 ORDER BY "liveId", n DESC`,
+    ]);
+    const digestOf = new Map(digests.map((d) => [d.liveId, d]));
+    const liveOf = new Map(lives.map((l) => [l.liveId, l]));
+    const windowOf = mainWindows(windows);
+    const buysOf = new Map<string, { orders: number; units: number }>();
+    for (const o of buyers) {
+      if (!o.liveId || isPlatformVoided(o)) continue;
+      const acc = buysOf.get(o.liveId) ?? { orders: 0, units: 0 };
+      acc.orders += 1;
+      acc.units += o.quantity || 1;
+      buysOf.set(o.liveId, acc);
+    }
+    const now = Date.now();
+    const result = await Promise.all(
+      spans.map(async (span) => {
+        const d = digestOf.get(span.liveId);
+        const l = liveOf.get(span.liveId);
+        const w = windowOf.get(span.liveId);
+        const online = Boolean(l && now - l.lastSeenAt.getTime() < LIVE_STREAM_ONLINE_MS);
+        // Sin ventana activa (live de prueba con 3 mensajes): primer y último mensaje.
+        const startedAt = w ? (w.startedAt > span.firstAt ? w.startedAt : span.firstAt) : span.firstAt;
+        const endedAt = online ? new Date(now) : w ? (w.endedAt < span.lastAt ? w.endedAt : span.lastAt) : span.lastAt;
+        return {
+          liveId: span.liveId,
+          startedAt,
+          endedAt,
+          online,
+          chats: span.chats,
+          chatters: span.chatters,
+          orders: buysOf.get(span.liveId)?.orders ?? 0,
+          units: buysOf.get(span.liveId)?.units ?? 0,
+          topChatters: talkers.filter((t) => t.liveId === span.liveId).map((t) => ({ username: t.username, n: t.n })),
+          digest: d
+            ? { summary: d.summary, updatedAt: d.updatedAt, consolidatedAt: d.consolidatedAt, data: normalizeDigestData(d.data) }
+            : null,
+          backlog: d?.consolidatedAt ? 0 : await digestBacklog(P, span.liveId),
+        };
+      })
     );
-    return NextResponse.json({ lives });
+    return NextResponse.json({ lives: result });
   }
 
   if (view === "preview") {
@@ -120,6 +251,8 @@ export async function GET(request: NextRequest) {
     const text =
       tool === "quien_es"
         ? await whoIs(arg)
+        : tool === "buscar_chat"
+          ? await searchChat({ texto: arg, todo: true })
         : tool === "chisme"
           ? await gossip({ tema: arg || undefined })
           : tool === "precio_carta"

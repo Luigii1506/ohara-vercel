@@ -365,8 +365,11 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   fila, duelo, encuesta, ventas, resumen, preguntas, "te hablan a ti", últimos 30 msgs, gente
   activa con mini perfil, lore, cómo es el stream), `quien_es` (búsqueda tolerante a cómo se oye
   el nombre), `buscar_chat`, `chisme`, `precio_carta`.
-- Panel: conexión + pasos para Muse + texto de personalidad para copiar, "cómo es tu stream",
-  comunidad (ver/editar/olvidar), lore, lives y vista previa de lo que recibe Muse.
+- Panel (`components/live-assistant/`, una pestaña por archivo + `shared.tsx`; `?tab=` en la URL):
+  estado arriba (live, Muse, memoria, comunidad); Lives (horario real = tramo continuo de bloques de
+  10 min con ≥5 mensajes, no los latidos; mensajes, personas, compras, top, momentos, preguntas);
+  Comunidad (filtros/orden, ficha con perfil, notas, compras, últimos mensajes); Lore (filtros,
+  editar = fija); Muse (pasos con ✓, llave, "cómo es tu stream" + personalidad); Vista previa.
 - Local: `LIVE_ASSISTANT_READONLY=1` en `.env.local` = el conector solo lee (no actualiza
   resúmenes ni stats) — la base local es la de producción.
 - `LIVE_ASSISTANT_NAME` (por defecto "Ohara chan"): cómo le dice el chat al asistente.

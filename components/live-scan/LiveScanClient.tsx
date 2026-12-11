@@ -20,7 +20,7 @@ const SIG_H = 50;
 const CARD_ASPECT = 63 / 88;
 const HIT_USD = 20;
 
-type Zone = { cx: number; cy: number; size: number };
+type Zone = { cx: number; cy: number; size: number; landscape: boolean };
 type Tag =
   | { state: "reading" }
   | { state: "picking"; name: string | null; versions: LiveScanCard[] }
@@ -51,7 +51,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const [deviceId, setDeviceId] = useState<string>("");
   const [camError, setCamError] = useState<string | null>(null);
   const [videoSize, setVideoSize] = useState<{ w: number; h: number } | null>(null);
-  const [zone, setZone] = useState<Zone>({ cx: 0.5, cy: 0.5, size: 0.8 });
+  const [zone, setZone] = useState<Zone>({ cx: 0.5, cy: 0.5, size: 0.8, landscape: false });
   const [auto, setAuto] = useState(true);
   const [variants, setVariants] = useState(true);
   const [toOverlay, setToOverlay] = useState(false);
@@ -105,8 +105,10 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
 
   /** Rectángulo de la zona en pixeles del video. */
   const zoneRect = useCallback((z: Zone, w: number, h: number, margin = 0) => {
-    const zh = z.size * h * (1 + margin);
-    const zw = Math.min(w, zh * CARD_ASPECT * (1 + margin));
+    // Carta parada o acostada (cámara arriba de la mesa).
+    const aspect = z.landscape ? 1 / CARD_ASPECT : CARD_ASPECT;
+    const zh = Math.min(h, z.size * h * (z.landscape ? CARD_ASPECT : 1) * (1 + margin));
+    const zw = Math.min(w, zh * aspect);
     const x = Math.max(0, Math.min(w - zw, z.cx * w - zw / 2));
     const y = Math.max(0, Math.min(h - zh, z.cy * h - zh / 2));
     return { x, y, w: zw, h: Math.min(h, zh) };
@@ -303,7 +305,17 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
             </button>
           </div>
 
-          <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-black">
+          <div
+            className="relative cursor-crosshair overflow-hidden rounded-2xl border border-white/10 bg-black"
+            title="Clic para poner la zona ahí"
+            onClick={(e) => {
+              // Clic en el video = la zona se centra ahí (donde pones la carta).
+              const rect = e.currentTarget.getBoundingClientRect();
+              const fx = (e.clientX - rect.left) / rect.width;
+              const fy = (e.clientY - rect.top) / rect.height;
+              setZone((z) => ({ ...z, cx: mirror ? 1 - fx : fx, cy: fy }));
+            }}
+          >
             <video
               ref={videoRef}
               playsInline
@@ -357,6 +369,8 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
               set={(v) => overlayToken && setToOverlay(v)}
               icon={<Send className="h-3.5 w-3.5" />}
             />
+            <Toggle label="Carta acostada (horizontal)" on={zone.landscape} set={(v) => setZone((z) => ({ ...z, landscape: v }))} />
+            <p className="mt-1 text-[11px] text-white/40">Haz clic en el video donde pones la carta para mover la zona.</p>
             <div className="mt-3 flex flex-col gap-2">
               <Slider label="Zona: tamaño" value={zone.size} min={0.3} max={1} step={0.02} onChange={(v) => setZone((z) => ({ ...z, size: v }))} />
               <Slider label="Zona: horizontal" value={zone.cx} min={0} max={1} step={0.01} onChange={(v) => setZone((z) => ({ ...z, cx: mirror ? 1 - v : v }))} display={mirror ? 1 - zone.cx : zone.cx} />

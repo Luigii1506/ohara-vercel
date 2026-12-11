@@ -94,6 +94,9 @@ function StatusStrip({ overview: o, onOpen }: { overview: Overview | null; onOpe
 
   const connected = o.config.callCount > 0;
   const hasKey = Boolean(o.config.keyHint || o.config.envKey);
+  const rejected = Boolean(
+    o.config.lastRejectAt && (!o.config.lastCallAt || Date.parse(o.config.lastRejectAt) > Date.parse(o.config.lastCallAt))
+  );
 
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -123,11 +126,19 @@ function StatusStrip({ overview: o, onOpen }: { overview: Overview | null; onOpe
         <span className={label}>
           <Bot className="h-3.5 w-3.5" /> Muse
         </span>
-        <span className={`text-base font-black ${connected ? "text-emerald-600" : hasKey ? "text-amber-600" : "text-slate-900"}`}>
-          {connected ? "Conectado" : hasKey ? "Falta conectar" : "Sin conectar"}
+        <span
+          className={`text-base font-black ${rejected ? "text-rose-600" : connected ? "text-emerald-600" : hasKey ? "text-amber-600" : "text-slate-900"}`}
+        >
+          {rejected ? "Llave rechazada" : connected ? "Conectado" : hasKey ? "Falta conectar" : "Sin conectar"}
         </span>
         <span className="truncate text-xs text-slate-500">
-          {connected ? `usado ${ago(o.config.lastCallAt)}` : hasKey ? "agrega el conector en Muse" : "crea la llave"}
+          {rejected
+            ? `intento ${ago(o.config.lastRejectAt)} · ver por qué`
+            : connected
+              ? `usado ${ago(o.config.lastCallAt)}`
+              : hasKey
+                ? "agrega el conector en Muse"
+                : "crea la llave"}
         </span>
       </button>
 

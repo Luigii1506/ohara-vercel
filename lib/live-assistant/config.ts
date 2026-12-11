@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import prisma from "@/lib/prisma";
 import { ASSISTANT_PLATFORM } from "./types";
@@ -19,7 +20,7 @@ export const isAssistantReadOnly = () => process.env.LIVE_ASSISTANT_READONLY ===
 export async function getAssistantConfig(platform = ASSISTANT_PLATFORM) {
   if (isAssistantReadOnly()) {
     const row = await prisma.liveAssistantConfig.findUnique({ where: { platform } });
-    return row ?? { platform, persona: "", connectorKeyHash: null, connectorKeyHint: null, connectorKeyAt: null, lastCallAt: null, lastTool: null, callCount: 0, updatedAt: new Date() };
+    return row ?? { platform, persona: "", connectorKeyHash: null, connectorKeyHint: null, connectorKeyAt: null, lastCallAt: null, lastTool: null, callCount: 0, lastRejectAt: null, lastReject: null, updatedAt: new Date() };
   }
   return prisma.liveAssistantConfig.upsert({
     where: { platform },
@@ -60,6 +61,14 @@ export async function verifyConnectorKey(key: string | null | undefined, platfor
   if (envKey && sameHex(hash, sha256(envKey))) return true;
   const config = await prisma.liveAssistantConfig.findUnique({ where: { platform }, select: { connectorKeyHash: true } });
   return Boolean(config?.connectorKeyHash && sameHex(hash, config.connectorKeyHash));
+}
+
+/** Guarda el último intento rechazado (sin la llave) para verlo en el panel. */
+export async function recordConnectorReject(info: Record<string, unknown>, platform = ASSISTANT_PLATFORM) {
+  if (isAssistantReadOnly()) return;
+  await prisma.liveAssistantConfig
+    .update({ where: { platform }, data: { lastRejectAt: new Date(), lastReject: info as Prisma.InputJsonValue } })
+    .catch(() => {});
 }
 
 export async function recordConnectorCall(tool: string, platform = ASSISTANT_PLATFORM) {

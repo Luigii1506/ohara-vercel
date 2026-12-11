@@ -39,6 +39,37 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: R
   );
 }
 
+/** Último intento rechazado del conector, explicado. Sin la llave: solo su forma. */
+function RejectNote({ config }: { config: Overview["config"] }) {
+  const r = config.lastReject;
+  if (!config.lastRejectAt || !r) return null;
+  // Si después hubo una llamada buena, ya no importa.
+  if (config.lastCallAt && Date.parse(config.lastCallAt) > Date.parse(config.lastRejectAt)) return null;
+
+  let reason: string;
+  if (r.method === "GET") reason = "Muse intentó abrir la conexión con GET; el conector solo acepta POST. Avísame si sigue pasando.";
+  else if (!r.keyHeaders?.length) reason = "Llegó sin llave: Muse no está mandando el encabezado Authorization. Vuelve a guardar la llave en Muse.";
+  else if (r.keyStart !== "ohl_") reason = "La llave que manda no es de Ohara (no empieza con ohl_). Revisa qué pegaste en Muse.";
+  else if (config.keyHint && r.keyEnd && r.keyEnd !== config.keyHint)
+    reason = `Muse manda otra llave (termina en …${r.keyEnd}); la activa termina en …${config.keyHint}. Reemplázala en Muse o crea una nueva.`;
+  else reason = "La llave no coincide. Crea una llave nueva y reemplázala en Muse.";
+
+  return (
+    <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-bold">Muse intentó conectarse {ago(config.lastRejectAt)} y fue rechazado</span>
+        <span>{reason}</span>
+        <span className="text-xs text-rose-600/80">
+          {[r.method, r.keyHeaders?.join(", ") || "sin encabezado de llave", r.authScheme, r.keyLength ? `${r.keyLength} caracteres` : null, r.ua]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function MuseTab({ overview, onChanged }: { overview: Overview; onChanged: () => void }) {
   const { config } = overview;
   const [persona, setPersona] = useState(config.persona);
@@ -74,6 +105,8 @@ export default function MuseTab({ overview, onChanged }: { overview: Overview; o
             tone={overview.ai.claude ? "text-slate-900" : "text-rose-600"}
           />
         </div>
+
+        <RejectNote config={config} />
 
         <ol className="flex flex-col gap-4 pt-2">
           <Step n={1} done={hasKey} title="Crea la llave del conector">

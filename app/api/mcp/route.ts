@@ -157,14 +157,45 @@ async function handle(message: RpcRequest) {
   }
 }
 
+const KEY_HEADERS = ["authorization", "x-api-key", "api-key", "x-auth-token"];
+
+/**
+ * La llave, venga como venga: "Bearer <llave>", la llave sola, "Token <llave>",
+ * "Bearer Bearer <llave>" (si se pegó con el prefijo) o comillas de más.
+ */
 function bearer(request: NextRequest) {
-  const header = request.headers.get("authorization") ?? "";
-  const match = header.match(/^Bearer\s+(.+)$/i);
-  return match?.[1]?.trim() || request.headers.get("x-api-key")?.trim() || null;
+  for (const name of KEY_HEADERS) {
+    const raw = request.headers.get(name);
+    if (!raw) continue;
+    const key = raw
+      .trim()
+      .replace(/^(?:(?:bearer|token|api-?key)[\s:]+)+/i, "")
+      .replace(/^["']+|["']+$/g, "")
+      .trim();
+    if (key) return key;
+  }
+  return null;
+}
+
+/** Diagnóstico sin secretos: qué encabezados llegaron y la forma de la llave. */
+function authFailureInfo(request: NextRequest) {
+  const key = bearer(request);
+  const auth = request.headers.get("authorization");
+  return {
+    ua: request.headers.get("user-agent")?.slice(0, 80) ?? null,
+    keyHeaders: KEY_HEADERS.filter((h) => request.headers.has(h)),
+    authScheme: auth ? auth.trim().split(/\s+/)[0].slice(0, 12) : null,
+    authParts: auth ? auth.trim().split(/\s+/).length : 0,
+    keyLength: key?.length ?? 0,
+    keyStart: key?.slice(0, 4) ?? null,
+    keyEnd: key && key.length >= 16 ? key.slice(-4) : null,
+    query: Array.from(request.nextUrl.searchParams.keys()),
+  };
 }
 
 export async function POST(request: NextRequest) {
   if (!(await verifyConnectorKey(bearer(request)))) {
+    console.warn("[mcp] 401", JSON.stringify(authFailureInfo(request)));
     return NextResponse.json(rpcError(null, -32001, "Llave inválida"), {
       status: 401,
       headers: { "WWW-Authenticate": 'Bearer realm="ohara-live"' },
@@ -186,7 +217,8 @@ export async function POST(request: NextRequest) {
 }
 
 /** Sin stream de servidor (SSE): el cliente usa solo POST. */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  console.warn("[mcp] GET", JSON.stringify(authFailureInfo(request)));
   return NextResponse.json({ error: "Usa POST (MCP Streamable HTTP, sin SSE)" }, { status: 405, headers: { Allow: "POST" } });
 }
 

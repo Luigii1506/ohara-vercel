@@ -325,7 +325,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   órdenes (`dispatchOrderById`); `duel_next` carga a los siguientes. Overlay: barra compacta en la
   columna de la zona segura (NO oculta nada; resta su alto al escenario) + escenas de unos segundos
   (choque VS, ganador/empate con confeti) en `components/live-overlay/scenes/Duel.tsx`. Panel:
-  Live Desk → Contadores (`DuelPanel`); teclado: `duel_add|duel_undo|duel_pack|duel_toggle|duel_start|
+  Live Desk → pestaña "Duelo 1vs1" (`DuelPanel`; en celular: Contadores → ⚔️ Duelo); teclado: `duel_add|duel_undo|duel_pack|duel_toggle|duel_start|
   duel_finish|duel_next|duel_cancel` (página "Ohara · Duelo", plugin v1.6).
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega

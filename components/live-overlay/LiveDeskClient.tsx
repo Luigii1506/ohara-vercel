@@ -35,6 +35,7 @@ import {
   Copy,
   ExternalLink,
   Hash,
+  Crosshair,
   Layers,
   Loader2,
   Minus,
@@ -321,7 +322,7 @@ const MODE_PRESETS: { label: string; emoji: string; accent: string }[] = [
 // Una sola definición de las secciones para desktop (pestañas arriba), móvil
 // (barra inferior) y los encabezados de cada sección.
 
-type DeskTab = "cards" | "counters" | "scenes" | "orders" | "bracket" | "battle";
+type DeskTab = "cards" | "counters" | "duel" | "scenes" | "orders" | "bracket" | "battle";
 
 const DESK_TABS: {
   key: DeskTab;
@@ -347,6 +348,14 @@ const DESK_TABS: {
     icon: Hash,
     description: "Crea, ordena y ajusta los contadores que se ven en el stream.",
     width: "max-w-6xl",
+  },
+  {
+    key: "duel",
+    label: "Duelo 1vs1",
+    short: "Duelo",
+    icon: Crosshair,
+    description: "Rojo vs Azul con la fila: números del chat, puntos por carta, ganador y siguiente duelo.",
+    width: "max-w-5xl",
   },
   {
     key: "scenes",
@@ -3016,13 +3025,6 @@ export default function LiveDeskClient({
                   runAction={runAction}
                   actionLoading={actionLoading}
                 />
-                <DuelPanel
-                  variant="desktop"
-                  duel={state.duel}
-                  queue={state.orderQueue}
-                  runAction={runAction}
-                  actionLoading={actionLoading}
-                />
                 <ColorBreakPanel
                   variant="desktop"
                   colorBreak={state.colorBreak}
@@ -3030,6 +3032,14 @@ export default function LiveDeskClient({
                   actionLoading={actionLoading}
                 />
               </div>
+            ) : desktopTab === "duel" ? (
+              <DuelPanel
+                variant="desktop"
+                duel={state.duel}
+                queue={state.orderQueue}
+                runAction={runAction}
+                actionLoading={actionLoading}
+              />
             ) : desktopTab === "scenes" ? (
               scenesPanel
             ) : desktopTab === "orders" ? (

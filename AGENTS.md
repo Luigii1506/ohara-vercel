@@ -338,6 +338,41 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 
 ---
 
+## 🤖 Asistente del live: "Ohara chan" en Muse (`/admin/live-assistant`)
+
+El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream el chat le dice
+"Ohara chan". Muse no escucha el chat solo: lee lo que Ohara le arma, por un **conector MCP**.
+
+- Memoria (Claude Haiku 5.5, `LIVE_ASSISTANT_MODEL`; DeepSeek de respaldo si Claude falla —
+  `lib/live-assistant/llm.ts`, herramienta forzada → JSON):
+  - `LiveStreamDigest`: resumen vivo de cada live (`digest.ts`): resumen acumulado, "ahorita",
+    ánimo, preguntas sin responder (también las de "Ohara chan", caducan a 30 min) y momentos.
+  - `LiveViewer`: un perfil por espectador (`viewers.ts` números por SQL, `profiles.ts` la IA):
+    gustos, frases, material para carrilla, momentos, amigos, datos con el `#id` del mensaje y
+    "no tocar". Notas del dueño (`ownerNotes`) mandan. Lotes de 5 personas, muestra de 180 msgs.
+  - `LiveCommunityLore`: chistes recurrentes, apodos, momentos (`lore.ts`, al terminar un live).
+    Lo que el dueño agrega queda fijado; la IA no lo cambia.
+- Ruido fuera (`chat.ts`): mensajes que son solo números (picks/votos), el live `sandbox-local`,
+  la cuenta de la tienda (`PALMSTREET_SELLER_ID`) y quien escribió **`!olvidame`** (`optOut`:
+  sin perfil ni mensajes para Muse; `!recuerdame` lo revierte). Nunca contacto ni pagos.
+- Cron `/api/cron/live-assistant` cada minuto (`run.ts`, ~50 s): en vivo → resumen si hay chat
+  nuevo + perfiles de quien lleva ≥8 mensajes nuevos; live terminado (20 min sin latido, últimos
+  7 días) → resumen completo, todos sus perfiles y lore. Retoma donde se quedó.
+  Backfill manual: `npm run live-assistant:backfill [-- --dry | --only=digests|lore|profiles]`.
+- Conector: `app/api/mcp/route.ts` (MCP Streamable HTTP sin estado, solo POST/JSON, solo lectura).
+  Llave `Authorization: Bearer` creada en el panel (se guarda su sha256) o `LIVE_ASSISTANT_KEY`.
+  Herramientas (`context.ts`, texto compacto para voz): `live_ahora` (todo en una llamada: estado,
+  fila, duelo, encuesta, ventas, resumen, preguntas, "te hablan a ti", últimos 30 msgs, gente
+  activa con mini perfil, lore, cómo es el stream), `quien_es` (búsqueda tolerante a cómo se oye
+  el nombre), `buscar_chat`, `chisme`, `precio_carta`.
+- Panel: conexión + pasos para Muse + texto de personalidad para copiar, "cómo es tu stream",
+  comunidad (ver/editar/olvidar), lore, lives y vista previa de lo que recibe Muse.
+- Local: `LIVE_ASSISTANT_READONLY=1` en `.env.local` = el conector solo lee (no actualiza
+  resúmenes ni stats) — la base local es la de producción.
+- `LIVE_ASSISTANT_NAME` (por defecto "Ohara chan"): cómo le dice el chat al asistente.
+
+---
+
 ## 🔎 Escáner de cartas en vivo (`/admin/live-scan`)
 
 La cámara del stream (cenital, arriba de la mesa) ve la carta y una etiqueta muestra su precio.

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { parsePrivacyCommand, setViewerOptOut } from "@/lib/live-assistant/viewers";
 import { parsePalmstreetFrame, parsePurchaseText } from "./palmstreet";
 import { sanitizeOrdersSnapshot, syncPlatformOrders } from "./platformOrders";
 import { bumpPolls } from "./polls";
@@ -326,6 +327,16 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         });
         result.votes += 1;
         votedPolls.add(poll.id);
+      }
+    }
+
+    // ── Procesador: privacidad del asistente ("!olvidame" / "!recuerdame") ──
+    if (event.kind === "chat" && event.username) {
+      const optOut = parsePrivacyCommand(event.text);
+      if (optOut !== null) {
+        await setViewerOptOut(platform, { userId: event.userId ?? null, username: event.username }, optOut).catch((error) => {
+          console.error("[live-stream] privacy command failed:", error);
+        });
       }
     }
 

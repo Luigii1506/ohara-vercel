@@ -1,4 +1,5 @@
 import { normalizeColorBreakSnapshot, type LiveOverlayColorBreak } from "./colorBreak";
+import { normalizeDuelSnapshot, type LiveOverlayDuel } from "./duel";
 
 export type LiveOverlayCard = {
   id: string;
@@ -699,6 +700,8 @@ export type LiveOverlayState = {
   orderQueue: LiveOverlayOrderQueue | null;
   /** Break de colores (o null si nunca se configuró). Ver colorBreak.ts. */
   colorBreak: LiveOverlayColorBreak | null;
+  /** Duelo 1vs1 (o null si nunca se usó). Ver duel.ts. */
+  duel: LiveOverlayDuel | null;
   updatedAt: string;
 };
 
@@ -741,6 +744,7 @@ export const normalizeLiveOverlayState = (
     poll: normalizePollSnapshot(s?.poll),
     orderQueue: normalizeQueueSnapshot(s?.orderQueue),
     colorBreak: normalizeColorBreakSnapshot(s?.colorBreak),
+    duel: normalizeDuelSnapshot(s?.duel),
     updatedAt:
       typeof s?.updatedAt === "string"
         ? s!.updatedAt!

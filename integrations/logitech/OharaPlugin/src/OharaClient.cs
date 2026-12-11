@@ -239,6 +239,14 @@ namespace Loupedeck.OharaPlugin
             return null;
         }
 
+        /// <summary>Duelo 1vs1 ({ active, phase, number, ready, turn, leader, a, b, winner }) o null.</summary>
+        public static JsonElement? Duel =>
+            State is JsonElement s && s.TryGetProperty("duel", out var d) && d.ValueKind == JsonValueKind.Object ? d : null;
+
+        /// <summary>Un peleador del duelo ("a" = Rojo, "b" = Azul) o null.</summary>
+        public static JsonElement? DuelFighter(String side) =>
+            Duel is JsonElement d && d.TryGetProperty(side, out var f) && f.ValueKind == JsonValueKind.Object ? f : null;
+
         public static Boolean CountersEnabled =>
             State is JsonElement s && s.TryGetProperty("countersEnabled", out var e) && e.GetBoolean();
     }

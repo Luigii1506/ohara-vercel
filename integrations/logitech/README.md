@@ -73,6 +73,7 @@ parámetro elegido, así que no usamos parámetros).
 | Ohara · Perillas | `Contador 1 (perilla)` … `Contador 8` (solo con Dialpad) | valor |
 | Ohara · Fila | los 9 botones de la fila de órdenes (abajo) | quién va, cuántos sobres, quién sigue |
 | Ohara · Break | `Break · Rojo +1` … `Break · Amarillo +1`, `Break · Deshacer`, `Break · On/off` (abajo) | sobres de ese color, de quién es, `· 1°` si va ganando, racha |
+| Ohara · Duelo | `Duelo · +1/+2/+5`, `Duelo · Deshacer`, `Duelo · Pasar turno`, `Duelo · On/off`, `Duelo · Iniciar`, `Duelo · Finalizar`, `Duelo · Siguiente` (abajo) | color y marcador de quien tiene el turno, si ya están listos, quién va ganando |
 
 La posición es el orden de los contadores en el Live Desk (1 = el primero).
 
@@ -178,3 +179,15 @@ Ohara(body) {
 ^!F5:: Ohara('{"action":"toggle_counters"}')
 ^!F9:: Ohara('{"action":"clear_scenes"}')
 ```
+
+### Página "Duelo" (duelo 1vs1)
+
+Pelean los dos primeros de la fila (Rojo vs Azul). Cada uno escribe en el chat **solo un número**;
+abres su sobre y sumas el poder de cada carta **en miles** (5000 = 5) a quien tiene el turno.
+Gana el más cercano a su número.
+
+| | | |
+|---|---|---|
+| 1 +1 | 2 +2 | 3 +5 (suman a quien tiene el turno; la tecla se pinta de su color) |
+| 4 Deshacer | 5 Pasar turno (terminó su sobre) | 6 Duelo on/off (al prender carga a los 2 primeros) |
+| 7 Iniciar (solo con los dos números) | 8 Finalizar (ganador + despacha las 2 órdenes) | 9 Siguiente duelo |

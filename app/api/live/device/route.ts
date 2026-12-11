@@ -18,6 +18,7 @@ import {
   undoLastPack,
 } from "@/lib/live-stream/orderQueue";
 import { COLOR_BREAK_META, colorBreakStatus } from "@/lib/live-overlay/colorBreak";
+import { DUEL_SIDE_META, duelStatus } from "@/lib/live-overlay/duel";
 import {
   counterDisplayName,
   inferClipKind,
@@ -66,6 +67,16 @@ import {
  *   break_add     { color: "rojo" | "verde" | "azul" | "morado" | "negro" | "amarillo" | 1..6 }  +1 sobre
  *   break_undo                              deshace el último sobre
  *   break_toggle                            juego en pantalla on/off
+ *
+ * Duelo 1vs1 (página "Ohara · Duelo"; ver lib/live-stream/duel.ts):
+ *   duel_add      { points: 1..20, side?: "a" | "b" }  suma poder (en miles) a quien tiene el turno
+ *   duel_undo                               deshace lo último (puntos o cambio de turno)
+ *   duel_pack                               terminó su sobre: el turno pasa al otro
+ *   duel_toggle                             duelo en pantalla on/off (al prender carga a los 2 primeros)
+ *   duel_start                              ¡a pelear! (necesita los dos números)
+ *   duel_finish                             ganador + despacha las órdenes de los dos
+ *   duel_next                               carga a los dos siguientes de la fila
+ *   duel_cancel                             cancela la batalla (sin despachar), vuelve al lobby
  */
 
 export const dynamic = "force-dynamic";
@@ -100,6 +111,14 @@ const DEVICE_ACTIONS = new Set([
   "break_add",
   "break_undo",
   "break_toggle",
+  "duel_add",
+  "duel_undo",
+  "duel_pack",
+  "duel_toggle",
+  "duel_start",
+  "duel_finish",
+  "duel_next",
+  "duel_cancel",
 ]);
 
 const MAX_CONFETTI_BURSTS = 20;
@@ -254,6 +273,7 @@ function compactState(state: LiveOverlayState) {
     })),
     queue: compactQueue(state),
     colorBreak: compactColorBreak(state),
+    duel: compactDuel(state),
     updatedAt: state.updatedAt,
   };
 }
@@ -299,6 +319,39 @@ function compactColorBreak(state: LiveOverlayState) {
       leader: leaders.includes(seat.color),
       streak: streak?.color === seat.color ? streak.length : 0,
     })),
+  };
+}
+
+/** Duelo para las teclas: fase, peleadores, marcador y turno. */
+function compactDuel(state: LiveOverlayState) {
+  const duel = state.duel;
+  if (!duel) return null;
+  const st = duelStatus(duel);
+  const fighter = (side: "a" | "b") => {
+    const f = duel[side];
+    return f
+      ? {
+          side,
+          color: DUEL_SIDE_META[side].label,
+          username: f.username,
+          target: f.target,
+          score: st.score[side],
+          distance: st.dist[side],
+          packs: f.packs,
+          opened: st.opened[side],
+        }
+      : null;
+  };
+  return {
+    active: duel.active,
+    phase: duel.phase,
+    number: duel.number,
+    ready: st.ready,
+    turn: st.turn,
+    leader: st.leader,
+    a: fighter("a"),
+    b: fighter("b"),
+    winner: duel.result ? duel.result.winner : null,
   };
 }
 
@@ -442,6 +495,15 @@ export async function POST(request: NextRequest) {
   if (action === "break_add") payload = { action: "color_break_pack", color: body.color };
   if (action === "break_undo") payload = { action: "color_break_undo" };
   if (action === "break_toggle") payload = { action: "color_break_active", active: "toggle" };
+
+  if (action === "duel_add") payload = { action: "duel_points", points: body.points ?? 1, side: body.side ?? null };
+  if (action === "duel_undo") payload = { action: "duel_undo" };
+  if (action === "duel_pack") payload = { action: "duel_pack" };
+  if (action === "duel_toggle") payload = { action: "duel_active", active: "toggle" };
+  if (action === "duel_start") payload = { action: "duel_start" };
+  if (action === "duel_finish") payload = { action: "duel_finish" };
+  if (action === "duel_next") payload = { action: "duel_next" };
+  if (action === "duel_cancel") payload = { action: "duel_cancel" };
 
   if (action === "toggle_counters" || COUNTER_ACTIONS.has(action)) {
     const current = await getLiveOverlayState(overlayToken);

@@ -387,6 +387,44 @@ export async function dispatchCurrentOrder(token: string, expect: Expect = {}, b
   return { orderId: head.id, username: head.username, done: true };
 }
 
+/**
+ * Despacha UNA orden por id (no tiene que ser la cabeza de la fila): la usa el
+ * duelo 1vs1 al terminar, porque sus peleadores quedaron fijos aunque un VIP
+ * se haya metido antes en la fila. Si la orden ya no está pendiente (la
+ * despacharon a mano), no hace nada. Queda en el "deshacer" de la fila.
+ */
+export async function dispatchOrderById(token: string, orderId: number, by = "Duelo") {
+  const order = await prisma.liveStreamOrder.findUnique({
+    where: { id: orderId },
+    select: { id: true, status: true, quantity: true, productName: true, openedCount: true, statusHistory: true, lastOpenedAt: true },
+  });
+  if (!order || order.status !== "PENDING") return false;
+  const now = new Date();
+  const written = await prisma.liveStreamOrder.updateMany({
+    where: { id: order.id, status: "PENDING" },
+    data: {
+      openedCount: packsOf(order),
+      lastOpenedAt: now,
+      status: "OPENED",
+      statusHistory: [
+        ...historyOf(order.statusHistory),
+        { from: "PENDING", status: "OPENED", at: now.toISOString(), by },
+      ].slice(-50) as Prisma.InputJsonValue,
+    },
+  });
+  if (written.count === 0) return false;
+  await updateControl(token, (control) => {
+    control.undo.push({
+      orderId: order.id,
+      prevOpened: order.openedCount,
+      prevStatus: "PENDING",
+      prevLastOpenedAt: order.lastOpenedAt?.toISOString() ?? null,
+      at: now.toISOString(),
+    });
+  });
+  return true;
+}
+
 /** Deshace el último paso: la orden vuelve a la fila (o el último cambio del panel). */
 export async function undoLastPack(token: string, by = "Fila") {
   let step: UndoEntry | undefined;

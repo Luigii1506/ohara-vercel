@@ -42,6 +42,23 @@ import {
   setColorBreakSeat,
   undoColorBreakPack,
 } from "@/lib/live-stream/colorBreak";
+import {
+  DuelError,
+  addDuelPoints,
+  cancelDuel,
+  finishDuel,
+  nextDuel,
+  nextDuelPack,
+  reloadDuelSeats,
+  resetDuel,
+  resolveDuelSide,
+  setDuelActive,
+  setDuelSeat,
+  setDuelTarget,
+  startDuel,
+  swapDuelSides,
+  undoDuel,
+} from "@/lib/live-stream/duel";
 import { createEmptyBracket, inferClipKind } from "@/lib/live-overlay/types";
 import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import {
@@ -263,7 +280,21 @@ export type OverlayAction =
   | { action: "color_break_unpack"; token: string; color: string }
   | { action: "color_break_undo"; token: string }
   | { action: "color_break_seat"; token: string; color: string; username?: string | null; avatarUrl?: string | null }
-  | { action: "color_break_reset"; token: string };
+  | { action: "color_break_reset"; token: string }
+  // Duelo 1vs1 (lib/live-stream/duel.ts). side: "a" (Rojo) / "b" (Azul).
+  | { action: "duel_active"; token: string; active: boolean | "toggle" }
+  | { action: "duel_next"; token: string; force?: boolean }
+  | { action: "duel_reload"; token: string }
+  | { action: "duel_seat"; token: string; side: string; orderId: number | null }
+  | { action: "duel_target"; token: string; side: string; target: number | null }
+  | { action: "duel_swap"; token: string }
+  | { action: "duel_start"; token: string }
+  | { action: "duel_points"; token: string; points: number; side?: string | null }
+  | { action: "duel_pack"; token: string }
+  | { action: "duel_undo"; token: string }
+  | { action: "duel_finish"; token: string }
+  | { action: "duel_cancel"; token: string }
+  | { action: "duel_reset"; token: string };
 
 const sanitizeSceneType = (value: unknown): LiveOverlaySceneType | null => {
   const normalized = String(value ?? "").trim() as LiveOverlaySceneType;
@@ -370,7 +401,7 @@ export async function executeLiveOverlayAction(
     if (error instanceof LiveOverlayCounterError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
-    if (error instanceof ColorBreakError) {
+    if (error instanceof ColorBreakError || error instanceof DuelError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     throw error;
@@ -750,6 +781,23 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
       nextState = await getLiveOverlayState(overlayToken);
       break;
     }
+    case "duel_active":
+    case "duel_next":
+    case "duel_reload":
+    case "duel_seat":
+    case "duel_target":
+    case "duel_swap":
+    case "duel_start":
+    case "duel_points":
+    case "duel_pack":
+    case "duel_undo":
+    case "duel_finish":
+    case "duel_cancel":
+    case "duel_reset": {
+      await runDuelAction(overlayToken, body);
+      nextState = await getLiveOverlayState(overlayToken);
+      break;
+    }
     default:
       return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
   }
@@ -759,4 +807,54 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
   await broadcastLiveOverlayState(overlayToken, nextState);
 
   return NextResponse.json({ ok: true, state: nextState }, { status: 200 });
+}
+
+type DuelAction = Extract<OverlayAction, { action: `duel_${string}` }>;
+
+const duelSideOf = (value: unknown) => {
+  const side = resolveDuelSide(value);
+  if (!side) throw new DuelError("Lado inválido (a = Rojo, b = Azul)");
+  return side;
+};
+
+const optionalInt = (value: unknown, label: string): number | null => {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  if (!Number.isInteger(n)) throw new DuelError(`${label} inválido`);
+  return n;
+};
+
+async function runDuelAction(token: string, body: DuelAction) {
+  switch (body.action) {
+    case "duel_active":
+      return setDuelActive(token, body.active === "toggle" ? "toggle" : body.active === true);
+    case "duel_next":
+      return nextDuel(token, body.force === true);
+    case "duel_reload":
+      return reloadDuelSeats(token);
+    case "duel_seat":
+      return setDuelSeat(token, duelSideOf(body.side), optionalInt(body.orderId, "orderId"));
+    case "duel_target":
+      return setDuelTarget(token, duelSideOf(body.side), optionalInt(body.target, "Número"));
+    case "duel_swap":
+      return swapDuelSides(token);
+    case "duel_start":
+      return startDuel(token);
+    case "duel_points": {
+      const points = optionalInt(body.points, "Puntos");
+      if (points === null) throw new DuelError("Faltan los puntos");
+      const side = body.side === null || body.side === undefined || body.side === "" ? null : duelSideOf(body.side);
+      return addDuelPoints(token, points, side);
+    }
+    case "duel_pack":
+      return nextDuelPack(token);
+    case "duel_undo":
+      return undoDuel(token);
+    case "duel_finish":
+      return finishDuel(token);
+    case "duel_cancel":
+      return cancelDuel(token);
+    case "duel_reset":
+      return resetDuel(token);
+  }
 }

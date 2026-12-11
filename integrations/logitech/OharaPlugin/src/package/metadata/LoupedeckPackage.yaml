@@ -18,7 +18,7 @@ description: Controla el live de Ohara TCG (contadores, efectos y escenas) desde
 pluginFileName: OharaPlugin.dll
 
 # Plugin version.
-version: 1.5
+version: 1.6
 
 # Author of the plugin. The author can be a company or an individual developer.
 author: luisencinas

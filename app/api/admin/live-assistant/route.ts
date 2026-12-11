@@ -20,8 +20,14 @@ export const maxDuration = 120;
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
+/**
+ * URL del conector con el dominio con el que se abrió el panel (www.oharatcg.com):
+ * oharatcg.com redirige a www y en esa redirección el cliente MCP suelta la llave.
+ */
 function mcpUrl(request: NextRequest) {
-  const base = process.env.NEXTAUTH_URL?.replace(/\/$/, "") || request.nextUrl.origin;
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const proto = request.headers.get("x-forwarded-proto") ?? "https";
+  const base = host ? `${proto}://${host}` : process.env.NEXTAUTH_URL?.replace(/\/$/, "") || request.nextUrl.origin;
   return `${base}/api/mcp`;
 }
 

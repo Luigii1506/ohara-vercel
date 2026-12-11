@@ -361,6 +361,9 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   Backfill manual: `npm run live-assistant:backfill [-- --dry | --only=digests|lore|profiles]`.
 - Conector: `app/api/mcp/route.ts` (MCP Streamable HTTP sin estado, solo POST/JSON, solo lectura).
   Llave `Authorization: Bearer` creada en el panel (se guarda su sha256) o `LIVE_ASSISTANT_KEY`.
+  **URL con www** (`https://www.oharatcg.com/api/mcp`): `oharatcg.com` redirige a www y la bóveda de
+  Muse solo pone la llave en el host con el que se registró (si no, manda otro valor → 401). El
+  último rechazo se guarda sin la llave (`LiveAssistantConfig.lastReject`) y el panel explica la causa.
   Herramientas (`context.ts`, texto compacto para voz): `live_ahora` (todo en una llamada: estado,
   fila, duelo, encuesta, ventas, resumen, preguntas, "te hablan a ti", últimos 30 msgs, gente
   activa con mini perfil, lore, cómo es el stream), `quien_es` (búsqueda tolerante a cómo se oye

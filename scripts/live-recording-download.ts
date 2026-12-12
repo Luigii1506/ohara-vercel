@@ -7,14 +7,16 @@
  *   npm run live:video -- --url=<link .m3u8> [--clips]
  *
  * Necesita ffmpeg (brew install ffmpeg). Solo LEE la base (órdenes y link).
+ * Si ya está respaldada en R2, baja del respaldo (aunque Palmstreet la haya borrado).
  * Los clips salen del mp4 ya bajado: segundos cada uno.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import prisma from "@/lib/prisma";
-import { orderWindow, parseRecordingUrl, readTimeline, videoSecondAt } from "@/lib/live-stream/recordings";
+import { archivedPlaylist } from "@/lib/live-stream/recordingArchive";
+import { orderWindow, parseRecordingUrl, readTimeline, videoSecondAt, type Anchor } from "@/lib/live-stream/recordings";
 
 const PLATFORM = "palmstreet";
 
@@ -41,20 +43,34 @@ async function main() {
   let url = args.url ?? null;
   let liveId = args.live ?? (url ? parseRecordingUrl(url)?.liveId : null) ?? null;
   if (!liveId) throw new Error("Falta --live=<liveId> o --url=<link .m3u8>");
+  const row = await prisma.liveStreamRecording.findUnique({ where: { platform_liveId: { platform: PLATFORM, liveId } } });
   if (!url) {
-    const row = await prisma.liveStreamRecording.findUnique({ where: { platform_liveId: { platform: PLATFORM, liveId } } });
     if (!row) throw new Error("Ese live no tiene link de repetición todavía (abre el portal con la extensión o pásalo con --url=)");
     url = row.url;
   }
   if (!parseRecordingUrl(url)) throw new Error("El link no es una repetición de Palmstreet");
   liveId = parseRecordingUrl(url)!.liveId;
 
-  const timeline = await readTimeline(url);
-  if (!timeline) throw new Error("La repetición ya no existe en Palmstreet (caduca ~71 días después del live)");
+  // Tramos: los guardados (sirven aunque Palmstreet ya la haya borrado) o del playlist.
+  const stored = row && Array.isArray(row.anchors) && row.anchors.length && row.durationSec && row.videoStartAt;
+  const timeline = stored
+    ? { anchors: row!.anchors as Anchor[], durationSec: row!.durationSec!, videoStartAt: row!.videoStartAt! }
+    : await readTimeline(url);
+  if (!timeline) throw new Error("La repetición ya no existe en Palmstreet y no está respaldada");
   const day = timeline.videoStartAt.toISOString().slice(0, 10);
   const base = (args.out ?? join(homedir(), "Movies", "Ohara")).replace(/^~/, homedir());
   const dir = join(base, `${day}-${liveId}`);
   mkdirSync(dir, { recursive: true });
+
+  // Respaldada en R2: playlist local con links prefirmados (no depende de Palmstreet).
+  let input = url;
+  const inputFlags: string[] = [];
+  if (row?.archivedAt && row.archiveKey && !args.palmstreet) {
+    input = join(dir, ".respaldo.m3u8");
+    writeFileSync(input, await archivedPlaylist(row.archiveKey, 12 * 3600));
+    inputFlags.push("-protocol_whitelist", "file,http,https,tcp,tls,crypto");
+    console.log("  Desde el respaldo en R2");
+  }
 
   const full = join(dir, "live.mp4");
   console.log(`\n▶ Live ${liveId} · ${(timeline.durationSec / 3600).toFixed(2)} h · ${timeline.anchors.length} tramo(s)`);
@@ -62,7 +78,7 @@ async function main() {
     console.log(`  Ya estaba bajado: ${full} (usa --force para volver a bajarlo)`);
   } else {
     console.log(`  Bajando a ${full} …`);
-    ffmpeg(["-i", url, "-c", "copy", "-movflags", "+faststart", full]);
+    ffmpeg([...inputFlags, "-i", input, "-c", "copy", "-movflags", "+faststart", full]);
   }
 
   if (args.clips) {

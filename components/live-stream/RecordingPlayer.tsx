@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, Pause, Play, RotateCcw, RotateCw, Terminal } from "lucide-react";
-import { ffmpegCommand } from "@/lib/live-stream/recordingTime";
+import { absoluteUrl, ffmpegCommand } from "@/lib/live-stream/recordingTime";
 
 /**
  * Reproductor de la repetición de un live (HLS de Palmstreet). Safari lo lee
@@ -72,7 +72,11 @@ export default function RecordingPlayer({
         instance.on(Hls.Events.ERROR, (_event, data) => {
           if (!data.fatal) return;
           const status = (data.response as { code?: number } | undefined)?.code;
-          setError(status === 404 || status === 403 ? "La repetición ya no existe (Palmstreet la borra a los ~71 días)." : "No se pudo cargar el video.");
+          setError(
+            status === 404 || status === 403
+              ? "No se pudo abrir el video (link vencido o la repetición ya no existe). Recarga la página."
+              : "No se pudo cargar el video."
+          );
         });
         instance.loadSource(url);
         instance.attachMedia(video);
@@ -107,6 +111,9 @@ export default function RecordingPlayer({
     if (video.paused) video.play().catch(() => {});
     else video.pause();
   };
+
+  // El respaldo viene como ruta firmada de Ohara: ffmpeg necesita el link completo.
+  const fullUrl = typeof window === "undefined" ? url : absoluteUrl(url, window.location.origin);
 
   return (
     <div className="flex flex-col gap-2">
@@ -151,12 +158,12 @@ export default function RecordingPlayer({
         {clip ? (
           <CopyCommand
             label={`Bajar ${clip.label} (mp4)`}
-            command={ffmpegCommand(url, { from: clip.from, seconds: clip.to - clip.from, file: `${fileBase}.mp4` })}
+            command={ffmpegCommand(fullUrl, { from: clip.from, seconds: clip.to - clip.from, file: `${fileBase}.mp4` })}
           />
         ) : null}
         <CopyCommand
           label="Bajar desde aquí 1 min (mp4)"
-          command={ffmpegCommand(url, { from: Math.max(0, now - 5), seconds: 60, file: `${fileBase}-${Math.floor(now)}s.mp4` })}
+          command={ffmpegCommand(fullUrl, { from: Math.max(0, now - 5), seconds: 60, file: `${fileBase}-${Math.floor(now)}s.mp4` })}
         />
       </div>
     </div>

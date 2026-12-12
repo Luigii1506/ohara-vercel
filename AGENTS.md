@@ -347,6 +347,13 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   quiere el de la compra; sin despachar = sin clip). UI: detalle de la orden («Ver el clip del despacho»,
   `RecordingPlayer` con hls.js) y Live Assistant → Lives → Repetición (`RecordingDrawer`: video, órdenes,
   pegar link a mano). Bajar: `npm run live:video -- --live=<id> [--clips]` (ffmpeg, mp4 sin recomprimir).
+  **Respaldo en R2** (`lib/live-stream/recordingArchive.ts`, cron `/api/cron/live-recordings` cada 5 min, ~4 min
+  por corrida, retoma con `archivedSegments` + candado `archiveLockUntil`): 30 min después del live copia los `.ts`
+  TAL CUAL + `index.m3u8` a `live-archive/<liveId>-<aleatorio>/` del bucket (≈2 GB/live, ~US$0.03/mes). Privado: el
+  Worker público no sirve .ts/.m3u8; se reproduce con `/api/live/recording/<liveId>?exp&sig` (HMAC con
+  NEXTAUTH_SECRET, 24 h) que arma el playlist con links prefirmados de R2 (el bucket ya tiene CORS GET para
+  www/oharatcg.com; en localhost el navegador no lo deja reproducir). Respaldada → `playUrl` siempre del respaldo,
+  aunque Palmstreet ya la haya borrado. `live:video` también baja del respaldo.
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
   otro procesador en `ingest.ts` sobre los mismos eventos.

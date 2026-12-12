@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Film, Loader2, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import RecordingPlayer, { CopyCommand } from "@/components/live-stream/RecordingPlayer";
-import { ffmpegCommand, type RecordingView } from "@/lib/live-stream/recordingTime";
+import { absoluteUrl, ffmpegCommand, isPlayable, type RecordingView } from "@/lib/live-stream/recordingTime";
 import { formatLongDay, formatTime, inputClass, type LiveItem } from "./shared";
 
 /**
@@ -27,6 +27,17 @@ type OrderRow = {
   openToSec: number | null;
 };
 type Data = { recording: RecordingView | null; orders: OrderRow[] };
+
+/** Estado del respaldo en R2 (Palmstreet la borra a los ~71 días). */
+function archiveLabel(recording: RecordingView) {
+  if (recording.archived) return "✓ Respaldada en Ohara (no caduca)";
+  if (recording.archive.error) return `⚠️ ${recording.archive.error}`;
+  const until = recording.expiresAt ? `; Palmstreet la borra aprox. el ${formatLongDay(recording.expiresAt)}` : "";
+  if (recording.archive.total && recording.archive.done) {
+    return `Respaldando… ${Math.round((recording.archive.done / recording.archive.total) * 100)}%${until}`;
+  }
+  return `Se respalda sola ~30 min después del live${until}`;
+}
 
 export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveItem; isOpen: boolean; onClose: () => void }) {
   const [data, setData] = useState<Data | null>(null);
@@ -88,7 +99,7 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
             </h2>
             <span className="text-xs font-semibold text-slate-500">
               {formatLongDay(live.startedAt)} · {formatTime(live.startedAt)} – {formatTime(live.endedAt)}
-              {recording?.expiresAt ? ` · Palmstreet la borra aprox. el ${formatLongDay(recording.expiresAt)}` : ""}
+              {recording ? ` · ${archiveLabel(recording)}` : ""}
             </span>
           </div>
           <button type="button" onClick={onClose} className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Cerrar">
@@ -120,13 +131,16 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
                 </button>
               </div>
             </div>
-          ) : recording.gone ? (
+          ) : !isPlayable(recording) ? (
             <p className="text-sm text-slate-500">La repetición ya caducó en Palmstreet.</p>
           ) : (
             <div className="flex flex-col gap-4 md:flex-row md:items-start">
               <div className="flex flex-col gap-3 md:w-[360px] md:shrink-0">
-                <RecordingPlayer url={recording.url} fileBase={`ohara-live-${day}`} autoPlay={false} jumpTo={jumpTo} />
-                <CopyCommand label="Bajar el live completo (mp4, ~3 GB)" command={ffmpegCommand(recording.url, { file: `ohara-live-${day}.mp4` })} />
+                <RecordingPlayer url={recording.playUrl} fileBase={`ohara-live-${day}`} autoPlay={false} jumpTo={jumpTo} />
+                <CopyCommand
+                  label={recording.archived ? "Bajar el live completo (mp4, ~2 GB · el link vale 24 h)" : "Bajar el live completo (mp4, ~2 GB)"}
+                  command={ffmpegCommand(absoluteUrl(recording.playUrl, typeof window === "undefined" ? "" : window.location.origin), { file: `ohara-live-${day}.mp4` })}
+                />
                 <CopyCommand
                   label="Bajar el live + el clip del despacho de cada orden"
                   command={`npm run live:video -- --live=${live.liveId} --clips`}

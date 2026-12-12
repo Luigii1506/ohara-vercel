@@ -1745,6 +1745,16 @@ model LiveStreamRecording {
   /// El playlist ya no existe (caducó o se borró).
   goneAt      DateTime?
   checkedAt   DateTime?
+  /// Respaldo en R2 (privado: se sirve con links firmados). Carpeta con sufijo
+  /// aleatorio; se copian los segmentos tal cual + index.m3u8.
+  archiveKey       String?
+  archivedSegments Int       @default(0)
+  archiveTotal     Int?
+  archiveBytes     Float?
+  archivedAt       DateTime?
+  archiveError     String?
+  /// Candado para que dos corridas del cron no copien lo mismo.
+  archiveLockUntil DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

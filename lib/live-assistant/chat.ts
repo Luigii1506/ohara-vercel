@@ -38,7 +38,7 @@ export const viewerKeyOf = (row: { userId: string | null; username: string | nul
 const NOISE_RE = new RegExp("^[\\d\\s\\p{P}\\p{S}]+$", "u");
 const EMOJI_RE = new RegExp("\\p{Extended_Pictographic}", "u");
 
-const SHIPPING_CODE_RE = /^\s*!\s*env[ií]o\b/i;
+export const SHIPPING_CODE_RE = /^\s*!\s*env[ií]o\b/i;
 
 /** Solo números/puntuación (picks de juegos, votos) o una letra: no aporta. */
 export const isNoise = (text: string | null | undefined) => {

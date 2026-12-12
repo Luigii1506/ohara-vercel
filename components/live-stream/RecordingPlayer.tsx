@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Pause, Play, RotateCcw, RotateCw, Terminal } from "lucide-react";
-import { absoluteUrl, ffmpegCommand } from "@/lib/live-stream/recordingTime";
+import { Download, Loader2, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 
 /**
  * Reproductor de la repetición de un live (HLS de Palmstreet). Safari lo lee
  * solo; en Chrome se usa hls.js. Arranca en `startSec` y deja saltar a marcas
- * (compra, apertura del sobre…). Para bajarlo: comando de ffmpeg (mp4 sin
- * recomprimir, en segundos).
+ * (inicio del sobre, despacho…). Para bajarlo: botón que prepara el mp4 en el
+ * servidor (sin recomprimir, segundos).
  */
 
 export type VideoMark = { label: string; sec: number };
@@ -22,6 +21,7 @@ const clock = (sec: number) => {
 };
 
 export default function RecordingPlayer({
+  liveId,
   url,
   startSec = 0,
   marks = [],
@@ -30,10 +30,11 @@ export default function RecordingPlayer({
   autoPlay = true,
   jumpTo,
 }: {
+  liveId: string;
   url: string;
   startSec?: number;
   marks?: VideoMark[];
-  /** Tramo a bajar con ffmpeg (p. ej. la apertura del sobre). */
+  /** Tramo a descargar (p. ej. el clip del despacho). */
   clip?: { from: number; to: number; label: string } | null;
   /** Nombre base del archivo (sin extensión). */
   fileBase: string;
@@ -102,6 +103,7 @@ export default function RecordingPlayer({
     const video = videoRef.current;
     if (!video) return;
     video.currentTime = Math.max(0, sec);
+    setNow(Math.max(0, sec));
     video.play().catch(() => {});
   };
 
@@ -112,9 +114,6 @@ export default function RecordingPlayer({
     else video.pause();
   };
 
-  // El respaldo viene como ruta firmada de Ohara: ffmpeg necesita el link completo.
-  const fullUrl = typeof window === "undefined" ? url : absoluteUrl(url, window.location.origin);
-
   return (
     <div className="flex flex-col gap-2">
       <div className="relative mx-auto w-full max-w-[340px] overflow-hidden rounded-2xl bg-black">
@@ -124,6 +123,8 @@ export default function RecordingPlayer({
           controls
           playsInline
           onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
+          onSeeked={(e) => setNow(e.currentTarget.currentTime)}
+          onLoadedMetadata={(e) => setNow(e.currentTarget.currentTime)}
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
         />
@@ -156,41 +157,95 @@ export default function RecordingPlayer({
 
       <div className="flex flex-col gap-1.5">
         {clip ? (
-          <CopyCommand
-            label={`Bajar ${clip.label} (mp4)`}
-            command={ffmpegCommand(fullUrl, { from: clip.from, seconds: clip.to - clip.from, file: `${fileBase}.mp4` })}
-          />
+          <DownloadButton liveId={liveId} from={clip.from} to={clip.to} name={fileBase} label={`Descargar ${clip.label} (mp4)`} primary />
         ) : null}
-        <CopyCommand
-          label="Bajar desde aquí 1 min (mp4)"
-          command={ffmpegCommand(fullUrl, { from: Math.max(0, now - 5), seconds: 60, file: `${fileBase}-${Math.floor(now)}s.mp4` })}
+        <DownloadButton
+          liveId={liveId}
+          from={Math.max(0, now - 5)}
+          to={Math.max(0, now - 5) + 60}
+          name={`${fileBase}-${Math.floor(now)}s`}
+          label={`Descargar 1 min desde ${clock(Math.max(0, now - 5))} (mp4)`}
         />
       </div>
     </div>
   );
 }
 
-/** Botón que copia un comando de terminal (ffmpeg). */
-export function CopyCommand({ label, command }: { label: string; command: string }) {
-  const [copied, setCopied] = useState(false);
+/**
+ * Prepara el mp4 en el servidor (segundos; lo ya hecho se reutiliza) y lo baja.
+ * mp4 normal: abre en QuickTime, el iPhone y cualquier editor.
+ */
+export function DownloadButton({
+  liveId,
+  from,
+  to,
+  name,
+  label,
+  primary = false,
+  icon = false,
+}: {
+  liveId: string;
+  from: number;
+  to: number;
+  name: string;
+  label: string;
+  primary?: boolean;
+  /** Solo el ícono (filas compactas). */
+  icon?: boolean;
+}) {
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const run = async () => {
+    setState("busy");
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/live-recordings/download", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ liveId, from, to, name }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.url) throw new Error(json.error ?? `Error ${res.status}`);
+      const a = document.createElement("a");
+      a.href = json.url;
+      a.download = `${name}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setState("idle");
+    } catch (e) {
+      setError((e as Error).message);
+      setState("error");
+    }
+  };
+  if (icon) {
+    return (
+      <button
+        type="button"
+        onClick={run}
+        disabled={state === "busy"}
+        title={error ?? label}
+        aria-label={label}
+        className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ring-1 ${
+          state === "error" ? "bg-rose-50 text-rose-600 ring-rose-200" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-100"
+        }`}
+      >
+        {state === "busy" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+      </button>
+    );
+  }
   return (
     <button
       type="button"
-      title={command}
-      onClick={() =>
-        navigator.clipboard.writeText(command).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        })
-      }
-      className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-left text-xs font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
+      onClick={run}
+      disabled={state === "busy"}
+      className={`flex w-full min-w-0 items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold disabled:opacity-70 ${
+        primary ? "bg-violet-600 text-white hover:bg-violet-700" : "bg-slate-50 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
+      }`}
     >
-      <Terminal className="h-4 w-4 shrink-0 text-slate-400" />
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span>{copied ? "Comando copiado: pégalo en la Terminal" : label}</span>
-        <code className="truncate font-mono text-[10px] text-slate-400">{command}</code>
-      </span>
-      {copied ? <Check className="h-4 w-4 shrink-0 text-emerald-600" /> : <Copy className="h-4 w-4 shrink-0 text-slate-400" />}
+      {state === "busy" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
+      <span className="min-w-0 flex-1 truncate">{state === "busy" ? "Preparando el mp4…" : label}</span>
+      {state === "error" && error ? <span className="shrink-0 text-[11px] font-semibold text-rose-500">{error}</span> : null}
     </button>
   );
 }

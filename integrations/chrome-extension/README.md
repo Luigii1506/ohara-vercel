@@ -97,7 +97,8 @@ Van aparte de la cola del chat (`recPending` en storage, se reintenta en cada la
 
 En Ohara: Live Assistant → Lives → **Repetición** (video, cada orden salta al clip de cuando la despachaste,
 comandos para bajar) y en el detalle de cada orden **Ver el clip del despacho**.
-Bajar todo: `npm run live:video -- --live=<liveId> --clips` (mp4 + un clip por orden en ~/Movies/Ohara).
+Descargar: botones en el panel (clip de cada orden y el live en partes de 20 min, mp4). Opcional en la Mac:
+`npm run live:video -- --live=<liveId> --clips`.
 
 ## Servidor
 

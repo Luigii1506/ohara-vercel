@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Film, Loader2, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
-import RecordingPlayer, { CopyCommand } from "@/components/live-stream/RecordingPlayer";
-import { absoluteUrl, ffmpegCommand, isPlayable, type RecordingView } from "@/lib/live-stream/recordingTime";
+import RecordingPlayer, { DownloadButton } from "@/components/live-stream/RecordingPlayer";
+import { isPlayable, PART_SEC, type RecordingView } from "@/lib/live-stream/recordingTime";
 import { formatLongDay, formatTime, inputClass, type LiveItem } from "./shared";
 
 /**
@@ -28,6 +28,42 @@ type OrderRow = {
 };
 type Data = { recording: RecordingView | null; orders: OrderRow[] };
 
+const clockOf = (sec: number) => {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return `${h}:${String(m).padStart(2, "0")}`;
+};
+
+/** El live completo en partes de 20 min (mp4 normal, se prepara al tocar). */
+function FullLiveParts({ liveId, durationSec, day }: { liveId: string; durationSec: number | null; day: string }) {
+  if (!durationSec) return null;
+  const parts = Math.ceil(durationSec / PART_SEC);
+  return (
+    <details className="group rounded-xl ring-1 ring-slate-200">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-bold text-slate-700">
+        <span>Descargar el live completo ({parts} partes de 20 min, mp4)</span>
+        <span className="text-slate-400 transition group-open:rotate-180">▾</span>
+      </summary>
+      <div className="grid grid-cols-2 gap-1.5 px-2 pb-2">
+        {Array.from({ length: parts }, (_, i) => {
+          const from = i * PART_SEC;
+          const to = Math.min(durationSec, from + PART_SEC);
+          return (
+            <DownloadButton
+              key={i}
+              liveId={liveId}
+              from={from}
+              to={Math.ceil(to)}
+              name={`ohara-live-${day}-parte-${i + 1}`}
+              label={`Parte ${i + 1} · ${clockOf(from)}–${clockOf(to)}`}
+            />
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
 /** Estado del respaldo en R2 (Palmstreet la borra a los ~71 días). */
 function archiveLabel(recording: RecordingView) {
   if (recording.archived) return "✓ Respaldada en Ohara (no caduca)";
@@ -45,6 +81,7 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
   const [link, setLink] = useState("");
   const [saving, setSaving] = useState(false);
   const [jumpTo, setJumpTo] = useState<{ sec: number; n: number } | null>(null);
+  const [selected, setSelected] = useState<OrderRow | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -87,7 +124,12 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
 
   const recording = data?.recording ?? null;
   const day = new Date(live.startedAt).toISOString().slice(0, 10);
-  const jump = (sec: number) => setJumpTo((prev) => ({ sec, n: (prev?.n ?? 0) + 1 }));
+  const playerRef = useRef<HTMLDivElement>(null);
+  // En celular el video queda arriba de la lista: subir a verlo.
+  const jump = (sec: number) => {
+    setJumpTo((prev) => ({ sec, n: (prev?.n ?? 0) + 1 }));
+    playerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <BaseDrawer isOpen={isOpen} onClose={onClose} desktopModal desktopMaxWidth="max-w-4xl" maxHeight="94vh" fullScreenMobile>
@@ -135,16 +177,28 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
             <p className="text-sm text-slate-500">La repetición ya caducó en Palmstreet.</p>
           ) : (
             <div className="flex flex-col gap-4 md:flex-row md:items-start">
-              <div className="flex flex-col gap-3 md:w-[360px] md:shrink-0">
-                <RecordingPlayer url={recording.playUrl} fileBase={`ohara-live-${day}`} autoPlay={false} jumpTo={jumpTo} />
-                <CopyCommand
-                  label={recording.archived ? "Bajar el live completo (mp4, ~2 GB · el link vale 24 h)" : "Bajar el live completo (mp4, ~2 GB)"}
-                  command={ffmpegCommand(absoluteUrl(recording.playUrl, typeof window === "undefined" ? "" : window.location.origin), { file: `ohara-live-${day}.mp4` })}
+              <div ref={playerRef} className="flex scroll-mt-2 flex-col gap-3 md:w-[360px] md:shrink-0">
+                <RecordingPlayer
+                  liveId={live.liveId}
+                  url={recording.playUrl}
+                  fileBase={selected ? `ohara-${selected.username}-${selected.orderNumber ?? selected.id}` : `ohara-live-${day}`}
+                  autoPlay={false}
+                  jumpTo={jumpTo}
+                  marks={
+                    selected?.openFromSec != null && selected.openToSec != null
+                      ? [
+                          { label: "Inicio", sec: selected.openFromSec },
+                          { label: "Despacho", sec: Math.max(0, selected.openToSec - 15) },
+                        ]
+                      : []
+                  }
+                  clip={
+                    selected?.openFromSec != null && selected.openToSec != null
+                      ? { from: selected.openFromSec, to: selected.openToSec, label: `el clip de @${selected.username}` }
+                      : null
+                  }
                 />
-                <CopyCommand
-                  label="Bajar el live + el clip del despacho de cada orden"
-                  command={`npm run live:video -- --live=${live.liveId} --clips`}
-                />
+                <FullLiveParts liveId={live.liveId} durationSec={recording.durationSec} day={day} />
               </div>
 
               <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -173,11 +227,26 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
                       {order.openFromSec != null ? (
                         <button
                           type="button"
-                          onClick={() => jump(order.openFromSec!)}
-                          className="shrink-0 rounded-full bg-violet-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-violet-700"
+                          onClick={() => {
+                            setSelected(order);
+                            jump(order.openFromSec!);
+                          }}
+                          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
+                            selected?.id === order.id ? "bg-slate-900 text-white" : "bg-violet-600 text-white hover:bg-violet-700"
+                          }`}
                         >
                           Ver clip
                         </button>
+                      ) : null}
+                      {order.openFromSec != null && order.openToSec != null ? (
+                        <DownloadButton
+                          icon
+                          liveId={live.liveId}
+                          from={order.openFromSec}
+                          to={order.openToSec}
+                          name={`ohara-${order.username}-${order.orderNumber ?? order.id}`}
+                          label={`Descargar el clip de @${order.username} (mp4)`}
+                        />
                       ) : null}
                     </li>
                   ))}

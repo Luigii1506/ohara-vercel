@@ -235,6 +235,10 @@ La gente del stream (con o sin cuenta) aparta cartas de una carpeta pública par
 - UI: `components/lists/claims/` (panel en el visor de la carta, franja "Apartada" en la
   carpeta/cuadrícula/tabla, "Mis apartados", panel del dueño). Se prende por carpeta
   (`UserList.claimsEnabled`, apagado por defecto). Pensado para celular.
+- **Solo carpetas de un ADMIN** (`claimsAllowedFor`): en las de otros usuarios el servidor rechaza todo
+  (403) y la página no muestra nada (`claimsAvailable` en `GET /api/lists/[id]`; el rol no sale en la respuesta).
+- **Importar carpeta** (`app/api/lists/import`) copia SOLO cartas, cantidades y su lugar + la forma de la
+  carpeta: nada de precios, vendidas, notas, descripción, tipo Venta ni apartados (queda General, privada).
 - **Cobro con Mercado Pago** (`lib/lists/checkout.ts`, modelo `UserListCheckout`): en el panel del dueño,
   "Generar link de pago" congela las cartas apartadas de un comprador (precio USD), el tipo de cambio
   del día (`lib/fx/usdMxn.ts`: open.er-api.com gratis y diario; FIX de Banxico si hay `BANXICO_TOKEN`)

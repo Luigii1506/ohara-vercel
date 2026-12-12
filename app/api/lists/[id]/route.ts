@@ -75,7 +75,7 @@ export async function GET(
       include: {
         user: {
           // Sin email: esta respuesta es pública (carpetas compartidas).
-          select: { name: true },
+          select: { name: true, role: true },
         },
         _count: {
           select: { cards: true },
@@ -204,8 +204,13 @@ export async function GET(
     }
 
     // Preparar respuesta con datos seguros
+    // El rol del dueño no sale en la respuesta pública: solo si la carpeta
+    // puede usar apartados (solo carpetas de un ADMIN).
+    const { user: listOwner, ...listFields } = list;
     const responseList = {
-      ...list,
+      ...listFields,
+      user: listOwner ? { name: listOwner.name } : null,
+      claimsAvailable: listOwner?.role === "ADMIN",
       purpose: normalizeListPurpose(list.purpose),
       totalPages,
       maxRows: list.maxRows || (list.isOrdered ? 3 : null),

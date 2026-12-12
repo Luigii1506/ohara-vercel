@@ -63,6 +63,8 @@ interface UserList {
   hideTcgLink: boolean;
   /** Carpeta de venta: se pueden apartar cartas. */
   claimsEnabled?: boolean;
+  /** Solo carpetas de un ADMIN pueden usar apartados. */
+  claimsAvailable?: boolean;
   displayCurrency?: string | null;
   exchangeRate?: number | string | null;
   totalPages: number;
@@ -144,8 +146,9 @@ const ListDetailPage = () => {
 
   // ---- Apartados (carpeta de venta compartida en el stream) ----
   // Solo en vivo (no en snapshots), y si la carpeta acepta apartados o es mía
-  // (el dueño ve el panel aunque estén apagados, para prenderlos).
-  const claimsOn = Boolean(list && !viewingSnapshotId && (list.claimsEnabled || isOwner));
+  // (el dueño ve el panel aunque estén apagados, para prenderlos). Solo en
+  // carpetas de un ADMIN: las de otros usuarios (o copias importadas) no los tienen.
+  const claimsOn = Boolean(list && !viewingSnapshotId && list.claimsAvailable && (list.claimsEnabled || isOwner));
   const claims = useListClaims(claimsOn && list ? list.id : null);
   const [showMyClaims, setShowMyClaims] = useState(false);
   const [showOwnerClaims, setShowOwnerClaims] = useState(false);

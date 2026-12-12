@@ -18,6 +18,8 @@ type Item = {
   username: string | null;
   avatarUrl: string | null;
   mine: boolean;
+  /** Ohara leyó en voz una respuesta de Ohara chan (la IA). */
+  assistant?: boolean;
   at: string;
   spokenAt: string | null;
 };
@@ -213,9 +215,13 @@ function Row({ item, prev, voiceMode, onShowChat }: { item: Item; prev?: Item; v
 
       {item.kind === "speech" ? (
         <li className="flex justify-end">
-          <div className="flex max-w-[88%] flex-col gap-1 rounded-2xl rounded-br-md bg-violet-600 px-3.5 py-2.5 text-white shadow-sm">
-            <span className="flex items-center gap-1.5 text-[11px] font-bold text-violet-200">
-              <Mic className="h-3 w-3" /> Tú en voz · {time}
+          <div
+            className={`flex max-w-[88%] flex-col gap-1 rounded-2xl rounded-br-md px-3.5 py-2.5 text-white shadow-sm ${
+              item.assistant ? "bg-teal-600" : "bg-violet-600"
+            }`}
+          >
+            <span className={`flex items-center gap-1.5 text-[11px] font-bold ${item.assistant ? "text-teal-100" : "text-violet-200"}`}>
+              {item.assistant ? <>🤖 Ohara chan (leído por ti) · {time}</> : <><Mic className="h-3 w-3" /> Tú en voz · {time}</>}
             </span>
             <p className="whitespace-pre-wrap text-sm leading-relaxed">{item.text}</p>
             {voiceMode ? (

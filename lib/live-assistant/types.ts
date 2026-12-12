@@ -4,6 +4,11 @@ export const ASSISTANT_PLATFORM = "palmstreet";
 
 /** Cómo le dice el chat al asistente (el Muse Charm en el stream). */
 export const ASSISTANT_NAME = process.env.LIVE_ASSISTANT_NAME || "Ohara chan";
+/**
+ * Voz guardada (kind "speech"): "OHARA" = lo que dijo Ohara; este usuario =
+ * respuesta de la IA (Muse) que Ohara leyó en voz en el stream.
+ */
+export const ASSISTANT_VOICE_USERNAME = "OHARA_CHAN";
 
 /** Perfil de un espectador armado por la IA con lo que ha escrito en el chat. */
 export type LiveViewerProfile = {

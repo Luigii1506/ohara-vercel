@@ -14,13 +14,14 @@ import { cardPrice, communityList, gossip, liveNow, searchChat, whatISaid, whoIs
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.2.0" };
+const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.3.0" };
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [
   "Ohara Live: el chat y la comunidad del stream de Ohara TCG (lives de One Piece TCG en Palmstreet).",
   "Siempre que Ohara pregunte algo del live, del chat, de alguien del chat, de ventas, la fila, el duelo o la comunidad, llama primero a live_ahora (o quien_es para una persona) sin preguntar.",
   "Lo que Ohara dijo en voz está en live_ahora y en que_dije (transcrito).",
+  "Solo Ohara te escucha y él lee tus respuestas en voz alta: las que ya leyó salen con 🤖 en live_ahora (con cómo reaccionó el chat). No repitas chistes ni datos que ya diste.",
   "Contesta corto y como amigo; las bromas con cariño.",
 ].join(" ");
 

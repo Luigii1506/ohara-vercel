@@ -11,7 +11,7 @@ import { isPlatformVoided } from "@/lib/live-stream/types";
 import { ASSISTANT_EVENT_KINDS, EVENT_SELECT, ago, at, clock, dayLabel, lineForMuse, mentionsAssistant, optOutKeys, toLines, viewerKeyOf } from "./chat";
 import { getAssistantConfig, isAssistantReadOnly, personaOf } from "./config";
 import { currentLive, refreshCurrentDigestIfStale } from "./run";
-import { ASSISTANT_NAME, ASSISTANT_PLATFORM, LORE_KIND_LABEL, normalizeDigestData, normalizeViewerProfile, type LoreKind } from "./types";
+import { ASSISTANT_NAME, ASSISTANT_PLATFORM, ASSISTANT_VOICE_USERNAME, LORE_KIND_LABEL, normalizeDigestData, normalizeViewerProfile, type LoreKind } from "./types";
 import { purchaseStats } from "./viewers";
 
 /**
@@ -23,6 +23,7 @@ const P = ASSISTANT_PLATFORM;
 
 const GUIDE = [
   `Cómo usar esto: tú eres ${ASSISTANT_NAME}, el compa de Ohara en su live (así te dice el chat); Ohara te habla por voz mientras transmite. Contesta corto (1–3 frases), natural y con humor; no leas esto en voz alta completo.`,
+  `Solo Ohara te escucha: él lee en voz alta tus respuestas al chat. Las líneas 🤖 son respuestas TUYAS que él ya leyó en el stream: no repitas chistes, datos ni saludos que ya diste, y fíjate cómo reaccionó el chat para saber qué funcionó. Las líneas 🎙️ son lo que dijo Ohara (no tú).`,
   "Las bromas de alguien: con cariño, usando su perfil y el lore; nunca de salud, cuerpo, religión, política, sexualidad, dinero o familia. Si algo no viene aquí, dilo en vez de inventar.",
 ].join("\n");
 
@@ -34,7 +35,7 @@ function miniProfile(viewer: ViewerRow, vip: boolean, extra?: string) {
   const bits = [
     `${at(viewer.username)}${vip ? " 👑VIP" : ""} (${viewer.livesCount} lives${extra ? `, ${extra}` : ""})`,
     profile?.summary,
-    viewer.ownerNotes ? `Nota tuya: ${viewer.ownerNotes}` : null,
+    viewer.ownerNotes ? `Nota de Ohara: ${viewer.ownerNotes}` : null,
     profile?.jokeMaterial.length ? `Carrilla: ${profile.jokeMaterial.slice(0, 2).join("; ")}` : null,
   ].filter(Boolean);
   return `- ${bits.join(" — ")}`;
@@ -122,7 +123,7 @@ export async function liveNow(): Promise<string> {
   if (data.now) out.push("", `## Ahorita`, `${data.now}${data.mood ? ` · Ánimo: ${data.mood}` : ""}${data.topics.length ? ` · Temas: ${data.topics.join(", ")}` : ""}`);
   if (digest?.summary) out.push("", "## Resumen del live", digest.summary);
   if (live.online && data.openQuestions.length) {
-    out.push("", "## Preguntas para ti sin responder");
+    out.push("", `## Preguntas sin responder (para Ohara o, si dicen "Para ${ASSISTANT_NAME}", para ti)`);
     for (const q of data.openQuestions) out.push(`- ${at(q.username)} (${ago(new Date(q.at), now)}): ${q.question}`);
   }
   if (data.moments.length) {
@@ -141,14 +142,21 @@ export async function liveNow(): Promise<string> {
   const recent = toLines(recentRows.reverse(), optOut);
 
   // Lo que Ohara dijo en voz hace poco (página /admin/live-voz).
-  const spoken = recent.filter((l) => l.kind === "speech" && now.getTime() - l.at.getTime() < 10 * 60 * 1000);
+  const spoken = recent.filter((l) => l.kind === "speech" && l.voice !== "assistant" && now.getTime() - l.at.getTime() < 10 * 60 * 1000);
   if (spoken.length) {
-    out.push("", "## Lo último que dijiste en voz (transcrito, puede traer errores)");
+    out.push("", "## Lo último que dijo Ohara en voz (transcrito, puede traer errores)");
     for (const line of spoken.slice(-6)) out.push(`- [${ago(line.at, now)}] ${line.text.replace(/\s+/g, " ").slice(0, 300)}`);
   }
 
+  // Lo que ya dijiste tú (Ohara lo leyó en voz) y cómo reaccionó el chat.
+  const mine = await assistantSaid(live.liveId, optOut, now);
+  if (mine.length) {
+    out.push("", `## Lo que ya dijiste tú (${ASSISTANT_NAME}) en este live — Ohara lo leyó en voz; no te repitas`);
+    out.push(...mine);
+  }
+
   if (recent.length) {
-    out.push("", `## Últimos mensajes (con lo que dijiste en voz)`);
+    out.push("", `## Últimos mensajes (con lo que dijo Ohara en voz)`);
     for (const line of recent.slice(-30)) out.push(lineForMuse(line, now));
   }
 
@@ -191,6 +199,32 @@ export async function liveNow(): Promise<string> {
 
   out.push("", "## Cómo es el stream", personaOf(config), "", GUIDE);
   return out.join("\n");
+}
+
+/**
+ * Respuestas de la IA que Ohara leyó en voz en este live (las últimas), cada
+ * una con las reacciones del chat del minuto siguiente.
+ */
+async function assistantSaid(liveId: string, optOut: Set<string>, now: Date, take = 8) {
+  const rows = await prisma.liveStreamEvent.findMany({
+    where: { platform: P, liveId, kind: "speech", username: ASSISTANT_VOICE_USERNAME },
+    orderBy: { createdAt: "desc" },
+    take,
+    select: EVENT_SELECT,
+  });
+  const out: string[] = [];
+  for (const row of rows.reverse()) {
+    out.push(`- [${ago(row.createdAt, now)}] "${(row.text ?? "").replace(/\s+/g, " ").slice(0, 300)}"`);
+    const replies = await prisma.liveStreamEvent.findMany({
+      where: { platform: P, liveId, kind: "chat", createdAt: { gte: row.createdAt, lte: new Date(row.createdAt.getTime() + 60_000) } },
+      orderBy: { createdAt: "asc" },
+      take: 10,
+      select: EVENT_SELECT,
+    });
+    const lines = toLines(replies, optOut).slice(0, 4);
+    out.push(lines.length ? `  El chat: ${lines.map((l) => `${at(l.username)}: ${l.text.replace(/\s+/g, " ").slice(0, 100)}`).join(" | ")}` : "  El chat: (nadie reaccionó en el minuto siguiente)");
+  }
+  return out;
 }
 
 // ─── quien_es ─────────────────────────────────────────────────────────────
@@ -470,18 +504,22 @@ export async function whatISaid(args: { texto?: string; todo?: boolean; limite?:
   if (!rows.length) {
     const any = await prisma.liveStreamEvent.count({ where: { platform: P, kind: "speech" } });
     return any
-      ? `No encontré nada${words.length ? ` con "${words.join(" ")}"` : ""} en lo que dijiste (${scope}).`
+      ? `No encontré nada${words.length ? ` con "${words.join(" ")}"` : ""} en lo que dijo Ohara (${scope}).`
       : "Todavía no hay voz transcrita: Ohara tiene que abrir /admin/live-voz durante el live.";
   }
 
   const now = new Date();
-  const out = [`# Lo que dijiste en voz · ${scope}${words.length ? ` · "${words.join(" ")}"` : ""} (transcripción automática, puede traer errores)`];
+  const out = [
+    `# Lo que dijo Ohara en voz · ${scope}${words.length ? ` · "${words.join(" ")}"` : ""} (transcripción automática, puede traer errores)`,
+    `(Las líneas 🤖 son respuestas tuyas, de ${ASSISTANT_NAME}, que Ohara leyó en voz.)`,
+  ];
   const said = rows.reverse();
   // Con búsqueda: las reacciones del chat del minuto siguiente a cada frase.
   const withReplies = words.length > 0 && said.length <= 10;
   const optOut = withReplies ? await optOutKeys(P) : new Set<string>();
   for (const row of said) {
-    out.push(`- [${dayLabel(row.createdAt)} ${clock(row.createdAt)}, ${ago(row.createdAt, now)}] "${(row.text ?? "").replace(/\s+/g, " ").slice(0, 400)}"`);
+    const reading = row.username === ASSISTANT_VOICE_USERNAME ? "🤖 " : "";
+    out.push(`- [${dayLabel(row.createdAt)} ${clock(row.createdAt)}, ${ago(row.createdAt, now)}] ${reading}"${(row.text ?? "").replace(/\s+/g, " ").slice(0, 400)}"`);
     if (!withReplies) continue;
     const replies = await prisma.liveStreamEvent.findMany({
       where: { platform: P, liveId: row.liveId, kind: "chat", createdAt: { gte: row.createdAt, lte: new Date(row.createdAt.getTime() + 60_000) } },

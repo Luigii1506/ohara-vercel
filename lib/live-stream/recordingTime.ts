@@ -16,8 +16,20 @@ export type RecordingView = {
   durationSec: number | null;
   anchors: Anchor[];
   expiresAt: string | null;
+  /** Palmstreet ya la borró (puede seguir viéndose si está respaldada). */
   gone: boolean;
+  /** Respaldada en R2. */
+  archived: boolean;
+  /** De dónde reproducir: el respaldo (link firmado de Ohara, 24 h) o Palmstreet. */
+  playUrl: string;
+  archive: { done: number; total: number | null; error: string | null };
 };
+
+/** ¿Se puede ver? (Palmstreet la tiene o ya está respaldada.) */
+export const isPlayable = (r: RecordingView) => r.archived || !r.gone;
+
+/** Link absoluto (para ffmpeg): el respaldo viene como ruta de Ohara. */
+export const absoluteUrl = (url: string, origin: string) => (url.startsWith("/") ? origin + url : url);
 
 /** Segundo del video en que pasó `at`, o null si cae fuera de la grabación. */
 export function videoSecondAt(anchors: Anchor[], durationSec: number, at: Date | number): number | null {

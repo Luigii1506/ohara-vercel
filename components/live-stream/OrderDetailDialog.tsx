@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Film, Link2, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import RecordingPlayer, { type VideoMark } from "@/components/live-stream/RecordingPlayer";
-import type { RecordingView } from "@/lib/live-stream/recordingTime";
+import { isPlayable, type RecordingView } from "@/lib/live-stream/recordingTime";
 import {
   LIVE_STREAM_ORDER_STATUS_LABEL,
   isPlatformVoided,
@@ -476,7 +476,7 @@ function OrderVideo({ video, username, orderNumber }: { video: Detail["video"]; 
       </Section>
     );
   }
-  if (recording.gone) {
+  if (!isPlayable(recording)) {
     return (
       <Section title="Video">
         <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">La repetición ya caducó en Palmstreet (~71 días).</p>
@@ -509,7 +509,7 @@ function OrderVideo({ video, username, orderNumber }: { video: Detail["video"]; 
       {start === null ? (
         <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">El despacho cae fuera de la grabación.</p>
       ) : open ? (
-        <RecordingPlayer url={recording.url} startSec={start} marks={marks} clip={clip} fileBase={`ohara-${safeName}`} />
+        <RecordingPlayer url={recording.playUrl} startSec={start} marks={marks} clip={clip} fileBase={`ohara-${safeName}`} />
       ) : (
         <button
           type="button"

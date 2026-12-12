@@ -49,6 +49,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/live-recordings",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/retry-pending-images",
       "schedule": "10 6 * * *"
     }

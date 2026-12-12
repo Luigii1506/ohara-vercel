@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { signedPlaybackPath } from "./recordingArchive";
 import type { Anchor, RecordingView } from "./recordingTime";
 
 export { ffmpegCommand, videoSecondAt, type Anchor, type RecordingView } from "./recordingTime";
@@ -162,7 +163,12 @@ export function recordingView(row: {
   anchors: unknown;
   expiresAt: Date | null;
   goneAt: Date | null;
+  archivedAt?: Date | null;
+  archivedSegments?: number;
+  archiveTotal?: number | null;
+  archiveError?: string | null;
 }): RecordingView {
+  const archived = Boolean(row.archivedAt);
   return {
     liveId: row.liveId,
     url: row.url,
@@ -174,6 +180,14 @@ export function recordingView(row: {
     anchors: Array.isArray(row.anchors) ? (row.anchors as Anchor[]) : [],
     expiresAt: row.expiresAt?.toISOString() ?? null,
     gone: Boolean(row.goneAt),
+    archived,
+    // Respaldado: siempre del respaldo (no depende de que Palmstreet lo tenga).
+    playUrl: archived ? signedPlaybackPath(row.liveId) : row.url,
+    archive: {
+      done: row.archivedSegments ?? 0,
+      total: row.archiveTotal ?? null,
+      error: row.archiveError ?? null,
+    },
   };
 }
 

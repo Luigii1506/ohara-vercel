@@ -95,8 +95,8 @@ y horas del live (nada de ventas ni compradores). También lo toma al abrir «Sh
 Van aparte de la cola del chat (`recPending` en storage, se reintenta en cada latido) a
 `/api/live/stream/ingest` como `{ recordings: [...] }`.
 
-En Ohara: Live Assistant → Lives → **Repetición** (video, cada orden salta a la apertura de su sobre,
-comandos para bajar) y en el detalle de cada orden **Ver la apertura de su sobre**.
+En Ohara: Live Assistant → Lives → **Repetición** (video, cada orden salta al clip de cuando la despachaste,
+comandos para bajar) y en el detalle de cada orden **Ver el clip del despacho**.
 Bajar todo: `npm run live:video -- --live=<liveId> --clips` (mp4 + un clip por orden en ~/Movies/Ohara).
 
 ## Servidor

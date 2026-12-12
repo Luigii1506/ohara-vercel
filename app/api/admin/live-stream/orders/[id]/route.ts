@@ -107,8 +107,9 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
 }
 
 /**
- * Dónde ver la orden en la repetición: la compra y la apertura del sobre (que
- * pasa ANTES del despacho, desde el despacho anterior).
+ * El clip de la orden en la repetición: cuando la marcaste como despachada.
+ * El sobre se abre ANTES de marcarla, así que va desde el despacho anterior
+ * hasta unos segundos después de este.
  */
 async function orderVideo(order: { platform: string; liveId: string | null; createdAt: Date; lastOpenedAt: Date | null; quantity: number }) {
   if (!order.liveId) return null;
@@ -125,6 +126,7 @@ async function orderVideo(order: { platform: string; liveId: string | null; crea
   const second = (at: Date | null) => (at && recording.durationSec ? videoSecondAt(recording.anchors, recording.durationSec, at) : null);
   return {
     recording,
+    dispatchedAt: order.lastOpenedAt?.toISOString() ?? null,
     purchaseSec: second(span.purchaseAt),
     openFromSec: second(span.openFrom),
     openToSec: second(span.openTo),

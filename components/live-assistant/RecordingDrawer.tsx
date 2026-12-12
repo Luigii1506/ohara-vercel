@@ -128,14 +128,14 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
                 <RecordingPlayer url={recording.url} fileBase={`ohara-live-${day}`} autoPlay={false} jumpTo={jumpTo} />
                 <CopyCommand label="Bajar el live completo (mp4, ~3 GB)" command={ffmpegCommand(recording.url, { file: `ohara-live-${day}.mp4` })} />
                 <CopyCommand
-                  label="Bajar el live + un clip por cada orden"
+                  label="Bajar el live + el clip del despacho de cada orden"
                   command={`npm run live:video -- --live=${live.liveId} --clips`}
                 />
               </div>
 
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                  Órdenes ({data.orders.length}) · clic para ver su sobre
+                  Órdenes ({data.orders.length}) · el clip es de cuando la despachaste
                 </span>
                 {data.orders.length === 0 ? <p className="text-sm text-slate-400">Sin órdenes en este live.</p> : null}
                 <ol className="flex flex-col gap-1">
@@ -152,7 +152,7 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-sm font-bold text-slate-800">@{order.username}</span>
                         <span className="truncate text-[11px] text-slate-500">
-                          {formatTime(order.createdAt)} · {order.quantity > 1 ? `${order.quantity}× ` : ""}
+                          {order.openedAt ? `Despachada ${formatTime(order.openedAt)}` : "Sin despachar"} · {order.quantity > 1 ? `${order.quantity}× ` : ""}
                           {order.productName}
                         </span>
                       </span>
@@ -162,16 +162,7 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
                           onClick={() => jump(order.openFromSec!)}
                           className="shrink-0 rounded-full bg-violet-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-violet-700"
                         >
-                          Sobre
-                        </button>
-                      ) : null}
-                      {order.purchaseSec != null ? (
-                        <button
-                          type="button"
-                          onClick={() => jump(Math.max(0, order.purchaseSec! - 10))}
-                          className="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
-                        >
-                          Compra
+                          Ver clip
                         </button>
                       ) : null}
                     </li>

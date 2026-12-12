@@ -5,7 +5,7 @@ import { getRecording, orderWindow, parseRecordingUrl, recordingView, saveRecord
 /**
  * Repeticiones de los lives (el middleware exige ADMIN en /api/admin/*).
  *
- *   GET  ?liveId=…  → { recording, orders: [{ …, purchaseSec, openFromSec, openToSec }] }
+ *   GET  ?liveId=…  → { recording, orders: [{ …, openFromSec, openToSec }] } (por hora de despacho)
  *   GET            → { recordings: [...] } (las más recientes)
  *   POST { url }   → guarda un link pegado a mano («Ver repetición» de Palmstreet)
  */
@@ -41,9 +41,14 @@ export async function GET(request: NextRequest) {
     .sort((a, b) => a - b);
   const second = (at: Date | null) => (at && recording.durationSec ? videoSecondAt(recording.anchors, recording.durationSec, at) : null);
 
+  // En el orden en que las despachaste (el clip es de ese momento); sin despachar al final.
+  const byDispatch = [...orders].sort(
+    (a, b) => (a.lastOpenedAt?.getTime() ?? Infinity) - (b.lastOpenedAt?.getTime() ?? Infinity) || a.createdAt.getTime() - b.createdAt.getTime()
+  );
+
   return NextResponse.json({
     recording,
-    orders: orders.map((order) => {
+    orders: byDispatch.map((order) => {
       const opened = order.lastOpenedAt?.getTime() ?? 0;
       const prev = opened ? [...dispatches].reverse().find((t) => t < opened) : undefined;
       const span = orderWindow(order, prev ? new Date(prev) : null);

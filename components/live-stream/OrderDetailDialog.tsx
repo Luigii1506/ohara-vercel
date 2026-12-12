@@ -72,6 +72,8 @@ type Detail = {
   /** Repetición del live: dónde ver la compra y la apertura del sobre. */
   video: {
     recording: RecordingView | null;
+    /** Cuándo la marcaste como despachada (null = todavía no). */
+    dispatchedAt?: string | null;
     purchaseSec?: number | null;
     openFromSec?: number | null;
     openToSec?: number | null;
@@ -457,8 +459,9 @@ export default function OrderDetailDialog({
 }
 
 /**
- * La orden en la repetición del live: arranca en la apertura del sobre (que
- * pasa antes de despacharla) o, si no se ha abierto, en la compra.
+ * El clip de la orden: cuando la marcaste como despachada. El sobre se abre
+ * antes de marcarla, así que arranca en el despacho anterior y termina unos
+ * segundos después de este.
  */
 function OrderVideo({ video, username, orderNumber }: { video: Detail["video"]; username: string; orderNumber: string }) {
   const [open, setOpen] = useState(false);
@@ -481,21 +484,30 @@ function OrderVideo({ video, username, orderNumber }: { video: Detail["video"]; 
     );
   }
 
+  if (!video?.dispatchedAt) {
+    return (
+      <Section title="Video">
+        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+          El clip sale cuando la marcas como despachada (abriste su sobre).
+        </p>
+      </Section>
+    );
+  }
   const marks: VideoMark[] = [];
-  if (video?.openFromSec != null) marks.push({ label: "Apertura", sec: video.openFromSec });
-  if (video?.openToSec != null) marks.push({ label: "Despacho", sec: Math.max(0, video.openToSec - 15) });
-  if (video?.purchaseSec != null) marks.push({ label: "Compra", sec: Math.max(0, video.purchaseSec - 10) });
-  const start = video?.openFromSec ?? (video?.purchaseSec != null ? Math.max(0, video.purchaseSec - 10) : null);
+  if (video.openFromSec != null) marks.push({ label: "Inicio", sec: video.openFromSec });
+  if (video.openToSec != null) marks.push({ label: "Despacho", sec: Math.max(0, video.openToSec - 15) });
+  const start = video.openFromSec ?? null;
   const clip =
-    video?.openFromSec != null && video?.openToSec != null
-      ? { from: video.openFromSec, to: video.openToSec, label: "la apertura del sobre" }
+    video.openFromSec != null && video.openToSec != null
+      ? { from: video.openFromSec, to: video.openToSec, label: "el clip del despacho" }
       : null;
+  const dispatchedClock = new Date(video.dispatchedAt).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
   const safeName = `${username}-${orderNumber}`.replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 60);
 
   return (
     <Section title="Video">
       {start === null ? (
-        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">La hora de esta orden cae fuera de la grabación.</p>
+        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">El despacho cae fuera de la grabación.</p>
       ) : open ? (
         <RecordingPlayer url={recording.url} startSec={start} marks={marks} clip={clip} fileBase={`ohara-${safeName}`} />
       ) : (
@@ -505,7 +517,7 @@ function OrderVideo({ video, username, orderNumber }: { video: Detail["video"]; 
           className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 py-2.5 text-sm font-bold text-white hover:bg-violet-700"
         >
           <Film className="h-4 w-4" />
-          {video?.openFromSec != null ? "Ver la apertura de su sobre" : "Ver el video en la hora de la compra"}
+          Ver el clip del despacho ({dispatchedClock})
         </button>
       )}
     </Section>

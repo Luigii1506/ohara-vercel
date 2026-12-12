@@ -1,6 +1,7 @@
 /**
  * Baja la repetición de un live de Palmstreet en mp4 (sin recomprimir) y, con
- * --clips, un clip por orden con la apertura de su sobre.
+ * --clips, un clip por orden despachada: cuando la marcaste como despachada
+ * (desde el despacho anterior, porque el sobre se abre antes de marcarla).
  *
  *   npm run live:video -- --live=<liveId> [--clips] [--out=~/Movies/Ohara]
  *   npm run live:video -- --url=<link .m3u8> [--clips]
@@ -79,16 +80,11 @@ async function main() {
       const prev = opened ? [...dispatches].reverse().find((t) => t < opened) : undefined;
       const span = orderWindow(order, prev ? new Date(prev) : null);
       const second = (at: Date | null) => (at ? videoSecondAt(timeline.anchors, timeline.durationSec, at) : null);
-      // Con apertura: el sobre. Sin apertura: 1 min alrededor de la compra.
-      let from = second(span.openFrom);
-      let to = second(span.openTo);
-      if (from === null || to === null) {
-        const bought = second(span.purchaseAt);
-        if (bought === null) continue;
-        from = Math.max(0, bought - 15);
-        to = bought + 45;
-      }
-      const name = `${hhmm(order.lastOpenedAt ?? order.createdAt)}-${safe(order.username)}-${safe(order.orderNumber ?? String(order.id))}.mp4`;
+      // Solo las despachadas: el clip es de cuando la marcaste.
+      const from = second(span.openFrom);
+      const to = second(span.openTo);
+      if (!order.lastOpenedAt || from === null || to === null) continue;
+      const name = `${hhmm(order.lastOpenedAt)}-${safe(order.username)}-${safe(order.orderNumber ?? String(order.id))}.mp4`;
       ffmpeg(["-ss", from.toFixed(2), "-i", full, "-t", (to - from).toFixed(2), "-c", "copy", "-avoid_negative_ts", "make_zero", join(clipsDir, name)]);
       made += 1;
     }

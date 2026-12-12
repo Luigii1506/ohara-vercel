@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { EVENT_SELECT, lineForModel, optOutKeys, toLines, type ChatLine } from "./chat";
+import { ASSISTANT_EVENT_KINDS, EVENT_SELECT, lineForModel, optOutKeys, toLines, type ChatLine } from "./chat";
 import { SAFETY_RULES, callJson, type JsonSchema } from "./llm";
 import { ASSISTANT_NAME, normalizeDigestData, type LiveDigestData } from "./types";
 
@@ -17,13 +17,14 @@ const QUESTION_TTL_MS = 30 * 60 * 1000;
 const MAX_MOMENTS = 25;
 
 const SYSTEM = [
-  "Llevas el resumen en vivo del stream de Ohara TCG: lives en Palmstreet donde Ohara (México) abre y vende sobres y cartas de One Piece TCG, con juegos (duelo 1vs1, break de colores, encuestas). Ohara habla en voz; en el chat solo ves a la gente (y a veces a OHARA escribiendo).",
+  "Llevas el resumen en vivo del stream de Ohara TCG: lives en Palmstreet donde Ohara (México) abre y vende sobres y cartas de One Piece TCG, con juegos (duelo 1vs1, break de colores, encuestas). Ohara habla en voz; en el chat ves a la gente (y a veces a OHARA escribiendo).",
+  "Las líneas 🎙️ OHARA (en voz) son lo que Ohara DIJO en el stream (transcripción automática: puede traer errores; no la cites literal si suena rara). Úsalas para entender a qué le responde el chat y qué anunció, sorteó, prometió o contestó Ohara.",
   "Recibes el resumen hasta ahora y los mensajes nuevos (cada uno con #id y hora). Devuelve el estado actualizado:",
-  "- summary: el resumen acumulado de TODO el live hasta ahora (máx. ~1200 caracteres), en orden y con nombres: qué se abrió, quién sacó buenas cartas, de qué se habló, chistes del momento, quién compró mucho. Comprime lo viejo, no lo pierdas.",
+  "- summary: el resumen acumulado de TODO el live hasta ahora (máx. ~1200 caracteres), en orden y con nombres: qué dijo o anunció Ohara, qué se abrió, quién sacó buenas cartas, de qué se habló, chistes del momento, quién compró mucho. Comprime lo viejo, no lo pierdas.",
   "- now: qué está pasando AHORITA en el chat, una frase.",
   "- mood: el ánimo del chat en pocas palabras.",
   "- topics: temas de los que se está hablando.",
-  "- openQuestions: preguntas o pedidos dirigidos a Ohara o a la tienda que siguen sin respuesta (precios, envíos, qué sigue, qué salió, reglas de los juegos, pedidos de cartas). Incluye las anteriores que sigan abiertas. Quita una si OHARA la contestó por chat, si alguien más ya la resolvió o si ya no aplica. Ignora saludos y preguntas entre ellos.",
+  "- openQuestions: preguntas o pedidos dirigidos a Ohara o a la tienda que siguen sin respuesta (precios, envíos, qué sigue, qué salió, reglas de los juegos, pedidos de cartas). Incluye las anteriores que sigan abiertas. Quita una si OHARA la contestó por chat o EN VOZ, si alguien más ya la resolvió o si ya no aplica. Ignora saludos y preguntas entre ellos.",
   `- El chat le habla a "${ASSISTANT_NAME}" (el asistente de IA de Ohara, que sale en el stream). Las preguntas o pedidos para ${ASSISTANT_NAME} también van en openQuestions, empezando con "Para ${ASSISTANT_NAME}:".`,
   "- newMoments: momentos memorables NUEVOS de estos mensajes (hits, risas, carrilla buena, récords, alguien que llegó por primera vez y compró). Con el #id del mensaje y los usuarios.",
   "Español mexicano, concreto y con nombres (@usuario). Nada de relleno.",
@@ -152,7 +153,7 @@ export async function refreshLiveDigest(
     for (let round = 0; round < maxRounds && Date.now() < deadline; round += 1) {
       const digest = await prisma.liveStreamDigest.findUniqueOrThrow({ where: { platform_liveId: { platform, liveId } } });
       const rows = await prisma.liveStreamEvent.findMany({
-        where: { platform, liveId, kind: { in: ["chat", "purchase"] }, id: { gt: digest.throughEventId } },
+        where: { platform, liveId, kind: { in: ASSISTANT_EVENT_KINDS }, id: { gt: digest.throughEventId } },
         orderBy: { id: "asc" },
         take: EVENTS_PER_ROUND,
         select: EVENT_SELECT,
@@ -200,6 +201,6 @@ export async function refreshLiveDigest(
 export async function digestBacklog(platform: string, liveId: string) {
   const digest = await prisma.liveStreamDigest.findUnique({ where: { platform_liveId: { platform, liveId } } });
   return prisma.liveStreamEvent.count({
-    where: { platform, liveId, kind: { in: ["chat", "purchase"] }, id: { gt: digest?.throughEventId ?? 0 } },
+    where: { platform, liveId, kind: { in: ASSISTANT_EVENT_KINDS }, id: { gt: digest?.throughEventId ?? 0 } },
   });
 }

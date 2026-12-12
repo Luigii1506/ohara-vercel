@@ -369,7 +369,19 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   activa con mini perfil, lore, cómo es el stream), `quien_es` (búsqueda tolerante a cómo se oye
   el nombre), `buscar_chat`, `chisme`, `precio_carta` y `comunidad` (todos, paginado: `lista` 200 por
   página o `perfiles` 40; `cambios_desde` para que Muse actualice su memoria diario; sin quien pidió
-  `!olvidame` y le pide a Muse borrar a quien ya no aparezca).
+  `!olvidame` y le pide a Muse borrar a quien ya no aparezca) y `que_dije` (lo que dijo el dueño en
+  voz, con las reacciones del chat del minuto siguiente).
+- **Voz del dueño** (`/admin/live-voz`, `lib/live-assistant/voice.ts`, `components/live-voice/`): una
+  pestaña escucha el micrófono, corta en las pausas (detector por energía en `audio.ts`, 16 kHz) y
+  guarda cada frase como `LiveStreamEvent` `kind: "speech"` (`source: "mic"`, `username: "OHARA"`)
+  en el live al aire (o `sandbox-local`); sin live no guarda (modo prueba). `createdAt` = cuándo lo
+  dijo + retraso del stream (cuando el chat lo escuchó); lo real va en `payload.spokenAt`. Resumen,
+  `live_ahora` y `que_dije` la leen (`ASSISTANT_EVENT_KINDS` en `chat.ts`); estadísticas y perfiles
+  solo cuentan `chat`. Dos motores: **Gemini** (`LIVE_VOICE_MODEL`, por defecto
+  `gemini-3.5-flash-lite`: ~1 s por frase, escribe bien los @usuarios porque recibe los 150 más
+  activos como vocabulario; los alias `*-latest` piensan y tardan 30–60 s; los 3.x rechazan
+  `thinkingBudget`; sin saldo → 402 y la página ofrece cambiar a Whisper) y **Whisper** gratis en el
+  navegador (transformers.js desde jsdelivr en un Web Worker, WebGPU o WASM; solo llega el texto).
 - Panel (`components/live-assistant/`, una pestaña por archivo + `shared.tsx`; `?tab=` en la URL):
   estado arriba (live, Muse, memoria, comunidad); Lives (horario real = tramo continuo de bloques de
   10 min con ≥5 mensajes, no los latidos; mensajes, personas, compras, top, momentos, preguntas);

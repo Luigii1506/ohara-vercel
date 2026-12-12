@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { recordConnectorCall, recordConnectorReject, verifyConnectorKey } from "@/lib/live-assistant/config";
-import { cardPrice, communityList, gossip, liveNow, searchChat, whoIs } from "@/lib/live-assistant/context";
+import { cardPrice, communityList, gossip, liveNow, searchChat, whatISaid, whoIs } from "@/lib/live-assistant/context";
 
 /**
  * Conector "Ohara Live" para Muse (o cualquier cliente MCP): servidor MCP
@@ -14,12 +14,13 @@ import { cardPrice, communityList, gossip, liveNow, searchChat, whoIs } from "@/
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.1.0" };
+const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.2.0" };
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [
   "Ohara Live: el chat y la comunidad del stream de Ohara TCG (lives de One Piece TCG en Palmstreet).",
   "Siempre que Ohara pregunte algo del live, del chat, de alguien del chat, de ventas, la fila, el duelo o la comunidad, llama primero a live_ahora (o quien_es para una persona) sin preguntar.",
+  "Lo que Ohara dijo en voz está en live_ahora y en que_dije (transcrito).",
   "Contesta corto y como amigo; las bromas con cariño.",
 ].join(" ");
 
@@ -77,6 +78,22 @@ const TOOLS = [
     annotations: READ_ONLY,
   },
   {
+    name: "que_dije",
+    title: "Qué dije",
+    description:
+      "Lo que Ohara DIJO en voz en el stream (transcripción automática con hora). Sirve para '¿qué le prometí a Roy?', '¿a cuánto dije el sobre?', '¿a quién le dije que le guardaba la carta?'. Con texto busca esas palabras y trae cómo reaccionó el chat; sin texto trae lo último que dijo. Por defecto en el live actual.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        texto: { type: "string", description: "Palabras a buscar en lo que dijo (opcional)" },
+        todos_los_lives: { type: "boolean", description: "Buscar en todos los lives" },
+        limite: { type: "integer", minimum: 1, maximum: 40 },
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+  },
+  {
     name: "comunidad",
     title: "Comunidad completa",
     description:
@@ -124,6 +141,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>): Promise<s
       });
     case "chisme":
       return gossip({ tema: args.tema ? String(args.tema) : undefined });
+    case "que_dije":
+      return whatISaid({
+        texto: args.texto ? String(args.texto) : undefined,
+        todo: Boolean(args.todos_los_lives),
+        limite: Number(args.limite) || undefined,
+      });
     case "comunidad":
       return communityList({
         detalle: args.detalle ? String(args.detalle) : undefined,

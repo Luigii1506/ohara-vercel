@@ -14,7 +14,8 @@ export type ChatLine = {
   id: number;
   at: Date;
   liveId: string | null;
-  kind: "chat" | "purchase";
+  /** speech = lo que Ohara dijo en voz en el stream (transcrito). */
+  kind: "chat" | "purchase" | "speech";
   username: string;
   userId: string | null;
   text: string;
@@ -80,8 +81,12 @@ export const dayLabel = (date: Date) => formatterDay.format(date);
 
 export const at = (name: string) => `@${name.replace(/^@+/, "")}`;
 
+/** Tipos de evento que lee el asistente: chat, compras y la voz de Ohara. */
+export const ASSISTANT_EVENT_KINDS = ["chat", "purchase", "speech"];
+
 /** Una línea para la IA (con id para citar de dónde salió algo). */
 export function lineForModel(line: ChatLine) {
+  if (line.kind === "speech") return `#${line.id} ${clock(line.at)} 🎙️ OHARA (en voz): ${line.text.replace(/\s+/g, " ").slice(0, 400)}`;
   const who = isOwner(line.userId) ? "OHARA (el dueño)" : at(line.username);
   const text = line.text.replace(/\s+/g, " ").slice(0, 280);
   return line.kind === "purchase"
@@ -91,6 +96,7 @@ export function lineForModel(line: ChatLine) {
 
 /** Una línea para Muse (sin ids). */
 export function lineForMuse(line: ChatLine, now = new Date()) {
+  if (line.kind === "speech") return `[${ago(line.at, now)}] 🎙️ tú (en voz): ${line.text.replace(/\s+/g, " ").slice(0, 300)}`;
   const who = isOwner(line.userId) ? "tú (Ohara)" : at(line.username);
   const text = line.text.replace(/\s+/g, " ").slice(0, 240);
   return line.kind === "purchase" ? `[${ago(line.at, now)}] 🛒 ${who} compró ${text}` : `[${ago(line.at, now)}] ${who}: ${text}`;
@@ -109,6 +115,12 @@ type EventRow = {
 export function toLines(rows: EventRow[], optOut: Set<string>, { keepNoise = false } = {}): ChatLine[] {
   const lines: ChatLine[] = [];
   for (const row of rows) {
+    if (row.kind === "speech") {
+      if (row.text?.trim()) {
+        lines.push({ id: row.id, at: row.createdAt, liveId: row.liveId, kind: "speech", username: "OHARA", userId: row.userId, text: row.text.trim() });
+      }
+      continue;
+    }
     if (row.kind !== "chat" && row.kind !== "purchase") continue;
     if (!row.username) continue;
     if (optOut.has(viewerKeyOf(row))) continue;
@@ -124,7 +136,8 @@ export function toLines(rows: EventRow[], optOut: Set<string>, { keepNoise = fal
       text: text || "(compra)",
     });
   }
-  return lines;
+  // La voz llega unos segundos después de dicha (con hora anterior a su id): por hora.
+  return lines.sort((a, b) => a.at.getTime() - b.at.getTime() || a.id - b.id);
 }
 
 export const EVENT_SELECT = {

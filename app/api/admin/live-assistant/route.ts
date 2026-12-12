@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { DEFAULT_PERSONA, getAssistantConfig, revokeConnectorKey, rotateConnectorKey } from "@/lib/live-assistant/config";
-import { cardPrice, gossip, liveNow, searchChat, whoIs } from "@/lib/live-assistant/context";
+import { cardPrice, communityList, gossip, liveNow, searchChat, whatISaid, whoIs } from "@/lib/live-assistant/context";
 import { digestBacklog } from "@/lib/live-assistant/digest";
 import { LIVE_ASSISTANT_MODEL } from "@/lib/live-assistant/llm";
 import { countPendingProfiles, refreshViewerProfiles } from "@/lib/live-assistant/profiles";
@@ -261,6 +261,10 @@ export async function GET(request: NextRequest) {
         ? await whoIs(arg)
         : tool === "buscar_chat"
           ? await searchChat({ texto: arg, todo: true })
+          : tool === "que_dije"
+            ? await whatISaid({ texto: arg || undefined, todo: true })
+            : tool === "comunidad"
+              ? await communityList({ detalle: arg === "lista" ? "lista" : undefined })
         : tool === "chisme"
           ? await gossip({ tema: arg || undefined })
           : tool === "precio_carta"

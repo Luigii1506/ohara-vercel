@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { getRecording, orderWindow, videoSecondAt } from "@/lib/live-stream/recordings";
 
 /**
  * Detalle de una orden del stream (el middleware exige ADMIN en /api/admin/*).
@@ -71,6 +72,11 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
     }),
   ]);
 
+  const video = await orderVideo(order).catch((error) => {
+    console.error("[live-stream] order video failed:", error);
+    return null;
+  });
+
   const paid = buyerOrders.filter((row) => row.status !== "REJECTED");
   const sameLive = paid.filter((row) => row.liveId === order.liveId);
   const sum = (rows: typeof paid) => rows.reduce((total, row) => total + (row.priceCents ?? 0), 0);
@@ -96,5 +102,31 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
       orders: buyerOrders,
       chat: chat.reverse(),
     },
+    video,
   });
+}
+
+/**
+ * Dónde ver la orden en la repetición: la compra y la apertura del sobre (que
+ * pasa ANTES del despacho, desde el despacho anterior).
+ */
+async function orderVideo(order: { platform: string; liveId: string | null; createdAt: Date; lastOpenedAt: Date | null; quantity: number }) {
+  if (!order.liveId) return null;
+  const recording = await getRecording(order.platform, order.liveId);
+  if (!recording) return { recording: null };
+  const previous = order.lastOpenedAt
+    ? await prisma.liveStreamOrder.findFirst({
+        where: { platform: order.platform, liveId: order.liveId, lastOpenedAt: { lt: order.lastOpenedAt } },
+        orderBy: { lastOpenedAt: "desc" },
+        select: { lastOpenedAt: true },
+      })
+    : null;
+  const span = orderWindow(order, previous?.lastOpenedAt ?? null);
+  const second = (at: Date | null) => (at && recording.durationSec ? videoSecondAt(recording.anchors, recording.durationSec, at) : null);
+  return {
+    recording,
+    purchaseSec: second(span.purchaseAt),
+    openFromSec: second(span.openFrom),
+    openToSec: second(span.openTo),
+  };
 }

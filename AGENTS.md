@@ -337,6 +337,15 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para
   crear compras falsas, simular chat (números del duelo) y borrarlas (`/api/admin/live-sandbox`).
+- **Repeticiones** (`lib/live-stream/recordings.ts` + `recordingTime.ts` puro; modelo `LiveStreamRecording`):
+  Palmstreet guarda el video ~71 días como HLS público (`media.palmstreet.com/live/recordings/v2/<día>/<liveId>/<hash>_<liveId>.m3u8`,
+  el hash NO se puede derivar). La extensión 0.5.0 lo lee del Seller Hub (`playback_url` de
+  `/live/liveshows/{id}/summary/v2`; repasa lives pasados cada 6 h) → ingest `{ recordings }` (no toca
+  `LiveStreamLive`). Los segmentos (~16 s) se llaman con su hora real UTC → `anchors` [[horaReal, seg. del video]]
+  por tramo → `videoSecondAt`. El sobre se abre ANTES de despachar la orden: ventana = despacho anterior →
+  `lastOpenedAt` + 15 s (máx. 3 min por sobre; `orderWindow`). UI: detalle de la orden («Ver la apertura de su
+  sobre», `RecordingPlayer` con hls.js) y Live Assistant → Lives → Repetición (`RecordingDrawer`: video, órdenes,
+  pegar link a mano). Bajar: `npm run live:video -- --live=<id> [--clips]` (ffmpeg, mp4 sin recomprimir).
 - Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
   otro procesador en `ingest.ts` sobre los mismos eventos.

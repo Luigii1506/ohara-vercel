@@ -85,6 +85,20 @@ número de pedido). Un recuadro arriba a la derecha dice qué quedó lleno y mar
 - Tras actualizar la extensión: ↻ en `chrome://extensions` y **recarga** la página
   del panel (el aviso verde «Extensión lista (v0.4.0)» confirma que la ve).
 
+## Repeticiones de los lives (v0.5.0)
+
+Palmstreet guarda el video de cada live ~71 días (HLS público en `media.palmstreet.com`). La
+extensión trae el link SOLA: en cualquier página del Seller Hub, una vez cada 6 h, lee la lista de
+lives pasados (`/live/seller-hub/liveshows?group=past`) y pide el resumen
+(`/live/liveshows/{id}/summary/v2`) de los que aún no mandó; de ahí saca SOLO `playback_url` + nombre
+y horas del live (nada de ventas ni compradores). También lo toma al abrir «Show performance».
+Van aparte de la cola del chat (`recPending` en storage, se reintenta en cada latido) a
+`/api/live/stream/ingest` como `{ recordings: [...] }`.
+
+En Ohara: Live Assistant → Lives → **Repetición** (video, cada orden salta a la apertura de su sobre,
+comandos para bajar) y en el detalle de cada orden **Ver la apertura de su sobre**.
+Bajar todo: `npm run live:video -- --live=<liveId> --clips` (mp4 + un clip por orden en ~/Movies/Ohara).
+
 ## Servidor
 
 | Pieza | Archivo |

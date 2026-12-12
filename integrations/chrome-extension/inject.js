@@ -15,14 +15,20 @@
  *     El token de la sesión se queda AQUÍ (memoria de la página): a Ohara solo
  *     va la orden saneada — sin dirección, tarjeta, correo ni ids de pago.
  *
+ *  4. Las repeticiones: el link del video (playback_url de
+ *     /live/liveshows/{id}/summary/v2) de cada live pasado, en cualquier página
+ *     del portal. Al abrir el portal repasa la lista de lives pasados (máx. 1
+ *     vez cada 6 h) y pide el resumen de los que aún no mandó. Solo sale el
+ *     link del video, el nombre y las horas del live.
+ *
  * Todo se pasa a content.js con window.postMessage.
  */
 (() => {
   // Guard por versión: si se actualiza la extensión con la pestaña abierta, la
   // versión nueva se engancha igual (los frames repetidos se descartan en el
   // service worker).
-  if (window.__oharaLiveInjectedV3) return;
-  window.__oharaLiveInjectedV3 = true;
+  if (window.__oharaLiveInjectedV4) return;
+  window.__oharaLiveInjectedV4 = true;
 
   const SOURCE = "ohara-live";
   const WS_HOST = "wss.palmstreet.com";
@@ -35,6 +41,11 @@
   const ORDERS_MAX_PAGES = 20;
   const ORDERS_EVERY_MS = 120000;
   const ORDERS_RESEND_MS = 10 * 60000;
+  const SHOW_SUMMARY_RE = /\/live\/liveshows\/([A-Za-z0-9_-]{1,120})\/summary\/v2/;
+  const PLAYBACK_RE = /https:\/\/media\.palmstreet\.com\/live\/recordings\/v2\/\d{8}\/([A-Za-z0-9_-]{1,120})\/[a-f0-9]{16,64}_\1\.m3u8/;
+  const REC_SCAN_EVERY_MS = 6 * 3600000;
+  const REC_MAX_AGE_MS = 75 * 86400000;
+  const REC_STORE = "oharaRecordings";
 
   const liveIdNow = () => {
     if (!location.pathname.includes("/broadcast")) return null;
@@ -119,7 +130,10 @@
         const first = !apiHeaders;
         apiBase = url.match(API_HOST_RE)[0].replace(/\/$/, "");
         apiHeaders = headers; // siempre el más reciente (el token se renueva)
-        if (first) syncOrdersSoon(5000);
+        if (first) {
+          syncOrdersSoon(5000);
+          setTimeout(scanRecordings, 8000);
+        }
         // La página abrió su lista de órdenes: aprovechar para releer.
         if (ORDERS_RE.test(url)) syncOrdersSoon(3000);
       }
@@ -131,6 +145,15 @@
     try {
       xhrUrl.set(this, String(url));
       this.__oharaHeaders = null;
+      if (SHOW_SUMMARY_RE.test(String(url))) {
+        this.addEventListener("load", () => {
+          try {
+            if (this.status === 200 && (this.responseType === "" || this.responseType === "text")) {
+              forwardRecording(this.responseText, null);
+            }
+          } catch (_) {}
+        });
+      }
       if (SUMMARY_RE.test(String(url))) {
         this.addEventListener("load", () => {
           try {
@@ -276,8 +299,102 @@
     }, delay);
   }
 
+  // ── 4. Repeticiones de lives pasados ────────────────────────────────────
+  const recDone = () => {
+    try {
+      return JSON.parse(localStorage.getItem(REC_STORE) || "{}") || {};
+    } catch (_) {
+      return {};
+    }
+  };
+  const markDone = (liveId) => {
+    try {
+      const done = recDone();
+      done[liveId] = Date.now();
+      // Solo los recientes (las repeticiones caducan ~71 días).
+      for (const id of Object.keys(done)) if (Date.now() - done[id] > REC_MAX_AGE_MS) delete done[id];
+      localStorage.setItem(REC_STORE, JSON.stringify(done));
+    } catch (_) {}
+  };
+
+  /** Del texto de un resumen saca SOLO el link del video. */
+  function forwardRecording(textBody, show) {
+    if (!textBody || textBody.length > 2000000) return false;
+    const match = PLAYBACK_RE.exec(textBody);
+    if (!match) return false;
+    const liveId = match[1];
+    if (show && show.live_id && show.live_id !== liveId) return false;
+    post({
+      type: "recording",
+      t: Date.now(),
+      liveId,
+      url: match[0],
+      title: show ? text(show.name) : null,
+      startedAt: show ? text(show.actual_start_time) : null,
+      endedAt: show ? text(show.actual_end_time) : null,
+    });
+    markDone(liveId);
+    return true;
+  }
+
+  const apiGetText = (path) =>
+    new Promise((resolve) => {
+      try {
+        const xhr = new XMLHttpRequest();
+        originalOpen.call(xhr, "GET", apiBase + path);
+        for (const name of Object.keys(apiHeaders)) originalSetHeader.call(xhr, name, apiHeaders[name]);
+        xhr.timeout = 20000;
+        xhr.onload = () => resolve(xhr.status === 200 ? xhr.responseText : null);
+        xhr.onerror = xhr.ontimeout = () => resolve(null);
+        originalSend.call(xhr);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+
+  let recScanning = false;
+  async function scanRecordings() {
+    if (recScanning || !apiBase || !apiHeaders) return;
+    try {
+      const last = Number(localStorage.getItem(REC_STORE + "At") || 0);
+      if (Date.now() - last < REC_SCAN_EVERY_MS) return;
+    } catch (_) {}
+    recScanning = true;
+    try {
+      const done = recDone();
+      const shows = [];
+      for (let page = 0; page < 5; page += 1) {
+        const query = new URLSearchParams({ group: "past", query: "", page_index: String(page), page_size: "20" });
+        const res = await apiGet(`/live/seller-hub/liveshows?${query}`);
+        if (!res || !Array.isArray(res.data_list)) return; // se reintenta la próxima vez
+        let old = false;
+        for (const show of res.data_list) {
+          const end = Date.parse(show && (show.actual_end_time || show.actual_start_time));
+          if (!show || !show.live_id || !end) continue;
+          if (Date.now() - end > REC_MAX_AGE_MS) {
+            old = true;
+            continue;
+          }
+          if (!done[show.live_id]) shows.push(show);
+        }
+        if (old || !res.has_more) break;
+      }
+      for (const show of shows) {
+        if (!/^[A-Za-z0-9_-]{1,120}$/.test(show.live_id)) continue;
+        const body = await apiGetText(`/live/liveshows/${encodeURIComponent(show.live_id)}/summary/v2`);
+        if (body) forwardRecording(body, show);
+        await new Promise((r) => setTimeout(r, 1500)); // sin prisa: no saturar su API
+      }
+      localStorage.setItem(REC_STORE + "At", String(Date.now()));
+    } catch (_) {
+    } finally {
+      recScanning = false;
+    }
+  }
+
   // Chrome frena los timers de pestañas en segundo plano a ~1/min: suficiente.
   setInterval(() => {
     if (Date.now() - lastSyncAt >= ORDERS_EVERY_MS) syncOrders();
+    scanRecordings(); // se frena sola (1 vez cada 6 h)
   }, 30000);
 })();

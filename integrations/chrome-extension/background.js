@@ -15,6 +15,9 @@
  * - Al instalar/actualizar, se reinyecta en las pestañas ya abiertas.
  * - La lista de órdenes del live (inject.js la lee cada ~2 min) va en la misma
  *   cola como frame "orders": Ohara crea las órdenes que falten.
+ * - Repeticiones (link del video de cada live pasado, inject.js lo lee en el
+ *   portal): pendientes en storage.local, se mandan aparte y se reintentan en
+ *   cada latido.
  *
  * Config (chrome.storage.local): baseUrl, key, enabled.
  */
@@ -241,6 +244,7 @@ async function heartbeat() {
       else await setStatus({ lastErrorAt: Date.now(), lastError: result.error });
     }
     flush();
+    flushRecordings();
   } finally {
     heartbeatRunning = false;
   }
@@ -305,6 +309,34 @@ async function takePendingGuide() {
   return jtPending.payload;
 }
 
+// ── Repeticiones: pendientes en storage hasta que Ohara las recibe ─────────
+async function queueRecording(message) {
+  const { recPending = [] } = await chrome.storage.local.get("recPending");
+  const item = { url: message.url, title: message.title || null, startedAt: message.startedAt || null, endedAt: message.endedAt || null };
+  const next = recPending.filter((r) => r.url !== item.url).concat(item).slice(-200);
+  await chrome.storage.local.set({ recPending: next });
+  flushRecordings();
+}
+
+let recFlushing = false;
+async function flushRecordings() {
+  if (recFlushing) return;
+  recFlushing = true;
+  try {
+    const { recPending = [] } = await chrome.storage.local.get("recPending");
+    if (!recPending.length) return;
+    const batch = recPending.slice(0, 50);
+    const result = await post({ recordings: batch });
+    if (!result.ok) return; // se reintenta en el siguiente latido
+    const sent = new Set(batch.map((r) => r.url));
+    const { recPending: now = [] } = await chrome.storage.local.get("recPending");
+    await chrome.storage.local.set({ recPending: now.filter((r) => !sent.has(r.url)) });
+    await setStatus({ lastRecordingAt: Date.now(), recordingsSent: ((await chrome.storage.local.get("status")).status?.recordingsSent || 0) + batch.length });
+  } finally {
+    recFlushing = false;
+  }
+}
+
 let helloTimer = null;
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object") return false;
@@ -328,6 +360,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const count = Array.isArray(message.data.orders) ? message.data.orders.length : 0;
       setStatus({ lastOrderListAt: Date.now(), orderListCount: count }).catch(() => {});
     });
+    return false;
+  }
+  // Repetición de un live pasado (link del video): aparte de la cola del chat.
+  if (message.type === "recording" && typeof message.url === "string" && sender.url?.startsWith("https://seller.palmstreet.com/")) {
+    queueRecording(message).catch(() => {});
     return false;
   }
   // ── Guías de J&T (panel de Envíos → jt-fill.js) ──────────────────────────

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeLiveStreamIngest } from "@/lib/live-stream/auth";
 import { ingestLiveStreamBatch } from "@/lib/live-stream/ingest";
+import { saveRecordings } from "@/lib/live-stream/recordings";
 import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types";
 
 /**
@@ -9,6 +10,7 @@ import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types"
  *   GET  /api/live/stream/ingest → { ok: true } si la llave es válida (botón
  *                                  "Probar conexión" de la extensión).
  *   POST /api/live/stream/ingest → { platform, liveId, frames: [...], stats }
+ *                                  o { platform, recordings: [{ url, … }] }
  *
  * Auth: `Authorization: Bearer <LIVE_STREAM_INGEST_KEY | LIVE_DEVICE_KEY>`.
  */
@@ -48,6 +50,17 @@ export async function POST(request: NextRequest) {
   }
   if (body.liveId !== undefined && body.liveId !== null && !/^[A-Za-z0-9_-]{1,120}$/.test(String(body.liveId))) {
     return NextResponse.json({ error: "liveId inválido" }, { status: 400 });
+  }
+
+  // Repeticiones (portal del vendedor): no tocan el live ni su latido.
+  if (Array.isArray(body.recordings)) {
+    try {
+      const recordings = await saveRecordings(body.platform, body.recordings);
+      return NextResponse.json({ ok: true, recordings });
+    } catch (error) {
+      console.error("[live-stream] recordings failed:", error);
+      return NextResponse.json({ error: "No se pudieron guardar las repeticiones" }, { status: 500 });
+    }
   }
 
   try {

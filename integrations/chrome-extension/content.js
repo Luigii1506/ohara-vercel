@@ -10,13 +10,15 @@
  * - Si la extensión se actualiza/recarga, este script queda huérfano: lo
  *   detecta y muestra un aviso en la página para recargarla.
  *
- * Solo trabaja en la página del broadcast (/seller/broadcast…?live_id=…).
+ * Chat/órdenes: solo en la página del broadcast (/seller/broadcast…?live_id=…).
+ * Repeticiones (link del video de lives pasados): en cualquier página del portal.
  */
 (() => {
   if (window.__oharaLiveContent && window.__oharaLiveContent === chrome.runtime?.id) return;
   window.__oharaLiveContent = chrome.runtime?.id;
 
   const SOURCE = "ohara-live";
+  const REC_RE = /^https:\/\/media\.palmstreet\.com\/live\/recordings\/v2\/\d{8}\/[A-Za-z0-9_-]{1,120}\/[a-f0-9]{16,64}_[A-Za-z0-9_-]{1,120}\.m3u8$/;
   let orphaned = false;
 
   const liveIdNow = () => {
@@ -65,6 +67,13 @@
     if (event.source !== window || event.origin !== location.origin) return;
     const msg = event.data;
     if (!msg || msg.source !== SOURCE) return;
+    // Repeticiones: en cualquier página del portal; solo link + horas del live.
+    if (msg.type === "recording") {
+      if (typeof msg.url !== "string" || !REC_RE.test(msg.url)) return;
+      const str = (v) => (typeof v === "string" && v.length < 300 ? v : null);
+      send({ type: "recording", url: msg.url, title: str(msg.title), startedAt: str(msg.startedAt), endedAt: str(msg.endedAt) });
+      return;
+    }
     const liveId = liveIdNow();
     if (!liveId) return;
 

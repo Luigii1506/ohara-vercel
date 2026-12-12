@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Link2, Loader2 } from "lucide-react";
+import { Check, Copy, Film, Link2, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import RecordingPlayer, { type VideoMark } from "@/components/live-stream/RecordingPlayer";
+import type { RecordingView } from "@/lib/live-stream/recordingTime";
 import {
   LIVE_STREAM_ORDER_STATUS_LABEL,
   isPlatformVoided,
@@ -67,6 +69,13 @@ type Detail = {
     }[];
     chat: { id: number; text: string | null; createdAt: string }[];
   };
+  /** Repetición del live: dónde ver la compra y la apertura del sobre. */
+  video: {
+    recording: RecordingView | null;
+    purchaseSec?: number | null;
+    openFromSec?: number | null;
+    openToSec?: number | null;
+  } | null;
 };
 
 const money = (cents: number | null | undefined, currency?: string | null) =>
@@ -333,6 +342,8 @@ export default function OrderDetailDialog({
               </div>
             </Section>
 
+            <OrderVideo video={detail.video} username={order.username} orderNumber={order.orderNumber ?? String(order.id)} />
+
             <ShippingLinkButton username={order.username} userId={order.userId} />
 
             {/* Historial */}
@@ -442,6 +453,62 @@ export default function OrderDetailDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * La orden en la repetición del live: arranca en la apertura del sobre (que
+ * pasa antes de despacharla) o, si no se ha abierto, en la compra.
+ */
+function OrderVideo({ video, username, orderNumber }: { video: Detail["video"]; username: string; orderNumber: string }) {
+  const [open, setOpen] = useState(false);
+  const recording = video?.recording ?? null;
+  if (!recording) {
+    return (
+      <Section title="Video">
+        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+          Aún no tenemos la repetición de este live. Abre tus lives pasados en el portal de Palmstreet con la extensión 0.5.0
+          (la trae sola) o pega el link de «Ver repetición» en Live Assistant → Lives.
+        </p>
+      </Section>
+    );
+  }
+  if (recording.gone) {
+    return (
+      <Section title="Video">
+        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">La repetición ya caducó en Palmstreet (~71 días).</p>
+      </Section>
+    );
+  }
+
+  const marks: VideoMark[] = [];
+  if (video?.openFromSec != null) marks.push({ label: "Apertura", sec: video.openFromSec });
+  if (video?.openToSec != null) marks.push({ label: "Despacho", sec: Math.max(0, video.openToSec - 15) });
+  if (video?.purchaseSec != null) marks.push({ label: "Compra", sec: Math.max(0, video.purchaseSec - 10) });
+  const start = video?.openFromSec ?? (video?.purchaseSec != null ? Math.max(0, video.purchaseSec - 10) : null);
+  const clip =
+    video?.openFromSec != null && video?.openToSec != null
+      ? { from: video.openFromSec, to: video.openToSec, label: "la apertura del sobre" }
+      : null;
+  const safeName = `${username}-${orderNumber}`.replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 60);
+
+  return (
+    <Section title="Video">
+      {start === null ? (
+        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">La hora de esta orden cae fuera de la grabación.</p>
+      ) : open ? (
+        <RecordingPlayer url={recording.url} startSec={start} marks={marks} clip={clip} fileBase={`ohara-${safeName}`} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 py-2.5 text-sm font-bold text-white hover:bg-violet-700"
+        >
+          <Film className="h-4 w-4" />
+          {video?.openFromSec != null ? "Ver la apertura de su sobre" : "Ver el video en la hora de la compra"}
+        </button>
+      )}
+    </Section>
   );
 }
 

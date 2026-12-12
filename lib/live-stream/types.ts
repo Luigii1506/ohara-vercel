@@ -119,10 +119,12 @@ export type IngestBody = {
   stats?: Record<string, number | string | null>;
   /** Pestañas del broadcast abiertas para este live (latido). */
   tabs?: { count: number; discarded: number };
+  /** Links de repeticiones leídos del portal del vendedor (sin liveId ni frames). */
+  recordings?: { url: string; title?: string | null; startedAt?: string | null; endedAt?: string | null }[];
 };
 
 /** Versión más reciente de la extensión (el panel avisa si hay una vieja). */
-export const LIVE_STREAM_EXT_LATEST = "0.4.0";
+export const LIVE_STREAM_EXT_LATEST = "0.5.0";
 
 /** Sin latido en este tiempo = la extensión dejó de leer ese live. */
 export const LIVE_STREAM_ONLINE_MS = 90_000;

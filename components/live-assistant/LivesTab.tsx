@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, HelpCircle, MessagesSquare, Play, Sparkles, Tv, Users } from "lucide-react";
+import { ChevronDown, Film, HelpCircle, MessagesSquare, Play, Sparkles, Tv, Users } from "lucide-react";
 import ConversationDrawer from "./ConversationDrawer";
+import RecordingDrawer from "./RecordingDrawer";
 import {
   Button,
   Card,
@@ -128,6 +129,7 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
 function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defaultOpen: boolean; busy: string | null; onFinish: () => void }) {
   const [open, setOpen] = useState(defaultOpen);
   const [talk, setTalk] = useState(false);
+  const [video, setVideo] = useState(false);
   const d = live.digest;
   const tiny = !live.online && live.chats < 30;
   const status = live.online ? (
@@ -172,9 +174,13 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
             <Button icon={MessagesSquare} onClick={() => setTalk(true)}>
               Ver conversación
             </Button>
-            <span className="text-xs text-slate-500">Lo que dijiste en voz junto con el chat, en orden.</span>
+            <Button icon={Film} onClick={() => setVideo(true)}>
+              Repetición
+            </Button>
+            <span className="text-xs text-slate-500">Voz + chat en orden · el video con el sobre de cada orden.</span>
           </div>
           <ConversationDrawer live={live} isOpen={talk} onClose={() => setTalk(false)} />
+          {video ? <RecordingDrawer live={live} isOpen={video} onClose={() => setVideo(false)} /> : null}
 
           {d?.summary ? (
             <div className="flex flex-col gap-1">

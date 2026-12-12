@@ -1724,6 +1724,34 @@ model LiveStreamLive {
   @@index([platform, lastSeenAt])
 }
 
+/// Repetición de un live (Palmstreet guarda el video ~71 días). La extensión
+/// lee el link (playback_url) del portal del vendedor; también se puede pegar.
+/// `anchors` = [[horaReal ms, segundo del video], …] por tramo continuo: así una
+/// hora (compra, apertura, frase) se convierte en un segundo del video.
+model LiveStreamRecording {
+  platform    String
+  liveId      String
+  url         String
+  title       String?
+  /// Inicio/fin según la plataforma (actual_start_time / actual_end_time).
+  startedAt   DateTime?
+  endedAt     DateTime?
+  /// Hora real del primer segundo del video y duración (del playlist).
+  videoStartAt DateTime?
+  durationSec Float?
+  anchors     Json?
+  /// Aprox.: Palmstreet borra la repetición ~71 días después del live.
+  expiresAt   DateTime?
+  /// El playlist ya no existe (caducó o se borró).
+  goneAt      DateTime?
+  checkedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@id([platform, liveId])
+  @@index([platform, startedAt])
+}
+
 model CardPriceAlert {
   id                 Int                     @id @default(autoincrement())
   cardId             Int

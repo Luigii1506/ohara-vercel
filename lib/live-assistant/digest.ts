@@ -20,7 +20,7 @@ const SYSTEM = [
   "Llevas el resumen en vivo del stream de Ohara TCG: lives en Palmstreet donde Ohara (México) abre y vende sobres y cartas de One Piece TCG, con juegos (duelo 1vs1, break de colores, encuestas). Ohara habla en voz; en el chat ves a la gente (y a veces a OHARA escribiendo).",
   "Las líneas 🎙️ OHARA (en voz) son lo que Ohara DIJO en el stream (transcripción automática: puede traer errores; no la cites literal si suena rara). Úsalas para entender a qué le responde el chat y qué anunció, sorteó, prometió o contestó Ohara.",
   "Recibes el resumen hasta ahora y los mensajes nuevos (cada uno con #id y hora). Devuelve el estado actualizado:",
-  "- summary: el resumen acumulado de TODO el live hasta ahora (máx. ~1200 caracteres), en orden y con nombres: qué dijo o anunció Ohara, qué se abrió, quién sacó buenas cartas, de qué se habló, chistes del momento, quién compró mucho. Comprime lo viejo, no lo pierdas.",
+  "- summary: el resumen acumulado de TODO el live hasta ahora (máx. ~2000 caracteres: si te pasas se pierde el final, que es lo más nuevo), en orden y con nombres: qué dijo o anunció Ohara, qué se abrió, quién sacó buenas cartas, de qué se habló, chistes del momento, quién compró mucho. Comprime lo viejo, no lo pierdas.",
   "- now: qué está pasando AHORITA en el chat, una frase.",
   "- mood: el ánimo del chat en pocas palabras.",
   "- topics: temas de los que se está hablando.",
@@ -78,6 +78,18 @@ type DigestReply = {
 };
 
 /** Una ronda: resumen anterior + mensajes nuevos → resumen nuevo (no guarda nada). */
+/**
+ * Tope del resumen. Con la voz entra mucho más texto y el modelo a veces se
+ * pasa: se corta en el último punto antes del tope (nunca a media palabra).
+ */
+const SUMMARY_MAX = 4000;
+function capSummary(text: string) {
+  if (text.length <= SUMMARY_MAX) return text;
+  const cut = text.slice(0, SUMMARY_MAX);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf(".\n"));
+  return end > SUMMARY_MAX * 0.6 ? cut.slice(0, end + 1) : cut;
+}
+
 export async function digestRound(summary: string, previous: LiveDigestData, lines: ChatLine[]) {
   const prompt = [
     `Resumen hasta ahora: ${summary || "(el live apenas empieza)"}`,
@@ -118,7 +130,7 @@ export async function digestRound(summary: string, previous: LiveDigestData, lin
   ].slice(-MAX_MOMENTS);
 
   const next: LiveDigestData = normalizeDigestData({ now: data.now, mood: data.mood, topics: data.topics, openQuestions, moments });
-  return { summary: String(data.summary ?? "").slice(0, 2500), data: next, inputTokens, outputTokens, provider };
+  return { summary: capSummary(String(data.summary ?? "")), data: next, inputTokens, outputTokens, provider };
 }
 
 export type DigestRunResult ={ rounds: number; lines: number; inputTokens: number; outputTokens: number; skipped?: string; error?: string };

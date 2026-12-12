@@ -177,6 +177,7 @@ const NavBar = () => {
         { href: "/admin/live-desk", label: "Live Desk", icon: Globe, description: "Overlay control para streaming y TikTok" },
         { href: "/admin/live-stream", label: "Stream Palmstreet", icon: Globe, description: "Chat, cola de compras y encuestas del live" },
         { href: "/admin/live-assistant", label: "Asistente (Muse)", icon: Globe, description: "Memoria del chat y comunidad para tu Muse Charm" },
+        { href: "/admin/live-voz", label: "Voz del live", icon: Globe, description: "Transcribe lo que dices para Ohara chan" },
       ],
     },
     {

@@ -219,6 +219,12 @@ export default function AdminDashboard() {
           icon: Activity,
           description: "Memoria del chat, perfiles de la comunidad y conector para tu Muse Charm",
         },
+        {
+          href: "/admin/live-voz",
+          label: "Voz del live",
+          icon: Activity,
+          description: "Transcribe lo que dices en el stream para que Ohara chan tenga el contexto",
+        },
       ],
     },
     {

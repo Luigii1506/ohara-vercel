@@ -8,7 +8,7 @@ import { loadOrderQueue } from "@/lib/live-stream/orderQueue";
 import { getOverlayPoll } from "@/lib/live-stream/polls";
 import { getVipMatcher } from "@/lib/live-stream/vips";
 import { isPlatformVoided } from "@/lib/live-stream/types";
-import { EVENT_SELECT, ago, at, dayLabel, lineForMuse, mentionsAssistant, optOutKeys, toLines, viewerKeyOf } from "./chat";
+import { ASSISTANT_EVENT_KINDS, EVENT_SELECT, ago, at, clock, dayLabel, lineForMuse, mentionsAssistant, optOutKeys, toLines, viewerKeyOf } from "./chat";
 import { getAssistantConfig, isAssistantReadOnly, personaOf } from "./config";
 import { currentLive, refreshCurrentDigestIfStale } from "./run";
 import { ASSISTANT_NAME, ASSISTANT_PLATFORM, LORE_KIND_LABEL, normalizeDigestData, normalizeViewerProfile, type LoreKind } from "./types";
@@ -133,14 +133,22 @@ export async function liveNow(): Promise<string> {
   // Últimos mensajes + gente activa (últimos 15 min) con mini perfil.
   const optOut = await optOutKeys(P);
   const recentRows = await prisma.liveStreamEvent.findMany({
-    where: { platform: P, liveId: live.liveId, kind: { in: ["chat", "purchase"] } },
+    where: { platform: P, liveId: live.liveId, kind: { in: ASSISTANT_EVENT_KINDS } },
     orderBy: { id: "desc" },
     take: 400,
     select: EVENT_SELECT,
   });
   const recent = toLines(recentRows.reverse(), optOut);
+
+  // Lo que Ohara dijo en voz hace poco (página /admin/live-voz).
+  const spoken = recent.filter((l) => l.kind === "speech" && now.getTime() - l.at.getTime() < 10 * 60 * 1000);
+  if (spoken.length) {
+    out.push("", "## Lo último que dijiste en voz (transcrito, puede traer errores)");
+    for (const line of spoken.slice(-6)) out.push(`- [${ago(line.at, now)}] ${line.text.replace(/\s+/g, " ").slice(0, 300)}`);
+  }
+
   if (recent.length) {
-    out.push("", `## Últimos mensajes`);
+    out.push("", `## Últimos mensajes (con lo que dijiste en voz)`);
     for (const line of recent.slice(-30)) out.push(lineForMuse(line, now));
   }
 
@@ -440,4 +448,49 @@ export async function communityList(args: { detalle?: string; orden?: string; ca
 
   const tail = page < pages ? [`(Hay más: pide pagina=${page + 1}.)`] : ["(Fin de la lista.)"];
   return [...head, "", ...(lines.length ? lines : ["(Nadie con ese filtro.)"]), "", ...tail].join("\n");
+}
+
+// ─── que_dije (voz de Ohara) ──────────────────────────────────────────────
+
+/**
+ * Lo que Ohara dijo en voz (transcrito en /admin/live-voz). Con texto busca
+ * esas palabras; sin texto, lo último. Cada frase encontrada trae las
+ * reacciones del chat del minuto siguiente.
+ */
+export async function whatISaid(args: { texto?: string; todo?: boolean; limite?: number }): Promise<string> {
+  const limit = Math.min(Math.max(Number(args.limite) || 15, 1), 40);
+  const live = await currentLive(P);
+  const where: Prisma.LiveStreamEventWhereInput = { platform: P, kind: "speech" };
+  if (!args.todo && live) where.liveId = live.liveId;
+  const words = (args.texto ?? "").trim().split(/\s+/).filter((w) => w.length >= 2).slice(0, 4);
+  if (words.length) where.AND = words.map((w) => ({ text: { contains: w, mode: "insensitive" as const } }));
+
+  const rows = await prisma.liveStreamEvent.findMany({ where, orderBy: { createdAt: "desc" }, take: limit, select: EVENT_SELECT });
+  const scope = args.todo || !live ? "todos los lives" : "este live";
+  if (!rows.length) {
+    const any = await prisma.liveStreamEvent.count({ where: { platform: P, kind: "speech" } });
+    return any
+      ? `No encontré nada${words.length ? ` con "${words.join(" ")}"` : ""} en lo que dijiste (${scope}).`
+      : "Todavía no hay voz transcrita: Ohara tiene que abrir /admin/live-voz durante el live.";
+  }
+
+  const now = new Date();
+  const out = [`# Lo que dijiste en voz · ${scope}${words.length ? ` · "${words.join(" ")}"` : ""} (transcripción automática, puede traer errores)`];
+  const said = rows.reverse();
+  // Con búsqueda: las reacciones del chat del minuto siguiente a cada frase.
+  const withReplies = words.length > 0 && said.length <= 10;
+  const optOut = withReplies ? await optOutKeys(P) : new Set<string>();
+  for (const row of said) {
+    out.push(`- [${dayLabel(row.createdAt)} ${clock(row.createdAt)}, ${ago(row.createdAt, now)}] "${(row.text ?? "").replace(/\s+/g, " ").slice(0, 400)}"`);
+    if (!withReplies) continue;
+    const replies = await prisma.liveStreamEvent.findMany({
+      where: { platform: P, liveId: row.liveId, kind: "chat", createdAt: { gte: row.createdAt, lte: new Date(row.createdAt.getTime() + 60_000) } },
+      orderBy: { createdAt: "asc" },
+      take: 12,
+      select: EVENT_SELECT,
+    });
+    const lines = toLines(replies, optOut).slice(0, 5);
+    if (lines.length) out.push(`  El chat: ${lines.map((l) => `${at(l.username)}: ${l.text.replace(/\s+/g, " ").slice(0, 120)}`).join(" | ")}`);
+  }
+  return out.join("\n");
 }

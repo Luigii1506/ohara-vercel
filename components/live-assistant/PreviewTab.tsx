@@ -8,6 +8,8 @@ const TOOLS = [
   { key: "live_ahora", label: "live_ahora", help: "Todo el contexto del live en una llamada: estado, fila, duelo, resumen, preguntas y chat reciente.", arg: null },
   { key: "quien_es", label: "quien_es", help: "Una persona: perfil, compras, lore y lo último que escribió.", arg: "Nombre como lo dirías (ej. no soy yo)" },
   { key: "buscar_chat", label: "buscar_chat", help: "Busca palabras en el chat de todos los lives.", arg: "Qué buscar (ej. manga luffy)" },
+  { key: "que_dije", label: "que_dije", help: "Lo que dijiste en voz (página Voz del live), con la reacción del chat.", arg: "Palabras a buscar (opcional)" },
+  { key: "comunidad", label: "comunidad", help: "Toda la comunidad, paginada (escribe 'lista' para solo usuarios).", arg: "perfiles o lista (opcional)" },
   { key: "chisme", label: "chisme", help: "Lore y lo que ha pasado en otros lives.", arg: "Tema (opcional)" },
   { key: "precio_carta", label: "precio_carta", help: "Precio de mercado de una carta (US$ y MXN).", arg: "Carta o código (ej. OP01-120)" },
 ] as const;
@@ -20,7 +22,7 @@ export default function PreviewTab() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const current = TOOLS.find((t) => t.key === tool)!;
-  const needsArg = current.arg !== null && tool !== "chisme";
+  const needsArg = current.arg !== null && !["chisme", "que_dije", "comunidad"].includes(tool);
 
   const run = async () => {
     setLoading(true);

@@ -10,6 +10,8 @@ import {
   createClaim,
   getClaimsView,
   hashGuestKey,
+  CLAIMS_ADMIN_ONLY,
+  claimsAllowedFor,
   type ClaimViewer,
   type OwnerClaimOp,
 } from "@/lib/lists/claims";
@@ -51,6 +53,7 @@ async function context(request: NextRequest, listIdParam: string) {
   });
   const isOwner = Boolean(list && userId !== null && list.userId === userId);
   if (!list || (!list.isPublic && !isOwner)) throw new ClaimError("Carpeta no encontrada", 404);
+  if (!claimsAllowedFor(list.user?.role)) throw new ClaimError(CLAIMS_ADMIN_ONLY, 403);
   const viewer: ClaimViewer = { userId, guestKey: hashGuestKey(request.headers.get("x-claim-key")) };
   return { list, isOwner, viewer };
 }

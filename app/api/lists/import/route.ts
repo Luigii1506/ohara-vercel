@@ -7,10 +7,7 @@ import {
   handleAuthError,
   validateListAccess,
 } from "@/lib/auth-helpers";
-import {
-  isListPurposeAllowedForRole,
-  normalizeListPurpose,
-} from "@/lib/lists/purpose";
+import { normalizeListPurpose } from "@/lib/lists/purpose";
 
 const parseListId = (value: string | number | undefined | null) => {
   if (value === null || value === undefined) return null;
@@ -98,23 +95,16 @@ export async function POST(request: NextRequest) {
     }
 
     const newListName = await getUniqueListName(user.id, sourceList.name);
-    const importedPurpose =
-      sourceList.isCollection || sourceList.purpose === "PERSONAL_COLLECTION"
-        ? normalizeListPurpose("GENERAL")
-        : normalizeListPurpose(sourceList.purpose);
-    const normalizedImportedPurpose = isListPurposeAllowedForRole(
-      user.role,
-      importedPurpose
-    )
-      ? importedPurpose
-      : normalizeListPurpose("GENERAL");
+    // Importar copia SOLO las cartas y su lugar (página/fila/columna) y la
+    // forma de la carpeta. Nada de venta: ni precios, ni vendidas, ni notas,
+    // ni descripción, ni apartados, ni cobros, ni tipo "Venta". La copia es
+    // una carpeta General, privada y con los apartados apagados.
 
     const result = await prisma.$transaction(async (tx) => {
       const createdList = await tx.userList.create({
         data: {
           userId: user.id,
           name: newListName,
-          description: sourceList.description,
           isOrdered: sourceList.isOrdered,
           maxRows: sourceList.maxRows,
           maxColumns: sourceList.maxColumns,
@@ -123,7 +113,8 @@ export async function POST(request: NextRequest) {
           isPublic: false,
           isDeletable: true,
           isCollection: false,
-          purpose: normalizedImportedPurpose,
+          purpose: normalizeListPurpose("GENERAL"),
+          claimsEnabled: false,
         },
       });
 
@@ -138,15 +129,8 @@ export async function POST(request: NextRequest) {
             page: card.page ?? null,
             row: card.row ?? null,
             column: card.column ?? null,
-            notes: card.notes ?? null,
-            condition: card.condition ?? null,
-            customPrice: card.customPrice ?? null,
-            customCurrency: card.customCurrency ?? null,
-            isMissing: card.isMissing ?? sourceWasWishlist,
-            isSold: card.isSold ?? false,
-            soldAt: card.isSold ? card.soldAt ?? null : null,
-            soldPrice: card.isSold ? card.soldPrice ?? null : null,
-            consignorId: null,
+            // Una wishlist vieja se importa con sus cartas como faltantes.
+            isMissing: sourceWasWishlist,
           })),
         });
       }

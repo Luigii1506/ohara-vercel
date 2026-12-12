@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
-import { ClaimError, cancelClaim, getClaimsView, hashGuestKey, type ClaimViewer } from "@/lib/lists/claims";
+import { CLAIMS_ADMIN_ONLY, ClaimError, cancelClaim, claimsAllowedFor, getClaimsView, hashGuestKey, type ClaimViewer } from "@/lib/lists/claims";
 import { withCheckouts } from "@/lib/lists/checkout";
 
 /**
@@ -32,6 +32,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     });
     const isOwner = Boolean(list && userId !== null && list.userId === userId);
     if (!list || (!list.isPublic && !isOwner)) throw new ClaimError("Carpeta no encontrada", 404);
+    if (!claimsAllowedFor(list.user?.role)) throw new ClaimError(CLAIMS_ADMIN_ONLY, 403);
     await cancelClaim(list.id, claimId, viewer);
     const view = await withCheckouts(
       await getClaimsView(list, viewer, isOwner),

@@ -183,6 +183,14 @@ const toItem = (row: ClaimRow, position: number | null): ClaimItem => ({
   },
 });
 
+/**
+ * Apartados: solo en carpetas de un ADMIN (las ventas del stream de Ohara).
+ * Una carpeta de otro usuario —aunque sea copia importada de una de Ohara— no
+ * puede prenderlos, ni recibir apartados, ni mostrar el panel.
+ */
+export const CLAIMS_ADMIN_ONLY = "Los apartados solo están disponibles en carpetas de Ohara";
+export const claimsAllowedFor = (ownerRole: string | null | undefined) => ownerRole === "ADMIN";
+
 export async function getClaimsView(
   list: { id: number; claimsEnabled: boolean; claimGuestLimit: number | null },
   viewer: ClaimViewer,

@@ -4,6 +4,7 @@ import {
   geminiAvailable,
   LIVE_VOICE_MODEL,
   recentSpeech,
+  parseTimeMap,
   saveSpeech,
   SPEECH_KIND,
   transcribeWithGemini,
@@ -17,7 +18,8 @@ import { ASSISTANT_PLATFORM as P } from "@/lib/live-assistant/types";
  * Voz del live (/admin/live-voz). Solo ADMIN (middleware).
  *  GET                       estado: live al aire, motor Gemini, últimas frases.
  *  POST audio/wav            Gemini transcribe (encabezados x-segment-id,
- *                            x-spoken-at, x-duration-ms, x-delay-ms, x-save=1).
+ *                            x-spoken-at, x-duration-ms, x-delay-ms, x-save=1,
+ *                            x-time-map = [[ms audio, ms reales]…] de las pausas recortadas).
  *  POST JSON op=save         guarda texto ya transcrito (Whisper en el navegador).
  *  POST JSON op=delete       borra una frase mal transcrita.
  */
@@ -54,6 +56,8 @@ export async function POST(request: NextRequest) {
           ? await saveSpeech({
               segmentId: request.headers.get("x-segment-id") ?? `${Date.now()}`,
               text: result.text,
+              pieces: result.pieces,
+              timeMap: parseTimeMap(request.headers.get("x-time-map")),
               spokenAt: Number(request.headers.get("x-spoken-at")) || Date.now(),
               durationMs: Number(request.headers.get("x-duration-ms")) || 0,
               delayMs: Number(request.headers.get("x-delay-ms")) || 0,

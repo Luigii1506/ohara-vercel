@@ -14,7 +14,12 @@
 export const TARGET_RATE = 16000;
 const FRAME_MS = 30;
 
-export type VoiceSegment = { id: string; samples: Float32Array; spokenAt: number; durationMs: number };
+/**
+ * `timeMap`: [ms del audio, ms reales desde spokenAt] en cada pausa recortada.
+ * El audio va sin silencios largos; con esto el servidor pone cada parte de lo
+ * que dijo en su hora real.
+ */
+export type VoiceSegment = { id: string; samples: Float32Array; spokenAt: number; durationMs: number; timeMap: [number, number][] };
 
 export type VadSettings = {
   /** 1 (solo voz fuerte) – 10 (agarra todo). */
@@ -117,6 +122,8 @@ export class VoiceCapture {
   private silence = 0;
   private voiced = 0;
   private startedAt = 0;
+  private timeMap: [number, number][] = [];
+  private skipped = false;
   private frameCount = 0;
 
   constructor(
@@ -200,6 +207,8 @@ export class VoiceCapture {
         this.speaking = true;
         this.segment = [...this.preRoll];
         this.startedAt = Date.now() - this.segment.length * FRAME_MS;
+        this.timeMap = [[0, 0]];
+        this.skipped = false;
         this.preRoll = [];
         this.silence = 0;
         this.voiced = this.above;
@@ -208,11 +217,12 @@ export class VoiceCapture {
       if (rms > threshold * 0.7) {
         this.silence = 0;
         this.voiced += 1;
-        this.segment.push(frame);
+        this.keep(frame);
       } else {
         this.silence += 1;
         // De cada pausa solo se guarda un respiro; el resto no se manda.
-        if (this.silence * FRAME_MS <= this.settings.keepPauseMs) this.segment.push(frame);
+        if (this.silence * FRAME_MS <= this.settings.keepPauseMs) this.keep(frame);
+        else this.skipped = true;
       }
       const audioMs = this.segment.length * FRAME_MS;
       const wallMs = Date.now() - this.startedAt;
@@ -224,6 +234,15 @@ export class VoiceCapture {
 
     this.frameCount += 1;
     if (this.frameCount % 3 === 0) this.opts.onLevel?.({ rms, threshold, speaking: this.speaking });
+  }
+
+  /** Guarda un cuadro; si antes se saltó una pausa, anota dónde cae en el reloj. */
+  private keep(frame: Float32Array) {
+    if (this.skipped) {
+      this.timeMap.push([this.segment.length * FRAME_MS, Math.max(0, Date.now() - this.startedAt - FRAME_MS)]);
+      this.skipped = false;
+    }
+    this.segment.push(frame);
   }
 
   /** Cierra el trozo. `ended`: terminó de hablar (si no, se cortó por largo y sigue). */
@@ -238,9 +257,12 @@ export class VoiceCapture {
         samples,
         spokenAt: this.startedAt,
         durationMs: Math.round((samples.length / TARGET_RATE) * 1000),
+        timeMap: this.timeMap.slice(0, 300),
       });
     }
     this.segment = [];
+    this.timeMap = [[0, 0]];
+    this.skipped = false;
     this.voiced = 0;
     this.silence = 0;
     if (ended) {

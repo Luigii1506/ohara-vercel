@@ -406,7 +406,9 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   dijo + retraso del stream (cuando el chat lo escuchó); lo real va en `payload.spokenAt`. Resumen,
   `live_ahora` y `que_dije` la leen (`ASSISTANT_EVENT_KINDS` en `chat.ts`); estadísticas y perfiles
   solo cuentan `chat`. Dos motores: **Gemini** (`LIVE_VOICE_MODEL`, por defecto
-  `gemini-3.5-flash-lite`, US$0.30/M entrada · US$2.50/M salida ≈ US$0.25 por live de 4 h: escribe
+  `gemini-3.5-flash-lite`, US$0.30/M entrada · US$2.50/M salida ≈ US$0.35–0.50 por live de 4 h; responde JSON
+  `partes[{t,texto}]` = una frase por tema/persona con su segundo, y la página manda `x-time-map` (pausas recortadas →
+  hora real) para guardar cada parte con su hora: escribe
   bien los @usuarios porque recibe una lista CORTA — Gemini no recuerda entre llamadas y la lista
   viaja con cada envío — de quien escribe en ese live (45) + los de siempre (25), ~430 tokens; las
   frases se juntan en trozos de ~12 s y los silencios de en medio se recortan (`audio.ts`); los alias `*-latest` piensan y tardan 30–60 s; los 3.x rechazan

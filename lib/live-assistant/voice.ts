@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, Type } from "@google/genai";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { sandboxLiveId } from "@/lib/live-stream/sandbox";
@@ -120,7 +120,85 @@ let client: GoogleGenAI | null = null;
 const geminiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || null;
 export const geminiAvailable = () => Boolean(geminiKey());
 
-export type Transcription = { text: string; inputTokens: number; outputTokens: number; model: string };
+/** Una parte del trozo: `t` = segundo del audio (ya sin silencios) donde empieza. */
+export type SpeechPiece = { t: number; text: string };
+export type Transcription = { text: string; pieces: SpeechPiece[]; inputTokens: number; outputTokens: number; model: string };
+
+/**
+ * Mapa audio → reloj: [ms del audio, ms reales desde que empezó el trozo] en
+ * cada pausa recortada (la página quita los silencios largos antes de mandar).
+ */
+export type TimeMap = [number, number][];
+
+export function parseTimeMap(raw: unknown): TimeMap {
+  let value = raw;
+  if (typeof raw === "string") {
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      return [[0, 0]];
+    }
+  }
+  if (!Array.isArray(value)) return [[0, 0]];
+  const points = value
+    .filter((p): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every((n) => Number.isFinite(Number(n))))
+    .map(([a, w]) => [Math.max(0, Number(a)), Math.max(0, Number(w))] as [number, number])
+    .sort((x, y) => x[0] - y[0])
+    .slice(0, 400);
+  return points.length && points[0][0] === 0 ? points : [[0, 0], ...points];
+}
+
+/** Segundo del audio → ms reales desde el inicio del trozo. */
+export function wallOffsetMs(tSec: number, map: TimeMap) {
+  const audioMs = Math.max(0, tSec * 1000);
+  let point = map[0] ?? [0, 0];
+  for (const p of map) {
+    if (p[0] <= audioMs) point = p;
+    else break;
+  }
+  return Math.round(point[1] + (audioMs - point[0]));
+}
+
+const PIECES_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    partes: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: { t: { type: Type.NUMBER }, texto: { type: Type.STRING } },
+        required: ["t", "texto"],
+      },
+    },
+  },
+  required: ["partes"],
+};
+
+/** Lee la respuesta de Gemini; si no viene en JSON, todo es una sola parte. */
+export function readPieces(raw: string | undefined): SpeechPiece[] {
+  const text = String(raw ?? "").trim();
+  let parts: { t?: unknown; texto?: unknown }[] | null = null;
+  try {
+    const data = JSON.parse(text);
+    parts = Array.isArray(data?.partes) ? data.partes : Array.isArray(data) ? data : null;
+  } catch {
+    parts = null;
+  }
+  if (!parts) {
+    const clean = cleanSpeech(text);
+    return clean ? [{ t: 0, text: clean }] : [];
+  }
+  const pieces: SpeechPiece[] = [];
+  for (const part of parts) {
+    const clean = cleanSpeech(String(part.texto ?? ""));
+    if (!clean) continue;
+    const t = Number(part.t);
+    pieces.push({ t: Number.isFinite(t) && t >= 0 ? t : (pieces[pieces.length - 1]?.t ?? 0), text: clean });
+  }
+  // Por si vienen desordenadas: nunca antes que la anterior.
+  for (let i = 1; i < pieces.length; i += 1) if (pieces[i].t < pieces[i - 1].t) pieces[i].t = pieces[i - 1].t;
+  return pieces;
+}
 
 export async function transcribeWithGemini(wav: Buffer, liveId: string | null = null): Promise<Transcription> {
   const key = geminiKey();
@@ -129,8 +207,10 @@ export async function transcribeWithGemini(wav: Buffer, liveId: string | null = 
   const vocab = await voiceVocabulary(liveId);
   const prompt = [
     "Transcribe palabra por palabra lo que dice la voz de este audio (español de México, un streamer abriendo sobres de One Piece TCG en vivo).",
-    "Devuelve SOLO la transcripción, sin comillas, sin traducir, sin resumir y sin agregar nada.",
-    "Si no hay voz clara (silencio, música, ruido), devuelve exactamente: [silencio]",
+    "Sin traducir, sin resumir y sin agregar nada.",
+    "Divide la transcripción en partes. Empieza una parte nueva cada vez que cambie de tema, cuando le hable a otra persona (por ejemplo responde a un @usuario o lee un mensaje del chat) o cuando haga una pausa. Cada parte de 1 a 3 oraciones; no mezcles dos temas en una parte.",
+    "En cada parte, t = el segundo del audio donde empieza (con un decimal) y texto = lo que dice.",
+    "Si no hay voz clara (silencio, música, ruido), devuelve partes vacías.",
     "Si cuenta o dice varios números seguidos (poder de cartas, sumas), escríbelos separados por comas: 4, 8, 17, 21. Nunca pegados en un solo número.",
     "Nombres y palabras que pueden aparecer (escríbelos así): " + vocab.join(", "),
   ].join("\n");
@@ -140,13 +220,17 @@ export async function transcribeWithGemini(wav: Buffer, liveId: string | null = 
     // Los 2.x piensan si no se les dice; los 3.x lite no piensan y rechazan thinkingBudget.
     config: {
       temperature: 0,
-      maxOutputTokens: 1024,
+      maxOutputTokens: 1536,
+      responseMimeType: "application/json",
+      responseSchema: PIECES_SCHEMA,
       ...(LIVE_VOICE_MODEL.startsWith("gemini-2") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
     },
   });
   const usage = response.usageMetadata;
+  const pieces = readPieces(response.text);
   return {
-    text: cleanSpeech(response.text),
+    text: pieces.map((p) => p.text).join("\n"),
+    pieces,
     inputTokens: usage?.promptTokenCount ?? 0,
     outputTokens: usage?.candidatesTokenCount ?? 0,
     model: LIVE_VOICE_MODEL,
@@ -167,49 +251,75 @@ export type SpeechInput = {
   segmentId: string;
   text: string;
   spokenAt: number;
+  /** Duración del audio mandado (sin los silencios recortados). */
   durationMs: number;
   delayMs: number;
   engine: VoiceEngine;
+  /** Partes del trozo con su segundo (Gemini). Sin partes: todo es una frase. */
+  pieces?: SpeechPiece[];
+  timeMap?: TimeMap;
 };
 
-/** Guarda una frase en el live al aire. Sin live: no guarda (modo prueba). */
+/**
+ * Guarda lo que dijo en el live al aire. Cada parte (tema / a quién le habla)
+ * queda como su propia frase con su hora real. Sin live: no guarda.
+ */
 export async function saveSpeech(input: SpeechInput, knownTarget?: Awaited<ReturnType<typeof voiceTarget>>) {
-  const text = cleanSpeech(input.text);
-  if (!text) return { saved: false as const, reason: "vacío" };
+  const pieces = (input.pieces?.length ? input.pieces : [{ t: 0, text: input.text }])
+    .map((p) => ({ t: p.t, text: cleanSpeech(p.text) }))
+    .filter((p) => p.text);
+  if (!pieces.length) return { saved: false as const, reason: "vacío" };
+  const text = pieces.map((p) => p.text).join("\n");
   const target = knownTarget ?? (await voiceTarget());
   if (!target.liveId) return { saved: false as const, reason: "sin live al aire" };
   const spokenAt = Number.isFinite(input.spokenAt) ? input.spokenAt : Date.now();
   const delayMs = Math.min(Math.max(Number(input.delayMs) || 0, 0), 60_000);
-  const externalId = `speech:${String(input.segmentId).slice(0, 80)}`;
-  try {
-    const event = await prisma.liveStreamEvent.create({
-      data: {
-        platform: P,
-        liveId: target.liveId,
-        source: "mic",
-        kind: SPEECH_KIND,
-        externalId,
-        username: "OHARA",
-        userId: PALMSTREET_SELLER_ID,
-        text,
-        createdAt: new Date(spokenAt + delayMs),
-        payload: {
-          spokenAt: new Date(spokenAt).toISOString(),
-          durationMs: Math.round(Number(input.durationMs) || 0),
-          delayMs,
-          engine: input.engine,
-        } as Prisma.InputJsonValue,
-      },
-      select: { id: true },
-    });
-    return { saved: true as const, eventId: event.id, liveId: target.liveId, text };
-  } catch (error) {
-    // Reintento del mismo trozo: ya estaba guardado.
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return { saved: true as const, eventId: null, liveId: target.liveId, text, duplicate: true };
+  const map = input.timeMap?.length ? input.timeMap : ([[0, 0]] as TimeMap);
+  const audioMs = Math.max(0, Math.round(Number(input.durationMs) || 0));
+  const totalWallMs = wallOffsetMs(audioMs / 1000, map);
+  const baseId = `speech:${String(input.segmentId).slice(0, 80)}`;
+
+  const ids: number[] = [];
+  let duplicate = false;
+  for (let i = 0; i < pieces.length; i += 1) {
+    const piece = pieces[i];
+    const offset = Math.min(wallOffsetMs(piece.t, map), totalWallMs);
+    const nextOffset = i + 1 < pieces.length ? Math.min(wallOffsetMs(pieces[i + 1].t, map), totalWallMs) : totalWallMs;
+    const at = spokenAt + offset;
+    try {
+      const event = await prisma.liveStreamEvent.create({
+        data: {
+          platform: P,
+          liveId: target.liveId,
+          source: "mic",
+          kind: SPEECH_KIND,
+          // Una sola parte conserva el id de siempre (reintentos del mismo trozo).
+          externalId: pieces.length === 1 ? baseId : `${baseId}:${i}`,
+          username: "OHARA",
+          userId: PALMSTREET_SELLER_ID,
+          text: piece.text,
+          createdAt: new Date(at + delayMs),
+          payload: {
+            spokenAt: new Date(at).toISOString(),
+            durationMs: Math.max(0, nextOffset - offset),
+            delayMs,
+            engine: input.engine,
+            ...(pieces.length > 1 ? { segment: String(input.segmentId).slice(0, 80), part: i } : {}),
+          } as Prisma.InputJsonValue,
+        },
+        select: { id: true },
+      });
+      ids.push(event.id);
+    } catch (error) {
+      // Reintento del mismo trozo: ya estaba guardado.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        duplicate = true;
+        continue;
+      }
+      throw error;
     }
-    throw error;
   }
+  return { saved: true as const, eventId: ids[0] ?? null, eventIds: ids, parts: pieces.length, liveId: target.liveId, text, ...(duplicate ? { duplicate } : {}) };
 }
 
 /** Últimas frases guardadas (para la página de voz). */

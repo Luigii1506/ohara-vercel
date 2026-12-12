@@ -135,6 +135,7 @@ export default function LiveVoiceClient() {
             "x-segment-id": segment.id,
             "x-spoken-at": String(segment.spokenAt),
             "x-duration-ms": String(segment.durationMs),
+            "x-time-map": JSON.stringify(segment.timeMap ?? [[0, 0]]),
             "x-delay-ms": String(delayMs),
             "x-save": save ? "1" : "0",
           },
@@ -420,7 +421,7 @@ export default function LiveVoiceClient() {
                 <li key={item.id} className={`flex items-start gap-3 rounded-2xl px-3 py-2 ${item.state === "error" ? "bg-rose-50" : "bg-slate-50"}`}>
                   <TimePair spoken={item.spokenAt} chat={item.chatAt} />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className={`break-words text-sm ${item.text ? "text-slate-800" : "italic text-slate-400"}`}>
+                    <span className={`whitespace-pre-line break-words text-sm ${item.text ? "text-slate-800" : "italic text-slate-400"}`}>
                       {item.text ??
                         (item.state === "cola" ? "En cola…" : item.state === "transcribiendo" ? "Transcribiendo…" : item.state === "vacío" ? "(no se entendió voz)" : item.error)}
                     </span>
@@ -473,7 +474,7 @@ export default function LiveVoiceClient() {
                 title="Gemini · el mejor"
                 lines={[
                   status && !status.gemini.available ? "Falta GEMINI_API_KEY en Vercel." : "Muy buena calidad y escribe bien los @usuarios.",
-                  "≈ US$0.25 por live de 4 h. El audio va a Google.",
+                  "≈ US$0.35–0.50 por live de 4 h. El audio va a Google.",
                 ]}
               />
               <EngineCard

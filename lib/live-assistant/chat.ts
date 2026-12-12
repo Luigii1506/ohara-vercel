@@ -38,6 +38,8 @@ export const viewerKeyOf = (row: { userId: string | null; username: string | nul
 const NOISE_RE = new RegExp("^[\\d\\s\\p{P}\\p{S}]+$", "u");
 const EMOJI_RE = new RegExp("\\p{Extended_Pictographic}", "u");
 
+const SHIPPING_CODE_RE = /^\s*!\s*env[ií]o\b/i;
+
 /** Solo números/puntuación (picks de juegos, votos) o una letra: no aporta. */
 export const isNoise = (text: string | null | undefined) => {
   const t = (text ?? "").trim();
@@ -126,6 +128,8 @@ export function toLines(rows: EventRow[], optOut: Set<string>, { keepNoise = fal
     if (optOut.has(viewerKeyOf(row))) continue;
     const text = row.text ?? "";
     if (row.kind === "chat" && !keepNoise && isNoise(text)) continue;
+    // "!envio 1234": código para confirmar una dirección de envío; no es plática.
+    if (row.kind === "chat" && SHIPPING_CODE_RE.test(text)) continue;
     lines.push({
       id: row.id,
       at: row.createdAt,

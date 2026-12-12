@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { parsePrivacyCommand, setViewerOptOut } from "@/lib/live-assistant/viewers";
+import { confirmFromChat, parseShippingCode } from "@/lib/shipping/links";
 import { parsePalmstreetFrame, parsePurchaseText } from "./palmstreet";
 import { sanitizeOrdersSnapshot, syncPlatformOrders } from "./platformOrders";
 import { bumpPolls } from "./polls";
@@ -336,6 +337,17 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       if (optOut !== null) {
         await setViewerOptOut(platform, { userId: event.userId ?? null, username: event.username }, optOut).catch((error) => {
           console.error("[live-stream] privacy command failed:", error);
+        });
+      }
+    }
+
+    // ── Procesador: "!envio 1234" confirma la dirección del formulario abierto ─
+    // (/envio). La cuenta que lo escribe queda dueña de esa dirección.
+    if (event.kind === "chat" && event.username) {
+      const shippingCode = parseShippingCode(event.text);
+      if (shippingCode) {
+        await confirmFromChat(platform, { userId: event.userId ?? null, username: event.username }, shippingCode).catch((error) => {
+          console.error("[live-stream] shipping code failed:", error);
         });
       }
     }

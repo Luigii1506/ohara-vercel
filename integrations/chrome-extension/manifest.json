@@ -1,30 +1,70 @@
 {
   "manifest_version": 3,
   "name": "Ohara Live — Palmstreet",
-  "version": "0.3.0",
-  "description": "Lee el chat y las órdenes del broadcast de Palmstreet y los manda a Ohara: cola de compras, encuestas por emoji y más.",
-  "permissions": ["storage", "alarms", "scripting"],
+  "version": "0.4.0",
+  "description": "Lee el chat y las órdenes del broadcast de Palmstreet y los manda a Ohara (cola de compras, encuestas…), y llena las guías de J&T desde el panel de Envíos.",
+  "permissions": [
+    "storage",
+    "alarms",
+    "scripting"
+  ],
   "host_permissions": [
     "https://seller.palmstreet.com/*",
     "https://oharatcg.com/*",
     "https://*.oharatcg.com/*",
     "https://*.vercel.app/*",
     "http://localhost/*",
-    "http://127.0.0.1/*"
+    "http://127.0.0.1/*",
+    "https://vip.jtjms-mx.com/*"
   ],
-  "background": { "service_worker": "background.js" },
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://seller.palmstreet.com/*"],
-      "js": ["inject.js"],
+      "matches": [
+        "https://seller.palmstreet.com/*"
+      ],
+      "js": [
+        "inject.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": ["https://seller.palmstreet.com/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://seller.palmstreet.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.oharatcg.com/admin/*",
+        "https://oharatcg.com/admin/*",
+        "https://*.vercel.app/admin/*",
+        "http://localhost/admin/*",
+        "http://127.0.0.1/admin/*"
+      ],
+      "js": [
+        "ohara-page.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://vip.jtjms-mx.com/*"
+      ],
+      "js": [
+        "jt-fill.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
-  "action": { "default_popup": "popup.html", "default_title": "Ohara Live" }
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Ohara Live"
+  }
 }

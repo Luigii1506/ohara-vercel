@@ -274,6 +274,37 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 ensureAlarm();
 
+// ── Guías de J&T ─────────────────────────────────────────────────────────
+// El panel de Envíos (ohara-page.js) manda la guía; se guarda en
+// chrome.storage.session (memoria, se borra al cerrar Chrome) unos minutos y se
+// abre J&T. jt-fill.js la pide al cargar /singleOrder (también después de
+// iniciar sesión) y la llena. Se entrega una sola vez.
+const JT_ORIGIN = "https://vip.jtjms-mx.com";
+const JT_ORDER_URL = `${JT_ORIGIN}/singleOrder`;
+const JT_PENDING_TTL_MS = 15 * 60_000;
+const OHARA_ADMIN_RE = /^(https:\/\/(www\.)?oharatcg\.com|https:\/\/[^/]+\.vercel\.app|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)\/admin\//;
+
+const isOharaAdmin = (sender) => Boolean(sender && sender.url && OHARA_ADMIN_RE.test(sender.url));
+
+async function openJtWithGuide(payload) {
+  await chrome.storage.session.set({ jtPending: { payload, at: Date.now() } });
+  const tabs = await chrome.tabs.query({ url: `${JT_ORIGIN}/*` });
+  const reuse = tabs.find((tab) => tab.url && tab.url.includes("singleOrder")) || tabs[0];
+  if (reuse && reuse.id) {
+    await chrome.tabs.update(reuse.id, { url: JT_ORDER_URL, active: true });
+    if (reuse.windowId) await chrome.windows.update(reuse.windowId, { focused: true }).catch(() => {});
+  } else {
+    await chrome.tabs.create({ url: JT_ORDER_URL, active: true });
+  }
+}
+
+async function takePendingGuide() {
+  const { jtPending } = await chrome.storage.session.get("jtPending");
+  if (!jtPending || Date.now() - jtPending.at > JT_PENDING_TTL_MS) return null;
+  await chrome.storage.session.remove("jtPending");
+  return jtPending.payload;
+}
+
 let helloTimer = null;
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object") return false;
@@ -298,6 +329,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       setStatus({ lastOrderListAt: Date.now(), orderListCount: count }).catch(() => {});
     });
     return false;
+  }
+  // ── Guías de J&T (panel de Envíos → jt-fill.js) ──────────────────────────
+  if (message.type === "jt_fill" && message.payload && isOharaAdmin(sender)) {
+    openJtWithGuide(message.payload)
+      .then(() => sendResponse({ ok: true }))
+      .catch((error) => sendResponse({ ok: false, error: String(error && error.message ? error.message : error) }));
+    return true;
+  }
+  if (message.type === "jt_pending" && sender.url && sender.url.startsWith(JT_ORIGIN)) {
+    takePendingGuide().then(sendResponse);
+    return true;
   }
   if (message.type === "hello") {
     if (sender.tab?.id) chrome.tabs.update(sender.tab.id, { autoDiscardable: false }).catch(() => {});

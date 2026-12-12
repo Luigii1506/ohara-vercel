@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BarChart3, Bell, BellOff, Bug, CircleDot, MessageSquare, ShoppingBag, Users, X } from "lucide-react";
+import { BarChart3, Bell, BellOff, Bug, CircleDot, MessageSquare, ShoppingBag, Truck, Users, X } from "lucide-react";
 import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
 import { OrdersTab, orderCounts, type Act, type Order, type QueueInfo, type Vip } from "@/components/live-stream/OrdersPanel";
 import { Avatar, EmptyState, timeOf } from "@/components/live-stream/ui";
 import PollsPanel, { type Poll, type PollTemplate } from "@/components/live-stream/PollsPanel";
+import ShippingTab from "@/components/shipping/ShippingTab";
 import { isOlderVersion } from "@/lib/live-stream/types";
 
 /**
@@ -64,7 +65,7 @@ type Snapshot = {
   rawCount: number;
 };
 
-type Tab = "orders" | "chat" | "polls" | "debug";
+type Tab = "orders" | "shipping" | "chat" | "polls" | "debug";
 
 const POLL_MS = 2000;
 const PLATFORM = "palmstreet";
@@ -217,10 +218,11 @@ export default function LiveStreamClient() {
       {data && <HealthBanners data={data} liveFilter={liveFilter} onSelectLive={setLiveFilter} />}
 
       {/* ── Pestañas ───────────────────────────────────────────────────── */}
-      <nav className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
+      <nav className="grid grid-cols-5 gap-1 rounded-xl bg-slate-100 p-1">
         {(
           [
             ["orders", "Compras", ShoppingBag, counts.active],
+            ["shipping", "Envíos", Truck, null],
             ["chat", "Chat", MessageSquare, null],
             ["polls", "Encuestas", BarChart3, activePoll ? activePoll.totalVotes : null],
             ["debug", "Depurar", Bug, data?.rawCount || null],
@@ -256,6 +258,8 @@ export default function LiveStreamClient() {
           liveId={data.liveId}
           onOpen={setDetailOrderId}
         />
+      ) : tab === "shipping" ? (
+        <ShippingTab liveId={liveFilter && liveFilter !== "all" ? liveFilter : null} />
       ) : tab === "chat" ? (
         <ChatTab events={data.events} activePoll={activePoll} />
       ) : tab === "polls" ? (

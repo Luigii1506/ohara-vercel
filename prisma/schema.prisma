@@ -2024,3 +2024,90 @@ model LiveAssistantConfig {
   lastReject       Json?
   updatedAt        DateTime  @updatedAt
 }
+
+// ─── Envíos de compras del stream (guías J&T) ──────────────────────────────
+// Ver lib/shipping/. Datos personales: solo ADMIN; nunca van al asistente.
+
+/// Dirección de envío de un comprador del stream (una por comprador).
+model ShippingAddress {
+  id            Int       @id @default(autoincrement())
+  platform      String    @default("palmstreet")
+  /// userId de la plataforma, o "name:<usuario en minúsculas>" (viewerKeyOf).
+  buyerKey      String
+  username      String
+  userId        String?
+  recipientName String
+  /// 10 dígitos, sin lada de país.
+  phone         String
+  email         String?
+  postalCode    String
+  state         String
+  city          String
+  colonia       String
+  /// Calle y número exterior.
+  street        String
+  interior      String?
+  /// Entre calles y referencias (va en "Dirección 2" de la guía).
+  references    String?
+  /// Cómo se confirmó que es suya: "link" (link personal), "chat" (código en el chat) u "owner".
+  verifiedBy    String
+  lastUsedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([platform, buyerKey])
+}
+
+/// Link para que un comprador llene su dirección (/envio/<token>; se guarda el sha256).
+/// Con buyerKey = link personal. Sin buyerKey = formulario abierto: la dirección queda
+/// en `draft` hasta que escriba "!envio <code>" en el chat del live (o el dueño la confirme).
+model ShippingLink {
+  id          Int       @id @default(autoincrement())
+  platform    String    @default("palmstreet")
+  tokenHash   String    @unique
+  buyerKey    String?
+  username    String?
+  userId      String?
+  /// Usuario de Palmstreet que escribió quien llenó el formulario abierto (sin verificar).
+  claimedUsername String?
+  code        String?
+  draft       Json?
+  submittedAt DateTime?
+  confirmedAt DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+
+  @@index([code])
+  @@index([platform, buyerKey])
+}
+
+/// Una guía: las compras de un comprador en un live, con la dirección y el paquete
+/// tal como se mandaron a la paquetería.
+model Shipment {
+  id             Int       @id @default(autoincrement())
+  platform       String    @default("palmstreet")
+  buyerKey       String
+  username       String
+  liveId         String?
+  orderIds       Int[]
+  carrier        String    @default("jt")
+  address        Json
+  parcel         Json
+  /// "opened" (se abrió la paquetería para llenarla) | "created" (ya tiene guía) | "cancelled".
+  status         String    @default("opened")
+  trackingNumber String?
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([platform, buyerKey])
+  @@index([liveId])
+}
+
+/// Ajustes de las guías (uno solo, id = 1): paquete por defecto y tamaños guardados.
+model ShippingSettings {
+  id        Int      @id @default(1)
+  defaults  Json?
+  presets   Json?
+  updatedAt DateTime @updatedAt
+}

@@ -342,6 +342,29 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 
 ---
 
+## 📦 Envíos y guías J&T (`/envio`, Live Desk → Envíos)
+
+Los compradores del stream dejan su dirección en Ohara y el panel arma la guía de J&T sin teclear.
+
+- Modelos: `ShippingAddress` (una por comprador: `platform + buyerKey`, `viewerKeyOf`), `ShippingLink`
+  (solo sha256 del token), `Shipment` (guía: órdenes, dirección/paquete congelados, `opened|created|cancelled`,
+  rastreo a mano) y `ShippingSettings` (id=1: valores por defecto de J&T y paquetes: sobre/caja chica/mediana).
+- `lib/shipping/`: `address.ts` (validación, límites de J&T, `jtPayload`), `postal.ts` (CP → estado + colonias,
+  zippopotam.us), `links.ts`, `shipments.ts` (`shippingOverview`, `prepareGuide`), `rateLimit.ts`.
+- Cómo llega la dirección: **link personal** `/envio/<token>` (el dueño lo copia por comprador, 30 días) o
+  **formulario abierto** `/envio` → código de 4 dígitos que el comprador escribe en el chat del live
+  (`!envio 1234`, procesador en `ingest.ts`; la cuenta que lo escribe queda dueña). El dueño también puede
+  confirmar a mano o escribirla él. Las líneas `!envio` nunca llegan a Muse (`chat.ts`).
+- API pública: `app/api/envio` (con límite por IP); admin: `app/api/admin/shipping` (`op: link | save_address |
+  confirm_draft | delete_draft | guide | tracking | cancel_guide | settings`).
+- «Generar guía»: `components/shipping/extensionBridge.ts` → `postMessage` → extensión v0.4.0
+  (`ohara-page.js` → `background.js` → `jt-fill.js` en `vip.jtjms-mx.com/singleOrder`). Llena con el setter
+  nativo + `input/change`; los selects de Element UI se eligen abriendo SOLO el menú que se abrió ahora.
+  **Nunca** aprieta «Realizar pedido» (genera cobro). Sin extensión: copia el texto para el relleno inteligente.
+- Datos de envío: solo ADMIN, nunca en URLs ni para el asistente.
+
+---
+
 ## 🤖 Asistente del live: "Ohara chan" en Muse (`/admin/live-assistant`)
 
 El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream el chat le dice

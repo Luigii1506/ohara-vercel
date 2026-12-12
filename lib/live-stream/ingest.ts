@@ -225,8 +225,16 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   let newVips = 0;
   const shoutouts: Parameters<typeof announceShoutout>[1][] = [];
 
+  let liveEnd: { liveId: string; at: Date } | null = null;
+
   for (const event of parsed.events) {
     if (typeof event.viewerCount === "number") viewerCount = event.viewerCount;
+    // Palmstreet avisa el fin del live (broadcast "live_end" con su live_id).
+    if (event.kind === "broadcast" && event.text === "live_end") {
+      const inner = (event.payload ?? {}) as { payload?: { live_id?: unknown } };
+      const endedId = typeof inner.payload?.live_id === "string" ? inner.payload.live_id : liveId;
+      if (endedId) liveEnd = { liveId: endedId.slice(0, 120), at: new Date(Math.min(event.at ?? Date.now(), Date.now())) };
+    }
     if (event.ephemeral) continue;
     if (event.source === "dom" && (await isDomDuplicate(platform, event))) {
       result.duplicates += 1;
@@ -478,6 +486,15 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       where: { platform_liveId: { platform, liveId } },
       create: { platform, liveId, ...fields },
       update: fields,
+    });
+  }
+
+  // Fin del live: deja de contar como al aire aunque la pestaña siga abierta
+  // (el asistente hace su pasada final, la voz deja de guardar).
+  if (liveEnd) {
+    await prisma.liveStreamLive.updateMany({
+      where: { platform, liveId: liveEnd.liveId, endedAt: null },
+      data: { endedAt: liveEnd.at },
     });
   }
 

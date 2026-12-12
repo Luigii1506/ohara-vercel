@@ -8,7 +8,7 @@ import { LIVE_ASSISTANT_MODEL } from "@/lib/live-assistant/llm";
 import { countPendingProfiles, refreshViewerProfiles } from "@/lib/live-assistant/profiles";
 import { currentLive, finishLive, runLiveAssistant } from "@/lib/live-assistant/run";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
-import { isPlatformVoided, LIVE_STREAM_ONLINE_MS } from "@/lib/live-stream/types";
+import { isLiveOnline, isPlatformVoided } from "@/lib/live-stream/types";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { ASSISTANT_PLATFORM as P, LORE_KINDS, normalizeDigestData, normalizeViewerProfile } from "@/lib/live-assistant/types";
 import { purchaseStats, syncViewerStats } from "@/lib/live-assistant/viewers";
@@ -196,7 +196,7 @@ export async function GET(request: NextRequest) {
         WHERE platform = ${P} AND "liveId" IS NOT NULL AND "liveId" <> ${LIVE_SANDBOX_LIVE_ID} AND kind IN ('chat', 'purchase')
         GROUP BY 1, 2 HAVING count(*) >= 5 ORDER BY 1, 2`,
       prisma.liveStreamDigest.findMany({ where: { platform: P } }),
-      prisma.liveStreamLive.findMany({ where: { platform: P }, select: { liveId: true, lastSeenAt: true } }),
+      prisma.liveStreamLive.findMany({ where: { platform: P }, select: { liveId: true, lastSeenAt: true, endedAt: true } }),
       prisma.liveStreamOrder.findMany({
         where: { platform: P, liveId: { not: null }, status: { not: "REJECTED" } },
         select: { liveId: true, quantity: true, platformStatus: true, paymentStatus: true },
@@ -229,7 +229,7 @@ export async function GET(request: NextRequest) {
         const d = digestOf.get(span.liveId);
         const l = liveOf.get(span.liveId);
         const w = windowOf.get(span.liveId);
-        const online = Boolean(l && now - l.lastSeenAt.getTime() < LIVE_STREAM_ONLINE_MS);
+        const online = Boolean(l && isLiveOnline(l, now));
         // Sin ventana activa (live de prueba con 3 mensajes): primer y último mensaje.
         const startedAt = w ? (w.startedAt > span.firstAt ? w.startedAt : span.firstAt) : span.firstAt;
         const endedAt = online ? new Date(now) : w ? (w.endedAt < span.lastAt ? w.endedAt : span.lastAt) : span.lastAt;

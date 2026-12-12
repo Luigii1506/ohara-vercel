@@ -1700,6 +1700,9 @@ model LiveStreamLive {
   lastSeenAt        DateTime  @default(now())
   /// Último frame real del socket de la plataforma.
   lastFrameAt       DateTime?
+  /// Palmstreet avisó que el live terminó (broadcast "live_end"). Desde aquí ya
+  /// no cuenta como al aire aunque la pestaña siga abierta mandando latidos.
+  endedAt           DateTime?
   viewerCount       Int?
   /// Pestañas del broadcast abiertas para este live / cuántas dormidas.
   tabCount          Int?

@@ -42,6 +42,8 @@ const HALLUCINATIONS = [
 /** Limpia y descarta transcripciones vacías o inventadas. */
 export function cleanSpeech(text: string | null | undefined) {
   const clean = String(text ?? "")
+    // Marcas que a veces mete Gemini junto a la voz ("[silencio] Ya te llegaron…").
+    .replace(/\[(?:silencio|m[uú]sica|ruido|inaudible|risas?)\]/gi, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 2000);
@@ -129,6 +131,7 @@ export async function transcribeWithGemini(wav: Buffer, liveId: string | null = 
     "Transcribe palabra por palabra lo que dice la voz de este audio (español de México, un streamer abriendo sobres de One Piece TCG en vivo).",
     "Devuelve SOLO la transcripción, sin comillas, sin traducir, sin resumir y sin agregar nada.",
     "Si no hay voz clara (silencio, música, ruido), devuelve exactamente: [silencio]",
+    "Si cuenta o dice varios números seguidos (poder de cartas, sumas), escríbelos separados por comas: 4, 8, 17, 21. Nunca pegados en un solo número.",
     "Nombres y palabras que pueden aparecer (escríbelos así): " + vocab.join(", "),
   ].join("\n");
   const response = await client.models.generateContent({

@@ -6,9 +6,9 @@ import prisma from "@/lib/prisma";
 import {
   EMOJI_RE,
   LIVE_STREAM_EXT_LATEST,
-  LIVE_STREAM_ONLINE_MS,
   LIVE_STREAM_ORDER_STATUSES,
   LIVE_STREAM_PLATFORMS,
+  isLiveOnline,
   isPlatformVoided,
   packsOf,
   splitPollTokens,
@@ -60,7 +60,6 @@ const EVENT_PAGE = 200;
 const platformOf = (value: string | null) =>
   value && (LIVE_STREAM_PLATFORMS as readonly string[]).includes(value) ? value : "palmstreet";
 
-const isOnline = (lastSeenAt: Date) => Date.now() - lastSeenAt.getTime() < LIVE_STREAM_ONLINE_MS;
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -82,7 +81,7 @@ export async function GET(request: NextRequest) {
     orderBy: { lastSeenAt: "desc" },
     take: 15,
   });
-  const lives = liveRows.map((row) => ({ ...row, online: isOnline(row.lastSeenAt) }));
+  const lives = liveRows.map((row) => ({ ...row, online: isLiveOnline(row) }));
   const onlineLives = lives.filter((row) => row.online);
   // "Live actual": el que está recibiendo chat ahora (último frame real); si
   // ninguno está en línea, el último que se vio. Es el live de la fila.

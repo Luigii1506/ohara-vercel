@@ -46,7 +46,9 @@ export async function POST(request: NextRequest) {
     if (audio.length > MAX_AUDIO_BYTES) return NextResponse.json({ error: "Audio muy largo" }, { status: 413 });
     const started = Date.now();
     try {
-      const result = await transcribeWithGemini(audio);
+      // El live decide la lista de nombres (quién está escribiendo) y dónde se guarda.
+      const target = await voiceTarget();
+      const result = await transcribeWithGemini(audio, target.liveId);
       const save =
         request.headers.get("x-save") === "1" && result.text
           ? await saveSpeech({
@@ -56,7 +58,7 @@ export async function POST(request: NextRequest) {
               durationMs: Number(request.headers.get("x-duration-ms")) || 0,
               delayMs: Number(request.headers.get("x-delay-ms")) || 0,
               engine: "gemini",
-            })
+            }, target)
           : { saved: false as const, reason: result.text ? "solo prueba" : "vacío" };
       return NextResponse.json({ ...result, ...save, ms: Date.now() - started });
     } catch (error) {

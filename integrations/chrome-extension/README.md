@@ -67,6 +67,24 @@ aviso rojo "Ohara Live se actualizó", recárgala.
 | Compra con varios artículos | La orden muestra cada artículo en el detalle. |
 | Alguien escribe "X purchased …" | No es orden: solo cuenta el aviso oficial del servidor de Palmstreet. |
 
+## Guías de J&T (v0.4.0)
+
+En `/admin/live-stream` → pestaña **Envíos**, «Generar guía» manda los datos del
+comprador a la extensión y esta abre `vip.jtjms-mx.com/singleOrder` y llena el
+formulario sola (destinatario, CP → colonia, mercancía, medidas, cobro, servicio,
+número de pedido). Un recuadro arriba a la derecha dice qué quedó lleno y marca en
+ámbar lo que hay que revisar a mano.
+
+- **Nunca** aprieta «Realizar pedido»: tú revisas y lo das.
+- Hay que tener sesión abierta en J&T en ese Chrome.
+- Los datos viajan página de Ohara → extensión (`ohara-page.js` → `background.js`,
+  guardados 15 min en `chrome.storage.session`) → pestaña de J&T (`jt-fill.js`).
+  Nada personal va en la URL.
+- Si la extensión no está o es vieja, el panel copia la dirección en texto para el
+  «Relleno inteligente» de J&T y abre la página.
+- Tras actualizar la extensión: ↻ en `chrome://extensions` y **recarga** la página
+  del panel (el aviso verde «Extensión lista (v0.4.0)» confirma que la ve).
+
 ## Servidor
 
 | Pieza | Archivo |

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Link2, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   LIVE_STREAM_ORDER_STATUS_LABEL,
@@ -333,6 +333,8 @@ export default function OrderDetailDialog({
               </div>
             </Section>
 
+            <ShippingLinkButton username={order.username} userId={order.userId} />
+
             {/* Historial */}
             <Section title="Historial">
               <ol className="flex flex-col gap-1.5 border-l-2 border-slate-200 pl-3">
@@ -440,5 +442,37 @@ export default function OrderDetailDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Link personal para que el comprador llene su dirección de envío (ver Envíos). */
+function ShippingLinkButton({ username, userId }: { username: string; userId: string | null }) {
+  const [state, setState] = useState<"idle" | "busy" | "copied" | "error">("idle");
+  const copy = async () => {
+    setState("busy");
+    try {
+      const res = await fetch("/api/admin/shipping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "link", username, userId }),
+      });
+      const json = await res.json();
+      if (!json.url) throw new Error();
+      await navigator.clipboard.writeText(`¡Hola @${username}! Para enviarte tu pedido de Ohara TCG, llena tus datos aquí: ${json.url}`);
+      setState("copied");
+    } catch {
+      setState("error");
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      disabled={state === "busy"}
+      className="flex items-center justify-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100 disabled:opacity-60"
+    >
+      {state === "busy" ? <Loader2 className="h-4 w-4 animate-spin" /> : state === "copied" ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
+      {state === "copied" ? "Link copiado: pégalo en el chat" : state === "error" ? "No se pudo, intenta otra vez" : "Copiar link de envío para este comprador"}
+    </button>
   );
 }

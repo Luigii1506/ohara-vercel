@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { confirmFromChat, parseShippingCode } from "@/lib/shipping/links";
 import prisma from "@/lib/prisma";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import { getLiveOverlayState } from "@/lib/live-overlay/store";
@@ -91,6 +92,12 @@ export async function POST(request: NextRequest) {
         userId = fighter.userId;
       }
       if (!username) return NextResponse.json({ error: "Falta quién escribe" }, { status: 400 });
+      // "!envio 1234" confirma una dirección del formulario abierto (/envio), como en el live real.
+      const shippingCode = parseShippingCode(text);
+      if (shippingCode) {
+        const confirmed = await confirmFromChat(PLATFORM, { userId, username }, shippingCode);
+        return NextResponse.json({ ok: true, shippingConfirmed: confirmed, orders: await listOrders() });
+      }
       await applyDuelChatTargets(token, [{ userId, username, text }]);
       break;
     }

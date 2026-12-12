@@ -25,7 +25,7 @@ const LOCK_MS = 6 * 60_000;
 export const PLAYBACK_TTL_S = 24 * 3600;
 
 let client: S3Client | null = null;
-function r2() {
+export function r2() {
   if (!process.env.CLOUDFLARE_ACCOUNT_ID || !process.env.R2_ACCESS_KEY_ID || !process.env.R2_SECRET_ACCESS_KEY) {
     throw new Error("Falta config de R2 (CLOUDFLARE_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY)");
   }
@@ -36,7 +36,8 @@ function r2() {
   });
   return client;
 }
-const BUCKET = () => process.env.R2_BUCKET_NAME || "ohara";
+export const r2Bucket = () => process.env.R2_BUCKET_NAME || "ohara";
+const BUCKET = r2Bucket;
 
 type Segment = { name: string; line: number };
 

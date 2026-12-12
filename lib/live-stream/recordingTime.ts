@@ -25,6 +25,9 @@ export type RecordingView = {
   archive: { done: number; total: number | null; error: string | null };
 };
 
+/** El live completo se baja en partes de esto (límite de /tmp en el servidor). */
+export const PART_SEC = 20 * 60;
+
 /** ¿Se puede ver? (Palmstreet la tiene o ya está respaldada.) */
 export const isPlayable = (r: RecordingView) => r.archived || !r.gone;
 

@@ -183,7 +183,12 @@ const nextConfig = {
       "@neondatabase/serverless",
       "@aws-sdk/client-s3",
       "xlsx",
+      "ffmpeg-static",
     ],
+    // ffmpeg (binario) para preparar los mp4 de las repeticiones.
+    outputFileTracingIncludes: {
+      "/api/admin/live-recordings/download": ["./node_modules/ffmpeg-static/ffmpeg"],
+    },
     optimizePackageImports: [
       'lucide-react',
       '@radix-ui/react-icons',

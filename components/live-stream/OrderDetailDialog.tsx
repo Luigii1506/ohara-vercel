@@ -146,7 +146,7 @@ function Field({ label, children, copy }: { label: string; children: React.React
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2">
+    <section className="flex min-w-0 flex-col gap-2">
       <h3 className="text-sm font-black text-slate-900">{title}</h3>
       {children}
     </section>
@@ -213,14 +213,14 @@ export default function OrderDetailDialog({
 
   return (
     <Dialog open={orderId !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto overflow-x-hidden p-4 sm:w-full sm:p-6">
         <DialogTitle className="sr-only">Detalle de la orden</DialogTitle>
         {error ? (
           <p className="text-sm text-red-600">{error}</p>
         ) : !order || !detail ? (
           <p className="py-10 text-center text-sm text-slate-400">Cargando…</p>
         ) : (
-          <div className="flex flex-col gap-5">
+          <div className="flex min-w-0 flex-col gap-5">
             {/* Encabezado */}
             <header className="flex items-center gap-3">
               {order.avatarUrl ? (
@@ -265,6 +265,9 @@ export default function OrderDetailDialog({
                 </span>
               </div>
             </header>
+
+            {/* Video: el clip de cuando la despachaste */}
+            <OrderVideo video={detail.video} username={order.username} orderNumber={order.orderNumber ?? String(order.id)} />
 
             {/* Compra */}
             <Section title="Compra">
@@ -343,8 +346,6 @@ export default function OrderDetailDialog({
                 )}
               </div>
             </Section>
-
-            <OrderVideo video={detail.video} username={order.username} orderNumber={order.orderNumber ?? String(order.id)} />
 
             <ShippingLinkButton username={order.username} userId={order.userId} />
 
@@ -509,7 +510,7 @@ function OrderVideo({ video, username, orderNumber }: { video: Detail["video"]; 
       {start === null ? (
         <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">El despacho cae fuera de la grabación.</p>
       ) : open ? (
-        <RecordingPlayer url={recording.playUrl} startSec={start} marks={marks} clip={clip} fileBase={`ohara-${safeName}`} />
+        <RecordingPlayer liveId={recording.liveId} url={recording.playUrl} startSec={start} marks={marks} clip={clip} fileBase={`ohara-${safeName}`} />
       ) : (
         <button
           type="button"

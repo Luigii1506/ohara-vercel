@@ -8,6 +8,7 @@ import { LIVE_ASSISTANT_MODEL } from "@/lib/live-assistant/llm";
 import { countPendingProfiles, refreshViewerProfiles } from "@/lib/live-assistant/profiles";
 import { currentLive, finishLive, runLiveAssistant } from "@/lib/live-assistant/run";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
+import { optOutKeys, SHIPPING_CODE_RE, viewerKeyOf } from "@/lib/live-assistant/chat";
 import { isLiveOnline, isPlatformVoided } from "@/lib/live-stream/types";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { ASSISTANT_PLATFORM as P, LORE_KINDS, normalizeDigestData, normalizeViewerProfile } from "@/lib/live-assistant/types";
@@ -100,6 +101,78 @@ export async function GET(request: NextRequest) {
         : null,
       memoryUpdatedAt: lastDigest?.updatedAt ?? null,
       mcpUrl: mcpUrl(request),
+    });
+  }
+
+  // Conversación de un live: lo que dijo Ohara en voz + el chat + compras, en
+  // orden. Por páginas (cursor = createdAt|id). `only=voice` = solo su voz.
+  if (view === "conversation") {
+    const liveId = params.get("liveId");
+    if (!liveId) return bad("Falta el live");
+    const only = params.get("only") === "voice" ? "voice" : "all";
+    const q = (params.get("q") ?? "").trim().slice(0, 80);
+    const limit = Math.min(Math.max(Number(params.get("limit")) || 300, 20), 600);
+    const cursor = params.get("cursor");
+    const [cAt, cId] = cursor ? cursor.split("|") : [];
+    const from = params.get("from");
+    const where: Prisma.LiveStreamEventWhereInput = {
+      platform: P,
+      liveId,
+      kind: { in: only === "voice" ? ["speech"] : ["speech", "chat", "purchase"] },
+      ...(q
+        ? { OR: [{ text: { contains: q, mode: "insensitive" } }, { username: { contains: q.replace(/^@+/, ""), mode: "insensitive" } }] }
+        : {}),
+      ...(cAt && cId
+        ? { AND: [{ OR: [{ createdAt: { gt: new Date(cAt) } }, { createdAt: new Date(cAt), id: { gt: Number(cId) } }] }] }
+        : from
+          ? { createdAt: { gte: new Date(from) } }
+          : {}),
+    };
+    const [rows, optOut, totals] = await Promise.all([
+      prisma.liveStreamEvent.findMany({
+        where,
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        take: limit + 1,
+        select: { id: true, kind: true, text: true, username: true, userId: true, avatarUrl: true, createdAt: true, payload: true },
+      }),
+      optOutKeys(P),
+      prisma.liveStreamEvent.groupBy({ by: ["kind"], where: { platform: P, liveId, kind: { in: ["speech", "chat", "purchase"] } }, _count: true }),
+    ]);
+    const page = rows.slice(0, limit);
+    const items = page.flatMap((row) => {
+      const text = (row.text ?? "").trim();
+      if (!text) return [];
+      if (row.kind === "chat") {
+        // Quien pidió !olvidame no aparece; los códigos de envío son ruido.
+        if (optOut.has(viewerKeyOf({ userId: row.userId, username: row.username }))) return [];
+        if (SHIPPING_CODE_RE.test(text)) return [];
+      }
+      const voice = row.kind === "speech" ? ((row.payload ?? {}) as { spokenAt?: string; durationMs?: number }) : null;
+      const spokenAt = voice?.spokenAt ?? null;
+      // Una frase es un trozo de ~20 s guardado con la hora en que empezó; para
+      // leerla en orden va al FINAL del trozo (primero lo que preguntó el chat,
+      // luego la respuesta).
+      const at = voice ? new Date(row.createdAt.getTime() + Math.min(Math.max(Number(voice.durationMs) || 0, 0), 60_000)) : row.createdAt;
+      return [
+        {
+          id: row.id,
+          kind: row.kind as "speech" | "chat" | "purchase",
+          text,
+          username: row.username,
+          avatarUrl: row.kind === "chat" ? row.avatarUrl : null,
+          mine: row.kind === "speech" || (row.kind === "chat" && row.userId === PALMSTREET_SELLER_ID),
+          at,
+          spokenAt,
+        },
+      ];
+    });
+    items.sort((a, b) => a.at.getTime() - b.at.getTime() || a.id - b.id);
+    const last = page[page.length - 1];
+    const count = (kind: string) => totals.find((t) => t.kind === kind)?._count ?? 0;
+    return NextResponse.json({
+      items,
+      nextCursor: rows.length > limit && last ? `${last.createdAt.toISOString()}|${last.id}` : null,
+      totals: { speech: count("speech"), chat: count("chat"), purchase: count("purchase") },
     });
   }
 

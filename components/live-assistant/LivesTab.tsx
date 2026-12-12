@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, HelpCircle, Play, Sparkles, Tv, Users } from "lucide-react";
+import { ChevronDown, HelpCircle, MessagesSquare, Play, Sparkles, Tv, Users } from "lucide-react";
+import ConversationDrawer from "./ConversationDrawer";
 import {
   Button,
   Card,
@@ -126,6 +127,7 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
 
 function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defaultOpen: boolean; busy: string | null; onFinish: () => void }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [talk, setTalk] = useState(false);
   const d = live.digest;
   const tiny = !live.online && live.chats < 30;
   const status = live.online ? (
@@ -165,6 +167,14 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
             <Stat label="Compras" value={number(live.orders)} hint={live.units !== live.orders ? `${number(live.units)} artículos` : undefined} />
             <Stat label="Resumen" value={d ? ago(d.updatedAt) : "—"} hint={d?.data.mood || undefined} />
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button icon={MessagesSquare} onClick={() => setTalk(true)}>
+              Ver conversación
+            </Button>
+            <span className="text-xs text-slate-500">Lo que dijiste en voz junto con el chat, en orden.</span>
+          </div>
+          <ConversationDrawer live={live} isOpen={talk} onClose={() => setTalk(false)} />
 
           {d?.summary ? (
             <div className="flex flex-col gap-1">

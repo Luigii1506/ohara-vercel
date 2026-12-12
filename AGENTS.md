@@ -414,7 +414,8 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   navegador (transformers.js desde jsdelivr en un Web Worker, WebGPU o WASM; solo llega el texto).
 - Panel (`components/live-assistant/`, una pestaña por archivo + `shared.tsx`; `?tab=` en la URL):
   estado arriba (live, Muse, memoria, comunidad); Lives (horario real = tramo continuo de bloques de
-  10 min con ≥5 mensajes, no los latidos; mensajes, personas, compras, top, momentos, preguntas);
+  10 min con ≥5 mensajes, no los latidos; mensajes, personas, compras, top, momentos, preguntas; «Ver conversación»
+  = `ConversationDrawer`: voz + chat + compras en orden, `view=conversation`, cada frase al FINAL de su trozo);
   Comunidad (filtros/orden, ficha con perfil, notas, compras, últimos mensajes); Lore (filtros,
   editar = fija); Muse (pasos con ✓, llave, "cómo es tu stream" + personalidad); Vista previa.
 - Local: `LIVE_ASSISTANT_READONLY=1` en `.env.local` = el conector solo lee (no actualiza

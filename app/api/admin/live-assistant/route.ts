@@ -11,7 +11,7 @@ import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { optOutKeys, SHIPPING_CODE_RE, viewerKeyOf } from "@/lib/live-assistant/chat";
 import { isLiveOnline, isPlatformVoided } from "@/lib/live-stream/types";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
-import { ASSISTANT_PLATFORM as P, LORE_KINDS, normalizeDigestData, normalizeViewerProfile } from "@/lib/live-assistant/types";
+import { ASSISTANT_PLATFORM as P, ASSISTANT_VOICE_USERNAME, LORE_KINDS, normalizeDigestData, normalizeViewerProfile } from "@/lib/live-assistant/types";
 import { purchaseStats, syncViewerStats } from "@/lib/live-assistant/viewers";
 
 /** Panel del asistente del live (/admin/live-assistant). Solo ADMIN (middleware). */
@@ -161,6 +161,8 @@ export async function GET(request: NextRequest) {
           username: row.username,
           avatarUrl: row.kind === "chat" ? row.avatarUrl : null,
           mine: row.kind === "speech" || (row.kind === "chat" && row.userId === PALMSTREET_SELLER_ID),
+          // Respuesta de la IA que Ohara leyó en voz.
+          assistant: row.kind === "speech" && row.username === ASSISTANT_VOICE_USERNAME,
           at,
           spokenAt,
         },

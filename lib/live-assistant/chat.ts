@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
-import { ASSISTANT_NAME } from "./types";
+import { ASSISTANT_NAME, ASSISTANT_VOICE_USERNAME } from "./types";
 
 /**
  * Lectura del chat guardado (LiveStreamEvent) para el asistente: filtra el
@@ -16,6 +16,8 @@ export type ChatLine = {
   liveId: string | null;
   /** speech = lo que Ohara dijo en voz en el stream (transcrito). */
   kind: "chat" | "purchase" | "speech";
+  /** Solo speech: "assistant" = Ohara leyó en voz una respuesta de la IA. */
+  voice?: "owner" | "assistant";
   username: string;
   userId: string | null;
   text: string;
@@ -88,7 +90,12 @@ export const ASSISTANT_EVENT_KINDS = ["chat", "purchase", "speech"];
 
 /** Una línea para la IA (con id para citar de dónde salió algo). */
 export function lineForModel(line: ChatLine) {
-  if (line.kind === "speech") return `#${line.id} ${clock(line.at)} 🎙️ OHARA (en voz): ${line.text.replace(/\s+/g, " ").slice(0, 400)}`;
+  if (line.kind === "speech") {
+    const text = line.text.replace(/\s+/g, " ").slice(0, 400);
+    return line.voice === "assistant"
+      ? `#${line.id} ${clock(line.at)} 🤖 ${ASSISTANT_NAME} (respuesta de la IA que OHARA leyó en voz): ${text}`
+      : `#${line.id} ${clock(line.at)} 🎙️ OHARA (en voz): ${text}`;
+  }
   const who = isOwner(line.userId) ? "OHARA (el dueño)" : at(line.username);
   const text = line.text.replace(/\s+/g, " ").slice(0, 280);
   return line.kind === "purchase"
@@ -98,8 +105,14 @@ export function lineForModel(line: ChatLine) {
 
 /** Una línea para Muse (sin ids). */
 export function lineForMuse(line: ChatLine, now = new Date()) {
-  if (line.kind === "speech") return `[${ago(line.at, now)}] 🎙️ tú (en voz): ${line.text.replace(/\s+/g, " ").slice(0, 300)}`;
-  const who = isOwner(line.userId) ? "tú (Ohara)" : at(line.username);
+  // Para Muse, "tú" es el asistente (Ohara chan); Ohara es Ohara.
+  if (line.kind === "speech") {
+    const text = line.text.replace(/\s+/g, " ").slice(0, 300);
+    return line.voice === "assistant"
+      ? `[${ago(line.at, now)}] 🤖 tú (${ASSISTANT_NAME}; Ohara leyó tu respuesta en voz): ${text}`
+      : `[${ago(line.at, now)}] 🎙️ Ohara (en voz): ${text}`;
+  }
+  const who = isOwner(line.userId) ? "Ohara (en el chat)" : at(line.username);
   const text = line.text.replace(/\s+/g, " ").slice(0, 240);
   return line.kind === "purchase" ? `[${ago(line.at, now)}] 🛒 ${who} compró ${text}` : `[${ago(line.at, now)}] ${who}: ${text}`;
 }
@@ -119,7 +132,8 @@ export function toLines(rows: EventRow[], optOut: Set<string>, { keepNoise = fal
   for (const row of rows) {
     if (row.kind === "speech") {
       if (row.text?.trim()) {
-        lines.push({ id: row.id, at: row.createdAt, liveId: row.liveId, kind: "speech", username: "OHARA", userId: row.userId, text: row.text.trim() });
+        const voice = row.username === ASSISTANT_VOICE_USERNAME ? ("assistant" as const) : ("owner" as const);
+        lines.push({ id: row.id, at: row.createdAt, liveId: row.liveId, kind: "speech", voice, username: "OHARA", userId: row.userId, text: row.text.trim() });
       }
       continue;
     }

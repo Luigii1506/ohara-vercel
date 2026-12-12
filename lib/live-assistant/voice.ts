@@ -4,7 +4,7 @@ import prisma from "@/lib/prisma";
 import { sandboxLiveId } from "@/lib/live-stream/sandbox";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { currentLive } from "./run";
-import { ASSISTANT_PLATFORM } from "./types";
+import { ASSISTANT_NAME, ASSISTANT_PLATFORM, ASSISTANT_VOICE_USERNAME } from "./types";
 
 /**
  * Voz del dueño en el stream (/admin/live-voz): lo que dice Ohara, transcrito,
@@ -120,8 +120,12 @@ let client: GoogleGenAI | null = null;
 const geminiKey = () => process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || null;
 export const geminiAvailable = () => Boolean(geminiKey());
 
-/** Una parte del trozo: `t` = segundo del audio (ya sin silencios) donde empieza. */
-export type SpeechPiece = { t: number; text: string };
+/**
+ * Una parte del trozo: `t` = segundo del audio (ya sin silencios) donde empieza.
+ * `voice`: "owner" = Ohara hablando; "assistant" = Ohara leyendo en voz la
+ * respuesta de la IA (Muse no suena en el cuarto: él la lee).
+ */
+export type SpeechPiece = { t: number; text: string; voice?: "owner" | "assistant" };
 export type Transcription = { text: string; pieces: SpeechPiece[]; inputTokens: number; outputTokens: number; model: string };
 
 /**
@@ -166,7 +170,11 @@ const PIECES_SCHEMA = {
       type: Type.ARRAY,
       items: {
         type: Type.OBJECT,
-        properties: { t: { type: Type.NUMBER }, texto: { type: Type.STRING } },
+        properties: {
+          t: { type: Type.NUMBER },
+          texto: { type: Type.STRING },
+          voz: { type: Type.STRING, enum: ["ohara", "ohara_chan"] },
+        },
         required: ["t", "texto"],
       },
     },
@@ -174,10 +182,37 @@ const PIECES_SCHEMA = {
   required: ["partes"],
 };
 
+/**
+ * "Ohara chan dice: …" / "dice Ohara chan: …" / "Ohara chan me dice …": lo que
+ * sigue es la respuesta de la IA que Ohara lee. Es seguro (lo dijo él), así
+ * que no depende de Gemini.
+ */
+const nameRe = ASSISTANT_NAME.trim()
+  .split(/\s+/)
+  .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  .join("[\\s-]*");
+const CUE_RE = new RegExp(`(^|[.!?¡¿]\\s+)(?:(?:${nameRe})\\s*(?:me\\s+|nos\\s+|les\\s+)?dice\\b|dice\\s+(?:${nameRe}))\\s*[:,.]?\\s*(?:que\\s+)?`, "i");
+
+export function splitAssistantCue(pieces: SpeechPiece[]): SpeechPiece[] {
+  const out: SpeechPiece[] = [];
+  for (const piece of pieces) {
+    const match = CUE_RE.exec(piece.text);
+    if (!match) {
+      out.push(piece);
+      continue;
+    }
+    const before = piece.text.slice(0, match.index + match[1].length).trim();
+    const after = piece.text.slice(match.index + match[0].length).trim();
+    if (before) out.push({ ...piece, text: before, voice: piece.voice ?? "owner" });
+    if (after) out.push({ t: before ? piece.t + 0.1 : piece.t, text: after.charAt(0).toUpperCase() + after.slice(1), voice: "assistant" });
+  }
+  return out;
+}
+
 /** Lee la respuesta de Gemini; si no viene en JSON, todo es una sola parte. */
 export function readPieces(raw: string | undefined): SpeechPiece[] {
   const text = String(raw ?? "").trim();
-  let parts: { t?: unknown; texto?: unknown }[] | null = null;
+  let parts: { t?: unknown; texto?: unknown; voz?: unknown }[] | null = null;
   try {
     const data = JSON.parse(text);
     parts = Array.isArray(data?.partes) ? data.partes : Array.isArray(data) ? data : null;
@@ -193,11 +228,15 @@ export function readPieces(raw: string | undefined): SpeechPiece[] {
     const clean = cleanSpeech(String(part.texto ?? ""));
     if (!clean) continue;
     const t = Number(part.t);
-    pieces.push({ t: Number.isFinite(t) && t >= 0 ? t : (pieces[pieces.length - 1]?.t ?? 0), text: clean });
+    pieces.push({
+      t: Number.isFinite(t) && t >= 0 ? t : (pieces[pieces.length - 1]?.t ?? 0),
+      text: clean,
+      voice: part.voz === "ohara_chan" ? "assistant" : "owner",
+    });
   }
   // Por si vienen desordenadas: nunca antes que la anterior.
   for (let i = 1; i < pieces.length; i += 1) if (pieces[i].t < pieces[i - 1].t) pieces[i].t = pieces[i - 1].t;
-  return pieces;
+  return splitAssistantCue(pieces);
 }
 
 export async function transcribeWithGemini(wav: Buffer, liveId: string | null = null): Promise<Transcription> {
@@ -210,6 +249,7 @@ export async function transcribeWithGemini(wav: Buffer, liveId: string | null = 
     "Sin traducir, sin resumir y sin agregar nada.",
     "Divide la transcripción en partes. Empieza una parte nueva cada vez que cambie de tema, cuando le hable a otra persona (por ejemplo responde a un @usuario o lee un mensaje del chat) o cuando haga una pausa. Cada parte de 1 a 3 oraciones; no mezcles dos temas en una parte.",
     "En cada parte, t = el segundo del audio donde empieza (con un decimal) y texto = lo que dice.",
+    `Tiene una co-host de IA, "${ASSISTANT_NAME}", que solo él escucha; a veces él lee en voz alta lo que ella le contesta. voz = "ohara_chan" SOLO en las partes donde él está leyendo la respuesta de ${ASSISTANT_NAME}: cuando lo anuncia ("${ASSISTANT_NAME} dice…", "dice ${ASSISTANT_NAME}…", "me dice…") o cuando acaba de preguntarle algo a ${ASSISTANT_NAME} y enseguida lee una respuesta que suena a ella (habla como co-host o como IA, se dirige a la tripulación o al chat como asistente). Lo demás, incluida la pregunta que él le hace, va con voz = "ohara". Si dudas, "ohara". Pon el anuncio ("${ASSISTANT_NAME} dice") en la parte de "ohara" y lo que ella dijo en una parte aparte con "ohara_chan".`,
     "Si no hay voz clara (silencio, música, ruido), devuelve partes vacías.",
     "Si cuenta o dice varios números seguidos (poder de cartas, sumas), escríbelos separados por comas: 4, 8, 17, 21. Nunca pegados en un solo número.",
     "Nombres y palabras que pueden aparecer (escríbelos así): " + vocab.join(", "),
@@ -229,7 +269,7 @@ export async function transcribeWithGemini(wav: Buffer, liveId: string | null = 
   const usage = response.usageMetadata;
   const pieces = readPieces(response.text);
   return {
-    text: pieces.map((p) => p.text).join("\n"),
+    text: pieces.map((p) => (p.voice === "assistant" ? `🤖 ${p.text}` : p.text)).join("\n"),
     pieces,
     inputTokens: usage?.promptTokenCount ?? 0,
     outputTokens: usage?.candidatesTokenCount ?? 0,
@@ -265,11 +305,11 @@ export type SpeechInput = {
  * queda como su propia frase con su hora real. Sin live: no guarda.
  */
 export async function saveSpeech(input: SpeechInput, knownTarget?: Awaited<ReturnType<typeof voiceTarget>>) {
-  const pieces = (input.pieces?.length ? input.pieces : [{ t: 0, text: input.text }])
-    .map((p) => ({ t: p.t, text: cleanSpeech(p.text) }))
+  const pieces = (input.pieces?.length ? input.pieces : [{ t: 0, text: input.text, voice: "owner" as const }])
+    .map((p) => ({ t: p.t, text: cleanSpeech(p.text), voice: p.voice === "assistant" ? ("assistant" as const) : ("owner" as const) }))
     .filter((p) => p.text);
   if (!pieces.length) return { saved: false as const, reason: "vacío" };
-  const text = pieces.map((p) => p.text).join("\n");
+  const text = pieces.map((p) => (p.voice === "assistant" ? `🤖 ${p.text}` : p.text)).join("\n");
   const target = knownTarget ?? (await voiceTarget());
   if (!target.liveId) return { saved: false as const, reason: "sin live al aire" };
   const spokenAt = Number.isFinite(input.spokenAt) ? input.spokenAt : Date.now();
@@ -295,7 +335,7 @@ export async function saveSpeech(input: SpeechInput, knownTarget?: Awaited<Retur
           kind: SPEECH_KIND,
           // Una sola parte conserva el id de siempre (reintentos del mismo trozo).
           externalId: pieces.length === 1 ? baseId : `${baseId}:${i}`,
-          username: "OHARA",
+          username: piece.voice === "assistant" ? ASSISTANT_VOICE_USERNAME : "OHARA",
           userId: PALMSTREET_SELLER_ID,
           text: piece.text,
           createdAt: new Date(at + delayMs),
@@ -304,6 +344,7 @@ export async function saveSpeech(input: SpeechInput, knownTarget?: Awaited<Retur
             durationMs: Math.max(0, nextOffset - offset),
             delayMs,
             engine: input.engine,
+            ...(piece.voice === "assistant" ? { voice: "assistant" } : {}),
             ...(pieces.length > 1 ? { segment: String(input.segmentId).slice(0, 80), part: i } : {}),
           } as Prisma.InputJsonValue,
         },

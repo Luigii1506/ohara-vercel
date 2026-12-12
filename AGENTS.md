@@ -408,7 +408,10 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   solo cuentan `chat`. Dos motores: **Gemini** (`LIVE_VOICE_MODEL`, por defecto
   `gemini-3.5-flash-lite`, US$0.30/M entrada · US$2.50/M salida ≈ US$0.35–0.50 por live de 4 h; responde JSON
   `partes[{t,texto}]` = una frase por tema/persona con su segundo, y la página manda `x-time-map` (pausas recortadas →
-  hora real) para guardar cada parte con su hora: escribe
+  hora real) para guardar cada parte con su hora. Muse NO suena en el cuarto: Ohara lee en voz sus respuestas; esas partes
+  (`voz:"ohara_chan"`, o seguro si dice «Ohara chan dice…», `splitAssistantCue`) se guardan con
+  `username = ASSISTANT_VOICE_USERNAME` ("OHARA_CHAN") → 🤖 en el resumen, en `live_ahora` («Lo que ya dijiste tú…» +
+  reacción del chat, para que no se repita) y en «Ver conversación». Para Muse «tú» = Ohara chan; Ohara = Ohara: escribe
   bien los @usuarios porque recibe una lista CORTA — Gemini no recuerda entre llamadas y la lista
   viaja con cada envío — de quien escribe en ese live (45) + los de siempre (25), ~430 tokens; las
   frases se juntan en trozos de ~12 s y los silencios de en medio se recortan (`audio.ts`); los alias `*-latest` piensan y tardan 30–60 s; los 3.x rechazan

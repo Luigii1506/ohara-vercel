@@ -29,7 +29,7 @@ const MAX_AUDIO_BYTES = 3 * 1024 * 1024; // ~90 s de WAV 16 kHz mono
 
 export async function GET() {
   const target = await voiceTarget();
-  const rows = await recentSpeech(target.liveId, 40);
+  const rows = target.liveId ? await recentSpeech(target.liveId, 40) : [];
   return NextResponse.json({
     target,
     gemini: { available: geminiAvailable(), model: LIVE_VOICE_MODEL },

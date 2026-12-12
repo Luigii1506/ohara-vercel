@@ -374,7 +374,7 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
 - **Voz del dueño** (`/admin/live-voz`, `lib/live-assistant/voice.ts`, `components/live-voice/`): una
   pestaña escucha el micrófono, corta en las pausas (detector por energía en `audio.ts`, 16 kHz) y
   guarda cada frase como `LiveStreamEvent` `kind: "speech"` (`source: "mic"`, `username: "OHARA"`)
-  en el live al aire (o `sandbox-local`); sin live no guarda (modo prueba). `createdAt` = cuándo lo
+  en el live al aire (o `sandbox-local`). Se deja prendida todo el live: el servidor decide en cada frase si hay live (sin live no guarda); "Modo prueba" no guarda nunca. `createdAt` = cuándo lo
   dijo + retraso del stream (cuando el chat lo escuchó); lo real va en `payload.spokenAt`. Resumen,
   `live_ahora` y `que_dije` la leen (`ASSISTANT_EVENT_KINDS` en `chat.ts`); estadísticas y perfiles
   solo cuentan `chat`. Dos motores: **Gemini** (`LIVE_VOICE_MODEL`, por defecto

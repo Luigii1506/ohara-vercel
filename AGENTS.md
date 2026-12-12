@@ -378,8 +378,10 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   dijo + retraso del stream (cuando el chat lo escuchó); lo real va en `payload.spokenAt`. Resumen,
   `live_ahora` y `que_dije` la leen (`ASSISTANT_EVENT_KINDS` en `chat.ts`); estadísticas y perfiles
   solo cuentan `chat`. Dos motores: **Gemini** (`LIVE_VOICE_MODEL`, por defecto
-  `gemini-3.5-flash-lite`: ~1 s por frase, escribe bien los @usuarios porque recibe los 150 más
-  activos como vocabulario; los alias `*-latest` piensan y tardan 30–60 s; los 3.x rechazan
+  `gemini-3.5-flash-lite`, US$0.30/M entrada · US$2.50/M salida ≈ US$0.25 por live de 4 h: escribe
+  bien los @usuarios porque recibe una lista CORTA — Gemini no recuerda entre llamadas y la lista
+  viaja con cada envío — de quien escribe en ese live (45) + los de siempre (25), ~430 tokens; las
+  frases se juntan en trozos de ~12 s y los silencios de en medio se recortan (`audio.ts`); los alias `*-latest` piensan y tardan 30–60 s; los 3.x rechazan
   `thinkingBudget`; sin saldo → 402 y la página ofrece cambiar a Whisper) y **Whisper** gratis en el
   navegador (transformers.js desde jsdelivr en un Web Worker, WebGPU o WASM; solo llega el texto).
 - Panel (`components/live-assistant/`, una pestaña por archivo + `shared.tsx`; `?tab=` en la URL):

@@ -17,7 +17,7 @@ import { ASSISTANT_PLATFORM } from "./types";
  *
  * Dos motores (los elige la página):
  *  - "gemini": el audio viene al servidor y Gemini lo transcribe con la lista
- *    de usuarios como vocabulario (mejor calidad; ~US$0.70 por live de 4 h).
+ *    de usuarios como vocabulario (mejor calidad; ~US$0.25 por live de 4 h).
  *  - "whisper": Whisper corre en el navegador (gratis, privado) y solo llega
  *    el texto.
  */
@@ -54,24 +54,61 @@ export function cleanSpeech(text: string | null | undefined) {
 }
 
 // ─── Vocabulario para Gemini (usuarios + términos del stream) ──────────────
+//
+// Gemini no recuerda nada entre llamadas: la lista viaja con CADA frase, así
+// que va corta. Quien escribe en este live (de quien más se habla) + los de
+// siempre. Con 187 nombres eran ~1,100 tokens por frase (84 % del costo).
 
-const TERMS = [
-  "One Piece TCG", "Palmstreet", "Ohara", "Ohara chan", "sobre", "sobres", "caja", "booster", "alterna", "manga", "SP",
-  "parallel", "líder", "don", "break", "duelo", "VIP", "hit", "carta", "Luffy", "Zoro", "Nami", "Shanks", "Ace", "Law",
-  "Kid", "Yamato", "Boa", "Hancock", "Doflamingo", "Kaido", "Big Mom", "Sabo", "Enel", "Robin", "Sanji", "Usopp",
-];
-let vocabCache: { at: number; words: string[] } | null = null;
+const TERMS = ["One Piece TCG", "Palmstreet", "Ohara chan", "alterna", "manga", "SP", "parallel", "líder", "DON!!", "break", "duelo", "VIP"];
+const LIVE_NAMES = 45;
+const REGULAR_NAMES = 25;
+const vocabCache = new Map<string, { at: number; words: string[] }>();
 
-export async function voiceVocabulary() {
-  if (vocabCache && Date.now() - vocabCache.at < 10 * 60 * 1000) return vocabCache.words;
-  const viewers = await prisma.liveViewer.findMany({
-    where: { platform: P, optOut: false },
-    orderBy: { messageCount: "desc" },
-    take: 150,
-    select: { username: true },
-  });
-  const words = [...viewers.map((v) => `@${v.username}`), ...TERMS];
-  vocabCache = { at: Date.now(), words };
+export async function voiceVocabulary(liveId: string | null = null) {
+  const cacheKey = liveId ?? "-";
+  const cached = vocabCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < 5 * 60 * 1000) return cached.words;
+
+  const [inLive, regulars, optedOut] = await Promise.all([
+    liveId
+      ? prisma.liveStreamEvent.groupBy({
+          by: ["username"],
+          where: {
+            platform: P,
+            liveId,
+            kind: "chat",
+            username: { not: null },
+            OR: [{ userId: null }, { userId: { not: PALMSTREET_SELLER_ID } }],
+          },
+          _count: { username: true },
+          orderBy: { _count: { username: "desc" } },
+          take: LIVE_NAMES + 10,
+        })
+      : Promise.resolve([]),
+    prisma.liveViewer.findMany({
+      where: { platform: P, optOut: false },
+      orderBy: { messageCount: "desc" },
+      take: REGULAR_NAMES,
+      select: { username: true },
+    }),
+    prisma.liveViewer.findMany({ where: { platform: P, optOut: true }, select: { username: true } }),
+  ]);
+
+  const blocked = new Set(optedOut.map((v) => v.username.toLowerCase()));
+  const names: string[] = [];
+  const seen = new Set<string>();
+  const add = (name: string | null | undefined, limit: number) => {
+    const clean = String(name ?? "").trim();
+    const key = clean.toLowerCase();
+    if (!clean || seen.has(key) || blocked.has(key) || names.length >= limit) return;
+    seen.add(key);
+    names.push(`@${clean}`);
+  };
+  inLive.forEach((row) => add(row.username, LIVE_NAMES));
+  regulars.forEach((v) => add(v.username, LIVE_NAMES + REGULAR_NAMES));
+
+  const words = [...names, ...TERMS];
+  vocabCache.set(cacheKey, { at: Date.now(), words });
   return words;
 }
 
@@ -83,16 +120,16 @@ export const geminiAvailable = () => Boolean(geminiKey());
 
 export type Transcription = { text: string; inputTokens: number; outputTokens: number; model: string };
 
-export async function transcribeWithGemini(wav: Buffer): Promise<Transcription> {
+export async function transcribeWithGemini(wav: Buffer, liveId: string | null = null): Promise<Transcription> {
   const key = geminiKey();
   if (!key) throw new Error("Falta GEMINI_API_KEY");
   client ??= new GoogleGenAI({ apiKey: key });
-  const vocab = await voiceVocabulary();
+  const vocab = await voiceVocabulary(liveId);
   const prompt = [
     "Transcribe palabra por palabra lo que dice la voz de este audio (español de México, un streamer abriendo sobres de One Piece TCG en vivo).",
     "Devuelve SOLO la transcripción, sin comillas, sin traducir, sin resumir y sin agregar nada.",
     "Si no hay voz clara (silencio, música, ruido), devuelve exactamente: [silencio]",
-    "Nombres que pueden aparecer (escríbelos así): " + vocab.join(", "),
+    "Nombres y palabras que pueden aparecer (escríbelos así): " + vocab.join(", "),
   ].join("\n");
   const response = await client.models.generateContent({
     model: LIVE_VOICE_MODEL,
@@ -133,10 +170,10 @@ export type SpeechInput = {
 };
 
 /** Guarda una frase en el live al aire. Sin live: no guarda (modo prueba). */
-export async function saveSpeech(input: SpeechInput) {
+export async function saveSpeech(input: SpeechInput, knownTarget?: Awaited<ReturnType<typeof voiceTarget>>) {
   const text = cleanSpeech(input.text);
   if (!text) return { saved: false as const, reason: "vacío" };
-  const target = await voiceTarget();
+  const target = knownTarget ?? (await voiceTarget());
   if (!target.liveId) return { saved: false as const, reason: "sin live al aire" };
   const spokenAt = Number.isFinite(input.spokenAt) ? input.spokenAt : Date.now();
   const delayMs = Math.min(Math.max(Number(input.delayMs) || 0, 0), 60_000);

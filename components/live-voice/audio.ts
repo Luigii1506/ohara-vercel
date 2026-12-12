@@ -4,6 +4,11 @@
  * Detector de voz por energía con piso de ruido adaptable: solo se manda lo
  * que suena a habla (no silencio, ni el ruido de fondo constante). Cada trozo
  * lleva cuándo empezó a hablar y cuánto duró.
+ *
+ * Las frases cortas se juntan en trozos de ~12 s (cada envío a Gemini repite
+ * las instrucciones y la lista de nombres: menos envíos = más barato). Un trozo
+ * se cierra en una pausa normal cuando ya es largo, o en una pausa larga. Los
+ * silencios de en medio se recortan a 300 ms (no se paga audio callado).
  */
 
 export const TARGET_RATE = 16000;
@@ -14,13 +19,33 @@ export type VoiceSegment = { id: string; samples: Float32Array; spokenAt: number
 export type VadSettings = {
   /** 1 (solo voz fuerte) – 10 (agarra todo). */
   sensitivity: number;
+  /** Pausa normal entre frases: cierra el trozo solo si ya llegó a targetMs. */
   silenceMs: number;
+  /** Pausa larga: cierra el trozo aunque sea corto. */
+  longSilenceMs: number;
+  /** Largo buscado de cada trozo (audio). */
+  targetMs: number;
+  /** Tope de reloj: un trozo no abarca más de esto aunque tenga poco audio. */
+  maxWallMs: number;
+  /** Tope de audio: se corta aunque siga hablando. */
   maxMs: number;
   minSpeechMs: number;
   preRollMs: number;
+  /** Cuánto de cada pausa se queda dentro del trozo. */
+  keepPauseMs: number;
 };
 
-export const DEFAULT_VAD: VadSettings = { sensitivity: 6, silenceMs: 800, maxMs: 25_000, minSpeechMs: 500, preRollMs: 300 };
+export const DEFAULT_VAD: VadSettings = {
+  sensitivity: 6,
+  silenceMs: 700,
+  longSilenceMs: 2500,
+  targetMs: 12_000,
+  maxWallMs: 25_000,
+  maxMs: 25_000,
+  minSpeechMs: 500,
+  preRollMs: 300,
+  keepPauseMs: 300,
+};
 
 export type LevelInfo = { rms: number; threshold: number; speaking: boolean };
 
@@ -180,14 +205,21 @@ export class VoiceCapture {
         this.voiced = this.above;
       }
     } else {
-      this.segment.push(frame);
       if (rms > threshold * 0.7) {
         this.silence = 0;
         this.voiced += 1;
-      } else this.silence += 1;
-      const durationMs = this.segment.length * FRAME_MS;
-      if (this.silence * FRAME_MS >= this.settings.silenceMs) this.finish(true);
-      else if (durationMs >= this.settings.maxMs) this.finish(false);
+        this.segment.push(frame);
+      } else {
+        this.silence += 1;
+        // De cada pausa solo se guarda un respiro; el resto no se manda.
+        if (this.silence * FRAME_MS <= this.settings.keepPauseMs) this.segment.push(frame);
+      }
+      const audioMs = this.segment.length * FRAME_MS;
+      const wallMs = Date.now() - this.startedAt;
+      const silentMs = this.silence * FRAME_MS;
+      const longEnough = audioMs >= this.settings.targetMs || wallMs >= this.settings.maxWallMs;
+      if (silentMs >= this.settings.longSilenceMs || (silentMs >= this.settings.silenceMs && longEnough)) this.finish(true);
+      else if (audioMs >= this.settings.maxMs) this.finish(false);
     }
 
     this.frameCount += 1;
@@ -196,10 +228,8 @@ export class VoiceCapture {
 
   /** Cierra el trozo. `ended`: terminó de hablar (si no, se cortó por largo y sigue). */
   private finish(ended: boolean) {
-    // Quita el silencio del final, dejando un respiro de 200 ms.
-    const keepTail = Math.ceil(200 / FRAME_MS);
-    const trim = ended ? Math.max(0, this.silence - keepTail) : 0;
-    const frames = trim ? this.segment.slice(0, this.segment.length - trim) : this.segment;
+    // Las pausas ya vienen recortadas al guardar los cuadros.
+    const frames = this.segment;
     const voicedMs = this.voiced * FRAME_MS;
     if (voicedMs >= this.settings.minSpeechMs && frames.length) {
       const samples = resample(concat(frames), this.rate, TARGET_RATE);

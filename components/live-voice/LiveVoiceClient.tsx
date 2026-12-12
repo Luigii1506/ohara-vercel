@@ -31,8 +31,8 @@ type Item = {
 
 const STORAGE = "ohara-live-voice";
 const DEFAULTS: Settings = { engine: "gemini", whisperModel: "small", deviceId: "", delaySec: 5, sensitivity: 6, save: true };
-// Gemini Flash, precio aprox. por millón de tokens (audio de entrada / texto de salida).
-const GEMINI_PRICE = { input: 0.5, output: 2.5 };
+// gemini-3.5-flash-lite, precio oficial por millón de tokens (entrada audio+texto / salida).
+const GEMINI_PRICE = { input: 0.3, output: 2.5 };
 
 const timeFmt = new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
 
@@ -473,7 +473,7 @@ export default function LiveVoiceClient() {
                 title="Gemini · el mejor"
                 lines={[
                   status && !status.gemini.available ? "Falta GEMINI_API_KEY en Vercel." : "Muy buena calidad y escribe bien los @usuarios.",
-                  "≈ US$0.70 por live de 4 h. El audio va a Google.",
+                  "≈ US$0.25 por live de 4 h. El audio va a Google.",
                 ]}
               />
               <EngineCard

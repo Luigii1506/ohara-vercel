@@ -18,7 +18,7 @@ import {
   type LiveOverlayQueueStrip,
   type LiveOverlayQueueView,
 } from "@/lib/live-overlay/types";
-import { LIVE_STREAM_ONLINE_MS, isPlatformVoided, packsOf, type LiveStreamOrderStatusValue } from "./types";
+import { isLiveOnline, isPlatformVoided, packsOf, type LiveStreamOrderStatusValue } from "./types";
 import { getVipMatcher, invalidateVipCache, normalizeVipName, parseVipUntil } from "./vips";
 import { parseColorBreakProduct } from "@/lib/live-overlay/colorBreak";
 
@@ -59,7 +59,7 @@ export class OrderQueueError extends Error {
 
 // ─── Live actual ──────────────────────────────────────────────────────────
 
-type LiveRow = { liveId: string; lastSeenAt: Date; lastFrameAt: Date | null };
+type LiveRow = { liveId: string; lastSeenAt: Date; lastFrameAt: Date | null; endedAt?: Date | null };
 
 /**
  * El live que está recibiendo chat ahora (último frame real entre los que
@@ -68,7 +68,7 @@ type LiveRow = { liveId: string; lastSeenAt: Date; lastFrameAt: Date | null };
  */
 export function pickCurrentLive<T extends LiveRow>(lives: T[]): T | null {
   const now = Date.now();
-  const online = lives.filter((row) => now - row.lastSeenAt.getTime() < LIVE_STREAM_ONLINE_MS);
+  const online = lives.filter((row) => isLiveOnline(row, now));
   return (
     [...online].sort((a, b) => (b.lastFrameAt?.getTime() ?? 0) - (a.lastFrameAt?.getTime() ?? 0))[0] ??
     lives[0] ??
@@ -84,7 +84,7 @@ export async function getCurrentLiveId(platform = PLATFORM): Promise<string | nu
     where: { platform },
     orderBy: { lastSeenAt: "desc" },
     take: 10,
-    select: { liveId: true, lastSeenAt: true, lastFrameAt: true },
+    select: { liveId: true, lastSeenAt: true, lastFrameAt: true, endedAt: true },
   });
   return pickCurrentLive(lives)?.liveId ?? null;
 }

@@ -127,6 +127,14 @@ export const LIVE_STREAM_EXT_LATEST = "0.4.0";
 /** Sin latido en este tiempo = la extensión dejó de leer ese live. */
 export const LIVE_STREAM_ONLINE_MS = 90_000;
 
+/**
+ * ¿El live está al aire? Latido reciente de la extensión y Palmstreet no ha
+ * avisado que terminó (la pestaña puede quedarse abierta horas después).
+ */
+export function isLiveOnline(row: { lastSeenAt: Date; endedAt?: Date | null }, now = Date.now()) {
+  return !row.endedAt && now - row.lastSeenAt.getTime() < LIVE_STREAM_ONLINE_MS;
+}
+
 /** Compara "0.1.0" < "0.2.0". */
 export function isOlderVersion(version: string | null | undefined, latest: string) {
   if (!version) return false;

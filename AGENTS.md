@@ -272,7 +272,8 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 - Órdenes SOLO del aviso oficial `LiveRoomBroadcastMessage` →
   `live_checkout_order_created` (dedupe por `order_id`). El texto "X purchased"
   del chat lo envía la cuenta del comprador: es falsificable, nunca crea orden.
-- `LiveStreamLive` (uno por live): latido de la extensión, pestañas abiertas y
+- `LiveStreamLive` (uno por live): `endedAt` = Palmstreet avisó `live_end` (desde ahí NO está al aire aunque la
+  pestaña siga abierta: `isLiveOnline` en `types.ts`); latido de la extensión, pestañas abiertas y
   resumen de ventas de Palmstreet para conciliar. Se descarta todo lo que no sea
   del cuarto del live (el socket también trae el inbox del vendedor).
 - Lista de órdenes: `inject.js` lee cada ~2 min `GET api.plantstory.app/live/{id}/orders/merchant`
@@ -383,8 +384,8 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   la cuenta de la tienda (`PALMSTREET_SELLER_ID`) y quien escribió **`!olvidame`** (`optOut`:
   sin perfil ni mensajes para Muse; `!recuerdame` lo revierte). Nunca contacto ni pagos.
 - Cron `/api/cron/live-assistant` cada minuto (`run.ts`, ~50 s): en vivo → resumen si hay chat
-  nuevo + perfiles de quien lleva ≥8 mensajes nuevos; live terminado (20 min sin latido, últimos
-  7 días) → resumen completo, todos sus perfiles y lore. Retoma donde se quedó.
+  nuevo + perfiles de quien lleva ≥8 mensajes nuevos; live terminado (aviso `live_end` de Palmstreet
+  → `LiveStreamLive.endedAt`, +3 min; o 20 min sin latido; últimos 7 días) → resumen completo, todos sus perfiles y lore. Retoma donde se quedó.
   Backfill manual: `npm run live-assistant:backfill [-- --dry | --only=digests|lore|profiles]`.
 - Conector: `app/api/mcp/route.ts` (MCP Streamable HTTP sin estado, solo POST/JSON, solo lectura).
   Llave `Authorization: Bearer` creada en el panel (se guarda su sha256) o `LIVE_ASSISTANT_KEY`.

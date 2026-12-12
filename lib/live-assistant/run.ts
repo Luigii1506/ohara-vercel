@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import { pickCurrentLive } from "@/lib/live-stream/orderQueue";
-import { LIVE_STREAM_ONLINE_MS } from "@/lib/live-stream/types";
+import { isLiveOnline } from "@/lib/live-stream/types";
 import { digestBacklog, refreshLiveDigest, type DigestRunResult } from "./digest";
 import { consolidateLiveLore } from "./lore";
 import { refreshViewerProfiles, type ProfileRunResult } from "./profiles";
@@ -16,8 +16,10 @@ import { syncViewerStats } from "./viewers";
  */
 
 const DIGEST_EVERY_MS = 60 * 1000;
-/** Un live se da por terminado tras este tiempo sin latido de la extensión. */
+/** Un live se da por terminado tras este tiempo sin latido de la extensión… */
 const ENDED_AFTER_MS = 20 * 60 * 1000;
+/** …o este tiempo después del aviso "live_end" de Palmstreet (aunque la pestaña siga abierta). */
+const ENDED_SIGNAL_GRACE_MS = 3 * 60 * 1000;
 const ENDED_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type AssistantRunReport = {
@@ -33,10 +35,10 @@ export async function currentLive(platform = ASSISTANT_PLATFORM) {
     where: { platform },
     orderBy: { lastSeenAt: "desc" },
     take: 10,
-    select: { liveId: true, lastSeenAt: true, lastFrameAt: true, viewerCount: true, firstSeenAt: true },
+    select: { liveId: true, lastSeenAt: true, lastFrameAt: true, viewerCount: true, firstSeenAt: true, endedAt: true },
   });
   const live = pickCurrentLive(lives);
-  return live ? { ...live, online: Date.now() - live.lastSeenAt.getTime() < LIVE_STREAM_ONLINE_MS } : null;
+  return live ? { ...live, online: isLiveOnline(live) } : null;
 }
 
 /** Pone al día el resumen del live en curso si toca (lo usa también el conector). */
@@ -77,7 +79,8 @@ export async function runLiveAssistant({ budgetMs = 240_000, platform = ASSISTAN
   const ended = await prisma.liveStreamLive.findMany({
     where: {
       platform,
-      lastSeenAt: { lt: new Date(now - ENDED_AFTER_MS), gt: new Date(now - ENDED_LOOKBACK_MS) },
+      lastSeenAt: { gt: new Date(now - ENDED_LOOKBACK_MS) },
+      OR: [{ lastSeenAt: { lt: new Date(now - ENDED_AFTER_MS) } }, { endedAt: { lt: new Date(now - ENDED_SIGNAL_GRACE_MS) } }],
     },
     orderBy: { lastSeenAt: "asc" },
     select: { liveId: true },

@@ -366,3 +366,78 @@ export async function cardPrice(args: { nombre: string }): Promise<string> {
     ),
   ].join("\n");
 }
+
+// ─── comunidad ────────────────────────────────────────────────────────────
+
+const COMMUNITY_PAGE = { lista: 200, perfiles: 40 } as const;
+
+/** Fecha "YYYY-MM-DD", ISO o "hace N días" → Date (o null). */
+function parseSince(value: string | undefined) {
+  if (!value) return null;
+  const days = value.match(/(\d+)\s*d/i);
+  if (days) return new Date(Date.now() - Number(days[1]) * 86_400_000);
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
+ * La comunidad completa, paginada. Solo quien NO pidió !olvidame; nunca
+ * contacto ni pagos. Muse la usa para tener a todos en su memoria: le pedimos
+ * que borre a quien ya no aparezca (así !olvidame también llega a su copia).
+ */
+export async function communityList(args: { detalle?: string; orden?: string; cambios_desde?: string; pagina?: number }): Promise<string> {
+  const detail: keyof typeof COMMUNITY_PAGE = args.detalle === "lista" ? "lista" : "perfiles";
+  const pageSize = COMMUNITY_PAGE[detail];
+  const page = Math.max(1, Math.floor(Number(args.pagina) || 1));
+  const since = parseSince(args.cambios_desde);
+  const orderBy: Prisma.LiveViewerOrderByWithRelationInput[] =
+    args.orden === "recientes"
+      ? [{ lastSeenAt: "desc" }]
+      : args.orden === "nuevos"
+        ? [{ firstSeenAt: "desc" }]
+        : args.orden === "alfabetico"
+          ? [{ username: "asc" }]
+          : [{ messageCount: "desc" }];
+  const where: Prisma.LiveViewerWhereInput = {
+    platform: P,
+    optOut: false,
+    ...(since ? { OR: [{ profiledAt: { gte: since } }, { lastSeenAt: { gte: since } }, { updatedAt: { gte: since } }] } : {}),
+  };
+
+  const [total, all, rows, isVip] = await Promise.all([
+    prisma.liveViewer.count({ where }),
+    prisma.liveViewer.count({ where: { platform: P, optOut: false } }),
+    prisma.liveViewer.findMany({ where, orderBy, skip: (page - 1) * pageSize, take: pageSize }),
+    getVipMatcher(),
+  ]);
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const now = new Date();
+
+  const head = [
+    `# Comunidad de Ohara: ${all} personas${since ? ` · ${total} con cambios desde ${dayLabel(since)}` : ""} · página ${page} de ${pages} (${detail})`,
+    "Solo gente que no pidió !olvidame. Si tienes guardado a alguien que ya NO aparece en la lista completa, bórralo de tu memoria: pidió que lo olvidaran.",
+  ];
+
+  const lines = rows.map((v) => {
+    const profile = normalizeViewerProfile(v.profile);
+    const vip = isVip({ userId: v.userId, username: v.username });
+    const stats = `${v.livesCount} lives, ${v.messageCount} msgs, desde ${dayLabel(v.firstSeenAt)}, visto ${ago(v.lastSeenAt, now)}`;
+    if (detail === "lista") return `- ${at(v.username)}${vip ? " 👑VIP" : ""} (${stats})`;
+    const bits = [
+      `${at(v.username)}${vip ? " 👑VIP" : ""} (${stats})`,
+      profile?.summary ?? "Sin perfil todavía",
+      profile?.vibe ? `Cómo escribe: ${profile.vibe}` : null,
+      profile?.likes.length ? `Le gusta: ${profile.likes.join(", ")}` : null,
+      profile?.collects.length ? `Colecciona: ${profile.collects.join(", ")}` : null,
+      profile?.catchphrases.length ? `Frases: ${profile.catchphrases.map((c) => `"${c}"`).join(", ")}` : null,
+      profile?.jokeMaterial.length ? `Carrilla: ${profile.jokeMaterial.join("; ")}` : null,
+      profile?.friends.length ? `Se lleva con: ${profile.friends.map(at).join(", ")}` : null,
+      profile?.avoid.length ? `NO tocar: ${profile.avoid.join(", ")}` : null,
+      v.ownerNotes ? `Nota de Ohara: ${v.ownerNotes}` : null,
+    ].filter(Boolean);
+    return `- ${bits.join(" — ")}`;
+  });
+
+  const tail = page < pages ? [`(Hay más: pide pagina=${page + 1}.)`] : ["(Fin de la lista.)"];
+  return [...head, "", ...(lines.length ? lines : ["(Nadie con ese filtro.)"]), "", ...tail].join("\n");
+}

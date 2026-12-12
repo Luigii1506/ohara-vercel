@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { recordConnectorCall, recordConnectorReject, verifyConnectorKey } from "@/lib/live-assistant/config";
-import { cardPrice, gossip, liveNow, searchChat, whoIs } from "@/lib/live-assistant/context";
+import { cardPrice, communityList, gossip, liveNow, searchChat, whoIs } from "@/lib/live-assistant/context";
 
 /**
  * Conector "Ohara Live" para Muse (o cualquier cliente MCP): servidor MCP
@@ -14,7 +14,7 @@ import { cardPrice, gossip, liveNow, searchChat, whoIs } from "@/lib/live-assist
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.0.0" };
+const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.1.0" };
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [
@@ -77,6 +77,23 @@ const TOOLS = [
     annotations: READ_ONLY,
   },
   {
+    name: "comunidad",
+    title: "Comunidad completa",
+    description:
+      "Lista de TODA la comunidad del stream (todas las personas que han escrito en el chat), paginada. detalle='perfiles' (por defecto, 40 por página: usuario, números, perfil, frases, carrilla, amigos, qué no tocar, notas de Ohara) o 'lista' (200 por página: solo usuario y números). cambios_desde (YYYY-MM-DD o '1d') trae solo quien cambió desde esa fecha, para actualizar tu memoria diario. Solo incluye a quien no pidió !olvidame: si tienes guardado a alguien que ya no aparece, bórralo.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        detalle: { type: "string", enum: ["perfiles", "lista"], description: "perfiles (default) o lista" },
+        orden: { type: "string", enum: ["activos", "recientes", "nuevos", "alfabetico"], description: "Orden (default: activos = más mensajes)" },
+        cambios_desde: { type: "string", description: "Solo cambios desde esta fecha: 'YYYY-MM-DD' o '1d', '7d'" },
+        pagina: { type: "integer", minimum: 1, description: "Página (1 por defecto)" },
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+  },
+  {
     name: "precio_carta",
     title: "Precio de carta",
     description: "Precio de mercado (TCGplayer, cartas en inglés) de una carta de One Piece TCG por nombre o código, en dólares y pesos.",
@@ -107,6 +124,13 @@ async function runTool(name: ToolName, args: Record<string, unknown>): Promise<s
       });
     case "chisme":
       return gossip({ tema: args.tema ? String(args.tema) : undefined });
+    case "comunidad":
+      return communityList({
+        detalle: args.detalle ? String(args.detalle) : undefined,
+        orden: args.orden ? String(args.orden) : undefined,
+        cambios_desde: args.cambios_desde ? String(args.cambios_desde) : undefined,
+        pagina: Number(args.pagina) || undefined,
+      });
     case "precio_carta":
       return cardPrice({ nombre: String(args.nombre ?? "") });
   }

@@ -367,7 +367,9 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   Herramientas (`context.ts`, texto compacto para voz): `live_ahora` (todo en una llamada: estado,
   fila, duelo, encuesta, ventas, resumen, preguntas, "te hablan a ti", últimos 30 msgs, gente
   activa con mini perfil, lore, cómo es el stream), `quien_es` (búsqueda tolerante a cómo se oye
-  el nombre), `buscar_chat`, `chisme`, `precio_carta`.
+  el nombre), `buscar_chat`, `chisme`, `precio_carta` y `comunidad` (todos, paginado: `lista` 200 por
+  página o `perfiles` 40; `cambios_desde` para que Muse actualice su memoria diario; sin quien pidió
+  `!olvidame` y le pide a Muse borrar a quien ya no aparezca).
 - Panel (`components/live-assistant/`, una pestaña por archivo + `shared.tsx`; `?tab=` en la URL):
   estado arriba (live, Muse, memoria, comunidad); Lives (horario real = tramo continuo de bloques de
   10 min con ≥5 mensajes, no los latidos; mensajes, personas, compras, top, momentos, preguntas);

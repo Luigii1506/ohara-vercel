@@ -4,7 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot } from "@/lib/live-overlay/mystery";
 import {
   Check,
+  CheckCircle2,
   ChevronDown,
+  FolderOpen,
+  Package,
   Copy,
   ExternalLink,
   Gift,
@@ -37,6 +40,8 @@ type PoolRow = {
   soldOutAt: string | null;
   activatedAt: string | null;
   available: number;
+  /** Cargadas que falta revisar en físico (no salen en sorteos). */
+  unverified?: number;
   drawn: number;
   /** Stock en Palmstreet de los productos que coinciden (null = sin lectura de la extensión). */
   palmstreet?: { quantity: number; products: { title: string; quantity: number }[] } | null;
@@ -53,11 +58,46 @@ type CardGroup = {
   manualValue: boolean;
   tier: Tier;
   available: number[];
+  /** Copias por revisar en físico. */
+  pending: number[];
   drawn: number;
   /** A quién le salieron las copias que ya no están (sin las devueltas). */
   winners: { username: string; at: string }[];
 };
-type FolderSpot = { listId: number; listName: string; page: number | null; row: number | null; column: number | null };
+type FolderSpot = { listCardId?: number; listId: number; listName: string; page: number | null; row: number | null; column: number | null };
+type ReviewFlag = "same_card" | "same_code" | "same_name";
+type ReviewCopy = {
+  id: number;
+  status: "UNVERIFIED" | "AVAILABLE";
+  verifiedAt: string | null;
+  name: string;
+  code: string;
+  imageUrl: string | null;
+  rarity: string | null;
+  alternateArt: string | null;
+  valueMxn: number | null;
+  tier: Tier;
+  spot: FolderSpot | null;
+  flags: ReviewFlag[];
+};
+type FolderCard = {
+  listCardId: number;
+  page: number | null;
+  row: number | null;
+  column: number | null;
+  quantity: number;
+  cardId: number;
+  name: string;
+  code: string;
+  imageUrl: string | null;
+  rarity: string | null;
+  alternateArt: string | null;
+  region: string | null;
+  valueMxn: number | null;
+  state: "libre" | "apartada" | "vendida" | "falta" | "en_pool" | "varias";
+  claimedBy: string | null;
+  inPool: number | null;
+};
 type DrawOrder = {
   externalOrderId: string | null;
   productName: string;
@@ -85,6 +125,8 @@ type DrawRow = {
   replays: number;
   /** Dónde está la carta en la carpeta (reserva «Mistery Pack»). */
   spots: FolderSpot[];
+  /** Ya se separó para el comprador (lista de empaque). */
+  packedAt: string | null;
   packIndex: number;
   username: string;
   avatarUrl: string | null;
@@ -101,7 +143,7 @@ type DrawRow = {
 };
 type VideoSlot = MysteryVideoSlot;
 type Settings = { videosEnabled: boolean; videos: Partial<Record<VideoSlot, MysteryVideo>> };
-type PoolDetail = { pool: PoolRow; rate: number | null; cards: CardGroup[]; draws: DrawRow[] };
+type PoolDetail = { pool: PoolRow; rate: number | null; review: ReviewCopy[]; cards: CardGroup[]; draws: DrawRow[] };
 type SearchCard = {
   id: number;
   name: string;
@@ -430,7 +472,8 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
             <span className="flex flex-col">
               <span className="font-bold">{pool.name}</span>
               <span className={`text-[11px] ${selectedId === pool.id && !creating ? "text-violet-100" : "text-slate-500"}`}>
-                Quedan {pool.available} de {pool.available + pool.drawn}
+                Quedan {pool.available} de {pool.available + (pool.unverified ?? 0) + pool.drawn}
+                {pool.unverified ? ` · ${pool.unverified} por revisar` : ""}
                 {pool.palmstreet ? ` · Palmstreet ${pool.palmstreet.quantity}` : ""}
               </span>
             </span>
@@ -620,6 +663,12 @@ function PoolView({
           ) : null}
         </div>
 
+        {detail.review.some((c) => c.status === "UNVERIFIED") ? (
+          <p className="rounded-2xl bg-amber-50 p-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+            🔒 Faltan {detail.review.filter((c) => c.status === "UNVERIFIED").length} carta(s) por revisar en físico (abajo, «Revisión
+            física»). No salen en sorteos y el pool no se puede activar hasta que confirmes que las tienes en la mano.
+          </p>
+        ) : null}
         {pool.soldOutAt ? (
           <p className="rounded-2xl bg-amber-50 p-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
             Se pausó solo el {timeOf(pool.soldOutAt)}: se acabaron las cartas. Las compras que aún lleguen quedan «sin carta» para
@@ -667,6 +716,10 @@ function PoolView({
         />
       ) : null}
 
+      {detail.review.length ? <ReviewSection poolId={pool.id} review={detail.review} run={run} busy={busy} /> : null}
+
+      {pool.status !== "CLOSED" ? <FolderAdd poolId={pool.id} run={run} busy={busy} /> : null}
+
       {pool.status !== "CLOSED" ? <AddCards poolId={pool.id} rate={detail.rate} run={run} busy={busy} /> : null}
 
       {/* Cartas */}
@@ -679,6 +732,8 @@ function PoolView({
           ))}
         </div>
       </section>
+
+      <PackingSection draws={draws} run={run} busy={busy} />
 
       {/* Registro */}
       <section className="flex flex-col gap-2 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
@@ -897,6 +952,412 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
+const FLAG_META: Record<ReviewFlag, { label: string; className: string; hint: string }> = {
+  same_card: {
+    label: "REPETIDA",
+    className: "bg-rose-600 text-white",
+    hint: "La misma carta está más de una vez: confirma cada copia en su lugar (la carpeta puede tener un registro de más).",
+  },
+  same_code: {
+    label: "OTRA VERSIÓN",
+    className: "bg-rose-100 text-rose-700",
+    hint: "Mismo código en otra versión: en el stream se ven casi iguales. Revisa que sea la versión correcta.",
+  },
+  same_name: {
+    label: "MISMO PERSONAJE",
+    className: "bg-amber-100 text-amber-800",
+    hint: "Hay otra carta del mismo personaje: al empacar, guíate por el código.",
+  },
+};
+
+/**
+ * Revisión física: cada copia que aún no sale, en el orden de la carpeta. Una
+ * copia sin revisar NO sale en sorteos y el pool no se activa con pendientes.
+ */
+function ReviewSection({
+  poolId,
+  review,
+  run,
+  busy,
+}: {
+  poolId: number;
+  review: ReviewCopy[];
+  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
+  busy: string | null;
+}) {
+  const pending = review.filter((c) => c.status === "UNVERIFIED");
+  const [onlyPending, setOnlyPending] = useState(true);
+  const shown = onlyPending && pending.length ? pending : review;
+  const flagged = (f: ReviewFlag) => review.filter((c) => c.flags.includes(f)).length;
+  const done = review.length - pending.length;
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-auto flex flex-col">
+          <span className="text-sm font-black text-slate-900">Revisión física</span>
+          <span className="text-xs text-slate-500">
+            Ve a la carpeta y toca «La tengo» con cada carta en la mano. Si no está, quítala: así nunca se vende una carta que no existe.
+          </span>
+        </h3>
+        {pending.length ? (
+          <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+            <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} className="accent-violet-600" />
+            Solo las que faltan
+          </label>
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${review.length ? (done / review.length) * 100 : 0}%` }} />
+        </div>
+        <span className="text-xs font-bold text-slate-600">
+          {done} de {review.length} revisadas{pending.length ? ` · faltan ${pending.length}` : " · ¡todas listas!"}
+        </span>
+      </div>
+      {flagged("same_card") || flagged("same_code") || flagged("same_name") ? (
+        <div className="flex flex-col gap-1 rounded-2xl bg-rose-50 p-3 text-xs text-rose-900 ring-1 ring-rose-200">
+          {flagged("same_card") ? (
+            <span>
+              <b>{flagged("same_card")} copias de cartas repetidas.</b> {FLAG_META.same_card.hint}
+            </span>
+          ) : null}
+          {flagged("same_code") ? (
+            <span>
+              <b>{flagged("same_code")} con otra versión del mismo código.</b> {FLAG_META.same_code.hint}
+            </span>
+          ) : null}
+          {flagged("same_name") ? (
+            <span className="text-amber-800">
+              <b>{flagged("same_name")} del mismo personaje.</b> {FLAG_META.same_name.hint}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      <ul className="flex flex-col gap-1.5">
+        {shown.map((c) => {
+          const ok = c.status === "AVAILABLE";
+          const key = `verify${c.id}`;
+          return (
+            <li
+              key={c.id}
+              className={`flex items-center gap-2.5 rounded-2xl p-2 ring-1 ${ok ? "bg-emerald-50 ring-emerald-200" : "bg-white ring-slate-200"}`}
+            >
+              {c.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={c.imageUrl} alt="" className="h-20 w-[57px] shrink-0 rounded-md object-cover" loading="lazy" />
+              ) : (
+                <span className="flex h-20 w-[57px] shrink-0 items-center justify-center rounded-md bg-slate-200 text-xs">?</span>
+              )}
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="w-fit rounded-md bg-slate-900 px-2 py-0.5 text-base font-black tracking-wide text-white">{c.code}</span>
+                <span className="truncate text-sm font-bold text-slate-800">{c.name}</span>
+                <span className="truncate text-[11px] text-slate-500">
+                  {[c.rarity, c.alternateArt].filter(Boolean).join(" · ") || "—"} · {money(c.valueMxn)} · {TIER_META[c.tier].label}
+                </span>
+                <span className={`text-xs font-bold ${c.spot ? "text-violet-700" : "text-amber-700"}`}>
+                  {c.spot ? `📍 ${spotText(c.spot)}` : "Sin carpeta: tenla aparte y confírmala"}
+                </span>
+                {c.flags.length ? (
+                  <span className="flex flex-wrap gap-1">
+                    {c.flags.map((f) => (
+                      <span key={f} title={FLAG_META[f].hint} className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${FLAG_META[f].className}`}>
+                        {FLAG_META[f].label}
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
+              </span>
+              <span className="flex shrink-0 flex-col items-stretch gap-1">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => run(key, { op: "verify", poolId, ids: [c.id], verified: !ok })}
+                  className={`flex h-10 items-center justify-center gap-1 rounded-xl px-3 text-xs font-black ${
+                    ok ? "bg-white text-emerald-700 ring-1 ring-emerald-300" : "bg-emerald-600 text-white"
+                  }`}
+                  title={ok ? "Deshacer (vuelve a «por revisar» y no sale en sorteos)" : "La tengo en la mano"}
+                >
+                  {busy === key ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                  {ok ? "Revisada" : "La tengo"}
+                </button>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    if (window.confirm(`¿Quitar ${c.code} ${c.name} del pool? Vuelve a quedar libre en la carpeta.`)) {
+                      run(`rmc${c.id}`, { op: "remove_cards", poolId, ids: [c.id], count: 1 });
+                    }
+                  }}
+                  className="h-8 rounded-xl bg-white px-3 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200"
+                >
+                  No está · quitar
+                </button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+const FOLDER_STATE: Record<FolderCard["state"], { label: string; className: string }> = {
+  libre: { label: "Libre", className: "bg-emerald-100 text-emerald-700" },
+  apartada: { label: "Apartada", className: "bg-amber-100 text-amber-800" },
+  vendida: { label: "Vendida", className: "bg-slate-200 text-slate-600" },
+  falta: { label: "Falta", className: "bg-slate-200 text-slate-600" },
+  en_pool: { label: "En un pool", className: "bg-violet-100 text-violet-700" },
+  varias: { label: "Varias en un lugar", className: "bg-rose-100 text-rose-700" },
+};
+
+/**
+ * Cargar al pool desde la carpeta: cada fila es UNA copia física en su lugar.
+ * La aparta en la carpeta («Reservada para …») y entra por revisar.
+ */
+function FolderAdd({
+  poolId,
+  run,
+  busy,
+}: {
+  poolId: number;
+  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
+  busy: string | null;
+}) {
+  const [folder, setFolder] = useState(() => (typeof window !== "undefined" && window.localStorage.getItem("mystery-folder")) || "282");
+  const [query, setQuery] = useState("");
+  const [data, setData] = useState<{ list: { id: number; name: string }; cards: FolderCard[] } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    const id = folder.trim();
+    if (!/^\d+$/.test(id)) {
+      setData(null);
+      return;
+    }
+    const t = window.setTimeout(async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const out = await api<{ list: { id: number; name: string }; cards: FolderCard[] }>(
+          undefined,
+          `folder=${id}&q=${encodeURIComponent(query.trim())}`
+        );
+        setData(out);
+        window.localStorage.setItem("mystery-folder", id);
+      } catch (e) {
+        setData(null);
+        setError((e as Error).message);
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [folder, query, reload]);
+
+  // La misma carta en varios lugares de la carpeta: ¿de verdad hay tantas?
+  const copiesOf = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const c of data?.cards ?? []) m.set(c.cardId, (m.get(c.cardId) ?? 0) + 1);
+    return m;
+  }, [data]);
+
+  const toggle = (id: number) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
+      <h3 className="flex flex-col">
+        <span className="flex items-center gap-1.5 text-sm font-black text-slate-900">
+          <FolderOpen className="h-4 w-4" /> Agregar desde una carpeta
+        </span>
+        <span className="text-xs text-slate-500">
+          Cada fila es una carta física en su lugar. Se aparta en la carpeta y entra «por revisar» hasta que la confirmes en la mano.
+        </span>
+      </h3>
+      <div className="flex flex-wrap gap-2">
+        <input
+          value={folder}
+          onChange={(e) => {
+            setFolder(e.target.value);
+            setPicked(new Set());
+          }}
+          inputMode="numeric"
+          placeholder="Carpeta (id)"
+          className={`${inputClass} w-28`}
+        />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Código o nombre (vacío = toda la carpeta)" className={`${inputClass} flex-1`} />
+        <button
+          type="button"
+          disabled={busy !== null || !picked.size}
+          onClick={async () => {
+            const out = await run("folder-add", { op: "add_from_list", poolId, listCardIds: Array.from(picked) });
+            if (out) {
+              setPicked(new Set());
+              setReload((n) => n + 1);
+            }
+          }}
+          className={`${btn} bg-violet-600 text-white`}
+        >
+          {busy === "folder-add" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Agregar {picked.size || ""}
+        </button>
+      </div>
+      {data ? <span className="text-xs font-semibold text-slate-500">Carpeta «{data.list.name}» · {data.cards.length} cartas{data.cards.length >= 80 ? " (busca para ver más)" : ""}</span> : null}
+      {loading ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : null}
+      {error ? <p className="text-xs font-semibold text-rose-600">{error}</p> : null}
+      {data?.cards.length ? (
+        <ul className="grid max-h-[420px] grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+          {data.cards.map((c) => {
+            const free = c.state === "libre";
+            const many = (copiesOf.get(c.cardId) ?? 0) > 1;
+            return (
+              <li key={c.listCardId}>
+                <label
+                  className={`flex items-center gap-2 rounded-xl p-1.5 ring-1 ${
+                    picked.has(c.listCardId) ? "bg-violet-50 ring-violet-300" : "bg-slate-50 ring-slate-200"
+                  } ${free ? "cursor-pointer" : "opacity-55"}`}
+                >
+                  <input
+                    type="checkbox"
+                    disabled={!free}
+                    checked={picked.has(c.listCardId)}
+                    onChange={() => toggle(c.listCardId)}
+                    className="h-4 w-4 shrink-0 accent-violet-600"
+                  />
+                  {c.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={c.imageUrl} alt="" className="h-14 w-10 shrink-0 rounded object-cover" loading="lazy" />
+                  ) : null}
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-xs font-black text-slate-900">
+                      {c.code} · {c.name}
+                    </span>
+                    <span className="truncate text-[11px] text-slate-500">
+                      {[c.rarity, c.alternateArt, c.region].filter(Boolean).join(" · ")} · {money(c.valueMxn)}
+                    </span>
+                    <span className="text-[11px] font-bold text-violet-700">
+                      pág. {c.page ?? "?"} · fila {c.row ?? "?"} · col. {c.column ?? "?"}
+                    </span>
+                    {many ? (
+                      <span className="text-[10px] font-black text-rose-600">
+                        ⚠️ {copiesOf.get(c.cardId)} lugares con esta carta: ¿de verdad tienes {copiesOf.get(c.cardId)}?
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-black ${FOLDER_STATE[c.state].className}`}>
+                    {FOLDER_STATE[c.state].label}
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      ) : data ? (
+        <p className="text-sm text-slate-400">Nada con eso en la carpeta.</p>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * Lista de empaque: lo que le salió a cada comprador, con el código grande y
+ * su lugar en la carpeta, para separarlo sin confundir versiones parecidas.
+ */
+function PackingSection({
+  draws,
+  run,
+  busy,
+}: {
+  draws: DrawRow[];
+  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
+  busy: string | null;
+}) {
+  const [onlyPending, setOnlyPending] = useState(true);
+  const all = draws.filter((d) => d.cardName && !d.returnedAt && d.liveId !== "sandbox-local");
+  const buyers = useMemo(() => {
+    const m = new Map<string, DrawRow[]>();
+    for (const d of [...all].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+      m.set(d.username, [...(m.get(d.username) ?? []), d]);
+    }
+    return Array.from(m.entries());
+  }, [all]);
+  if (!all.length) return null;
+  const packed = all.filter((d) => d.packedAt).length;
+  const visible = buyers
+    .map(([user, list]) => [user, onlyPending ? list.filter((d) => !d.packedAt) : list] as const)
+    .filter(([, list]) => list.length);
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-auto flex flex-col">
+          <span className="flex items-center gap-1.5 text-sm font-black text-slate-900">
+            <Package className="h-4 w-4" /> Lista de empaque
+          </span>
+          <span className="text-xs text-slate-500">
+            Por comprador. Guíate por el CÓDIGO y el lugar: hay personajes con varias versiones.
+          </span>
+        </h3>
+        <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+          <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} className="accent-violet-600" />
+          Solo pendientes
+        </label>
+      </div>
+      <span className="text-xs font-bold text-slate-600">
+        {packed} de {all.length} empacadas · {buyers.length} compradores
+      </span>
+      {!visible.length ? <p className="text-sm text-emerald-700">¡Todo empacado!</p> : null}
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+        {visible.map(([user, list]) => (
+          <div key={user} className="flex flex-col gap-1.5 rounded-2xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
+            <span className="text-sm font-black text-slate-900">
+              @{user} <span className="font-semibold text-slate-500">· {buyers.find(([u]) => u === user)?.[1].length} carta(s)</span>
+            </span>
+            {list.map((d) => {
+              const key = `pack${d.id}`;
+              return (
+                <label key={d.id} className={`flex cursor-pointer items-center gap-2 rounded-xl bg-white p-1.5 ring-1 ${d.packedAt ? "ring-emerald-300" : "ring-slate-200"}`}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(d.packedAt)}
+                    disabled={busy !== null}
+                    onChange={(e) => run(key, { op: "pack", drawId: d.id, packed: e.target.checked })}
+                    className="h-5 w-5 shrink-0 accent-emerald-600"
+                  />
+                  {d.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={d.imageUrl} alt="" className="h-16 w-[46px] shrink-0 rounded object-cover" loading="lazy" />
+                  ) : null}
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="w-fit rounded-md bg-slate-900 px-2 py-0.5 text-sm font-black tracking-wide text-white">{d.cardCode}</span>
+                    <span className="truncate text-xs font-bold text-slate-800">
+                      {d.cardName}
+                      {d.alternateArt ? ` · ${d.alternateArt}` : ""}
+                    </span>
+                    <span className="truncate text-[11px] font-bold text-violet-700">
+                      {d.spots[0] ? `📍 ${spotText(d.spots[0])}` : "Sin carpeta"}
+                    </span>
+                    <span className="truncate text-[10px] text-slate-400">
+                      {d.orderNumber ? `orden ${d.orderNumber}` : `orden #${d.orderId}`} · sobre {d.packIndex + 1}
+                    </span>
+                  </span>
+                  {busy === key ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : null}
+                </label>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="flex flex-col rounded-2xl bg-slate-50 px-3 py-2">
@@ -919,7 +1380,8 @@ function CardTile({
   busy: string | null;
 }) {
   const [value, setValue] = useState(card.manualValue && card.valueMxn != null ? String(card.valueMxn) : "");
-  const ids = card.available;
+  // Para quitar: primero las que faltan por revisar.
+  const ids = [...card.pending, ...card.available];
   const empty = !ids.length;
   return (
     <div className={`flex flex-col gap-1.5 rounded-2xl p-2 ring-1 ring-slate-200 ${empty ? "opacity-50" : ""}`}>
@@ -934,8 +1396,13 @@ function CardTile({
           {TIER_META[card.tier].label}
         </span>
         <span className="absolute bottom-1 right-1 rounded-full bg-slate-900/85 px-2 py-0.5 text-[11px] font-black text-white">
-          {ids.length}/{ids.length + card.drawn}
+          {card.available.length}/{ids.length + card.drawn}
         </span>
+        {card.pending.length ? (
+          <span className="absolute bottom-1 left-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-900">
+            {card.pending.length} por revisar
+          </span>
+        ) : null}
       </div>
       <span className="flex flex-col">
         <span className="truncate text-xs font-bold text-slate-800">{card.name}</span>

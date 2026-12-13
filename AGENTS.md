@@ -374,8 +374,8 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
 
 - Modelos: `MysteryPool` (nombre, `productMatch` = texto que trae el producto de Palmstreet, `priceMxn`,
   `DRAFT|ACTIVE|CLOSED`, solo uno activo; cuenta desde `activatedAt`), `MysteryPoolCard` (una fila por copia
-  física, `AVAILABLE|DRAWN`, valor a mano opcional) y `MysteryDraw` (el registro: orden + sobre, copia de la carta,
-  valor, `tier`, `revealAt`, `returnedAt`). Único `(orderId, packIndex)`.
+  física, `UNVERIFIED|AVAILABLE|DRAWN`, valor a mano opcional, `listCardId` = su lugar en la carpeta) y `MysteryDraw`
+  (el registro: orden + sobre, copia de la carta, valor, `tier`, `revealAt`, `returnedAt`, `packedAt`). Único `(orderId, packIndex)`.
 - `lib/live-stream/mystery.ts`: `drawMysteryForOrders` corre después de cada lote en `ingest.ts` (órdenes nuevas o
   recuperadas): bloquea el pool (`FOR UPDATE`), elige con `crypto.randomInt`, `quantity` sobres = `quantity` cartas;
   pool vacío → sorteo "sin carta" (reembolso). Cada sobre recibe su `revealAt` en fila (11 s + 1.2 s; 4 s de margen)
@@ -383,16 +383,25 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   `tier` hit (≥3× el sobre o SEC/SP/manga sin precio) / good (≥ el sobre o alterna) / normal.
 - Overlay: `getOverlayMystery` pega `state.mystery` al leer (`board` si `showBoard`, `reveals` en curso o por venir).
   `components/live-overlay/scenes/MysteryReveal.tsx`: escena (15.8 s sin videos) DENTRO de la zona segura (sobre que tiembla →
-  estalla → la carta gira → sello/rayos/confeti según tier, nombre, "Vale ≈ $X MXN" SIEMPRE, y «📸 ¡Toma captura!»
+  estalla → la carta gira → sello/rayos/confeti según tier, nombre, CÓDIGO grande, "Vale ≈ $X MXN" SIEMPRE, y «📸 ¡Toma captura!»
   1.4 s después: la carta se queda mín. 12 s, `MYSTERY_MIN_AFTER_MS`). Entre sobres hay 2.5 s de respiro (`MYSTERY_GAP_MS`). Un solo
   reloj con retraso negativo fijado al montar: recargar retoma en el mismo punto. Mientras revela, el HUD de la zona
-  segura se oculta. `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
+  segura se oculta. Un revelado repuesto (`replays` > 0) dice «🔁 repetición». `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
 - Sandbox: Live Desk → Fila de prueba → «Mystery» (usa el `productMatch` del pool activo; saca cartas de verdad y
   «Borrar todas» las regresa). Las órdenes `sandbox-local` solo se sortean en local y solo las ve el overlay de prueba.
 - Admin: crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
   con «Devolver al pool» (cancelaciones). Un pool con sorteos no se borra (se cierra). Cada carta dice a quién le salió;
   cada fila del registro se abre con TODO de la compra (comprador e id, orden, pago/estado en Palmstreet, horas, si OBS
   la mostró) y dónde está la carta en la carpeta: reservas `reserved:mystery-<poolId>` (ver Apartados).
+- **Candados contra cartas que no existen** (se vendió dos veces una Mr.2 que la carpeta tenía en 2 filas y en físico era 1):
+  - Toda copia entra `UNVERIFIED`: no sale en sorteos ni en el carrusel, y el pool NO se activa (409) hasta revisarla.
+    «Revisión física» en el admin: una fila por copia con su lugar, «La tengo» (`verify`) o «No está · quitar».
+  - Avisos: `same_card` (misma carta 2+ veces = REPETIDA), `same_code` (mismo código, otra versión), `same_name` (mismo
+    personaje: dos Kaido alternos). Se confirman copia por copia.
+  - «Agregar desde una carpeta» (`add_from_list`, `listFolderCardsForMystery`): cada fila = 1 copia física con su lugar;
+    bloquea las filas (`FOR UPDATE`), rechaza vendidas/faltantes/apartadas/ya en un pool/cantidad ≠ 1 y la aparta como
+    reserva del pool. Quitar la copia libera la reserva. Avisa «N lugares con esta carta: ¿de verdad tienes N?».
+  - «Lista de empaque»: por comprador, código grande + lugar en la carpeta + orden, palomita `packedAt` (`pack`).
 - **Se acaba solo**: al sacar la última carta el pool pasa a `DRAFT` con `soldOutAt`; sigue recibiendo compras
   (`receivingMysteryPool`) como sorteos "sin carta" (video `soldOut`, reembolso) hasta que el dueño le mueva. Si regresa
   una carta, se reactiva solo. Pausado A MANO o cerrado = el sistema no decide: esas compras salen en el panel de salud

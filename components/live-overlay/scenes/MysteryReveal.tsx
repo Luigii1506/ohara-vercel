@@ -234,9 +234,11 @@ function RevealScene({
               {handle}
             </span>
             <span className="truncate text-[16px] uppercase tracking-wide" style={{ color: PALM.white }}>
-              {buying
-                ? `¡compró ${reveal.packs} mystery pack${reveal.packs === 1 ? "" : "s"}!`
-                : `abre su mystery pack${reveal.packs > 1 ? ` · ${reveal.pack} de ${reveal.packs}` : ""}`}
+              {reveal.replay
+                ? `🔁 repetición · su mystery pack${reveal.packs > 1 ? ` ${reveal.pack} de ${reveal.packs}` : ""}`
+                : buying
+                  ? `¡compró ${reveal.packs} mystery pack${reveal.packs === 1 ? "" : "s"}!`
+                  : `abre su mystery pack${reveal.packs > 1 ? ` · ${reveal.pack} de ${reveal.packs}` : ""}`}
             </span>
           </span>
         </div>
@@ -372,13 +374,23 @@ function RevealScene({
         ) : null}
         {reveal.card ? (
           <>
-            <div className="flex max-w-full flex-col rounded-[18px] px-4 py-2" style={{ background: PALM.white, boxShadow: stickerShadow(6) }}>
-              <span className="line-clamp-2 text-[28px] leading-[1.05]" style={{ color: PALM.ink }}>
+            <div className="flex max-w-full flex-col items-start rounded-[18px] px-4 py-2" style={{ background: PALM.white, boxShadow: stickerShadow(6) }}>
+              {/* Nombres largos sin espacios («Mr.2.Bon.Kurei(Bentham)»): más chicos y cortados donde sea, nunca fuera de la tarjeta. */}
+              <span
+                className="line-clamp-2 max-w-full leading-[1.05] [overflow-wrap:anywhere]"
+                style={{ color: PALM.ink, fontSize: reveal.card.name.length > 16 ? 20 : 24 }}
+              >
                 {reveal.card.name}
               </span>
-              <span className="mt-1 text-[15px] uppercase tracking-wide" style={{ color: "#555" }}>
-                {[reveal.card.code, reveal.card.rarity, reveal.card.alternateArt].filter(Boolean).join(" · ")}
+              {/* El código grande: distingue versiones parecidas (dos Kaido alternos) en la captura. */}
+              <span className="mt-1 rounded-md px-2 py-0.5 text-[24px] leading-none tracking-wide" style={{ background: PALM.ink, color: PALM.white }}>
+                {reveal.card.code}
               </span>
+              {reveal.card.rarity || reveal.card.alternateArt ? (
+                <span className="mt-1 text-[13px] uppercase leading-tight tracking-wide" style={{ color: "#555" }}>
+                  {[reveal.card.rarity, reveal.card.alternateArt].filter(Boolean).join(" · ")}
+                </span>
+              ) : null}
             </div>
             {reveal.valueMxn != null ? (
               <span

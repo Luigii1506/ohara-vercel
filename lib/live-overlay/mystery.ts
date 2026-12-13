@@ -54,6 +54,8 @@ export type MysteryReveal = {
   /** "2 de 3" cuando una orden trae varios sobres. */
   pack: number;
   packs: number;
+  /** Repetición de un sobre que ya había salido (no es otra venta). */
+  replay?: boolean;
   /** Tiempos de este sobre (fijados al sortearlo). */
   introMs: number;
   cardMs: number;

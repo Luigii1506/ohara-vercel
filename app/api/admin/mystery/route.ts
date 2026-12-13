@@ -2,13 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   MysteryError,
   addMysteryCards,
+  addMysteryCardsFromList,
   compactRevealQueue,
   deleteMysteryPool,
   dismissMysteryOrder,
   getMysteryHealth,
   getMysteryPool,
   getMysterySettings,
+  listFolderCardsForMystery,
   listMysteryPools,
+  packMysteryDraw,
   removeMysteryCards,
   returnMysteryDraw,
   saveMysteryPool,
@@ -17,6 +20,7 @@ import {
   setMysteryPoolStatus,
   setMysteryVideo,
   setMysteryVideosEnabled,
+  verifyMysteryCards,
 } from "@/lib/live-stream/mystery";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 import { isLiveSandbox } from "@/lib/live-stream/sandbox";
@@ -28,10 +32,14 @@ import { getLiveOverlayToken } from "@/lib/live-overlay/token";
  *   GET                         → pools, ajustes y salud (compras sin sorteo, revelados sin ver, extensión/OBS)
  *   GET ?poolId=1               → pool con cartas y registro
  *   GET ?search=OP05-119&region=US → cartas de la base para cargar
+ *   GET ?folder=282&q=OP01 → cartas de una carpeta (con su lugar) para cargar
  *   POST { op: "save_pool", id?, name, productMatch, priceMxn, showBoard, showShowcase }
  *   POST { op: "status", poolId, status: ACTIVE|DRAFT|CLOSED }
  *   POST { op: "delete_pool", poolId }
- *   POST { op: "add_cards", poolId, cardId, quantity, valueMxn? }
+ *   POST { op: "add_cards", poolId, cardId, quantity, valueMxn? }   (sin carpeta)
+ *   POST { op: "add_from_list", poolId, listCardIds }   desde su lugar en la carpeta (la aparta ahí)
+ *   POST { op: "verify", poolId, ids, verified }   revisión física (sin revisar no sale en sorteos)
+ *   POST { op: "pack", drawId, packed }   lista de empaque
  *   POST { op: "remove_cards", poolId, ids, count }
  *   POST { op: "set_value", poolId, ids, valueMxn }
  *   POST { op: "return_draw", drawId }   (sin carta = marcar reembolsado)
@@ -65,6 +73,8 @@ export async function GET(request: NextRequest) {
       const region = params.get("region");
       return NextResponse.json({ cards: await searchCardsForMystery(search, region && region !== "ALL" ? region : null) });
     }
+    const folder = params.get("folder");
+    if (folder !== null) return NextResponse.json(await listFolderCardsForMystery(idOf(folder), params.get("q") ?? ""));
     const poolId = params.get("poolId");
     if (poolId) return NextResponse.json(await getMysteryPool(idOf(poolId)));
     const [pools, settings, health] = await Promise.all([listMysteryPools(), getMysterySettings(), getMysteryHealth(getLiveOverlayToken())]);
@@ -106,6 +116,17 @@ export async function POST(request: NextRequest) {
       case "add_cards":
         await addMysteryCards(idOf(body.poolId), idOf(body.cardId), Number(body.quantity ?? 1), valueOf(body.valueMxn));
         overlay = true;
+        break;
+      case "add_from_list":
+        result = { added: await addMysteryCardsFromList(idOf(body.poolId), idsOf(body.listCardIds)) };
+        overlay = true;
+        break;
+      case "verify":
+        result = { changed: await verifyMysteryCards(idOf(body.poolId), idsOf(body.ids), body.verified !== false) };
+        overlay = true;
+        break;
+      case "pack":
+        await packMysteryDraw(idOf(body.drawId), body.packed !== false);
         break;
       case "remove_cards":
         result = { removed: await removeMysteryCards(idOf(body.poolId), idsOf(body.ids), Number(body.count ?? 1)) };

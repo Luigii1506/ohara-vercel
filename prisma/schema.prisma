@@ -770,6 +770,7 @@ model UserListCard {
   list           UserList  @relation(fields: [listId], references: [id], onDelete: Cascade)
   consignor      Consignor? @relation(fields: [consignorId], references: [id], onDelete: SetNull)
   claims         UserListClaim[]
+  mysteryCard    MysteryPoolCard?
 
   @@unique([listId, page, row, column], name: "unique_physical_position")
   @@index([listId, cardId])
@@ -2201,8 +2202,15 @@ model MysteryPoolCard {
   alternateArt String?
   /// Valor puesto a mano en MXN (manda sobre el Market Price).
   valueMxn  Int?
-  /// AVAILABLE | DRAWN
-  status    String       @default("AVAILABLE")
+  /// UNVERIFIED (cargada, falta revisarla en físico: no sale en sorteos) |
+  /// AVAILABLE (revisada, puede salir) | DRAWN (ya salió).
+  status    String       @default("UNVERIFIED")
+  /// El lugar exacto en la carpeta (una fila = una copia física). Único: el
+  /// mismo lugar nunca está dos veces en un pool.
+  listCardId Int?        @unique
+  listCard  UserListCard? @relation(fields: [listCardId], references: [id], onDelete: SetNull)
+  /// Cuándo el dueño confirmó que la tiene en la mano.
+  verifiedAt DateTime?
   createdAt DateTime     @default(now())
   draws     MysteryDraw[]
 
@@ -2241,10 +2249,12 @@ model MysteryDraw {
   /// cancelada | manual | reembolsada
   returnReason String?
   /// El overlay de OBS confirmó que la mostró (hasta que sale la carta).
-  /// Si su hora pasó sin confirmación (OBS cerrado, sin internet), se vuelve
-  /// a poner en fila sola (`replays` veces como máximo).
+  /// Sin confirmación NO se repite (cada sobre sale una sola vez): sale en el
+  /// panel de salud. `replays` = historial de cuando sí se repetían.
   shownAt    DateTime?
   replays    Int              @default(0)
+  /// El dueño ya la separó/empacó para el comprador (lista de empaque).
+  packedAt   DateTime?
   /// Tiempos de su revelado, fijados al sortearlo (dependen de los videos):
   /// video «venta» hasta introMs, la carta sale en cardMs, termina en durationMs.
   introMs    Int              @default(0)

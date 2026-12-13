@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { applyLiveOverlayBattleAutoFire, getLiveOverlayState } from "@/lib/live-overlay/store";
 import { isLiveOverlayTokenValid } from "@/lib/live-overlay/token";
-import { rescheduleMissedReveals } from "@/lib/live-stream/mystery";
 import prisma from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -14,17 +13,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Invalid overlay token" }, { status: 401 });
   }
 
-  // Overlay principal (OBS, no una vista previa en iframe): deja su latido y
-  // vuelve a poner en fila los mystery packs que nadie vio (estaba cerrado o
-  // sin internet). Nunca tumba la respuesta.
+  // Overlay principal (OBS, no una vista previa en iframe): deja su latido.
+  // Un mystery pack que OBS no confirmó NO se repite (el dueño no quiere que
+  // parezca otra venta): sale en el panel de salud. Nunca tumba la respuesta.
   if (request.nextUrl.searchParams.get("main") === "1") {
-    await Promise.all([
-      rescheduleMissedReveals(token!.endsWith("-sandbox")),
-      prisma.liveOverlayState.updateMany({
+    await prisma.liveOverlayState
+      .updateMany({
         where: { token: token!, OR: [{ mainSeenAt: null }, { mainSeenAt: { lt: new Date(Date.now() - 30_000) } }] },
         data: { mainSeenAt: new Date() },
-      }),
-    ]).catch((error) => console.error("[overlay] main tick failed:", error));
+      })
+      .catch((error) => console.error("[overlay] main tick failed:", error));
   }
 
   let state = await getLiveOverlayState(token!);

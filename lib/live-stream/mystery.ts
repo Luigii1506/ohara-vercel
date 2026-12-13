@@ -22,7 +22,7 @@ import {
 import { listProductStock } from "./productStock";
 import { LIVE_SANDBOX_LIVE_ID, isLiveSandbox } from "./sandbox";
 import { isPlatformVoided } from "./types";
-import { RESERVED_KEY_PREFIX } from "@/lib/lists/claims";
+import { RESERVED_KEY_PREFIX, priceOf } from "@/lib/lists/claims";
 
 /**
  * Mystery packs (live 24/7 de Ohara chan).
@@ -50,11 +50,7 @@ const LOOKBACK_MS = 7 * 24 * 3600_000;
 const ORDERS_PER_RUN = 60;
 /** Margen para que el aviso llegue al overlay antes de que empiece. */
 const LEAD_MS = 4_000;
-/** Un revelado que nadie vio se vuelve a poner en fila hasta este número de veces. */
-const MAX_REPLAYS = 3;
-/** No se repiten revelados más viejos que esto (ya no tiene caso). */
-const REPLAY_WINDOW_MS = 24 * 3600_000;
-/** Candado de la fila de revelados (sorteos y repeticiones no chocan de hora). */
+/** Candado de la fila de revelados (dos sorteos no chocan de hora). Cada sobre sale UNA sola vez: nunca se repite. */
 const QUEUE_LOCK = 7_243_001;
 /** Lo que ocupa un sobre en la fila (su revelado + el respiro). */
 const slotOf = (draw: { durationMs: number }) => draw.durationMs + MYSTERY_GAP_MS;
@@ -99,53 +95,6 @@ async function nextRevealSlot(tx: Prisma.TransactionClient, sandbox: boolean, no
     select: { revealAt: true, durationMs: true },
   });
   return Math.max(now + LEAD_MS, last ? last.revealAt.getTime() + slotOf(last) : 0);
-}
-
-/**
- * Revelados cuya hora pasó y el overlay de OBS nunca confirmó (estaba cerrado,
- * sin internet, recargando): se vuelven a poner al final de la fila para que
- * el comprador sí vea su carta. Solo lo llama el overlay principal al pedir su
- * estado (si nadie está viendo, no se gastan repeticiones). Devuelve cuántos.
- */
-export async function rescheduleMissedReveals(sandbox: boolean) {
-  const missedWhere = (now: number): Prisma.MysteryDrawWhereInput => ({
-    returnedAt: null,
-    shownAt: null,
-    replays: { lt: MAX_REPLAYS },
-    revealAt: { gte: new Date(now - REPLAY_WINDOW_MS), lt: new Date(now - 3_000) },
-    ...liveScope(sandbox),
-  });
-  // Ya terminó su ventana completa (cada sobre dura lo suyo) + 3 s de margen.
-  const over = (d: { revealAt: Date; durationMs: number }, now: number) => d.revealAt.getTime() + d.durationMs < now - 3_000;
-  // Lectura barata primero: casi siempre no hay nada que hacer.
-  const peek = await prisma.mysteryDraw.findMany({
-    where: missedWhere(Date.now()),
-    select: { revealAt: true, durationMs: true },
-    orderBy: { revealAt: "asc" },
-    take: 20,
-  });
-  if (!peek.some((d) => over(d, Date.now()))) return 0;
-  return prisma.$transaction(
-    async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${QUEUE_LOCK})`;
-      const now = Date.now();
-      const missed = (
-        await tx.mysteryDraw.findMany({
-          where: missedWhere(now),
-          orderBy: [{ revealAt: "asc" }, { packIndex: "asc" }],
-          select: { id: true, revealAt: true, durationMs: true },
-          take: 200,
-        })
-      ).filter((d) => over(d, now));
-      let at = await nextRevealSlot(tx, sandbox, now);
-      for (const draw of missed) {
-        await tx.mysteryDraw.update({ where: { id: draw.id }, data: { revealAt: new Date(at), replays: { increment: 1 } } });
-        at += slotOf(draw);
-      }
-      return missed.length;
-    },
-    { timeout: 15_000 }
-  );
 }
 
 /**
@@ -509,7 +458,8 @@ export async function getOverlayMystery(
   let showcase: LiveOverlayMystery["showcase"] = null;
   if (pool && showPool) {
     const all = await prisma.mysteryPoolCard.findMany({
-      where: { poolId: pool.id },
+      // Las que faltan por revisar no se anuncian (todavía no pueden salir).
+      where: { poolId: pool.id, status: { in: ["AVAILABLE", "DRAWN"] } },
       select: { cardId: true, name: true, code: true, imageUrl: true, valueMxn: true, rarity: true, alternateArt: true, status: true },
       orderBy: { id: "asc" },
     });
@@ -601,21 +551,26 @@ export async function listMysteryPools() {
     const palmstreet = stock.length
       ? { quantity: matched.reduce((sum, p) => sum + p.quantity, 0), products: matched.map((p) => ({ title: p.title, quantity: p.quantity })) }
       : null;
-    return { ...pool, available: of("AVAILABLE"), drawn: of("DRAWN"), palmstreet };
+    return { ...pool, available: of("AVAILABLE"), unverified: of("UNVERIFIED"), drawn: of("DRAWN"), palmstreet };
   });
 }
+
+const SPOT_SELECT = { id: true, page: true, row: true, column: true, list: { select: { id: true, name: true } } } as const;
+type SpotRow = { id: number; page: number | null; row: number | null; column: number | null; list: { id: number; name: string } };
+const spotOf = (lc: SpotRow | null | undefined) =>
+  lc ? { listCardId: lc.id, listId: lc.list.id, listName: lc.list.name, page: lc.page, row: lc.row, column: lc.column } : null;
 
 /** El pool con sus cartas (agrupadas por carta) y el registro de lo que salió. */
 export async function getMysteryPool(poolId: number) {
   const pool = await prisma.mysteryPool.findUnique({ where: { id: poolId } });
   if (!pool) throw new MysteryError("Ese pool no existe", 404);
   const [cards, draws, rate] = await Promise.all([
-    prisma.mysteryPoolCard.findMany({ where: { poolId }, orderBy: { id: "asc" } }),
+    prisma.mysteryPoolCard.findMany({ where: { poolId }, orderBy: { id: "asc" }, include: { listCard: { select: SPOT_SELECT } } }),
     prisma.mysteryDraw.findMany({
       where: { poolId },
       orderBy: { createdAt: "desc" },
       take: 500,
-      include: { poolCard: { select: { cardId: true } } },
+      include: { poolCard: { select: { cardId: true, listCard: { select: SPOT_SELECT } } } },
     }),
     getUsdMxnRate()
       .then((r) => r.rate)
@@ -681,6 +636,8 @@ export async function getMysteryPool(poolId: number) {
     manualValue: boolean;
     tier: MysteryTier;
     available: number[];
+    /** Copias cargadas que falta revisar en físico (no salen en sorteos). */
+    pending: number[];
     drawn: number;
     winners: { username: string; at: string }[];
   };
@@ -703,12 +660,14 @@ export async function getMysteryPool(poolId: number) {
         manualValue: c.valueMxn != null,
         tier: mysteryTier({ valueMxn, priceMxn: pool.priceMxn, rarity: c.rarity, alternateArt: c.alternateArt }),
         available: [],
+        pending: [],
         drawn: 0,
         winners: [],
       };
       groups.set(key, group);
     }
     if (c.status === "AVAILABLE") group.available.push(c.id);
+    else if (c.status === "UNVERIFIED") group.pending.push(c.id);
     else {
       group.drawn += 1;
       const w = winnerOf.get(c.id);
@@ -716,9 +675,61 @@ export async function getMysteryPool(poolId: number) {
     }
   }
 
+  // Revisión física: cada copia que aún no sale, con su lugar en la carpeta y
+  // las alertas (misma carta varias veces, mismo código en otra versión,
+  // mismo personaje). Ordenada como se recorre la carpeta.
+  const live = cards.filter((c) => c.status !== "DRAWN");
+  const countBy = (keyOf: (c: (typeof cards)[number]) => string) => {
+    const m = new Map<string, Set<string>>();
+    for (const c of live) {
+      const k = keyOf(c);
+      const set = m.get(k) ?? new Set<string>();
+      set.add(`${c.id}|${c.cardId ?? ""}`);
+      m.set(k, set);
+    }
+    return m;
+  };
+  const sameCard = countBy((c) => `${c.cardId ?? `${c.code}|${c.name}`}`);
+  const versionsOf = new Map<string, Set<string>>();
+  for (const c of live) versionsOf.set(c.code, (versionsOf.get(c.code) ?? new Set()).add(String(c.cardId ?? c.name)));
+  const codesOfName = new Map<string, Set<string>>();
+  for (const c of live) codesOfName.set(c.name, (codesOfName.get(c.name) ?? new Set()).add(c.code));
+  const review = live
+    .map((c) => {
+      const tier = groups.get(`${c.cardId ?? `${c.code}|${c.name}`}|${c.valueMxn ?? ""}`)?.tier ?? "normal";
+      const flags: ("same_card" | "same_code" | "same_name")[] = [];
+      if ((sameCard.get(`${c.cardId ?? `${c.code}|${c.name}`}`)?.size ?? 0) > 1) flags.push("same_card");
+      if ((versionsOf.get(c.code)?.size ?? 0) > 1) flags.push("same_code");
+      if ((codesOfName.get(c.name)?.size ?? 0) > 1) flags.push("same_name");
+      return {
+        id: c.id,
+        status: c.status,
+        verifiedAt: c.verifiedAt?.toISOString() ?? null,
+        name: c.name,
+        code: c.code,
+        imageUrl: c.imageUrl,
+        rarity: c.rarity,
+        alternateArt: c.alternateArt,
+        valueMxn: c.valueMxn ?? (c.cardId && rate && prices.get(c.cardId) ? Math.round(prices.get(c.cardId)! * rate) : null),
+        tier,
+        spot: spotOf(c.listCard),
+        flags,
+      };
+    })
+    .sort(
+      (a, b) =>
+        (a.spot ? 0 : 1) - (b.spot ? 0 : 1) ||
+        (a.spot?.listId ?? 0) - (b.spot?.listId ?? 0) ||
+        (a.spot?.page ?? 0) - (b.spot?.page ?? 0) ||
+        (a.spot?.row ?? 0) - (b.spot?.row ?? 0) ||
+        (a.spot?.column ?? 0) - (b.spot?.column ?? 0) ||
+        a.id - b.id
+    );
+
   return {
     pool,
     rate,
+    review,
     cards: Array.from(groups.values()).sort((a, b) => (b.valueMxn ?? 0) - (a.valueMxn ?? 0)),
     draws: draws.map((d) => {
       const order = orderOf.get(d.orderId);
@@ -748,7 +759,13 @@ export async function getMysteryPool(poolId: number) {
         alternateArt: d.alternateArt,
         shownAt: d.shownAt?.toISOString() ?? null,
         replays: d.replays,
-        spots: d.poolCard?.cardId ? (spotsOf.get(d.poolCard.cardId) ?? []) : [],
+        // El lugar exacto de esa copia; los pools viejos (sin lugar) caen al de la reserva por carta.
+        spots: d.poolCard?.listCard
+          ? [spotOf(d.poolCard.listCard)!]
+          : d.poolCard?.cardId
+            ? (spotsOf.get(d.poolCard.cardId) ?? [])
+            : [],
+        packedAt: d.packedAt?.toISOString() ?? null,
         packIndex: d.packIndex,
         username: d.username,
         avatarUrl: d.avatarUrl,
@@ -812,7 +829,16 @@ export async function saveMysteryPool(input: {
 /** ACTIVE (pausa cualquier otro activo), DRAFT (pausado) o CLOSED. */
 export async function setMysteryPoolStatus(poolId: number, status: "ACTIVE" | "DRAFT" | "CLOSED") {
   if (status === "ACTIVE") {
-    const available = await prisma.mysteryPoolCard.count({ where: { poolId, status: "AVAILABLE" } });
+    const [available, unverified] = await Promise.all([
+      prisma.mysteryPoolCard.count({ where: { poolId, status: "AVAILABLE" } }),
+      prisma.mysteryPoolCard.count({ where: { poolId, status: "UNVERIFIED" } }),
+    ]);
+    if (unverified) {
+      throw new MysteryError(
+        `Faltan ${unverified} carta${unverified === 1 ? "" : "s"} por revisar en físico (Revisión física). Si alguna no está, quítala del pool.`,
+        409
+      );
+    }
     if (!available) throw new MysteryError("Carga cartas antes de activarlo", 409);
     return prisma.$transaction([
       prisma.mysteryPool.updateMany({ where: { status: "ACTIVE", id: { not: poolId } }, data: { status: "DRAFT" } }),
@@ -855,6 +881,8 @@ export async function addMysteryCards(poolId: number, cardId: number, quantity: 
       rarity: card.rarity,
       alternateArt: card.alternateArt,
       valueMxn: manual,
+      // Sin lugar en una carpeta: igual hay que confirmarla en la mano.
+      status: "UNVERIFIED",
     })),
   });
 }
@@ -866,9 +894,199 @@ export async function removeMysteryCards(poolId: number, ids: number[], count: n
   // Con el candado del pool: no se borra una carta a la mitad de un sorteo.
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "MysteryPool" WHERE id = ${poolId} FOR UPDATE`;
-    const removed = await tx.mysteryPoolCard.deleteMany({ where: { poolId, id: { in: pick }, status: "AVAILABLE" } });
-    return removed.count;
+    const gone = await tx.mysteryPoolCard.findMany({
+      where: { poolId, id: { in: pick }, status: { in: ["AVAILABLE", "UNVERIFIED"] } },
+      select: { id: true, listCardId: true },
+    });
+    if (!gone.length) return 0;
+    await tx.mysteryPoolCard.deleteMany({ where: { id: { in: gone.map((c) => c.id) } } });
+    // La carta vuelve a estar libre en la carpeta.
+    const listCardIds = gone.map((c) => c.listCardId).filter((id): id is number => id !== null);
+    if (listCardIds.length) {
+      await tx.userListClaim.updateMany({
+        where: { listCardId: { in: listCardIds }, status: "ACTIVE", guestKey: `${RESERVED_KEY_PREFIX}mystery-${poolId}` },
+        data: { status: "RELEASED", closedAt: new Date() },
+      });
+    }
+    return gone.length;
   });
+}
+
+/**
+ * Revisión física: el dueño confirma que tiene la copia en la mano (pasa a
+ * AVAILABLE y puede salir) o lo deshace (vuelve a UNVERIFIED: ya no sale).
+ */
+export async function verifyMysteryCards(poolId: number, ids: number[], verified: boolean) {
+  if (!ids.length) return 0;
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "MysteryPool" WHERE id = ${poolId} FOR UPDATE`;
+    const r = await tx.mysteryPoolCard.updateMany({
+      where: { poolId, id: { in: ids }, status: verified ? "UNVERIFIED" : "AVAILABLE" },
+      data: verified ? { status: "AVAILABLE", verifiedAt: new Date() } : { status: "UNVERIFIED", verifiedAt: null },
+    });
+    return r.count;
+  });
+}
+
+/** Lista de empaque: marcar que la carta de ese sobre ya se separó para el comprador. */
+export async function packMysteryDraw(drawId: number, packed: boolean) {
+  const r = await prisma.mysteryDraw.updateMany({
+    where: { id: drawId, poolCardId: { not: null }, returnedAt: null },
+    data: { packedAt: packed ? new Date() : null },
+  });
+  if (!r.count) throw new MysteryError("Ese sobre no tiene carta para empacar", 409);
+}
+
+/**
+ * Cartas de una carpeta para cargarlas al pool desde su lugar exacto.
+ * `state`: libre | apartada (alguien la apartó) | vendida | falta | en_pool | varias (fila con cantidad > 1).
+ */
+export async function listFolderCardsForMystery(listId: number, query: string) {
+  const list = await prisma.userList.findUnique({ where: { id: listId }, select: { id: true, name: true } });
+  if (!list) throw new MysteryError("Esa carpeta no existe", 404);
+  const q = query.trim();
+  const code = q.toUpperCase().replace(/\s+/g, "");
+  const rows = await prisma.userListCard.findMany({
+    where: {
+      listId,
+      ...(q
+        ? { card: { OR: [{ code: { contains: code, mode: "insensitive" } }, { name: { contains: q, mode: "insensitive" } }] } }
+        : {}),
+    },
+    orderBy: [{ page: "asc" }, { row: "asc" }, { column: "asc" }, { id: "asc" }],
+    take: 80,
+    select: {
+      id: true,
+      page: true,
+      row: true,
+      column: true,
+      quantity: true,
+      isSold: true,
+      isMissing: true,
+      card: { select: { id: true, name: true, code: true, src: true, rarity: true, alternateArt: true, region: true } },
+      claims: { where: { status: { in: ["ACTIVE", "WAITING", "PAID"] } }, select: { guestKey: true, name: true } },
+      mysteryCard: { select: { poolId: true, status: true } },
+    },
+  });
+  const rate = await getUsdMxnRate()
+    .then((r) => r.rate)
+    .catch(() => null);
+  const prices = await priceMap(rows.map((r) => r.card.id));
+  return {
+    list,
+    cards: rows.map((r) => {
+      const usd = prices.get(r.card.id);
+      const state = r.mysteryCard
+        ? "en_pool"
+        : r.isSold
+          ? "vendida"
+          : r.isMissing
+            ? "falta"
+            : r.claims.length
+              ? "apartada"
+              : r.quantity > 1
+                ? "varias"
+                : "libre";
+      return {
+        listCardId: r.id,
+        page: r.page,
+        row: r.row,
+        column: r.column,
+        quantity: r.quantity,
+        cardId: r.card.id,
+        name: r.card.name,
+        code: r.card.code,
+        imageUrl: r.card.src,
+        rarity: r.card.rarity,
+        alternateArt: r.card.alternateArt,
+        region: r.card.region,
+        valueMxn: usd && rate ? Math.round(usd * rate) : null,
+        state,
+        claimedBy: r.claims[0]?.name ?? null,
+        inPool: r.mysteryCard ? r.mysteryCard.poolId : null,
+      };
+    }),
+  };
+}
+
+/**
+ * Carga copias al pool desde su lugar exacto en la carpeta y las aparta ahí
+ * («Reservada para <pool>»: nadie más la aparta). Entran por revisar.
+ * Rechaza todo si alguna no está libre (vendida, falta, apartada, ya en un
+ * pool, o una fila con varias copias: sepáralas en la carpeta).
+ */
+export async function addMysteryCardsFromList(poolId: number, listCardIds: number[]) {
+  const ids = Array.from(new Set(listCardIds));
+  if (!ids.length) throw new MysteryError("Elige cartas de la carpeta");
+  const pool = await prisma.mysteryPool.findUnique({ where: { id: poolId }, select: { id: true, name: true } });
+  if (!pool) throw new MysteryError("Ese pool no existe", 404);
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "MysteryPool" WHERE id = ${poolId} FOR UPDATE`;
+      // Bloquear las filas de la carpeta: nadie las aparta mientras se cargan.
+      await tx.$queryRaw`SELECT id FROM "UserListCard" WHERE id IN (${Prisma.join(ids)}) FOR UPDATE`;
+      const rows = await tx.userListCard.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          listId: true,
+          quantity: true,
+          isSold: true,
+          isMissing: true,
+          page: true,
+          row: true,
+          column: true,
+          customPrice: true,
+          customCurrency: true,
+          card: { select: { id: true, name: true, code: true, src: true, rarity: true, alternateArt: true, midPrice: true, marketPrice: true, priceCurrency: true } },
+          claims: { where: { status: { in: ["ACTIVE", "WAITING", "PAID"] } }, select: { id: true } },
+          mysteryCard: { select: { id: true } },
+        },
+      });
+      if (rows.length !== ids.length) throw new MysteryError("Alguna carta ya no está en la carpeta", 404);
+      const where = (r: (typeof rows)[number]) => `${r.card.code} (pág. ${r.page ?? "?"} fila ${r.row ?? "?"} col. ${r.column ?? "?"})`;
+      for (const r of rows) {
+        if (r.mysteryCard) throw new MysteryError(`${where(r)} ya está en un pool`, 409);
+        if (r.isSold) throw new MysteryError(`${where(r)} ya se vendió`, 409);
+        if (r.isMissing) throw new MysteryError(`${where(r)} está marcada como faltante`, 409);
+        if (r.claims.length) throw new MysteryError(`${where(r)} está apartada`, 409);
+        if (r.quantity !== 1) throw new MysteryError(`${where(r)} tiene ${r.quantity} copias en un solo lugar: sepáralas en la carpeta`, 409);
+      }
+      const now = new Date();
+      for (const r of rows) {
+        await tx.mysteryPoolCard.create({
+          data: {
+            poolId,
+            cardId: r.card.id,
+            name: r.card.name,
+            code: r.card.code,
+            imageUrl: r.card.src,
+            rarity: r.card.rarity,
+            alternateArt: r.card.alternateArt,
+            listCardId: r.id,
+            status: "UNVERIFIED",
+          },
+        });
+        const { price, currency } = priceOf(r);
+        await tx.userListClaim.create({
+          data: {
+            listId: r.listId,
+            listCardId: r.id,
+            userId: null,
+            guestKey: `${RESERVED_KEY_PREFIX}mystery-${poolId}`,
+            name: pool.name.slice(0, 40),
+            contact: "Reserva del pool de Mystery (no cobrar)",
+            status: "ACTIVE",
+            activatedAt: now,
+            price: price === null ? null : new Prisma.Decimal(price),
+            currency,
+          },
+        });
+      }
+      return rows.length;
+    },
+    { maxWait: 20_000, timeout: 20_000 }
+  );
 }
 
 export async function setMysteryCardValue(poolId: number, ids: number[], valueMxn: number | null) {
@@ -1080,7 +1298,6 @@ export async function getMysteryHealth(overlayToken: string | null) {
     where: {
       returnedAt: null,
       shownAt: null,
-      replays: { gte: MAX_REPLAYS },
       revealAt: { lt: new Date(Date.now() - MYSTERY_MAX_REVEAL_MS) },
       createdAt: { gte: new Date(Date.now() - 7 * 24 * 3600_000) },
       ...liveScope(sandbox),

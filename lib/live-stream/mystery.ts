@@ -350,20 +350,19 @@ export async function getOverlayMystery(
   let board: LiveOverlayMystery["board"] = null;
   let showcase: LiveOverlayMystery["showcase"] = null;
   if (pool && showPool) {
-    const [total, available] = await Promise.all([
-      prisma.mysteryPoolCard.count({ where: { poolId: pool.id } }),
-      prisma.mysteryPoolCard.findMany({
-        where: { poolId: pool.id, status: "AVAILABLE" },
-        select: { cardId: true, name: true, code: true, imageUrl: true, valueMxn: true, rarity: true, alternateArt: true },
-        orderBy: { id: "asc" },
-      }),
-    ]);
+    const all = await prisma.mysteryPoolCard.findMany({
+      where: { poolId: pool.id },
+      select: { cardId: true, name: true, code: true, imageUrl: true, valueMxn: true, rarity: true, alternateArt: true, status: true },
+      orderBy: { id: "asc" },
+    });
+    const available = all.filter((c) => c.status === "AVAILABLE");
+    const total = all.length;
     const remaining = available.length;
     const rate = await getUsdMxnRate()
       .then((r) => r.rate)
       .catch(() => null);
-    const prices = await priceMap(available.map((c) => c.cardId));
-    const tierOf = (c: (typeof available)[number]) => {
+    const prices = await priceMap(all.map((c) => c.cardId));
+    const tierOf = (c: (typeof all)[number]) => {
       const usd = c.cardId ? prices.get(c.cardId) : null;
       const valueMxn = c.valueMxn ?? (usd && rate ? Math.round(usd * rate) : null);
       return { tier: mysteryTier({ valueMxn, priceMxn: pool.priceMxn, rarity: c.rarity, alternateArt: c.alternateArt }), valueMxn };
@@ -371,17 +370,19 @@ export async function getOverlayMystery(
     const hitsLeft = available.filter((c) => tierOf(c).tier === "hit").length;
     if (pool.showBoard) board = { name: pool.name, priceMxn: pool.priceMxn, remaining, total, hitsLeft };
 
-    if (pool.showShowcase && remaining) {
-      // Cartas distintas que quedan: primero los hits, luego las buenas, luego
-      // el resto (máx. 24 para que el carrusel no pese).
+    if (pool.showShowcase && total) {
+      // TODAS las cartas distintas del pool (el dueño las quiere siempre en el
+      // carrusel, aunque ya hayan salido: `left` 0 = se marca "Ya salió").
+      // Primero los hits, luego las buenas, luego el resto (máx. 24).
       const groups = new Map<string, MysteryShowcaseCard & { value: number }>();
-      for (const c of available) {
+      for (const c of all) {
         const key = `${c.cardId ?? `${c.code}|${c.name}`}`;
+        const inPool = c.status === "AVAILABLE" ? 1 : 0;
         const group = groups.get(key);
-        if (group) group.left += 1;
+        if (group) group.left += inPool;
         else {
           const { tier, valueMxn } = tierOf(c);
-          groups.set(key, { key, name: c.name, code: c.code, imageUrl: c.imageUrl, tier, left: 1, value: valueMxn ?? 0 });
+          groups.set(key, { key, name: c.name, code: c.code, imageUrl: c.imageUrl, tier, left: inPool, value: valueMxn ?? 0 });
         }
       }
       const rank = { hit: 0, good: 1, normal: 2 } as const;

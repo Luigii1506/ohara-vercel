@@ -47,14 +47,14 @@ export type MysteryBoard = {
   hitsLeft: number;
 };
 
-/** Una carta del carrusel "puedes ganar" (cartas distintas que quedan). */
+/** Una carta del carrusel "puedes ganar" (todas las cartas distintas del pool). */
 export type MysteryShowcaseCard = {
   key: string;
   name: string;
   code: string;
   imageUrl: string | null;
   tier: MysteryTier;
-  /** Copias que quedan de esa carta. */
+  /** Copias que quedan de esa carta (0 = ya salió; sigue en el carrusel, marcada). */
   left: number;
 };
 

@@ -393,7 +393,8 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   cartas de órdenes canceladas/reembolsadas en Palmstreet (`isPlatformVoided`; `returnReason` cancelada | reembolsada |
   manual). Los "sin carta" pendientes de reembolso salen en un aviso del admin.
 - **Carrusel** «Puedes ganar» (`showShowcase` del pool; `MysteryShowcase` en `scenes/MysteryExtras.tsx`): banda infinita
-  con las cartas distintas que quedan (hits primero), cada una gira de vez en cuando; resta su alto al escenario.
+  con TODAS las cartas distintas del pool (hits primero), cada una gira de vez en cuando; resta su alto al escenario.
+  El dueño no quiere que se quiten: las que ya salieron (`left` 0) siguen, en gris con «Ya salió».
 - **Videos de Ohara chan** (sin voz, sin modelo en vivo; `MysterySettings` id=1, `videosEnabled` + `videos` JSON):
   `idle` en bucle, `opening` al empezar el sobre, `hit|good|normal` cuando sale la carta (`MYSTERY_CARD_MS`), `soldOut`.
   `mysteryVideoAt` decide (puro); `MysteryVideoLayer` los pinta a pantalla completa DETRÁS del HUD (`isolate` + `z-[-1]`),

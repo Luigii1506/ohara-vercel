@@ -22,7 +22,8 @@ const GAP = 16;
 const SEC_PER_CARD = 2.4;
 
 /**
- * Banda infinita con las cartas distintas que quedan en el pool: se desliza
+ * Banda infinita con TODAS las cartas distintas del pool (las que ya salieron
+ * siguen, en gris y con "Ya salió", para no prometer lo que no hay): se desliza
  * sin fin y cada carta da una vuelta completa de vez en cuando (escalonadas).
  * Los hits llevan borde dorado y etiqueta. Dentro de un panel de tinta con
  * bordes duros: nada semitransparente sobre el chroma.
@@ -72,7 +73,8 @@ export function MysteryShowcase({ cards, width }: { cards: MysteryShowcaseCard[]
 }
 
 function ShowcaseCard({ card, delay }: { card: MysteryShowcaseCard; delay: number }) {
-  const ring = card.tier === "hit" ? PALM.yellow : card.tier === "good" ? "#A855F7" : PALM.white;
+  const out = card.left <= 0;
+  const ring = out ? "#6B7280" : card.tier === "hit" ? PALM.yellow : card.tier === "good" ? "#A855F7" : PALM.white;
   return (
     <div className="relative shrink-0" style={{ width: CARD_W, height: CARD_H + 12, perspective: 700 }}>
       <div
@@ -81,7 +83,7 @@ function ShowcaseCard({ card, delay }: { card: MysteryShowcaseCard; delay: numbe
       >
         <div
           className="absolute inset-0 overflow-hidden rounded-[10px]"
-          style={{ backfaceVisibility: "hidden", boxShadow: `0 0 0 ${card.tier === "normal" ? 2 : 4}px ${ring}` }}
+          style={{ backfaceVisibility: "hidden", boxShadow: `0 0 0 ${card.tier === "normal" || out ? 2 : 4}px ${ring}`, filter: out ? "grayscale(1) brightness(.6)" : undefined }}
         >
           {card.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -106,7 +108,15 @@ function ShowcaseCard({ card, delay }: { card: MysteryShowcaseCard; delay: numbe
           </span>
         </div>
       </div>
-      {card.tier !== "normal" ? (
+      {out ? (
+        <span
+          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-12 whitespace-nowrap rounded-[8px] px-2 py-1 text-[17px] uppercase italic leading-none"
+          style={{ background: PALM.ink, color: PALM.white, boxShadow: `0 0 0 3px ${PALM.white}` }}
+        >
+          Ya salió
+        </span>
+      ) : null}
+      {!out && card.tier !== "normal" ? (
         <span
           className="absolute -top-0.5 left-1 rounded-[8px] px-1.5 py-0.5 text-[13px] uppercase italic leading-none"
           style={{ background: card.tier === "hit" ? PALM.red : "#A855F7", color: PALM.white, boxShadow: `0 0 0 2px ${PALM.ink}` }}

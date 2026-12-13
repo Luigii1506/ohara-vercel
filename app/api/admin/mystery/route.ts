@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth-config";
 import {
   MysteryError,
   addMysteryCards,
@@ -10,8 +12,10 @@ import {
   getMysteryPool,
   getMysterySettings,
   listFolderCardsForMystery,
+  listFoldersForMystery,
   listMysteryPools,
   packMysteryDraw,
+  releaseMysteryLeftovers,
   removeMysteryCards,
   returnMysteryDraw,
   saveMysteryPool,
@@ -32,7 +36,8 @@ import { getLiveOverlayToken } from "@/lib/live-overlay/token";
  *   GET                         → pools, ajustes y salud (compras sin sorteo, revelados sin ver, extensión/OBS)
  *   GET ?poolId=1               → pool con cartas y registro
  *   GET ?search=OP05-119&region=US → cartas de la base para cargar
- *   GET ?folder=282&q=OP01 → cartas de una carpeta (con su lugar) para cargar
+ *   GET ?folder=282&q=OP01 → cartas de una carpeta (con su lugar) para cargar (sin q: toda la carpeta)
+ *   GET ?folders=1          → carpetas del dueño (su inventario físico)
  *   POST { op: "save_pool", id?, name, productMatch, priceMxn, showBoard, showShowcase }
  *   POST { op: "status", poolId, status: ACTIVE|DRAFT|CLOSED }
  *   POST { op: "delete_pool", poolId }
@@ -41,6 +46,7 @@ import { getLiveOverlayToken } from "@/lib/live-overlay/token";
  *   POST { op: "verify", poolId, ids, verified }   revisión física (sin revisar no sale en sorteos)
  *   POST { op: "pack", drawId, packed }   lista de empaque
  *   POST { op: "remove_cards", poolId, ids, count }
+ *   POST { op: "release_left", poolId }   pool pausado/cerrado: lo que no salió vuelve libre a la carpeta
  *   POST { op: "set_value", poolId, ids, valueMxn }
  *   POST { op: "return_draw", drawId }   (sin carta = marcar reembolsado)
  *   POST { op: "dismiss_order", orderId } compra sin sorteo ya resuelta a mano
@@ -72,6 +78,11 @@ export async function GET(request: NextRequest) {
     if (search !== null) {
       const region = params.get("region");
       return NextResponse.json({ cards: await searchCardsForMystery(search, region && region !== "ALL" ? region : null) });
+    }
+    if (params.get("folders") !== null) {
+      const session = await getServerSession(authOptions);
+      const userId = Number(session?.user?.id);
+      return NextResponse.json({ folders: await listFoldersForMystery(Number.isInteger(userId) && userId > 0 ? userId : null) });
     }
     const folder = params.get("folder");
     if (folder !== null) return NextResponse.json(await listFolderCardsForMystery(idOf(folder), params.get("q") ?? ""));
@@ -130,6 +141,10 @@ export async function POST(request: NextRequest) {
         break;
       case "remove_cards":
         result = { removed: await removeMysteryCards(idOf(body.poolId), idsOf(body.ids), Number(body.count ?? 1)) };
+        overlay = true;
+        break;
+      case "release_left":
+        result = { removed: await releaseMysteryLeftovers(idOf(body.poolId)) };
         overlay = true;
         break;
       case "set_value":

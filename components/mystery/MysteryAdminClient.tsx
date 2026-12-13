@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot } from "@/lib/live-overlay/mystery";
+import { suggestMysteryPool, summarize, tierOfCard } from "@/lib/mystery/builder";
 import {
   Check,
   CheckCircle2,
@@ -692,6 +693,26 @@ function PoolView({
             reembolsar: búscalos en el registro y márcalos cuando los reembolses.
           </p>
         ) : null}
+        {pool.status !== "ACTIVE" && detail.review.length ? (
+          <div className="flex flex-col gap-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200 sm:flex-row sm:items-center">
+            <p className="flex-1 text-xs font-semibold text-slate-700">
+              {detail.review.length} carta(s) de este pool no han salido y siguen apartadas en la carpeta. Si ya terminaste con este pool,
+              regrésalas: quedan libres en su lugar para venderlas o armar otro pool.
+            </p>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => {
+                if (window.confirm(`¿Regresar ${detail.review.length} carta(s) a la carpeta? Salen de este pool y quedan libres en su lugar.`)) {
+                  run("release-left", { op: "release_left", poolId: pool.id });
+                }
+              }}
+              className={`${btn} bg-white text-slate-800 ring-1 ring-slate-300`}
+            >
+              {busy === "release-left" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderOpen className="h-4 w-4" />} Regresar a la carpeta
+            </button>
+          </div>
+        ) : null}
         {pool.status === "ACTIVE" ? (
           <p className="rounded-2xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
             Activo: cada orden nueva de «{pool.productMatch}» saca carta sola y el overlay la revela. Mantén la cantidad del producto en
@@ -729,7 +750,7 @@ function PoolView({
 
       {detail.review.length ? <ReviewSection poolId={pool.id} review={detail.review} run={run} busy={busy} /> : null}
 
-      {pool.status !== "CLOSED" ? <FolderAdd poolId={pool.id} run={run} busy={busy} /> : null}
+      {pool.status !== "CLOSED" ? <FolderAdd poolId={pool.id} priceMxn={pool.priceMxn} run={run} busy={busy} /> : null}
 
       {pool.status !== "CLOSED" ? <AddCards poolId={pool.id} rate={detail.rate} run={run} busy={busy} /> : null}
 
@@ -1122,25 +1143,64 @@ const FOLDER_STATE: Record<FolderCard["state"], { label: string; className: stri
 };
 
 /**
- * Cargar al pool desde la carpeta: cada fila es UNA copia física en su lugar.
- * La aparta en la carpeta («Reservada para …») y entra por revisar.
+ * Armar el pool desde la carpeta (el inventario físico): cada fila es UNA
+ * copia en su lugar. Filtros (página, valor, nivel, texto), selección una por
+ * una o masiva, «Armar automático» (sobres + valor total + hits) y la cuenta en
+ * vivo de lo que se va a regalar contra lo que entra. Al agregar se aparta en
+ * la carpeta («Reservada para …») y entra «por revisar» hasta confirmarla en
+ * la mano. Cuando sale en un sobre, la carpeta la marca vendida sola.
  */
+type FolderData = { list: { id: number; name: string }; cards: FolderCard[] };
+/** Como inputClass pero sin ancho completo (para filas con varios campos). */
+const fieldClass = inputClass.replace("w-full ", "");
+type SortKey = "spot" | "value_desc" | "value_asc";
+const SHOW_STEP = 120;
+
 function FolderAdd({
   poolId,
+  priceMxn,
   run,
   busy,
 }: {
   poolId: number;
+  priceMxn: number;
   run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
   busy: string | null;
 }) {
-  const [folder, setFolder] = useState(() => (typeof window !== "undefined" && window.localStorage.getItem("mystery-folder")) || "282");
-  const [query, setQuery] = useState("");
-  const [data, setData] = useState<{ list: { id: number; name: string }; cards: FolderCard[] } | null>(null);
+  const [folders, setFolders] = useState<{ id: number; name: string; cards: number }[]>([]);
+  const [folder, setFolder] = useState(() => {
+    if (typeof window === "undefined") return "282";
+    return new URLSearchParams(window.location.search).get("folder") || window.localStorage.getItem("mystery-folder") || "282";
+  });
+  const [data, setData] = useState<FolderData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [reload, setReload] = useState(0);
+  // Filtros
+  const [query, setQuery] = useState("");
+  const [pageFrom, setPageFrom] = useState("");
+  const [pageTo, setPageTo] = useState("");
+  const [minMxn, setMinMxn] = useState("");
+  const [maxMxn, setMaxMxn] = useState("");
+  const [tiers, setTiers] = useState<Set<Tier>>(new Set<Tier>(["hit", "good", "normal"]));
+  const [onlyFree, setOnlyFree] = useState(true);
+  const [onlyPicked, setOnlyPicked] = useState(false);
+  const [sort, setSort] = useState<SortKey>("spot");
+  const [shown, setShown] = useState(SHOW_STEP);
+  // Armar automático
+  const [autoOpen, setAutoOpen] = useState(false);
+  const [autoCount, setAutoCount] = useState("50");
+  const [autoTarget, setAutoTarget] = useState(String(Math.round(50 * priceMxn * 0.7)));
+  const [autoHits, setAutoHits] = useState("10");
+  const [autoTop, setAutoTop] = useState("");
+  const [autoNotes, setAutoNotes] = useState<string[]>([]);
+
+  useEffect(() => {
+    api<{ folders: { id: number; name: string; cards: number }[] }>(undefined, "folders=1")
+      .then((out) => setFolders(out.folders))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const id = folder.trim();
@@ -1148,32 +1208,70 @@ function FolderAdd({
       setData(null);
       return;
     }
-    const t = window.setTimeout(async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const out = await api<{ list: { id: number; name: string }; cards: FolderCard[] }>(
-          undefined,
-          `folder=${id}&q=${encodeURIComponent(query.trim())}`
-        );
+    let alive = true;
+    setLoading(true);
+    setError(null);
+    api<FolderData>(undefined, `folder=${id}`)
+      .then((out) => {
+        if (!alive) return;
         setData(out);
         window.localStorage.setItem("mystery-folder", id);
-      } catch (e) {
-        setData(null);
-        setError((e as Error).message);
-      } finally {
-        setLoading(false);
-      }
-    }, 300);
-    return () => window.clearTimeout(t);
-  }, [folder, query, reload]);
+      })
+      .catch((e) => alive && (setData(null), setError((e as Error).message)))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [folder, reload]);
 
+  // Viene del botón «Armar Mystery» de la carpeta (#armar): bajar hasta aquí una vez.
+  const sectionRef = useRef<HTMLElement>(null);
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!data || scrolled.current || typeof window === "undefined" || window.location.hash !== "#armar") return;
+    scrolled.current = true;
+    sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [data]);
+
+  const tierOf = useCallback((c: FolderCard) => tierOfCard(c, priceMxn), [priceMxn]);
   // La misma carta en varios lugares de la carpeta: ¿de verdad hay tantas?
   const copiesOf = useMemo(() => {
     const m = new Map<number, number>();
-    for (const c of data?.cards ?? []) m.set(c.cardId, (m.get(c.cardId) ?? 0) + 1);
+    for (const c of data?.cards ?? []) if (c.state !== "vendida") m.set(c.cardId, (m.get(c.cardId) ?? 0) + 1);
     return m;
   }, [data]);
+  const byId = useMemo(() => new Map((data?.cards ?? []).map((c) => [c.listCardId, c])), [data]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const num = (v: string) => (v.trim() === "" ? null : Number(v));
+    const [pf, pt, mn, mx] = [num(pageFrom), num(pageTo), num(minMxn), num(maxMxn)];
+    const list = (data?.cards ?? []).filter((c) => {
+      if (onlyPicked && !picked.has(c.listCardId)) return false;
+      if (onlyFree && c.state !== "libre") return false;
+      if (q && !c.code.toLowerCase().includes(q) && !c.name.toLowerCase().includes(q)) return false;
+      if (pf != null && (c.page ?? 0) < pf) return false;
+      if (pt != null && (c.page ?? 0) > pt) return false;
+      if (mn != null && (c.valueMxn ?? 0) < mn) return false;
+      if (mx != null && (c.valueMxn ?? Infinity) > mx) return false;
+      return tiers.has(tierOf(c));
+    });
+    if (sort === "value_desc") list.sort((a, b) => (b.valueMxn ?? -1) - (a.valueMxn ?? -1));
+    else if (sort === "value_asc") list.sort((a, b) => (a.valueMxn ?? Infinity) - (b.valueMxn ?? Infinity));
+    return list;
+  }, [data, query, pageFrom, pageTo, minMxn, maxMxn, tiers, onlyFree, onlyPicked, picked, sort, tierOf]);
+
+  useEffect(() => setShown(SHOW_STEP), [query, pageFrom, pageTo, minMxn, maxMxn, tiers, onlyFree, onlyPicked, sort, folder]);
+
+  const pickedCards = useMemo(() => Array.from(picked).map((id) => byId.get(id)).filter((c): c is FolderCard => !!c), [picked, byId]);
+  const sum = useMemo(() => summarize(pickedCards, priceMxn), [pickedCards, priceMxn]);
+  const freeFiltered = filtered.filter((c) => c.state === "libre");
+  const freeTotal = (data?.cards ?? []).filter((c) => c.state === "libre").length;
+  const pickedDupes = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const c of pickedCards) m.set(c.cardId, (m.get(c.cardId) ?? 0) + 1);
+    return Array.from(m.values()).filter((n) => n > 1).length;
+  }, [pickedCards]);
 
   const toggle = (id: number) =>
     setPicked((prev) => {
@@ -1182,18 +1280,75 @@ function FolderAdd({
       else next.add(id);
       return next;
     });
+  const toggleTier = (t: Tier) =>
+    setTiers((prev) => {
+      const next = new Set(prev);
+      if (next.has(t)) next.delete(t);
+      else next.add(t);
+      return next.size ? next : prev;
+    });
+
+  const suggest = () => {
+    // Sobre lo que pasa los filtros (p. ej. solo ciertas páginas), siempre libres.
+    const out = suggestMysteryPool(freeFiltered, {
+      count: Number(autoCount) || 0,
+      targetMxn: Number(autoTarget) || 0,
+      hits: Number(autoHits) || 0,
+      priceMxn,
+      topPrizeMaxMxn: autoTop.trim() ? Number(autoTop) : null,
+    });
+    setPicked(new Set(out.ids));
+    setAutoNotes(out.notes);
+    setOnlyPicked(true);
+    setSort("value_desc");
+  };
+
+  const add = async () => {
+    const out = await run("folder-add", { op: "add_from_list", poolId, listCardIds: Array.from(picked) });
+    if (out) {
+      setPicked(new Set());
+      setOnlyPicked(false);
+      setAutoNotes([]);
+      setReload((n) => n + 1);
+    }
+  };
+
+  const tierChip: Record<Tier, { label: string; on: string }> = {
+    hit: { label: "🔥 Hits", on: "bg-rose-600 text-white" },
+    good: { label: "✨ Buenas", on: "bg-violet-600 text-white" },
+    normal: { label: "Normales", on: "bg-slate-800 text-white" },
+  };
 
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
+    <section ref={sectionRef} id="armar" className="flex scroll-mt-20 flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
       <h3 className="flex flex-col">
         <span className="flex items-center gap-1.5 text-sm font-black text-slate-900">
-          <FolderOpen className="h-4 w-4" /> Agregar desde una carpeta
+          <FolderOpen className="h-4 w-4" /> Armar desde la carpeta
         </span>
         <span className="text-xs text-slate-500">
-          Cada fila es una carta física en su lugar. Se aparta en la carpeta y entra «por revisar» hasta que la confirmes en la mano.
+          Tu carpeta es el inventario: cada fila es una carta física en su lugar. Al agregarla se aparta ahí, entra «por revisar» y, cuando
+          sale en un sobre, la carpeta la marca vendida sola.
         </span>
       </h3>
-      <div className="flex flex-wrap gap-2">
+
+      {/* Carpeta */}
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          value={folders.some((f) => String(f.id) === folder) ? folder : ""}
+          onChange={(e) => {
+            if (!e.target.value) return;
+            setFolder(e.target.value);
+            setPicked(new Set());
+          }}
+          className={`${fieldClass} min-w-0 flex-1 sm:w-80 sm:flex-none`}
+        >
+          <option value="">{folders.length ? "Elige una carpeta…" : "Carpeta (id) →"}</option>
+          {folders.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.name} · {f.cards} cartas
+            </option>
+          ))}
+        </select>
         <input
           value={folder}
           onChange={(e) => {
@@ -1201,79 +1356,255 @@ function FolderAdd({
             setPicked(new Set());
           }}
           inputMode="numeric"
-          placeholder="Carpeta (id)"
-          className={`${inputClass} w-28`}
+          placeholder="id"
+          className={`${fieldClass} w-20`}
+          aria-label="Id de la carpeta"
         />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Código o nombre (vacío = toda la carpeta)" className={`${inputClass} flex-1`} />
-        <button
-          type="button"
-          disabled={busy !== null || !picked.size}
-          onClick={async () => {
-            const out = await run("folder-add", { op: "add_from_list", poolId, listCardIds: Array.from(picked) });
-            if (out) {
-              setPicked(new Set());
-              setReload((n) => n + 1);
-            }
-          }}
-          className={`${btn} bg-violet-600 text-white`}
-        >
-          {busy === "folder-add" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Agregar {picked.size || ""}
-        </button>
+        {data ? (
+          <a href={`/lists/${data.list.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-bold text-violet-700">
+            Abrir «{data.list.name}» <ExternalLink className="h-3 w-3" />
+          </a>
+        ) : null}
+        {loading ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : null}
       </div>
-      {data ? <span className="text-xs font-semibold text-slate-500">Carpeta «{data.list.name}» · {data.cards.length} cartas{data.cards.length >= 80 ? " (busca para ver más)" : ""}</span> : null}
-      {loading ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : null}
       {error ? <p className="text-xs font-semibold text-rose-600">{error}</p> : null}
-      {data?.cards.length ? (
-        <ul className="grid max-h-[420px] grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
-          {data.cards.map((c) => {
-            const free = c.state === "libre";
-            const many = (copiesOf.get(c.cardId) ?? 0) > 1;
-            return (
-              <li key={c.listCardId}>
-                <label
-                  className={`flex items-center gap-2 rounded-xl p-1.5 ring-1 ${
-                    picked.has(c.listCardId) ? "bg-violet-50 ring-violet-300" : "bg-slate-50 ring-slate-200"
-                  } ${free ? "cursor-pointer" : "opacity-55"}`}
+
+      {data ? (
+        <>
+          {/* Armar automático */}
+          <div className="rounded-2xl bg-gradient-to-br from-violet-50 to-amber-50 p-3 ring-1 ring-violet-200">
+            <button type="button" onClick={() => setAutoOpen((v) => !v)} className="flex w-full items-center justify-between gap-2 text-left">
+              <span className="flex flex-col">
+                <span className="flex items-center gap-1.5 text-sm font-black text-violet-900">
+                  <Sparkles className="h-4 w-4" /> Armar automático
+                </span>
+                <span className="text-[11px] text-violet-800/80">
+                  Dices cuántos sobres, cuánto quieres repartir y cuántos hits; te propone las cartas (de las libres que pasan los filtros).
+                </span>
+              </span>
+              <ChevronDown className={`h-4 w-4 shrink-0 text-violet-700 transition ${autoOpen ? "rotate-180" : ""}`} />
+            </button>
+            {autoOpen ? (
+              <div className="mt-3 flex flex-col gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <NumField label="Sobres" value={autoCount} onChange={setAutoCount} />
+                  <NumField label="Valor total (MXN)" value={autoTarget} onChange={setAutoTarget} hint={`entra ${money((Number(autoCount) || 0) * priceMxn)}`} />
+                  <NumField label="Hits" value={autoHits} onChange={setAutoHits} hint={`≥ ${money(priceMxn * 3)} c/u`} />
+                  <NumField label="Premio mayor hasta" value={autoTop} onChange={setAutoTop} hint="vacío = 12 % del total" />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={suggest} className={`${btn} bg-violet-600 text-white`}>
+                    <Sparkles className="h-4 w-4" /> Proponer cartas
+                  </button>
+                  <span className="text-[11px] font-semibold text-violet-900/70">
+                    Usa {freeFiltered.length} libres de {freeTotal}. Para limitarlo (p. ej. páginas 1–10), ajusta los filtros de abajo.
+                  </span>
+                </div>
+                {autoNotes.map((n) => (
+                  <p key={n} className="text-xs font-bold text-amber-800">
+                    ⚠️ {n}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Filtros */}
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-2">
+              <div className="relative min-w-[180px] flex-1">
+                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Código o nombre" className={`${inputClass} pl-9`} />
+              </div>
+              <RangeField label="Pág." from={pageFrom} to={pageTo} setFrom={setPageFrom} setTo={setPageTo} />
+              <RangeField label="$" from={minMxn} to={maxMxn} setFrom={setMinMxn} setTo={setMaxMxn} />
+              <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={`${fieldClass} w-32`} aria-label="Orden">
+                <option value="spot">Por lugar</option>
+                <option value="value_desc">Valor ↓</option>
+                <option value="value_asc">Valor ↑</option>
+              </select>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["hit", "good", "normal"] as Tier[]).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => toggleTier(t)}
+                  className={`rounded-full px-2.5 py-1 text-xs font-black ${tiers.has(t) ? tierChip[t].on : "bg-slate-100 text-slate-400"}`}
                 >
-                  <input
-                    type="checkbox"
-                    disabled={!free}
-                    checked={picked.has(c.listCardId)}
-                    onChange={() => toggle(c.listCardId)}
-                    className="h-4 w-4 shrink-0 accent-violet-600"
-                  />
-                  {c.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.imageUrl} alt="" className="h-14 w-10 shrink-0 rounded object-cover" loading="lazy" />
-                  ) : null}
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-xs font-black text-slate-900">
-                      {c.code} · {c.name}
-                    </span>
-                    <span className="truncate text-[11px] text-slate-500">
-                      {[c.rarity, c.alternateArt, c.region].filter(Boolean).join(" · ")} · {money(c.valueMxn)}
-                    </span>
-                    <span className="text-[11px] font-bold text-violet-700">
-                      pág. {c.page ?? "?"} · fila {c.row ?? "?"} · col. {c.column ?? "?"}
-                    </span>
-                    {many ? (
-                      <span className="text-[10px] font-black text-rose-600">
-                        ⚠️ {copiesOf.get(c.cardId)} lugares con esta carta: ¿de verdad tienes {copiesOf.get(c.cardId)}?
+                  {tierChip[t].label}
+                </button>
+              ))}
+              <label className="ml-1 flex items-center gap-1 text-xs font-bold text-slate-600">
+                <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} className="accent-violet-600" /> Solo libres
+              </label>
+              <label className="flex items-center gap-1 text-xs font-bold text-slate-600">
+                <input type="checkbox" checked={onlyPicked} onChange={(e) => setOnlyPicked(e.target.checked)} className="accent-violet-600" /> Solo elegidas
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-slate-500">
+                {filtered.length} en la vista · {freeFiltered.length} libres
+              </span>
+              <button
+                type="button"
+                disabled={!freeFiltered.length}
+                onClick={() => setPicked((prev) => new Set([...Array.from(prev), ...freeFiltered.map((c) => c.listCardId)]))}
+                className="rounded-full bg-violet-100 px-2.5 py-1 font-black text-violet-700 disabled:opacity-40"
+              >
+                + Elegir las {freeFiltered.length} libres de la vista
+              </button>
+              {picked.size ? (
+                <button type="button" onClick={() => setPicked(new Set())} className="rounded-full bg-slate-100 px-2.5 py-1 font-black text-slate-600">
+                  Quitar selección
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Cartas */}
+          {filtered.length ? (
+            <ul className="grid max-h-[520px] grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
+              {filtered.slice(0, shown).map((c) => {
+                const free = c.state === "libre";
+                const many = (copiesOf.get(c.cardId) ?? 0) > 1;
+                const tier = tierOf(c);
+                const on = picked.has(c.listCardId);
+                return (
+                  <li key={c.listCardId}>
+                    <label
+                      className={`flex items-center gap-2 rounded-xl p-1.5 ring-1 ${on ? "bg-violet-50 ring-violet-400" : "bg-slate-50 ring-slate-200"} ${
+                        free ? "cursor-pointer" : "opacity-55"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        disabled={!free}
+                        checked={on}
+                        onChange={() => toggle(c.listCardId)}
+                        className="h-4 w-4 shrink-0 accent-violet-600"
+                      />
+                      {c.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={c.imageUrl} alt="" className="h-14 w-10 shrink-0 rounded object-cover" loading="lazy" />
+                      ) : null}
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-xs font-black text-slate-900">
+                          {c.code} · {c.name}
+                        </span>
+                        <span className="truncate text-[11px] text-slate-500">{[c.rarity, c.alternateArt, c.region].filter(Boolean).join(" · ")}</span>
+                        <span className="text-[11px] font-bold text-violet-700">
+                          pág. {c.page ?? "?"} · fila {c.row ?? "?"} · col. {c.column ?? "?"}
+                        </span>
+                        {many && free ? (
+                          <span className="text-[10px] font-black text-rose-600">
+                            ⚠️ {copiesOf.get(c.cardId)} lugares con esta carta: ¿de verdad tienes {copiesOf.get(c.cardId)}?
+                          </span>
+                        ) : null}
                       </span>
-                    ) : null}
+                      <span className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="text-sm font-black text-slate-900">{money(c.valueMxn)}</span>
+                        {free ? (
+                          tier !== "normal" ? (
+                            <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${tier === "hit" ? "bg-rose-100 text-rose-700" : "bg-violet-100 text-violet-700"}`}>
+                              {tier === "hit" ? "HIT" : "Buena"}
+                            </span>
+                          ) : null
+                        ) : (
+                          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${FOLDER_STATE[c.state].className}`}>
+                            {FOLDER_STATE[c.state].label}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+              {filtered.length > shown ? (
+                <li className="sm:col-span-2 xl:col-span-3">
+                  <button
+                    type="button"
+                    onClick={() => setShown((n) => n + SHOW_STEP)}
+                    className="w-full rounded-xl bg-slate-100 py-2 text-xs font-black text-slate-600"
+                  >
+                    Ver {Math.min(SHOW_STEP, filtered.length - shown)} más ({filtered.length - shown} restantes)
+                  </button>
+                </li>
+              ) : null}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-400">Nada con estos filtros.</p>
+          )}
+
+          {/* La cuenta de lo elegido */}
+          {picked.size ? (
+            <div className="sticky bottom-2 z-10 flex flex-col gap-1.5 rounded-2xl bg-slate-900 p-2.5 text-white shadow-xl sm:flex-row sm:items-center sm:gap-2 sm:p-3">
+              <div className="grid flex-1 grid-cols-4 gap-2 sm:grid-cols-6">
+                <MiniStat label="Cartas" value={String(sum.count)} />
+                <MiniStat label="Valor" value={money(sum.total)} />
+                <MiniStat label="Entra" value={money(sum.revenue)} hint={`${money(priceMxn)} c/u`} className="hidden sm:flex" />
+                <MiniStat
+                  label={sum.margin >= 0 ? "Ganas" : "Pierdes"}
+                  value={money(Math.abs(sum.margin))}
+                  tone={sum.margin >= 0 ? "text-lime-300" : "text-rose-300"}
+                />
+                <MiniStat
+                  label="Promedio"
+                  value={money(sum.avg)}
+                  hint={`${Math.round((sum.avg / priceMxn) * 100)}% del sobre`}
+                  className="hidden sm:flex"
+                />
+                <MiniStat label="Niveles" value={`🔥${sum.tiers.hit} ✨${sum.tiers.good} · ${sum.tiers.normal}`} hint={`premio ${money(sum.top)}`} />
+              </div>
+              <div className="flex flex-col gap-1 sm:items-end">
+                {pickedDupes || sum.unpriced ? (
+                  <span className="hidden text-[10px] font-bold text-amber-300 sm:block">
+                    {pickedDupes ? `${pickedDupes} carta(s) repetidas en la selección` : ""}
+                    {pickedDupes && sum.unpriced ? " · " : ""}
+                    {sum.unpriced ? `${sum.unpriced} sin precio` : ""}
                   </span>
-                  <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-black ${FOLDER_STATE[c.state].className}`}>
-                    {FOLDER_STATE[c.state].label}
-                  </span>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      ) : data ? (
-        <p className="text-sm text-slate-400">Nada con eso en la carpeta.</p>
+                ) : null}
+                <button type="button" disabled={busy !== null} onClick={add} className={`${btn} h-9 bg-lime-300 text-slate-900 sm:h-10`}>
+                  {busy === "folder-add" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Agregar {picked.size} al pool
+                </button>
+              </div>
+            </div>
+          ) : null}
+        </>
       ) : null}
     </section>
+  );
+}
+
+function NumField({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
+  return (
+    <label className="flex flex-col gap-0.5">
+      <span className="text-[10px] font-black uppercase tracking-wide text-violet-900/70">{label}</span>
+      <input value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" className={inputClass} />
+      {hint ? <span className="text-[10px] font-semibold text-violet-900/60">{hint}</span> : null}
+    </label>
+  );
+}
+
+function RangeField({ label, from, to, setFrom, setTo }: { label: string; from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }) {
+  const clean = (v: string) => v.replace(/[^\d]/g, "");
+  return (
+    <div className="flex h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 text-sm">
+      <span className="text-xs font-black text-slate-500">{label}</span>
+      <input value={from} onChange={(e) => setFrom(clean(e.target.value))} placeholder="desde" inputMode="numeric" className="w-14 bg-transparent outline-none" />
+      <span className="text-slate-300">–</span>
+      <input value={to} onChange={(e) => setTo(clean(e.target.value))} placeholder="hasta" inputMode="numeric" className="w-14 bg-transparent outline-none" />
+    </div>
+  );
+}
+
+function MiniStat({ label, value, hint, tone, className }: { label: string; value: string; hint?: string; tone?: string; className?: string }) {
+  return (
+    <div className={`${className ?? "flex"} min-w-0 flex-col`}>
+      <span className="text-[10px] font-black uppercase tracking-wide text-white/50">{label}</span>
+      <span className={`truncate text-sm font-black ${tone ?? "text-white"}`}>{value}</span>
+      {hint ? <span className="truncate text-[10px] text-white/50">{hint}</span> : null}
+    </div>
   );
 }
 

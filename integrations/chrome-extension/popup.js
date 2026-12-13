@@ -42,6 +42,7 @@ function renderStatus(status = {}, note) {
       ? `Lista de órdenes: ${status.orderListCount ?? 0} · leída ${fmt(status.lastOrderListAt)}`
       : "Lista de órdenes: aún no leída (se lee sola cada ~2 min)"
   );
+  if (status.lastStockAt) line("", `Stock de productos: ${status.stockCount ?? 0} · enviado ${fmt(status.lastStockAt)}`);
   if (status.queue) line("warn", `Pendientes por enviar: ${status.queue}`);
   line("", `Compras: ${status.ordersFound || 0} · Votos: ${status.votesFound || 0} · v${status.version || "?"}`);
 }

@@ -15,6 +15,7 @@ import {
   type MysteryVideoSlot,
   type MysteryVideos,
 } from "@/lib/live-overlay/mystery";
+import { listProductStock } from "./productStock";
 import { LIVE_SANDBOX_LIVE_ID, isLiveSandbox } from "./sandbox";
 import { isPlatformVoided } from "./types";
 
@@ -545,9 +546,15 @@ async function priceMap(cardIds: (number | null)[]) {
 export async function listMysteryPools() {
   const pools = await prisma.mysteryPool.findMany({ orderBy: [{ status: "asc" }, { createdAt: "desc" }] });
   const counts = await prisma.mysteryPoolCard.groupBy({ by: ["poolId", "status"], _count: { _all: true } });
+  const stock = await listProductStock(PLATFORM);
   return pools.map((pool) => {
     const of = (status: string) => counts.find((c) => c.poolId === pool.id && c.status === status)?._count._all ?? 0;
-    return { ...pool, available: of("AVAILABLE"), drawn: of("DRAWN") };
+    // Productos de Palmstreet cuyo nombre contiene el texto del pool (null = aún no hay lectura).
+    const matched = stock.filter((p) => matchesMysteryProduct(p.title, pool.productMatch));
+    const palmstreet = stock.length
+      ? { quantity: matched.reduce((sum, p) => sum + p.quantity, 0), products: matched.map((p) => ({ title: p.title, quantity: p.quantity })) }
+      : null;
+    return { ...pool, available: of("AVAILABLE"), drawn: of("DRAWN"), palmstreet };
   });
 }
 
@@ -857,6 +864,54 @@ export async function searchCardsForMystery(query: string, region: string | null
 
 // ─── Salud del live 24/7 (panel de /admin/mystery) ─────────────────────────
 
+/** Una lectura del stock más vieja que esto ya no es confiable (extensión cerrada). */
+const STOCK_STALE_MS = 15 * 60_000;
+
+/**
+ * Stock en Palmstreet vs cartas del pool que recibe las compras.
+ *  - over:  Palmstreet puede vender más sobres que cartas → esas compras saldrían
+ *           "sin carta" (reembolso). Lo grave.
+ *  - under: Palmstreet se agota antes que el pool (sobran cartas sin vender).
+ *  - no_match: ningún producto de Palmstreet contiene el texto del pool.
+ *  - no_data: la extensión aún no ha leído los Listings.
+ * La lectura es de hace unos minutos: las cartas que salieron DESPUÉS de leerla
+ * se suman al pool para comparar contra la misma hora.
+ */
+export type MysteryStockCheck = {
+  poolId: number;
+  poolName: string;
+  productMatch: string;
+  state: "ok" | "over" | "under" | "no_match" | "no_data";
+  stale: boolean;
+  seenAt: string | null;
+  palmstreet: number;
+  pool: number;
+  diff: number;
+  products: { title: string; quantity: number; availability: string | null; visibility: string | null }[];
+};
+
+export async function getMysteryStockCheck(): Promise<MysteryStockCheck | null> {
+  const pool = await receivingMysteryPool();
+  if (!pool) return null;
+  const [stock, available] = await Promise.all([
+    listProductStock(PLATFORM),
+    prisma.mysteryPoolCard.count({ where: { poolId: pool.id, status: "AVAILABLE" } }),
+  ]);
+  const base = { poolId: pool.id, poolName: pool.name, productMatch: pool.productMatch, pool: available };
+  if (!stock.length) return { ...base, state: "no_data", stale: true, seenAt: null, palmstreet: 0, diff: 0, products: [] };
+  const seen = new Date(Math.max(...stock.map((p) => p.seenAt.getTime())));
+  const stale = Date.now() - seen.getTime() > STOCK_STALE_MS;
+  const matched = stock.filter((p) => matchesMysteryProduct(p.title, pool.productMatch));
+  const products = matched.map((p) => ({ title: p.title, quantity: p.quantity, availability: p.availability, visibility: p.visibility }));
+  if (!matched.length) return { ...base, state: "no_match", stale, seenAt: seen.toISOString(), palmstreet: 0, diff: 0, products };
+  const palmstreet = matched.reduce((sum, p) => sum + p.quantity, 0);
+  const drawnSince = await prisma.mysteryDraw.count({
+    where: { poolId: pool.id, poolCardId: { not: null }, returnedAt: null, createdAt: { gt: seen } },
+  });
+  const diff = palmstreet - (available + drawnSince);
+  return { ...base, state: diff > 0 ? "over" : diff < 0 ? "under" : "ok", stale, seenAt: seen.toISOString(), palmstreet, diff, products };
+}
+
 /** Una compra del producto que no sacó carta (no había pool recibiendo). */
 export type MysteryUnhandledOrder = { id: number; username: string; productName: string; quantity: number; createdAt: string };
 
@@ -924,9 +979,11 @@ export async function getMysteryHealth(overlayToken: string | null) {
         select: { mainSeenAt: true },
       })
     : null;
+  const stock = await getMysteryStockCheck().catch(() => null);
   return {
     unhandled,
     missedReveals,
+    stock,
     extension: live ? { liveId: live.liveId, lastSeenAt: live.lastSeenAt.toISOString(), endedAt: live.endedAt?.toISOString() ?? null } : null,
     overlaySeenAt: overlay?.mainSeenAt?.toISOString() ?? null,
   };

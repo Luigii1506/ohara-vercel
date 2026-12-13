@@ -11,7 +11,8 @@
  *   detecta y muestra un aviso en la página para recargarla.
  *
  * Chat/órdenes: solo en la página del broadcast (/seller/broadcast…?live_id=…).
- * Repeticiones (link del video de lives pasados): en cualquier página del portal.
+ * Repeticiones (link del video de lives pasados) y stock de los productos: en
+ * cualquier página del portal.
  */
 (() => {
   if (window.__oharaLiveContent && window.__oharaLiveContent === chrome.runtime?.id) return;
@@ -72,6 +73,13 @@
       if (typeof msg.url !== "string" || !REC_RE.test(msg.url)) return;
       const str = (v) => (typeof v === "string" && v.length < 300 ? v : null);
       send({ type: "recording", url: msg.url, title: str(msg.title), startedAt: str(msg.startedAt), endedAt: str(msg.endedAt) });
+      return;
+    }
+    // Stock de los productos (Listings): en cualquier página del portal.
+    if (msg.type === "stock") {
+      const products = msg.data && Array.isArray(msg.data.products) ? msg.data.products : null;
+      if (!products || products.length > 2000) return;
+      send({ type: "stock", data: { complete: msg.data.complete === true, products } });
       return;
     }
     const liveId = liveIdNow();

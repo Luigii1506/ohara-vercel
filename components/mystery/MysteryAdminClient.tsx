@@ -34,6 +34,8 @@ type PoolRow = {
   activatedAt: string | null;
   available: number;
   drawn: number;
+  /** Stock en Palmstreet de los productos que coinciden (null = sin lectura de la extensión). */
+  palmstreet?: { quantity: number; products: { title: string; quantity: number }[] } | null;
 };
 type CardGroup = {
   key: string;
@@ -117,7 +119,83 @@ type Health = {
   missedReveals: number;
   extension: { liveId: string; lastSeenAt: string; endedAt: string | null } | null;
   overlaySeenAt: string | null;
+  stock: StockCheck | null;
 };
+type StockCheck = {
+  poolId: number;
+  poolName: string;
+  productMatch: string;
+  state: "ok" | "over" | "under" | "no_match" | "no_data";
+  stale: boolean;
+  seenAt: string | null;
+  palmstreet: number;
+  pool: number;
+  diff: number;
+  products: { title: string; quantity: number; availability: string | null; visibility: string | null }[];
+};
+
+/**
+ * Stock del producto en Palmstreet vs cartas del pool que recibe las compras.
+ * Lo grave es "over": Palmstreet vendería sobres sin carta (reembolsos).
+ */
+function StockPanel({ stock, sandbox }: { stock: StockCheck; sandbox: boolean }) {
+  const list = stock.products.length ? (
+    <span className="flex flex-col text-[11px] text-slate-600">
+      {stock.products.map((p) => (
+        <span key={p.title}>
+          · {p.title}: <b>{p.quantity}</b>
+          {p.visibility === "private" ? " (privado)" : ""}
+        </span>
+      ))}
+    </span>
+  ) : null;
+  const when = stock.seenAt ? `leído ${agoOf(stock.seenAt)}` : "";
+  const stale = stock.stale && stock.state !== "no_data" ? (
+    <span className="text-[11px] font-semibold text-amber-800">
+      Ojo: la lectura es vieja ({when}). Deja abierta una pestaña del portal de Palmstreet con la extensión 0.6.0 o más nueva.
+    </span>
+  ) : null;
+  const box = (tone: "ok" | "warn" | "bad", title: string, body: string) => (
+    <div
+      className={`flex flex-col gap-1 rounded-2xl p-3 text-xs ring-1 ${
+        tone === "ok" ? "bg-emerald-50 text-emerald-900 ring-emerald-200" : tone === "warn" ? "bg-amber-50 text-amber-900 ring-amber-200" : "bg-rose-50 text-rose-900 ring-rose-200"
+      }`}
+    >
+      <span className="font-black">{title}</span>
+      <span>{body}</span>
+      {list}
+      {stale}
+    </div>
+  );
+  const name = `«${stock.poolName}»`;
+  if (stock.state === "no_data")
+    return sandbox
+      ? null
+      : box(
+          "warn",
+          "Stock de Palmstreet: sin lectura",
+          "La extensión (0.6.0 o más nueva) lee la cantidad de tus productos en cualquier pestaña del portal de Palmstreet. Abre una y espera unos minutos."
+        );
+  if (stock.state === "no_match")
+    return box(
+      "warn",
+      `Stock de Palmstreet: ningún producto contiene «${stock.productMatch}»`,
+      `Las compras de ${name} se reconocen por ese texto en el nombre del producto. Revisa que el producto exista en Palmstreet con ese nombre.`
+    );
+  if (stock.state === "over")
+    return box(
+      "bad",
+      `⚠️ Palmstreet tiene ${stock.palmstreet} y al pool ${name} le quedan ${stock.palmstreet - stock.diff} cartas`,
+      `Palmstreet puede vender ${stock.diff} sobre(s) de más: saldrían sin carta y habría que reembolsarlos. Baja la cantidad del producto en Palmstreet a ${stock.palmstreet - stock.diff} o carga más cartas.`
+    );
+  if (stock.state === "under")
+    return box(
+      "warn",
+      `Palmstreet tiene ${stock.palmstreet} y al pool ${name} le quedan ${stock.palmstreet - stock.diff} cartas`,
+      `Palmstreet se agotará con ${-stock.diff} carta(s) todavía en el pool. Si quieres venderlas, sube la cantidad en Palmstreet a ${stock.palmstreet - stock.diff}.`
+    );
+  return box("ok", `✓ Stock cuadra: Palmstreet ${stock.palmstreet} = ${stock.palmstreet - stock.diff} cartas en ${name}`, when);
+}
 
 const agoOf = (iso: string | null) => {
   if (!iso) return null;
@@ -168,6 +246,7 @@ function HealthPanel({
             )}
         {chip(obsOk, "Overlay en OBS", health.overlaySeenAt ? `último aviso ${agoOf(health.overlaySeenAt)}` : "no se ha abierto")}
       </div>
+      {health.stock ? <StockPanel stock={health.stock} sandbox={sandbox} /> : null}
       {health.unhandled.length ? (
         <div className="flex flex-col gap-1 rounded-2xl bg-rose-50 p-3 text-xs text-rose-900 ring-1 ring-rose-200">
           <span className="font-black">
@@ -309,6 +388,7 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
               <span className="font-bold">{pool.name}</span>
               <span className={`text-[11px] ${selectedId === pool.id && !creating ? "text-violet-100" : "text-slate-500"}`}>
                 Quedan {pool.available} de {pool.available + pool.drawn}
+                {pool.palmstreet ? ` · Palmstreet ${pool.palmstreet.quantity}` : ""}
               </span>
             </span>
             <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${STATUS_META[pool.status].className}`}>
@@ -512,7 +592,7 @@ function PoolView({
         {pool.status === "ACTIVE" ? (
           <p className="rounded-2xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
             Activo: cada orden nueva de «{pool.productMatch}» saca carta sola y el overlay la revela. Mantén la cantidad del producto en
-            Palmstreet igual a las cartas que quedan ({stats.remaining}).
+            Palmstreet igual a las cartas que quedan ({stats.remaining}); arriba, en la salud, ves si cuadra.
           </p>
         ) : null}
 

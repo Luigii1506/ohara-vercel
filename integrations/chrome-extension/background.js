@@ -245,6 +245,7 @@ async function heartbeat() {
     }
     flush();
     flushRecordings();
+    flushStock();
   } finally {
     heartbeatRunning = false;
   }
@@ -337,6 +338,30 @@ async function flushRecordings() {
   }
 }
 
+// ── Stock de los productos: solo la lectura más reciente, hasta que Ohara la recibe ──
+async function queueStock(data) {
+  await chrome.storage.local.set({ stockPending: { at: Date.now(), data } });
+  flushStock();
+}
+
+let stockFlushing = false;
+async function flushStock() {
+  if (stockFlushing) return;
+  stockFlushing = true;
+  try {
+    const { stockPending } = await chrome.storage.local.get("stockPending");
+    if (!stockPending) return;
+    const result = await post({ stock: stockPending.data });
+    if (!result.ok) return; // se reintenta en el siguiente latido
+    const { stockPending: now } = await chrome.storage.local.get("stockPending");
+    if (now && now.at === stockPending.at) await chrome.storage.local.remove("stockPending");
+    const count = Array.isArray(stockPending.data.products) ? stockPending.data.products.length : 0;
+    await setStatus({ lastStockAt: Date.now(), stockCount: count });
+  } finally {
+    stockFlushing = false;
+  }
+}
+
 let helloTimer = null;
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object") return false;
@@ -365,6 +390,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Repetición de un live pasado (link del video): aparte de la cola del chat.
   if (message.type === "recording" && typeof message.url === "string" && sender.url?.startsWith("https://seller.palmstreet.com/")) {
     queueRecording(message).catch(() => {});
+    return false;
+  }
+  // Stock de los productos (Listings del portal): aparte de la cola del chat.
+  if (message.type === "stock" && message.data && Array.isArray(message.data.products) && sender.url?.startsWith("https://seller.palmstreet.com/")) {
+    getConfig().then((cfg) => {
+      if (cfg.enabled) queueStock(message.data).catch(() => {});
+    });
     return false;
   }
   // ── Guías de J&T (panel de Envíos → jt-fill.js) ──────────────────────────

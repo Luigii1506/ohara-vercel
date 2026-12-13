@@ -382,14 +382,17 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   y la orden pasa a `OPENED` sola con las cartas en la nota. Valor = a mano o Market Price × USD/MXN;
   `tier` hit (≥3× el sobre o SEC/SP/manga sin precio) / good (≥ el sobre o alterna) / normal.
 - Overlay: `getOverlayMystery` pega `state.mystery` al leer (`board` si `showBoard`, `reveals` en curso o por venir).
-  `components/live-overlay/scenes/MysteryReveal.tsx`: escena de 11 s DENTRO de la zona segura (sobre que tiembla →
-  estalla → la carta gira → sello/rayos/confeti según tier, nombre, "Vale ≈ $X" solo si vale ≥ el sobre). Un solo
+  `components/live-overlay/scenes/MysteryReveal.tsx`: escena (15.8 s sin videos) DENTRO de la zona segura (sobre que tiembla →
+  estalla → la carta gira → sello/rayos/confeti según tier, nombre, "Vale ≈ $X MXN" SIEMPRE, y «📸 ¡Toma captura!»
+  1.4 s después: la carta se queda mín. 12 s, `MYSTERY_MIN_AFTER_MS`). Entre sobres hay 2.5 s de respiro (`MYSTERY_GAP_MS`). Un solo
   reloj con retraso negativo fijado al montar: recargar retoma en el mismo punto. Mientras revela, el HUD de la zona
   segura se oculta. `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
 - Sandbox: Live Desk → Fila de prueba → «Mystery» (usa el `productMatch` del pool activo; saca cartas de verdad y
   «Borrar todas» las regresa). Las órdenes `sandbox-local` solo se sortean en local y solo las ve el overlay de prueba.
 - Admin: crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
-  con «Devolver al pool» (cancelaciones). Un pool con sorteos no se borra (se cierra).
+  con «Devolver al pool» (cancelaciones). Un pool con sorteos no se borra (se cierra). Cada carta dice a quién le salió;
+  cada fila del registro se abre con TODO de la compra (comprador e id, orden, pago/estado en Palmstreet, horas, si OBS
+  la mostró) y dónde está la carta en la carpeta: reservas `reserved:mystery-<poolId>` (ver Apartados).
 - **Se acaba solo**: al sacar la última carta el pool pasa a `DRAFT` con `soldOutAt`; sigue recibiendo compras
   (`receivingMysteryPool`) como sorteos "sin carta" (video `soldOut`, reembolso) hasta que el dueño le mueva. Si regresa
   una carta, se reactiva solo. Pausado A MANO o cerrado = el sistema no decide: esas compras salen en el panel de salud
@@ -411,7 +414,7 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   `{ url, durationMs, tearAtMs }`): `idle` en bucle (video o imagen fija), `sale` al llegar la compra (va al estante; 1 vez por
   orden), `opening` cada sobre (`tearAtMs` = segundo en que se rompe), `hit|good|normal` cuando sale la carta, `soldOut`.
   **Tiempos por sobre** (`mysteryTiming`, fijados al sortear en `MysteryDraw.introMs/cardMs/durationMs`): venta hasta
-  `introMs` → apertura → la carta sale 1.1 s después de romperse (`cardMs`) → reacción (mín. 6.5 s, máx. 60 s el sobre). La fila
+  `introMs` → apertura → la carta sale 1.1 s después de romperse (`cardMs`) → reacción (mín. 12 s, máx. 60 s el sobre). La fila
   (`nextRevealSlot`, repeticiones, `compactRevealQueue`) usa la duración de cada sobre. Sin videos = los 11 s de siempre.
   `mysteryVideoAt` decide (puro); `MysteryVideoLayer` los pinta a pantalla completa DETRÁS del HUD (`isolate` + `z-[-1]`),
   precargados, con fundido de 350 ms entre videos (un video que termina antes se queda en su último cuadro). Con video de

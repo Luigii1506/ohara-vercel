@@ -235,6 +235,9 @@ La gente del stream (con o sin cuenta) aparta cartas de una carpeta pública par
 - UI: `components/lists/claims/` (panel en el visor de la carta, franja "Apartada" en la
   carpeta/cuadrícula/tabla, "Mis apartados", panel del dueño). Se prende por carpeta
   (`UserList.claimsEnabled`, apagado por defecto). Pensado para celular.
+- **Reservas del dueño** (cartas del pool de Mystery Pack): apartado `ACTIVE` con `guestKey` que empieza con
+  `reserved:` (`RESERVED_KEY_PREFIX`; no es sha256, nadie lo reclama ni lo paga). Nadie más la aparta ni entra a la
+  espera; la vista dice «Reservada para …». El dueño la libera o la marca pagada como cualquier apartado.
 - **Solo carpetas de un ADMIN** (`claimsAllowedFor`): en las de otros usuarios el servidor rechaza todo
   (403) y la página no muestra nada (`claimsAvailable` en `GET /api/lists/[id]`; el rol no sale en la respuesta).
 - **Importar carpeta** (`app/api/lists/import`) copia SOLO cartas, cantidades y su lugar + la forma de la

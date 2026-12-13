@@ -293,7 +293,8 @@ function BuyerCard({
         })}
       </ul>
 
-      <BuyerCheckout buyer={buyer} claims={claims} listName={listName} />
+      {/* Reserva del dueño (Mystery Pack…): no se le cobra a nadie. */}
+      {buyer.key.startsWith("g:reserved:") ? null : <BuyerCheckout buyer={buyer} claims={claims} listName={listName} />}
 
       {active.length ? (
         <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">

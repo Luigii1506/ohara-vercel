@@ -2245,6 +2245,11 @@ model MysteryDraw {
   /// a poner en fila sola (`replays` veces como máximo).
   shownAt    DateTime?
   replays    Int              @default(0)
+  /// Tiempos de su revelado, fijados al sortearlo (dependen de los videos):
+  /// video «venta» hasta introMs, la carta sale en cardMs, termina en durationMs.
+  introMs    Int              @default(0)
+  cardMs     Int              @default(3800)
+  durationMs Int              @default(11000)
   createdAt  DateTime         @default(now())
 
   @@unique([orderId, packIndex])
@@ -2284,7 +2289,7 @@ model MysterySettings {
   id            Int      @id @default(1)
   /// Capa de videos prendida (cubre todo el lienzo: solo para el live 24/7).
   videosEnabled Boolean  @default(false)
-  /// { idle, opening, hit, good, normal, soldOut }: { url }
+  /// { idle, sale, opening, hit, good, normal, soldOut }: { url, durationMs?, tearAtMs? (opening) }
   videos        Json?
   updatedAt     DateTime @updatedAt
 }

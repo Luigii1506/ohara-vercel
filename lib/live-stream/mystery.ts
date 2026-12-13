@@ -4,14 +4,18 @@ import prisma from "@/lib/prisma";
 import { getUsdMxnRate } from "@/lib/fx/usdMxn";
 import {
   MYSTERY_GAP_MS,
-  MYSTERY_REVEAL_MS,
+  MYSTERY_MAX_REVEAL_MS,
   matchesMysteryProduct,
   mysteryTier,
+  mysteryTiming,
+  normalizeMysteryVideos,
+  isMysteryImage,
   MYSTERY_VIDEO_SLOTS,
   type LiveOverlayMystery,
   type MysteryReveal,
   type MysteryShowcaseCard,
   type MysteryTier,
+  type MysteryVideo,
   type MysteryVideoSlot,
   type MysteryVideos,
 } from "@/lib/live-overlay/mystery";
@@ -51,7 +55,8 @@ const MAX_REPLAYS = 3;
 const REPLAY_WINDOW_MS = 24 * 3600_000;
 /** Candado de la fila de revelados (sorteos y repeticiones no chocan de hora). */
 const QUEUE_LOCK = 7_243_001;
-const SLOT_MS = MYSTERY_REVEAL_MS + MYSTERY_GAP_MS;
+/** Lo que ocupa un sobre en la fila (su revelado + el respiro). */
+const slotOf = (draw: { durationMs: number }) => draw.durationMs + MYSTERY_GAP_MS;
 
 export class MysteryError extends Error {
   constructor(
@@ -90,9 +95,9 @@ async function nextRevealSlot(tx: Prisma.TransactionClient, sandbox: boolean, no
   const last = await tx.mysteryDraw.findFirst({
     where: { returnedAt: null, ...liveScope(sandbox) },
     orderBy: { revealAt: "desc" },
-    select: { revealAt: true },
+    select: { revealAt: true, durationMs: true },
   });
-  return Math.max(now + LEAD_MS, last ? last.revealAt.getTime() + SLOT_MS : 0);
+  return Math.max(now + LEAD_MS, last ? last.revealAt.getTime() + slotOf(last) : 0);
 }
 
 /**
@@ -102,29 +107,39 @@ async function nextRevealSlot(tx: Prisma.TransactionClient, sandbox: boolean, no
  * estado (si nadie está viendo, no se gastan repeticiones). Devuelve cuántos.
  */
 export async function rescheduleMissedReveals(sandbox: boolean) {
-  const now = Date.now();
-  const missedWhere: Prisma.MysteryDrawWhereInput = {
+  const missedWhere = (now: number): Prisma.MysteryDrawWhereInput => ({
     returnedAt: null,
     shownAt: null,
     replays: { lt: MAX_REPLAYS },
-    revealAt: { gte: new Date(now - REPLAY_WINDOW_MS), lt: new Date(now - MYSTERY_REVEAL_MS - 3_000) },
+    revealAt: { gte: new Date(now - REPLAY_WINDOW_MS), lt: new Date(now - 3_000) },
     ...liveScope(sandbox),
-  };
+  });
+  // Ya terminó su ventana completa (cada sobre dura lo suyo) + 3 s de margen.
+  const over = (d: { revealAt: Date; durationMs: number }, now: number) => d.revealAt.getTime() + d.durationMs < now - 3_000;
   // Lectura barata primero: casi siempre no hay nada que hacer.
-  if (!(await prisma.mysteryDraw.findFirst({ where: missedWhere, select: { id: true } }))) return 0;
+  const peek = await prisma.mysteryDraw.findMany({
+    where: missedWhere(Date.now()),
+    select: { revealAt: true, durationMs: true },
+    orderBy: { revealAt: "asc" },
+    take: 20,
+  });
+  if (!peek.some((d) => over(d, Date.now()))) return 0;
   return prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${QUEUE_LOCK})`;
-      const missed = await tx.mysteryDraw.findMany({
-        where: missedWhere,
-        orderBy: [{ revealAt: "asc" }, { packIndex: "asc" }],
-        select: { id: true },
-        take: 200,
-      });
-      let at = await nextRevealSlot(tx, sandbox, Date.now());
+      const now = Date.now();
+      const missed = (
+        await tx.mysteryDraw.findMany({
+          where: missedWhere(now),
+          orderBy: [{ revealAt: "asc" }, { packIndex: "asc" }],
+          select: { id: true, revealAt: true, durationMs: true },
+          take: 200,
+        })
+      ).filter((d) => over(d, now));
+      let at = await nextRevealSlot(tx, sandbox, now);
       for (const draw of missed) {
         await tx.mysteryDraw.update({ where: { id: draw.id }, data: { revealAt: new Date(at), replays: { increment: 1 } } });
-        at += SLOT_MS;
+        at += slotOf(draw);
       }
       return missed.length;
     },
@@ -145,23 +160,23 @@ export async function compactRevealQueue(sandbox: boolean) {
       const started = await tx.mysteryDraw.findFirst({
         where: { returnedAt: null, revealAt: { lte: new Date(now) }, ...liveScope(sandbox) },
         orderBy: { revealAt: "desc" },
-        select: { revealAt: true },
+        select: { revealAt: true, durationMs: true },
       });
       const pending = await tx.mysteryDraw.findMany({
         where: { returnedAt: null, revealAt: { gt: new Date(now) }, ...liveScope(sandbox) },
         orderBy: [{ revealAt: "asc" }, { id: "asc" }],
-        select: { id: true, revealAt: true },
+        select: { id: true, revealAt: true, durationMs: true },
         take: 500,
       });
-      let at = Math.max(now + LEAD_MS, started ? started.revealAt.getTime() + SLOT_MS : 0);
+      let at = Math.max(now + LEAD_MS, started ? started.revealAt.getTime() + slotOf(started) : 0);
       let moved = 0;
       for (const draw of pending) {
         // Solo se adelanta (nunca se atrasa lo que ya estaba anunciado).
         if (draw.revealAt.getTime() > at) {
           await tx.mysteryDraw.update({ where: { id: draw.id }, data: { revealAt: new Date(at) } });
           moved += 1;
-          at += SLOT_MS;
-        } else at = draw.revealAt.getTime() + SLOT_MS;
+          at += slotOf(draw);
+        } else at = draw.revealAt.getTime() + slotOf(draw);
       }
       return moved;
     },
@@ -203,7 +218,8 @@ async function drawOne(
   order: DrawOrder,
   packIndex: number,
   rate: number | null,
-  sandbox: boolean
+  sandbox: boolean,
+  videos: MysteryVideos | null
 ) {
   return prisma.$transaction(
     async (tx) => {
@@ -238,6 +254,8 @@ async function drawOne(
       const tier: MysteryTier = card
         ? mysteryTier({ valueMxn, priceMxn: pool.priceMxn, rarity: card.rarity, alternateArt: card.alternateArt })
         : "normal";
+      // «venta» solo en el primer sobre de la orden; los demás van directo a abrir.
+      const timing = mysteryTiming(videos, { firstPack: packIndex === 0, tier, hasCard: Boolean(card) });
 
       return tx.mysteryDraw.create({
         data: {
@@ -258,6 +276,9 @@ async function drawOne(
           valueMxn,
           tier,
           revealAt,
+          introMs: timing.introMs,
+          cardMs: timing.cardMs,
+          durationMs: timing.durationMs,
         },
       });
     },
@@ -308,12 +329,15 @@ export async function drawMysteryForOrders({ sandbox = isLiveSandbox() }: { sand
   const rate = await getUsdMxnRate()
     .then((r) => r.rate)
     .catch(() => null);
+  // Los tiempos de cada sobre salen de los videos que haya al sortearlo.
+  const settings = await getMysterySettings();
+  const videos = settings.videosEnabled && Object.keys(settings.videos).length ? settings.videos : null;
   let total = 0;
   for (const order of todo) {
     const packs = Math.min(MAX_PACKS_PER_ORDER, Math.max(1, order.quantity));
     const made: { revealAt: Date; cardName: string | null; cardCode: string | null }[] = [];
     for (let packIndex = 0; packIndex < packs; packIndex += 1) {
-      const draw = await drawOne(pool, order, packIndex, rate, sandbox);
+      const draw = await drawOne(pool, order, packIndex, rate, sandbox, videos);
       if (draw) made.push(draw);
     }
     if (!made.length) continue;
@@ -401,22 +425,48 @@ const SETTINGS_ID = 1;
 
 export async function getMysterySettings() {
   const row = await prisma.mysterySettings.findUnique({ where: { id: SETTINGS_ID } });
-  const videos: MysteryVideos = {};
-  const raw = (row?.videos ?? {}) as Record<string, { url?: unknown } | undefined>;
-  for (const slot of MYSTERY_VIDEO_SLOTS) {
-    const url = raw[slot]?.url;
-    if (typeof url === "string" && url) videos[slot] = { url };
-  }
-  return { videosEnabled: row?.videosEnabled ?? false, videos };
+  return { videosEnabled: row?.videosEnabled ?? false, videos: normalizeMysteryVideos(row?.videos) };
 }
 
-/** Pone (o quita con url = null) el video de un momento. */
-export async function setMysteryVideo(slot: string, url: string | null) {
+const msOf = (value: unknown, max: number) => {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+  return Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n) : null;
+};
+
+/**
+ * Pone (o quita con url = null) el video de un momento. `durationMs` la mide
+ * el admin en el navegador; `tearAtMs` (solo apertura) = cuándo se rompe el
+ * sobre. Sin url: solo actualiza esos tiempos del video que ya está.
+ */
+export async function setMysteryVideo(
+  slot: string,
+  url: string | null | undefined,
+  timing: { durationMs?: unknown; tearAtMs?: unknown } = {}
+) {
   if (!(MYSTERY_VIDEO_SLOTS as readonly string[]).includes(slot)) throw new MysteryError("Momento de video desconocido");
-  if (url !== null && !/^https:\/\/[^\s]+\.(mp4|webm)(\?[^\s]*)?$/i.test(url)) throw new MysteryError("El video debe ser un link https a .mp4 o .webm");
+  const ok = slot === "idle" ? /^https:\/\/[^\s]+\.(mp4|webm|png|jpe?g|webp)(\?[^\s]*)?$/i : /^https:\/\/[^\s]+\.(mp4|webm)(\?[^\s]*)?$/i;
+  if (url && !ok.test(url)) {
+    throw new MysteryError(slot === "idle" ? "El reposo debe ser un link https a .mp4, .webm o una imagen (.png/.jpg/.webp)" : "El video debe ser un link https a .mp4 o .webm");
+  }
   const { videos, videosEnabled } = await getMysterySettings();
-  if (url) videos[slot as MysteryVideoSlot] = { url };
-  else delete videos[slot as MysteryVideoSlot];
+  const key = slot as MysteryVideoSlot;
+  if (url === null) delete videos[key];
+  else {
+    const current = videos[key];
+    // Link nuevo = video nuevo (sin los tiempos del anterior); sin link = ajustar el que está.
+    const base = url && url !== current?.url ? { url } : current;
+    if (!base) throw new MysteryError("Primero sube el video", 409);
+    const next: MysteryVideo = { ...base };
+    const durationMs = msOf(timing.durationMs, 120_000);
+    if (durationMs) next.durationMs = durationMs;
+    if (key === "opening" && timing.tearAtMs !== undefined) {
+      const tear = msOf(timing.tearAtMs, 120_000);
+      if (tear === null) delete next.tearAtMs;
+      else next.tearAtMs = tear;
+    }
+    if (url && isMysteryImage(url)) delete next.durationMs;
+    videos[key] = next;
+  }
   const json = videos as unknown as Prisma.InputJsonValue;
   await prisma.mysterySettings.upsert({
     where: { id: SETTINGS_ID },
@@ -444,7 +494,7 @@ export async function getOverlayMystery(
   const [pool, draws, settings] = await Promise.all([
     receivingMysteryPool(),
     prisma.mysteryDraw.findMany({
-      where: { returnedAt: null, revealAt: { gte: new Date(now - MYSTERY_REVEAL_MS - 1000) }, ...liveScope(sandbox) },
+      where: { returnedAt: null, revealAt: { gte: new Date(now - MYSTERY_MAX_REVEAL_MS - 1000) }, ...liveScope(sandbox) },
       orderBy: { revealAt: "asc" },
       take: 40,
     }),
@@ -528,6 +578,9 @@ export async function getOverlayMystery(
     tier: d.tier === "hit" || d.tier === "good" ? d.tier : "normal",
     pack: d.packIndex + 1,
     packs: packsByOrder.get(d.orderId) ?? d.packIndex + 1,
+    introMs: d.introMs,
+    cardMs: d.cardMs,
+    durationMs: d.durationMs,
   }));
   const mystery: LiveOverlayMystery = { board, showcase, reveals, videos };
   const signature = createHash("sha1").update(JSON.stringify(mystery)).digest("hex").slice(0, 10);
@@ -961,7 +1014,7 @@ export async function getMysteryHealth(overlayToken: string | null) {
       returnedAt: null,
       shownAt: null,
       replays: { gte: MAX_REPLAYS },
-      revealAt: { lt: new Date(Date.now() - MYSTERY_REVEAL_MS) },
+      revealAt: { lt: new Date(Date.now() - MYSTERY_MAX_REVEAL_MS) },
       createdAt: { gte: new Date(Date.now() - 7 * 24 * 3600_000) },
       ...liveScope(sandbox),
     },

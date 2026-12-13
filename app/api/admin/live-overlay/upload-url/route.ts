@@ -63,16 +63,20 @@ export async function POST(request: NextRequest) {
     "audio/mp4": "m4a",
     "audio/ogg": "ogg",
     "audio/wav": "wav",
+    // Imagen fija (reposo de Ohara chan en el mystery 24/7).
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/webp": "webp",
   };
   const ext = EXT_BY_TYPE[contentType];
   if (!ext) {
     return NextResponse.json(
-      { error: "Formato no permitido (usa mp4/webm o mp3/m4a/ogg/wav)" },
+      { error: "Formato no permitido (usa mp4/webm, mp3/m4a/ogg/wav o png/jpg/webp)" },
       { status: 400 }
     );
   }
-  const kind = contentType.startsWith("audio/") ? "audio" : "video";
-  const folder = kind === "audio" ? "audio" : "videos";
+  const kind = contentType.startsWith("audio/") ? "audio" : contentType.startsWith("image/") ? "image" : "video";
+  const folder = kind === "audio" ? "audio" : kind === "image" ? "overlay-images" : "videos";
   const base = sanitize(String(body?.filename ?? "clip"));
   const key = `${folder}/${base}-${Date.now()}.${ext}`;
 

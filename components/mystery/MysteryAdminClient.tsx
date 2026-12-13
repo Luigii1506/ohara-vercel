@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot } from "@/lib/live-overlay/mystery";
 import {
   ExternalLink,
   Gift,
@@ -70,8 +71,8 @@ type DrawRow = {
   returnReason: string | null;
   createdAt: string;
 };
-type VideoSlot = "idle" | "opening" | "hit" | "good" | "normal" | "soldOut";
-type Settings = { videosEnabled: boolean; videos: Partial<Record<VideoSlot, { url: string }>> };
+type VideoSlot = MysteryVideoSlot;
+type Settings = { videosEnabled: boolean; videos: Partial<Record<VideoSlot, MysteryVideo>> };
 type PoolDetail = { pool: PoolRow; rate: number | null; cards: CardGroup[]; draws: DrawRow[] };
 type SearchCard = {
   id: number;
@@ -934,13 +935,40 @@ function AddCards({
 // ─── Videos de Ohara chan ──────────────────────────────────────────────────
 
 const VIDEO_SLOTS: { slot: VideoSlot; label: string; hint: string }[] = [
-  { slot: "idle", label: "Reposo", hint: "En bucle cuando no pasa nada (sin sonido)." },
-  { slot: "opening", label: "Abriendo el sobre", hint: "Al empezar cada sobre. ~3.5 s (se corta cuando sale la carta)." },
-  { slot: "hit", label: "Reacción: HIT", hint: "Cuando sale un hit. 3–7 s." },
-  { slot: "good", label: "Reacción: buena", hint: "Cuando sale una buena (alterna / vale ≥ el sobre)." },
-  { slot: "normal", label: "Reacción: normal", hint: "Cuando sale una carta normal." },
+  { slot: "idle", label: "Reposo", hint: "Video en bucle o imagen fija (fondo + Ohara chan) mientras no pasa nada." },
+  { slot: "sale", label: "Venta: agarra el sobre", hint: "Al llegar una compra (1 vez por orden). Empieza en el cuadro del reposo." },
+  { slot: "opening", label: "Apertura", hint: "Cada sobre. La carta sale cuando se rompe el sobre (pon el segundo abajo)." },
+  { slot: "hit", label: "Reacción: HIT", hint: "Cuando sale un hit. Termina en la pose de reposo." },
+  { slot: "good", label: "Reacción: buena", hint: "Alterna / vale ≥ el sobre. Termina en la pose de reposo." },
+  { slot: "normal", label: "Reacción: normal", hint: "Carta normal. Termina en la pose de reposo." },
   { slot: "soldOut", label: "Se acabaron", hint: "Cuando un sobre llegó sin carta (pool agotado)." },
 ];
+
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+/** Duración real de un video (archivo local o link), medida en el navegador. */
+function measureVideoMs(src: string): Promise<number | null> {
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    const done = (ms: number | null) => {
+      video.removeAttribute("src");
+      video.load();
+      resolve(ms);
+    };
+    const timer = window.setTimeout(() => done(null), 20_000);
+    video.preload = "metadata";
+    video.muted = true;
+    video.onloadedmetadata = () => {
+      window.clearTimeout(timer);
+      done(Number.isFinite(video.duration) && video.duration > 0 ? Math.round(video.duration * 1000) : null);
+    };
+    video.onerror = () => {
+      window.clearTimeout(timer);
+      done(null);
+    };
+    video.src = src;
+  });
+}
 
 function VideosSection({
   settings,
@@ -952,14 +980,17 @@ function VideosSection({
   run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
 }) {
   const count = Object.keys(settings.videos).length;
+  // Cómo queda la secuencia con lo que hay (una carta normal).
+  const first = mysteryTiming(settings.videos, { firstPack: true, tier: "normal", hasCard: true });
+  const next = mysteryTiming(settings.videos, { firstPack: false, tier: "normal", hasCard: true });
   return (
     <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto flex flex-col">
           <span className="text-base font-black text-slate-900">Videos de Ohara chan</span>
           <span className="text-xs text-slate-500">
-            Capa a pantalla completa (vertical 1080×1920) detrás de todo el overlay. Con fondo de su cuarto, o con fondo magenta #FF00FF / WebM
-            transparente para ponerla sobre tu cámara.
+            Capa a pantalla completa (vertical 1080×1920) detrás de todo el overlay. MP4 en H.264 (no HEVC/H.265: OBS puede no
+            reproducirlo), sin audio. Cada video empieza en el cuadro en que termina el anterior.
           </span>
         </h2>
         <button
@@ -977,9 +1008,21 @@ function VideosSection({
           Prendidos: el overlay muestra los videos encima de lo que haya detrás (tu cámara). Apágalos para tu live normal.
         </p>
       ) : null}
+      {count ? (
+        <p className="flex flex-col rounded-2xl bg-violet-50 p-3 text-xs text-violet-900 ring-1 ring-violet-200">
+          <span className="font-black">
+            Cada compra: la carta sale a los {secs(first.cardMs)} y el sobre dura {secs(first.durationMs)}
+          </span>
+          <span>
+            {first.introMs ? `venta ${secs(first.introMs)} → ` : ""}apertura → carta y reacción (mín. 6.5 s para leerla).
+            {first.introMs ? ` Los demás sobres de la misma orden no repiten la venta: ${secs(next.durationMs)} cada uno.` : ""} Los
+            cambios cuentan para los sobres que se sorteen después.
+          </span>
+        </p>
+      ) : null}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {VIDEO_SLOTS.map((item) => (
-          <VideoSlotCard key={item.slot} item={item} url={settings.videos[item.slot]?.url ?? null} busy={busy} run={run} />
+          <VideoSlotCard key={item.slot} item={item} video={settings.videos[item.slot] ?? null} busy={busy} run={run} />
         ))}
       </div>
     </section>
@@ -988,12 +1031,12 @@ function VideosSection({
 
 function VideoSlotCard({
   item,
-  url,
+  video,
   busy,
   run,
 }: {
   item: { slot: VideoSlot; label: string; hint: string };
-  url: string | null;
+  video: MysteryVideo | null;
   busy: string | null;
   run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
 }) {
@@ -1001,13 +1044,34 @@ function VideoSlotCard({
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState("");
   const key = `video-${item.slot}`;
+  const url = video?.url ?? null;
+  const image = Boolean(url && isMysteryImage(url));
+  const allowImage = item.slot === "idle";
+
+  // Videos guardados sin duración (de antes): se mide sola una vez.
+  const measured = useRef<string | null>(null);
+  useEffect(() => {
+    if (!url || image || video?.durationMs || measured.current === url) return;
+    measured.current = url;
+    measureVideoMs(url).then((ms) => {
+      if (ms) run(key, { op: "video", slot: item.slot, durationMs: ms });
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, image, video?.durationMs]);
+
+  const save = async (nextUrl: string, localSrc?: string) => {
+    const durationMs = isMysteryImage(nextUrl) ? null : await measureVideoMs(localSrc ?? nextUrl);
+    await run(key, { op: "video", slot: item.slot, url: nextUrl, ...(durationMs ? { durationMs } : {}) });
+  };
 
   const upload = async (file: File) => {
     setUploading(true);
     setError(null);
+    const local = URL.createObjectURL(file);
     try {
       const contentType = file.type || "video/mp4";
-      if (!/^video\/(mp4|webm)$/.test(contentType)) throw new Error("Usa .mp4 o .webm");
+      const okType = allowImage ? /^(video\/(mp4|webm)|image\/(png|jpeg|webp))$/ : /^video\/(mp4|webm)$/;
+      if (!okType.test(contentType)) throw new Error(allowImage ? "Usa .mp4, .webm o una imagen .png/.jpg/.webp" : "Usa .mp4 o .webm");
       const res = await fetch("/api/admin/live-overlay/upload-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1017,10 +1081,11 @@ function VideoSlotCard({
       if (!res.ok) throw new Error(data?.error ?? "No se pudo firmar la subida");
       const put = await fetch(data.uploadUrl, { method: "PUT", headers: { "Content-Type": data.contentType }, body: file }).catch(() => null);
       if (!put?.ok) throw new Error("R2 rechazó la subida (en localhost no se puede: súbelo desde oharatcg.com o pega un link)");
-      await run(key, { op: "video", slot: item.slot, url: data.publicUrl });
+      await save(data.publicUrl, local);
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      URL.revokeObjectURL(local);
       setUploading(false);
     }
   };
@@ -1028,23 +1093,30 @@ function VideoSlotCard({
   return (
     <div className="flex flex-col gap-2 rounded-2xl p-3 ring-1 ring-slate-200">
       <div className="flex flex-col">
-        <span className="text-sm font-black text-slate-800">{item.label}</span>
+        <span className="text-sm font-black text-slate-800">
+          {item.label}
+          {video?.durationMs ? <span className="ml-1 font-semibold text-slate-400">· {secs(video.durationMs)}</span> : null}
+        </span>
         <span className="text-[11px] text-slate-500">{item.hint}</span>
       </div>
-      {url ? (
+      {url && image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" className="aspect-[9/16] max-h-56 w-full rounded-xl bg-black object-contain" />
+      ) : url ? (
         <video src={url} className="aspect-[9/16] max-h-56 w-full rounded-xl bg-black object-contain" muted loop playsInline controls preload="metadata" />
       ) : (
         <div className="flex aspect-[9/16] max-h-56 w-full items-center justify-center rounded-xl bg-slate-100 text-xs font-semibold text-slate-400">
           Sin video
         </div>
       )}
+      {item.slot === "opening" && url ? <TearInput video={video!} busy={busy} onSave={(tearAtMs) => run(key, { op: "video", slot: "opening", tearAtMs })} /> : null}
       <div className="flex items-center gap-1.5">
         <label className={`${btn} h-9 flex-1 cursor-pointer bg-violet-600 text-white`}>
           {uploading || busy === key ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
           {url ? "Cambiar" : "Subir"}
           <input
             type="file"
-            accept="video/mp4,video/webm"
+            accept={allowImage ? "video/mp4,video/webm,image/png,image/jpeg,image/webp" : "video/mp4,video/webm"}
             className="hidden"
             disabled={uploading || busy !== null}
             onChange={(e) => {
@@ -1070,15 +1142,49 @@ function VideoSlotCard({
         className="flex items-center gap-1.5"
         onSubmit={(e) => {
           e.preventDefault();
-          if (link.trim()) run(key, { op: "video", slot: item.slot, url: link.trim() }).then(() => setLink(""));
+          if (link.trim()) save(link.trim()).then(() => setLink(""));
         }}
       >
-        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="o pega un link .mp4/.webm" className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 px-2 text-xs" />
+        <input
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          placeholder={allowImage ? "o pega un link .mp4/.webm/.png" : "o pega un link .mp4/.webm"}
+          className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 px-2 text-xs"
+        />
         <button type="submit" disabled={busy !== null || !link.trim()} className="h-8 rounded-lg bg-slate-100 px-2 text-[11px] font-bold text-slate-700">
           OK
         </button>
       </form>
       {error ? <p className="text-[11px] font-semibold text-rose-600">{error}</p> : null}
     </div>
+  );
+}
+
+/** «Se rompe el sobre en el segundo…» del video de apertura (vacío = al final). */
+function TearInput({ video, busy, onSave }: { video: MysteryVideo; busy: string | null; onSave: (tearAtMs: number | "") => void }) {
+  const [value, setValue] = useState(video.tearAtMs != null ? String(video.tearAtMs / 1000) : "");
+  useEffect(() => setValue(video.tearAtMs != null ? String(video.tearAtMs / 1000) : ""), [video.tearAtMs]);
+  const fallback = video.durationMs ? Math.max(0, video.durationMs - 1100) / 1000 : null;
+  return (
+    <form
+      className="flex items-center gap-1.5 text-[11px] text-slate-600"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const n = Number(value.replace(",", "."));
+        onSave(value.trim() && Number.isFinite(n) && n >= 0 ? Math.round(n * 1000) : "");
+      }}
+    >
+      <span className="shrink-0 font-semibold">Se rompe en el segundo</span>
+      <input
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        inputMode="decimal"
+        placeholder={fallback != null ? `${fallback.toFixed(1)} (al final)` : "al final"}
+        className="h-8 w-24 min-w-0 rounded-lg border border-slate-200 px-2 text-xs"
+      />
+      <button type="submit" disabled={busy !== null} className="h-8 rounded-lg bg-slate-100 px-2 text-[11px] font-bold text-slate-700">
+        Guardar
+      </button>
+    </form>
   );
 }

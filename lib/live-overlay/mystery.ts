@@ -2,16 +2,34 @@
  * Mystery packs en el overlay (puro: lo usan servidor y overlay).
  *
  * Cada compra del producto del pool saca 1 carta real al azar (sin repetir).
- * El servidor le da a cada sobre una hora de revelado (`revealAt`), una tras
- * otra, así que el overlay no guarda nada: en cada momento pinta el sobre cuya
- * ventana [revealAt, revealAt + MYSTERY_REVEAL_MS) contiene "ahora". Si el
- * overlay se recarga a la mitad, retoma en el mismo punto de la animación.
+ * El servidor le da a cada sobre una hora de revelado (`revealAt`) y sus
+ * tiempos (`introMs`, `cardMs`, `durationMs`: dependen de los videos de Ohara
+ * chan), uno tras otro, así que el overlay no guarda nada: en cada momento
+ * pinta el sobre cuya ventana [revealAt, revealAt + durationMs) contiene
+ * "ahora". Si el overlay se recarga a la mitad, retoma en el mismo punto.
+ *
+ * Línea de tiempo de un sobre:
+ *   0 ─ introMs        video «venta» (agarra el sobre; solo el 1.º de cada orden)
+ *   introMs ─ cardMs   video «apertura» (o el sobre animado sin videos); el
+ *                      sobre se rompe en cardMs − MYSTERY_TEAR_TO_CARD_MS
+ *   cardMs ─ final     la carta + reacción (hit / buena / normal / agotado)
  */
 
-/** Duración de una revelación completa (sobre → carta → etiqueta). */
+/** Tiempos sin videos (el sobre animado de la escena: cae, tiembla, estalla). */
 export const MYSTERY_REVEAL_MS = 11_000;
+/** Momento en que sale la carta sin videos (cambia el efecto). */
+export const MYSTERY_CARD_MS = 3_800;
+/** Del momento en que se rompe el sobre a la carta de frente (giro). */
+export const MYSTERY_TEAR_TO_CARD_MS = 1_100;
+/** Lo mínimo que la carta se queda en pantalla (para leer nombre y valor). */
+export const MYSTERY_MIN_AFTER_MS = 6_500;
+/** Ningún sobre dura más que esto (un video larguísimo no congela la fila). */
+export const MYSTERY_MAX_REVEAL_MS = 60_000;
 /** Respiro entre una revelación y la siguiente. */
 export const MYSTERY_GAP_MS = 1_200;
+
+export type MysteryTiming = { introMs: number; cardMs: number; durationMs: number };
+export const MYSTERY_DEFAULT_TIMING: MysteryTiming = { introMs: 0, cardMs: MYSTERY_CARD_MS, durationMs: MYSTERY_REVEAL_MS };
 
 export type MysteryTier = "normal" | "good" | "hit";
 
@@ -36,6 +54,10 @@ export type MysteryReveal = {
   /** "2 de 3" cuando una orden trae varios sobres. */
   pack: number;
   packs: number;
+  /** Tiempos de este sobre (fijados al sortearlo). */
+  introMs: number;
+  cardMs: number;
+  durationMs: number;
 };
 
 export type MysteryBoard = {
@@ -60,14 +82,65 @@ export type MysteryShowcaseCard = {
 
 /**
  * Videos de Ohara chan (capa a pantalla completa, detrás de todo):
- *   idle     en bucle cuando no pasa nada
- *   opening  al empezar cada sobre
+ *   idle     en bucle cuando no pasa nada (o una imagen fija)
+ *   sale     al llegar una compra: va al estante y agarra el sobre (1 vez por orden)
+ *   opening  abre el sobre (cada sobre); `tearAtMs` = cuándo se rompe
  *   hit / good / normal  cuando sale la carta (según el nivel)
  *   soldOut  cuando el sobre llegó sin carta (pool agotado)
+ * Cada video empieza en el cuadro en que termina el anterior; las reacciones
+ * terminan en la pose de reposo.
  */
-export const MYSTERY_VIDEO_SLOTS = ["idle", "opening", "hit", "good", "normal", "soldOut"] as const;
+export const MYSTERY_VIDEO_SLOTS = ["idle", "sale", "opening", "hit", "good", "normal", "soldOut"] as const;
 export type MysteryVideoSlot = (typeof MYSTERY_VIDEO_SLOTS)[number];
-export type MysteryVideos = Partial<Record<MysteryVideoSlot, { url: string }>>;
+export type MysteryVideo = {
+  url: string;
+  /** Duración medida al subirlo (el admin la mide en el navegador). */
+  durationMs?: number;
+  /** Solo «opening»: en qué momento del video se rompe el sobre. */
+  tearAtMs?: number;
+};
+export type MysteryVideos = Partial<Record<MysteryVideoSlot, MysteryVideo>>;
+
+/** El reposo puede ser una imagen fija (fondo + Ohara chan) en vez de video. */
+export const isMysteryImage = (url: string) => /\.(png|jpe?g|webp)(\?|$)/i.test(url);
+
+/** Duraciones de respaldo si un video no trae la suya (no debería pasar). */
+const FALLBACK_MS: Partial<Record<MysteryVideoSlot, number>> = { sale: 6_000, opening: 5_000 };
+const clampMs = (ms: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(ms)));
+const videoMs = (videos: MysteryVideos, slot: MysteryVideoSlot) => {
+  const v = videos[slot];
+  if (!v) return 0;
+  const ms = typeof v.durationMs === "number" && v.durationMs > 0 ? v.durationMs : (FALLBACK_MS[slot] ?? 0);
+  return clampMs(ms, 0, 20_000);
+};
+
+/**
+ * Tiempos de un sobre según los videos que haya (null = sin videos: el sobre
+ * animado de siempre). `firstPack` = primer sobre de la orden (lleva «venta»).
+ */
+export function mysteryTiming(
+  videos: MysteryVideos | null,
+  { firstPack, tier, hasCard }: { firstPack: boolean; tier: MysteryTier; hasCard: boolean }
+): MysteryTiming {
+  if (!videos) return MYSTERY_DEFAULT_TIMING;
+  const introMs = firstPack ? videoMs(videos, "sale") : 0;
+  let openMs = MYSTERY_CARD_MS; // sin video de apertura: el sobre animado
+  if (videos.opening) {
+    const length = videoMs(videos, "opening");
+    const tear = typeof videos.opening.tearAtMs === "number" && videos.opening.tearAtMs >= 0 ? videos.opening.tearAtMs : length - MYSTERY_TEAR_TO_CARD_MS;
+    openMs = clampMs(tear, 0, 20_000) + MYSTERY_TEAR_TO_CARD_MS;
+  }
+  const cardMs = introMs + openMs;
+  const reaction = videoMs(videos, hasCard ? tier : "soldOut");
+  const durationMs = Math.min(MYSTERY_MAX_REVEAL_MS, cardMs + Math.max(MYSTERY_MIN_AFTER_MS, reaction));
+  return { introMs, cardMs: Math.min(cardMs, durationMs - MYSTERY_MIN_AFTER_MS), durationMs };
+}
+
+/** Tiempos de un revelado (los viejos sin tiempos = los de siempre). */
+export const timingOf = (reveal: Pick<MysteryReveal, "introMs" | "cardMs" | "durationMs">): MysteryTiming =>
+  typeof reveal.durationMs === "number" && reveal.durationMs > 0
+    ? { introMs: reveal.introMs ?? 0, cardMs: reveal.cardMs ?? MYSTERY_CARD_MS, durationMs: reveal.durationMs }
+    : MYSTERY_DEFAULT_TIMING;
 
 export type LiveOverlayMystery = {
   /** Tablerito del pool activo (si el dueño lo prendió). */
@@ -80,25 +153,25 @@ export type LiveOverlayMystery = {
   videos: MysteryVideos | null;
 };
 
-/** Momento en que sale la carta dentro de la revelación (cambia el video). */
-export const MYSTERY_CARD_MS = 3_800;
-
 /**
- * Qué video toca en `now`: el de abrir (desde el inicio del sobre) y el de la
- * reacción (desde que sale la carta), cada uno con cuántos ms lleva. null =
- * ninguno → se ve el de reposo. Si un video ya terminó, el overlay vuelve al
- * de reposo aunque la revelación siga.
+ * Qué video toca en `now` y cuántos ms lleva: «venta» (hasta introMs),
+ * «apertura» (hasta cardMs) y la reacción (desde que sale la carta). Sin
+ * video de reacción, la apertura sigue hasta terminar. null = ninguno → se ve
+ * el reposo (también si un video ya terminó aunque la revelación siga).
  */
 export function mysteryVideoAt(mystery: LiveOverlayMystery | null, now = Date.now()) {
   const videos = mystery?.videos;
   const current = currentReveal(mystery, now);
   if (!videos || !current) return null;
   const { reveal, elapsed } = current;
-  if (elapsed < MYSTERY_CARD_MS) {
-    return videos.opening ? { slot: "opening" as MysteryVideoSlot, key: `${reveal.id}:opening`, offsetMs: elapsed } : null;
-  }
+  const { introMs, cardMs } = timingOf(reveal);
+  const at = (slot: MysteryVideoSlot, offsetMs: number) => ({ slot, key: `${reveal.id}:${slot}`, offsetMs });
+  if (elapsed < introMs) return videos.sale ? at("sale", elapsed) : null;
+  if (elapsed < cardMs) return videos.opening ? at("opening", elapsed - introMs) : null;
   const slot: MysteryVideoSlot = reveal.card ? reveal.tier : "soldOut";
-  return videos[slot] ? { slot, key: `${reveal.id}:${slot}`, offsetMs: elapsed - MYSTERY_CARD_MS } : null;
+  if (videos[slot]) return at(slot, elapsed - cardMs);
+  if (videos.opening && elapsed - introMs < videoMs(videos, "opening")) return at("opening", elapsed - introMs);
+  return null;
 }
 
 const TIERS: MysteryTier[] = ["normal", "good", "hit"];
@@ -149,7 +222,7 @@ export function currentReveal(mystery: LiveOverlayMystery | null, now = Date.now
   if (!mystery) return null;
   for (const reveal of mystery.reveals) {
     const elapsed = now - Date.parse(reveal.revealAt);
-    if (elapsed >= 0 && elapsed < MYSTERY_REVEAL_MS) return { reveal, elapsed };
+    if (elapsed >= 0 && elapsed < timingOf(reveal).durationMs) return { reveal, elapsed };
   }
   return null;
 }
@@ -171,18 +244,26 @@ export function normalizeMysterySnapshot(raw: unknown): LiveOverlayMystery | nul
   const showcase = Array.isArray(r.showcase)
     ? r.showcase.filter((c): c is MysteryShowcaseCard => Boolean(c) && typeof c.key === "string" && typeof c.name === "string")
     : null;
-  let videos: MysteryVideos | null = null;
-  if (r.videos && typeof r.videos === "object") {
-    videos = {};
-    for (const slot of MYSTERY_VIDEO_SLOTS) {
-      const v = (r.videos as Record<string, { url?: unknown } | undefined>)[slot];
-      if (v && typeof v.url === "string" && v.url) videos[slot] = { url: v.url };
-    }
-  }
+  const videos = r.videos && typeof r.videos === "object" ? normalizeMysteryVideos(r.videos) : null;
   return {
     board,
     showcase: showcase?.length ? showcase : null,
-    reveals: reveals.map((x) => ({ ...x, tier: isMysteryTier(x.tier) ? x.tier : "normal" })),
+    reveals: reveals.map((x) => ({ ...x, ...timingOf(x), tier: isMysteryTier(x.tier) ? x.tier : "normal" })),
     videos,
   };
+}
+
+/** Videos guardados (JSON) → solo lo válido. */
+export function normalizeMysteryVideos(raw: unknown): MysteryVideos {
+  const videos: MysteryVideos = {};
+  if (!raw || typeof raw !== "object") return videos;
+  for (const slot of MYSTERY_VIDEO_SLOTS) {
+    const v = (raw as Record<string, Partial<Record<keyof MysteryVideo, unknown>> | undefined>)[slot];
+    if (!v || typeof v.url !== "string" || !v.url) continue;
+    const video: MysteryVideo = { url: v.url };
+    if (typeof v.durationMs === "number" && Number.isFinite(v.durationMs) && v.durationMs > 0) video.durationMs = Math.round(v.durationMs);
+    if (slot === "opening" && typeof v.tearAtMs === "number" && Number.isFinite(v.tearAtMs) && v.tearAtMs >= 0) video.tearAtMs = Math.round(v.tearAtMs);
+    videos[slot] = video;
+  }
+  return videos;
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authorizeLiveStreamIngest } from "@/lib/live-stream/auth";
 import { ingestLiveStreamBatch } from "@/lib/live-stream/ingest";
+import { saveProductStock } from "@/lib/live-stream/productStock";
 import { saveRecordings } from "@/lib/live-stream/recordings";
 import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types";
 
@@ -11,6 +12,7 @@ import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types"
  *                                  "Probar conexión" de la extensión).
  *   POST /api/live/stream/ingest → { platform, liveId, frames: [...], stats }
  *                                  o { platform, recordings: [{ url, … }] }
+ *                                  o { platform, stock: { complete, products } }
  *
  * Auth: `Authorization: Bearer <LIVE_STREAM_INGEST_KEY | LIVE_DEVICE_KEY>`.
  */
@@ -60,6 +62,17 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       console.error("[live-stream] recordings failed:", error);
       return NextResponse.json({ error: "No se pudieron guardar las repeticiones" }, { status: 500 });
+    }
+  }
+
+  // Stock de los productos (Listings del portal): tampoco toca el live.
+  if (body.stock && typeof body.stock === "object") {
+    try {
+      const stock = await saveProductStock(body.platform, body.stock);
+      return NextResponse.json({ ok: true, stock });
+    } catch (error) {
+      console.error("[live-stream] stock failed:", error);
+      return NextResponse.json({ error: "No se pudo guardar el stock" }, { status: 500 });
     }
   }
 

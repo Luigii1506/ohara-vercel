@@ -392,6 +392,12 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   una carta, se reactiva solo. Pausado A MANO o cerrado = el sistema no decide: esas compras salen en el panel de salud
   («compras sin sorteo»); al reactivar salen solas (`activatedAt` es la PRIMERA activación) o se marcan «Ignorar»
   (`dismiss_order` → sorteo sin carta `returnReason: "ignorada"`).
+- **Stock de Palmstreet** (`lib/live-stream/productStock.ts`, modelo `PlatformProductStock`): la extensión 0.6.0 lee
+  cada ~3 min, en cualquier página del portal, la lista de Listings (`POST shop/product_groups/seller_index`, públicos
+  y privados; mismo `product_id` que las compras) → ingest `{ stock }` (solo id, nombre, cantidad, disponibilidad,
+  precio). `getMysteryStockCheck` (panel de salud) compara la suma de los productos cuyo nombre contiene `productMatch`
+  contra las cartas del pool + las que salieron después de la lectura: `over` (rojo: venderían sobres sin carta),
+  `under`, `no_match`, `no_data`; lectura de >15 min = vieja. `set_quantity` del aviso de compra NO sirve (va a saltos).
 - **Regreso automático**: tras cada lote de `orders` en `ingest.ts`, `returnVoidedMysteryDraws()` regresa al pool las
   cartas de órdenes canceladas/reembolsadas en Palmstreet (`isPlatformVoided`; `returnReason` cancelada | reembolsada |
   manual). Los "sin carta" pendientes de reembolso salen en un aviso del admin.

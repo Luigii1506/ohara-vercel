@@ -21,14 +21,20 @@
  *     vez cada 6 h) y pide el resumen de los que aún no mandó. Solo sale el
  *     link del video, el nombre y las horas del live.
  *
+ *  5. El stock de los productos de la tienda (la lista de Listings:
+ *     POST /shop/product_groups/seller_index, la misma que pide esa página),
+ *     cada ~3 min en cualquier página del portal. Solo sale id, nombre,
+ *     cantidad, disponibilidad y precio de cada producto: Ohara avisa si la
+ *     cantidad del producto del mystery no cuadra con las cartas del pool.
+ *
  * Todo se pasa a content.js con window.postMessage.
  */
 (() => {
   // Guard por versión: si se actualiza la extensión con la pestaña abierta, la
   // versión nueva se engancha igual (los frames repetidos se descartan en el
   // service worker).
-  if (window.__oharaLiveInjectedV4) return;
-  window.__oharaLiveInjectedV4 = true;
+  if (window.__oharaLiveInjectedV5) return;
+  window.__oharaLiveInjectedV5 = true;
 
   const SOURCE = "ohara-live";
   const WS_HOST = "wss.palmstreet.com";
@@ -133,6 +139,7 @@
         if (first) {
           syncOrdersSoon(5000);
           setTimeout(scanRecordings, 8000);
+          setTimeout(syncStock, 12000);
         }
         // La página abrió su lista de órdenes: aprovechar para releer.
         if (ORDERS_RE.test(url)) syncOrdersSoon(3000);
@@ -392,9 +399,102 @@
     }
   }
 
+  // ── 5. Stock de los productos (Listings) ───────────────────────────────
+  const STOCK_EVERY_MS = 3 * 60000;
+  const STOCK_RESEND_MS = 15 * 60000;
+  const STOCK_PAGE = 100;
+  const STOCK_MAX_PAGES = 10;
+
+  const apiPost = (path, body) =>
+    new Promise((resolve) => {
+      try {
+        const xhr = new XMLHttpRequest();
+        originalOpen.call(xhr, "POST", apiBase + path);
+        for (const name of Object.keys(apiHeaders)) {
+          if (name.toLowerCase() !== "content-type") originalSetHeader.call(xhr, name, apiHeaders[name]);
+        }
+        originalSetHeader.call(xhr, "Content-Type", "application/json");
+        xhr.timeout = 20000;
+        xhr.onload = () => {
+          try {
+            resolve(xhr.status >= 200 && xhr.status < 300 ? JSON.parse(xhr.responseText) : null);
+          } catch (_) {
+            resolve(null);
+          }
+        };
+        xhr.onerror = xhr.ontimeout = () => resolve(null);
+        originalSend.call(xhr, JSON.stringify(body));
+      } catch (_) {
+        resolve(null);
+      }
+    });
+
+  let stockSyncing = false;
+  let lastStockAt = 0;
+  let lastStockPosted = "";
+  let lastStockPostedAt = 0;
+
+  async function syncStock() {
+    if (stockSyncing || !apiBase || !apiHeaders) return;
+    if (Date.now() - lastStockAt < STOCK_EVERY_MS) return;
+    stockSyncing = true;
+    lastStockAt = Date.now();
+    try {
+      const products = [];
+      let complete = true;
+      for (const visibility of ["public", "private"]) {
+        let seen = 0;
+        let total = null;
+        let done = false;
+        for (let page = 1; page <= STOCK_MAX_PAGES; page += 1) {
+          const res = await apiPost("/shop/product_groups/seller_index", {
+            page_index: page,
+            page_size: STOCK_PAGE,
+            visibility,
+            order_by: "date_desc",
+          });
+          // Error: no mandar una lectura a medias (se reintenta en el siguiente ciclo).
+          if (!res || !Array.isArray(res.data_list)) return;
+          if (page === 1) total = num(res.total_count);
+          for (const group of res.data_list) {
+            if (!group || typeof group !== "object") continue;
+            for (const product of Array.isArray(group.products) ? group.products : []) {
+              if (!product || !product.product_id || num(product.quantity) === null) continue;
+              products.push({
+                productId: String(product.product_id),
+                groupId: text(group.product_group_id),
+                title: text(group.title) || text(product.title),
+                quantity: num(product.quantity),
+                availability: text(group.availability),
+                visibility,
+                priceCents: num(product.price_amount),
+              });
+            }
+          }
+          seen += res.data_list.length;
+          if (res.data_list.length < STOCK_PAGE || (total !== null && seen >= total)) {
+            done = true;
+            break;
+          }
+        }
+        if (!done) complete = false;
+      }
+      const data = { complete, products };
+      const key = JSON.stringify(data);
+      if (key === lastStockPosted && Date.now() - lastStockPostedAt < STOCK_RESEND_MS) return;
+      lastStockPosted = key;
+      lastStockPostedAt = Date.now();
+      post({ type: "stock", t: Date.now(), data });
+    } catch (_) {
+    } finally {
+      stockSyncing = false;
+    }
+  }
+
   // Chrome frena los timers de pestañas en segundo plano a ~1/min: suficiente.
   setInterval(() => {
     if (Date.now() - lastSyncAt >= ORDERS_EVERY_MS) syncOrders();
     scanRecordings(); // se frena sola (1 vez cada 6 h)
+    syncStock(); // se frena sola (1 vez cada 3 min)
   }, 30000);
 })();

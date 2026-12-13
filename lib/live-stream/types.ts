@@ -121,10 +121,12 @@ export type IngestBody = {
   tabs?: { count: number; discarded: number };
   /** Links de repeticiones leídos del portal del vendedor (sin liveId ni frames). */
   recordings?: { url: string; title?: string | null; startedAt?: string | null; endedAt?: string | null }[];
+  /** Stock de los productos de la tienda (Listings del portal; sin liveId ni frames). */
+  stock?: { complete?: boolean; products?: unknown[] };
 };
 
 /** Versión más reciente de la extensión (el panel avisa si hay una vieja). */
-export const LIVE_STREAM_EXT_LATEST = "0.5.0";
+export const LIVE_STREAM_EXT_LATEST = "0.6.0";
 
 /** Sin latido en este tiempo = la extensión dejó de leer ese live. */
 export const LIVE_STREAM_ONLINE_MS = 90_000;

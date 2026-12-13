@@ -100,6 +100,17 @@ comandos para bajar) y en el detalle de cada orden **Ver el clip del despacho**.
 Descargar: botones en el panel (clip de cada orden y el live en partes de 20 min, mp4). Opcional en la Mac:
 `npm run live:video -- --live=<liveId> --clips`.
 
+## Stock de los productos (v0.6.0)
+
+En cualquier página del Seller Hub, cada ~3 min, la extensión pide la misma lista que la página de
+**Listings** (`POST /shop/product_groups/seller_index`, públicos y privados) con la sesión de la página
+y manda SOLO id, nombre, cantidad, disponibilidad y precio de cada producto a
+`/api/live/stream/ingest` como `{ stock: { complete, products } }` (solo la lectura más reciente,
+`stockPending` en storage, se reintenta en cada latido). No cambia nada en Palmstreet.
+
+En Ohara: `/admin/mystery` → salud compara la cantidad del producto del pool con las cartas que quedan
+(rojo si Palmstreet puede vender sobres sin carta).
+
 ## Servidor
 
 | Pieza | Archivo |

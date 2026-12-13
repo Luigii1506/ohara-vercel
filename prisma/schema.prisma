@@ -2253,6 +2253,31 @@ model MysteryDraw {
   @@index([poolId, createdAt])
 }
 
+/// Stock de los productos de la tienda en la plataforma (Palmstreet), leído por
+/// la extensión del portal del vendedor (lista de Listings, solo lectura). Sirve
+/// para avisar cuando la cantidad en Palmstreet no cuadra con las cartas del
+/// pool de mystery (si vende más, esas compras salen "sin carta").
+model PlatformProductStock {
+  id           Int      @id @default(autoincrement())
+  platform     String
+  /// product_id (el mismo que traen las compras del live).
+  productId    String
+  groupId      String?
+  title        String
+  quantity     Int
+  /// in_stock | sold | …
+  availability String?
+  /// public | private
+  visibility   String?
+  priceCents   Int?
+  /// Última lectura en que apareció (las que dejan de aparecer se borran).
+  seenAt       DateTime
+  updatedAt    DateTime @updatedAt
+
+  @@unique([platform, productId])
+  @@index([platform, seenAt])
+}
+
 /// Ajustes de la escena de mystery (id = 1): videos de Ohara chan que el
 /// overlay reproduce con cada acción. Ver lib/live-overlay/mystery.ts.
 model MysterySettings {

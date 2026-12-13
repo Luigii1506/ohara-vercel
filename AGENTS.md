@@ -411,10 +411,20 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
     «Revisión física» en el admin: una fila por copia con su lugar, «La tengo» (`verify`) o «No está · quitar».
   - Avisos: `same_card` (misma carta 2+ veces = REPETIDA), `same_code` (mismo código, otra versión), `same_name` (mismo
     personaje: dos Kaido alternos). Se confirman copia por copia.
-  - «Agregar desde una carpeta» (`add_from_list`, `listFolderCardsForMystery`): cada fila = 1 copia física con su lugar;
-    bloquea las filas (`FOR UPDATE`), rechaza vendidas/faltantes/apartadas/ya en un pool/cantidad ≠ 1 y la aparta como
-    reserva del pool. Quitar la copia libera la reserva. Avisa «N lugares con esta carta: ¿de verdad tienes N?».
+  - «Armar desde la carpeta» (`add_from_list`, `listFolderCardsForMystery` = toda la carpeta): cada fila = 1 copia física
+    con su lugar; bloquea las filas (`FOR UPDATE`), rechaza vendidas/faltantes/apartadas/ya en un pool/cantidad ≠ 1 y la
+    aparta como reserva del pool. Quitar la copia libera la reserva. Avisa «N lugares con esta carta: ¿de verdad tienes N?».
   - «Lista de empaque»: por comprador, código grande + lugar en la carpeta + orden, palomita `packedAt` (`pack`).
+- **La carpeta es el inventario físico** (conectada al pool por `MysteryPoolCard.listCardId` + la reserva):
+  - Sale en un sobre → `markFolderSold`: la reserva pasa a `PAID` («Mystery: le salió a @x») y la fila queda `isSold`
+    (precio = el de la reserva). Sobre devuelto/cancelado → `unmarkFolderSold` (vuelve reservada). El sandbox no la toca.
+  - El sorteo salta copias cuya fila el dueño marcó vendida o faltante a mano.
+  - Pool pausado/cerrado → «Regresar a la carpeta» (`release_left`): lo que no salió deja el pool y queda libre.
+  - Armador (`components/mystery/MysteryAdminClient.tsx` `FolderAdd`, `lib/mystery/builder.ts` puro): elegir carpeta
+    (`GET ?folders=1`), filtros (texto, páginas, valor, nivel, solo libres/elegidas, orden), elegir una por una o «todas las
+    libres de la vista», cuenta en vivo (valor vs lo que entra, ganas/pierdes, promedio, hits/buenas/normales, repetidas) y
+    «Armar automático» (sobres + valor total + hits + tope del premio mayor → propone; se ajusta a mano).
+  - En la carpeta (`/lists/[id]`, dueño ADMIN): botón «Armar Mystery» → `/admin/mystery?folder=<id>#armar`.
 - **Resultados públicos** `/mystery` (`lib/live-stream/mysteryResults.ts`, `GET /api/mystery/results?pool=`,
   `components/mystery/public/MysteryResultsClient.tsx`): qué le tocó a cada quien, valor de cada carta, total por comprador
   (+ganancia vs lo pagado), mejores hits, buscador (`?q=` usuario/carta/código, link para compartir) y selector de pools

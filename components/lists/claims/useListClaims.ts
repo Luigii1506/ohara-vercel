@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClaimCardState, ClaimsView, OwnerClaimOp } from "@/lib/lists/claims";
+import type { CartQuote } from "@/lib/lists/checkoutTypes";
 
 /**
  * Apartados de una carpeta desde el navegador.
@@ -13,6 +14,10 @@ import type { ClaimCardState, ClaimsView, OwnerClaimOp } from "@/lib/lists/claim
  *
  * Se refresca cada 5 s mientras la pestaña está visible, para que en pleno
  * stream todos vean al momento qué ya se apartó.
+ *
+ * Carrito (con o sin cuenta): las cartas que quiero pagar al momento viven en
+ * este navegador (`ohara-cart-<carpeta>`); el servidor solo las bloquea al
+ * tocar «Pagar».
  */
 
 const KEY_STORAGE = "ohara-claim-key";
@@ -20,6 +25,18 @@ const PROFILE_STORAGE = "ohara-claim-profile";
 const RECOVERY_PARAM = "apartados";
 const POLL_MS = 5000;
 const KEY_RE = /^[A-Za-z0-9_-]{20,100}$/;
+const CART_STORAGE = (listId: number) => `ohara-cart-${listId}`;
+const CART_MAX = 60;
+const CART_PAY_STORAGE = (listId: number) => `ohara-cart-pay-${listId}`;
+
+function readCart(listId: number): number[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CART_STORAGE(listId)) || "[]");
+    return Array.isArray(raw) ? raw.filter((n) => Number.isInteger(n) && n > 0).slice(0, CART_MAX) : [];
+  } catch {
+    return [];
+  }
+}
 
 export type ClaimProfile = { name: string; contact: string };
 
@@ -72,6 +89,9 @@ export function useListClaims(listId: number | null) {
   const [error, setError] = useState<string | null>(null);
   const [profile, setProfileState] = useState<ClaimProfile>({ name: "", contact: "" });
   const [recovered, setRecovered] = useState(false);
+  const [cart, setCartState] = useState<number[]>([]);
+  /** El último link de pago del carrito (para volver a él si cerró la pestaña). */
+  const [cartToken, setCartToken] = useState<string | null>(null);
   const keyRef = useRef<string>("");
 
   useEffect(() => {
@@ -79,6 +99,37 @@ export function useListClaims(listId: number | null) {
     keyRef.current = readKey();
     setProfileState(readProfile());
   }, []);
+
+  // Carrito de esta carpeta (y al día si se cambia en otra pestaña).
+  useEffect(() => {
+    if (!listId) return;
+    setCartState(readCart(listId));
+    try {
+      setCartToken(localStorage.getItem(CART_PAY_STORAGE(listId)));
+    } catch {
+      /* sin storage */
+    }
+    const onStorage = (event: StorageEvent) => event.key === CART_STORAGE(listId) && setCartState(readCart(listId));
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [listId]);
+
+  const setCart = useCallback(
+    (next: number[]) => {
+      const clean = Array.from(new Set(next)).slice(0, CART_MAX);
+      setCartState(clean);
+      try {
+        if (listId) localStorage.setItem(CART_STORAGE(listId), JSON.stringify(clean));
+      } catch {
+        /* sin storage */
+      }
+    },
+    [listId]
+  );
+  const inCart = useCallback((listCardId: number) => cart.includes(listCardId), [cart]);
+  const addToCart = useCallback((listCardId: number) => setCart([...cart, listCardId]), [cart, setCart]);
+  const removeFromCart = useCallback((listCardId: number) => setCart(cart.filter((id) => id !== listCardId)), [cart, setCart]);
+  const clearCart = useCallback(() => setCart([]), [setCart]);
 
   const request = useCallback(
     async (path: string, init: RequestInit = {}) => {
@@ -237,6 +288,55 @@ export function useListClaims(listId: number | null) {
     [listId, run]
   );
 
+  /** El carrito en pesos y qué se puede comprar (no bloquea nada). */
+  const quoteCart = useCallback(
+    async (ids: number[]): Promise<CartQuote | null> => {
+      if (!listId || !ids.length) return null;
+      const res = await fetch(`/api/lists/${listId}/cart/quote`, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "x-claim-key": keyRef.current || readKey() },
+        body: JSON.stringify({ listCardIds: ids }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || `Error ${res.status}`);
+      return json as CartQuote;
+    },
+    [listId]
+  );
+
+  /** «Pagar» del carrito: bloquea las cartas unos minutos y devuelve el token del link de pago. */
+  const payCart = useCallback(
+    async (who: ClaimProfile) => {
+      setProfile(who);
+      let token: string | null = null;
+      const ok = await run("pay-cart", async () => {
+        const res = await fetch(`/api/lists/${listId}/cart`, {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json", "x-claim-key": keyRef.current || readKey() },
+          body: JSON.stringify({ listCardIds: cart, name: who.name, contact: who.contact }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(json?.error || `Error ${res.status}`);
+        token = json?.token ?? null;
+        return {};
+      });
+      if (ok && token) {
+        // Ya quedaron bloqueadas a su nombre: el carrito se vacía y el link se recuerda.
+        setCart([]);
+        setCartToken(token);
+        try {
+          localStorage.setItem(CART_PAY_STORAGE(listId as number), token);
+        } catch {
+          /* sin storage */
+        }
+      }
+      return ok ? token : null;
+    },
+    [cart, listId, run, setProfile, setCart]
+  );
+
   /** Link para ver estos apartados en otro dispositivo (lleva la llave). */
   const recoveryLink = useCallback(() => {
     const url = new URL(window.location.href);
@@ -269,18 +369,43 @@ export function useListClaims(listId: number | null) {
     refresh,
     recoveryLink,
     stateOf,
+    cart,
+    inCart,
+    addToCart,
+    removeFromCart,
+    clearCart,
+    quoteCart,
+    payCart,
+    cartToken,
   };
 }
 
 export type ListClaimsApi = ReturnType<typeof useListClaims>;
 
 /** Etiqueta para pintar sobre la carta (carpeta, cuadrícula, tabla). */
-export type ClaimBadge = { label: string; tone: "held" | "mine" | "waiting" };
+export type ClaimBadge = { label: string; tone: "held" | "mine" | "waiting" | "cart" };
 
-export function claimBadgeOf(state: ClaimCardState | undefined): ClaimBadge | null {
-  if (!state) return null;
-  if (state.mine?.status === "ACTIVE" || state.mine?.status === "PAID") return { label: "Tuya", tone: "mine" };
-  if (state.mine?.status === "WAITING") return { label: `Espera #${state.mine.position ?? "?"}`, tone: "waiting" };
-  if (state.held >= state.quantity) return { label: "Apartada", tone: "held" };
+export function claimBadgeOf(state: ClaimCardState | undefined, inCart = false): ClaimBadge | null {
+  if (state?.mine?.status === "PAID") return { label: "Tuya", tone: "mine" };
+  if (state?.mine?.status === "ACTIVE") return { label: state.mine.kind === "cart" ? "Pagando" : "Tuya", tone: "mine" };
+  if (state?.mine?.status === "WAITING") return { label: `Espera #${state.mine.position ?? "?"}`, tone: "waiting" };
+  if (state && state.held >= state.quantity) {
+    return { label: (state.paying ?? 0) >= state.quantity ? "Vendiéndose" : "Apartada", tone: "held" };
+  }
+  if (inCart) return { label: "En tu carrito", tone: "cart" };
   return null;
+}
+
+/** "71 h", "3 h 20 min", "12 min": cuánto le queda a un apartado o a un carrito. */
+export function timeLeft(expiresAt: string | null | undefined, now = Date.now()): string | null {
+  if (!expiresAt) return null;
+  const ms = new Date(expiresAt).getTime() - now;
+  if (!Number.isFinite(ms)) return null;
+  if (ms <= 0) return "vencido";
+  const min = Math.ceil(ms / 60_000);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  if (h >= 10) return `${h} h`;
+  const rest = min % 60;
+  return rest ? `${h} h ${rest} min` : `${h} h`;
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, CheckCircle2, Clock, Hand, Link2, Loader2, Lock, ShoppingBag, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { ClaimItem } from "@/lib/lists/claims";
-import type { ListClaimsApi } from "./useListClaims";
+import { timeLeft, type ListClaimsApi } from "./useListClaims";
 
 type Money = (value: number, currency?: string | null) => string;
 
@@ -31,7 +31,9 @@ const IN_PROGRESS = new Set(["pending", "in_process", "authorized"]);
  * "Mis apartados" como carrito: lo que aparté en esta carpeta, el total en
  * pesos (dólar de hoy + comisión) y "Pagar" abajo, siempre a la vista. Pagar
  * genera (o reutiliza) mi link de pago y me lleva al checkout. Las esperas no
- * se cobran. Sin cuenta: link personal para verlos en otro dispositivo.
+ * se cobran. Cada apartado dura 72 h sin pagarse; lo que estoy pagando desde
+ * el carrito sale aparte ("Pagando ahora"). Sin cuenta: link personal para
+ * ver sus compras en otro dispositivo.
  */
 export function MyClaimsDrawer({
   isOpen,
@@ -52,7 +54,8 @@ export function MyClaimsDrawer({
   const [going, setGoing] = useState(false);
   const view = claims.view;
   const mine = view?.mine ?? [];
-  const active = mine.filter((c) => c.status === "ACTIVE");
+  const active = mine.filter((c) => c.status === "ACTIVE" && c.kind !== "cart");
+  const payingNow = mine.filter((c) => c.status === "ACTIVE" && c.kind === "cart");
   const waiting = mine.filter((c) => c.status === "WAITING");
   const paid = mine.filter((c) => c.status === "PAID");
   const quote = view?.myQuote ?? null;
@@ -104,8 +107,10 @@ export function MyClaimsDrawer({
             </h2>
             <p className="text-xs text-slate-500">
               {active.length
-                ? "Siguen apartadas para ti. Paga cuando estés listo."
-                : "Toca una carta de la carpeta y luego “Apartar”."}
+                ? "Tienes 72 h para pagar cada una; si no, se liberan solas."
+                : isLoggedIn
+                  ? "Toca una carta de la carpeta y luego “Apartar 72 h”."
+                  : "Para apartar necesitas iniciar sesión. Sin cuenta, usa el carrito."}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
@@ -147,11 +152,32 @@ export function MyClaimsDrawer({
               <Hand className="h-8 w-8 text-amber-400" />
               <p className="text-sm font-semibold text-slate-700">Todavía no apartas nada</p>
               <p className="text-xs text-slate-500">
-                Abre una carta y toca <b>Apartar</b>. Aquí verás tu total para pagar.
+                {isLoggedIn ? (
+                  <>
+                    Abre una carta y toca <b>Apartar 72 h</b>. Aquí verás tu total para pagar.
+                  </>
+                ) : (
+                  <>Apartar es solo con cuenta. Sin cuenta puedes agregar cartas al carrito y pagarlas al momento.</>
+                )}
               </p>
             </div>
           ) : (
             <>
+              {payingNow.length ? (
+                <div className="flex flex-col gap-1.5 rounded-2xl bg-sky-50 p-3 ring-1 ring-sky-200">
+                  <span className="text-sm font-bold text-sky-900">
+                    Pagando ahora · {payingNow.length} carta{payingNow.length === 1 ? "" : "s"}
+                  </span>
+                  <span className="text-xs text-sky-900">
+                    Te las guardamos {timeLeft(payingNow[0].expiresAt) ?? "unos minutos"} más mientras terminas el pago.
+                  </span>
+                  {claims.cartToken ? (
+                    <a href={`/pago/${claims.cartToken}`} className="self-start rounded-lg bg-[#009EE3] px-3 py-1.5 text-xs font-bold text-white">
+                      Volver al pago
+                    </a>
+                  ) : null}
+                </div>
+              ) : null}
               <Section title="Apartadas" items={active} claims={claims} priceOf={priceOf} onOpenCard={onOpenCard} />
               <Section
                 title="En lista de espera"
@@ -168,7 +194,7 @@ export function MyClaimsDrawer({
           {!isLoggedIn ? (
             <div className="flex flex-col gap-2 rounded-xl bg-amber-50 p-3 ring-1 ring-amber-200">
               <p className="text-xs text-amber-900">
-                Sin cuenta, tus apartados viven en este navegador. Para verlos en otro celular o computadora, guarda tu link
+                Sin cuenta, tus compras viven en este navegador. Para verlas en otro celular o computadora, guarda tu link
                 personal (no lo compartas).
               </p>
               <button
@@ -302,6 +328,10 @@ function Section({
                 {item.status === "WAITING" ? (
                   <span className="flex items-center gap-1 text-[11px] font-semibold text-sky-600">
                     <Clock className="h-3 w-3" /> #{item.position ?? "?"} en espera
+                  </span>
+                ) : item.status === "ACTIVE" && item.expiresAt ? (
+                  <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-600">
+                    <Clock className="h-3 w-3" /> Se libera en {timeLeft(item.expiresAt)}
                   </span>
                 ) : null}
               </div>

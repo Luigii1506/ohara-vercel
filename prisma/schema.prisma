@@ -798,6 +798,9 @@ model UserListCheckout {
   buyerName      String
   /// PENDING | PAID | CANCELLED
   status         String    @default("PENDING")
+  /// claims = cobro de apartados · cart = carrito pagado al momento (solo pago
+  /// inmediato: tarjeta o saldo, sin OXXO; vence en minutos).
+  kind           String    @default("claims")
   /// Apartados que cubre (deben seguir apartados para poder pagar).
   claimIds       Int[]
   /// Foto fija: [{ claimId, listCardId, code, name, src, price, currency, mxn }]
@@ -842,8 +845,14 @@ model UserListClaim {
   name        String
   /// WhatsApp / usuario del stream (solo lo ve el dueño).
   contact     String?
-  /// ACTIVE | WAITING | PAID | CANCELLED | RELEASED
+  /// ACTIVE | WAITING | PAID | CANCELLED | RELEASED | EXPIRED (venció sin pagar)
   status      String       @default("ACTIVE")
+  /// claim = apartado (solo con cuenta, 72 h) · cart = carta del carrito bloqueada
+  /// mientras se paga (con o sin cuenta, minutos).
+  kind        String       @default("claim")
+  /// Si sigue ACTIVE a esta hora sin pagarse, se suelta sola (null = no vence:
+  /// reservas del dueño, esperas).
+  expiresAt   DateTime?
   /// Precio al apartar (precio propio o Listed Median de TCGplayer), en `currency`.
   price       Decimal?
   currency    String?
@@ -861,6 +870,7 @@ model UserListClaim {
   @@index([listCardId, status])
   @@index([userId])
   @@index([guestKey])
+  @@index([status, expiresAt])
 }
 
 // 📸 Snapshot congelado del estado de una carpeta de venta en un momento dado.

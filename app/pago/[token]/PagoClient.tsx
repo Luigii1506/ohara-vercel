@@ -208,11 +208,21 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
             <Notice tone="bad" icon={<AlertTriangle className="h-5 w-5" />} title="Este link ya no es válido">
               <span>
                 {checkout.expired
-                  ? "Venció (los links duran 72 horas)."
+                  ? checkout.kind === "cart"
+                    ? "Se acabó el tiempo para pagar y las cartas se liberaron."
+                    : "Venció (los links duran 72 horas)."
                   : checkout.stale
                     ? "Tu pedido cambió: una de las cartas ya no está apartada."
                     : "Se reemplazó por un link más nuevo o el vendedor lo canceló."}{" "}
-                Abre la carpeta, entra a <b>Mis apartados</b> y toca <b>Pagar</b> para generar uno nuevo.
+                {checkout.kind === "cart" ? (
+                  <>
+                    Abre la carpeta, agrégalas otra vez al <b>carrito</b> (si siguen libres) y toca <b>Pagar ahora</b>.
+                  </>
+                ) : (
+                  <>
+                    Abre la carpeta, entra a <b>Mis apartados</b> y toca <b>Pagar</b> para generar uno nuevo.
+                  </>
+                )}
               </span>
               <a
                 href={folderHref}
@@ -224,7 +234,9 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
           ) : !paid && waiting ? (
             <Notice tone="wait" icon={<Loader2 className="h-5 w-5 animate-spin" />} title={inProgress ? "Tu pago está en proceso" : "Confirmando tu pago…"}>
               {inProgress
-                ? "Si pagaste en OXXO o tu pago está en revisión, se marcará aquí solo en cuanto Mercado Pago lo confirme. Tus cartas siguen apartadas."
+                ? checkout.kind === "cart"
+                  ? "Tu pago está en revisión: se marcará aquí solo en cuanto Mercado Pago lo confirme. Tus cartas siguen guardadas."
+                  : "Si pagaste en OXXO o tu pago está en revisión, se marcará aquí solo en cuanto Mercado Pago lo confirme. Tus cartas siguen apartadas."
                 : "Estamos revisando con Mercado Pago. Puede tardar unos segundos; no cierres esta página."}
             </Notice>
           ) : !paid && checkout.mpStatus === "rejected" ? (
@@ -318,7 +330,10 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
               </span>
             ) : !dead && timeLeft ? (
               <span className="flex items-center gap-1.5 text-xs text-slate-500">
-                <Clock className="h-3.5 w-3.5" /> El link vence en {timeLeft} ({dateTime(checkout.expiresAt)})
+                <Clock className="h-3.5 w-3.5" />
+                {checkout.kind === "cart"
+                  ? `Te guardamos las cartas ${timeLeft} más mientras pagas`
+                  : `El link vence en ${timeLeft} (${dateTime(checkout.expiresAt)})`}
               </span>
             ) : null}
             {canPay ? <div className="hidden pt-1 lg:block">{payButton()}</div> : null}
@@ -330,7 +345,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
               <div className="flex flex-wrap gap-1.5">
                 <Chip icon={<CreditCard className="h-3.5 w-3.5" />}>Tarjeta de crédito o débito</Chip>
                 <Chip icon={<Wallet className="h-3.5 w-3.5" />}>Saldo de Mercado Pago</Chip>
-                <Chip icon={<Store className="h-3.5 w-3.5" />}>Efectivo en OXXO</Chip>
+                {checkout.kind === "cart" ? null : <Chip icon={<Store className="h-3.5 w-3.5" />}>Efectivo en OXXO</Chip>}
               </div>
               <span className="flex items-start gap-1.5 text-slate-500">
                 <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />

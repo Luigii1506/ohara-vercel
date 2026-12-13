@@ -148,6 +148,12 @@ const nextConfig = {
         destination: "/lists/:id",
         permanent: true,
       },
+      // El producto se llama «Mistery Pack»: que la URL con «i» también lleve al panel.
+      {
+        source: "/admin/mistery",
+        destination: "/admin/mystery",
+        permanent: false,
+      },
     ];
   },
 

@@ -17,6 +17,10 @@ import type { CheckoutQuote, CheckoutSettings, CheckoutSummary } from "@/lib/lis
  *   el link personal (?apartados=<llave>) la recupera en otro dispositivo.
  * - Con cuenta: por `userId` (y también lo que apartó antes como invitado en
  *   ese navegador).
+ * - Reserva del dueño (p. ej. cartas del pool de Mystery Pack): un apartado
+ *   ACTIVE con `guestKey` que empieza con `reserved:` (no es un sha256, así que
+ *   ningún navegador lo puede reclamar ni pagar). Mientras exista, nadie más la
+ *   aparta ni se anota en la espera. El dueño la libera o la marca pagada.
  */
 
 export const CLAIM_STATUSES = ["ACTIVE", "WAITING", "PAID", "CANCELLED", "RELEASED"] as const;
@@ -27,6 +31,10 @@ const HOLDING: ClaimStatus[] = ["ACTIVE", "PAID"];
 const OPEN: ClaimStatus[] = ["ACTIVE", "WAITING"];
 
 export const CLAIM_NAME_MAX = 40;
+
+/** `guestKey` de las reservas del dueño (ver arriba). */
+export const RESERVED_KEY_PREFIX = "reserved:";
+export const isReservedKey = (key: string | null | undefined) => !!key && key.startsWith(RESERVED_KEY_PREFIX);
 export const CLAIM_CONTACT_MAX = 80;
 
 export class ClaimError extends Error {
@@ -105,6 +113,8 @@ export type ClaimCardState = {
   /** Nombres de quienes la tienen apartada. */
   names: string[];
   waiting: number;
+  /** Reservada por el dueño (Mystery Pack…): no se puede apartar ni esperar. */
+  reserved?: boolean;
   /** Lo del que mira: su estado y, en espera, su lugar. */
   mine?: { id: number; status: ClaimStatus; position: number | null };
 };
@@ -242,6 +252,7 @@ export async function getClaimsView(
     });
     if (row.status === "ACTIVE" || row.status === "PAID") state.held += 1;
     if (row.status === "ACTIVE") state.names.push(row.name);
+    if (row.status === "ACTIVE" && isReservedKey(row.guestKey)) state.reserved = true;
     if (row.status === "WAITING") state.waiting += 1;
     if (isMine(row, viewer)) {
       const position = waitingRank.get(row.id) ?? null;
@@ -364,7 +375,7 @@ export async function createClaim(
   const who = viewerWhere(viewer)!;
 
   // Validaciones sin candado (fallan rápido sin hacer fila detrás de la carta).
-  const [listCard, already, guestOpen] = await Promise.all([
+  const [listCard, already, guestOpen, reservation] = await Promise.all([
     prisma.userListCard.findFirst({
       where: { id: listCardId, listId: list.id },
       select: {
@@ -383,8 +394,13 @@ export async function createClaim(
     viewer.userId === null && list.claimGuestLimit !== null
       ? prisma.userListClaim.count({ where: { listId: list.id, guestKey: viewer.guestKey, status: { in: OPEN } } })
       : Promise.resolve(0),
+    prisma.userListClaim.findFirst({
+      where: { listCardId, status: "ACTIVE", guestKey: { startsWith: RESERVED_KEY_PREFIX } },
+      select: { name: true },
+    }),
   ]);
   if (!listCard) throw new ClaimError("Esa carta ya no está en la carpeta", 404);
+  if (reservation) throw new ClaimError(`Esta carta está reservada para ${reservation.name}`, 409);
   if (listCard.isSold) throw new ClaimError("Esa carta ya se vendió", 409);
   if (listCard.isMissing) throw new ClaimError("Esa carta no está disponible", 409);
   if (already) {
@@ -406,9 +422,10 @@ export async function createClaim(
         SELECT quantity, "isSold" FROM "UserListCard" WHERE id = ${listCardId} AND "listId" = ${list.id} FOR UPDATE`;
       if (!locked) throw new ClaimError("Esa carta ya no está en la carpeta", 404);
       if (locked.isSold) throw new ClaimError("Esa carta ya se vendió", 409);
-      const [counts] = await tx.$queryRaw<{ held: number; mine: number }[]>`
+      const [counts] = await tx.$queryRaw<{ held: number; mine: number; reserved: number }[]>`
         SELECT
           COUNT(*) FILTER (WHERE status IN ('ACTIVE', 'PAID'))::int AS held,
+          COUNT(*) FILTER (WHERE status = 'ACTIVE' AND "guestKey" LIKE 'reserved:%')::int AS reserved,
           COUNT(*) FILTER (
             WHERE status IN ('ACTIVE', 'WAITING')
               AND (("userId" IS NOT NULL AND "userId" = ${viewer.userId}) OR ("guestKey" IS NOT NULL AND "guestKey" = ${viewer.guestKey}))
@@ -416,6 +433,7 @@ export async function createClaim(
         FROM "UserListClaim" WHERE "listCardId" = ${listCardId}`;
       // Doble toque: el primero ya la apartó.
       if (counts.mine > 0) throw new ClaimError("Ya la tienes apartada", 409);
+      if (counts.reserved > 0) throw new ClaimError("Esta carta está reservada", 409);
       const status: ClaimStatus = counts.held < Math.max(1, locked.quantity) ? "ACTIVE" : "WAITING";
       return tx.userListClaim.create({
         data: {

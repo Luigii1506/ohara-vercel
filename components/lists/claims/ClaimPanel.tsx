@@ -102,6 +102,16 @@ export function ClaimPanel({
 
   if (!view.enabled) return null;
 
+  if (state?.reserved && !mine) {
+    return (
+      <Box>
+        <p className="flex items-center justify-center gap-2 text-sm font-semibold text-amber-200">
+          <Lock className="h-4 w-4" /> Reservada para {state.names[0] ?? "el dueño"} · no se puede apartar
+        </p>
+      </Box>
+    );
+  }
+
   const startClaim = () => {
     if (claims.profile.name.trim()) void claims.claim(listCardId, claims.profile);
     else setForm({ ...claims.profile });

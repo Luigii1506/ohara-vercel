@@ -162,6 +162,48 @@ async function cardValueMxn(cardId: number | null, manual: number | null, rate: 
   return usd && usd > 0 ? Math.round(usd * rate) : null;
 }
 
+/** Llave de la reserva del pool en la carpeta («Reservada para <pool>»). */
+const reservedKeyOf = (poolId: number) => `${RESERVED_KEY_PREFIX}mystery-${poolId}`;
+const RESERVED_CONTACT = "Reserva del pool de Mystery (no cobrar)";
+
+/**
+ * La carpeta es el inventario físico: cuando la carta de un pool sale en un
+ * sobre, su lugar queda VENDIDO (la reserva pasa a pagada, al precio con que
+ * se apartó) y dice a quién le salió. Solo cartas cargadas desde su lugar
+ * (`listCardId`); el sandbox nunca toca la carpeta.
+ */
+export async function markFolderSold(tx: Prisma.TransactionClient, poolId: number, listCardId: number | null, buyer: string) {
+  if (!listCardId) return;
+  const claim = await tx.userListClaim.findFirst({
+    where: { listCardId, guestKey: reservedKeyOf(poolId), status: "ACTIVE" },
+    select: { id: true, price: true },
+  });
+  const now = new Date();
+  if (claim) {
+    await tx.userListClaim.update({
+      where: { id: claim.id },
+      data: { status: "PAID", closedAt: now, contact: `Mystery: le salió a @${buyer}`.slice(0, 120) },
+    });
+  }
+  await tx.userListCard.updateMany({
+    where: { id: listCardId, isSold: false },
+    data: { isSold: true, soldAt: now, soldPrice: claim?.price ?? null },
+  });
+}
+
+/** Lo contrario (sobre devuelto/cancelado): la carta vuelve a su lugar, reservada para el pool. */
+export async function unmarkFolderSold(tx: Prisma.TransactionClient, poolId: number, listCardId: number | null) {
+  if (!listCardId) return;
+  const claim = await tx.userListClaim.findFirst({
+    where: { listCardId, guestKey: reservedKeyOf(poolId), status: "PAID" },
+    select: { id: true },
+  });
+  // Solo si la vendió el sorteo (no una venta que el dueño hizo a mano).
+  if (!claim) return;
+  await tx.userListClaim.update({ where: { id: claim.id }, data: { status: "ACTIVE", closedAt: null, contact: RESERVED_CONTACT } });
+  await tx.userListCard.updateMany({ where: { id: listCardId }, data: { isSold: false, soldAt: null, soldPrice: null } });
+}
+
 /** Saca la carta de UN sobre (o nada si ese sobre ya tenía carta). */
 async function drawOne(
   pool: { id: number; priceMxn: number; status: string },
@@ -188,7 +230,12 @@ async function drawOne(
       const available =
         pool.status === "ACTIVE"
           ? await tx.mysteryPoolCard.findMany({
-              where: { poolId: pool.id, status: "AVAILABLE" },
+              // Si el dueño vendió o perdió la carta en la carpeta, ya no sale.
+              where: {
+                poolId: pool.id,
+                status: "AVAILABLE",
+                OR: [{ listCardId: null }, { listCard: { isSold: false, isMissing: false } }],
+              },
               select: { id: true },
               orderBy: { id: "asc" },
             })
@@ -197,6 +244,7 @@ async function drawOne(
       const card = picked
         ? await tx.mysteryPoolCard.update({ where: { id: picked.id }, data: { status: "DRAWN" } })
         : null;
+      if (card && !sandbox) await markFolderSold(tx, pool.id, card.listCardId, order.username);
 
       const revealAt = new Date(await nextRevealSlot(tx, sandbox, Date.now()));
 
@@ -904,12 +952,27 @@ export async function removeMysteryCards(poolId: number, ids: number[], count: n
     const listCardIds = gone.map((c) => c.listCardId).filter((id): id is number => id !== null);
     if (listCardIds.length) {
       await tx.userListClaim.updateMany({
-        where: { listCardId: { in: listCardIds }, status: "ACTIVE", guestKey: `${RESERVED_KEY_PREFIX}mystery-${poolId}` },
+        where: { listCardId: { in: listCardIds }, status: "ACTIVE", guestKey: reservedKeyOf(poolId) },
         data: { status: "RELEASED", closedAt: new Date() },
       });
     }
     return gone.length;
   });
+}
+
+/**
+ * Pool terminado (pausado o cerrado): las cartas que no salieron se quitan del
+ * pool y vuelven a estar libres en su carpeta. Un pool activo no (se venderían).
+ */
+export async function releaseMysteryLeftovers(poolId: number) {
+  const pool = await prisma.mysteryPool.findUnique({ where: { id: poolId }, select: { status: true } });
+  if (!pool) throw new MysteryError("Ese pool no existe", 404);
+  if (pool.status === "ACTIVE") throw new MysteryError("Pausa o cierra el pool antes de regresar sus cartas a la carpeta", 409);
+  const left = await prisma.mysteryPoolCard.findMany({
+    where: { poolId, status: { in: ["AVAILABLE", "UNVERIFIED"] } },
+    select: { id: true },
+  });
+  return removeMysteryCards(poolId, left.map((c) => c.id), left.length);
 }
 
 /**
@@ -937,6 +1000,18 @@ export async function packMysteryDraw(drawId: number, packed: boolean) {
   if (!r.count) throw new MysteryError("Ese sobre no tiene carta para empacar", 409);
 }
 
+/** Carpetas del dueño (inventario físico) para elegir de dónde armar el pool. */
+export async function listFoldersForMystery(userId: number | null) {
+  // Sin id de usuario en la sesión: las carpetas de los ADMIN (el inventario de la tienda).
+  const lists = await prisma.userList.findMany({
+    where: { isCollection: false, ...(userId ? { userId } : { user: { role: "ADMIN" } }) },
+    select: { id: true, name: true, _count: { select: { cards: true } } },
+    orderBy: { updatedAt: "desc" },
+    take: 100,
+  });
+  return lists.map((l) => ({ id: l.id, name: l.name, cards: l._count.cards }));
+}
+
 /**
  * Cartas de una carpeta para cargarlas al pool desde su lugar exacto.
  * `state`: libre | apartada (alguien la apartó) | vendida | falta | en_pool | varias (fila con cantidad > 1).
@@ -954,7 +1029,8 @@ export async function listFolderCardsForMystery(listId: number, query: string) {
         : {}),
     },
     orderBy: [{ page: "asc" }, { row: "asc" }, { column: "asc" }, { id: "asc" }],
-    take: 80,
+    // Toda la carpeta (el armador filtra y suma en el navegador).
+    take: q ? 300 : 3000,
     select: {
       id: true,
       page: true,
@@ -976,10 +1052,10 @@ export async function listFolderCardsForMystery(listId: number, query: string) {
     list,
     cards: rows.map((r) => {
       const usd = prices.get(r.card.id);
-      const state = r.mysteryCard
-        ? "en_pool"
-        : r.isSold
-          ? "vendida"
+      const state = r.isSold
+        ? "vendida"
+        : r.mysteryCard
+          ? "en_pool"
           : r.isMissing
             ? "falta"
             : r.claims.length
@@ -1073,9 +1149,9 @@ export async function addMysteryCardsFromList(poolId: number, listCardIds: numbe
             listId: r.listId,
             listCardId: r.id,
             userId: null,
-            guestKey: `${RESERVED_KEY_PREFIX}mystery-${poolId}`,
+            guestKey: reservedKeyOf(poolId),
             name: pool.name.slice(0, 40),
-            contact: "Reserva del pool de Mystery (no cobrar)",
+            contact: RESERVED_CONTACT,
             status: "ACTIVE",
             activatedAt: now,
             price: price === null ? null : new Prisma.Decimal(price),
@@ -1106,7 +1182,8 @@ export async function returnMysteryDraw(drawId: number, reason: "manual" | "canc
     if (!draw) throw new MysteryError("Ese sorteo no existe", 404);
     if (draw.returnedAt) return draw;
     if (draw.poolCardId) {
-      await tx.mysteryPoolCard.update({ where: { id: draw.poolCardId }, data: { status: "AVAILABLE" } });
+      const back = await tx.mysteryPoolCard.update({ where: { id: draw.poolCardId }, data: { status: "AVAILABLE" } });
+      await unmarkFolderSold(tx, draw.poolId, back.listCardId);
       // Se había pausado solo por agotarse y regresó una carta: vuelve a vender.
       await tx.mysteryPool.updateMany({
         where: { id: draw.poolId, status: "DRAFT", soldOutAt: { not: null } },

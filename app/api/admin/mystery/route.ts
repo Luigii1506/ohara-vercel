@@ -4,6 +4,7 @@ import {
   addMysteryCards,
   deleteMysteryPool,
   getMysteryPool,
+  getMysterySettings,
   listMysteryPools,
   removeMysteryCards,
   returnMysteryDraw,
@@ -11,6 +12,8 @@ import {
   searchCardsForMystery,
   setMysteryCardValue,
   setMysteryPoolStatus,
+  setMysteryVideo,
+  setMysteryVideosEnabled,
 } from "@/lib/live-stream/mystery";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 import { isLiveSandbox } from "@/lib/live-stream/sandbox";
@@ -21,13 +24,15 @@ import { isLiveSandbox } from "@/lib/live-stream/sandbox";
  *   GET                         → pools
  *   GET ?poolId=1               → pool con cartas y registro
  *   GET ?search=OP05-119&region=US → cartas de la base para cargar
- *   POST { op: "save_pool", id?, name, productMatch, priceMxn, showBoard }
+ *   POST { op: "save_pool", id?, name, productMatch, priceMxn, showBoard, showShowcase }
  *   POST { op: "status", poolId, status: ACTIVE|DRAFT|CLOSED }
  *   POST { op: "delete_pool", poolId }
  *   POST { op: "add_cards", poolId, cardId, quantity, valueMxn? }
  *   POST { op: "remove_cards", poolId, ids, count }
  *   POST { op: "set_value", poolId, ids, valueMxn }
- *   POST { op: "return_draw", drawId }
+ *   POST { op: "return_draw", drawId }   (sin carta = marcar reembolsado)
+ *   POST { op: "video", slot, url | null }   video de Ohara chan de un momento
+ *   POST { op: "videos_enabled", enabled }
  */
 
 export const dynamic = "force-dynamic";
@@ -57,7 +62,8 @@ export async function GET(request: NextRequest) {
     }
     const poolId = params.get("poolId");
     if (poolId) return NextResponse.json(await getMysteryPool(idOf(poolId)));
-    return NextResponse.json({ pools: await listMysteryPools(), sandbox: isLiveSandbox() });
+    const [pools, settings] = await Promise.all([listMysteryPools(), getMysterySettings()]);
+    return NextResponse.json({ pools, settings, sandbox: isLiveSandbox() });
   } catch (error) {
     return fail(error);
   }
@@ -76,6 +82,7 @@ export async function POST(request: NextRequest) {
           productMatch: body.productMatch,
           priceMxn: body.priceMxn,
           showBoard: body.showBoard,
+          showShowcase: body.showShowcase,
         });
         result = { poolId: pool.id };
         overlay = pool.status === "ACTIVE";
@@ -105,6 +112,14 @@ export async function POST(request: NextRequest) {
         break;
       case "return_draw":
         await returnMysteryDraw(idOf(body.drawId));
+        overlay = true;
+        break;
+      case "video":
+        await setMysteryVideo(String(body.slot ?? ""), typeof body.url === "string" && body.url ? body.url : null);
+        overlay = true;
+        break;
+      case "videos_enabled":
+        await setMysteryVideosEnabled(body.enabled === true);
         overlay = true;
         break;
       default:

@@ -2171,6 +2171,11 @@ model MysteryPool {
   activatedAt  DateTime?
   /// Tablerito "quedan N" en el overlay (para el live 24/7).
   showBoard    Boolean   @default(false)
+  /// Carrusel infinito de las cartas que se pueden ganar (entre compras).
+  showShowcase Boolean   @default(false)
+  /// Se pausó solo porque se acabaron las cartas. Las compras que lleguen
+  /// después quedan registradas "sin carta" (reembolso) y el overlay lo avisa.
+  soldOutAt    DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
   cards        MysteryPoolCard[]
@@ -2228,12 +2233,25 @@ model MysteryDraw {
   tier       String           @default("normal")
   /// Cuándo la revela el overlay (en fila: una tras otra).
   revealAt   DateTime
-  /// Devuelta al pool (orden cancelada / prueba).
+  /// Devuelta al pool (orden cancelada / a mano) o reembolsada (sin carta).
   returnedAt DateTime?
+  /// cancelada | manual | reembolsada
+  returnReason String?
   createdAt  DateTime         @default(now())
 
   @@unique([orderId, packIndex])
   @@index([poolCardId])
   @@index([revealAt])
   @@index([poolId, createdAt])
+}
+
+/// Ajustes de la escena de mystery (id = 1): videos de Ohara chan que el
+/// overlay reproduce con cada acción. Ver lib/live-overlay/mystery.ts.
+model MysterySettings {
+  id            Int      @id @default(1)
+  /// Capa de videos prendida (cubre todo el lienzo: solo para el live 24/7).
+  videosEnabled Boolean  @default(false)
+  /// { idle, opening, hit, good, normal, soldOut }: { url }
+  videos        Json?
+  updatedAt     DateTime @updatedAt
 }

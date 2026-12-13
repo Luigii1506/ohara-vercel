@@ -29,6 +29,8 @@ type PoolRow = {
   priceMxn: number;
   status: "DRAFT" | "ACTIVE" | "CLOSED";
   showBoard: boolean;
+  showShowcase: boolean;
+  soldOutAt: string | null;
   activatedAt: string | null;
   available: number;
   drawn: number;
@@ -63,8 +65,11 @@ type DrawRow = {
   liveId: string | null;
   revealAt: string;
   returnedAt: string | null;
+  returnReason: string | null;
   createdAt: string;
 };
+type VideoSlot = "idle" | "opening" | "hit" | "good" | "normal" | "soldOut";
+type Settings = { videosEnabled: boolean; videos: Partial<Record<VideoSlot, { url: string }>> };
 type PoolDetail = { pool: PoolRow; rate: number | null; cards: CardGroup[]; draws: DrawRow[] };
 type SearchCard = {
   id: number;
@@ -110,6 +115,7 @@ async function api<T = Record<string, unknown>>(body?: Record<string, unknown>, 
 export default function MysteryAdminClient({ overlayToken }: { overlayToken: string | null }) {
   const [pools, setPools] = useState<PoolRow[] | null>(null);
   const [sandbox, setSandbox] = useState(false);
+  const [settings, setSettings] = useState<Settings | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<PoolDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -117,9 +123,10 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
   const [creating, setCreating] = useState(false);
 
   const loadPools = useCallback(async () => {
-    const data = await api<{ pools: PoolRow[]; sandbox: boolean }>();
+    const data = await api<{ pools: PoolRow[]; sandbox: boolean; settings: Settings }>();
     setPools(data.pools);
     setSandbox(data.sandbox);
+    setSettings(data.settings);
     setSelectedId((current) => current ?? data.pools.find((p) => p.status === "ACTIVE")?.id ?? data.pools[0]?.id ?? null);
   }, []);
 
@@ -235,6 +242,8 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
           <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
         </div>
       ) : null}
+
+      {settings ? <VideosSection settings={settings} busy={busy} run={run} /> : null}
     </main>
   );
 }
@@ -246,18 +255,19 @@ function PoolForm({
 }: {
   pool?: PoolRow;
   busy: boolean;
-  onSave: (values: { id?: number; name: string; productMatch: string; priceMxn: number; showBoard: boolean }) => void;
+  onSave: (values: { id?: number; name: string; productMatch: string; priceMxn: number; showBoard: boolean; showShowcase: boolean }) => void;
 }) {
   const [name, setName] = useState(pool?.name ?? "Mystery Pack");
   const [productMatch, setProductMatch] = useState(pool?.productMatch ?? "Mystery");
   const [price, setPrice] = useState(String(pool?.priceMxn ?? 100));
   const [showBoard, setShowBoard] = useState(pool?.showBoard ?? true);
+  const [showShowcase, setShowShowcase] = useState(pool?.showShowcase ?? true);
   return (
     <form
       className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave({ id: pool?.id, name, productMatch, priceMxn: Number(price), showBoard });
+        onSave({ id: pool?.id, name, productMatch, priceMxn: Number(price), showBoard, showShowcase });
       }}
     >
       <h2 className="text-base font-black text-slate-900">{pool ? "Ajustes del pool" : "Nuevo pool"}</h2>
@@ -278,6 +288,10 @@ function PoolForm({
       <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
         <input type="checkbox" checked={showBoard} onChange={(e) => setShowBoard(e.target.checked)} className="h-4 w-4 accent-violet-600" />
         Mostrar «quedan N» en el overlay (para el live 24/7)
+      </label>
+      <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+        <input type="checkbox" checked={showShowcase} onChange={(e) => setShowShowcase(e.target.checked)} className="h-4 w-4 accent-violet-600" />
+        Carrusel «Puedes ganar» en el overlay (las cartas que quedan, girando entre compras)
       </label>
       <p className="text-xs text-slate-500">
         Cuenta toda orden cuyo producto contenga ese texto (sin importar mayúsculas ni acentos), hecha después de activar el pool. Cada
@@ -388,6 +402,18 @@ function PoolView({
           ) : null}
         </div>
 
+        {pool.soldOutAt ? (
+          <p className="rounded-2xl bg-amber-50 p-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+            Se pausó solo el {timeOf(pool.soldOutAt)}: se acabaron las cartas. Las compras que aún lleguen quedan «sin carta» para
+            reembolsarlas (el overlay avisa al comprador). Pon el producto de Palmstreet en 0, o carga más cartas y dale Activar.
+          </p>
+        ) : null}
+        {draws.some((d) => !d.cardName && !d.returnedAt && d.liveId !== "sandbox-local") ? (
+          <p className="rounded-2xl bg-rose-50 p-3 text-xs font-semibold text-rose-800 ring-1 ring-rose-200">
+            ⚠️ {draws.filter((d) => !d.cardName && !d.returnedAt && d.liveId !== "sandbox-local").length} sobre(s) sin carta por
+            reembolsar: búscalos en el registro y márcalos cuando los reembolses.
+          </p>
+        ) : null}
         {pool.status === "ACTIVE" ? (
           <p className="rounded-2xl bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
             Activo: cada orden nueva de «{pool.productMatch}» saca carta sola y el overlay la revela. Mantén la cantidad del producto en
@@ -468,7 +494,13 @@ function PoolView({
                   {timeOf(draw.createdAt)}
                   {draw.orderNumber ? ` · orden ${draw.orderNumber}` : ` · orden #${draw.orderId}`}
                   {draw.packIndex ? ` · sobre ${draw.packIndex + 1}` : ""}
-                  {draw.returnedAt ? " · devuelta al pool" : ""}
+                  {draw.returnedAt
+                    ? draw.returnReason === "reembolsada"
+                      ? " · reembolsada"
+                      : draw.returnReason === "cancelada"
+                        ? " · orden cancelada: regresó sola al pool"
+                        : " · devuelta al pool"
+                    : ""}
                 </span>
               </span>
               {draw.voided && !draw.returnedAt ? (
@@ -490,6 +522,18 @@ function PoolView({
                   className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-100"
                 >
                   {busy === `return${draw.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                </button>
+              ) : null}
+              {!draw.returnedAt && !draw.cardName ? (
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    if (window.confirm(`¿Ya le reembolsaste a @${draw.username}?`)) run(`return${draw.id}`, { op: "return_draw", drawId: draw.id });
+                  }}
+                  className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
+                >
+                  {busy === `return${draw.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Reembolsado"}
                 </button>
               ) : null}
             </li>
@@ -703,5 +747,157 @@ function AddCards({
         </div>
       ) : null}
     </section>
+  );
+}
+
+// ─── Videos de Ohara chan ──────────────────────────────────────────────────
+
+const VIDEO_SLOTS: { slot: VideoSlot; label: string; hint: string }[] = [
+  { slot: "idle", label: "Reposo", hint: "En bucle cuando no pasa nada (sin sonido)." },
+  { slot: "opening", label: "Abriendo el sobre", hint: "Al empezar cada sobre. ~3.5 s (se corta cuando sale la carta)." },
+  { slot: "hit", label: "Reacción: HIT", hint: "Cuando sale un hit. 3–7 s." },
+  { slot: "good", label: "Reacción: buena", hint: "Cuando sale una buena (alterna / vale ≥ el sobre)." },
+  { slot: "normal", label: "Reacción: normal", hint: "Cuando sale una carta normal." },
+  { slot: "soldOut", label: "Se acabaron", hint: "Cuando un sobre llegó sin carta (pool agotado)." },
+];
+
+function VideosSection({
+  settings,
+  busy,
+  run,
+}: {
+  settings: Settings;
+  busy: string | null;
+  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const count = Object.keys(settings.videos).length;
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto flex flex-col">
+          <span className="text-base font-black text-slate-900">Videos de Ohara chan</span>
+          <span className="text-xs text-slate-500">
+            Capa a pantalla completa (vertical 1080×1920) detrás de todo el overlay. Con fondo de su cuarto, o con fondo magenta #FF00FF / WebM
+            transparente para ponerla sobre tu cámara.
+          </span>
+        </h2>
+        <button
+          type="button"
+          disabled={busy !== null || (!settings.videosEnabled && !count)}
+          onClick={() => run("videos_enabled", { op: "videos_enabled", enabled: !settings.videosEnabled })}
+          className={`${btn} ${settings.videosEnabled ? "bg-emerald-600 text-white" : "bg-slate-900 text-white"}`}
+        >
+          {busy === "videos_enabled" ? <Loader2 className="h-4 w-4 animate-spin" /> : settings.videosEnabled ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          {settings.videosEnabled ? "Prendidos · apagar" : "Prender en el overlay"}
+        </button>
+      </div>
+      {settings.videosEnabled ? (
+        <p className="rounded-2xl bg-amber-50 p-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+          Prendidos: el overlay muestra los videos encima de lo que haya detrás (tu cámara). Apágalos para tu live normal.
+        </p>
+      ) : null}
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {VIDEO_SLOTS.map((item) => (
+          <VideoSlotCard key={item.slot} item={item} url={settings.videos[item.slot]?.url ?? null} busy={busy} run={run} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function VideoSlotCard({
+  item,
+  url,
+  busy,
+  run,
+}: {
+  item: { slot: VideoSlot; label: string; hint: string };
+  url: string | null;
+  busy: string | null;
+  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [link, setLink] = useState("");
+  const key = `video-${item.slot}`;
+
+  const upload = async (file: File) => {
+    setUploading(true);
+    setError(null);
+    try {
+      const contentType = file.type || "video/mp4";
+      if (!/^video\/(mp4|webm)$/.test(contentType)) throw new Error("Usa .mp4 o .webm");
+      const res = await fetch("/api/admin/live-overlay/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: `ohara-chan-${item.slot}-${file.name}`, contentType }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error ?? "No se pudo firmar la subida");
+      const put = await fetch(data.uploadUrl, { method: "PUT", headers: { "Content-Type": data.contentType }, body: file }).catch(() => null);
+      if (!put?.ok) throw new Error("R2 rechazó la subida (en localhost no se puede: súbelo desde oharatcg.com o pega un link)");
+      await run(key, { op: "video", slot: item.slot, url: data.publicUrl });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl p-3 ring-1 ring-slate-200">
+      <div className="flex flex-col">
+        <span className="text-sm font-black text-slate-800">{item.label}</span>
+        <span className="text-[11px] text-slate-500">{item.hint}</span>
+      </div>
+      {url ? (
+        <video src={url} className="aspect-[9/16] max-h-56 w-full rounded-xl bg-black object-contain" muted loop playsInline controls preload="metadata" />
+      ) : (
+        <div className="flex aspect-[9/16] max-h-56 w-full items-center justify-center rounded-xl bg-slate-100 text-xs font-semibold text-slate-400">
+          Sin video
+        </div>
+      )}
+      <div className="flex items-center gap-1.5">
+        <label className={`${btn} h-9 flex-1 cursor-pointer bg-violet-600 text-white`}>
+          {uploading || busy === key ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          {url ? "Cambiar" : "Subir"}
+          <input
+            type="file"
+            accept="video/mp4,video/webm"
+            className="hidden"
+            disabled={uploading || busy !== null}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) upload(file);
+            }}
+          />
+        </label>
+        {url ? (
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => run(key, { op: "video", slot: item.slot, url: null })}
+            className={`${btn} h-9 bg-white text-rose-600 ring-1 ring-rose-200`}
+            aria-label="Quitar video"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        ) : null}
+      </div>
+      <form
+        className="flex items-center gap-1.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (link.trim()) run(key, { op: "video", slot: item.slot, url: link.trim() }).then(() => setLink(""));
+        }}
+      >
+        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="o pega un link .mp4/.webm" className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 px-2 text-xs" />
+        <button type="submit" disabled={busy !== null || !link.trim()} className="h-8 rounded-lg bg-slate-100 px-2 text-[11px] font-bold text-slate-700">
+          OK
+        </button>
+      </form>
+      {error ? <p className="text-[11px] font-semibold text-rose-600">{error}</p> : null}
+    </div>
   );
 }

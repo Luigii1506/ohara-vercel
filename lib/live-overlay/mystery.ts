@@ -47,12 +47,59 @@ export type MysteryBoard = {
   hitsLeft: number;
 };
 
+/** Una carta del carrusel "puedes ganar" (cartas distintas que quedan). */
+export type MysteryShowcaseCard = {
+  key: string;
+  name: string;
+  code: string;
+  imageUrl: string | null;
+  tier: MysteryTier;
+  /** Copias que quedan de esa carta. */
+  left: number;
+};
+
+/**
+ * Videos de Ohara chan (capa a pantalla completa, detrás de todo):
+ *   idle     en bucle cuando no pasa nada
+ *   opening  al empezar cada sobre
+ *   hit / good / normal  cuando sale la carta (según el nivel)
+ *   soldOut  cuando el sobre llegó sin carta (pool agotado)
+ */
+export const MYSTERY_VIDEO_SLOTS = ["idle", "opening", "hit", "good", "normal", "soldOut"] as const;
+export type MysteryVideoSlot = (typeof MYSTERY_VIDEO_SLOTS)[number];
+export type MysteryVideos = Partial<Record<MysteryVideoSlot, { url: string }>>;
+
 export type LiveOverlayMystery = {
   /** Tablerito del pool activo (si el dueño lo prendió). */
   board: MysteryBoard | null;
+  /** Carrusel de cartas que se pueden ganar (si el dueño lo prendió). */
+  showcase: MysteryShowcaseCard[] | null;
   /** Revelaciones en curso o por venir (en orden). */
   reveals: MysteryReveal[];
+  /** Videos de Ohara chan (null = capa apagada). */
+  videos: MysteryVideos | null;
 };
+
+/** Momento en que sale la carta dentro de la revelación (cambia el video). */
+export const MYSTERY_CARD_MS = 3_800;
+
+/**
+ * Qué video toca en `now`: el de abrir (desde el inicio del sobre) y el de la
+ * reacción (desde que sale la carta), cada uno con cuántos ms lleva. null =
+ * ninguno → se ve el de reposo. Si un video ya terminó, el overlay vuelve al
+ * de reposo aunque la revelación siga.
+ */
+export function mysteryVideoAt(mystery: LiveOverlayMystery | null, now = Date.now()) {
+  const videos = mystery?.videos;
+  const current = currentReveal(mystery, now);
+  if (!videos || !current) return null;
+  const { reveal, elapsed } = current;
+  if (elapsed < MYSTERY_CARD_MS) {
+    return videos.opening ? { slot: "opening" as MysteryVideoSlot, key: `${reveal.id}:opening`, offsetMs: elapsed } : null;
+  }
+  const slot: MysteryVideoSlot = reveal.card ? reveal.tier : "soldOut";
+  return videos[slot] ? { slot, key: `${reveal.id}:${slot}`, offsetMs: elapsed - MYSTERY_CARD_MS } : null;
+}
 
 const TIERS: MysteryTier[] = ["normal", "good", "hit"];
 export const isMysteryTier = (value: unknown): value is MysteryTier => TIERS.includes(value as MysteryTier);
@@ -121,5 +168,21 @@ export function normalizeMysterySnapshot(raw: unknown): LiveOverlayMystery | nul
           Boolean(x) && typeof x.id === "number" && typeof x.revealAt === "string" && typeof x.username === "string"
       )
     : [];
-  return { board, reveals: reveals.map((x) => ({ ...x, tier: isMysteryTier(x.tier) ? x.tier : "normal" })) };
+  const showcase = Array.isArray(r.showcase)
+    ? r.showcase.filter((c): c is MysteryShowcaseCard => Boolean(c) && typeof c.key === "string" && typeof c.name === "string")
+    : null;
+  let videos: MysteryVideos | null = null;
+  if (r.videos && typeof r.videos === "object") {
+    videos = {};
+    for (const slot of MYSTERY_VIDEO_SLOTS) {
+      const v = (r.videos as Record<string, { url?: unknown } | undefined>)[slot];
+      if (v && typeof v.url === "string" && v.url) videos[slot] = { url: v.url };
+    }
+  }
+  return {
+    board,
+    showcase: showcase?.length ? showcase : null,
+    reveals: reveals.map((x) => ({ ...x, tier: isMysteryTier(x.tier) ? x.tier : "normal" })),
+    videos,
+  };
 }

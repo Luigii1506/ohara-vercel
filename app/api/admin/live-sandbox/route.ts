@@ -7,7 +7,7 @@ import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import { LIVE_SANDBOX_LIVE_ID, isLiveSandbox } from "@/lib/live-stream/sandbox";
 import { applyDuelChatTargets, fillDuelSeats } from "@/lib/live-stream/duel";
 import { fighterOf, isDuelSide } from "@/lib/live-overlay/duel";
-import { activeMysteryPool, drawMysteryForOrders, resetSandboxMysteryDraws } from "@/lib/live-stream/mystery";
+import { drawMysteryForOrders, receivingMysteryPool, resetSandboxMysteryDraws } from "@/lib/live-stream/mystery";
 
 /**
  * Sandbox local (ver lib/live-stream/sandbox.ts): órdenes de prueba en el live
@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
       const existing = await prisma.liveStreamOrder.count({ where: { platform: PLATFORM, liveId: LIVE_SANDBOX_LIVE_ID } });
       let product = typeof body.product === "string" && body.product.trim() ? body.product.trim() : null;
       if (body.mystery === true) {
-        const pool = await activeMysteryPool();
+        const pool = await receivingMysteryPool();
         if (!pool) return NextResponse.json({ error: "No hay pool de mystery activo (actívalo en /admin/mystery)" }, { status: 409 });
         product = pool.productMatch;
       }

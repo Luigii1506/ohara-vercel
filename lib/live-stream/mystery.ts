@@ -50,11 +50,7 @@ const LOOKBACK_MS = 7 * 24 * 3600_000;
 const ORDERS_PER_RUN = 60;
 /** Margen para que el aviso llegue al overlay antes de que empiece. */
 const LEAD_MS = 4_000;
-/** Un revelado que nadie vio se vuelve a poner en fila hasta este número de veces. */
-const MAX_REPLAYS = 3;
-/** No se repiten revelados más viejos que esto (ya no tiene caso). */
-const REPLAY_WINDOW_MS = 24 * 3600_000;
-/** Candado de la fila de revelados (sorteos y repeticiones no chocan de hora). */
+/** Candado de la fila de revelados (dos sorteos no chocan de hora). Cada sobre sale UNA sola vez: nunca se repite. */
 const QUEUE_LOCK = 7_243_001;
 /** Lo que ocupa un sobre en la fila (su revelado + el respiro). */
 const slotOf = (draw: { durationMs: number }) => draw.durationMs + MYSTERY_GAP_MS;
@@ -99,53 +95,6 @@ async function nextRevealSlot(tx: Prisma.TransactionClient, sandbox: boolean, no
     select: { revealAt: true, durationMs: true },
   });
   return Math.max(now + LEAD_MS, last ? last.revealAt.getTime() + slotOf(last) : 0);
-}
-
-/**
- * Revelados cuya hora pasó y el overlay de OBS nunca confirmó (estaba cerrado,
- * sin internet, recargando): se vuelven a poner al final de la fila para que
- * el comprador sí vea su carta. Solo lo llama el overlay principal al pedir su
- * estado (si nadie está viendo, no se gastan repeticiones). Devuelve cuántos.
- */
-export async function rescheduleMissedReveals(sandbox: boolean) {
-  const missedWhere = (now: number): Prisma.MysteryDrawWhereInput => ({
-    returnedAt: null,
-    shownAt: null,
-    replays: { lt: MAX_REPLAYS },
-    revealAt: { gte: new Date(now - REPLAY_WINDOW_MS), lt: new Date(now - 3_000) },
-    ...liveScope(sandbox),
-  });
-  // Ya terminó su ventana completa (cada sobre dura lo suyo) + 3 s de margen.
-  const over = (d: { revealAt: Date; durationMs: number }, now: number) => d.revealAt.getTime() + d.durationMs < now - 3_000;
-  // Lectura barata primero: casi siempre no hay nada que hacer.
-  const peek = await prisma.mysteryDraw.findMany({
-    where: missedWhere(Date.now()),
-    select: { revealAt: true, durationMs: true },
-    orderBy: { revealAt: "asc" },
-    take: 20,
-  });
-  if (!peek.some((d) => over(d, Date.now()))) return 0;
-  return prisma.$transaction(
-    async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${QUEUE_LOCK})`;
-      const now = Date.now();
-      const missed = (
-        await tx.mysteryDraw.findMany({
-          where: missedWhere(now),
-          orderBy: [{ revealAt: "asc" }, { packIndex: "asc" }],
-          select: { id: true, revealAt: true, durationMs: true },
-          take: 200,
-        })
-      ).filter((d) => over(d, now));
-      let at = await nextRevealSlot(tx, sandbox, now);
-      for (const draw of missed) {
-        await tx.mysteryDraw.update({ where: { id: draw.id }, data: { revealAt: new Date(at), replays: { increment: 1 } } });
-        at += slotOf(draw);
-      }
-      return missed.length;
-    },
-    { timeout: 15_000 }
-  );
 }
 
 /**
@@ -573,8 +522,6 @@ export async function getOverlayMystery(
     tier: d.tier === "hit" || d.tier === "good" ? d.tier : "normal",
     pack: d.packIndex + 1,
     packs: packsByOrder.get(d.orderId) ?? d.packIndex + 1,
-    // Se vuelve a mostrar (OBS no confirmó que se vio): el overlay lo dice para que no parezca otra venta.
-    replay: d.replays > 0,
     introMs: d.introMs,
     cardMs: d.cardMs,
     durationMs: d.durationMs,
@@ -1351,7 +1298,6 @@ export async function getMysteryHealth(overlayToken: string | null) {
     where: {
       returnedAt: null,
       shownAt: null,
-      replays: { gte: MAX_REPLAYS },
       revealAt: { lt: new Date(Date.now() - MYSTERY_MAX_REVEAL_MS) },
       createdAt: { gte: new Date(Date.now() - 7 * 24 * 3600_000) },
       ...liveScope(sandbox),

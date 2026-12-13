@@ -234,11 +234,9 @@ function RevealScene({
               {handle}
             </span>
             <span className="truncate text-[16px] uppercase tracking-wide" style={{ color: PALM.white }}>
-              {reveal.replay
-                ? `🔁 repetición · su mystery pack${reveal.packs > 1 ? ` ${reveal.pack} de ${reveal.packs}` : ""}`
-                : buying
-                  ? `¡compró ${reveal.packs} mystery pack${reveal.packs === 1 ? "" : "s"}!`
-                  : `abre su mystery pack${reveal.packs > 1 ? ` · ${reveal.pack} de ${reveal.packs}` : ""}`}
+              {buying
+                ? `¡compró ${reveal.packs} mystery pack${reveal.packs === 1 ? "" : "s"}!`
+                : `abre su mystery pack${reveal.packs > 1 ? ` · ${reveal.pack} de ${reveal.packs}` : ""}`}
             </span>
           </span>
         </div>

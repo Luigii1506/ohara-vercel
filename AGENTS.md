@@ -386,7 +386,7 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   estalla → la carta gira → sello/rayos/confeti según tier, nombre, CÓDIGO grande, "Vale ≈ $X MXN" SIEMPRE, y «📸 ¡Toma captura!»
   1.4 s después: la carta se queda mín. 12 s, `MYSTERY_MIN_AFTER_MS`). Entre sobres hay 2.5 s de respiro (`MYSTERY_GAP_MS`). Un solo
   reloj con retraso negativo fijado al montar: recargar retoma en el mismo punto. Mientras revela, el HUD de la zona
-  segura se oculta. Un revelado repuesto (`replays` > 0) dice «🔁 repetición». `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
+  segura se oculta. Cada sobre sale UNA sola vez (el dueño no quiere repeticiones: parecen otra venta). `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
 - Sandbox: Live Desk → Fila de prueba → «Mystery» (usa el `productMatch` del pool activo; saca cartas de verdad y
   «Borrar todas» las regresa). Las órdenes `sandbox-local` solo se sortean en local y solo las ve el overlay de prueba.
 - Admin: crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
@@ -435,8 +435,8 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
     una compu de OBS con el reloj mal no se salta revelados.
   - Revelado visto: el overlay de OBS (página de arriba, no iframe) confirma al salir la carta
     (`POST /api/live-overlay/mystery-shown` → `MysteryDraw.shownAt`). Su sondeo lleva `main=1`: deja latido
-    (`LiveOverlayState.mainSeenAt`) y `rescheduleMissedReveals` pone al final de la fila lo que nunca se confirmó
-    (OBS cerrado/sin internet; máx. 3 `replays`, 24 h). Fila con candado (`pg_advisory_xact_lock`), y
+    (`LiveOverlayState.mainSeenAt`). Lo que OBS nunca confirmó NO se repite (antes se reponía y parecía que la carta se
+    vendió dos veces): sale en el panel de salud para avisarle al comprador. Fila con candado (`pg_advisory_xact_lock`), y
     `compactRevealQueue` recorre la fila cuando se devuelven sobres que no habían salido (sin minutos muertos).
   - Sorteo: barre TODAS las órdenes de 7 días (sin tope de N), 60 por corrida; también con cada lista de órdenes y
     con el cron `/api/cron/mystery` (cada minuto: sorteos pendientes + devoluciones). Hasta 100 sobres por orden.

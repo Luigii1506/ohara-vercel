@@ -357,7 +357,7 @@ function HealthPanel({
       ) : null}
       {health.missedReveals ? (
         <p className="rounded-2xl bg-amber-50 p-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
-          ⚠️ {health.missedReveals} revelado(s) no se vieron en el stream ni en sus 3 repeticiones (OBS estuvo cerrado mucho rato). La carta
+          ⚠️ {health.missedReveals} revelado(s) no se vieron en el stream (OBS estaba cerrado o sin internet). No se repiten: la carta
           sí es del comprador (está en el registro); avísale.
         </p>
       ) : null}

@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot } from "@/lib/live-overlay/mystery";
 import {
+  Check,
+  ChevronDown,
+  Copy,
   ExternalLink,
   Gift,
   Loader2,
@@ -51,12 +54,37 @@ type CardGroup = {
   tier: Tier;
   available: number[];
   drawn: number;
+  /** A quién le salieron las copias que ya no están (sin las devueltas). */
+  winners: { username: string; at: string }[];
+};
+type FolderSpot = { listId: number; listName: string; page: number | null; row: number | null; column: number | null };
+type DrawOrder = {
+  externalOrderId: string | null;
+  productName: string;
+  quantity: number;
+  paidMxn: number | null;
+  price: string | null;
+  platformStatus: string | null;
+  paymentStatus: string | null;
+  saleType: string | null;
+  firstPurchase: boolean | null;
+  origin: string;
+  queueStatus: string;
+  buyerId: string | null;
+  createdAt: string;
 };
 type DrawRow = {
   id: number;
   orderId: number;
   orderNumber: string | null;
   voided: boolean;
+  order: DrawOrder | null;
+  rarity: string | null;
+  alternateArt: string | null;
+  shownAt: string | null;
+  replays: number;
+  /** Dónde está la carta en la carpeta (reserva «Mistery Pack»). */
+  spots: FolderSpot[];
   packIndex: number;
   username: string;
   avatarUrl: string | null;
@@ -100,6 +128,20 @@ const STATUS_META: Record<PoolRow["status"], { label: string; className: string 
 const money = (mxn: number | null | undefined) => (mxn == null ? "—" : `$${Math.round(mxn).toLocaleString("es-MX")}`);
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const timeFull = (iso: string) =>
+  new Date(iso).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const spotText = (s: FolderSpot) =>
+  `«${s.listName}» pág. ${s.page ?? "?"} · fila ${s.row ?? "?"} · columna ${s.column ?? "?"}`;
+const PAYMENT_LABEL: Record<string, string> = { paid: "Pagado", pending: "Pendiente", refunded: "Reembolsado", failed: "Falló" };
+const PLATFORM_LABEL: Record<string, string> = {
+  created: "Creada",
+  shipped: "Enviada",
+  delivered: "Entregada",
+  completed: "Completada",
+  canceled: "Cancelada",
+  cancelled: "Cancelada",
+};
+const QUEUE_LABEL: Record<string, string> = { PENDING: "En fila", OPENED: "Abierta (carta asignada)", REJECTED: "Rechazada" };
 const inputClass = "h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-violet-400";
 const btn = "flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition disabled:opacity-50";
 
@@ -142,8 +184,8 @@ type StockCheck = {
 function StockPanel({ stock, sandbox }: { stock: StockCheck; sandbox: boolean }) {
   const list = stock.products.length ? (
     <span className="flex flex-col text-[11px] text-slate-600">
-      {stock.products.map((p) => (
-        <span key={p.title}>
+      {stock.products.map((p, i) => (
+        <span key={i}>
           · {p.title}: <b>{p.quantity}</b>
           {p.visibility === "private" ? " (privado)" : ""}
         </span>
@@ -650,78 +692,207 @@ function PoolView({
         {!shownDraws.length ? <p className="text-sm text-slate-400">Todavía no sale ninguna carta.</p> : null}
         <ol className="flex flex-col gap-1">
           {shownDraws.map((draw) => (
-            <li key={draw.id} className={`flex items-center gap-2 rounded-xl px-2.5 py-1.5 ${draw.returnedAt ? "bg-slate-50 opacity-60" : "bg-slate-50"}`}>
-              {draw.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={draw.imageUrl} alt="" className="h-12 w-[34px] shrink-0 rounded object-cover" loading="lazy" />
-              ) : (
-                <span className="flex h-12 w-[34px] shrink-0 items-center justify-center rounded bg-slate-200 text-xs">?</span>
-              )}
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-bold text-slate-800">
-                  @{draw.username}
-                  {draw.liveId === "sandbox-local" ? <span className="ml-1 text-[10px] font-black text-amber-600">PRUEBA</span> : null}
-                </span>
-                <span className="truncate text-[11px] text-slate-500">
-                  {draw.cardName
-                  ? `${draw.cardCode} · ${draw.cardName}`
-                  : draw.returnReason === "ignorada"
-                    ? "Compra sin sorteo (pool pausado): resuelta a mano"
-                    : "⚠️ Sin carta: el pool estaba vacío"}
-                  {draw.valueMxn != null ? ` · ${money(draw.valueMxn)}` : ""}
-                </span>
-                <span className="truncate text-[11px] text-slate-400">
-                  {timeOf(draw.createdAt)}
-                  {draw.orderNumber ? ` · orden ${draw.orderNumber}` : ` · orden #${draw.orderId}`}
-                  {draw.packIndex ? ` · sobre ${draw.packIndex + 1}` : ""}
-                  {draw.returnedAt
-                    ? draw.returnReason === "ignorada"
-                      ? " · ignorada"
-                      : draw.returnReason === "reembolsada"
-                      ? " · reembolsada"
-                      : draw.returnReason === "cancelada"
-                        ? " · orden cancelada: regresó sola al pool"
-                        : " · devuelta al pool"
-                    : ""}
-                </span>
-              </span>
-              {draw.voided && !draw.returnedAt ? (
-                <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black text-rose-700">CANCELADA</span>
-              ) : null}
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${TIER_META[draw.tier].className}`}>
-                {TIER_META[draw.tier].label}
-              </span>
-              {!draw.returnedAt && draw.cardName ? (
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  title="Devolver la carta al pool (orden cancelada o error)"
-                  onClick={() => {
-                    if (window.confirm(`¿Regresar ${draw.cardName} al pool? El registro queda marcado como devuelto.`)) {
-                      run(`return${draw.id}`, { op: "return_draw", drawId: draw.id });
-                    }
-                  }}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-100"
-                >
-                  {busy === `return${draw.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
-                </button>
-              ) : null}
-              {!draw.returnedAt && !draw.cardName ? (
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => {
-                    if (window.confirm(`¿Ya le reembolsaste a @${draw.username}?`)) run(`return${draw.id}`, { op: "return_draw", drawId: draw.id });
-                  }}
-                  className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
-                >
-                  {busy === `return${draw.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Reembolsado"}
-                </button>
-              ) : null}
-            </li>
+            <DrawItem key={draw.id} draw={draw} busy={busy} run={run} />
           ))}
         </ol>
       </section>
+    </div>
+  );
+}
+
+/** Una fila del registro; al tocarla se abren todos los datos de la compra. */
+function DrawItem({
+  draw,
+  busy,
+  run,
+}: {
+  draw: DrawRow;
+  busy: string | null;
+  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const o = draw.order;
+  const copy = async () => {
+    const lines = [
+      `Comprador: @${draw.username}${o?.buyerId ? ` (id ${o.buyerId})` : ""}`,
+      `Orden: ${draw.orderNumber ?? `#${draw.orderId}`}${o ? ` · ${o.quantity}× «${o.productName}»${o.price ? ` · ${o.price}` : ""}` : ""}`,
+      `Sobre: ${draw.packIndex + 1}${o ? ` de ${o.quantity}` : ""}`,
+      `Carta: ${draw.cardName ? `${draw.cardCode} · ${draw.cardName}${draw.alternateArt ? ` (${draw.alternateArt})` : ""}` : "sin carta (reembolso)"}${draw.valueMxn != null ? ` · ${money(draw.valueMxn)} MXN` : ""}`,
+      ...draw.spots.map((sp) => `En la carpeta: ${spotText(sp)}`),
+      `Compra: ${timeFull(o?.createdAt ?? draw.createdAt)}`,
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* sin portapapeles */
+    }
+  };
+  return (
+    <li className={`flex flex-col rounded-xl bg-slate-50 ${draw.returnedAt ? "opacity-60" : ""}`}>
+      <div className="flex items-center gap-2 px-2.5 py-1.5">
+        {draw.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={draw.imageUrl} alt="" className="h-12 w-[34px] shrink-0 rounded object-cover" loading="lazy" />
+        ) : (
+          <span className="flex h-12 w-[34px] shrink-0 items-center justify-center rounded bg-slate-200 text-xs">?</span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-bold text-slate-800">
+            @{draw.username}
+            {draw.liveId === "sandbox-local" ? <span className="ml-1 text-[10px] font-black text-amber-600">PRUEBA</span> : null}
+          </span>
+          <span className="truncate text-[11px] text-slate-500">
+            {draw.cardName
+            ? `${draw.cardCode} · ${draw.cardName}`
+            : draw.returnReason === "ignorada"
+              ? "Compra sin sorteo (pool pausado): resuelta a mano"
+              : "⚠️ Sin carta: el pool estaba vacío"}
+            {draw.valueMxn != null ? ` · ${money(draw.valueMxn)}` : ""}
+          </span>
+          <span className="truncate text-[11px] text-slate-400">
+            {timeOf(draw.createdAt)}
+            {draw.orderNumber ? ` · orden ${draw.orderNumber}` : ` · orden #${draw.orderId}`}
+            {draw.packIndex ? ` · sobre ${draw.packIndex + 1}` : ""}
+            {draw.spots[0] && !draw.returnedAt
+              ? ` · 📍 pág. ${draw.spots[0].page ?? "?"} fila ${draw.spots[0].row ?? "?"} col. ${draw.spots[0].column ?? "?"}`
+              : ""}
+            {draw.returnedAt
+              ? draw.returnReason === "ignorada"
+                ? " · ignorada"
+                : draw.returnReason === "reembolsada"
+                ? " · reembolsada"
+                : draw.returnReason === "cancelada"
+                  ? " · orden cancelada: regresó sola al pool"
+                  : " · devuelta al pool"
+              : ""}
+          </span>
+        </span>
+        {draw.voided && !draw.returnedAt ? (
+          <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black text-rose-700">CANCELADA</span>
+        ) : null}
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${TIER_META[draw.tier].className}`}>
+          {TIER_META[draw.tier].label}
+        </span>
+        {!draw.returnedAt && draw.cardName ? (
+          <button
+            type="button"
+            disabled={busy !== null}
+            title="Devolver la carta al pool (orden cancelada o error)"
+            onClick={() => {
+              if (window.confirm(`¿Regresar ${draw.cardName} al pool? El registro queda marcado como devuelto.`)) {
+                run(`return${draw.id}`, { op: "return_draw", drawId: draw.id });
+              }
+            }}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-100"
+          >
+            {busy === `return${draw.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+          </button>
+        ) : null}
+        {!draw.returnedAt && !draw.cardName ? (
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => {
+              if (window.confirm(`¿Ya le reembolsaste a @${draw.username}?`)) run(`return${draw.id}`, { op: "return_draw", drawId: draw.id });
+            }}
+            className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
+          >
+            {busy === `return${draw.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Reembolsado"}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          title={open ? "Ocultar detalles" : "Ver todos los datos de la compra"}
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-100"
+        >
+          <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
+        </button>
+      </div>
+      {open ? (
+        <div className="grid grid-cols-1 gap-2 border-t border-slate-200 px-3 py-2.5 sm:grid-cols-2">
+          <Detail label="Comprador">
+            @{draw.username}
+            {o?.firstPurchase ? <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-black text-sky-700">1ª COMPRA</span> : null}
+            {o?.buyerId ? <span className="block text-[11px] font-normal text-slate-400">id Palmstreet {o.buyerId}</span> : null}
+          </Detail>
+          <Detail label="Orden">
+            {draw.orderNumber ?? "sin número"} <span className="font-normal text-slate-400">(#{draw.orderId})</span>
+            {o?.externalOrderId ? <span className="block text-[11px] font-normal text-slate-400">id {o.externalOrderId}</span> : null}
+          </Detail>
+          <Detail label="Compró">
+            {o ? `${o.quantity}× «${o.productName}»` : "—"}
+            <span className="block text-[11px] font-normal text-slate-500">
+              Pagó {o?.price ?? "—"} · este es el sobre {draw.packIndex + 1}
+              {o ? ` de ${o.quantity}` : ""}
+            </span>
+          </Detail>
+          <Detail label="Pago y estado en Palmstreet">
+            {o?.paymentStatus ? (PAYMENT_LABEL[o.paymentStatus] ?? o.paymentStatus) : "—"}
+            {" · "}
+            {o?.platformStatus ? (PLATFORM_LABEL[o.platformStatus] ?? o.platformStatus) : "—"}
+            {draw.voided ? <span className="ml-1 font-black text-rose-600">CANCELADA</span> : null}
+            <span className="block text-[11px] font-normal text-slate-500">
+              Fila: {o ? (QUEUE_LABEL[o.queueStatus] ?? o.queueStatus) : "—"}
+              {o?.origin === "backfill" ? " · recuperada de la lista de órdenes" : ""}
+            </span>
+          </Detail>
+          <Detail label="Le salió">
+            {draw.cardName ? `${draw.cardCode} · ${draw.cardName}` : "Sin carta (reembolso)"}
+            <span className="block text-[11px] font-normal text-slate-500">
+              {[draw.rarity, draw.alternateArt].filter(Boolean).join(" · ") || "—"}
+              {draw.valueMxn != null ? ` · vale ${money(draw.valueMxn)} MXN` : ""}
+              {` · ${TIER_META[draw.tier].label}`}
+            </span>
+          </Detail>
+          <Detail label="Dónde está la carta">
+            {draw.spots.length ? (
+              draw.spots.map((sp, i) => (
+                <span key={i} className="block">
+                  {spotText(sp)}
+                </span>
+              ))
+            ) : (
+              <span className="font-normal text-slate-400">No está reservada en una carpeta</span>
+            )}
+            {draw.spots.length > 1 ? (
+              <span className="block text-[11px] font-normal text-slate-400">Hay varias copias: cualquiera sirve.</span>
+            ) : null}
+          </Detail>
+          <Detail label="Horas">
+            Compra: {timeFull(o?.createdAt ?? draw.createdAt)}
+            <span className="block text-[11px] font-normal text-slate-500">
+              Revelado: {timeFull(draw.revealAt)}
+              {" · "}
+              {draw.shownAt ? `OBS lo mostró ${timeFull(draw.shownAt)}` : "OBS no ha confirmado que se vio"}
+              {draw.replays ? ` · repetido ${draw.replays}×` : ""}
+            </span>
+          </Detail>
+          <Detail label="Live">
+            <span className="break-all">{draw.liveId ?? "—"}</span>
+          </Detail>
+          <button
+            type="button"
+            onClick={copy}
+            className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-white text-xs font-bold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100 sm:col-span-2"
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? "Copiado" : "Copiar datos de la compra"}
+          </button>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-slate-200">
+      <span className="text-[10px] font-black uppercase tracking-wide text-slate-400">{label}</span>
+      <span className="text-sm font-semibold text-slate-800">{children}</span>
     </div>
   );
 }
@@ -776,6 +947,11 @@ function CardTile({
         <span className="text-[11px] font-semibold text-slate-700">
           {money(card.valueMxn)} {card.manualValue ? "(a mano)" : card.valueMxn != null ? "(Market)" : ""}
         </span>
+        {card.winners.map((w, i) => (
+          <span key={i} className="truncate rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700" title={timeOf(w.at)}>
+            🎁 @{w.username}
+          </span>
+        ))}
       </span>
       <form
         className="flex items-center gap-1"
@@ -1014,7 +1190,7 @@ function VideosSection({
             Cada compra: la carta sale a los {secs(first.cardMs)} y el sobre dura {secs(first.durationMs)}
           </span>
           <span>
-            {first.introMs ? `venta ${secs(first.introMs)} → ` : ""}apertura → carta y reacción (mín. 6.5 s para leerla).
+            {first.introMs ? `venta ${secs(first.introMs)} → ` : ""}apertura → carta y reacción (mín. 12 s para leerla y tomar captura).
             {first.introMs ? ` Los demás sobres de la misma orden no repiten la venta: ${secs(next.durationMs)} cada uno.` : ""} Los
             cambios cuentan para los sobres que se sorteen después.
           </span>

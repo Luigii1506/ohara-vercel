@@ -22,6 +22,7 @@ import {
 import { listProductStock } from "./productStock";
 import { LIVE_SANDBOX_LIVE_ID, isLiveSandbox } from "./sandbox";
 import { isPlatformVoided } from "./types";
+import { RESERVED_KEY_PREFIX } from "@/lib/lists/claims";
 
 /**
  * Mystery packs (live 24/7 de Ohara chan).
@@ -558,13 +559,6 @@ export async function getOverlayMystery(
     });
     for (const o of orders) packsByOrder.set(o.id, Math.min(MAX_PACKS_PER_ORDER, Math.max(1, o.quantity)));
   }
-  const priceOf = new Map<number, number>();
-  for (const d of draws) {
-    if (!priceOf.has(d.poolId)) {
-      const p = await prisma.mysteryPool.findUnique({ where: { id: d.poolId }, select: { priceMxn: true } });
-      priceOf.set(d.poolId, p?.priceMxn ?? 100);
-    }
-  }
   const reveals: MysteryReveal[] = draws.map((d) => ({
     id: d.id,
     revealAt: d.revealAt.toISOString(),
@@ -573,8 +567,8 @@ export async function getOverlayMystery(
     card: d.cardName
       ? { name: d.cardName, code: d.cardCode ?? "", imageUrl: d.imageUrl, rarity: d.rarity, alternateArt: d.alternateArt }
       : null,
-    // Solo se presume el valor si vale al menos el sobre.
-    valueMxn: d.valueMxn != null && d.valueMxn >= (priceOf.get(d.poolId) ?? 100) ? d.valueMxn : null,
+    // Siempre se enseña el valor: el comprador toma captura de su carta y su precio.
+    valueMxn: d.valueMxn,
     tier: d.tier === "hit" || d.tier === "good" ? d.tier : "normal",
     pack: d.packIndex + 1,
     packs: packsByOrder.get(d.orderId) ?? d.packIndex + 1,
@@ -617,7 +611,12 @@ export async function getMysteryPool(poolId: number) {
   if (!pool) throw new MysteryError("Ese pool no existe", 404);
   const [cards, draws, rate] = await Promise.all([
     prisma.mysteryPoolCard.findMany({ where: { poolId }, orderBy: { id: "asc" } }),
-    prisma.mysteryDraw.findMany({ where: { poolId }, orderBy: { createdAt: "desc" }, take: 500 }),
+    prisma.mysteryDraw.findMany({
+      where: { poolId },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+      include: { poolCard: { select: { cardId: true } } },
+    }),
     getUsdMxnRate()
       .then((r) => r.rate)
       .catch(() => null),
@@ -625,9 +624,49 @@ export async function getMysteryPool(poolId: number) {
   const prices = await priceMap(cards.map((c) => c.cardId));
   const orders = await prisma.liveStreamOrder.findMany({
     where: { id: { in: Array.from(new Set(draws.map((d) => d.orderId))) } },
-    select: { id: true, orderNumber: true, platformStatus: true, paymentStatus: true, productName: true },
+    select: {
+      id: true,
+      orderNumber: true,
+      externalOrderId: true,
+      platformStatus: true,
+      paymentStatus: true,
+      saleType: true,
+      productName: true,
+      quantity: true,
+      priceCents: true,
+      currency: true,
+      firstPurchase: true,
+      origin: true,
+      status: true,
+      userId: true,
+      createdAt: true,
+    },
   });
   const orderOf = new Map(orders.map((o) => [o.id, o]));
+
+  // Dónde está cada carta en la carpeta: reservas del dueño para este pool
+  // (`reserved:mystery-<poolId>`, ver lib/lists/claims.ts).
+  const reserved = await prisma.userListClaim.findMany({
+    where: { guestKey: `${RESERVED_KEY_PREFIX}mystery-${poolId}` },
+    select: {
+      status: true,
+      listCard: { select: { cardId: true, page: true, row: true, column: true, list: { select: { id: true, name: true } } } },
+    },
+  });
+  const spotsOf = new Map<number, { listId: number; listName: string; page: number | null; row: number | null; column: number | null }[]>();
+  for (const r of reserved) {
+    const lc = r.listCard;
+    const list = spotsOf.get(lc.cardId) ?? [];
+    list.push({ listId: lc.list.id, listName: lc.list.name, page: lc.page, row: lc.row, column: lc.column });
+    spotsOf.set(lc.cardId, list);
+  }
+  // A quién le salió cada copia (para la cuadrícula).
+  const winnerOf = new Map<number, { username: string; at: string; returned: boolean }>();
+  for (const d of draws) {
+    if (d.poolCardId && !winnerOf.has(d.poolCardId)) {
+      winnerOf.set(d.poolCardId, { username: d.username, at: d.createdAt.toISOString(), returned: d.returnedAt != null });
+    }
+  }
 
   // Agrupar copias iguales (misma carta y valor) para la vista.
   type Group = {
@@ -643,6 +682,7 @@ export async function getMysteryPool(poolId: number) {
     tier: MysteryTier;
     available: number[];
     drawn: number;
+    winners: { username: string; at: string }[];
   };
   const groups = new Map<string, Group>();
   for (const c of cards) {
@@ -664,11 +704,16 @@ export async function getMysteryPool(poolId: number) {
         tier: mysteryTier({ valueMxn, priceMxn: pool.priceMxn, rarity: c.rarity, alternateArt: c.alternateArt }),
         available: [],
         drawn: 0,
+        winners: [],
       };
       groups.set(key, group);
     }
     if (c.status === "AVAILABLE") group.available.push(c.id);
-    else group.drawn += 1;
+    else {
+      group.drawn += 1;
+      const w = winnerOf.get(c.id);
+      if (w && !w.returned) group.winners.push({ username: w.username, at: w.at });
+    }
   }
 
   return {
@@ -682,6 +727,28 @@ export async function getMysteryPool(poolId: number) {
         orderId: d.orderId,
         orderNumber: order?.orderNumber ?? null,
         voided: order ? isPlatformVoided(order) : false,
+        order: order
+          ? {
+              externalOrderId: order.externalOrderId,
+              productName: order.productName,
+              quantity: order.quantity,
+              paidMxn: order.priceCents != null && (order.currency ?? "MXN") === "MXN" ? order.priceCents / 100 : null,
+              price: order.priceCents != null ? `${(order.priceCents / 100).toLocaleString("es-MX")} ${order.currency ?? ""}`.trim() : null,
+              platformStatus: order.platformStatus,
+              paymentStatus: order.paymentStatus,
+              saleType: order.saleType,
+              firstPurchase: order.firstPurchase,
+              origin: order.origin,
+              queueStatus: order.status,
+              buyerId: order.userId,
+              createdAt: order.createdAt.toISOString(),
+            }
+          : null,
+        rarity: d.rarity,
+        alternateArt: d.alternateArt,
+        shownAt: d.shownAt?.toISOString() ?? null,
+        replays: d.replays,
+        spots: d.poolCard?.cardId ? (spotsOf.get(d.poolCard.cardId) ?? []) : [],
         packIndex: d.packIndex,
         username: d.username,
         avatarUrl: d.avatarUrl,

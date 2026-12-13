@@ -16,17 +16,17 @@
  */
 
 /** Tiempos sin videos (el sobre animado de la escena: cae, tiembla, estalla). */
-export const MYSTERY_REVEAL_MS = 11_000;
+export const MYSTERY_REVEAL_MS = 15_800;
 /** Momento en que sale la carta sin videos (cambia el efecto). */
 export const MYSTERY_CARD_MS = 3_800;
 /** Del momento en que se rompe el sobre a la carta de frente (giro). */
 export const MYSTERY_TEAR_TO_CARD_MS = 1_100;
-/** Lo mínimo que la carta se queda en pantalla (para leer nombre y valor). */
-export const MYSTERY_MIN_AFTER_MS = 6_500;
+/** Lo mínimo que la carta se queda en pantalla (leer nombre y valor, y que el comprador tome captura). */
+export const MYSTERY_MIN_AFTER_MS = 12_000;
 /** Ningún sobre dura más que esto (un video larguísimo no congela la fila). */
 export const MYSTERY_MAX_REVEAL_MS = 60_000;
-/** Respiro entre una revelación y la siguiente. */
-export const MYSTERY_GAP_MS = 1_200;
+/** Respiro entre una revelación y la siguiente: la anterior sale completa (0.7 s) y Ohara chan vuelve a reposo antes del siguiente sobre. */
+export const MYSTERY_GAP_MS = 2_500;
 
 export type MysteryTiming = { introMs: number; cardMs: number; durationMs: number };
 export const MYSTERY_DEFAULT_TIMING: MysteryTiming = { introMs: 0, cardMs: MYSTERY_CARD_MS, durationMs: MYSTERY_REVEAL_MS };
@@ -48,7 +48,7 @@ export type MysteryReveal = {
   avatarUrl: string | null;
   /** null = el pool se acabó antes de este sobre. */
   card: MysteryRevealCard | null;
-  /** Solo si vale al menos lo que costó el sobre (no se presume una carta barata). */
+  /** Valor en pesos (null = sin precio). */
   valueMxn: number | null;
   tier: MysteryTier;
   /** "2 de 3" cuando una orden trae varios sobres. */

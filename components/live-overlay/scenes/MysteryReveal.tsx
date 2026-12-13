@@ -19,14 +19,15 @@ import { overlayNow } from "@/lib/live-overlay/clock";
  * Mystery pack en el overlay: cada sobre comprado se revela solo, uno tras
  * otro (el servidor ya le dio su hora a cada uno; ver lib/live-overlay/mystery.ts).
  *
- * Sin videos (tiempos de siempre, 11 s):
+ * Sin videos (tiempos de siempre, 15.8 s):
  *   0.0 s  entra el letrero «@usuario abre su MYSTERY PACK» y cae el sobre
  *   0.6 s  el sobre tiembla cada vez más
  *   2.7 s  ¡estalla! destello + mitades que salen volando
  *   2.9 s  la carta gira de reverso a frente
  *   3.8 s  efecto según el nivel: HIT (rayos dorados, sello, confeti),
  *          BUENA (aro violeta, sello) o normal (rebote)
- *          + nombre de la carta y etiqueta de valor (solo si vale ≥ el sobre)
+ *          + nombre de la carta y su valor en pesos
+ *   5.3 s  «📸 ¡Toma captura!» (la carta se queda 12 s como mínimo)
  *   fin−0.7 s  sale todo
  * Con videos, cada sobre trae sus tiempos (lib/live-overlay/mystery.ts): el
  * letrero sale desde el video «venta»; si hay video de apertura, el sobre lo
@@ -159,15 +160,20 @@ function RevealScene({
   const [avatarBroken, setAvatarBroken] = useState(false);
   const [cardBroken, setCardBroken] = useState(false);
   const tier = reveal.card ? reveal.tier : "normal";
+  const hasCard = Boolean(reveal.card);
+  // Cuándo se montó: los tiempos se miden desde aquí aunque el efecto vuelva a
+  // correr (cada estado nuevo del overlay trae objetos nuevos).
+  const [mountedAt] = useState(() => Date.now());
 
   // Sonidos y confeti: solo lo que aún no pasa (al recargar no se repite).
   useEffect(() => {
     const timers: number[] = [];
+    const at = offset + (Date.now() - mountedAt); // punto actual de la escena
     const later = (ms: number, fn: () => void) => {
-      if (ms >= offset) timers.push(window.setTimeout(fn, ms - offset));
+      if (ms >= at) timers.push(window.setTimeout(fn, ms - at));
     };
     later(0, () => playOverlaySfx("whoosh"));
-    if (offset < tl.P) timers.push(window.setTimeout(() => setBuying(false), tl.P - offset));
+    if (at < tl.P) timers.push(window.setTimeout(() => setBuying(false), tl.P - at));
     if (!tl.packVideo) {
       later(P + 900, () => playOverlaySfx("pop"));
       later(P + 1700, () => playOverlaySfx("pop"));
@@ -175,19 +181,19 @@ function RevealScene({
     }
     later(BURST, () => playOverlaySfx("explosion"));
     later(TIER, () => {
-      if (!reveal.card) playOverlaySfx("ko");
+      if (!hasCard) playOverlaySfx("ko");
       else if (tier === "hit") playOverlaySfx("levelup");
       else if (tier === "good") playOverlaySfx("ding");
       else playOverlaySfx("coin");
     });
-    if (tier === "hit" && offset < TIER + 2500) later(Math.max(offset, TIER), () => setConfetti(true));
+    if (tier === "hit" && at < TIER + 2500) later(Math.max(at, TIER), () => setConfetti(true));
     // Cuenta como visto si se alcanzó a ver salir la carta (si el overlay
     // entró ya tarde, el servidor lo repone completo al final de la fila).
-    if (offset <= TIER + 1000) timers.push(window.setTimeout(() => onShown?.(reveal.id), Math.max(0, TIER + 500 - offset)));
+    if (offset <= TIER + 1000) timers.push(window.setTimeout(() => onShown?.(reveal.id), Math.max(0, TIER + 500 - at)));
     return () => timers.forEach((t) => window.clearTimeout(t));
     // onShown es estable (useCallback en el overlay).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offset, tier, reveal.card]);
+  }, [offset, tier, hasCard]);
 
   const vars = { "--mr-off": `${-offset}ms` } as CSSProperties;
   const anim = (name: string, timing = "linear"): CSSProperties => ({
@@ -379,11 +385,20 @@ function RevealScene({
                 className="rounded-full px-4 py-1.5 text-[26px] uppercase italic leading-none"
                 style={{ background: PALM.yellow, color: PALM.ink, boxShadow: stickerShadow(5) }}
               >
-                Vale ≈ ${reveal.valueMxn.toLocaleString("es-MX")}
+                Vale ≈ ${reveal.valueMxn.toLocaleString("es-MX")} MXN
               </span>
             ) : null}
             <span className="text-[20px] uppercase leading-tight" style={{ color: PALM.white, ...outlinedText(2, 3) }}>
               ¡Es tuya, {handle}!
+            </span>
+            {/* Para que no se pierda qué le salió: aviso de captura de pantalla. */}
+            <span style={anim("mr-shot", "cubic-bezier(.34,1.56,.64,1)")}>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[21px] uppercase italic leading-none"
+                style={{ background: PALM.white, color: PALM.ink, boxShadow: stickerShadow(5), animation: "mr-shot-pulse 1.3s ease-in-out infinite" }}
+              >
+                📸 ¡Toma captura!
+              </span>
             </span>
           </>
         ) : (
@@ -588,6 +603,17 @@ function MysteryKeyframes({ tl }: { tl: Timeline }) {
       }
       @keyframes mr-suspense {
         ${suspense}
+      }
+      @keyframes mr-shot {
+        0%, ${at(TIER + 1400)} { opacity: 0; transform: scale(.4); }
+        ${at(TIER + 1750)} { opacity: 1; transform: scale(1.1); }
+        ${at(TIER + 1950)} { opacity: 1; transform: scale(1); }
+        ${at(OUT)} { opacity: 1; transform: scale(1); }
+        100% { opacity: 0; transform: scale(1); }
+      }
+      @keyframes mr-shot-pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.07); }
       }
       @keyframes mr-info {
         0%, ${at(TIER - 1)} { opacity: 0; transform: translateX(40px) scale(.7); }

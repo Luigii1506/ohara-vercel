@@ -10,7 +10,7 @@ import { pushOverlayState } from "./overlayPush";
 import { announceShoutout, announceVipJumps } from "./orderQueue";
 import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips";
 import { claimColorBreakSeatsFromOrders } from "./colorBreak";
-import { drawMysteryForOrders } from "./mystery";
+import { drawMysteryForOrders, returnVoidedMysteryDraws } from "./mystery";
 import { applyDuelChatTargets, fillDuelSeats, type DuelChatMessage } from "./duel";
 import { parseDuelTarget } from "@/lib/live-overlay/duel";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
@@ -67,6 +67,8 @@ export type IngestResult = {
   colorBreakSeats?: number;
   /** Cartas que salieron de mystery packs en este lote. */
   mysteryDraws?: number;
+  /** Cartas de mystery que regresaron al pool (orden cancelada/reembolsada). */
+  mysteryReturned?: number;
   /** Lista de órdenes de la plataforma: leídas / creadas / actualizadas. */
   platformOrders?: { seen: number; backfilled: number; updated: number; voided: number };
 };
@@ -404,6 +406,16 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     );
     // Recuperadas o canceladas: la fila cambió.
     if (result.platformOrders.backfilled || result.platformOrders.voided) overlayDirty = true;
+    // Mystery: la carta de una orden cancelada/reembolsada regresa sola al pool.
+    try {
+      const returned = await returnVoidedMysteryDraws();
+      if (returned) {
+        result.mysteryReturned = returned;
+        overlayDirty = true;
+      }
+    } catch (error) {
+      console.error("[live-stream] mystery return failed:", error);
+    }
   }
 
   // Nuevo VIP → sus órdenes pendientes se adelantan en la fila.

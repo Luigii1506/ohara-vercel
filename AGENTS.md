@@ -387,6 +387,18 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   «Borrar todas» las regresa). Las órdenes `sandbox-local` solo se sortean en local y solo las ve el overlay de prueba.
 - Admin: crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
   con «Devolver al pool» (cancelaciones). Un pool con sorteos no se borra (se cierra).
+- **Se acaba solo**: al sacar la última carta el pool pasa a `DRAFT` con `soldOutAt`; 3 días sigue recibiendo compras
+  (`receivingMysteryPool`) como sorteos "sin carta" (video `soldOut`, reembolso). Si regresa una carta, se reactiva solo.
+- **Regreso automático**: tras cada lote de `orders` en `ingest.ts`, `returnVoidedMysteryDraws()` regresa al pool las
+  cartas de órdenes canceladas/reembolsadas en Palmstreet (`isPlatformVoided`; `returnReason` cancelada | reembolsada |
+  manual). Los "sin carta" pendientes de reembolso salen en un aviso del admin.
+- **Carrusel** «Puedes ganar» (`showShowcase` del pool; `MysteryShowcase` en `scenes/MysteryExtras.tsx`): banda infinita
+  con las cartas distintas que quedan (hits primero), cada una gira de vez en cuando; resta su alto al escenario.
+- **Videos de Ohara chan** (sin voz, sin modelo en vivo; `MysterySettings` id=1, `videosEnabled` + `videos` JSON):
+  `idle` en bucle, `opening` al empezar el sobre, `hit|good|normal` cuando sale la carta (`MYSTERY_CARD_MS`), `soldOut`.
+  `mysteryVideoAt` decide (puro); `MysteryVideoLayer` los pinta a pantalla completa DETRÁS del HUD (`isolate` + `z-[-1]`),
+  precargados, y al terminar vuelve el de reposo. Se suben en Admin → Videos (R2; en localhost no sube por CORS: pegar link).
+  Taparían la cámara: apagarlos en un live normal.
 
 ---
 

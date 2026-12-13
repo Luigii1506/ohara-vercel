@@ -37,6 +37,7 @@ import BattleArena from "@/components/live-overlay/BattleArena";
 import ColorBreakStage, { COLOR_BREAK_CENTER } from "@/components/live-overlay/scenes/ColorBreak";
 import { DUEL_BAR_H, DuelBar, DuelSplash } from "@/components/live-overlay/scenes/Duel";
 import MysteryReveal, { MYSTERY_BOARD_H, MysteryBoardStrip, useMysteryPlaying } from "@/components/live-overlay/scenes/MysteryReveal";
+import { MYSTERY_SHOWCASE_H, MysteryShowcase, MysteryVideoLayer } from "@/components/live-overlay/scenes/MysteryExtras";
 
 type OverlayCanvasClientProps = {
   token: string;
@@ -945,11 +946,14 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   const showDuelBar = Boolean(duel?.active && duel.phase !== "idle");
   // Mystery packs: tablerito «quedan N» (si el dueño lo prendió en /admin/mystery).
   const mysteryBoard = state.mystery?.board ?? null;
+  // Carrusel "puedes ganar": solo si no hay carta en pantalla.
+  const mysteryShowcase = state.currentCard ? null : (state.mystery?.showcase ?? null);
   const mysteryPlaying = useMysteryPlaying(state.mystery);
   const stageH =
     SAFE_ZONE.height -
     (showDuelBar ? DUEL_BAR_H + STAGE_GAP : 0) -
     (mysteryBoard ? MYSTERY_BOARD_H + STAGE_GAP : 0) -
+    (mysteryShowcase ? MYSTERY_SHOWCASE_H + STAGE_GAP : 0) -
     (pollStripH ? pollStripH + STAGE_GAP : 0) -
     (showQueueMini ? QUEUE_STRIP_H + STAGE_GAP : 0) -
     (goal ? GOAL_STRIP_H + STAGE_GAP : 0) -
@@ -1099,7 +1103,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
     // En OBS pon la Browser Source EXACTAMENTE a 710×1265 y el lienzo la llena.
     <div className="flex min-h-screen w-full items-center justify-center overflow-hidden bg-neutral-900">
       {/* Lienzo FIJO 710×1265 (vertical) — fondo verde chroma-key. */}
-      <div className="relative h-[1265px] w-[710px] shrink-0 overflow-hidden bg-[#FF00FF]">
+      <div className="relative isolate h-[1265px] w-[710px] shrink-0 overflow-hidden bg-[#FF00FF]">
+        {/* Videos de Ohara chan (live 24/7): capa detrás de todo el HUD */}
+        <MysteryVideoLayer mystery={state.mystery} />
         <style>{`
           @keyframes overlay-counter-pop {
             0%   { transform: scale(1); }
@@ -1332,6 +1338,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
           {/* Mystery packs: cuántos quedan y cuántos hits siguen dentro */}
           {mysteryBoard ? <MysteryBoardStrip board={mysteryBoard} width={SAFE_ZONE.width - SHADOW_ROOM} /> : null}
+
+          {/* Mystery packs: carrusel infinito de las cartas que se pueden ganar */}
+          {mysteryShowcase ? <MysteryShowcase cards={mysteryShowcase} width={SAFE_ZONE.width - SHADOW_ROOM} /> : null}
 
           {/* Encuesta del chat (arriba): franja compacta, no tapa el centro */}
           {showPoll && poll && poll.position === "top" ? (

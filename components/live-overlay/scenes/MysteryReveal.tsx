@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
+  MYSTERY_CARD_MS,
   MYSTERY_REVEAL_MS,
   currentReveal,
   upcomingReveals,
@@ -35,7 +36,7 @@ const T = MYSTERY_REVEAL_MS;
 const at = (ms: number) => `${((ms / T) * 100).toFixed(2)}%`;
 const BURST_MS = 2700;
 const FLIP_MS = 2900;
-const TIER_MS = 3800;
+const TIER_MS = MYSTERY_CARD_MS;
 const OUT_MS = 10300;
 
 // Todo cabe en la zona segura (lo único que Palmstreet no tapa):
@@ -50,7 +51,16 @@ const INFO_LEFT = SAFE_ZONE.left + 18 + CARD_W + 26;
 const INFO_TOP = SAFE_ZONE.top + 96;
 const INFO_W = SAFE_ZONE.left + SAFE_ZONE.width - 18 - INFO_LEFT;
 
-/** Reloj que solo corre mientras haya sobres por revelar. */
+/** Reloj que solo corre mientras haya sobres por revelar (o por terminar). */
+export function useRevealClock(mystery: LiveOverlayMystery | null, every = 200) {
+  const lastEnd = useMemo(() => {
+    const last = mystery?.reveals[mystery.reveals.length - 1];
+    return last ? Date.parse(last.revealAt) + T : 0;
+  }, [mystery]);
+  return useClock(lastEnd > Date.now(), every);
+}
+
+/** Reloj que solo corre mientras `active`. */
 function useClock(active: boolean, every = 200) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -64,20 +74,12 @@ function useClock(active: boolean, every = 200) {
 
 /** ¿Se está revelando un sobre ahorita? (el overlay esconde el HUD de la zona segura). */
 export function useMysteryPlaying(mystery: LiveOverlayMystery | null) {
-  const lastEnd = useMemo(() => {
-    const last = mystery?.reveals[mystery.reveals.length - 1];
-    return last ? Date.parse(last.revealAt) + T : 0;
-  }, [mystery]);
-  const now = useClock(lastEnd > Date.now(), 250);
+  const now = useRevealClock(mystery, 250);
   return Boolean(currentReveal(mystery, now));
 }
 
 export default function MysteryReveal({ mystery, className }: { mystery: LiveOverlayMystery | null; className?: string }) {
-  const lastEnd = useMemo(() => {
-    const last = mystery?.reveals[mystery.reveals.length - 1];
-    return last ? Date.parse(last.revealAt) + T : 0;
-  }, [mystery]);
-  const now = useClock(lastEnd > Date.now());
+  const now = useRevealClock(mystery);
   const current = currentReveal(mystery, now);
   const waiting = upcomingReveals(mystery, now);
 

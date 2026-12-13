@@ -404,11 +404,17 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
 - **Carrusel** «Puedes ganar» (`showShowcase` del pool; `MysteryShowcase` en `scenes/MysteryExtras.tsx`): banda infinita
   con TODAS las cartas distintas del pool (hits primero), cada una gira de vez en cuando; resta su alto al escenario.
   El dueño no quiere que se quiten: las que ya salieron (`left` 0) siguen, en gris con «Ya salió».
-- **Videos de Ohara chan** (sin voz, sin modelo en vivo; `MysterySettings` id=1, `videosEnabled` + `videos` JSON):
-  `idle` en bucle, `opening` al empezar el sobre, `hit|good|normal` cuando sale la carta (`MYSTERY_CARD_MS`), `soldOut`.
+- **Videos de Ohara chan** (sin voz, sin modelo en vivo; `MysterySettings` id=1, `videosEnabled` + `videos` JSON
+  `{ url, durationMs, tearAtMs }`): `idle` en bucle (video o imagen fija), `sale` al llegar la compra (va al estante; 1 vez por
+  orden), `opening` cada sobre (`tearAtMs` = segundo en que se rompe), `hit|good|normal` cuando sale la carta, `soldOut`.
+  **Tiempos por sobre** (`mysteryTiming`, fijados al sortear en `MysteryDraw.introMs/cardMs/durationMs`): venta hasta
+  `introMs` → apertura → la carta sale 1.1 s después de romperse (`cardMs`) → reacción (mín. 6.5 s, máx. 60 s el sobre). La fila
+  (`nextRevealSlot`, repeticiones, `compactRevealQueue`) usa la duración de cada sobre. Sin videos = los 11 s de siempre.
   `mysteryVideoAt` decide (puro); `MysteryVideoLayer` los pinta a pantalla completa DETRÁS del HUD (`isolate` + `z-[-1]`),
-  precargados, y al terminar vuelve el de reposo. Se suben en Admin → Videos (R2; en localhost no sube por CORS: pegar link).
-  Taparían la cámara: apagarlos en un live normal.
+  precargados, con fundido de 350 ms entre videos (un video que termina antes se queda en su último cuadro). Con video de
+  apertura la escena no dibuja el sobre animado. El admin mide la duración en el navegador al subir/pegar (y la de los viejos
+  sola). Formato: MP4 H.264 8 bits 1080×1920 sin audio (HEVC puede no reproducirse en OBS). Se suben en Admin → Videos (R2;
+  en localhost no sube por CORS: pegar link). Taparían la cámara: apagarlos en un live normal.
 - **Live 24/7 sin nadie (robustez)**:
   - Reloj: el overlay usa la hora del servidor (`serverNow` en `/api/live-overlay/state`, `lib/live-overlay/clock.ts`);
     una compu de OBS con el reloj mal no se salta revelados.

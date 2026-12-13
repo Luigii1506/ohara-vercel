@@ -124,7 +124,12 @@ export async function POST(request: NextRequest) {
         await dismissMysteryOrder(idOf(body.orderId));
         break;
       case "video":
-        await setMysteryVideo(String(body.slot ?? ""), typeof body.url === "string" && body.url ? body.url : null);
+        // url: link nuevo · null = quitar · sin url = solo ajustar tiempos (duración, cuándo se rompe el sobre).
+        await setMysteryVideo(
+          String(body.slot ?? ""),
+          typeof body.url === "string" && body.url ? body.url : body.url === undefined ? undefined : null,
+          { durationMs: body.durationMs, tearAtMs: body.tearAtMs }
+        );
         overlay = true;
         break;
       case "videos_enabled":

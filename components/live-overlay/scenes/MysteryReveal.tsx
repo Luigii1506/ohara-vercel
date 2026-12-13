@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
-  MYSTERY_CARD_MS,
-  MYSTERY_REVEAL_MS,
+  MYSTERY_TEAR_TO_CARD_MS,
   currentReveal,
+  timingOf,
   upcomingReveals,
   type LiveOverlayMystery,
   type MysteryBoard as Board,
@@ -19,6 +19,7 @@ import { overlayNow } from "@/lib/live-overlay/clock";
  * Mystery pack en el overlay: cada sobre comprado se revela solo, uno tras
  * otro (el servidor ya le dio su hora a cada uno; ver lib/live-overlay/mystery.ts).
  *
+ * Sin videos (tiempos de siempre, 11 s):
  *   0.0 s  entra el letrero «@usuario abre su MYSTERY PACK» y cae el sobre
  *   0.6 s  el sobre tiembla cada vez más
  *   2.7 s  ¡estalla! destello + mitades que salen volando
@@ -26,19 +27,34 @@ import { overlayNow } from "@/lib/live-overlay/clock";
  *   3.8 s  efecto según el nivel: HIT (rayos dorados, sello, confeti),
  *          BUENA (aro violeta, sello) o normal (rebote)
  *          + nombre de la carta y etiqueta de valor (solo si vale ≥ el sobre)
- *  10.3 s  sale todo
+ *   fin−0.7 s  sale todo
+ * Con videos, cada sobre trae sus tiempos (lib/live-overlay/mystery.ts): el
+ * letrero sale desde el video «venta»; si hay video de apertura, el sobre lo
+ * pone el video (aquí no se dibuja) y el destello cae cuando se rompe.
  *
- * Todo se anima con un solo reloj de 11 s y un retraso negativo: si el overlay
- * se recarga a la mitad, retoma en el mismo punto. Fondo chroma magenta: nada
- * semitransparente ni verde.
+ * Todo se anima con un solo reloj (la duración del sobre) y un retraso
+ * negativo: si el overlay se recarga a la mitad, retoma en el mismo punto.
+ * Fondo chroma magenta: nada semitransparente ni verde.
  */
 
-const T = MYSTERY_REVEAL_MS;
-const at = (ms: number) => `${((ms / T) * 100).toFixed(2)}%`;
-const BURST_MS = 2700;
-const FLIP_MS = 2900;
-const TIER_MS = MYSTERY_CARD_MS;
-const OUT_MS = 10300;
+/** Momentos de la escena de UN sobre (ms desde su inicio). */
+type Timeline = {
+  T: number;
+  /** Cae el sobre animado (= fin del video «venta»). */
+  P: number;
+  BURST: number;
+  FLIP: number;
+  TIER: number;
+  OUT: number;
+  /** El sobre lo pone el video de apertura (no se dibuja). */
+  packVideo: boolean;
+};
+
+function timelineOf(reveal: Reveal, packVideo: boolean): Timeline {
+  const { introMs, cardMs, durationMs } = timingOf(reveal);
+  const BURST = Math.max(0, cardMs - MYSTERY_TEAR_TO_CARD_MS);
+  return { T: durationMs, P: introMs, BURST, FLIP: cardMs - 900, TIER: cardMs, OUT: durationMs - 700, packVideo };
+}
 
 // Todo cabe en la zona segura (lo único que Palmstreet no tapa):
 // carta a la izquierda, letrero arriba y la info a la derecha.
@@ -56,7 +72,7 @@ const INFO_W = SAFE_ZONE.left + SAFE_ZONE.width - 18 - INFO_LEFT;
 export function useRevealClock(mystery: LiveOverlayMystery | null, every = 200) {
   const lastEnd = useMemo(() => {
     const last = mystery?.reveals[mystery.reveals.length - 1];
-    return last ? Date.parse(last.revealAt) + T : 0;
+    return last ? Date.parse(last.revealAt) + timingOf(last).durationMs : 0;
   }, [mystery]);
   return useClock(lastEnd > overlayNow(), every);
 }
@@ -104,10 +120,15 @@ export default function MysteryReveal({
 
   if (!current) return null;
   return (
-    <>
-      <MysteryKeyframes />
-      <RevealScene key={current.reveal.id} reveal={current.reveal} offset={current.elapsed} waiting={waiting} className={className} onShown={onShown} />
-    </>
+    <RevealScene
+      key={current.reveal.id}
+      reveal={current.reveal}
+      offset={current.elapsed}
+      waiting={waiting}
+      packVideo={Boolean(mystery?.videos?.opening)}
+      className={className}
+      onShown={onShown}
+    />
   );
 }
 
@@ -115,19 +136,25 @@ function RevealScene({
   reveal,
   offset: startOffset,
   waiting,
+  packVideo,
   className,
   onShown,
 }: {
   reveal: Reveal;
   offset: number;
   waiting: number;
+  packVideo: boolean;
   className?: string;
   onShown?: (id: number) => void;
 }) {
-  // El punto de la animación se fija al montar: si cambiara con cada tic del
-  // reloj, el retraso negativo adelantaría la animación (iría al doble).
+  // El punto de la animación (y sus tiempos) se fijan al montar: si cambiara
+  // con cada tic del reloj, el retraso negativo adelantaría la animación.
   const [offset] = useState(startOffset);
+  const [tl] = useState(() => timelineOf(reveal, packVideo));
+  const { T, P, BURST, TIER } = tl;
   const [confetti, setConfetti] = useState(false);
+  // Durante el video «venta»: «compró N sobres»; después, «abre su mystery pack».
+  const [buying, setBuying] = useState(() => offset < tl.P);
   // Imagen que no carga (link roto, CDN caído): nunca el ícono roto en el stream.
   const [avatarBroken, setAvatarBroken] = useState(false);
   const [cardBroken, setCardBroken] = useState(false);
@@ -140,20 +167,23 @@ function RevealScene({
       if (ms >= offset) timers.push(window.setTimeout(fn, ms - offset));
     };
     later(0, () => playOverlaySfx("whoosh"));
-    later(900, () => playOverlaySfx("pop"));
-    later(1700, () => playOverlaySfx("pop"));
-    later(2300, () => playOverlaySfx("hit"));
-    later(BURST_MS, () => playOverlaySfx("explosion"));
-    later(TIER_MS, () => {
+    if (offset < tl.P) timers.push(window.setTimeout(() => setBuying(false), tl.P - offset));
+    if (!tl.packVideo) {
+      later(P + 900, () => playOverlaySfx("pop"));
+      later(P + 1700, () => playOverlaySfx("pop"));
+      later(P + 2300, () => playOverlaySfx("hit"));
+    }
+    later(BURST, () => playOverlaySfx("explosion"));
+    later(TIER, () => {
       if (!reveal.card) playOverlaySfx("ko");
       else if (tier === "hit") playOverlaySfx("levelup");
       else if (tier === "good") playOverlaySfx("ding");
       else playOverlaySfx("coin");
     });
-    if (tier === "hit" && offset < TIER_MS + 2500) later(Math.max(offset, TIER_MS), () => setConfetti(true));
+    if (tier === "hit" && offset < TIER + 2500) later(Math.max(offset, TIER), () => setConfetti(true));
     // Cuenta como visto si se alcanzó a ver salir la carta (si el overlay
     // entró ya tarde, el servidor lo repone completo al final de la fila).
-    if (offset <= TIER_MS + 1000) timers.push(window.setTimeout(() => onShown?.(reveal.id), Math.max(0, TIER_MS + 500 - offset)));
+    if (offset <= TIER + 1000) timers.push(window.setTimeout(() => onShown?.(reveal.id), Math.max(0, TIER + 500 - offset)));
     return () => timers.forEach((t) => window.clearTimeout(t));
     // onShown es estable (useCallback en el overlay).
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -167,6 +197,7 @@ function RevealScene({
 
   return (
     <div className={`pointer-events-none absolute inset-0 z-[60] overflow-hidden ${className ?? ""}`} style={vars}>
+      <MysteryKeyframes tl={tl} />
       {confetti ? <ConfettiLayer durationMs={5200} /> : null}
 
       {/* Letrero: quién abre (arriba de la zona segura) */}
@@ -197,7 +228,9 @@ function RevealScene({
               {handle}
             </span>
             <span className="truncate text-[16px] uppercase tracking-wide" style={{ color: PALM.white }}>
-              abre su mystery pack{reveal.packs > 1 ? ` · ${reveal.pack} de ${reveal.packs}` : ""}
+              {buying
+                ? `¡compró ${reveal.packs} mystery pack${reveal.packs === 1 ? "" : "s"}!`
+                : `abre su mystery pack${reveal.packs > 1 ? ` · ${reveal.pack} de ${reveal.packs}` : ""}`}
             </span>
           </span>
         </div>
@@ -235,7 +268,8 @@ function RevealScene({
           />
         ) : null}
 
-        {/* El sobre */}
+        {/* El sobre (si no lo pone el video de apertura) */}
+        {tl.packVideo ? null : (
         <div className="absolute" style={{ left: -PACK_W / 2, top: -PACK_H / 2, width: PACK_W, height: PACK_H }}>
           <div className="absolute inset-0" style={anim("mr-pack")}>
             <div className="absolute inset-0" style={{ animation: "mr-shake 0.12s linear infinite" }}>
@@ -254,6 +288,7 @@ function RevealScene({
             </div>
           </div>
         </div>
+        )}
 
         {/* Destello */}
         <div
@@ -292,7 +327,7 @@ function RevealScene({
                   style={{
                     background: "linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.85) 50%, transparent 65%)",
                     animation: "mr-sheen 2.4s ease-in-out 1 both",
-                    animationDelay: `${Math.max(0, TIER_MS - offset)}ms`,
+                    animationDelay: `${Math.max(0, TIER - offset)}ms`,
                   }}
                 />
               ) : null}
@@ -467,89 +502,97 @@ export function MysteryBoardStrip({ board, width, className }: { board: Board; w
   );
 }
 
-function MysteryKeyframes() {
+function MysteryKeyframes({ tl }: { tl: Timeline }) {
+  const { T, P, BURST, FLIP, TIER, OUT } = tl;
+  const at = (ms: number) => `${Math.min(100, Math.max(0, (ms / T) * 100)).toFixed(2)}%`;
+  // «¿Qué saldrá…?» entre que entra el letrero y el estallido (si cabe).
+  const sIn = Math.min(700, Math.max(0, BURST - 1300));
+  const suspense =
+    BURST < 700
+      ? `0%, 100% { opacity: 0; }`
+      : `0%, ${at(sIn)} { opacity: 0; transform: translateX(30px); }
+        ${at(sIn + 300)} { opacity: 1; transform: none; }
+        ${at(sIn + 300 + (BURST - 400 - sIn) * 0.4)} { transform: scale(1.06); }
+        ${at(sIn + 300 + (BURST - 400 - sIn) * 0.7)} { transform: scale(1); }
+        ${at(BURST - 100)} { opacity: 1; transform: scale(1.1); }
+        ${at(BURST)}, 100% { opacity: 0; transform: scale(1.2); }`;
   return (
     <style>{`
       @keyframes mr-header {
         0% { opacity: 0; transform: translateY(-40px) scale(.8); }
         ${at(450)} { opacity: 1; transform: translateY(4px) scale(1.04); }
         ${at(650)} { opacity: 1; transform: none; }
-        ${at(OUT_MS)} { opacity: 1; transform: none; }
+        ${at(OUT)} { opacity: 1; transform: none; }
         100% { opacity: 0; transform: translateY(-30px); }
       }
       @keyframes mr-pack {
-        0% { opacity: 0; transform: translateY(-380px) rotate(-14deg); }
-        ${at(520)} { opacity: 1; transform: translateY(18px) rotate(3deg); }
-        ${at(700)} { transform: translateY(0) rotate(0); }
-        ${at(1400)} { transform: rotate(-3deg) scale(1.02); }
-        ${at(2000)} { transform: rotate(4deg) scale(1.05); }
-        ${at(BURST_MS - 60)} { opacity: 1; transform: rotate(-6deg) scale(1.12); }
-        ${at(BURST_MS)} { opacity: 0; transform: scale(1.2); }
+        0%, ${at(P)} { opacity: 0; transform: translateY(-380px) rotate(-14deg); }
+        ${at(P + 520)} { opacity: 1; transform: translateY(18px) rotate(3deg); }
+        ${at(P + 700)} { transform: translateY(0) rotate(0); }
+        ${at(P + 1400)} { transform: rotate(-3deg) scale(1.02); }
+        ${at(P + 2000)} { transform: rotate(4deg) scale(1.05); }
+        ${at(BURST - 60)} { opacity: 1; transform: rotate(-6deg) scale(1.12); }
+        ${at(BURST)} { opacity: 0; transform: scale(1.2); }
         100% { opacity: 0; }
       }
       @keyframes mr-shake {
         0% { translate: 0 0; } 25% { translate: -3px 2px; } 50% { translate: 3px -2px; } 75% { translate: -2px -1px; } 100% { translate: 0 0; }
       }
       @keyframes mr-half-top {
-        0%, ${at(BURST_MS - 1)} { opacity: 0; transform: none; }
-        ${at(BURST_MS)} { opacity: 1; transform: none; }
-        ${at(BURST_MS + 700)} { opacity: 0; transform: translate(-50px, -300px) rotate(-38deg); }
+        0%, ${at(BURST - 1)} { opacity: 0; transform: none; }
+        ${at(BURST)} { opacity: 1; transform: none; }
+        ${at(BURST + 700)} { opacity: 0; transform: translate(-50px, -300px) rotate(-38deg); }
         100% { opacity: 0; }
       }
       @keyframes mr-half-bottom {
-        0%, ${at(BURST_MS - 1)} { opacity: 0; transform: none; }
-        ${at(BURST_MS)} { opacity: 1; transform: none; }
-        ${at(BURST_MS + 700)} { opacity: 0; transform: translate(70px, 320px) rotate(30deg); }
+        0%, ${at(BURST - 1)} { opacity: 0; transform: none; }
+        ${at(BURST)} { opacity: 1; transform: none; }
+        ${at(BURST + 700)} { opacity: 0; transform: translate(70px, 320px) rotate(30deg); }
         100% { opacity: 0; }
       }
       @keyframes mr-flash {
-        0%, ${at(BURST_MS - 1)} { opacity: 0; transform: scale(.2) rotate(0); }
-        ${at(BURST_MS + 80)} { opacity: 1; transform: scale(1) rotate(10deg); }
-        ${at(BURST_MS + 420)} { opacity: 0; transform: scale(1.5) rotate(25deg); }
+        0%, ${at(BURST - 1)} { opacity: 0; transform: scale(.2) rotate(0); }
+        ${at(BURST + 80)} { opacity: 1; transform: scale(1) rotate(10deg); }
+        ${at(BURST + 420)} { opacity: 0; transform: scale(1.5) rotate(25deg); }
         100% { opacity: 0; }
       }
       @keyframes mr-card {
-        0%, ${at(FLIP_MS - 1)} { opacity: 0; transform: scale(.3) rotateY(180deg); }
-        ${at(FLIP_MS)} { opacity: 1; transform: scale(.55) rotateY(180deg); }
-        ${at(FLIP_MS + 650)} { opacity: 1; transform: scale(1.08) rotateY(-12deg); }
-        ${at(FLIP_MS + 900)} { opacity: 1; transform: scale(1) rotateY(0); }
-        ${at(TIER_MS)} { transform: scale(1); }
-        ${at(TIER_MS + 180)} { transform: scale(1.07); }
-        ${at(TIER_MS + 380)} { transform: scale(1); }
-        ${at(OUT_MS)} { opacity: 1; transform: scale(1); }
+        0%, ${at(FLIP - 1)} { opacity: 0; transform: scale(.3) rotateY(180deg); }
+        ${at(FLIP)} { opacity: 1; transform: scale(.55) rotateY(180deg); }
+        ${at(FLIP + 650)} { opacity: 1; transform: scale(1.08) rotateY(-12deg); }
+        ${at(FLIP + 900)} { opacity: 1; transform: scale(1) rotateY(0); }
+        ${at(TIER)} { transform: scale(1); }
+        ${at(TIER + 180)} { transform: scale(1.07); }
+        ${at(TIER + 380)} { transform: scale(1); }
+        ${at(OUT)} { opacity: 1; transform: scale(1); }
         100% { opacity: 0; transform: scale(.85) translateY(20px); }
       }
       @keyframes mr-rays-in {
-        0%, ${at(TIER_MS - 1)} { opacity: 0; transform: scale(.2); }
-        ${at(TIER_MS + 350)} { opacity: 1; transform: scale(1); }
-        ${at(OUT_MS)} { opacity: 1; transform: scale(1); }
+        0%, ${at(TIER - 1)} { opacity: 0; transform: scale(.2); }
+        ${at(TIER + 350)} { opacity: 1; transform: scale(1); }
+        ${at(OUT)} { opacity: 1; transform: scale(1); }
         100% { opacity: 0; transform: scale(.6); }
       }
       @keyframes mr-ring-in {
-        0%, ${at(TIER_MS - 1)} { opacity: 0; transform: scale(.4); }
-        ${at(TIER_MS + 300)} { opacity: 1; transform: scale(1.06); }
-        ${at(TIER_MS + 500)} { opacity: 1; transform: scale(1); }
-        ${at(OUT_MS)} { opacity: 1; transform: scale(1); }
+        0%, ${at(TIER - 1)} { opacity: 0; transform: scale(.4); }
+        ${at(TIER + 300)} { opacity: 1; transform: scale(1.06); }
+        ${at(TIER + 500)} { opacity: 1; transform: scale(1); }
+        ${at(OUT)} { opacity: 1; transform: scale(1); }
         100% { opacity: 0; transform: scale(.7); }
       }
       @keyframes mr-spin { to { transform: rotate(360deg); } }
       @keyframes mr-stamp {
-        0%, ${at(TIER_MS - 1)} { opacity: 0; transform: scale(2.6) rotate(-16deg); }
-        ${at(TIER_MS + 320)} { opacity: 1; transform: scale(.92) rotate(2deg); }
-        ${at(TIER_MS + 500)}, 100% { opacity: 1; transform: scale(1) rotate(-4deg); }
+        0%, ${at(TIER - 1)} { opacity: 0; transform: scale(2.6) rotate(-16deg); }
+        ${at(TIER + 320)} { opacity: 1; transform: scale(.92) rotate(2deg); }
+        ${at(TIER + 500)}, 100% { opacity: 1; transform: scale(1) rotate(-4deg); }
       }
       @keyframes mr-suspense {
-        0%, ${at(700)} { opacity: 0; transform: translateX(30px); }
-        ${at(1000)} { opacity: 1; transform: none; }
-        ${at(1600)} { transform: scale(1.06); }
-        ${at(2200)} { transform: scale(1); }
-        ${at(BURST_MS - 100)} { opacity: 1; transform: scale(1.1); }
-        ${at(BURST_MS)}, 100% { opacity: 0; transform: scale(1.2); }
+        ${suspense}
       }
       @keyframes mr-info {
-        0%, ${at(TIER_MS - 1)} { opacity: 0; transform: translateX(40px) scale(.7); }
-        ${at(TIER_MS + 380)} { opacity: 1; transform: none; }
-        ${at(OUT_MS)} { opacity: 1; transform: none; }
+        0%, ${at(TIER - 1)} { opacity: 0; transform: translateX(40px) scale(.7); }
+        ${at(TIER + 380)} { opacity: 1; transform: none; }
+        ${at(OUT)} { opacity: 1; transform: none; }
         100% { opacity: 0; transform: translateY(30px); }
       }
       @keyframes mr-sheen { 0% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }

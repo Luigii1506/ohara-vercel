@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   MYSTERY_VIDEO_SLOTS,
+  isMysteryImage,
   mysteryVideoAt,
   type LiveOverlayMystery,
   type MysteryShowcaseCard,
@@ -153,17 +154,22 @@ function ShowcaseKeyframes() {
 // ─── Videos de Ohara chan ──────────────────────────────────────────────────
 
 /**
- * Capa de videos a pantalla completa (detrás de todo el HUD): el de reposo en
- * bucle y, con cada sobre, el de abrir y luego la reacción según lo que salió.
- * Todos se montan y precargan desde el principio para cambiar sin parpadeo;
- * al terminar un video vuelve el de reposo. Si el overlay se recarga a la
- * mitad, el video arranca en el segundo que toca.
+ * Capa de videos a pantalla completa (detrás de todo el HUD): el reposo (video
+ * en bucle o imagen fija) y, con cada compra, «venta» → «apertura» → la
+ * reacción según lo que salió (tiempos de cada sobre: lib/live-overlay/mystery.ts).
+ * Todos se montan y precargan desde el principio para cambiar sin parpadeo.
+ * Un video que termina antes que su parte se queda en su último cuadro (las
+ * reacciones terminan en la pose de reposo) hasta que toca el siguiente o
+ * acaba el sobre; así nunca se ve un brinco al reposo entre «venta» y
+ * «apertura». Cada cambio es un fundido corto (VIDEO_FADE_MS): si un video no
+ * empieza exacto en el cuadro en que terminó el anterior, no se nota el brinco.
+ * Si el overlay se recarga a la mitad, arranca en el segundo que toca.
  */
+const VIDEO_FADE_MS = 350;
 export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | null }) {
   const videos = mystery?.videos ?? null;
   const now = useRevealClock(videos ? mystery : null, 150);
   const want = mysteryVideoAt(mystery, now);
-  const [ended, setEnded] = useState<string | null>(null);
   // Video que no carga (link roto, R2 caído): se oculta y se sigue sin él
   // (nunca pantalla negra ni un video congelado tapando el stream).
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
@@ -172,7 +178,7 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
     const url = videos?.[slot]?.url;
     return url && !failed.has(url) ? url : null;
   };
-  const active = want && want.key !== ended && usable(want.slot) ? want : null;
+  const active = want && usable(want.slot) ? want : null;
   const refs = useRef<Partial<Record<MysteryVideoSlot, HTMLVideoElement | null>>>({});
 
   useEffect(() => {
@@ -199,16 +205,27 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
   return (
     <div className="pointer-events-none absolute inset-0 z-[-1] overflow-hidden">
       {usable("idle") ? (
-        <video
-          key={videos.idle!.url}
-          src={videos.idle!.url}
-          onError={() => markFailed(videos.idle!.url)}
-          className="absolute inset-0 h-full w-full object-cover"
-          autoPlay
-          loop
-          muted
-          playsInline
-        />
+        isMysteryImage(videos.idle!.url) ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={videos.idle!.url}
+            src={videos.idle!.url}
+            alt=""
+            onError={() => markFailed(videos.idle!.url)}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : (
+          <video
+            key={videos.idle!.url}
+            src={videos.idle!.url}
+            onError={() => markFailed(videos.idle!.url)}
+            className="absolute inset-0 h-full w-full object-cover"
+            autoPlay
+            loop
+            muted
+            playsInline
+          />
+        )
       ) : null}
       {MYSTERY_VIDEO_SLOTS.filter((slot) => slot !== "idle").map((slot) => {
         const video = videos[slot];
@@ -222,10 +239,9 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
             }}
             src={video.url}
             className="absolute inset-0 h-full w-full object-cover"
-            style={{ opacity: shown ? 1 : 0 }}
+            style={{ opacity: shown ? 1 : 0, transition: `opacity ${VIDEO_FADE_MS}ms ease-in-out` }}
             preload="auto"
             playsInline
-            onEnded={() => active && active.slot === slot && setEnded(active.key)}
             onError={() => markFailed(video.url)}
           />
         );

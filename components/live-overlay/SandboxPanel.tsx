@@ -90,6 +90,19 @@ export default function SandboxPanel({
             {n} compra{n > 1 ? "s" : ""}
           </button>
         ))}
+        {[1, 3].map((n) => (
+          <button
+            key={`m${n}`}
+            type="button"
+            disabled={busy !== null}
+            onClick={() => send(`mystery${n}`, { op: "add", mystery: true, quantity: n, ...(username.trim() ? { username } : {}) })}
+            className={`${btn} bg-violet-600 text-white`}
+            title="Compra del producto del pool de mystery activo (saca carta de verdad; «Borrar todas» la regresa)"
+          >
+            {busy === `mystery${n}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            Mystery{n > 1 ? ` ×${n}` : ""}
+          </button>
+        ))}
         <form
           className="flex items-center gap-1.5"
           onSubmit={(e) => {

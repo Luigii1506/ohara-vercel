@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getOverlayPoll } from "@/lib/live-stream/polls";
 import { getOverlayOrderQueue } from "@/lib/live-stream/orderQueue";
 import { getOverlayColorBreak } from "@/lib/live-stream/colorBreak";
+import { getOverlayMystery } from "@/lib/live-stream/mystery";
 import { getOverlayDuel } from "@/lib/live-stream/duel";
 import type {
   LiveOverlayBattleConfig,
@@ -82,6 +83,7 @@ const createDefaultState = (): LiveOverlayState => ({
   orderQueue: null,
   colorBreak: null,
   duel: null,
+  mystery: null,
   updatedAt: new Date(0).toISOString(),
 });
 
@@ -402,7 +404,7 @@ const normalizeScenes = (raw: unknown): LiveOverlayScene[] => {
  * falla, el overlay sigue sin esa pieza.
  */
 const withExtras = async (token: string, state: LiveOverlayState): Promise<LiveOverlayState> => {
-  const [poll, queue, colorBreak, duel] = await Promise.all([
+  const [poll, queue, colorBreak, duel, mystery] = await Promise.all([
     getOverlayPoll().catch((error) => {
       console.error("[live-overlay] poll snapshot failed:", error);
       return null;
@@ -419,6 +421,10 @@ const withExtras = async (token: string, state: LiveOverlayState): Promise<LiveO
       console.error("[live-overlay] duel snapshot failed:", error);
       return null;
     }),
+    getOverlayMystery(token).catch((error) => {
+      console.error("[live-overlay] mystery snapshot failed:", error);
+      return null;
+    }),
   ]);
   let updatedAt =
     poll && poll.updatedAt > state.updatedAt ? poll.updatedAt : state.updatedAt;
@@ -427,12 +433,14 @@ const withExtras = async (token: string, state: LiveOverlayState): Promise<LiveO
   if (queue) updatedAt = `${updatedAt}#q${queue.signature}`;
   if (colorBreak) updatedAt = `${updatedAt}#b${colorBreak.signature}`;
   if (duel) updatedAt = `${updatedAt}#d${duel.signature}`;
+  if (mystery) updatedAt = `${updatedAt}#m${mystery.signature}`;
   return {
     ...state,
     poll,
     orderQueue: queue?.queue ?? null,
     colorBreak: colorBreak?.colorBreak ?? null,
     duel: duel?.duel ?? null,
+    mystery: mystery?.mystery ?? null,
     updatedAt,
   };
 };
@@ -474,6 +482,7 @@ const readLiveOverlayState = async (
     orderQueue: null,
     colorBreak: null,
     duel: null,
+    mystery: null,
     updatedAt: row.updatedAt.toISOString(),
   };
 };
@@ -561,6 +570,7 @@ const persist = async (
     orderQueue: null,
     colorBreak: null,
     duel: null,
+    mystery: null,
     updatedAt: saved.updatedAt.toISOString(),
   });
 };

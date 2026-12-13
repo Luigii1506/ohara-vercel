@@ -1,0 +1,529 @@
+"use client";
+
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import {
+  MYSTERY_REVEAL_MS,
+  currentReveal,
+  upcomingReveals,
+  type LiveOverlayMystery,
+  type MysteryBoard as Board,
+  type MysteryReveal as Reveal,
+} from "@/lib/live-overlay/mystery";
+import { PALM, SAFE_ZONE, outlinedText, stickerShadow } from "@/components/live-overlay/overlayTheme";
+import ConfettiLayer from "@/components/live-overlay/scenes/ConfettiLayer";
+import { playOverlaySfx } from "@/lib/live-overlay/sfx";
+
+/**
+ * Mystery pack en el overlay: cada sobre comprado se revela solo, uno tras
+ * otro (el servidor ya le dio su hora a cada uno; ver lib/live-overlay/mystery.ts).
+ *
+ *   0.0 s  entra el letrero «@usuario abre su MYSTERY PACK» y cae el sobre
+ *   0.6 s  el sobre tiembla cada vez más
+ *   2.7 s  ¡estalla! destello + mitades que salen volando
+ *   2.9 s  la carta gira de reverso a frente
+ *   3.8 s  efecto según el nivel: HIT (rayos dorados, sello, confeti),
+ *          BUENA (aro violeta, sello) o normal (rebote)
+ *          + nombre de la carta y etiqueta de valor (solo si vale ≥ el sobre)
+ *  10.3 s  sale todo
+ *
+ * Todo se anima con un solo reloj de 11 s y un retraso negativo: si el overlay
+ * se recarga a la mitad, retoma en el mismo punto. Fondo chroma magenta: nada
+ * semitransparente ni verde.
+ */
+
+const T = MYSTERY_REVEAL_MS;
+const at = (ms: number) => `${((ms / T) * 100).toFixed(2)}%`;
+const BURST_MS = 2700;
+const FLIP_MS = 2900;
+const TIER_MS = 3800;
+const OUT_MS = 10300;
+
+// Todo cabe en la zona segura (lo único que Palmstreet no tapa):
+// carta a la izquierda, letrero arriba y la info a la derecha.
+const CARD_W = 214;
+const CARD_H = 299;
+const PACK_W = 226;
+const PACK_H = 316;
+const CX = SAFE_ZONE.left + 18 + CARD_W / 2;
+const CY = SAFE_ZONE.top + 82 + CARD_H / 2;
+const INFO_LEFT = SAFE_ZONE.left + 18 + CARD_W + 26;
+const INFO_TOP = SAFE_ZONE.top + 96;
+const INFO_W = SAFE_ZONE.left + SAFE_ZONE.width - 18 - INFO_LEFT;
+
+/** Reloj que solo corre mientras haya sobres por revelar. */
+function useClock(active: boolean, every = 200) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const t = window.setInterval(() => setNow(Date.now()), every);
+    return () => window.clearInterval(t);
+  }, [active, every]);
+  return now;
+}
+
+/** ¿Se está revelando un sobre ahorita? (el overlay esconde el HUD de la zona segura). */
+export function useMysteryPlaying(mystery: LiveOverlayMystery | null) {
+  const lastEnd = useMemo(() => {
+    const last = mystery?.reveals[mystery.reveals.length - 1];
+    return last ? Date.parse(last.revealAt) + T : 0;
+  }, [mystery]);
+  const now = useClock(lastEnd > Date.now(), 250);
+  return Boolean(currentReveal(mystery, now));
+}
+
+export default function MysteryReveal({ mystery, className }: { mystery: LiveOverlayMystery | null; className?: string }) {
+  const lastEnd = useMemo(() => {
+    const last = mystery?.reveals[mystery.reveals.length - 1];
+    return last ? Date.parse(last.revealAt) + T : 0;
+  }, [mystery]);
+  const now = useClock(lastEnd > Date.now());
+  const current = currentReveal(mystery, now);
+  const waiting = upcomingReveals(mystery, now);
+
+  // Precargar las imágenes de lo que viene (que la carta no aparezca a medias).
+  useEffect(() => {
+    for (const reveal of mystery?.reveals ?? []) {
+      if (reveal.card?.imageUrl) new Image().src = reveal.card.imageUrl;
+      if (reveal.avatarUrl) new Image().src = reveal.avatarUrl;
+    }
+  }, [mystery]);
+
+  if (!current) return null;
+  return (
+    <>
+      <MysteryKeyframes />
+      <RevealScene key={current.reveal.id} reveal={current.reveal} offset={current.elapsed} waiting={waiting} className={className} />
+    </>
+  );
+}
+
+function RevealScene({
+  reveal,
+  offset: startOffset,
+  waiting,
+  className,
+}: {
+  reveal: Reveal;
+  offset: number;
+  waiting: number;
+  className?: string;
+}) {
+  // El punto de la animación se fija al montar: si cambiara con cada tic del
+  // reloj, el retraso negativo adelantaría la animación (iría al doble).
+  const [offset] = useState(startOffset);
+  const [confetti, setConfetti] = useState(false);
+  const tier = reveal.card ? reveal.tier : "normal";
+
+  // Sonidos y confeti: solo lo que aún no pasa (al recargar no se repite).
+  useEffect(() => {
+    const timers: number[] = [];
+    const later = (ms: number, fn: () => void) => {
+      if (ms >= offset) timers.push(window.setTimeout(fn, ms - offset));
+    };
+    later(0, () => playOverlaySfx("whoosh"));
+    later(900, () => playOverlaySfx("pop"));
+    later(1700, () => playOverlaySfx("pop"));
+    later(2300, () => playOverlaySfx("hit"));
+    later(BURST_MS, () => playOverlaySfx("explosion"));
+    later(TIER_MS, () => {
+      if (!reveal.card) playOverlaySfx("ko");
+      else if (tier === "hit") playOverlaySfx("levelup");
+      else if (tier === "good") playOverlaySfx("ding");
+      else playOverlaySfx("coin");
+    });
+    if (tier === "hit" && offset < TIER_MS + 2500) later(Math.max(offset, TIER_MS), () => setConfetti(true));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [offset, tier, reveal.card]);
+
+  const vars = { "--mr-off": `${-offset}ms` } as CSSProperties;
+  const anim = (name: string, timing = "linear"): CSSProperties => ({
+    animation: `${name} ${T}ms ${timing} var(--mr-off) both`,
+  });
+  const handle = `@${reveal.username.replace(/^@+/, "")}`;
+
+  return (
+    <div className={`pointer-events-none absolute inset-0 z-[60] overflow-hidden ${className ?? ""}`} style={vars}>
+      {confetti ? <ConfettiLayer durationMs={5200} /> : null}
+
+      {/* Letrero: quién abre (arriba de la zona segura) */}
+      <div
+        className="absolute flex items-center gap-2"
+        style={{ ...anim("mr-header"), left: SAFE_ZONE.left, top: SAFE_ZONE.top + 2, width: SAFE_ZONE.width - 16 }}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-3 rounded-[20px] px-3 py-2" style={{ background: PALM.ink, boxShadow: stickerShadow(6) }}>
+          {reveal.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={reveal.avatarUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" style={{ boxShadow: `0 0 0 3px ${PALM.lime}` }} />
+          ) : (
+            <span
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[22px] uppercase"
+              style={{ background: PALM.lime, color: PALM.ink }}
+            >
+              {reveal.username.replace(/^@+/, "").slice(0, 1)}
+            </span>
+          )}
+          <span className="flex min-w-0 flex-col leading-none">
+            <span className="truncate text-[26px] italic" style={{ color: PALM.lime }}>
+              {handle}
+            </span>
+            <span className="truncate text-[16px] uppercase tracking-wide" style={{ color: PALM.white }}>
+              abre su mystery pack{reveal.packs > 1 ? ` · ${reveal.pack} de ${reveal.packs}` : ""}
+            </span>
+          </span>
+        </div>
+        {waiting > 0 ? (
+          <span
+            className="flex shrink-0 flex-col items-center rounded-[16px] px-3 py-1.5 leading-none"
+            style={{ background: PALM.yellow, color: PALM.ink, boxShadow: stickerShadow(5) }}
+          >
+            <span className="text-[24px]">+{waiting}</span>
+            <span className="text-[12px] uppercase">en fila</span>
+          </span>
+        ) : null}
+      </div>
+
+      {/* Escenario: sobre → carta (lado izquierdo) */}
+      <div className="absolute" style={{ left: CX, top: CY, width: 0, height: 0 }}>
+        {/* Rayos (hit) o aro (buena) detrás de la carta */}
+        {reveal.card && tier === "hit" ? (
+          <div className="absolute" style={{ ...anim("mr-rays-in"), left: 0, top: 0, width: 0, height: 0 }}>
+            <div
+              className="absolute -left-[250px] -top-[250px] h-[500px] w-[500px] rounded-full"
+              style={{
+                background: `repeating-conic-gradient(${PALM.yellow} 0deg 9deg, #FF9F1A 9deg 18deg)`,
+                animation: "mr-spin 9s linear infinite",
+                WebkitMaskImage: "radial-gradient(circle, #000 0 52%, transparent 53%)",
+                maskImage: "radial-gradient(circle, #000 0 52%, transparent 53%)",
+              }}
+            />
+          </div>
+        ) : null}
+        {reveal.card && tier === "good" ? (
+          <div
+            className="absolute -left-[170px] -top-[170px] h-[340px] w-[340px] rounded-full"
+            style={{ ...anim("mr-ring-in"), border: `14px solid #A855F7`, boxShadow: `0 0 0 6px ${PALM.white}, inset 0 0 0 6px ${PALM.white}` }}
+          />
+        ) : null}
+
+        {/* El sobre */}
+        <div className="absolute" style={{ left: -PACK_W / 2, top: -PACK_H / 2, width: PACK_W, height: PACK_H }}>
+          <div className="absolute inset-0" style={anim("mr-pack")}>
+            <div className="absolute inset-0" style={{ animation: "mr-shake 0.12s linear infinite" }}>
+              <PackArt />
+            </div>
+          </div>
+          {/* Mitades que salen volando al estallar */}
+          <div className="absolute inset-x-0 top-0 h-1/2 overflow-hidden" style={anim("mr-half-top", "cubic-bezier(.2,.7,.3,1)")}>
+            <div className="absolute inset-x-0 top-0" style={{ height: PACK_H }}>
+              <PackArt />
+            </div>
+          </div>
+          <div className="absolute inset-x-0 bottom-0 h-1/2 overflow-hidden" style={anim("mr-half-bottom", "cubic-bezier(.2,.7,.3,1)")}>
+            <div className="absolute inset-x-0 bottom-0" style={{ height: PACK_H }}>
+              <PackArt />
+            </div>
+          </div>
+        </div>
+
+        {/* Destello */}
+        <div
+          className="absolute -left-[200px] -top-[200px] h-[400px] w-[400px]"
+          style={{
+            ...anim("mr-flash"),
+            background: PALM.white,
+            clipPath:
+              "polygon(50% 0%, 59% 35%, 95% 20%, 68% 48%, 100% 62%, 64% 64%, 74% 100%, 50% 72%, 26% 100%, 36% 64%, 0% 62%, 32% 48%, 5% 20%, 41% 35%)",
+          }}
+        />
+
+        {/* La carta (reverso → frente) */}
+        <div className="absolute" style={{ left: -CARD_W / 2, top: -CARD_H / 2, width: CARD_W, height: CARD_H, perspective: 1000 }}>
+          <div className="absolute inset-0" style={{ ...anim("mr-card", "cubic-bezier(.3,.8,.3,1)"), transformStyle: "preserve-3d" }}>
+            {/* Frente */}
+            <div className="absolute inset-0 overflow-hidden rounded-[14px]" style={{ backfaceVisibility: "hidden", boxShadow: stickerShadow(7), background: PALM.ink }}>
+              {reveal.card?.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={reveal.card.imageUrl} alt="" className="h-full w-full object-cover" />
+              ) : reveal.card ? (
+                <div className="flex h-full w-full items-center justify-center p-4 text-center text-[26px] leading-tight" style={{ color: PALM.white }}>
+                  {reveal.card.name}
+                </div>
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4 text-center" style={{ background: PALM.red, color: PALM.white }}>
+                  <span className="text-[48px] leading-none">😱</span>
+                  <span className="text-[30px] uppercase leading-none" style={outlinedText(2, 3)}>
+                    ¡Se acabaron!
+                  </span>
+                </div>
+              )}
+              {tier === "hit" && reveal.card ? (
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background: "linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.85) 50%, transparent 65%)",
+                    animation: "mr-sheen 2.4s ease-in-out 1 both",
+                    animationDelay: `${Math.max(0, TIER_MS - offset)}ms`,
+                  }}
+                />
+              ) : null}
+            </div>
+            {/* Reverso */}
+            <div
+              className="absolute inset-0 overflow-hidden rounded-[14px]"
+              style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)", boxShadow: stickerShadow(7) }}
+            >
+              <CardBack />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Columna derecha: suspenso → nivel, nombre y valor */}
+      <div className="absolute flex flex-col items-start gap-2.5" style={{ left: INFO_LEFT, top: INFO_TOP, width: INFO_W }}>
+        <span className="text-[34px] uppercase italic leading-none" style={{ ...anim("mr-suspense"), color: PALM.white, ...outlinedText(3, 4) }}>
+          ¿Qué saldrá…?
+        </span>
+      </div>
+      <div className="absolute flex flex-col items-start gap-2.5" style={{ ...anim("mr-info", "cubic-bezier(.34,1.56,.64,1)"), left: INFO_LEFT, top: INFO_TOP, width: INFO_W }}>
+        {reveal.card && tier !== "normal" ? (
+          <span
+            className="rounded-2xl px-4 py-1 text-[44px] uppercase italic leading-none"
+            style={{
+              ...anim("mr-stamp", "cubic-bezier(.34,1.56,.64,1)"),
+              background: tier === "hit" ? PALM.red : "#A855F7",
+              color: PALM.white,
+              boxShadow: stickerShadow(6),
+              ...outlinedText(3, 4),
+            }}
+          >
+            {tier === "hit" ? "¡HIT!" : "¡Buena!"}
+          </span>
+        ) : null}
+        {reveal.card ? (
+          <>
+            <div className="flex max-w-full flex-col rounded-[18px] px-4 py-2" style={{ background: PALM.white, boxShadow: stickerShadow(6) }}>
+              <span className="line-clamp-2 text-[28px] leading-[1.05]" style={{ color: PALM.ink }}>
+                {reveal.card.name}
+              </span>
+              <span className="mt-1 text-[15px] uppercase tracking-wide" style={{ color: "#555" }}>
+                {[reveal.card.code, reveal.card.rarity, reveal.card.alternateArt].filter(Boolean).join(" · ")}
+              </span>
+            </div>
+            {reveal.valueMxn != null ? (
+              <span
+                className="rounded-full px-4 py-1.5 text-[26px] uppercase italic leading-none"
+                style={{ background: PALM.yellow, color: PALM.ink, boxShadow: stickerShadow(5) }}
+              >
+                Vale ≈ ${reveal.valueMxn.toLocaleString("es-MX")}
+              </span>
+            ) : null}
+            <span className="text-[20px] uppercase leading-tight" style={{ color: PALM.white, ...outlinedText(2, 3) }}>
+              ¡Es tuya, {handle}!
+            </span>
+          </>
+        ) : (
+          <div className="flex flex-col rounded-[18px] px-4 py-2" style={{ background: PALM.white, boxShadow: stickerShadow(6) }}>
+            <span className="text-[26px] leading-tight" style={{ color: PALM.ink }}>
+              Ya no quedaban cartas
+            </span>
+            <span className="text-[17px] leading-tight" style={{ color: "#555" }}>
+              Ohara te contacta para tu reembolso 🙏
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Sobre dibujado en CSS (sin assets): papel metálico violeta + dorado con «?». */
+function PackArt() {
+  return (
+    <div
+      className="absolute inset-0 overflow-hidden rounded-[16px]"
+      style={{
+        background: "linear-gradient(160deg, #7C3AED 0%, #4C1D95 45%, #2E1065 100%)",
+        boxShadow: `0 0 0 5px ${PALM.ink}, 0 0 0 10px ${PALM.white}`,
+      }}
+    >
+      {/* Bordes dentados de arriba y abajo */}
+      <div className="absolute inset-x-0 top-0 h-[22px]" style={{ background: `repeating-linear-gradient(90deg, #FFE600 0 10px, #F5B301 10px 20px)` }} />
+      <div className="absolute inset-x-0 bottom-0 h-[22px]" style={{ background: `repeating-linear-gradient(90deg, #FFE600 0 10px, #F5B301 10px 20px)` }} />
+      <div
+        className="absolute inset-0"
+        style={{ background: "repeating-linear-gradient(135deg, rgba(255,255,255,0.08) 0 14px, transparent 14px 28px)" }}
+      />
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
+        <span className="text-[120px] leading-none" style={{ color: PALM.yellow, ...outlinedText(5, 7) }}>
+          ?
+        </span>
+        <span className="text-[30px] uppercase italic leading-none" style={{ color: PALM.white, ...outlinedText(3, 4) }}>
+          Mystery
+        </span>
+        <span className="text-[20px] uppercase leading-none tracking-[0.2em]" style={{ color: PALM.yellow }}>
+          Ohara
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function CardBack() {
+  return (
+    <div
+      className="flex h-full w-full flex-col items-center justify-center gap-2"
+      style={{ background: "radial-gradient(circle at 50% 40%, #3B0764 0%, #1E0538 70%)", border: `8px solid ${PALM.ink}` }}
+    >
+      <span className="text-[96px] leading-none" style={{ color: PALM.yellow, ...outlinedText(4, 6) }}>
+        ?
+      </span>
+      <span className="text-[22px] uppercase tracking-[0.25em]" style={{ color: PALM.white }}>
+        Ohara
+      </span>
+    </div>
+  );
+}
+
+/** Alto del tablerito en la columna de la zona segura. */
+export const MYSTERY_BOARD_H = 66;
+
+/** Tablerito del pool (live 24/7): cuántos quedan y cuántos hits siguen dentro. */
+export function MysteryBoardStrip({ board, width, className }: { board: Board; width: number; className?: string }) {
+  return (
+    <div className={`flex shrink-0 items-center gap-2 ${className ?? ""}`} style={{ width, height: MYSTERY_BOARD_H - 8 }}>
+      <div
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-[18px] px-4 py-2"
+        style={{ background: PALM.ink, boxShadow: stickerShadow(6) }}
+      >
+        <span
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[30px] leading-none"
+          style={{ background: "#7C3AED", color: PALM.yellow, boxShadow: `0 0 0 3px ${PALM.white}` }}
+        >
+          ?
+        </span>
+        <span className="flex min-w-0 flex-col leading-none">
+          <span className="truncate text-[22px] uppercase italic" style={{ color: PALM.lime }}>
+            {board.name}
+          </span>
+          <span className="text-[17px] uppercase" style={{ color: PALM.white }}>
+            ${board.priceMxn.toLocaleString("es-MX")} · 1 carta real
+          </span>
+        </span>
+        <span className="ml-auto flex shrink-0 flex-col items-end leading-none">
+          <span className="text-[30px]" style={{ color: board.remaining ? PALM.yellow : PALM.red }}>
+            {board.remaining ? board.remaining : "¡Agotado!"}
+          </span>
+          {board.remaining ? (
+            <span className="text-[14px] uppercase" style={{ color: PALM.white }}>
+              quedan
+            </span>
+          ) : null}
+        </span>
+      </div>
+      {board.remaining && board.hitsLeft ? (
+        <div
+          className="flex shrink-0 flex-col items-center rounded-[18px] px-3 py-1.5 leading-none"
+          style={{ background: PALM.red, boxShadow: stickerShadow(6) }}
+        >
+          <span className="text-[28px]" style={{ color: PALM.white, ...outlinedText(2, 3) }}>
+            🔥{board.hitsLeft}
+          </span>
+          <span className="text-[13px] uppercase" style={{ color: PALM.white }}>
+            hits dentro
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function MysteryKeyframes() {
+  return (
+    <style>{`
+      @keyframes mr-header {
+        0% { opacity: 0; transform: translateY(-40px) scale(.8); }
+        ${at(450)} { opacity: 1; transform: translateY(4px) scale(1.04); }
+        ${at(650)} { opacity: 1; transform: none; }
+        ${at(OUT_MS)} { opacity: 1; transform: none; }
+        100% { opacity: 0; transform: translateY(-30px); }
+      }
+      @keyframes mr-pack {
+        0% { opacity: 0; transform: translateY(-380px) rotate(-14deg); }
+        ${at(520)} { opacity: 1; transform: translateY(18px) rotate(3deg); }
+        ${at(700)} { transform: translateY(0) rotate(0); }
+        ${at(1400)} { transform: rotate(-3deg) scale(1.02); }
+        ${at(2000)} { transform: rotate(4deg) scale(1.05); }
+        ${at(BURST_MS - 60)} { opacity: 1; transform: rotate(-6deg) scale(1.12); }
+        ${at(BURST_MS)} { opacity: 0; transform: scale(1.2); }
+        100% { opacity: 0; }
+      }
+      @keyframes mr-shake {
+        0% { translate: 0 0; } 25% { translate: -3px 2px; } 50% { translate: 3px -2px; } 75% { translate: -2px -1px; } 100% { translate: 0 0; }
+      }
+      @keyframes mr-half-top {
+        0%, ${at(BURST_MS - 1)} { opacity: 0; transform: none; }
+        ${at(BURST_MS)} { opacity: 1; transform: none; }
+        ${at(BURST_MS + 700)} { opacity: 0; transform: translate(-50px, -300px) rotate(-38deg); }
+        100% { opacity: 0; }
+      }
+      @keyframes mr-half-bottom {
+        0%, ${at(BURST_MS - 1)} { opacity: 0; transform: none; }
+        ${at(BURST_MS)} { opacity: 1; transform: none; }
+        ${at(BURST_MS + 700)} { opacity: 0; transform: translate(70px, 320px) rotate(30deg); }
+        100% { opacity: 0; }
+      }
+      @keyframes mr-flash {
+        0%, ${at(BURST_MS - 1)} { opacity: 0; transform: scale(.2) rotate(0); }
+        ${at(BURST_MS + 80)} { opacity: 1; transform: scale(1) rotate(10deg); }
+        ${at(BURST_MS + 420)} { opacity: 0; transform: scale(1.5) rotate(25deg); }
+        100% { opacity: 0; }
+      }
+      @keyframes mr-card {
+        0%, ${at(FLIP_MS - 1)} { opacity: 0; transform: scale(.3) rotateY(180deg); }
+        ${at(FLIP_MS)} { opacity: 1; transform: scale(.55) rotateY(180deg); }
+        ${at(FLIP_MS + 650)} { opacity: 1; transform: scale(1.08) rotateY(-12deg); }
+        ${at(FLIP_MS + 900)} { opacity: 1; transform: scale(1) rotateY(0); }
+        ${at(TIER_MS)} { transform: scale(1); }
+        ${at(TIER_MS + 180)} { transform: scale(1.07); }
+        ${at(TIER_MS + 380)} { transform: scale(1); }
+        ${at(OUT_MS)} { opacity: 1; transform: scale(1); }
+        100% { opacity: 0; transform: scale(.85) translateY(20px); }
+      }
+      @keyframes mr-rays-in {
+        0%, ${at(TIER_MS - 1)} { opacity: 0; transform: scale(.2); }
+        ${at(TIER_MS + 350)} { opacity: 1; transform: scale(1); }
+        ${at(OUT_MS)} { opacity: 1; transform: scale(1); }
+        100% { opacity: 0; transform: scale(.6); }
+      }
+      @keyframes mr-ring-in {
+        0%, ${at(TIER_MS - 1)} { opacity: 0; transform: scale(.4); }
+        ${at(TIER_MS + 300)} { opacity: 1; transform: scale(1.06); }
+        ${at(TIER_MS + 500)} { opacity: 1; transform: scale(1); }
+        ${at(OUT_MS)} { opacity: 1; transform: scale(1); }
+        100% { opacity: 0; transform: scale(.7); }
+      }
+      @keyframes mr-spin { to { transform: rotate(360deg); } }
+      @keyframes mr-stamp {
+        0%, ${at(TIER_MS - 1)} { opacity: 0; transform: scale(2.6) rotate(-16deg); }
+        ${at(TIER_MS + 320)} { opacity: 1; transform: scale(.92) rotate(2deg); }
+        ${at(TIER_MS + 500)}, 100% { opacity: 1; transform: scale(1) rotate(-4deg); }
+      }
+      @keyframes mr-suspense {
+        0%, ${at(700)} { opacity: 0; transform: translateX(30px); }
+        ${at(1000)} { opacity: 1; transform: none; }
+        ${at(1600)} { transform: scale(1.06); }
+        ${at(2200)} { transform: scale(1); }
+        ${at(BURST_MS - 100)} { opacity: 1; transform: scale(1.1); }
+        ${at(BURST_MS)}, 100% { opacity: 0; transform: scale(1.2); }
+      }
+      @keyframes mr-info {
+        0%, ${at(TIER_MS - 1)} { opacity: 0; transform: translateX(40px) scale(.7); }
+        ${at(TIER_MS + 380)} { opacity: 1; transform: none; }
+        ${at(OUT_MS)} { opacity: 1; transform: none; }
+        100% { opacity: 0; transform: translateY(30px); }
+      }
+      @keyframes mr-sheen { 0% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+    `}</style>
+  );
+}

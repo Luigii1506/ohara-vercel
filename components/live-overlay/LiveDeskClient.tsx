@@ -118,6 +118,7 @@ const EMPTY_STATE: LiveOverlayState = {
   orderQueue: null,
   colorBreak: null,
   duel: null,
+  mystery: null,
   updatedAt: new Date(0).toISOString(),
 };
 

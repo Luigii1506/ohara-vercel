@@ -10,6 +10,7 @@ import { pushOverlayState } from "./overlayPush";
 import { announceShoutout, announceVipJumps } from "./orderQueue";
 import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips";
 import { claimColorBreakSeatsFromOrders } from "./colorBreak";
+import { drawMysteryForOrders } from "./mystery";
 import { applyDuelChatTargets, fillDuelSeats, type DuelChatMessage } from "./duel";
 import { parseDuelTarget } from "@/lib/live-overlay/duel";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
@@ -64,6 +65,8 @@ export type IngestResult = {
   vips?: number;
   /** Lugares del break de colores tomados por órdenes nuevas. */
   colorBreakSeats?: number;
+  /** Cartas que salieron de mystery packs en este lote. */
+  mysteryDraws?: number;
   /** Lista de órdenes de la plataforma: leídas / creadas / actualizadas. */
   platformOrders?: { seen: number; backfilled: number; updated: number; voided: number };
 };
@@ -451,6 +454,20 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       } catch (error) {
         console.error("[live-stream] duel failed:", error);
       }
+    }
+  }
+
+  // Mystery packs: cada sobre de una orden del pool activo saca su carta y el
+  // overlay la revela (en fila). Ver lib/live-stream/mystery.ts.
+  if (newOrderIds.length || result.platformOrders?.backfilled) {
+    try {
+      const draws = await drawMysteryForOrders({ sandbox: false });
+      if (draws) {
+        result.mysteryDraws = draws;
+        overlayDirty = true;
+      }
+    } catch (error) {
+      console.error("[live-stream] mystery draw failed:", error);
     }
   }
 

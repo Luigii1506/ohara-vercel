@@ -433,16 +433,27 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
             Cada compra del producto saca 1 carta real al azar (sin repetir) y Ohara la revela en el overlay.
           </p>
         </div>
-        {overlayToken ? (
+        <div className="flex flex-wrap gap-2">
+          {/* Página pública: lo que le tocó a cada quien (último pool que se activó). */}
           <a
-            href={`/overlay/${overlayToken}`}
+            href="/mystery"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white"
+            className="flex items-center gap-1 rounded-xl bg-lime-300 px-3 py-2 text-xs font-bold text-slate-900"
           >
-            Ver overlay{sandbox ? " de prueba" : ""} <ExternalLink className="h-3.5 w-3.5" />
+            Resultados públicos <ExternalLink className="h-3.5 w-3.5" />
           </a>
-        ) : null}
+          {overlayToken ? (
+            <a
+              href={`/overlay/${overlayToken}`}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white"
+            >
+              Ver overlay{sandbox ? " de prueba" : ""} <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          ) : null}
+        </div>
       </header>
 
       {sandbox ? (

@@ -402,6 +402,12 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
     bloquea las filas (`FOR UPDATE`), rechaza vendidas/faltantes/apartadas/ya en un pool/cantidad ≠ 1 y la aparta como
     reserva del pool. Quitar la copia libera la reserva. Avisa «N lugares con esta carta: ¿de verdad tienes N?».
   - «Lista de empaque»: por comprador, código grande + lugar en la carpeta + orden, palomita `packedAt` (`pack`).
+- **Resultados públicos** `/mystery` (`lib/live-stream/mysteryResults.ts`, `GET /api/mystery/results?pool=`,
+  `components/mystery/public/MysteryResultsClient.tsx`): qué le tocó a cada quien, valor de cada carta, total por comprador
+  (+ganancia vs lo pagado), mejores hits, buscador (`?q=` usuario/carta/código, link para compartir) y selector de pools
+  (por defecto el último que se activó; los pools se quedan registrados). Un sobre sale ahí solo cuando su carta YA salió
+  en el overlay (`revealAt + cardMs`): nunca adelanta un revelado. Sin devueltos, sin "sin carta", sin sandbox. Solo
+  usuario, avatar, carta y valor (nada de órdenes, pagos ni contacto); `noindex`. Se actualiza cada 15 s mientras vende.
 - **Se acaba solo**: al sacar la última carta el pool pasa a `DRAFT` con `soldOutAt`; sigue recibiendo compras
   (`receivingMysteryPool`) como sorteos "sin carta" (video `soldOut`, reembolso) hasta que el dueño le mueva. Si regresa
   una carta, se reactiva solo. Pausado A MANO o cerrado = el sistema no decide: esas compras salen en el panel de salud

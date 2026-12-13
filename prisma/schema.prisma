@@ -2249,8 +2249,8 @@ model MysteryDraw {
   /// cancelada | manual | reembolsada
   returnReason String?
   /// El overlay de OBS confirmó que la mostró (hasta que sale la carta).
-  /// Si su hora pasó sin confirmación (OBS cerrado, sin internet), se vuelve
-  /// a poner en fila sola (`replays` veces como máximo).
+  /// Sin confirmación NO se repite (cada sobre sale una sola vez): sale en el
+  /// panel de salud. `replays` = historial de cuando sí se repetían.
   shownAt    DateTime?
   replays    Int              @default(0)
   /// El dueño ya la separó/empacó para el comprador (lista de empaque).

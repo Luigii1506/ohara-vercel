@@ -36,6 +36,7 @@ import BracketView from "@/components/live-overlay/BracketView";
 import BattleArena from "@/components/live-overlay/BattleArena";
 import ColorBreakStage, { COLOR_BREAK_CENTER } from "@/components/live-overlay/scenes/ColorBreak";
 import { DUEL_BAR_H, DuelBar, DuelSplash } from "@/components/live-overlay/scenes/Duel";
+import MysteryReveal, { MYSTERY_BOARD_H, MysteryBoardStrip, useMysteryPlaying } from "@/components/live-overlay/scenes/MysteryReveal";
 
 type OverlayCanvasClientProps = {
   token: string;
@@ -354,6 +355,7 @@ const EMPTY_STATE: LiveOverlayState = {
   orderQueue: null,
   colorBreak: null,
   duel: null,
+  mystery: null,
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -941,9 +943,13 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   // Duelo 1vs1: barra compacta en la columna (no oculta nada más).
   const duel = state.duel;
   const showDuelBar = Boolean(duel?.active && duel.phase !== "idle");
+  // Mystery packs: tablerito «quedan N» (si el dueño lo prendió en /admin/mystery).
+  const mysteryBoard = state.mystery?.board ?? null;
+  const mysteryPlaying = useMysteryPlaying(state.mystery);
   const stageH =
     SAFE_ZONE.height -
     (showDuelBar ? DUEL_BAR_H + STAGE_GAP : 0) -
+    (mysteryBoard ? MYSTERY_BOARD_H + STAGE_GAP : 0) -
     (pollStripH ? pollStripH + STAGE_GAP : 0) -
     (showQueueMini ? QUEUE_STRIP_H + STAGE_GAP : 0) -
     (goal ? GOAL_STRIP_H + STAGE_GAP : 0) -
@@ -1308,6 +1314,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
             width: SAFE_ZONE.width,
             height: SAFE_ZONE.height,
             gap: STAGE_GAP,
+            // Mientras se revela un mystery pack, la escena usa toda la zona segura.
+            opacity: mysteryPlaying ? 0 : 1,
+            transition: "opacity 250ms ease",
           }}
         >
           {/* Meta: franja compacta */}
@@ -1320,6 +1329,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
           {/* Duelo 1vs1: barra compacta (peleadores, números, marcador, turno) */}
           {showDuelBar && duel ? <DuelBar duel={duel} width={SAFE_ZONE.width - SHADOW_ROOM + 10} /> : null}
+
+          {/* Mystery packs: cuántos quedan y cuántos hits siguen dentro */}
+          {mysteryBoard ? <MysteryBoardStrip board={mysteryBoard} width={SAFE_ZONE.width - SHADOW_ROOM} /> : null}
 
           {/* Encuesta del chat (arriba): franja compacta, no tapa el centro */}
           {showPoll && poll && poll.position === "top" ? (
@@ -1571,6 +1583,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* Duelo 1vs1: choque VS al iniciar y ganador al final (unos segundos) */}
         {duel?.active ? <DuelSplash duel={duel} /> : null}
+
+        {/* Mystery packs: cada sobre comprado se revela solo, uno tras otro */}
+        <MysteryReveal mystery={state.mystery} className={hudFont.className} />
 
         {/* Agradecimientos (suscripción / propina): también con el break prendido */}
         <QueueKeyframes />

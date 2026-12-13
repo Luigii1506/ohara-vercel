@@ -2152,3 +2152,88 @@ model ShippingSettings {
   presets   Json?
   updatedAt DateTime @updatedAt
 }
+
+// ─── Mystery packs (live 24/7 de Ohara chan) ────────────────────────────────
+// Cada compra del producto del pool saca 1 carta al azar de las que quedan
+// (sin repetir) y el overlay la revela. Ver lib/live-stream/mystery.ts.
+
+/// Un pool de cartas reales a sortear. Solo uno ACTIVE a la vez.
+model MysteryPool {
+  id           Int       @id @default(autoincrement())
+  name         String
+  /// Texto que trae el nombre del producto en Palmstreet ("Mystery Pack").
+  productMatch String
+  /// Precio del sobre en MXN (para la etiqueta y para decidir qué es un "hit").
+  priceMxn     Int       @default(100)
+  /// DRAFT | ACTIVE | CLOSED
+  status       String    @default("DRAFT")
+  /// Desde cuándo cuenta (las órdenes de antes no sacan carta).
+  activatedAt  DateTime?
+  /// Tablerito "quedan N" en el overlay (para el live 24/7).
+  showBoard    Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  cards        MysteryPoolCard[]
+  draws        MysteryDraw[]
+
+  @@index([status])
+}
+
+/// Una copia física dentro del pool (2 copias = 2 filas).
+model MysteryPoolCard {
+  id        Int          @id @default(autoincrement())
+  poolId    Int
+  pool      MysteryPool  @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  /// Carta de la base (para precio e imagen). Se copia lo que se ve por si cambia.
+  cardId    Int?
+  name      String
+  code      String
+  imageUrl  String?
+  rarity    String?
+  alternateArt String?
+  /// Valor puesto a mano en MXN (manda sobre el Market Price).
+  valueMxn  Int?
+  /// AVAILABLE | DRAWN
+  status    String       @default("AVAILABLE")
+  createdAt DateTime     @default(now())
+  draws     MysteryDraw[]
+
+  @@index([poolId, status])
+}
+
+/// Lo que le salió a cada sobre de cada orden (el registro).
+model MysteryDraw {
+  id         Int              @id @default(autoincrement())
+  poolId     Int
+  pool       MysteryPool      @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  /// null = el pool ya estaba vacío (hay que resolverlo con el comprador).
+  poolCardId Int?
+  poolCard   MysteryPoolCard? @relation(fields: [poolCardId], references: [id], onDelete: SetNull)
+  /// Copia de la carta que salió (el registro no depende del pool).
+  cardName   String?
+  cardCode   String?
+  imageUrl   String?
+  rarity     String?
+  alternateArt String?
+  orderId    Int
+  /// 0..quantity-1
+  packIndex  Int
+  platform   String
+  liveId     String?
+  username   String
+  userId     String?
+  avatarUrl  String?
+  /// Valor al sacarla (MXN) y nivel del efecto: normal | good | hit.
+  valueMxn   Int?
+  tier       String           @default("normal")
+  /// Cuándo la revela el overlay (en fila: una tras otra).
+  revealAt   DateTime
+  /// Devuelta al pool (orden cancelada / prueba).
+  returnedAt DateTime?
+  createdAt  DateTime         @default(now())
+
+  @@unique([orderId, packIndex])
+  @@index([poolCardId])
+  @@index([revealAt])
+  @@index([poolId, createdAt])
+}

@@ -214,6 +214,12 @@ export default function AdminDashboard() {
           description: "Chat del live, cola de compras y encuestas por emoji (extensión de Chrome)",
         },
         {
+          href: "/admin/mystery",
+          label: "Mystery packs",
+          icon: Activity,
+          description: "Pool de cartas reales: cada compra saca 1 al azar y Ohara chan la revela en el overlay",
+        },
+        {
           href: "/admin/live-assistant",
           label: "Asistente (Muse)",
           icon: Activity,

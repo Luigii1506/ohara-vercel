@@ -1,0 +1,118 @@
+import { NextRequest, NextResponse } from "next/server";
+import {
+  MysteryError,
+  addMysteryCards,
+  deleteMysteryPool,
+  getMysteryPool,
+  listMysteryPools,
+  removeMysteryCards,
+  returnMysteryDraw,
+  saveMysteryPool,
+  searchCardsForMystery,
+  setMysteryCardValue,
+  setMysteryPoolStatus,
+} from "@/lib/live-stream/mystery";
+import { pushOverlayState } from "@/lib/live-stream/overlayPush";
+import { isLiveSandbox } from "@/lib/live-stream/sandbox";
+
+/**
+ * Mystery packs (/admin/mystery). Solo ADMIN (middleware de /api/admin).
+ *
+ *   GET                         → pools
+ *   GET ?poolId=1               → pool con cartas y registro
+ *   GET ?search=OP05-119&region=US → cartas de la base para cargar
+ *   POST { op: "save_pool", id?, name, productMatch, priceMxn, showBoard }
+ *   POST { op: "status", poolId, status: ACTIVE|DRAFT|CLOSED }
+ *   POST { op: "delete_pool", poolId }
+ *   POST { op: "add_cards", poolId, cardId, quantity, valueMxn? }
+ *   POST { op: "remove_cards", poolId, ids, count }
+ *   POST { op: "set_value", poolId, ids, valueMxn }
+ *   POST { op: "return_draw", drawId }
+ */
+
+export const dynamic = "force-dynamic";
+
+const fail = (error: unknown) => {
+  if (error instanceof MysteryError) return NextResponse.json({ error: error.message }, { status: error.status });
+  console.error("[mystery]", error);
+  return NextResponse.json({ error: "No se pudo" }, { status: 500 });
+};
+
+const idOf = (value: unknown) => {
+  const n = Math.trunc(Number(value));
+  if (!Number.isFinite(n) || n <= 0) throw new MysteryError("Falta el id");
+  return n;
+};
+const idsOf = (value: unknown) =>
+  Array.isArray(value) ? value.map((v) => Math.trunc(Number(v))).filter((n) => Number.isFinite(n) && n > 0).slice(0, 500) : [];
+const valueOf = (value: unknown) => (value === null || value === "" || value === undefined ? null : Number(value));
+
+export async function GET(request: NextRequest) {
+  try {
+    const params = request.nextUrl.searchParams;
+    const search = params.get("search");
+    if (search !== null) {
+      const region = params.get("region");
+      return NextResponse.json({ cards: await searchCardsForMystery(search, region && region !== "ALL" ? region : null) });
+    }
+    const poolId = params.get("poolId");
+    if (poolId) return NextResponse.json(await getMysteryPool(idOf(poolId)));
+    return NextResponse.json({ pools: await listMysteryPools(), sandbox: isLiveSandbox() });
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    let overlay = false;
+    let result: unknown = null;
+    switch (body.op) {
+      case "save_pool": {
+        const pool = await saveMysteryPool({
+          id: body.id ? idOf(body.id) : undefined,
+          name: body.name,
+          productMatch: body.productMatch,
+          priceMxn: body.priceMxn,
+          showBoard: body.showBoard,
+        });
+        result = { poolId: pool.id };
+        overlay = pool.status === "ACTIVE";
+        break;
+      }
+      case "status": {
+        const status = body.status;
+        if (status !== "ACTIVE" && status !== "DRAFT" && status !== "CLOSED") throw new MysteryError("status: ACTIVE | DRAFT | CLOSED");
+        await setMysteryPoolStatus(idOf(body.poolId), status);
+        overlay = true;
+        break;
+      }
+      case "delete_pool":
+        await deleteMysteryPool(idOf(body.poolId));
+        break;
+      case "add_cards":
+        await addMysteryCards(idOf(body.poolId), idOf(body.cardId), Number(body.quantity ?? 1), valueOf(body.valueMxn));
+        overlay = true;
+        break;
+      case "remove_cards":
+        result = { removed: await removeMysteryCards(idOf(body.poolId), idsOf(body.ids), Number(body.count ?? 1)) };
+        overlay = true;
+        break;
+      case "set_value":
+        await setMysteryCardValue(idOf(body.poolId), idsOf(body.ids), valueOf(body.valueMxn));
+        overlay = true;
+        break;
+      case "return_draw":
+        await returnMysteryDraw(idOf(body.drawId));
+        overlay = true;
+        break;
+      default:
+        throw new MysteryError("op desconocida");
+    }
+    if (overlay) await pushOverlayState();
+    return NextResponse.json({ ok: true, ...(result as object | null) });
+  } catch (error) {
+    return fail(error);
+  }
+}

@@ -365,6 +365,31 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 
 ---
 
+## 🎁 Mystery packs (live 24/7 de Ohara chan, `/admin/mystery`)
+
+Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el overlay la revela sola.
+
+- Modelos: `MysteryPool` (nombre, `productMatch` = texto que trae el producto de Palmstreet, `priceMxn`,
+  `DRAFT|ACTIVE|CLOSED`, solo uno activo; cuenta desde `activatedAt`), `MysteryPoolCard` (una fila por copia
+  física, `AVAILABLE|DRAWN`, valor a mano opcional) y `MysteryDraw` (el registro: orden + sobre, copia de la carta,
+  valor, `tier`, `revealAt`, `returnedAt`). Único `(orderId, packIndex)`.
+- `lib/live-stream/mystery.ts`: `drawMysteryForOrders` corre después de cada lote en `ingest.ts` (órdenes nuevas o
+  recuperadas): bloquea el pool (`FOR UPDATE`), elige con `crypto.randomInt`, `quantity` sobres = `quantity` cartas;
+  pool vacío → sorteo "sin carta" (reembolso). Cada sobre recibe su `revealAt` en fila (11 s + 1.2 s; 4 s de margen)
+  y la orden pasa a `OPENED` sola con las cartas en la nota. Valor = a mano o Market Price × USD/MXN;
+  `tier` hit (≥3× el sobre o SEC/SP/manga sin precio) / good (≥ el sobre o alterna) / normal.
+- Overlay: `getOverlayMystery` pega `state.mystery` al leer (`board` si `showBoard`, `reveals` en curso o por venir).
+  `components/live-overlay/scenes/MysteryReveal.tsx`: escena de 11 s DENTRO de la zona segura (sobre que tiembla →
+  estalla → la carta gira → sello/rayos/confeti según tier, nombre, "Vale ≈ $X" solo si vale ≥ el sobre). Un solo
+  reloj con retraso negativo fijado al montar: recargar retoma en el mismo punto. Mientras revela, el HUD de la zona
+  segura se oculta. `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
+- Sandbox: Live Desk → Fila de prueba → «Mystery» (usa el `productMatch` del pool activo; saca cartas de verdad y
+  «Borrar todas» las regresa). Las órdenes `sandbox-local` solo se sortean en local y solo las ve el overlay de prueba.
+- Admin: crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
+  con «Devolver al pool» (cancelaciones). Un pool con sorteos no se borra (se cierra).
+
+---
+
 ## 📦 Envíos y guías J&T (`/envio`, Live Desk → Envíos)
 
 Los compradores del stream dejan su dirección en Ohara y el panel arma la guía de J&T sin teclear.

@@ -1,4 +1,5 @@
 import { normalizeColorBreakSnapshot, type LiveOverlayColorBreak } from "./colorBreak";
+import { normalizeMysterySnapshot, type LiveOverlayMystery } from "./mystery";
 import { normalizeDuelSnapshot, type LiveOverlayDuel } from "./duel";
 
 export type LiveOverlayCard = {
@@ -702,6 +703,8 @@ export type LiveOverlayState = {
   colorBreak: LiveOverlayColorBreak | null;
   /** Duelo 1vs1 (o null si nunca se usó). Ver duel.ts. */
   duel: LiveOverlayDuel | null;
+  /** Mystery packs: revelaciones en fila + tablerito (o null). Ver mystery.ts. */
+  mystery: LiveOverlayMystery | null;
   updatedAt: string;
 };
 
@@ -745,6 +748,7 @@ export const normalizeLiveOverlayState = (
     orderQueue: normalizeQueueSnapshot(s?.orderQueue),
     colorBreak: normalizeColorBreakSnapshot(s?.colorBreak),
     duel: normalizeDuelSnapshot(s?.duel),
+    mystery: normalizeMysterySnapshot(s?.mystery),
     updatedAt:
       typeof s?.updatedAt === "string"
         ? s!.updatedAt!

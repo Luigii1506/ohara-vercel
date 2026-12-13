@@ -264,7 +264,7 @@ export async function getOverlayMystery(
     const hitsLeft = available.filter((c) => {
       const usd = c.cardId ? prices.get(c.cardId) : null;
       const valueMxn = c.valueMxn ?? (usd && rate ? Math.round(usd * rate) : null);
-      return mysteryTier({ valueMxn, priceMxn: pool.priceMxn, rarity: c.rarity, alternateArt: c.alternateArt }) !== "normal";
+      return mysteryTier({ valueMxn, priceMxn: pool.priceMxn, rarity: c.rarity, alternateArt: c.alternateArt }) === "hit";
     }).length;
     board = { name: pool.name, priceMxn: pool.priceMxn, remaining, total, hitsLeft };
   }

@@ -59,6 +59,10 @@
     {
       "path": "/api/cron/mystery",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/list-claims",
+      "schedule": "*/10 * * * *"
     }
   ]
 }

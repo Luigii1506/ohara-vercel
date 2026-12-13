@@ -48,8 +48,10 @@ export default function Login() {
   useEffect(() => {
     if (status === "loading") return;
     if (session) {
-      // Usamos replace para no dejar el login en el historial
-      router.replace("/");
+      // Usamos replace para no dejar el login en el historial. ?callbackUrl=
+      // (solo rutas de este sitio) regresa a donde estaba, p. ej. a apartar.
+      const back = new URLSearchParams(window.location.search).get("callbackUrl") || "";
+      router.replace(back.startsWith("/") && !back.startsWith("//") && !back.startsWith("/\\") ? back : "/");
     }
   }, [session, status, router]);
 

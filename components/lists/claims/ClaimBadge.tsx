@@ -4,6 +4,7 @@ const TONE: Record<ClaimBadge["tone"], string> = {
   held: "bg-amber-400 text-slate-950",
   mine: "bg-emerald-500 text-white",
   waiting: "bg-sky-500 text-white",
+  cart: "bg-fuchsia-500 text-white",
 };
 
 /** Franja a media carta (carpeta / cuadrícula): no choca con el precio ni las esquinas. */

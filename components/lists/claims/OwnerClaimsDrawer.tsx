@@ -1,20 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Check, ChevronDown, Clock, Copy, Hand, Loader2, RotateCcw, User, X } from "lucide-react";
+import { useState } from "react";
+import { Check, ChevronDown, Clock, Copy, Hand, Loader2, RotateCcw, ShoppingCart, TimerReset, User, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Switch } from "@/components/ui/switch";
 import type { ClaimBuyer } from "@/lib/lists/claims";
-import type { ListClaimsApi } from "./useListClaims";
+import { timeLeft, type ListClaimsApi } from "./useListClaims";
 import { BuyerCheckout, CheckoutSettingsCard } from "./CheckoutPanel";
 
 type Money = (value: number, currency?: string | null) => string;
 
 /**
- * Panel del dueño: prender/apagar los apartados, límite para invitados y el
- * resumen para cobrar por comprador (cartas, total, link de pago con Mercado
- * Pago, copiar mensaje, marcar pagado → la carta queda vendida, liberar →
- * pasa al siguiente en espera).
+ * Panel del dueño: prender/apagar los apartados y el resumen para cobrar por
+ * comprador (cartas, total, cuánto le queda a cada apartado de sus 72 h, +72 h,
+ * link de pago con Mercado Pago, copiar mensaje, marcar pagado → la carta
+ * queda vendida, liberar → pasa al siguiente en espera). Las que alguien está
+ * pagando desde el carrito salen como "Pagando".
  */
 export function OwnerClaimsDrawer({
   isOpen,
@@ -30,12 +31,7 @@ export function OwnerClaimsDrawer({
   formatMoney: Money;
 }) {
   const view = claims.view;
-  const [limit, setLimit] = useState("");
   const [showPaid, setShowPaid] = useState(false);
-
-  useEffect(() => {
-    if (view) setLimit(view.guestLimit === null ? "" : String(view.guestLimit));
-  }, [view?.guestLimit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const summary = view?.summary;
   const buyers = view?.buyers ?? [];
@@ -64,8 +60,10 @@ export function OwnerClaimsDrawer({
         <div className="flex flex-col gap-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
           <label className="flex items-center justify-between gap-3">
             <span className="flex flex-col">
-              <span className="text-sm font-semibold text-slate-900">Permitir apartar</span>
-              <span className="text-xs text-slate-500">Con o sin cuenta. Apagarlo no borra lo apartado.</span>
+              <span className="text-sm font-semibold text-slate-900">Vender desde esta carpeta</span>
+              <span className="text-xs text-slate-500">
+                Carrito para todos (paga al momento) y apartar 72 h solo con cuenta. Apagarlo no borra lo apartado.
+              </span>
             </span>
             <Switch
               checked={Boolean(view?.enabled)}
@@ -73,36 +71,6 @@ export function OwnerClaimsDrawer({
               onCheckedChange={(on) => claims.updateSettings({ claimsEnabled: on })}
             />
           </label>
-          <form
-            className="flex items-center justify-between gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void claims.updateSettings({ claimGuestLimit: limit.trim() === "" ? null : Number(limit) });
-            }}
-          >
-            <span className="flex flex-col">
-              <span className="text-sm font-semibold text-slate-900">Máximo por persona sin cuenta</span>
-              <span className="text-xs text-slate-500">Vacío = sin límite</span>
-            </span>
-            <span className="flex items-center gap-2">
-              <input
-                type="number"
-                min={1}
-                max={500}
-                value={limit}
-                onChange={(event) => setLimit(event.target.value)}
-                placeholder="∞"
-                className="h-9 w-16 rounded-lg border border-slate-300 bg-white px-2 text-center text-sm"
-              />
-              <button
-                type="submit"
-                disabled={claims.busy === "settings" || limit === (view?.guestLimit === null ? "" : String(view?.guestLimit))}
-                className="h-9 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-30"
-              >
-                Guardar
-              </button>
-            </span>
-          </form>
         </div>
 
         {view?.checkoutSettings ? <CheckoutSettingsCard claims={claims} settings={view.checkoutSettings} /> : null}
@@ -254,18 +222,36 @@ function BuyerCard({
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${STATUS_TONE[item.status as keyof typeof STATUS_TONE]}`}
-                  >
-                    {item.status === "WAITING" ? (
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" /> Espera #{item.position ?? "?"}
-                      </span>
-                    ) : (
-                      STATUS_LABEL[item.status as keyof typeof STATUS_LABEL]
-                    )}
+                  <span className="flex min-w-0 flex-col items-start gap-0.5">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                        item.status === "ACTIVE" && item.kind === "cart"
+                          ? "bg-sky-100 text-sky-700"
+                          : STATUS_TONE[item.status as keyof typeof STATUS_TONE]
+                      }`}
+                    >
+                      {item.status === "WAITING" ? (
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" /> Espera #{item.position ?? "?"}
+                        </span>
+                      ) : item.status === "ACTIVE" && item.kind === "cart" ? (
+                        <span className="flex items-center gap-1">
+                          <ShoppingCart className="h-3 w-3" /> Pagando
+                        </span>
+                      ) : (
+                        STATUS_LABEL[item.status as keyof typeof STATUS_LABEL]
+                      )}
+                    </span>
+                    {item.status === "ACTIVE" && item.expiresAt ? (
+                      <span className="text-[10px] font-semibold text-slate-500">Se libera en {timeLeft(item.expiresAt)}</span>
+                    ) : null}
                   </span>
                   <span className="flex items-center gap-1.5">
+                    {item.status === "ACTIVE" && item.kind !== "cart" && item.expiresAt ? (
+                      <IconAction title="+72 h para pagar" busy={busy} onClick={() => claims.ownerOp("extend", [item.id], `extend-${item.id}`)}>
+                        <TimerReset className="h-4 w-4" />
+                      </IconAction>
+                    ) : null}
                     {item.status === "ACTIVE" ? (
                       <IconAction title="Marcar pagada (queda vendida)" busy={busy} onClick={() => claims.ownerOp("paid", [item.id], `paid-${item.id}`)}>
                         <Check className="h-4 w-4" />

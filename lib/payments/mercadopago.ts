@@ -79,6 +79,8 @@ export async function createPreference(input: {
   notificationUrl: string;
   expiresAt: Date;
   payerName?: string;
+  /** Sin efectivo (OXXO, cajeros): pago al momento. */
+  instantOnly?: boolean;
 }) {
   const body = {
     items: input.items.map((item) => ({ ...item, currency_id: "MXN", category_id: "others" })),
@@ -90,6 +92,9 @@ export async function createPreference(input: {
     expiration_date_to: input.expiresAt.toISOString(),
     statement_descriptor: "OHARATCG",
     ...(input.payerName ? { payer: { name: input.payerName } } : {}),
+    ...(input.instantOnly
+      ? { payment_methods: { excluded_payment_types: [{ id: "ticket" }, { id: "atm" }] } }
+      : {}),
   };
   const pref = await call<{ id: string; init_point: string }>("/checkout/preferences", {
     method: "POST",

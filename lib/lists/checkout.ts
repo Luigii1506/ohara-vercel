@@ -1,7 +1,19 @@
 import { randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ClaimError, applyOwnerOp, priceOf, type ClaimViewer, type ClaimsView } from "@/lib/lists/claims";
+import {
+  CART_HOLD_MS,
+  ClaimError,
+  applyOwnerOp,
+  cartBlockedReason,
+  cartLines,
+  holdCart,
+  priceOf,
+  releaseCartHolds,
+  reviveExpiredForPayment,
+  type ClaimViewer,
+  type ClaimsView,
+} from "@/lib/lists/claims";
 import { getUsdMxnRate } from "@/lib/fx/usdMxn";
 import {
   createPreference,
@@ -12,6 +24,7 @@ import {
   type MercadoPagoPayment,
 } from "@/lib/payments/mercadopago";
 import {
+  type CartQuote,
   type CheckoutItem,
   type CheckoutQuote,
   type CheckoutSettings,
@@ -36,6 +49,11 @@ import {
  * El comprador también puede generarlo él mismo desde "Mis apartados"
  * (checkoutForViewer): reutiliza su link pendiente si sigue igual.
  *
+ * Carrito (checkoutCart, con o sin cuenta): «Pagar» bloquea sus cartas unos
+ * minutos (claims.ts → holdCart) y crea un cobro `kind: "cart"` que vence a la
+ * vez; solo pago inmediato (tarjeta o saldo, sin OXXO) para que no quede una
+ * carta bloqueada días esperando un pago en efectivo.
+ *
  * Mercado Pago cobra a la cuenta de MERCADOPAGO_ACCESS_TOKEN, así que solo se
  * ofrece en carpetas de un ADMIN.
  * Si un apartado del cobro se libera o se cancela, el cobro pendiente se
@@ -58,6 +76,7 @@ export function toSummary(row: CheckoutRow): CheckoutSummary {
     token: row.token,
     status: row.status as CheckoutStatus,
     expired: isExpired(row),
+    kind: row.kind === "cart" ? "cart" : "claims",
     totalMxn: num(row.totalMxn),
     itemCount: row.claimIds.length,
     claimIds: row.claimIds,
@@ -129,7 +148,8 @@ export async function withCheckouts(
 
 /** "Mis apartados" como carrito: mis cartas apartadas en pesos, con el dólar de hoy y la comisión. */
 async function quoteFor(view: ClaimsView, list: { id: number; ownerRole?: string | null }): Promise<CheckoutQuote | null> {
-  const active = view.mine.filter((claim) => claim.status === "ACTIVE");
+  // El carrito en pago (kind cart) tiene su propio link: aquí solo los apartados.
+  const active = view.mine.filter((claim) => claim.status === "ACTIVE" && claim.kind === "claim");
   if (!active.length) return null;
   const priced = active.map((claim) => ({ price: claim.price, currency: (claim.currency || "USD").toUpperCase() }));
   const complete = priced.every((p) => p.price !== null && p.price > 0 && (p.currency === "USD" || p.currency === "MXN"));
@@ -192,8 +212,18 @@ export function parseCheckoutSettings(body: Record<string, unknown>) {
 // ─── Crear un cobro ───────────────────────────────────────────────────────
 
 export async function createCheckout(list: { id: number }, buyerKey: string) {
+  return createCheckoutFor(list, buyerKey, { kind: "claim", ...buyerWhere(buyerKey) }, { kind: "claims", ttlMs: CHECKOUT_TTL_MS });
+}
+
+/** Congela un cobro con los apartados ACTIVE que cumplan `where` (uno pendiente por comprador y tipo). */
+async function createCheckoutFor(
+  list: { id: number },
+  buyerKey: string,
+  where: Prisma.UserListClaimWhereInput,
+  opts: { kind: "claims" | "cart"; ttlMs: number }
+) {
   const claims = await prisma.userListClaim.findMany({
-    where: { listId: list.id, status: "ACTIVE", ...buyerWhere(buyerKey) },
+    where: { listId: list.id, status: "ACTIVE", ...where },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     include: {
       listCard: {
@@ -241,9 +271,9 @@ export async function createCheckout(list: { id: number }, buyerKey: string) {
   const buyerName = claims[claims.length - 1].name;
 
   return prisma.$transaction(async (tx) => {
-    // Uno pendiente por comprador: el nuevo reemplaza al anterior.
+    // Uno pendiente por comprador (de cada tipo): el nuevo reemplaza al anterior.
     await tx.userListCheckout.updateMany({
-      where: { listId: list.id, buyerKey, status: "PENDING" },
+      where: { listId: list.id, buyerKey, status: "PENDING", kind: opts.kind },
       data: { status: "CANCELLED", note: "Reemplazado por un link nuevo" },
     });
     const row = await tx.userListCheckout.create({
@@ -261,7 +291,8 @@ export async function createCheckout(list: { id: number }, buyerKey: string) {
         subtotalMxn: new Prisma.Decimal(subtotalMxn),
         feeMxn: new Prisma.Decimal(feeMxn),
         totalMxn: new Prisma.Decimal(totalMxn),
-        expiresAt: new Date(Date.now() + CHECKOUT_TTL_MS),
+        kind: opts.kind,
+        expiresAt: new Date(Date.now() + opts.ttlMs),
       },
     });
     return toSummary(row);
@@ -286,7 +317,7 @@ export async function checkoutForViewer(list: { id: number; ownerRole?: string |
   let activeIds: number[] = [];
   for (const key of viewerBuyerKeys(viewer)) {
     const rows = await prisma.userListClaim.findMany({
-      where: { listId: list.id, status: "ACTIVE", ...buyerWhere(key) },
+      where: { listId: list.id, status: "ACTIVE", kind: "claim", ...buyerWhere(key) },
       select: { id: true },
     });
     if (rows.length) {
@@ -298,7 +329,7 @@ export async function checkoutForViewer(list: { id: number; ownerRole?: string |
   if (!buyerKey) throw new ClaimError("No tienes cartas apartadas por pagar", 409);
 
   const pending = await prisma.userListCheckout.findFirst({
-    where: { listId: list.id, buyerKey, status: "PENDING" },
+    where: { listId: list.id, buyerKey, status: "PENDING", kind: "claims" },
     orderBy: { createdAt: "desc" },
   });
   if (pending && !isExpired(pending)) {
@@ -308,6 +339,76 @@ export async function checkoutForViewer(list: { id: number; ownerRole?: string |
     if (same && Date.now() - pending.createdAt.getTime() < REUSE_MS) return toSummary(pending);
   }
   return createCheckout(list, buyerKey);
+}
+
+// ─── Carrito: pagar al momento (con o sin cuenta) ─────────────────────────
+
+const viewerBuyerKey = (viewer: ClaimViewer) =>
+  viewer.userId !== null ? `u:${viewer.userId}` : viewer.guestKey ? `g:${viewer.guestKey}` : null;
+
+/** Disponibilidad y total en pesos del carrito (no bloquea nada). */
+export async function quoteCart(list: { id: number; ownerRole?: string | null }, viewer: ClaimViewer, listCardIds: unknown): Promise<CartQuote> {
+  const lines = await cartLines(list.id, viewer, listCardIds);
+  const buyable = lines.filter((l) => l.status === "ok" || l.status === "mine");
+  const priced = buyable.map((l) => ({ price: l.price, currency: (l.currency || "USD").toUpperCase() }));
+  const complete = priced.length > 0 && priced.every((p) => p.price !== null && p.price > 0 && (p.currency === "USD" || p.currency === "MXN"));
+  const subtotalUsd = round2(priced.filter((p) => p.currency === "USD").reduce((sum, p) => sum + (p.price ?? 0), 0));
+  let rate: number | null = null;
+  try {
+    rate = (await getUsdMxnRate()).rate;
+  } catch {
+    rate = null;
+  }
+  const toMxn = (price: number | null, currency: string | null) => {
+    if (price === null) return null;
+    const cur = (currency || "USD").toUpperCase();
+    if (cur === "MXN") return round2(price);
+    return cur === "USD" && rate ? round2(price * rate) : null;
+  };
+  let subtotalMxn: number | null = null;
+  let feeMxn: number | null = null;
+  let totalMxn: number | null = null;
+  if (complete && (rate !== null || subtotalUsd === 0)) {
+    subtotalMxn = round2(buyable.reduce((sum, l) => sum + (toMxn(l.price, l.currency) ?? 0), 0));
+    const settings = await prisma.userList.findUnique({ where: { id: list.id }, select: { checkoutPassFee: true } });
+    feeMxn = settings?.checkoutPassFee ?? true ? round2(grossUpForFee(subtotalMxn) - subtotalMxn) : 0;
+    totalMxn = round2(subtotalMxn + feeMxn);
+  }
+  return {
+    lines: lines.map((l) => ({ ...l, blocked: cartBlockedReason(l.status), mxn: toMxn(l.price, l.currency) })),
+    count: buyable.length,
+    subtotalUsd,
+    rate: subtotalUsd > 0 ? rate : null,
+    subtotalMxn,
+    feeMxn,
+    totalMxn,
+    canPay: mercadoPagoFor(list.ownerRole).ok && totalMxn !== null && buyable.length === lines.length,
+    holdMinutes: Math.round(CART_HOLD_MS / 60_000),
+  };
+}
+
+/**
+ * «Pagar» del carrito: bloquea las cartas (todo o nada) y crea su link de pago,
+ * que vence junto con el bloqueo. Si el link no se puede crear (sin tipo de
+ * cambio, carta sin precio) se sueltan otra vez.
+ */
+export async function checkoutCart(
+  list: { id: number; claimsEnabled: boolean; ownerRole?: string | null },
+  viewer: ClaimViewer,
+  listCardIds: unknown,
+  who: { name: unknown; contact: unknown }
+) {
+  const mp = mercadoPagoFor(list.ownerRole ?? null);
+  if (!mp.ok) throw new ClaimError("El pago en línea no está disponible en esta carpeta: escríbele al vendedor", 503);
+  const buyerKey = viewerBuyerKey(viewer);
+  if (!buyerKey) throw new ClaimError("Falta la llave del navegador: recarga la página", 400);
+  const { claimIds } = await holdCart(list, viewer, listCardIds, who);
+  try {
+    return await createCheckoutFor(list, buyerKey, { id: { in: claimIds } }, { kind: "cart", ttlMs: CART_HOLD_MS });
+  } catch (error) {
+    await releaseCartHolds(claimIds).catch(() => {});
+    throw error;
+  }
 }
 
 // ─── Acciones del dueño sobre un cobro ────────────────────────────────────
@@ -335,6 +436,14 @@ async function settlePaid(row: CheckoutRow, input: { via: "mercadopago"; note: s
     },
   });
   if (!updated.count) return false;
+  // Pagó tarde (su tiempo ya había vencido): si la carta sigue libre vuelve a ser suya.
+  const lost = await reviveExpiredForPayment(row.claimIds);
+  if (lost) {
+    await prisma.userListCheckout.update({
+      where: { id: row.id },
+      data: { note: `Pagó, pero ${lost} carta(s) ya eran de alguien más cuando llegó el pago: reembolsa esa parte o arréglalo con el comprador.` },
+    });
+  }
   // Solo los que siguen apartados pasan a pagados (applyOwnerOp ignora lo demás).
   await applyOwnerOp(row.listId, row.claimIds, "paid");
   return true;
@@ -372,6 +481,7 @@ export async function getPublicCheckout(token: string): Promise<PublicCheckout |
   const mp = mercadoPagoFor(row.list.user?.role);
   return {
     token: row.token,
+    kind: row.kind === "cart" ? "cart" : "claims",
     reference: `#${String(row.id).padStart(5, "0")}`,
     status: row.status as CheckoutStatus,
     expired: isExpired(row),
@@ -406,14 +516,15 @@ export async function startMercadoPago(token: string, origin?: string) {
   const row = await loadByToken(token);
   if (!row) throw new ClaimError("Ese link de pago no existe", 404);
   if (row.status === "PAID") throw new ClaimError("Este pedido ya está pagado", 409);
-  if (row.status === "CANCELLED") throw new ClaimError("Este link ya no es válido: genera uno nuevo desde Mis apartados", 410);
-  if (isExpired(row)) throw new ClaimError("Este link venció: genera uno nuevo desde Mis apartados", 410);
+  const again = row.kind === "cart" ? "vuelve a la carpeta y paga tu carrito otra vez" : "genera uno nuevo desde Mis apartados";
+  if (row.status === "CANCELLED") throw new ClaimError(`Este link ya no es válido: ${again}`, 410);
+  if (isExpired(row)) throw new ClaimError(`Este link venció: ${again}`, 410);
   if (await isStale(row)) {
     await prisma.userListCheckout.updateMany({
       where: { id: row.id, status: "PENDING" },
       data: { status: "CANCELLED", note: "Una carta ya no está apartada" },
     });
-    throw new ClaimError("Tu pedido cambió (una carta ya no está apartada): genera uno nuevo desde Mis apartados", 409);
+    throw new ClaimError(`Tu pedido cambió (una carta ya no está apartada): ${again}`, 409);
   }
   const mp = mercadoPagoFor(row.list.user?.role);
   if (!mp.ok) throw new ClaimError("Este vendedor no acepta Mercado Pago", 503);
@@ -439,6 +550,8 @@ export async function startMercadoPago(token: string, origin?: string) {
     notificationUrl: base.startsWith("https://") ? `${base}/api/payments/mercadopago/webhook` : "",
     expiresAt: row.expiresAt,
     payerName: row.buyerName,
+    // Carrito: solo pago inmediato (una carta no se queda bloqueada días esperando OXXO).
+    instantOnly: row.kind === "cart",
   });
   await prisma.userListCheckout.update({
     where: { id: row.id },

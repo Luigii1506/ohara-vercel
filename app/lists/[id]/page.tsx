@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2, Hand, Gift } from "lucide-react";
+import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2, Hand, Gift, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { toast } from "react-toastify";
 import { MainContentSkeleton } from "@/components/skeletons";
@@ -18,6 +18,7 @@ import { SnapshotsDrawer } from "@/components/lists/snapshots";
 import ListTableView from "@/components/lists/ListTableView";
 import { convertForListDisplay } from "@/lib/lists/currency";
 import {
+  CartDrawer,
   ClaimPanel,
   ClaimRibbon,
   MyClaimsDrawer,
@@ -152,24 +153,27 @@ const ListDetailPage = () => {
   const claims = useListClaims(claimsOn && list ? list.id : null);
   const [showMyClaims, setShowMyClaims] = useState(false);
   const [showOwnerClaims, setShowOwnerClaims] = useState(false);
+  const [showCart, setShowCart] = useState(false);
   const claimsView = claimsOn ? claims.view : null;
   // Con un panel de apartados abierto, los botones flotantes se esconden (en
   // el celular quedarían encima de la hoja).
-  const claimsDrawerOpen = showMyClaims || showOwnerClaims;
+  const claimsDrawerOpen = showMyClaims || showOwnerClaims || showCart;
   const myClaims = claimsView?.mine ?? [];
-  const myOpenClaims = myClaims.filter((c) => c.status === "ACTIVE" || c.status === "WAITING");
+  // Lo que estoy pagando desde el carrito no cuenta como apartado.
+  const myOpenClaims = myClaims.filter((c) => (c.status === "ACTIVE" && c.kind !== "cart") || c.status === "WAITING");
   const myClaimsTotal = myClaims
-    .filter((c) => c.status === "ACTIVE")
+    .filter((c) => c.status === "ACTIVE" && c.kind !== "cart")
     .reduce((sum, c) => sum + (c.price ?? 0), 0);
 
   const displayedCards: ListCard[] = useMemo(() => {
     const base = viewingSnapshotId ? snapshotCards : list?.cards ?? [];
     if (!claimsView) return base;
+    const cartIds = new Set(claimsView.isOwner ? [] : claims.cart);
     return base.map((listCard) => ({
       ...listCard,
-      claimBadge: claimBadgeOf(claimsView.cards[listCard.id]),
+      claimBadge: claimBadgeOf(claimsView.cards[listCard.id], cartIds.has(listCard.id)),
     }));
-  }, [viewingSnapshotId, snapshotCards, list?.cards, claimsView]);
+  }, [viewingSnapshotId, snapshotCards, list?.cards, claimsView, claims.cart]);
 
   // Helper functions for price handling
   const getNumericPrice = (value: any) => {
@@ -608,40 +612,67 @@ const ListDetailPage = () => {
         </button>
       );
     }
-    if (!claimsView?.enabled && myClaims.length === 0) return null;
+    const cartCount = claims.cart.length;
+    const showMine = myClaims.length > 0;
+    if (!claimsView?.enabled && !showMine && !cartCount) return null;
     return (
-      <button
-        onClick={() => setShowMyClaims(true)}
-        className={
-          floating
-            ? "flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg transition-all hover:scale-105 hover:bg-amber-300"
-            : "flex h-9 items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800 hover:bg-amber-100"
-        }
-        title="Ver, quitar y pagar tus apartados"
-      >
-        <Hand className="h-4 w-4" />
-        {myOpenClaims.length ? (
-          <>
-            <span className="whitespace-nowrap">Mis apartados</span>
-            <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{myOpenClaims.length}</span>
-            {claimsView?.myQuote?.totalMxn != null ? (
-              <span className="whitespace-nowrap tabular-nums">
-                {new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(
-                  claimsView.myQuote.totalMxn
-                )}{" "}
-                MXN
-              </span>
-            ) : myClaimsTotal > 0 ? (
-              <span className="tabular-nums">{formatCurrency(myClaimsTotal, myClaims[0]?.currency)}</span>
-            ) : null}
-            {claimsView?.myQuote?.canPay ? (
-              <span className="rounded-full bg-[#009EE3] px-2 py-0.5 text-xs font-bold text-white">Pagar</span>
-            ) : null}
-          </>
-        ) : (
-          <span>Toca una carta para apartarla</span>
-        )}
-      </button>
+      <>
+        {claimsView?.enabled || cartCount ? (
+          <button
+            onClick={() => setShowCart(true)}
+            className={
+              floating
+                ? "flex items-center gap-2 rounded-full bg-fuchsia-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg transition-all hover:scale-105 hover:bg-fuchsia-400"
+                : "flex h-9 items-center gap-2 rounded-md border border-fuchsia-300 bg-fuchsia-50 px-3 text-sm font-semibold text-fuchsia-800 hover:bg-fuchsia-100"
+            }
+            title="Tu carrito: paga al momento"
+          >
+            <ShoppingCart className="h-4 w-4" />
+            {cartCount ? (
+              <>
+                <span>Carrito</span>
+                <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{cartCount}</span>
+              </>
+            ) : (
+              <span className="whitespace-nowrap">{floating ? "Toca una carta para comprarla" : "Carrito"}</span>
+            )}
+          </button>
+        ) : null}
+        {showMine ? (
+          <button
+            onClick={() => setShowMyClaims(true)}
+            className={
+              floating
+                ? "flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg transition-all hover:scale-105 hover:bg-amber-300"
+                : "flex h-9 items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800 hover:bg-amber-100"
+            }
+            title="Ver, quitar y pagar tus apartados"
+          >
+            <Hand className="h-4 w-4" />
+            {myOpenClaims.length ? (
+              <>
+                <span className="whitespace-nowrap">Mis apartados</span>
+                <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{myOpenClaims.length}</span>
+                {claimsView?.myQuote?.totalMxn != null ? (
+                  <span className="whitespace-nowrap tabular-nums">
+                    {new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(
+                      claimsView.myQuote.totalMxn
+                    )}{" "}
+                    MXN
+                  </span>
+                ) : myClaimsTotal > 0 ? (
+                  <span className="tabular-nums">{formatCurrency(myClaimsTotal, myClaims[0]?.currency)}</span>
+                ) : null}
+                {claimsView?.myQuote?.canPay ? (
+                  <span className="rounded-full bg-[#009EE3] px-2 py-0.5 text-xs font-bold text-white">Pagar</span>
+                ) : null}
+              </>
+            ) : (
+              <span>Mis apartados</span>
+            )}
+          </button>
+        ) : null}
+      </>
     );
   };
 
@@ -1169,6 +1200,10 @@ const ListDetailPage = () => {
                   isSold={Boolean(list.cards.find((c) => c.id === selectedListCardId)?.isSold)}
                   claims={claims}
                   isLoggedIn={isLoggedIn}
+                  onOpenCart={() => {
+                    setShowLargeImage(false);
+                    setShowCart(true);
+                  }}
                 />
               ) : null}
             </div>
@@ -1179,7 +1214,7 @@ const ListDetailPage = () => {
       {/* "Mis apartados" (público) en carpetas: abajo a la izquierda, libre en el
           celular (la pila de la derecha son solo íconos). */}
       {list.isOrdered && !isTableView && !isOwner && claimsOn && !claimsDrawerOpen ? (
-        <div className="fixed bottom-6 left-4 z-[60] max-w-[calc(100vw-6rem)] sm:left-6">
+        <div className="fixed bottom-6 left-4 z-[60] flex max-w-[calc(100vw-6rem)] flex-col items-start gap-2 sm:left-6">
           {renderClaimButtons("floating")}
         </div>
       ) : null}
@@ -1196,6 +1231,31 @@ const ListDetailPage = () => {
             const listCard = list.cards.find((c) => c.id === item.listCardId);
             if (!listCard) return;
             setShowMyClaims(false);
+            handleCardClick(listCard.card, listCard);
+          }}
+        />
+      ) : null}
+      {claimsOn && !isOwner ? (
+        <CartDrawer
+          isOpen={showCart}
+          onClose={() => setShowCart(false)}
+          claims={claims}
+          isLoggedIn={isLoggedIn}
+          cardInfo={(listCardId) => {
+            const listCard = list.cards.find((c) => c.id === listCardId);
+            if (!listCard) return null;
+            return {
+              listCardId,
+              name: listCard.card.name,
+              code: listCard.card.code,
+              src: listCard.card.src,
+              page: listCard.page ?? null,
+            };
+          }}
+          onOpenCard={(listCardId) => {
+            const listCard = list.cards.find((c) => c.id === listCardId);
+            if (!listCard) return;
+            setShowCart(false);
             handleCardClick(listCard.card, listCard);
           }}
         />

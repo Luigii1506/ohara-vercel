@@ -220,20 +220,33 @@ TCGplayer con el mismo formato que su API. Categoría One Piece = `68`.
 
 ## 🖐️ Apartados en carpetas de venta (`/lists/[id]`)
 
-La gente del stream (con o sin cuenta) aparta cartas de una carpeta pública para comprarlas.
+La gente del stream compra cartas de una carpeta pública. Dos caminos:
 
+- **Carrito (con o sin cuenta)**: las cartas viven en el navegador (`ohara-cart-<carpeta>`) y nada se
+  bloquea hasta «Pagar ahora»: `checkoutCart` (`lib/lists/checkout.ts`) → `holdCart` (`lib/lists/claims.ts`)
+  bloquea TODAS o ninguna (409 dice cuáles ya no) como apartados `kind: "cart"` por `CART_HOLD_MS` (30 min) y
+  crea el link (`UserListCheckout.kind = "cart"`, vence igual, sin OXXO: `instantOnly` excluye ticket/atm).
+  Pedir otro carrito suelta el anterior sin pagar. Si ya tenía la carta apartada, se reutiliza su apartado.
+  API: `POST /api/lists/[id]/cart` (paga) y `/cart/quote` (total en MXN, qué se puede comprar; no bloquea).
+- **Apartar 72 h (solo con cuenta)**: `createClaim` da 401 sin sesión. `kind: "claim"`, `expiresAt` = 72 h
+  (`CLAIM_TTL_MS`; también al subir de la espera). El dueño puede dar «+72 h» (`op: extend`).
+- Vencer: `expireClaims()` al abrir la carpeta + cron `/api/cron/list-claims` (cada 10 min) → `EXPIRED`,
+  cancela su link pendiente y sube al siguiente en espera. Nunca vence algo con pago en proceso
+  (`mpStatus` pending/in_process/authorized). Pago que llega tarde: `reviveExpiredForPayment` lo regresa a
+  `ACTIVE` si la carta sigue libre; si no, el cobro queda con nota para el dueño.
 - `lib/lists/claims.ts` — lógica (`UserListClaim`): el primero aparta (`ACTIVE`), los demás
   quedan en espera (`WAITING`) por orden; cancelar/liberar sube al siguiente. Una carta con
-  `quantity` N admite N apartados. No vence: el dueño marca pagada (`PAID` → la carta queda
+  `quantity` N admite N apartados. El dueño marca pagada (`PAID` → la carta queda
   `isSold` al precio apartado) o libera (`RELEASED`). Apartar bloquea la fila de la carta
   (`FOR UPDATE`) con lo mínimo dentro de la transacción (20 a la vez → 1 apartada, 19 en espera).
-- Invitados: el navegador guarda una llave aleatoria (`x-claim-key`, solo se guarda su sha256);
-  link personal `?apartados=<llave>` para otro dispositivo. Límite por invitado: `claimGuestLimit`.
+- Invitados: el navegador guarda una llave aleatoria (`x-claim-key`, solo se guarda su sha256) para su
+  carrito y sus compras; link personal `?apartados=<llave>` para otro dispositivo. `claimGuestLimit` ya no se usa.
 - API: `app/api/lists/[id]/claims` (GET vista, POST apartar, PATCH dueño: ajustes u
-  `op: paid|unpaid|release`) y `claims/[claimId]` (DELETE: cancelar lo propio).
+  `op: paid|unpaid|release|extend`) y `claims/[claimId]` (DELETE: cancelar lo propio).
   La vista pública no trae contacto; el dueño ve compradores con contacto y totales.
-- UI: `components/lists/claims/` (panel en el visor de la carta, franja "Apartada" en la
-  carpeta/cuadrícula/tabla, "Mis apartados", panel del dueño). Se prende por carpeta
+- UI: `components/lists/claims/` (panel en el visor de la carta: carrito + apartar/login; franja
+  "Apartada"/"En tu carrito" en la carpeta/cuadrícula/tabla; `CartDrawer`; "Mis apartados" con lo que le
+  queda a cada uno; panel del dueño con «Pagando» y +72 h). El login regresa con `?callbackUrl=`. Se prende por carpeta
   (`UserList.claimsEnabled`, apagado por defecto). Pensado para celular.
 - **Reservas del dueño** (cartas del pool de Mystery Pack): apartado `ACTIVE` con `guestKey` que empieza con
   `reserved:` (`RESERVED_KEY_PREFIX`; no es sha256, nadie lo reclama ni lo paga). Nadie más la aparta ni entra a la

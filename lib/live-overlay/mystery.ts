@@ -43,7 +43,7 @@ export type MysteryBoard = {
   priceMxn: number;
   remaining: number;
   total: number;
-  /** Hits (o buenas) que siguen en el pool. */
+  /** Hits que siguen en el pool (las "buenas" no cuentan). */
   hitsLeft: number;
 };
 

@@ -519,7 +519,10 @@ export function MysteryBoardStrip({ board, width, className }: { board: Board; w
 
 function MysteryKeyframes({ tl }: { tl: Timeline }) {
   const { T, P, BURST, FLIP, TIER, OUT } = tl;
-  const at = (ms: number) => `${Math.min(100, Math.max(0, (ms / T) * 100)).toFixed(2)}%`;
+  // 4 decimales y «antes» = 40 ms antes: con 2 decimales, en un sobre largo
+  // (videos, ~21 s) «1 ms antes» y «el momento» caían en el mismo % y la carta
+  // se iba apareciendo desde el inicio de la escena.
+  const at = (ms: number) => `${Math.min(100, Math.max(0, (ms / T) * 100)).toFixed(4)}%`;
   // «¿Qué saldrá…?» entre que entra el letrero y el estallido (si cabe).
   const sIn = Math.min(700, Math.max(0, BURST - 1300));
   const suspense =
@@ -554,25 +557,25 @@ function MysteryKeyframes({ tl }: { tl: Timeline }) {
         0% { translate: 0 0; } 25% { translate: -3px 2px; } 50% { translate: 3px -2px; } 75% { translate: -2px -1px; } 100% { translate: 0 0; }
       }
       @keyframes mr-half-top {
-        0%, ${at(BURST - 1)} { opacity: 0; transform: none; }
+        0%, ${at(BURST - 40)} { opacity: 0; transform: none; }
         ${at(BURST)} { opacity: 1; transform: none; }
         ${at(BURST + 700)} { opacity: 0; transform: translate(-50px, -300px) rotate(-38deg); }
         100% { opacity: 0; }
       }
       @keyframes mr-half-bottom {
-        0%, ${at(BURST - 1)} { opacity: 0; transform: none; }
+        0%, ${at(BURST - 40)} { opacity: 0; transform: none; }
         ${at(BURST)} { opacity: 1; transform: none; }
         ${at(BURST + 700)} { opacity: 0; transform: translate(70px, 320px) rotate(30deg); }
         100% { opacity: 0; }
       }
       @keyframes mr-flash {
-        0%, ${at(BURST - 1)} { opacity: 0; transform: scale(.2) rotate(0); }
+        0%, ${at(BURST - 40)} { opacity: 0; transform: scale(.2) rotate(0); }
         ${at(BURST + 80)} { opacity: 1; transform: scale(1) rotate(10deg); }
         ${at(BURST + 420)} { opacity: 0; transform: scale(1.5) rotate(25deg); }
         100% { opacity: 0; }
       }
       @keyframes mr-card {
-        0%, ${at(FLIP - 1)} { opacity: 0; transform: scale(.3) rotateY(180deg); }
+        0%, ${at(FLIP - 40)} { opacity: 0; transform: scale(.3) rotateY(180deg); }
         ${at(FLIP)} { opacity: 1; transform: scale(.55) rotateY(180deg); }
         ${at(FLIP + 650)} { opacity: 1; transform: scale(1.08) rotateY(-12deg); }
         ${at(FLIP + 900)} { opacity: 1; transform: scale(1) rotateY(0); }
@@ -583,13 +586,13 @@ function MysteryKeyframes({ tl }: { tl: Timeline }) {
         100% { opacity: 0; transform: scale(.85) translateY(20px); }
       }
       @keyframes mr-rays-in {
-        0%, ${at(TIER - 1)} { opacity: 0; transform: scale(.2); }
+        0%, ${at(TIER - 40)} { opacity: 0; transform: scale(.2); }
         ${at(TIER + 350)} { opacity: 1; transform: scale(1); }
         ${at(OUT)} { opacity: 1; transform: scale(1); }
         100% { opacity: 0; transform: scale(.6); }
       }
       @keyframes mr-ring-in {
-        0%, ${at(TIER - 1)} { opacity: 0; transform: scale(.4); }
+        0%, ${at(TIER - 40)} { opacity: 0; transform: scale(.4); }
         ${at(TIER + 300)} { opacity: 1; transform: scale(1.06); }
         ${at(TIER + 500)} { opacity: 1; transform: scale(1); }
         ${at(OUT)} { opacity: 1; transform: scale(1); }
@@ -597,7 +600,7 @@ function MysteryKeyframes({ tl }: { tl: Timeline }) {
       }
       @keyframes mr-spin { to { transform: rotate(360deg); } }
       @keyframes mr-stamp {
-        0%, ${at(TIER - 1)} { opacity: 0; transform: scale(2.6) rotate(-16deg); }
+        0%, ${at(TIER - 40)} { opacity: 0; transform: scale(2.6) rotate(-16deg); }
         ${at(TIER + 320)} { opacity: 1; transform: scale(.92) rotate(2deg); }
         ${at(TIER + 500)}, 100% { opacity: 1; transform: scale(1) rotate(-4deg); }
       }
@@ -616,7 +619,7 @@ function MysteryKeyframes({ tl }: { tl: Timeline }) {
         50% { transform: scale(1.07); }
       }
       @keyframes mr-info {
-        0%, ${at(TIER - 1)} { opacity: 0; transform: translateX(40px) scale(.7); }
+        0%, ${at(TIER - 40)} { opacity: 0; transform: translateX(40px) scale(.7); }
         ${at(TIER + 380)} { opacity: 1; transform: none; }
         ${at(OUT)} { opacity: 1; transform: none; }
         100% { opacity: 0; transform: translateY(30px); }

@@ -38,6 +38,7 @@ import ColorBreakStage, { COLOR_BREAK_CENTER } from "@/components/live-overlay/s
 import { DUEL_BAR_H, DuelBar, DuelSplash } from "@/components/live-overlay/scenes/Duel";
 import MysteryReveal, { MYSTERY_BOARD_H, MysteryBoardStrip, useMysteryPlaying } from "@/components/live-overlay/scenes/MysteryReveal";
 import { MYSTERY_SHOWCASE_H, MysteryShowcase, MysteryVideoLayer } from "@/components/live-overlay/scenes/MysteryExtras";
+import { noteServerTime } from "@/lib/live-overlay/clock";
 
 type OverlayCanvasClientProps = {
   token: string;
@@ -524,23 +525,58 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   // Polling condicional: mandamos el último updatedAt y el endpoint responde
   // vacío si no cambió. Rápido (1s) cuando NO hay socket; lento (15s, red de
   // seguridad) cuando el socket está conectado.
+  const lastMainTick = useRef(0);
   const loadState = useCallback(async () => {
     try {
       const since = lastUpdatedAt.current
         ? `&since=${encodeURIComponent(lastUpdatedAt.current)}`
         : "";
+      // main=1 solo en la página de OBS (no en una vista previa en iframe):
+      // deja latido y repone los mystery packs que nadie vio.
+      // (a lo más cada 10 s: sin socket se pide cada segundo).
+      const isMain = typeof window !== "undefined" && window.self === window.top && Date.now() - lastMainTick.current >= 10_000;
+      if (isMain) lastMainTick.current = Date.now();
+      const main = isMain ? "&main=1" : "";
+      const sentAt = Date.now();
       const response = await fetch(
-        `/api/live-overlay/state?token=${encodeURIComponent(token)}${since}`,
+        `/api/live-overlay/state?token=${encodeURIComponent(token)}${since}${main}`,
         { cache: "no-store" }
       );
       if (!response.ok) throw new Error("Failed to load overlay state");
       const data = await response.json();
+      noteServerTime(data.serverNow, sentAt, Date.now());
       if (data.changed === false) return; // sin cambios, conservamos el estado
       applyState(data.state ?? EMPTY_STATE);
     } catch (error) {
       console.error("[overlay] failed to load state:", error);
     }
   }, [token, applyState]);
+
+  // ---- Mystery packs: avisar que se vio (lo que no se confirme se repite) ----
+  const mysteryShownSent = useRef(new Set<number>());
+  const onMysteryShown = useCallback(
+    (id: number) => {
+      // Solo la página de OBS cuenta (una vista previa en iframe no es el stream).
+      if (window.self !== window.top || mysteryShownSent.current.has(id)) return;
+      mysteryShownSent.current.add(id);
+      const send = (attempt: number) => {
+        fetch("/api/live-overlay/mystery-shown", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token, id }),
+        })
+          .then((response) => {
+            if (!response.ok) throw new Error(String(response.status));
+          })
+          .catch(() => {
+            if (attempt < 5) window.setTimeout(() => send(attempt + 1), 2000 * (attempt + 1));
+            else mysteryShownSent.current.delete(id);
+          });
+      };
+      send(0);
+    },
+    [token]
+  );
 
   // ---- Encuesta del chat ----
   const poll = state.poll;
@@ -1594,7 +1630,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
         {duel?.active ? <DuelSplash duel={duel} /> : null}
 
         {/* Mystery packs: cada sobre comprado se revela solo, uno tras otro */}
-        <MysteryReveal mystery={state.mystery} className={hudFont.className} />
+        <MysteryReveal mystery={state.mystery} className={hudFont.className} onShown={onMysteryShown} />
 
         {/* Agradecimientos (suscripción / propina): también con el break prendido */}
         <QueueKeyframes />

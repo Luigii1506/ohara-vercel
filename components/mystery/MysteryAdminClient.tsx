@@ -112,10 +112,100 @@ async function api<T = Record<string, unknown>>(body?: Record<string, unknown>, 
   return json as T;
 }
 
+type Health = {
+  unhandled: { id: number; username: string; productName: string; quantity: number; createdAt: string }[];
+  missedReveals: number;
+  extension: { liveId: string; lastSeenAt: string; endedAt: string | null } | null;
+  overlaySeenAt: string | null;
+};
+
+const agoOf = (iso: string | null) => {
+  if (!iso) return null;
+  const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+  return s < 90 ? `hace ${s} s` : s < 5400 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`;
+};
+
+/**
+ * Salud del live 24/7 de un vistazo: ¿la extensión sigue leyendo Palmstreet?
+ * ¿el overlay de OBS sigue abierto? + lo que quedó pendiente para el dueño.
+ */
+function HealthPanel({
+  health,
+  sandbox,
+  busy,
+  run,
+}: {
+  health: Health;
+  sandbox: boolean;
+  busy: string | null;
+  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const extAgo = health.extension ? Date.now() - Date.parse(health.extension.lastSeenAt) : null;
+  const extOk = extAgo !== null && extAgo < 3 * 60_000 && !health.extension?.endedAt;
+  const obsAgo = health.overlaySeenAt ? Date.now() - Date.parse(health.overlaySeenAt) : null;
+  const obsOk = obsAgo !== null && obsAgo < 2 * 60_000;
+  const chip = (ok: boolean, label: string, detail: string) => (
+    <span className={`flex flex-col rounded-2xl px-3 py-2 ring-1 ${ok ? "bg-emerald-50 ring-emerald-200" : "bg-rose-50 ring-rose-200"}`}>
+      <span className={`text-xs font-black ${ok ? "text-emerald-800" : "text-rose-800"}`}>
+        {ok ? "✓" : "✕"} {label}
+      </span>
+      <span className="text-[11px] text-slate-500">{detail}</span>
+    </span>
+  );
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-2">
+        {sandbox
+          ? null
+          : chip(
+              extOk,
+              "Lector de Palmstreet (extensión)",
+              !health.extension
+                ? "nunca se ha conectado"
+                : health.extension.endedAt
+                  ? `el live terminó ${agoOf(health.extension.endedAt)}`
+                  : `último latido ${agoOf(health.extension.lastSeenAt)}`
+            )}
+        {chip(obsOk, "Overlay en OBS", health.overlaySeenAt ? `último aviso ${agoOf(health.overlaySeenAt)}` : "no se ha abierto")}
+      </div>
+      {health.unhandled.length ? (
+        <div className="flex flex-col gap-1 rounded-2xl bg-rose-50 p-3 text-xs text-rose-900 ring-1 ring-rose-200">
+          <span className="font-black">
+            ⚠️ {health.unhandled.length} compra(s) del mystery sin sorteo: llegaron con el pool pausado a mano o cerrado (si tú lo
+            pausaste, el sistema no decide). Al activar el pool salen solas; si ya las resolviste (reembolso), márcalas «Ignorar».
+          </span>
+          {health.unhandled.slice(0, 12).map((o) => (
+            <span key={o.id} className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-1">
+                @{o.username} · {o.quantity}× «{o.productName}» · {timeOf(o.createdAt)} · orden #{o.id}
+              </span>
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => run(`dismiss:${o.id}`, { op: "dismiss_order", orderId: o.id })}
+                className="rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-rose-800 ring-1 ring-rose-200 disabled:opacity-50"
+              >
+                {busy === `dismiss:${o.id}` ? "…" : "Ignorar"}
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {health.missedReveals ? (
+        <p className="rounded-2xl bg-amber-50 p-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+          ⚠️ {health.missedReveals} revelado(s) no se vieron en el stream ni en sus 3 repeticiones (OBS estuvo cerrado mucho rato). La carta
+          sí es del comprador (está en el registro); avísale.
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
 export default function MysteryAdminClient({ overlayToken }: { overlayToken: string | null }) {
   const [pools, setPools] = useState<PoolRow[] | null>(null);
   const [sandbox, setSandbox] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const [health, setHealth] = useState<Health | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [detail, setDetail] = useState<PoolDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -123,10 +213,11 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
   const [creating, setCreating] = useState(false);
 
   const loadPools = useCallback(async () => {
-    const data = await api<{ pools: PoolRow[]; sandbox: boolean; settings: Settings }>();
+    const data = await api<{ pools: PoolRow[]; sandbox: boolean; settings: Settings; health: Health }>();
     setPools(data.pools);
     setSandbox(data.sandbox);
     setSettings(data.settings);
+    setHealth(data.health);
     setSelectedId((current) => current ?? data.pools.find((p) => p.status === "ACTIVE")?.id ?? data.pools[0]?.id ?? null);
   }, []);
 
@@ -136,6 +227,9 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
 
   useEffect(() => {
     loadPools().catch((e) => setError((e as Error).message));
+    // Salud y pools al día aunque nadie le pique (la pantalla se queda abierta).
+    const t = window.setInterval(() => loadPools().catch(() => {}), 30_000);
+    return () => window.clearInterval(t);
   }, [loadPools]);
 
   useEffect(() => {
@@ -194,6 +288,7 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
         </p>
       ) : null}
       {error ? <p className="rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p> : null}
+      {health ? <HealthPanel health={health} sandbox={sandbox} busy={busy} run={run} /> : null}
 
       {/* Pools */}
       <div className="flex flex-wrap items-center gap-2">
@@ -487,7 +582,11 @@ function PoolView({
                   {draw.liveId === "sandbox-local" ? <span className="ml-1 text-[10px] font-black text-amber-600">PRUEBA</span> : null}
                 </span>
                 <span className="truncate text-[11px] text-slate-500">
-                  {draw.cardName ? `${draw.cardCode} · ${draw.cardName}` : "⚠️ Sin carta: el pool estaba vacío"}
+                  {draw.cardName
+                  ? `${draw.cardCode} · ${draw.cardName}`
+                  : draw.returnReason === "ignorada"
+                    ? "Compra sin sorteo (pool pausado): resuelta a mano"
+                    : "⚠️ Sin carta: el pool estaba vacío"}
                   {draw.valueMxn != null ? ` · ${money(draw.valueMxn)}` : ""}
                 </span>
                 <span className="truncate text-[11px] text-slate-400">
@@ -495,7 +594,9 @@ function PoolView({
                   {draw.orderNumber ? ` · orden ${draw.orderNumber}` : ` · orden #${draw.orderId}`}
                   {draw.packIndex ? ` · sobre ${draw.packIndex + 1}` : ""}
                   {draw.returnedAt
-                    ? draw.returnReason === "reembolsada"
+                    ? draw.returnReason === "ignorada"
+                      ? " · ignorada"
+                      : draw.returnReason === "reembolsada"
                       ? " · reembolsada"
                       : draw.returnReason === "cancelada"
                         ? " · orden cancelada: regresó sola al pool"

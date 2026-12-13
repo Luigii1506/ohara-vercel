@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   MysteryError,
   addMysteryCards,
+  compactRevealQueue,
   deleteMysteryPool,
+  dismissMysteryOrder,
+  getMysteryHealth,
   getMysteryPool,
   getMysterySettings,
   listMysteryPools,
@@ -17,11 +20,12 @@ import {
 } from "@/lib/live-stream/mystery";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 import { isLiveSandbox } from "@/lib/live-stream/sandbox";
+import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 
 /**
  * Mystery packs (/admin/mystery). Solo ADMIN (middleware de /api/admin).
  *
- *   GET                         → pools
+ *   GET                         → pools, ajustes y salud (compras sin sorteo, revelados sin ver, extensión/OBS)
  *   GET ?poolId=1               → pool con cartas y registro
  *   GET ?search=OP05-119&region=US → cartas de la base para cargar
  *   POST { op: "save_pool", id?, name, productMatch, priceMxn, showBoard, showShowcase }
@@ -31,6 +35,7 @@ import { isLiveSandbox } from "@/lib/live-stream/sandbox";
  *   POST { op: "remove_cards", poolId, ids, count }
  *   POST { op: "set_value", poolId, ids, valueMxn }
  *   POST { op: "return_draw", drawId }   (sin carta = marcar reembolsado)
+ *   POST { op: "dismiss_order", orderId } compra sin sorteo ya resuelta a mano
  *   POST { op: "video", slot, url | null }   video de Ohara chan de un momento
  *   POST { op: "videos_enabled", enabled }
  */
@@ -62,8 +67,8 @@ export async function GET(request: NextRequest) {
     }
     const poolId = params.get("poolId");
     if (poolId) return NextResponse.json(await getMysteryPool(idOf(poolId)));
-    const [pools, settings] = await Promise.all([listMysteryPools(), getMysterySettings()]);
-    return NextResponse.json({ pools, settings, sandbox: isLiveSandbox() });
+    const [pools, settings, health] = await Promise.all([listMysteryPools(), getMysterySettings(), getMysteryHealth(getLiveOverlayToken())]);
+    return NextResponse.json({ pools, settings, health, sandbox: isLiveSandbox() });
   } catch (error) {
     return fail(error);
   }
@@ -112,7 +117,11 @@ export async function POST(request: NextRequest) {
         break;
       case "return_draw":
         await returnMysteryDraw(idOf(body.drawId));
+        await compactRevealQueue(isLiveSandbox());
         overlay = true;
+        break;
+      case "dismiss_order":
+        await dismissMysteryOrder(idOf(body.orderId));
         break;
       case "video":
         await setMysteryVideo(String(body.slot ?? ""), typeof body.url === "string" && body.url ? body.url : null);

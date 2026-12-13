@@ -74,6 +74,7 @@ export function MysteryShowcase({ cards, width }: { cards: MysteryShowcaseCard[]
 
 function ShowcaseCard({ card, delay }: { card: MysteryShowcaseCard; delay: number }) {
   const out = card.left <= 0;
+  const [broken, setBroken] = useState(false);
   const ring = out ? "#6B7280" : card.tier === "hit" ? PALM.yellow : card.tier === "good" ? "#A855F7" : PALM.white;
   return (
     <div className="relative shrink-0" style={{ width: CARD_W, height: CARD_H + 12, perspective: 700 }}>
@@ -85,9 +86,9 @@ function ShowcaseCard({ card, delay }: { card: MysteryShowcaseCard; delay: numbe
           className="absolute inset-0 overflow-hidden rounded-[10px]"
           style={{ backfaceVisibility: "hidden", boxShadow: `0 0 0 ${card.tier === "normal" || out ? 2 : 4}px ${ring}`, filter: out ? "grayscale(1) brightness(.6)" : undefined }}
         >
-          {card.imageUrl ? (
+          {card.imageUrl && !broken ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={card.imageUrl} alt="" className="h-full w-full object-cover" loading="eager" />
+            <img src={card.imageUrl} alt="" onError={() => setBroken(true)} className="h-full w-full object-cover" loading="eager" />
           ) : (
             <div className="flex h-full w-full items-center justify-center p-2 text-center text-[16px]" style={{ background: "#2E1065", color: PALM.white }}>
               {card.name}
@@ -163,7 +164,15 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
   const now = useRevealClock(videos ? mystery : null, 150);
   const want = mysteryVideoAt(mystery, now);
   const [ended, setEnded] = useState<string | null>(null);
-  const active = want && want.key !== ended ? want : null;
+  // Video que no carga (link roto, R2 caído): se oculta y se sigue sin él
+  // (nunca pantalla negra ni un video congelado tapando el stream).
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const markFailed = (url: string) => setFailed((prev) => (prev.has(url) ? prev : new Set(prev).add(url)));
+  const usable = (slot: MysteryVideoSlot) => {
+    const url = videos?.[slot]?.url;
+    return url && !failed.has(url) ? url : null;
+  };
+  const active = want && want.key !== ended && usable(want.slot) ? want : null;
   const refs = useRef<Partial<Record<MysteryVideoSlot, HTMLVideoElement | null>>>({});
 
   useEffect(() => {
@@ -189,12 +198,21 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
   if (!videos) return null;
   return (
     <div className="pointer-events-none absolute inset-0 z-[-1] overflow-hidden">
-      {videos.idle ? (
-        <video key={videos.idle.url} src={videos.idle.url} className="absolute inset-0 h-full w-full object-cover" autoPlay loop muted playsInline />
+      {usable("idle") ? (
+        <video
+          key={videos.idle!.url}
+          src={videos.idle!.url}
+          onError={() => markFailed(videos.idle!.url)}
+          className="absolute inset-0 h-full w-full object-cover"
+          autoPlay
+          loop
+          muted
+          playsInline
+        />
       ) : null}
       {MYSTERY_VIDEO_SLOTS.filter((slot) => slot !== "idle").map((slot) => {
         const video = videos[slot];
-        if (!video) return null;
+        if (!video || !usable(slot)) return null;
         const shown = active?.slot === slot;
         return (
           <video
@@ -208,6 +226,7 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
             preload="auto"
             playsInline
             onEnded={() => active && active.slot === slot && setEnded(active.key)}
+            onError={() => markFailed(video.url)}
           />
         );
       })}

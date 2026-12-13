@@ -1478,6 +1478,9 @@ model OfficialSyncItem {
 
 model LiveOverlayState {
   token          String   @id
+  /// Último aviso del overlay "principal" (OBS: página de arriba, no un
+  /// iframe de vista previa). Salud del live 24/7.
+  mainSeenAt     DateTime?
   currentCard    Json?
   /// LiveOverlayCounter[] (contadores dinámicos). La columna conserva su
   /// nombre histórico; filas viejas traen { AA, SR, 💩 } y se migran al leer.
@@ -2237,6 +2240,11 @@ model MysteryDraw {
   returnedAt DateTime?
   /// cancelada | manual | reembolsada
   returnReason String?
+  /// El overlay de OBS confirmó que la mostró (hasta que sale la carta).
+  /// Si su hora pasó sin confirmación (OBS cerrado, sin internet), se vuelve
+  /// a poner en fila sola (`replays` veces como máximo).
+  shownAt    DateTime?
+  replays    Int              @default(0)
   createdAt  DateTime         @default(now())
 
   @@unique([orderId, packIndex])

@@ -36,11 +36,21 @@ import { isPlatformVoided } from "./types";
  */
 
 const PLATFORM = "palmstreet";
-const MAX_PACKS_PER_ORDER = 20;
+/** Tope de sobres por orden (una orden rara de 500 no congela la fila). */
+const MAX_PACKS_PER_ORDER = 100;
 /** No se barren órdenes más viejas que esto (aunque el pool lleve más activo). */
-const LOOKBACK_MS = 3 * 24 * 3600_000;
+const LOOKBACK_MS = 7 * 24 * 3600_000;
+/** Órdenes por corrida (un atraso grande se termina en las siguientes, sin timeout). */
+const ORDERS_PER_RUN = 60;
 /** Margen para que el aviso llegue al overlay antes de que empiece. */
 const LEAD_MS = 4_000;
+/** Un revelado que nadie vio se vuelve a poner en fila hasta este número de veces. */
+const MAX_REPLAYS = 3;
+/** No se repiten revelados más viejos que esto (ya no tiene caso). */
+const REPLAY_WINDOW_MS = 24 * 3600_000;
+/** Candado de la fila de revelados (sorteos y repeticiones no chocan de hora). */
+const QUEUE_LOCK = 7_243_001;
+const SLOT_MS = MYSTERY_REVEAL_MS + MYSTERY_GAP_MS;
 
 export class MysteryError extends Error {
   constructor(
@@ -62,21 +72,109 @@ const orderScope = (sandbox: boolean): Prisma.LiveStreamOrderWhereInput =>
 
 export const activeMysteryPool = () => prisma.mysteryPool.findFirst({ where: { status: "ACTIVE" }, orderBy: { activatedAt: "desc" } });
 
-/** Cuánto sigue contando un pool que se pausó solo por agotarse (compras tardías = "sin carta"). */
-const SOLD_OUT_GRACE_MS = 3 * 24 * 3600_000;
-
 /**
  * El pool que reciben las compras: el activo o, si no hay, el que se pausó solo
- * por agotarse hace poco (las compras que aún lleguen quedan "sin carta" para
- * reembolsarlas y el overlay lo avisa: nadie paga y queda ignorado).
+ * por agotarse (las compras que aún lleguen quedan "sin carta" para
+ * reembolsarlas y el overlay lo avisa: nadie paga y queda ignorado). Sigue
+ * así hasta que el dueño le mueva (activar otro, pausar o cerrar a mano).
  */
 export async function receivingMysteryPool() {
   const active = await activeMysteryPool();
   if (active) return active;
-  return prisma.mysteryPool.findFirst({
-    where: { status: "DRAFT", soldOutAt: { gte: new Date(Date.now() - SOLD_OUT_GRACE_MS) } },
-    orderBy: { soldOutAt: "desc" },
+  return prisma.mysteryPool.findFirst({ where: { status: "DRAFT", soldOutAt: { not: null } }, orderBy: { soldOutAt: "desc" } });
+}
+
+/** Siguiente hora libre de la fila de revelados (dentro del candado). */
+async function nextRevealSlot(tx: Prisma.TransactionClient, sandbox: boolean, now: number) {
+  const last = await tx.mysteryDraw.findFirst({
+    where: { returnedAt: null, ...liveScope(sandbox) },
+    orderBy: { revealAt: "desc" },
+    select: { revealAt: true },
   });
+  return Math.max(now + LEAD_MS, last ? last.revealAt.getTime() + SLOT_MS : 0);
+}
+
+/**
+ * Revelados cuya hora pasó y el overlay de OBS nunca confirmó (estaba cerrado,
+ * sin internet, recargando): se vuelven a poner al final de la fila para que
+ * el comprador sí vea su carta. Solo lo llama el overlay principal al pedir su
+ * estado (si nadie está viendo, no se gastan repeticiones). Devuelve cuántos.
+ */
+export async function rescheduleMissedReveals(sandbox: boolean) {
+  const now = Date.now();
+  const missedWhere: Prisma.MysteryDrawWhereInput = {
+    returnedAt: null,
+    shownAt: null,
+    replays: { lt: MAX_REPLAYS },
+    revealAt: { gte: new Date(now - REPLAY_WINDOW_MS), lt: new Date(now - MYSTERY_REVEAL_MS - 3_000) },
+    ...liveScope(sandbox),
+  };
+  // Lectura barata primero: casi siempre no hay nada que hacer.
+  if (!(await prisma.mysteryDraw.findFirst({ where: missedWhere, select: { id: true } }))) return 0;
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${QUEUE_LOCK})`;
+      const missed = await tx.mysteryDraw.findMany({
+        where: missedWhere,
+        orderBy: [{ revealAt: "asc" }, { packIndex: "asc" }],
+        select: { id: true },
+        take: 200,
+      });
+      let at = await nextRevealSlot(tx, sandbox, Date.now());
+      for (const draw of missed) {
+        await tx.mysteryDraw.update({ where: { id: draw.id }, data: { revealAt: new Date(at), replays: { increment: 1 } } });
+        at += SLOT_MS;
+      }
+      return missed.length;
+    },
+    { timeout: 15_000 }
+  );
+}
+
+/**
+ * Cierra huecos en la fila: si se devolvieron sobres que aún no se revelaban
+ * (orden cancelada de 30 sobres), los que venían detrás se recorren para que
+ * el stream no se quede minutos sin nada. Nunca mueve uno que ya empezó.
+ */
+export async function compactRevealQueue(sandbox: boolean) {
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${QUEUE_LOCK})`;
+      const now = Date.now();
+      const started = await tx.mysteryDraw.findFirst({
+        where: { returnedAt: null, revealAt: { lte: new Date(now) }, ...liveScope(sandbox) },
+        orderBy: { revealAt: "desc" },
+        select: { revealAt: true },
+      });
+      const pending = await tx.mysteryDraw.findMany({
+        where: { returnedAt: null, revealAt: { gt: new Date(now) }, ...liveScope(sandbox) },
+        orderBy: [{ revealAt: "asc" }, { id: "asc" }],
+        select: { id: true, revealAt: true },
+        take: 500,
+      });
+      let at = Math.max(now + LEAD_MS, started ? started.revealAt.getTime() + SLOT_MS : 0);
+      let moved = 0;
+      for (const draw of pending) {
+        // Solo se adelanta (nunca se atrasa lo que ya estaba anunciado).
+        if (draw.revealAt.getTime() > at) {
+          await tx.mysteryDraw.update({ where: { id: draw.id }, data: { revealAt: new Date(at) } });
+          moved += 1;
+          at += SLOT_MS;
+        } else at = draw.revealAt.getTime() + SLOT_MS;
+      }
+      return moved;
+    },
+    { timeout: 15_000 }
+  );
+}
+
+/** El overlay de OBS confirma que mostró un revelado (hasta la carta). */
+export async function markMysteryRevealShown(drawId: number, sandbox: boolean) {
+  const res = await prisma.mysteryDraw.updateMany({
+    where: { id: drawId, shownAt: null, ...liveScope(sandbox) },
+    data: { shownAt: new Date() },
+  });
+  return res.count > 0;
 }
 
 // ─── Sorteo ─────────────────────────────────────────────────────────────────
@@ -110,6 +208,8 @@ async function drawOne(
     async (tx) => {
       // Un sorteo a la vez por pool: el siguiente espera y ya no ve la carta que salió.
       await tx.$queryRaw`SELECT id FROM "MysteryPool" WHERE id = ${pool.id} FOR UPDATE`;
+      // Y la fila de revelados (las repeticiones también la mueven).
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${QUEUE_LOCK})`;
       const done = await tx.mysteryDraw.findUnique({
         where: { orderId_packIndex: { orderId: order.id, packIndex } },
         select: { id: true },
@@ -131,13 +231,7 @@ async function drawOne(
         ? await tx.mysteryPoolCard.update({ where: { id: picked.id }, data: { status: "DRAWN" } })
         : null;
 
-      const last = await tx.mysteryDraw.findFirst({
-        where: { returnedAt: null, ...liveScope(sandbox) },
-        orderBy: { revealAt: "desc" },
-        select: { revealAt: true },
-      });
-      const now = Date.now();
-      const revealAt = new Date(Math.max(now + LEAD_MS, last ? last.revealAt.getTime() + MYSTERY_REVEAL_MS + MYSTERY_GAP_MS : 0));
+      const revealAt = new Date(await nextRevealSlot(tx, sandbox, Date.now()));
 
       const valueMxn = card ? await cardValueMxn(card.cardId, card.valueMxn, rate) : null;
       const tier: MysteryTier = card
@@ -181,17 +275,20 @@ export async function drawMysteryForOrders({ sandbox = isLiveSandbox() }: { sand
   const pool = await receivingMysteryPool();
   if (!pool?.activatedAt) return 0;
   const since = new Date(Math.max(pool.activatedAt.getTime(), Date.now() - LOOKBACK_MS));
-  const orders = await prisma.liveStreamOrder.findMany({
+  // Primero solo lo mínimo de TODAS las órdenes de la ventana (en un live 24/7
+  // son cientos: si se cortara en N, las nuevas nunca sacarían carta).
+  const light = await prisma.liveStreamOrder.findMany({
     where: {
       platform: PLATFORM,
       createdAt: { gte: since },
       productName: { contains: pool.productMatch.trim(), mode: "insensitive" },
       ...orderScope(sandbox),
     },
+    select: { id: true, quantity: true, productName: true, platformStatus: true, paymentStatus: true },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: 300,
+    take: 20_000,
   });
-  const candidates = orders.filter((o) => !isPlatformVoided(o) && matchesMysteryProduct(o.productName, pool.productMatch));
+  const candidates = light.filter((o) => !isPlatformVoided(o) && matchesMysteryProduct(o.productName, pool.productMatch));
   if (!candidates.length) return 0;
 
   const drawn = await prisma.mysteryDraw.groupBy({
@@ -200,8 +297,12 @@ export async function drawMysteryForOrders({ sandbox = isLiveSandbox() }: { sand
     _count: { _all: true },
   });
   const drawnCount = new Map(drawn.map((d) => [d.orderId, d._count._all]));
-  const todo = candidates.filter((o) => (drawnCount.get(o.id) ?? 0) < Math.min(MAX_PACKS_PER_ORDER, Math.max(1, o.quantity)));
-  if (!todo.length) return 0;
+  const todoIds = candidates
+    .filter((o) => (drawnCount.get(o.id) ?? 0) < Math.min(MAX_PACKS_PER_ORDER, Math.max(1, o.quantity)))
+    .slice(0, ORDERS_PER_RUN)
+    .map((o) => o.id);
+  if (!todoIds.length) return 0;
+  const todo = await prisma.liveStreamOrder.findMany({ where: { id: { in: todoIds } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
 
   const rate = await getUsdMxnRate()
     .then((r) => r.rate)
@@ -284,6 +385,11 @@ export async function returnVoidedMysteryDraws() {
   for (const draw of draws.filter((d) => voided.has(d.orderId))) {
     await returnMysteryDraw(draw.id, draw.poolCardId ? "cancelada" : "reembolsada");
     returned += 1;
+  }
+  if (returned) {
+    // Sus revelados ya no van: la fila se recorre (en los dos mundos, es barato).
+    await compactRevealQueue(false);
+    await compactRevealQueue(true);
   }
   return returned;
 }
@@ -584,7 +690,13 @@ export async function setMysteryPoolStatus(poolId: number, status: "ACTIVE" | "D
     return prisma.$transaction([
       prisma.mysteryPool.updateMany({ where: { status: "ACTIVE", id: { not: poolId } }, data: { status: "DRAFT" } }),
       prisma.mysteryPool.updateMany({ where: { soldOutAt: { not: null }, id: { not: poolId } }, data: { soldOutAt: null } }),
-      prisma.mysteryPool.update({ where: { id: poolId }, data: { status: "ACTIVE", activatedAt: new Date(), soldOutAt: null } }),
+      // activatedAt = la PRIMERA vez: al reactivarlo (tras pausarlo a mano)
+      // también salen las compras que llegaron mientras estaba pausado (el
+      // panel las enlista antes; las que ya resolvió se marcan «Ignorar»).
+      prisma.mysteryPool.update({
+        where: { id: poolId },
+        data: { status: "ACTIVE", activatedAt: (await prisma.mysteryPool.findUnique({ where: { id: poolId }, select: { activatedAt: true } }))?.activatedAt ?? new Date(), soldOutAt: null },
+      }),
     ]);
   }
   return prisma.mysteryPool.update({ where: { id: poolId }, data: { status, soldOutAt: null } });
@@ -624,8 +736,12 @@ export async function addMysteryCards(poolId: number, cardId: number, quantity: 
 export async function removeMysteryCards(poolId: number, ids: number[], count: number) {
   const pick = ids.slice(0, Math.max(0, Math.trunc(count)));
   if (!pick.length) return 0;
-  const removed = await prisma.mysteryPoolCard.deleteMany({ where: { poolId, id: { in: pick }, status: "AVAILABLE" } });
-  return removed.count;
+  // Con el candado del pool: no se borra una carta a la mitad de un sorteo.
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "MysteryPool" WHERE id = ${poolId} FOR UPDATE`;
+    const removed = await tx.mysteryPoolCard.deleteMany({ where: { poolId, id: { in: pick }, status: "AVAILABLE" } });
+    return removed.count;
+  });
 }
 
 export async function setMysteryCardValue(poolId: number, ids: number[], valueMxn: number | null) {
@@ -635,7 +751,12 @@ export async function setMysteryCardValue(poolId: number, ids: number[], valueMx
 
 /** Devuelve la carta de un sobre al pool (orden cancelada, error). El registro queda marcado. */
 export async function returnMysteryDraw(drawId: number, reason: "manual" | "cancelada" | "reembolsada" = "manual") {
+  const found = await prisma.mysteryDraw.findUnique({ where: { id: drawId }, select: { poolId: true } });
+  if (!found) throw new MysteryError("Ese sorteo no existe", 404);
   return prisma.$transaction(async (tx) => {
+    // Mismo candado que el sorteo: dos devoluciones a la vez (botón + aviso de
+    // Palmstreet) no pueden regresar dos veces una carta que ya volvió a salir.
+    await tx.$queryRaw`SELECT id FROM "MysteryPool" WHERE id = ${found.poolId} FOR UPDATE`;
     const draw = await tx.mysteryDraw.findUnique({ where: { id: drawId } });
     if (!draw) throw new MysteryError("Ese sorteo no existe", 404);
     if (draw.returnedAt) return draw;
@@ -651,6 +772,37 @@ export async function returnMysteryDraw(drawId: number, reason: "manual" | "canc
       where: { id: drawId },
       data: { returnedAt: new Date(), returnReason: draw.poolCardId ? reason : "reembolsada" },
     });
+  });
+}
+
+/**
+ * El dueño ya resolvió a mano una compra que llegó sin sorteo (la reembolsó o
+ * se la dio): queda registrada como "ignorada" y nunca saca carta después.
+ */
+export async function dismissMysteryOrder(orderId: number) {
+  const order = await prisma.liveStreamOrder.findUnique({ where: { id: orderId } });
+  if (!order) throw new MysteryError("Esa orden no existe", 404);
+  const pools = await prisma.mysteryPool.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, productMatch: true } });
+  const pool = pools.find((p) => matchesMysteryProduct(order.productName, p.productMatch));
+  if (!pool) throw new MysteryError("Esa orden no es de ningún pool", 409);
+  const now = new Date();
+  const packs = Math.min(MAX_PACKS_PER_ORDER, Math.max(1, order.quantity));
+  await prisma.mysteryDraw.createMany({
+    data: Array.from({ length: packs }, (_, packIndex) => ({
+      poolId: pool.id,
+      orderId: order.id,
+      packIndex,
+      platform: order.platform,
+      liveId: order.liveId,
+      username: order.username,
+      userId: order.userId,
+      avatarUrl: order.avatarUrl,
+      revealAt: now,
+      shownAt: now,
+      returnedAt: now,
+      returnReason: "ignorada",
+    })),
+    skipDuplicates: true,
   });
 }
 
@@ -701,4 +853,81 @@ export async function searchCardsForMystery(query: string, region: string | null
     setTitle: c.sets[0]?.set.title ?? null,
     marketPriceUsd: c.marketPrice == null ? null : Number(c.marketPrice),
   }));
+}
+
+// ─── Salud del live 24/7 (panel de /admin/mystery) ─────────────────────────
+
+/** Una compra del producto que no sacó carta (no había pool recibiendo). */
+export type MysteryUnhandledOrder = { id: number; username: string; productName: string; quantity: number; createdAt: string };
+
+/**
+ * Lo que el dueño tiene que ver al volver (nadie está en el live 24/7):
+ *  - compras del producto de algún pool que no sacaron carta (pool pausado a
+ *    mano o cerrado: el sistema no decide por él → revisar y reembolsar),
+ *  - revelados que el overlay nunca mostró ni en sus repeticiones,
+ *  - si la extensión (lector del chat) y el overlay de OBS siguen vivos.
+ */
+export async function getMysteryHealth(overlayToken: string | null) {
+  // (overlayToken = getLiveOverlayToken(): en el sandbox ya trae "-sandbox")
+  const sandbox = isLiveSandbox();
+  const since = new Date(Date.now() - LOOKBACK_MS);
+  const pools = await prisma.mysteryPool.findMany({ select: { productMatch: true } });
+  const needles = Array.from(new Set(pools.map((p) => p.productMatch.trim()).filter(Boolean)));
+  let unhandled: MysteryUnhandledOrder[] = [];
+  if (needles.length) {
+    const orders = await prisma.liveStreamOrder.findMany({
+      where: {
+        platform: PLATFORM,
+        createdAt: { gte: since },
+        OR: needles.map((n) => ({ productName: { contains: n, mode: "insensitive" as const } })),
+        ...orderScope(sandbox),
+      },
+      select: { id: true, username: true, productName: true, quantity: true, createdAt: true, platformStatus: true, paymentStatus: true },
+      orderBy: { createdAt: "desc" },
+      take: 300,
+    });
+    const candidates = orders.filter((o) => !isPlatformVoided(o) && needles.some((n) => matchesMysteryProduct(o.productName, n)));
+    const withDraws = new Set(
+      (
+        await prisma.mysteryDraw.findMany({
+          where: { orderId: { in: candidates.map((o) => o.id) } },
+          select: { orderId: true },
+          distinct: ["orderId"],
+        })
+      ).map((d) => d.orderId)
+    );
+    unhandled = candidates
+      .filter((o) => !withDraws.has(o.id))
+      .slice(0, 50)
+      .map((o) => ({ id: o.id, username: o.username, productName: o.productName, quantity: o.quantity, createdAt: o.createdAt.toISOString() }));
+  }
+  const missedReveals = await prisma.mysteryDraw.count({
+    where: {
+      returnedAt: null,
+      shownAt: null,
+      replays: { gte: MAX_REPLAYS },
+      revealAt: { lt: new Date(Date.now() - MYSTERY_REVEAL_MS) },
+      createdAt: { gte: new Date(Date.now() - 7 * 24 * 3600_000) },
+      ...liveScope(sandbox),
+    },
+  });
+  const live = sandbox
+    ? null
+    : await prisma.liveStreamLive.findFirst({
+        where: { liveId: { not: LIVE_SANDBOX_LIVE_ID } },
+        orderBy: { lastSeenAt: "desc" },
+        select: { liveId: true, lastSeenAt: true, endedAt: true },
+      });
+  const overlay = overlayToken
+    ? await prisma.liveOverlayState.findUnique({
+        where: { token: overlayToken },
+        select: { mainSeenAt: true },
+      })
+    : null;
+  return {
+    unhandled,
+    missedReveals,
+    extension: live ? { liveId: live.liveId, lastSeenAt: live.lastSeenAt.toISOString(), endedAt: live.endedAt?.toISOString() ?? null } : null,
+    overlaySeenAt: overlay?.mainSeenAt?.toISOString() ?? null,
+  };
 }

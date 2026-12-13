@@ -470,8 +470,9 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   }
 
   // Mystery packs: cada sobre de una orden del pool activo saca su carta y el
-  // overlay la revela (en fila). Ver lib/live-stream/mystery.ts.
-  if (newOrderIds.length || result.platformOrders?.backfilled) {
+  // overlay la revela (en fila). Ver lib/live-stream/mystery.ts. También con
+  // cada lista de órdenes (~2 min): reintenta un sorteo que haya fallado.
+  if (newOrderIds.length || result.platformOrders?.backfilled || parsed.orders) {
     try {
       const draws = await drawMysteryForOrders({ sandbox: false });
       if (draws) {

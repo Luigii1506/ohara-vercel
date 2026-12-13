@@ -387,8 +387,11 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   «Borrar todas» las regresa). Las órdenes `sandbox-local` solo se sortean en local y solo las ve el overlay de prueba.
 - Admin: crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
   con «Devolver al pool» (cancelaciones). Un pool con sorteos no se borra (se cierra).
-- **Se acaba solo**: al sacar la última carta el pool pasa a `DRAFT` con `soldOutAt`; 3 días sigue recibiendo compras
-  (`receivingMysteryPool`) como sorteos "sin carta" (video `soldOut`, reembolso). Si regresa una carta, se reactiva solo.
+- **Se acaba solo**: al sacar la última carta el pool pasa a `DRAFT` con `soldOutAt`; sigue recibiendo compras
+  (`receivingMysteryPool`) como sorteos "sin carta" (video `soldOut`, reembolso) hasta que el dueño le mueva. Si regresa
+  una carta, se reactiva solo. Pausado A MANO o cerrado = el sistema no decide: esas compras salen en el panel de salud
+  («compras sin sorteo»); al reactivar salen solas (`activatedAt` es la PRIMERA activación) o se marcan «Ignorar»
+  (`dismiss_order` → sorteo sin carta `returnReason: "ignorada"`).
 - **Regreso automático**: tras cada lote de `orders` en `ingest.ts`, `returnVoidedMysteryDraws()` regresa al pool las
   cartas de órdenes canceladas/reembolsadas en Palmstreet (`isPlatformVoided`; `returnReason` cancelada | reembolsada |
   manual). Los "sin carta" pendientes de reembolso salen en un aviso del admin.
@@ -400,6 +403,20 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   `mysteryVideoAt` decide (puro); `MysteryVideoLayer` los pinta a pantalla completa DETRÁS del HUD (`isolate` + `z-[-1]`),
   precargados, y al terminar vuelve el de reposo. Se suben en Admin → Videos (R2; en localhost no sube por CORS: pegar link).
   Taparían la cámara: apagarlos en un live normal.
+- **Live 24/7 sin nadie (robustez)**:
+  - Reloj: el overlay usa la hora del servidor (`serverNow` en `/api/live-overlay/state`, `lib/live-overlay/clock.ts`);
+    una compu de OBS con el reloj mal no se salta revelados.
+  - Revelado visto: el overlay de OBS (página de arriba, no iframe) confirma al salir la carta
+    (`POST /api/live-overlay/mystery-shown` → `MysteryDraw.shownAt`). Su sondeo lleva `main=1`: deja latido
+    (`LiveOverlayState.mainSeenAt`) y `rescheduleMissedReveals` pone al final de la fila lo que nunca se confirmó
+    (OBS cerrado/sin internet; máx. 3 `replays`, 24 h). Fila con candado (`pg_advisory_xact_lock`), y
+    `compactRevealQueue` recorre la fila cuando se devuelven sobres que no habían salido (sin minutos muertos).
+  - Sorteo: barre TODAS las órdenes de 7 días (sin tope de N), 60 por corrida; también con cada lista de órdenes y
+    con el cron `/api/cron/mystery` (cada minuto: sorteos pendientes + devoluciones). Hasta 100 sobres por orden.
+    Devolver y quitar cartas toman el candado del pool (una carta nunca queda con dos dueños).
+  - Imagen o video que no carga: nombre de la carta / inicial / se oculta el video (nunca ícono roto ni pantalla negra).
+  - Panel de salud en `/admin/mystery` (`getMysteryHealth`): extensión y OBS vivos, compras sin sorteo, revelados
+    que nadie vio.
 
 ---
 

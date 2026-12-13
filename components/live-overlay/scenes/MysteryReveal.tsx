@@ -13,6 +13,7 @@ import {
 import { PALM, SAFE_ZONE, outlinedText, stickerShadow } from "@/components/live-overlay/overlayTheme";
 import ConfettiLayer from "@/components/live-overlay/scenes/ConfettiLayer";
 import { playOverlaySfx } from "@/lib/live-overlay/sfx";
+import { overlayNow } from "@/lib/live-overlay/clock";
 
 /**
  * Mystery pack en el overlay: cada sobre comprado se revela solo, uno tras
@@ -57,16 +58,17 @@ export function useRevealClock(mystery: LiveOverlayMystery | null, every = 200) 
     const last = mystery?.reveals[mystery.reveals.length - 1];
     return last ? Date.parse(last.revealAt) + T : 0;
   }, [mystery]);
-  return useClock(lastEnd > Date.now(), every);
+  return useClock(lastEnd > overlayNow(), every);
 }
 
 /** Reloj que solo corre mientras `active`. */
 function useClock(active: boolean, every = 200) {
-  const [now, setNow] = useState(() => Date.now());
+  // Hora del servidor (los revelados tienen hora exacta; ver lib/live-overlay/clock.ts).
+  const [now, setNow] = useState(() => overlayNow());
   useEffect(() => {
     if (!active) return;
-    setNow(Date.now());
-    const t = window.setInterval(() => setNow(Date.now()), every);
+    setNow(overlayNow());
+    const t = window.setInterval(() => setNow(overlayNow()), every);
     return () => window.clearInterval(t);
   }, [active, every]);
   return now;
@@ -78,7 +80,16 @@ export function useMysteryPlaying(mystery: LiveOverlayMystery | null) {
   return Boolean(currentReveal(mystery, now));
 }
 
-export default function MysteryReveal({ mystery, className }: { mystery: LiveOverlayMystery | null; className?: string }) {
+export default function MysteryReveal({
+  mystery,
+  className,
+  onShown,
+}: {
+  mystery: LiveOverlayMystery | null;
+  className?: string;
+  /** Se vio hasta la carta (el servidor deja de reponerlo). */
+  onShown?: (id: number) => void;
+}) {
   const now = useRevealClock(mystery);
   const current = currentReveal(mystery, now);
   const waiting = upcomingReveals(mystery, now);
@@ -95,7 +106,7 @@ export default function MysteryReveal({ mystery, className }: { mystery: LiveOve
   return (
     <>
       <MysteryKeyframes />
-      <RevealScene key={current.reveal.id} reveal={current.reveal} offset={current.elapsed} waiting={waiting} className={className} />
+      <RevealScene key={current.reveal.id} reveal={current.reveal} offset={current.elapsed} waiting={waiting} className={className} onShown={onShown} />
     </>
   );
 }
@@ -105,16 +116,21 @@ function RevealScene({
   offset: startOffset,
   waiting,
   className,
+  onShown,
 }: {
   reveal: Reveal;
   offset: number;
   waiting: number;
   className?: string;
+  onShown?: (id: number) => void;
 }) {
   // El punto de la animación se fija al montar: si cambiara con cada tic del
   // reloj, el retraso negativo adelantaría la animación (iría al doble).
   const [offset] = useState(startOffset);
   const [confetti, setConfetti] = useState(false);
+  // Imagen que no carga (link roto, CDN caído): nunca el ícono roto en el stream.
+  const [avatarBroken, setAvatarBroken] = useState(false);
+  const [cardBroken, setCardBroken] = useState(false);
   const tier = reveal.card ? reveal.tier : "normal";
 
   // Sonidos y confeti: solo lo que aún no pasa (al recargar no se repite).
@@ -135,7 +151,12 @@ function RevealScene({
       else playOverlaySfx("coin");
     });
     if (tier === "hit" && offset < TIER_MS + 2500) later(Math.max(offset, TIER_MS), () => setConfetti(true));
+    // Cuenta como visto si se alcanzó a ver salir la carta (si el overlay
+    // entró ya tarde, el servidor lo repone completo al final de la fila).
+    if (offset <= TIER_MS + 1000) timers.push(window.setTimeout(() => onShown?.(reveal.id), Math.max(0, TIER_MS + 500 - offset)));
     return () => timers.forEach((t) => window.clearTimeout(t));
+    // onShown es estable (useCallback en el overlay).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offset, tier, reveal.card]);
 
   const vars = { "--mr-off": `${-offset}ms` } as CSSProperties;
@@ -154,15 +175,21 @@ function RevealScene({
         style={{ ...anim("mr-header"), left: SAFE_ZONE.left, top: SAFE_ZONE.top + 2, width: SAFE_ZONE.width - 16 }}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3 rounded-[20px] px-3 py-2" style={{ background: PALM.ink, boxShadow: stickerShadow(6) }}>
-          {reveal.avatarUrl ? (
+          {reveal.avatarUrl && !avatarBroken ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={reveal.avatarUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" style={{ boxShadow: `0 0 0 3px ${PALM.lime}` }} />
+            <img
+              src={reveal.avatarUrl}
+              alt=""
+              onError={() => setAvatarBroken(true)}
+              className="h-11 w-11 shrink-0 rounded-full object-cover"
+              style={{ boxShadow: `0 0 0 3px ${PALM.lime}` }}
+            />
           ) : (
             <span
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[22px] uppercase"
               style={{ background: PALM.lime, color: PALM.ink }}
             >
-              {reveal.username.replace(/^@+/, "").slice(0, 1)}
+              {Array.from(reveal.username.replace(/^@+/, ""))[0] ?? "?"}
             </span>
           )}
           <span className="flex min-w-0 flex-col leading-none">
@@ -244,9 +271,9 @@ function RevealScene({
           <div className="absolute inset-0" style={{ ...anim("mr-card", "cubic-bezier(.3,.8,.3,1)"), transformStyle: "preserve-3d" }}>
             {/* Frente */}
             <div className="absolute inset-0 overflow-hidden rounded-[14px]" style={{ backfaceVisibility: "hidden", boxShadow: stickerShadow(7), background: PALM.ink }}>
-              {reveal.card?.imageUrl ? (
+              {reveal.card?.imageUrl && !cardBroken ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={reveal.card.imageUrl} alt="" className="h-full w-full object-cover" />
+                <img src={reveal.card.imageUrl} alt="" onError={() => setCardBroken(true)} className="h-full w-full object-cover" />
               ) : reveal.card ? (
                 <div className="flex h-full w-full items-center justify-center p-4 text-center text-[26px] leading-tight" style={{ color: PALM.white }}>
                   {reveal.card.name}

@@ -111,6 +111,17 @@ y manda SOLO id, nombre, cantidad, disponibilidad y precio de cada producto a
 En Ohara: `/admin/mystery` → salud compara la cantidad del producto del pool con las cartas que quedan
 (rojo si Palmstreet puede vender sobres sin carta).
 
+## Direcciones de envío y mensaje del link (v0.7.0)
+
+- **Leer direcciones**: en cualquier página del Seller Hub, cada ~10 min (se reenvía a la hora si no cambió),
+  pide la lista «Ready to ship» (`POST /oms/order/bundle/users/summary`, la misma que la página, páginas de
+  30) y manda SOLO usuario, nombre, calle, línea 2, ciudad, estado, CP, país, número de órdenes y fecha a
+  `/api/live/stream/ingest` como `{ shippingAddresses: { complete, buyers } }`. Solo lee.
+- **Mandar link** (panel de Ohara → Envíos → «Por confirmar»): `ohara-page.js` recibe `ps_message`, el
+  background guarda el mensaje 3 min y abre `seller.palmstreet.com/seller/message/index?user_id=…`.
+  `ps-message.js` espera la caja, revisa que el chat sea del @usuario correcto y que la caja esté vacía, y
+  deja el texto ESCRITO. **Nunca lo envía**: ni Enter ni clic. El dueño lo revisa y presiona Enter.
+
 ## Servidor
 
 | Pieza | Archivo |

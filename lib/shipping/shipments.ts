@@ -173,7 +173,13 @@ export async function shippingOverview(liveId: string | null) {
         currency: rows.find((r) => r.currency)?.currency ?? null,
         summary: summaryOf(rows),
         address: address
-          ? { ...pickAddress(address), verifiedBy: address.verifiedBy, updatedAt: address.updatedAt, lastUsedAt: address.lastUsedAt }
+          ? {
+              ...pickAddress(address),
+              verifiedBy: address.verifiedBy,
+              updatedAt: address.updatedAt,
+              lastUsedAt: address.lastUsedAt,
+              pendingReview: address.pendingReview,
+            }
           : null,
         shipment: shipment
           ? {
@@ -207,6 +213,9 @@ export async function prepareGuide(input: {
   const username = orders[0].username;
   const address = (await addressesFor([{ buyerKey: input.buyerKey, username }])).get(input.buyerKey);
   if (!address) return { ok: false as const, error: "Falta su dirección." };
+  if (address.pendingReview) {
+    return { ok: false as const, error: "Cambió su dirección por el link: revísala en «Por confirmar» antes de la guía." };
+  }
 
   const settings = await getShippingSettings();
   const preset = settings.presets.find((p) => p.key === input.presetKey) ?? settings.presets[0] ?? DEFAULT_PRESETS[0];

@@ -549,12 +549,31 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
   rastreo a mano) y `ShippingSettings` (id=1: valores por defecto de J&T y paquetes: sobre/caja chica/mediana).
 - `lib/shipping/`: `address.ts` (validación, límites de J&T, `jtPayload`), `postal.ts` (CP → estado + colonias,
   zippopotam.us), `links.ts`, `shipments.ts` (`shippingOverview`, `prepareGuide`), `rateLimit.ts`.
-- Cómo llega la dirección: **link personal** `/envio/<token>` (el dueño lo copia por comprador, 30 días) o
-  **formulario abierto** `/envio` → código de 4 dígitos que el comprador escribe en el chat del live
-  (`!envio 1234`, procesador en `ingest.ts`; la cuenta que lo escribe queda dueña). El dueño también puede
-  confirmar a mano o escribirla él. Las líneas `!envio` nunca llegan a Muse (`chat.ts`).
-- API pública: `app/api/envio` (con límite por IP); admin: `app/api/admin/shipping` (`op: link | save_address |
-  confirm_draft | delete_draft | guide | tracking | cancel_guide | settings`).
+- Cómo llega la dirección: **link personal** `/envio/<token>` (`PersonalEnvio.tsx`, 7 días; uno nuevo anula
+  los anteriores; se cuentan aperturas `openCount`) o **formulario abierto** `/envio` → código de 4 dígitos que
+  el comprador escribe en el chat del live (`!envio 1234`, procesador en `ingest.ts`; la cuenta que lo escribe
+  queda dueña). El formulario abierto NUNCA muestra datos por usuario. El dueño también puede confirmar a
+  mano o escribirla él. Las líneas `!envio` nunca llegan a Muse (`chat.ts`).
+- **Link personal = datos TAPADOS** (`lib/shipping/mask.ts`: «Juan P. P.», «Av. Ins••• #•••», CP «03•••»,
+  tel «••••78»; ciudad y estado completos). Base: la dirección guardada o, si no hay, la de Palmstreet
+  (`baseFor`). «Sí, son mis datos» (`mode: "confirm"`) SOLO llena lo que falta (`missingOf`: quién recibe,
+  teléfono, colonia; interior/referencias/correo si estaban vacíos): no se puede cambiar lo tapado así.
+  «Corregir» = dirección completa de nuevo; si ya había una guardada distinta queda `pendingReview` +
+  `previous` y `prepareGuide` NO hace guía hasta que el dueño la acepte («Está bien, usarla» = `review_ok`).
+  Nunca muestra Muse, notas, chat ni pagos.
+- **Direcciones de Palmstreet** (extensión 0.7.0, `inject.js` `syncShipping` cada 10 min): lee «Ready to ship»
+  (`POST /oms/order/bundle/users/summary`, solo lectura) → ingest `{ shippingAddresses }` →
+  `lib/shipping/platformImport.ts` guarda `PlatformShippingSnapshot` por comprador (sin teléfono: Palmstreet
+  no lo da; estado ISO → nombre J&T `MX_STATES`; colonia adivinada por CP `guessColonia`). NO toca
+  `ShippingAddress`: es solo la base que el comprador confirma en su link.
+- **«Por confirmar dirección»** (`lib/shipping/confirmQueue.ts` + `ConfirmQueueCard.tsx`, arriba de Envíos):
+  compradores con ventas sin enviar (o vistos en Palmstreet) sin dirección guardada o con cambio por revisar.
+  «Mandar link» crea el link y, con la extensión 0.7.0, abre su chat de Palmstreet (`?user_id=`) con el
+  mensaje YA ESCRITO (`ps-message.js`: revisa que el encabezado diga su @usuario, no pisa texto) — **nunca
+  lo envía** (ni Enter ni clic): el dueño presiona Enter. Sin extensión: copia el mensaje (una sola línea).
+- API pública: `app/api/envio` (con límite por IP); admin: `app/api/admin/shipping` (GET `?view=confirm`;
+  `op: link | save_address | confirm_draft | delete_draft | guide | tracking | cancel_guide | settings |
+  review_ok`).
 - «Generar guía»: `components/shipping/extensionBridge.ts` → `postMessage` → extensión v0.4.0
   (`ohara-page.js` → `background.js` → `jt-fill.js` en `vip.jtjms-mx.com/singleOrder`). Llena con el setter
   nativo + `input/change`; los selects de Element UI se eligen abriendo SOLO el menú que se abrió ahora.

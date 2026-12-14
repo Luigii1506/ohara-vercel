@@ -4,12 +4,17 @@ import prisma from "@/lib/prisma";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
+import { maskAddress } from "./mask";
+import { lookupPostalCode } from "./postal";
 
 /**
  * Cómo llega la dirección de cada comprador:
  *
- *  - Link personal (/envio/<token>): el dueño lo copia en el panel y se lo
- *    manda al comprador. Quien lo abre llena SU dirección (ya sabemos de quién es).
+ *  - Link personal (/envio/<token>): el dueño lo manda al comprador (7 días; uno
+ *    nuevo anula el anterior). Quien lo abre ve sus datos TAPADOS (lib/shipping/mask):
+ *    "confirmar" solo llena lo que falta (teléfono, colonia…); "corregir" escribe
+ *    la dirección completa de nuevo y, si ya había una, queda en revisión del dueño.
+ *    Sin dirección guardada, parte de la que tiene Palmstreet (PlatformShippingSnapshot).
  *  - Formulario abierto (/envio): cualquiera lo llena y recibe un código; la
  *    dirección queda en espera hasta que escriba "!envio 1234" en el chat del
  *    live (así se comprueba que es su cuenta de Palmstreet) o el dueño la confirme.
@@ -18,7 +23,7 @@ import { validateAddress, type AddressInput, type AddressFieldErrors } from "./a
  */
 
 export const PLATFORM = "palmstreet";
-const PERSONAL_DAYS = 30;
+const PERSONAL_DAYS = 7;
 const OPEN_HOURS = 72;
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -40,21 +45,89 @@ const addressData = (address: AddressInput) => ({
   references: address.references ?? null,
 });
 
-/** Guarda (o reemplaza) la dirección de un comprador. */
-export async function upsertAddress(buyer: Buyer, address: AddressInput, verifiedBy: "link" | "chat" | "owner") {
+/**
+ * Guarda (o reemplaza) la dirección de un comprador. `review` = venía de un
+ * cambio por link sobre una dirección que ya existía: queda para que el dueño la
+ * revise. Lo que guarda el dueño quita la revisión.
+ */
+export async function upsertAddress(
+  buyer: Buyer,
+  address: AddressInput,
+  verifiedBy: "link" | "chat" | "owner",
+  review?: { previous: AddressInput } | null
+) {
   const buyerKey = buyerKeyOf(buyer);
   const username = buyer.username.replace(/^@+/, "");
+  const reviewData = review
+    ? { pendingReview: true, previous: review.previous as Prisma.InputJsonValue }
+    : verifiedBy === "owner"
+      ? { pendingReview: false, previous: Prisma.DbNull }
+      : {};
   return prisma.shippingAddress.upsert({
     where: { platform_buyerKey: { platform: PLATFORM, buyerKey } },
-    create: { platform: PLATFORM, buyerKey, username, userId: buyer.userId, verifiedBy, ...addressData(address) },
-    update: { username, userId: buyer.userId ?? undefined, verifiedBy, ...addressData(address) },
+    create: { platform: PLATFORM, buyerKey, username, userId: buyer.userId, verifiedBy, ...addressData(address), ...reviewData },
+    update: { username, userId: buyer.userId ?? undefined, verifiedBy, ...addressData(address), ...reviewData },
   });
+}
+
+/** El dueño ya revisó el cambio hecho por link. */
+export async function markAddressReviewed(buyerKey: string) {
+  await prisma.shippingAddress.updateMany({
+    where: { platform: PLATFORM, buyerKey },
+    data: { pendingReview: false, previous: Prisma.DbNull },
+  });
+}
+
+const ADDRESS_FIELDS = ["recipientName", "phone", "email", "postalCode", "state", "city", "colonia", "street", "interior", "references"] as const;
+const sameAddress = (a: AddressInput, b: AddressInput) =>
+  ADDRESS_FIELDS.every((key) => String(a[key] ?? "").trim().toLowerCase() === String(b[key] ?? "").trim().toLowerCase());
+
+/** Lo que tenemos de un comprador para su link: la guardada o, si no hay, la de Palmstreet. */
+async function baseFor(buyerKey: string) {
+  const saved = await prisma.shippingAddress.findUnique({
+    where: { platform_buyerKey: { platform: PLATFORM, buyerKey } },
+  });
+  if (saved) return { source: "saved" as const, address: pickAddress(saved) as AddressInput, savedAt: saved.updatedAt, coloniaKnown: true };
+  const snap = await prisma.platformShippingSnapshot.findUnique({
+    where: { platform_buyerKey: { platform: PLATFORM, buyerKey } },
+  });
+  if (!snap) return null;
+  // line2 a veces es la colonia y a veces referencias: si no fue la colonia, va a referencias.
+  const line2IsColonia = Boolean(snap.coloniaGuess && snap.line2 && (snap.line2.toLowerCase().includes(snap.coloniaGuess.toLowerCase()) || snap.coloniaGuess.toLowerCase().startsWith(snap.line2.toLowerCase())));
+  const address: AddressInput = {
+    recipientName: snap.recipientName,
+    phone: "",
+    email: null,
+    postalCode: snap.postalCode,
+    state: snap.state,
+    city: snap.city,
+    colonia: snap.coloniaGuess ?? "",
+    street: snap.street,
+    interior: null,
+    references: line2IsColonia ? null : snap.line2,
+  };
+  return { source: "palmstreet" as const, address, savedAt: null, coloniaKnown: false };
+}
+
+/** Campos que faltan para la guía (lo que el link pide en "confirmar"). */
+function missingOf(address: AddressInput, coloniaKnown: boolean) {
+  const missing: ("recipientName" | "phone" | "colonia")[] = [];
+  if (String(address.recipientName ?? "").trim().length < 3) missing.push("recipientName");
+  if (String(address.phone ?? "").replace(/\D/g, "").length !== 10) missing.push("phone");
+  // La colonia adivinada de Palmstreet siempre se confirma.
+  if (!coloniaKnown || !String(address.colonia ?? "").trim()) missing.push("colonia");
+  return missing;
 }
 
 // ─── Link personal ─────────────────────────────────────────────────────────
 
 export async function createPersonalLink(buyer: Buyer) {
   const token = newToken();
+  // Un link vivo por comprador: el nuevo anula los anteriores.
+  await prisma.shippingLink.updateMany({
+    where: { platform: PLATFORM, buyerKey: buyerKeyOf(buyer), code: null, revokedAt: null, expiresAt: { gt: new Date() } },
+    data: { revokedAt: new Date() },
+  });
   await prisma.shippingLink.create({
     data: {
       platform: PLATFORM,
@@ -68,21 +141,33 @@ export async function createPersonalLink(buyer: Buyer) {
   return token;
 }
 
-/** Lo que ve quien abre /envio/<token>. */
-export async function readLink(token: string) {
+const linkAlive = (link: { expiresAt: Date; revokedAt: Date | null } | null) =>
+  Boolean(link && link.expiresAt > new Date() && !link.revokedAt);
+
+/** Lo que ve quien abre /envio/<token>. `opened` = cuenta la visita (GET). */
+export async function readLink(token: string, opened = false) {
   const link = await prisma.shippingLink.findUnique({ where: { tokenHash: hashToken(token) } });
-  if (!link || link.expiresAt < new Date()) return null;
+  if (!link || !linkAlive(link)) return null;
   // Link personal (sin código). Los del formulario abierto tienen código y,
   // ya confirmados, también buyerKey: siguen viéndose como "open".
   if (link.buyerKey && !link.code) {
-    const address = await prisma.shippingAddress.findUnique({
-      where: { platform_buyerKey: { platform: link.platform, buyerKey: link.buyerKey } },
-    });
+    if (opened) {
+      await prisma.shippingLink.update({ where: { id: link.id }, data: { openCount: { increment: 1 }, lastOpenedAt: new Date() } });
+    }
+    const base = await baseFor(link.buyerKey);
+    const missing = base ? missingOf(base.address, base.coloniaKnown) : [];
+    // Colonias del C.P. solo si hay que elegirla (no se dice cuál es el C.P.).
+    const colonias = base && missing.includes("colonia") ? (await lookupPostalCode(base.address.postalCode))?.colonias ?? [] : [];
     return {
       kind: "personal" as const,
       username: link.username,
-      address: address ? pickAddress(address) : null,
-      savedAt: address?.updatedAt ?? null,
+      source: base?.source ?? null,
+      masked: base ? maskAddress(base.address) : null,
+      missing,
+      colonias,
+      suggestedColonia: base && !base.coloniaKnown && base.address.colonia ? base.address.colonia : null,
+      savedAt: base?.savedAt ?? null,
+      expiresAt: link.expiresAt,
     };
   }
   return {
@@ -113,14 +198,39 @@ type SubmitResult =
   | { ok: true; kind: "open"; code: string; token: string; confirmed?: boolean }
   | { ok: false; errors?: AddressFieldErrors; error?: string };
 
-/** Envío desde el link personal. */
+/**
+ * Envío desde el link personal.
+ *  mode "confirm": la dirección que ya tenemos + SOLO lo que faltaba (un campo
+ *    que ya tenía valor no se cambia por aquí: quien tenga el link no puede
+ *    cambiar el teléfono ni la calle sin escribir la dirección completa).
+ *  mode "replace": dirección completa nueva. Si ya había una distinta, queda en
+ *    revisión del dueño antes de la siguiente guía.
+ */
 export async function submitPersonal(token: string, raw: Record<string, unknown>): Promise<SubmitResult> {
   const link = await prisma.shippingLink.findUnique({ where: { tokenHash: hashToken(token) } });
-  if (!link || link.expiresAt < new Date()) return { ok: false, error: "Este link ya venció. Pide uno nuevo." };
-  const valid = validateAddress(raw);
-  if (!valid.ok) return { ok: false, errors: valid.errors };
+  if (!link || !linkAlive(link)) return { ok: false, error: "Este link ya venció. Pide uno nuevo." };
   if (!link.buyerKey) return submitOpen(raw, token);
-  await upsertAddress({ userId: link.userId, username: link.username ?? link.buyerKey }, valid.address, "link");
+  const buyer = { userId: link.userId, username: link.username ?? link.buyerKey };
+  const base = await baseFor(link.buyerKey);
+
+  if (raw.mode === "confirm") {
+    if (!base) return { ok: false, error: "No tenemos datos tuyos todavía: llénalos completos." };
+    const merged: Record<string, unknown> = { ...base.address };
+    const fillable = new Set<string>([...missingOf(base.address, base.coloniaKnown), "interior", "references", "email"]);
+    for (const key of ["recipientName", "phone", "colonia", "interior", "references", "email"] as const) {
+      const value = typeof raw[key] === "string" ? (raw[key] as string).trim() : "";
+      const current = String(base.address[key] ?? "").trim();
+      if (value && fillable.has(key) && (!current || (key === "colonia" && !base.coloniaKnown))) merged[key] = value;
+    }
+    const valid = validateAddress(merged);
+    if (!valid.ok) return { ok: false, errors: valid.errors };
+    await upsertAddress(buyer, valid.address, "link");
+  } else {
+    const valid = validateAddress(raw);
+    if (!valid.ok) return { ok: false, errors: valid.errors };
+    const changed = base?.source === "saved" && !sameAddress(base.address, valid.address);
+    await upsertAddress(buyer, valid.address, "link", changed ? { previous: base.address } : null);
+  }
   await prisma.shippingLink.update({ where: { id: link.id }, data: { submittedAt: new Date(), confirmedAt: new Date() } });
   return { ok: true, kind: "personal" };
 }

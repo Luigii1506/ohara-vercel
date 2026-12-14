@@ -14,7 +14,7 @@ import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { ASSISTANT_PLATFORM as P, ASSISTANT_VOICE_USERNAME, LORE_KINDS, normalizeDigestData, normalizeViewerProfile } from "@/lib/live-assistant/types";
 import { purchaseStats, syncViewerStats } from "@/lib/live-assistant/viewers";
 
-/** Panel del asistente del live (/admin/live-assistant). Solo ADMIN (middleware). */
+/** Panel del asistente del live (/studio/muse). Solo ADMIN (middleware). */
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;

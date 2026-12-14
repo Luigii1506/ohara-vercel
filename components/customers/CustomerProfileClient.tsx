@@ -30,7 +30,7 @@ import { CustomerSales } from "@/components/sales/SalesClient";
 import type { CustomerListItem, CustomerProfile } from "@/lib/customers/profile";
 
 /**
- * Ficha del cliente (/admin/clientes/<ref>): todo de una persona en un lugar.
+ * Ficha del cliente (/studio/clientes/<ref>): todo de una persona en un lugar.
  * Unir, separar, VIP y notas afectan a toda la app (Ventas, fila, Envíos).
  */
 
@@ -79,7 +79,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
       setProfile(next);
       setError(null);
       // Llegó por una cuenta ("ps:…") o un cliente ya unido: la URL queda con el id vigente.
-      if (String(next.id) !== refParam) router.replace(`/admin/clientes/${next.id}`);
+      if (String(next.id) !== refParam) router.replace(`/studio/clientes/${next.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo cargar");
     }
@@ -103,7 +103,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
         setError(json?.error ?? `HTTP ${res.status}`);
         return false;
       }
-      if (json?.id && json.id !== profile.id) router.replace(`/admin/clientes/${json.id}`);
+      if (json?.id && json.id !== profile.id) router.replace(`/studio/clientes/${json.id}`);
       else await load();
       return true;
     } finally {
@@ -115,7 +115,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
     return (
       <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 px-4 py-20 text-center">
         <p className="text-slate-500">No encontramos a este cliente.</p>
-        <Link href="/admin/clientes" className="text-sm font-semibold text-slate-900 underline">
+        <Link href="/studio/clientes" className="text-sm font-semibold text-slate-900 underline">
           Ver todos los clientes
         </Link>
       </div>
@@ -124,7 +124,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-3 pb-24 pt-4 sm:px-4 [&>*]:shrink-0">
-      <Link href="/admin/clientes" className="flex w-fit items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900">
+      <Link href="/studio/clientes" className="flex w-fit items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900">
         <ArrowLeft className="h-4 w-4" /> Clientes
       </Link>
 
@@ -497,7 +497,7 @@ function MuseTab({ profile }: { profile: Profile }) {
         </section>
       )}
       <Link
-        href="/admin/live-assistant?tab=community"
+        href="/studio/muse?tab=community"
         className="w-fit px-1 text-xs font-semibold text-violet-700 hover:underline"
       >
         Editar lo que sabe Muse en Comunidad →

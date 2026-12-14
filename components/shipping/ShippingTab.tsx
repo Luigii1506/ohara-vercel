@@ -35,7 +35,7 @@ import { AddressFields, AddressSummary, toDraft, type AddressDraft } from "./Add
 import { extensionCanMessage, extensionReady, extensionVersion, EXT_MESSAGE_MIN_VERSION, EXT_MIN_VERSION, JT_ORDER_URL, sendGuideToExtension } from "./extensionBridge";
 
 /**
- * Envíos del live (/admin/live-stream → Envíos): quién compró, si ya tenemos
+ * Envíos del live (/studio/en-vivo/stream → Envíos): quién compró, si ya tenemos
  * su dirección, el link para pedírsela y "Generar guía" (la extensión abre J&T
  * y la llena; el dueño revisa y da "Realizar pedido").
  */

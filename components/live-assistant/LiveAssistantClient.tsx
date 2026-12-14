@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BookOpen, Bot, Brain, Eye, Radio, RefreshCw, Tv, Users } from "lucide-react";
 import CommunityTab from "./CommunityTab";
 import LivesTab from "./LivesTab";
@@ -22,24 +23,46 @@ const TABS = [
   { key: "muse", label: "Muse", icon: Bot },
   { key: "preview", label: "Vista previa", icon: Eye },
 ] as const;
-type Tab = (typeof TABS)[number]["key"];
-const isTab = (value: string | null): value is Tab => TABS.some((t) => t.key === value);
+export type AssistantTab = (typeof TABS)[number]["key"];
+type Tab = AssistantTab;
 
-export default function LiveAssistantClient() {
-  const [tab, setTabState] = useState<Tab>("lives");
+/** En Ohara Studio: «lives» es Historial de lives; lo demás, Muse. */
+const STUDIO_HREF = (tab: Tab) => (tab === "lives" ? "/studio/historial" : `/studio/muse?tab=${tab}`);
+
+/**
+ * tabs: las pestañas que muestra (Ohara Studio parte el panel en Historial y
+ * Muse); una pestaña que no está aquí se abre en su sección.
+ */
+export default function LiveAssistantClient({
+  tabs = TABS.map((t) => t.key),
+  title = "Asistente del live",
+  subtitle = "La memoria del chat para que Ohara chan (tu Muse) sepa todo del live y de tu comunidad.",
+}: { tabs?: Tab[]; title?: string; subtitle?: string } = {}) {
+  const router = useRouter();
+  const shown = TABS.filter((t) => tabs.includes(t.key));
+  const isTab = useCallback((value: string | null): value is Tab => shown.some((t) => t.key === value), [shown]);
+  const [tab, setTabState] = useState<Tab>(shown[0]?.key ?? "lives");
   const overview = useApi<Overview>("view=overview");
 
   // La pestaña vive en la URL (?tab=…) para recargar o compartir sin perderla.
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get("tab");
     if (isTab(fromUrl)) setTabState(fromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const setTab = useCallback((next: Tab) => {
-    setTabState(next);
-    const url = new URL(window.location.href);
-    url.searchParams.set("tab", next);
-    window.history.replaceState(null, "", url);
-  }, []);
+  const setTab = useCallback(
+    (next: Tab) => {
+      if (!isTab(next)) {
+        router.push(STUDIO_HREF(next));
+        return;
+      }
+      setTabState(next);
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url);
+    },
+    [isTab, router]
+  );
 
   const o = overview.data;
 
@@ -50,8 +73,8 @@ export default function LiveAssistantClient() {
           <Bot className="h-6 w-6" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="text-xl font-black text-slate-900 sm:text-2xl">Asistente del live</h1>
-          <p className="hidden text-sm text-slate-500 sm:block">La memoria del chat para que Ohara chan (tu Muse) sepa todo del live y de tu comunidad.</p>
+          <h1 className="text-xl font-black text-slate-900 sm:text-2xl">{title}</h1>
+          <p className="hidden text-sm text-slate-500 sm:block">{subtitle}</p>
         </div>
         <IconButton icon={RefreshCw} label="Actualizar" onClick={overview.reload} disabled={overview.loading} />
       </header>
@@ -60,8 +83,12 @@ export default function LiveAssistantClient() {
 
       <StatusStrip overview={o} onOpen={setTab} />
 
-      <nav className="sticky top-2 z-20 grid shrink-0 grid-cols-5 gap-1 rounded-2xl border border-slate-200 bg-white/90 p-1 shadow-sm backdrop-blur">
-        {TABS.map(({ key, label, icon: Icon }) => (
+      {shown.length > 1 ? (
+      <nav
+        className="sticky top-2 z-20 grid shrink-0 gap-1 rounded-2xl border border-slate-200 bg-white/90 p-1 shadow-sm backdrop-blur"
+        style={{ gridTemplateColumns: `repeat(${shown.length}, minmax(0, 1fr))` }}
+      >
+        {shown.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             type="button"
@@ -76,6 +103,7 @@ export default function LiveAssistantClient() {
           </button>
         ))}
       </nav>
+      ) : null}
 
       {tab === "lives" ? <LivesTab onChanged={overview.reload} /> : null}
       {tab === "community" ? <CommunityTab /> : null}

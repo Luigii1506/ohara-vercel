@@ -21,8 +21,10 @@ export default function ClientLayout({
   const isSellerPage = pathname.startsWith("/seller");
   const isUserStorePage = pathname.startsWith("/user-store");
   const isOverlayPage = pathname.startsWith("/overlay");
+  // Ohara Studio trae su propio marco (barra lateral): sin el NavBar de cartas.
+  const isStudioPage = pathname === "/studio" || pathname.startsWith("/studio/");
 
-  if (isLoginPage || isSellerPage || isUserStorePage || isOverlayPage) {
+  if (isLoginPage || isSellerPage || isUserStorePage || isOverlayPage || isStudioPage) {
     return (
       <RegionProvider>
         <I18nProvider>{children}</I18nProvider>

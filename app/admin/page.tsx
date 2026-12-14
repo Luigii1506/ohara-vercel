@@ -201,48 +201,6 @@ export default function AdminDashboard() {
           description:
             "Escanea sitios oficiales (EN/Asia/JP/FR): revisa y sube alternas y exclusivas",
         },
-        {
-          href: "/admin/live-desk",
-          label: "Live Desk",
-          icon: Activity,
-          description: "Controla overlays y cartas para streaming en vivo",
-        },
-        {
-          href: "/admin/ventas",
-          label: "Ventas",
-          icon: Activity,
-          description: "Todo lo vendido (stream, Mystery y carpeta) por comprador: empacado y enviado",
-        },
-        {
-          href: "/admin/clientes",
-          label: "Clientes",
-          icon: Activity,
-          description: "Cada comprador con sus compras, chat, perfil de Muse, VIP y dirección",
-        },
-        {
-          href: "/admin/live-stream",
-          label: "Stream Palmstreet",
-          icon: Activity,
-          description: "Chat del live, cola de compras y encuestas por emoji (extensión de Chrome)",
-        },
-        {
-          href: "/admin/mystery",
-          label: "Mystery packs",
-          icon: Activity,
-          description: "Pool de cartas reales: cada compra saca 1 al azar y Ohara chan la revela en el overlay",
-        },
-        {
-          href: "/admin/live-assistant",
-          label: "Asistente (Muse)",
-          icon: Activity,
-          description: "Memoria del chat, perfiles de la comunidad y conector para tu Muse Charm",
-        },
-        {
-          href: "/admin/live-voz",
-          label: "Voz del live",
-          icon: Activity,
-          description: "Transcribe lo que dices en el stream para que Ohara chan tenga el contexto",
-        },
       ],
     },
     {
@@ -271,18 +229,6 @@ export default function AdminDashboard() {
       icon: BarChart3,
       color: "from-orange-500 to-orange-600",
       items: [
-        {
-          href: "/admin/analytics",
-          label: "Analytics Dashboard",
-          icon: BarChart3,
-          description: "View site statistics and metrics",
-        },
-        {
-          href: "/admin/users",
-          label: "User Management",
-          icon: Users,
-          description: "Manage user accounts and permissions",
-        },
         {
           href: "/admin/buylist",
           label: "Buylist",
@@ -345,6 +291,23 @@ export default function AdminDashboard() {
               </p>
             </div>
           </div>
+
+          {/* Todo el stream vive aparte, en Ohara Studio. */}
+          <Link
+            href="/studio"
+            className="mb-4 flex items-center gap-4 rounded-2xl bg-slate-950 p-5 text-white shadow-lg transition hover:bg-slate-900"
+          >
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-300 to-rose-500 text-slate-950">
+              <Activity className="h-6 w-6" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-xl font-black">Ohara Studio</span>
+              <span className="text-sm text-slate-400">
+                Panel del stream: en vivo, Mystery 24/7, pedidos y envíos, clientes, historial y Muse.
+              </span>
+            </span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-slate-400" />
+          </Link>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             <div className="rounded-2xl border border-red-100 bg-white/80 p-4 shadow-sm">

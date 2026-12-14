@@ -8,7 +8,7 @@ import { cardPrice, communityList, gossip, liveNow, searchChat, whatISaid, whoIs
  * la respuesta va como JSON). Solo lectura.
  *
  * Auth: `Authorization: Bearer <llave>` (o `x-api-key`), llave creada en
- * /admin/live-assistant (o LIVE_ASSISTANT_KEY). Ver lib/live-assistant/.
+ * /studio/muse (o LIVE_ASSISTANT_KEY). Ver lib/live-assistant/.
  */
 
 export const dynamic = "force-dynamic";

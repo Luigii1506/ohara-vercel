@@ -53,7 +53,7 @@ function load() {
     $("baseUrl").value = cfg.baseUrl;
     $("key").value = cfg.key;
     $("enabled").checked = cfg.enabled;
-    $("panel").href = `${cfg.baseUrl.replace(/\/+$/, "")}/admin/live-stream`;
+    $("panel").href = `${cfg.baseUrl.replace(/\/+$/, "")}/studio/en-vivo/stream`;
     renderStatus(cfg.status);
   });
 }
@@ -61,7 +61,7 @@ function load() {
 function save(callback) {
   const baseUrl = $("baseUrl").value.trim().replace(/\/+$/, "") || DEFAULTS.baseUrl;
   chrome.storage.local.set({ baseUrl, key: $("key").value.trim(), enabled: $("enabled").checked }, () => {
-    $("panel").href = `${baseUrl}/admin/live-stream`;
+    $("panel").href = `${baseUrl}/studio/en-vivo/stream`;
     callback?.();
   });
 }

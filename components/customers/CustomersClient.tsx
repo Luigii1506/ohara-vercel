@@ -7,7 +7,7 @@ import { Avatar } from "@/components/live-stream/ui";
 import type { CustomerListItem } from "@/lib/customers/profile";
 
 /**
- * /admin/clientes: cada persona una vez, con todas sus cuentas (Palmstreet,
+ * /studio/clientes: cada persona una vez, con todas sus cuentas (Palmstreet,
  * carpeta, invitado). Tocar = su ficha.
  */
 
@@ -203,7 +203,7 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
   const onFolder = c.identities.some((i) => i.kind !== "ps");
   const seen = ago(c.stats.lastSaleAt ?? c.lastSeenAt);
   return (
-    <Link href={`/admin/clientes/${c.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50">
+    <Link href={`/studio/clientes/${c.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50">
       <span className="relative">
         <Avatar name={c.name} url={c.avatarUrl} size={40} />
         {c.vip && (

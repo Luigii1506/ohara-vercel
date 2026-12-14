@@ -45,7 +45,7 @@ import {
 } from "@/lib/live-stream/orderQueue";
 
 /**
- * Panel /admin/live-stream (el middleware ya exige rol ADMIN en /api/admin/*).
+ * Panel /studio/en-vivo/stream (el middleware ya exige rol ADMIN en /api/admin/*).
  *
  *   GET  ?platform=palmstreet&liveId=<id|all>&afterEventId=<n>&kinds=chat,purchase
  *        → conexión de la extensión, compras, eventos recientes, encuestas.

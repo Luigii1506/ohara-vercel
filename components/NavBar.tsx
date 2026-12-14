@@ -151,6 +151,13 @@ const NavBar = () => {
 
   const adminMenuCategories = [
     {
+      category: "Stream",
+      items: [
+        // Todo el stream (en vivo, mystery, pedidos, clientes, Muse) vive en Ohara Studio.
+        { href: "/studio", label: "Ohara Studio", icon: Sparkles, description: "Panel del stream: en vivo, Mystery, pedidos, envíos y clientes" },
+      ],
+    },
+    {
       category: "Cards & Sets",
       items: [
         { href: "/admin/edit-card", label: "Edit Card", icon: Edit, description: "Modify existing cards" },
@@ -174,17 +181,11 @@ const NavBar = () => {
         { href: "/admin/missing-products", label: "Missing Products", icon: AlertTriangle, description: "Aprueba productos detectados" },
         { href: "/admin/event-scraper", label: "Scraper Lab", icon: RefreshCw, description: "Dry-run tools para scraping" },
         { href: "/admin/tcg-sync", label: "TCG Sync", icon: RefreshCw, description: "Sincroniza catálogos con TCGplayer" },
-        { href: "/admin/live-desk", label: "Live Desk", icon: Globe, description: "Overlay control para streaming y TikTok" },
-        { href: "/admin/live-stream", label: "Stream Palmstreet", icon: Globe, description: "Chat, cola de compras y encuestas del live" },
-        { href: "/admin/live-assistant", label: "Asistente (Muse)", icon: Globe, description: "Memoria del chat y comunidad para tu Muse Charm" },
-        { href: "/admin/live-voz", label: "Voz del live", icon: Globe, description: "Transcribe lo que dices para Ohara chan" },
       ],
     },
     {
       category: "Shop & Decks",
       items: [
-        { href: "/admin/ventas", label: "Ventas", icon: ShoppingBag, description: "Stream, Mystery y carpeta: quién compró, empacado y enviado" },
-        { href: "/admin/clientes", label: "Clientes", icon: ShoppingBag, description: "Compras, chat, Muse, VIP y dirección de cada comprador" },
         { href: "/admin/products", label: "Productos", icon: ShoppingBag, description: "Gestiona productos aprobados" },
         { href: "/admin/create-decks", label: "Crear Decks", icon: ShoppingBag, description: "Decks para la tienda" },
         { href: "/admin/shop-decks", label: "Gestionar Decks", icon: Layers, description: "Edita y publica decks" },

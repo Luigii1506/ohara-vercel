@@ -980,7 +980,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   // Duelo 1vs1: barra compacta en la columna (no oculta nada más).
   const duel = state.duel;
   const showDuelBar = Boolean(duel?.active && duel.phase !== "idle");
-  // Mystery packs: tablerito «quedan N» (si el dueño lo prendió en /admin/mystery).
+  // Mystery packs: tablerito «quedan N» (si el dueño lo prendió en /studio/mystery).
   const mysteryBoard = state.mystery?.board ?? null;
   // Carrusel "puedes ganar": solo si no hay carta en pantalla.
   const mysteryShowcase = state.currentCard ? null : (state.mystery?.showcase ?? null);

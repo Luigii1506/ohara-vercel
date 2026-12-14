@@ -149,11 +149,24 @@ const nextConfig = {
         permanent: true,
       },
       // El producto se llama «Mistery Pack»: que la URL con «i» también lleve al panel.
+      { source: "/admin/mistery", destination: "/studio/mystery", permanent: false },
+      // Las herramientas del stream se mudaron a Ohara Studio (/studio). Los links
+      // viejos (favoritos, extensión, README) siguen funcionando; ?tab= y ?folder= se conservan.
+      { source: "/admin/live-desk", destination: "/studio/en-vivo", permanent: false },
+      { source: "/admin/live-stream", destination: "/studio/en-vivo/stream", permanent: false },
+      { source: "/admin/live-scan", destination: "/studio/en-vivo/escaner", permanent: false },
+      { source: "/admin/mystery", destination: "/studio/mystery", permanent: false },
+      { source: "/admin/ventas", destination: "/studio/pedidos", permanent: false },
+      { source: "/admin/clientes", destination: "/studio/clientes", permanent: false },
+      { source: "/admin/clientes/:ref", destination: "/studio/clientes/:ref", permanent: false },
+      { source: "/admin/live-voz", destination: "/studio/ajustes/voz", permanent: false },
       {
-        source: "/admin/mistery",
-        destination: "/admin/mystery",
+        source: "/admin/live-assistant",
+        has: [{ type: "query", key: "tab", value: "lives" }],
+        destination: "/studio/historial",
         permanent: false,
       },
+      { source: "/admin/live-assistant", destination: "/studio/muse", permanent: false },
     ];
   },
 

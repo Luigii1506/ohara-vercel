@@ -141,7 +141,7 @@ export async function liveNow(): Promise<string> {
   });
   const recent = toLines(recentRows.reverse(), optOut);
 
-  // Lo que Ohara dijo en voz hace poco (página /admin/live-voz).
+  // Lo que Ohara dijo en voz hace poco (página /studio/ajustes/voz).
   const spoken = recent.filter((l) => l.kind === "speech" && l.voice !== "assistant" && now.getTime() - l.at.getTime() < 10 * 60 * 1000);
   if (spoken.length) {
     out.push("", "## Lo último que dijo Ohara en voz (transcrito, puede traer errores)");
@@ -487,7 +487,7 @@ export async function communityList(args: { detalle?: string; orden?: string; ca
 // ─── que_dije (voz de Ohara) ──────────────────────────────────────────────
 
 /**
- * Lo que Ohara dijo en voz (transcrito en /admin/live-voz). Con texto busca
+ * Lo que Ohara dijo en voz (transcrito en /studio/ajustes/voz). Con texto busca
  * esas palabras; sin texto, lo último. Cada frase encontrada trae las
  * reacciones del chat del minuto siguiente.
  */
@@ -505,7 +505,7 @@ export async function whatISaid(args: { texto?: string; todo?: boolean; limite?:
     const any = await prisma.liveStreamEvent.count({ where: { platform: P, kind: "speech" } });
     return any
       ? `No encontré nada${words.length ? ` con "${words.join(" ")}"` : ""} en lo que dijo Ohara (${scope}).`
-      : "Todavía no hay voz transcrita: Ohara tiene que abrir /admin/live-voz durante el live.";
+      : "Todavía no hay voz transcrita: Ohara tiene que abrir /studio/ajustes/voz durante el live.";
   }
 
   const now = new Date();

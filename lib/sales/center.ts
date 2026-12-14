@@ -14,7 +14,7 @@ import {
 } from "@/lib/customers";
 
 /**
- * Centro de ventas (/admin/ventas): junta lo vendido por los tres caminos y su
+ * Centro de ventas (/studio/pedidos): junta lo vendido por los tres caminos y su
  * empaque/envío.
  *
  *   stream  → LiveStreamOrder de Palmstreet (producto), sin las de Mystery
@@ -22,7 +22,7 @@ import {
  *   folder  → UserListClaim PAID de una carpeta (apartado o carrito), sin las reservas del pool
  *
  * Empacado: SaleFulfillment.packedAt (Mystery: MysteryDraw.packedAt, el mismo dato
- * que la pestaña Empaque de /admin/mystery). Enviado: SaleFulfillment.shippedAt.
+ * que la pestaña Empaque de /studio/mystery). Enviado: SaleFulfillment.shippedAt.
  * Compradores: cada venta trae la identidad del canal ("ps:…", "u:…", "g:…") y se
  * agrupa por su Cliente (lib/customers): `buyerKey` = "c:<customerId>".
  */
@@ -401,7 +401,7 @@ function parseKeys(value: unknown) {
   return Array.from(new Set(keys));
 }
 
-/** Empacado sí/no. Mystery = sus cartas (mismo dato que /admin/mystery → Empaque). */
+/** Empacado sí/no. Mystery = sus cartas (mismo dato que /studio/mystery → Empaque). */
 export async function setPacked(rawKeys: unknown, packed: boolean) {
   const keys = parseKeys(rawKeys);
   const mysteryOrders = keys.filter((key) => key.startsWith("mystery:")).map((key) => Number(key.split(":")[1]));

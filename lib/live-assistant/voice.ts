@@ -7,7 +7,7 @@ import { currentLive } from "./run";
 import { ASSISTANT_NAME, ASSISTANT_PLATFORM, ASSISTANT_VOICE_USERNAME } from "./types";
 
 /**
- * Voz del dueño en el stream (/admin/live-voz): lo que dice Ohara, transcrito,
+ * Voz del dueño en el stream (/studio/ajustes/voz): lo que dice Ohara, transcrito,
  * con su hora, junto al chat. Así el asistente sabe a qué le responde la gente.
  *
  * Se guarda como LiveStreamEvent `kind: "speech"` (source "mic"). `createdAt`

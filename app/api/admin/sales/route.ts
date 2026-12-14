@@ -4,7 +4,7 @@ import { MysteryError } from "@/lib/live-stream/mystery";
 import { loadSales, mergeBuyers, SalesError, setPacked, setShipped, unmergeBuyer } from "@/lib/sales/center";
 
 /**
- * Centro de ventas (/admin/ventas). Solo ADMIN (middleware de /api/admin).
+ * Centro de ventas (/studio/pedidos). Solo ADMIN (middleware de /api/admin).
  *
  *   GET  ?days=30|90|365|all[&customer=<id>]         ventas + compradores (o solo un cliente)
  *   POST { op: "pack", keys, packed }                 empacado sí/no
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("days");
   const days = raw === "all" ? null : DAY_OPTIONS.has(Number(raw)) ? Number(raw) : 90;
   const data = await loadSales(days);
-  // ?customer=<id>: solo las de ese cliente (ficha en /admin/clientes).
+  // ?customer=<id>: solo las de ese cliente (ficha en /studio/clientes).
   const customer = Number(request.nextUrl.searchParams.get("customer"));
   if (Number.isInteger(customer) && customer > 0) {
     const live = (await liveCustomerId(customer)) ?? customer;

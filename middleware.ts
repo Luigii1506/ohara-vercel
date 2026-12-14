@@ -71,7 +71,9 @@ async function guardAdminApi(request: NextRequest, pathname: string) {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isAdminRoute = pathname.startsWith("/admin");
+  // Ohara Studio (/studio) = panel del stream: mismo candado que /admin.
+  const isAdminRoute =
+    pathname.startsWith("/admin") || pathname === "/studio" || pathname.startsWith("/studio/");
   const isAdminApi =
     pathname === "/api/admin" || pathname.startsWith("/api/admin/");
 
@@ -115,6 +117,8 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/admin/:path*",
+    "/studio",
+    "/studio/:path*",
     "/api/admin/:path*",
   ],
 };

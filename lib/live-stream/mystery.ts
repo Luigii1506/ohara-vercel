@@ -1300,7 +1300,7 @@ export async function searchCardsForMystery(query: string, region: string | null
   }));
 }
 
-// ─── Salud del live 24/7 (panel de /admin/mystery) ─────────────────────────
+// ─── Salud del live 24/7 (panel de /studio/mystery) ─────────────────────────
 
 /** Una lectura del stock más vieja que esto ya no es confiable (extensión cerrada). */
 const STOCK_STALE_MS = 15 * 60_000;

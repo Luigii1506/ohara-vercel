@@ -534,7 +534,7 @@ function BuyerCard({
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1.5">
             {buyer ? (
-              <Link href={`/admin/clientes/${buyer.customerId}`} className="truncate text-base font-bold text-slate-900 hover:underline">
+              <Link href={`/studio/clientes/${buyer.customerId}`} className="truncate text-base font-bold text-slate-900 hover:underline">
                 {name}
               </Link>
             ) : (
@@ -591,7 +591,7 @@ function BuyerCard({
                 <Link2 className="h-4 w-4 text-slate-400" /> Es la misma persona que…
               </button>
               <Link
-                href={`/admin/clientes/${buyer.customerId}`}
+                href={`/studio/clientes/${buyer.customerId}`}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
               >
                 <UserRound className="h-4 w-4 text-slate-400" /> Ver ficha del cliente
@@ -1143,7 +1143,7 @@ function ShipBeforeDrawer({
 
 // ─── Ficha del cliente: sus compras ────────────────────────────────────────
 
-/** Compras de un cliente con las mismas acciones que /admin/ventas (empacar, enviar, ver la orden). */
+/** Compras de un cliente con las mismas acciones que /studio/pedidos (empacar, enviar, ver la orden). */
 export function CustomerSales({ customerId, onChange }: { customerId: number; onChange?: () => void }) {
   const { data, error, setError, loading, busy, pack, ship } = useSales(`/api/admin/sales?days=all&customer=${customerId}`);
   const { detailOrderId, setDetailOrderId, folderSale, setFolderSale, openSale } = useSaleDetail();

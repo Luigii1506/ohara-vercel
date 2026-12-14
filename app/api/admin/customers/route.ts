@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { listCustomers } from "@/lib/customers/profile";
 
-/** Clientes (/admin/clientes). Solo ADMIN (middleware de /api/admin). */
+/** Clientes (/studio/clientes). Solo ADMIN (middleware de /api/admin). */
 
 export const dynamic = "force-dynamic";
 

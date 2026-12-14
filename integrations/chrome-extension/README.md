@@ -2,7 +2,7 @@
 
 Lee el chat del broadcast de Palmstreet (`seller.palmstreet.com/seller/broadcast…`)
 y lo manda a Ohara. Allí se arma la **cola de compras**, las **encuestas por
-emoji/palabra** y el feed de chat: `/admin/live-stream`.
+emoji/palabra** y el feed de chat: `/studio/en-vivo/stream`.
 
 ```
 Pestaña del broadcast (con tu sesión de Palmstreet)
@@ -69,7 +69,7 @@ aviso rojo "Ohara Live se actualizó", recárgala.
 
 ## Guías de J&T (v0.4.0)
 
-En `/admin/live-stream` → pestaña **Envíos**, «Generar guía» manda los datos del
+En `/studio/en-vivo/stream` → pestaña **Envíos**, «Generar guía» manda los datos del
 comprador a la extensión y esta abre `vip.jtjms-mx.com/singleOrder` y llena el
 formulario sola (destinatario, CP → colonia, mercancía, medidas, cobro, servicio,
 número de pedido). Un recuadro arriba a la derecha dice qué quedó lleno y marca en
@@ -108,7 +108,7 @@ y manda SOLO id, nombre, cantidad, disponibilidad y precio de cada producto a
 `/api/live/stream/ingest` como `{ stock: { complete, products } }` (solo la lectura más reciente,
 `stockPending` en storage, se reintenta en cada latido). No cambia nada en Palmstreet.
 
-En Ohara: `/admin/mystery` → salud compara la cantidad del producto del pool con las cartas que quedan
+En Ohara: `/studio/mystery` → salud compara la cantidad del producto del pool con las cartas que quedan
 (rojo si Palmstreet puede vender sobres sin carta).
 
 ## Direcciones de envío y mensaje del link (v0.7.0)
@@ -131,7 +131,7 @@ En Ohara: `/admin/mystery` → salud compara la cantidad del producto del pool c
 | Guardado + procesadores | `lib/live-stream/ingest.ts` |
 | Lista de órdenes (backfill + estados) | `lib/live-stream/platformOrders.ts` |
 | API del panel (ADMIN) | `app/api/admin/live-stream/route.ts` (+ `orders/[id]`) |
-| Panel | `app/admin/live-stream` → `components/live-stream/LiveStreamClient.tsx` |
+| Panel | `app/studio/en-vivo/stream` → `components/live-stream/LiveStreamClient.tsx` |
 
 Variable de entorno: `LIVE_STREAM_INGEST_KEY` (si no existe se acepta `LIVE_DEVICE_KEY`).
 Al publicar una versión nueva de la extensión, sube también

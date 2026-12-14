@@ -20,7 +20,7 @@ import {
   X,
 } from "lucide-react";
 import LiveVoiceClient from "@/components/live-voice/LiveVoiceClient";
-import { STUDIO_SECTIONS, STUDIO_VOICE_PATH, studioSectionOf, studioTabOf, type StudioSectionKey } from "@/lib/studio/nav";
+import { STUDIO_HOME, STUDIO_SECTIONS, STUDIO_VOICE_PATH, studioSectionOf, studioTabOf, type StudioSectionKey } from "@/lib/studio/nav";
 
 /**
  * Marco de Ohara Studio (/studio): barra lateral (abajo en celular), estado del
@@ -186,7 +186,7 @@ function StatusPills({ status, now, micOn }: { status: Status | null; now: numbe
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <Link href="/studio" className="flex min-w-0 items-center gap-2.5">
+    <Link href={STUDIO_HOME} className="flex min-w-0 items-center gap-2.5">
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-300 to-rose-500 text-slate-950 shadow-[0_0_0_1px_rgba(255,255,255,0.15)_inset]">
         <Clapperboard className="h-4 w-4" />
       </span>

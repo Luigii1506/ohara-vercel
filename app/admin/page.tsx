@@ -294,7 +294,7 @@ export default function AdminDashboard() {
 
           {/* Todo el stream vive aparte, en Ohara Studio. */}
           <Link
-            href="/studio"
+            href="/studio/en-vivo"
             className="mb-4 flex items-center gap-4 rounded-2xl bg-slate-950 p-5 text-white shadow-lg transition hover:bg-slate-900"
           >
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-300 to-rose-500 text-slate-950">

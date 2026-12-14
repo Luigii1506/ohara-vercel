@@ -154,7 +154,7 @@ const NavBar = () => {
       category: "Stream",
       items: [
         // Todo el stream (en vivo, mystery, pedidos, clientes, Muse) vive en Ohara Studio.
-        { href: "/studio", label: "Ohara Studio", icon: Sparkles, description: "Panel del stream: en vivo, Mystery, pedidos, envíos y clientes" },
+        { href: "/studio/en-vivo", label: "Ohara Studio", icon: Sparkles, description: "Panel del stream: en vivo, Mystery, pedidos, envíos y clientes" },
       ],
     },
     {

@@ -149,6 +149,9 @@ const nextConfig = {
         permanent: true,
       },
       // El producto se llama «Mistery Pack»: que la URL con «i» también lleve al panel.
+      // /studio → En vivo aquí (no con redirect() en la página: Next lo manda dentro del HTML y el
+      // router truena al hidratar con React #310).
+      { source: "/studio", destination: "/studio/en-vivo", permanent: false },
       { source: "/admin/mistery", destination: "/studio/mystery", permanent: false },
       // Las herramientas del stream se mudaron a Ohara Studio (/studio). Los links
       // viejos (favoritos, extensión, README) siguen funcionando; ?tab= y ?folder= se conservan.

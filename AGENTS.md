@@ -571,6 +571,10 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
   `lib/shipping/platformImport.ts` guarda `PlatformShippingSnapshot` por comprador (sin teléfono: Palmstreet
   no lo da; estado ISO → nombre J&T `MX_STATES`; colonia adivinada por CP `guessColonia`). NO toca
   `ShippingAddress`: es solo la base que el comprador confirma en su link.
+- **«Llenaron el formulario»** (`lib/shipping/formLog.ts` + `FormSubmissionsCard.tsx`, arriba de Envíos; GET
+  `?view=form`): cada envío de /envio con a quién se unió (automático por usuario) y su estado: Completa ·
+  Revisar (nueva vs antes, «Aceptar» = `review_ok`) · Esperando su dirección de Palmstreet · No encontrado
+  (escribió mal su usuario: «Unir» = `op: link_submission` → `linkSubmission`, sin revisión porque lo hizo el dueño).
 - **«Por confirmar dirección»** (`lib/shipping/confirmQueue.ts` + `ConfirmQueueCard.tsx`, arriba de Envíos):
   compradores con ventas sin enviar (o vistos en Palmstreet) sin dirección guardada o con cambio por revisar.
   «Mandar link» crea el link y, con la extensión 0.7.0, abre su chat de Palmstreet (`?user_id=`) con el

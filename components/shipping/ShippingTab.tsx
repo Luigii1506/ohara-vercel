@@ -1,6 +1,7 @@
 "use client";
 
 import ConfirmQueueCard from "./ConfirmQueueCard";
+import FormSubmissionsCard from "./FormSubmissionsCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -160,6 +161,7 @@ export default function ShippingTab({ liveId }: { liveId: string | null }) {
         ))}
       </div>
 
+      <FormSubmissionsCard flash={flash} />
       <ConfirmQueueCard ext={ext} flash={flash} />
 
       <OpenFormCard />

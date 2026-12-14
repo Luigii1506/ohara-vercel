@@ -208,6 +208,12 @@ export default function AdminDashboard() {
           description: "Controla overlays y cartas para streaming en vivo",
         },
         {
+          href: "/admin/ventas",
+          label: "Ventas",
+          icon: Activity,
+          description: "Todo lo vendido (stream, Mystery y carpeta) por comprador: empacado y enviado",
+        },
+        {
           href: "/admin/live-stream",
           label: "Stream Palmstreet",
           icon: Activity,

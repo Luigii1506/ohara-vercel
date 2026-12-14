@@ -484,6 +484,26 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
 
 ---
 
+## 🧾 Centro de ventas (`/admin/ventas`)
+
+Todo lo vendido en un lugar, por comprador (o por fecha), con dos pasos: **Empacado** y **Enviado** (decisión del dueño:
+nada de "Entregado").
+
+- `lib/sales/center.ts` (`loadSales`): junta **stream** (LiveStreamOrder de Palmstreet que no es Mystery; sin rechazadas,
+  canceladas/reembolsadas ni `sandbox-local`), **mystery** (orden con MysteryDraw: una venta por orden con sus cartas; sin
+  devueltas) y **folder** (UserListClaim `PAID`, sin reservas `reserved:`; pesos del link de Mercado Pago si lo hubo).
+- Estado: `SaleFulfillment` (`saleKey` = `stream:<orderId>` | `mystery:<orderId>` | `folder:<claimId>`: `packedAt`, `shippedAt`,
+  `trackingNumber`). El empacado de Mystery es `MysteryDraw.packedAt` (el mismo de /admin/mystery → Empaque).
+- Compradores: `ps:<viewerKeyOf>` (Palmstreet; mismo usuario con/sin userId = uno), `u:<userId>` / `g:<guestKey>` (carpeta).
+  Se unen A MANO («Es la misma persona», `SaleBuyerAlias` alias → primary; «Separar»). Mismo nombre en otro canal = solo
+  sugerencia con botón «Unir».
+- API `app/api/admin/sales` (GET `?days=30|90|365|all`; POST `op: pack | ship | merge | unmerge`).
+- UI `components/sales/SalesClient.tsx`: números (por empacar / por enviar / vendido), filtros de etapa y canal, buscador
+  (comprador, carta, producto, guía), tarjeta por comprador (✓ por venta, «Empacar», «Marcar enviado» + guía opcional) y
+  ⋯ → «Marcar enviadas las de antes de…» (arranque: lo viejo ya se mandó).
+
+---
+
 ## 📦 Envíos y guías J&T (`/envio`, Live Desk → Envíos)
 
 Los compradores del stream dejan su dirección en Ohara y el panel arma la guía de J&T sin teclear.

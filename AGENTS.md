@@ -304,7 +304,7 @@ las 10 páginas sueltas en /admin eran confusas.
   |---|---|---|
   | En vivo | `/studio/en-vivo` | TODO el live en una pantalla (ver abajo); `/escaner` = escáner; `/stream` = panel completo (lives anteriores, depurar; desde el ⋯) |
   | Mystery 24/7 | `/studio/mystery` | Pools, sorteos, empaque y salud |
-  | Pedidos | `/studio/pedidos` | Ventas; `/envios` = envíos y direcciones |
+  | Pedidos | `/studio/pedidos` | Ventas y envíos (por comprador: empacar, dirección, guía, enviado); `/envios` = Direcciones |
   | Clientes | `/studio/clientes[/ref]` | Ficha de cada comprador |
   | Historial de lives | `/studio/historial` | Lives (resumen, conversación, repetición) |
   | Muse | `/studio/muse` | Conexión, comunidad, lore y vista previa |
@@ -321,8 +321,20 @@ las 10 páginas sueltas en /admin eran confusas.
   `/admin/live-assistant`, `/admin/live-voz` y `/admin/live-scan` redirigen a su lugar en `next.config.mjs`.
   Conservan `?tab=` y `?folder=`.
 - **Lo nuevo del stream va en `/studio`, nunca en `/admin`.**
-- **Fases que faltan** (la 2, En vivo en una pantalla, ya está):
-  3. Pedidos: Ventas + Envíos en una lista por comprador.
+- **Pedidos = ventas + envíos** (fase 3):
+  - Cada comprador de Ventas trae `shipping` (`lib/shipping/salesShipping.ts` → `BuyerShipping`, en `components/sales/BuyerShipping.tsx`).
+  - Estados: `ready` | `review` (cambió por link) | `extras` (tiene la de Palmstreet, falta teléfono y colonia) | `missing` |
+    `web` (solo carpeta, sin link).
+  - «Generar guía» = `op: guide` de `/api/admin/sales`. Lleva TODO lo que tiene sin enviar, sin importar el filtro: una
+    caja, `Shipment.saleKeys`, `liveId` null.
+  - Pegar el número de guía = `op: tracking`: esas ventas quedan enviadas con esa guía.
+  - «Mandar link», «Está bien, usarla» y editar usan `/api/admin/shipping`.
+  - La pestaña Direcciones (`ShippingTab mode="addresses"`) queda con el formulario, Por confirmar, el link para todos,
+    los pendientes y los ajustes de J&T.
+  - El flujo por live (`prepareGuide` con `liveId`) sigue en el panel completo del stream.
+  - **Extensión 0.8.0**: el puente de la página (`ohara-page.js` + `isOharaAdmin`) corre también en `/studio/*`. Con la
+    0.7.0 en Studio, «Generar guía» y «Mandar link» caen a copiar.
+- **Fases que faltan** (ya están la 2, En vivo en una pantalla, y la 3, Pedidos):
   4. Clientes absorbe Comunidad de Muse; VIP y unir en un solo lugar.
   5. Homologar la UI y quitar duplicados.
 
@@ -556,7 +568,8 @@ nada de "Entregado").
 - Compradores = Clientes (ver abajo): cada venta trae su cuenta (`sourceBuyerKey`) y se agrupa por `c:<customerId>`.
   Se unen A MANO («Es la misma persona» = `mergeCustomers`; «Separar» = `splitIdentity`). Mismo nombre en otro canal =
   solo sugerencia con botón «Unir». `SaleBuyerAlias` es obsoleta (el backfill la convierte).
-- API `app/api/admin/sales` (GET `?days=30|90|365|all`; POST `op: pack | ship | merge | unmerge`).
+- API `app/api/admin/sales` (GET `?days=30|90|365|all`, trae `presets` de J&T; POST `op: pack | ship | merge | unmerge |
+  guide | tracking`). Cada comprador trae `shipping` (ver Ohara Studio → Pedidos).
 - UI `components/sales/SalesClient.tsx`: números (por empacar / por enviar / vendido), filtros de etapa y canal, buscador
   (comprador, carta, producto, guía), tarjeta por comprador (✓ por venta, «Empacar», «Marcar enviado» + guía opcional) y
   ⋯ → «Marcar enviadas las de antes de…» (arranque: lo viejo ya se mandó).

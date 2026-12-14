@@ -2185,6 +2185,9 @@ model Shipment {
   username       String
   liveId         String?
   orderIds       Int[]
+  /// Ventas del paquete (lib/sales/center: "stream:<id>" | "mystery:<id>" | "folder:<id>"). Guía hecha desde
+  /// Ohara Studio → Pedidos: al guardar el número de guía esas ventas quedan enviadas.
+  saleKeys       String[]  @default([])
   carrier        String    @default("jt")
   address        Json
   parcel         Json

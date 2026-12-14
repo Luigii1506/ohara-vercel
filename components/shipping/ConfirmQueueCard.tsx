@@ -105,7 +105,7 @@ export default function ConfirmQueueCard({ ext, flash }: { ext: string | null; f
           ) : null}
           {!extensionCanMessage(ext) && list.some((r) => r.userId) ? (
             <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
-              Con la extensión 0.7.0, «Mandar link» abre su chat de Palmstreet con el mensaje ya escrito. Mientras, usa «Copiar».
+              Con la extensión 0.8.0, «Mandar link» abre su chat de Palmstreet con el mensaje ya escrito. Mientras, usa «Copiar».
             </p>
           ) : null}
           <ul className="flex flex-col divide-y divide-slate-100">

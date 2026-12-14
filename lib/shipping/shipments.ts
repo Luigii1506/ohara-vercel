@@ -93,11 +93,11 @@ async function liveOrders(liveId: string) {
   return rows.filter((row) => !isPlatformVoided(row));
 }
 
-const summaryOf = (orders: Pick<OrderRow, "quantity" | "productName">[]) =>
+export const summaryOf = (orders: Pick<OrderRow, "quantity" | "productName">[]) =>
   orders.map((o) => `${o.quantity > 1 ? `${o.quantity}× ` : ""}${o.productName}`).join(" · ");
 
 /** Direcciones de estos compradores (por llave, o por nombre si la llave cambió). */
-async function addressesFor(buyers: { buyerKey: string; username: string }[]) {
+export async function addressesFor(buyers: { buyerKey: string; username: string }[]) {
   type Row = Awaited<ReturnType<typeof prisma.shippingAddress.findMany>>[number];
   if (!buyers.length) return new Map<string, Row>();
   // Otras cuentas de Palmstreet de la misma persona (lib/customers): su dirección también vale.
@@ -199,6 +199,26 @@ export async function shippingOverview(liveId: string | null) {
 
 // ─── Preparar la guía ──────────────────────────────────────────────────────
 
+/** El paquete: tamaño elegido (o el primero) + lo que se cambió a mano + valores por defecto de J&T. */
+export async function buildParcel(presetKey?: string | null, override?: Partial<Parcel>): Promise<Parcel> {
+  const settings = await getShippingSettings();
+  const preset = settings.presets.find((p) => p.key === presetKey) ?? settings.presets[0] ?? DEFAULT_PRESETS[0];
+  const o = override ?? {};
+  return {
+    ...settings.defaults,
+    presetKey: preset.key,
+    weightKg: clampNum(o.weightKg ?? preset.weightKg, 0.1, 30, preset.weightKg),
+    lengthCm: o.lengthCm === undefined ? preset.lengthCm : o.lengthCm,
+    widthCm: o.widthCm === undefined ? preset.widthCm : o.widthCm,
+    heightCm: o.heightCm === undefined ? preset.heightCm : o.heightCm,
+    pieces: clampNum(o.pieces ?? 1, 1, 999, 1),
+    ...(o.itemType ? { itemType: String(o.itemType) } : {}),
+    ...(o.content ? { content: String(o.content).slice(0, 20) } : {}),
+    ...(o.insured ? { insured: o.insured === "Sí" ? "Sí" : "No" } : {}),
+    ...(o.remarks !== undefined ? { remarks: String(o.remarks).slice(0, 256) } : {}),
+  };
+}
+
 export async function prepareGuide(input: {
   buyerKey: string;
   liveId: string;
@@ -217,22 +237,7 @@ export async function prepareGuide(input: {
     return { ok: false as const, error: "Cambió su dirección por el link: revísala en «Por confirmar» antes de la guía." };
   }
 
-  const settings = await getShippingSettings();
-  const preset = settings.presets.find((p) => p.key === input.presetKey) ?? settings.presets[0] ?? DEFAULT_PRESETS[0];
-  const o = input.parcel ?? {};
-  const parcel: Parcel = {
-    ...settings.defaults,
-    presetKey: preset.key,
-    weightKg: clampNum(o.weightKg ?? preset.weightKg, 0.1, 30, preset.weightKg),
-    lengthCm: o.lengthCm === undefined ? preset.lengthCm : o.lengthCm,
-    widthCm: o.widthCm === undefined ? preset.widthCm : o.widthCm,
-    heightCm: o.heightCm === undefined ? preset.heightCm : o.heightCm,
-    pieces: clampNum(o.pieces ?? 1, 1, 999, 1),
-    ...(o.itemType ? { itemType: String(o.itemType) } : {}),
-    ...(o.content ? { content: String(o.content).slice(0, 20) } : {}),
-    ...(o.insured ? { insured: o.insured === "Sí" ? "Sí" : "No" } : {}),
-    ...(o.remarks !== undefined ? { remarks: String(o.remarks).slice(0, 256) } : {}),
-  };
+  const parcel = await buildParcel(input.presetKey, input.parcel);
   const snapshot = pickAddress(address) as AddressInput;
   const orderIds = orders.map((r) => r.id);
 

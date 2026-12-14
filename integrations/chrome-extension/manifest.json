@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ohara Live — Palmstreet",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Lee el chat y las órdenes del broadcast de Palmstreet y los manda a Ohara (cola de compras, encuestas…), llena las guías de J&T y deja escrito el link de envío en el chat del comprador (no lo envía).",
   "permissions": [
     "storage",
@@ -46,7 +46,12 @@
         "https://oharatcg.com/admin/*",
         "https://*.vercel.app/admin/*",
         "http://localhost/admin/*",
-        "http://127.0.0.1/admin/*"
+        "http://127.0.0.1/admin/*",
+        "https://www.oharatcg.com/studio/*",
+        "https://oharatcg.com/studio/*",
+        "https://*.vercel.app/studio/*",
+        "http://localhost/studio/*",
+        "http://127.0.0.1/studio/*"
       ],
       "js": [
         "ohara-page.js"

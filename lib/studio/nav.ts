@@ -47,8 +47,8 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     hint: "Lo vendido: empacar, enviar y direcciones",
     mobile: true,
     tabs: [
-      { href: "/studio/pedidos", label: "Ventas" },
-      { href: "/studio/pedidos/envios", label: "Envíos y direcciones" },
+      { href: "/studio/pedidos", label: "Ventas y envíos" },
+      { href: "/studio/pedidos/envios", label: "Direcciones" },
     ],
   },
   { key: "clientes", href: "/studio/clientes", label: "Clientes", hint: "Cada comprador con todo lo suyo", mobile: true },

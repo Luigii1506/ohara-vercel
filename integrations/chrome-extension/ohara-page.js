@@ -1,5 +1,5 @@
 /*
- * Ohara Live — en las páginas /admin de Ohara.
+ * Ohara Live — en las páginas /admin y /studio (Ohara Studio, desde la 0.8.0) de Ohara.
  *
  * Puente con el panel de Envíos: marca <html data-ohara-ext="versión"> para que
  * el panel sepa que la extensión está, y pasa "Generar guía" (abre J&T) y

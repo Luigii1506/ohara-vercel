@@ -28,6 +28,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Avatar } from "@/components/live-stream/ui";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
 import type { Sale, SaleBuyer, SaleChannel, SaleKind } from "@/lib/sales/center";
+import type { ParcelPreset } from "@/lib/shipping/address";
+import { useExtensionVersion } from "@/components/shipping/extensionBridge";
+import BuyerShipping from "./BuyerShipping";
 
 /**
  * Centro de ventas: todo lo vendido (stream, Mystery, carpeta) por comprador o por
@@ -86,7 +89,20 @@ const norm = (text: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-type SalesData = { sales: Sale[]; buyers: SaleBuyer[] };
+/** presets: tamaños de paquete de J&T (Envíos → ajustes) para «Generar guía». */
+type SalesData = { sales: Sale[]; buyers: SaleBuyer[]; presets?: ParcelPreset[] };
+
+/** Ventas sin enviar de cada comprador, sin importar el filtro de la lista (van juntas en la caja). */
+function useUnshipped(sales: Sale[] | undefined) {
+  return useMemo(() => {
+    const map = new Map<string, Sale[]>();
+    for (const sale of sales ?? []) {
+      if (sale.shippedAt || !packable(sale)) continue;
+      map.set(sale.buyerKey, [...(map.get(sale.buyerKey) ?? []), sale]);
+    }
+    return map;
+  }, [sales]);
+}
 
 /** Ventas de `url` + acciones (empacar, enviar, unir) con cambio al momento. */
 function useSales(url: string) {
@@ -179,6 +195,8 @@ export default function SalesClient() {
   const [mergeFrom, setMergeFrom] = useState<SaleBuyer | null>(null);
   const [showBefore, setShowBefore] = useState(false);
   const { detailOrderId, setDetailOrderId, folderSale, setFolderSale, openSale } = useSaleDetail();
+  const ext = useExtensionVersion();
+  const unshippedByBuyer = useUnshipped(data?.sales);
 
   const buyersByKey = useMemo(() => new Map((data?.buyers ?? []).map((buyer) => [buyer.key, buyer])), [data?.buyers]);
 
@@ -432,6 +450,17 @@ export default function SalesClient() {
               onMerge={() => buyer && setMergeFrom(buyer)}
               onMergeWith={(into) => act({ op: "merge", from: key, into: into.key })}
               onUnmerge={(alias) => act({ op: "unmerge", key: alias })}
+              shippingSlot={
+                buyer ? (
+                  <BuyerShipping
+                    buyer={buyer}
+                    unshipped={unshippedByBuyer.get(key) ?? []}
+                    presets={data.presets ?? []}
+                    ext={ext}
+                    onChanged={load}
+                  />
+                ) : null
+              }
             />
           ))}
         </div>
@@ -504,8 +533,11 @@ function BuyerCard({
   onMergeWith,
   onUnmerge,
   compact = false,
+  shippingSlot = null,
 }: {
   compact?: boolean;
+  /** Dirección y guía del comprador (BuyerShipping), arriba de las acciones del paquete. */
+  shippingSlot?: React.ReactNode;
   buyer: SaleBuyer | undefined;
   sales: Sale[];
   busy: boolean;
@@ -642,6 +674,8 @@ function BuyerCard({
           <SaleRow key={sale.key} sale={sale} busy={busy} onPack={onPack} />
         ))}
       </ul>
+
+      {shippingSlot ? <div className="pt-3">{shippingSlot}</div> : null}
 
       {/* Acciones del paquete completo */}
       {(toPack.length > 0 || toShip.length > 0 || shipped.length > 0) && (
@@ -1145,8 +1179,10 @@ function ShipBeforeDrawer({
 
 /** Compras de un cliente con las mismas acciones que /studio/pedidos (empacar, enviar, ver la orden). */
 export function CustomerSales({ customerId, onChange }: { customerId: number; onChange?: () => void }) {
-  const { data, error, setError, loading, busy, pack, ship } = useSales(`/api/admin/sales?days=all&customer=${customerId}`);
+  const { data, error, setError, loading, busy, load, pack, ship } = useSales(`/api/admin/sales?days=all&customer=${customerId}`);
   const { detailOrderId, setDetailOrderId, folderSale, setFolderSale, openSale } = useSaleDetail();
+  const ext = useExtensionVersion();
+  const unshippedByBuyer = useUnshipped(data?.sales);
   const buyer = data?.buyers[0];
   const sales = (data?.sales ?? []).filter(packable);
   const after =
@@ -1184,6 +1220,20 @@ export function CustomerSales({ customerId, onChange }: { customerId: number; on
           onMerge={() => {}}
           onMergeWith={() => {}}
           onUnmerge={() => {}}
+          shippingSlot={
+            buyer ? (
+              <BuyerShipping
+                buyer={buyer}
+                unshipped={unshippedByBuyer.get(buyer.key) ?? []}
+                presets={data?.presets ?? []}
+                ext={ext}
+                onChanged={() => {
+                  load();
+                  onChange?.();
+                }}
+              />
+            ) : null
+          }
         />
       )}
       <OrderDetailDialog

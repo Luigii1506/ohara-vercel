@@ -287,7 +287,8 @@ ensureAlarm();
 const JT_ORIGIN = "https://vip.jtjms-mx.com";
 const JT_ORDER_URL = `${JT_ORIGIN}/singleOrder`;
 const JT_PENDING_TTL_MS = 15 * 60_000;
-const OHARA_ADMIN_RE = /^(https:\/\/(www\.)?oharatcg\.com|https:\/\/[^/]+\.vercel\.app|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)\/admin\//;
+// /admin y Ohara Studio (/studio, desde la 0.8.0: ahí viven Pedidos y Envíos).
+const OHARA_ADMIN_RE = /^(https:\/\/(www\.)?oharatcg\.com|https:\/\/[^/]+\.vercel\.app|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)\/(admin|studio)\//;
 
 const isOharaAdmin = (sender) => Boolean(sender && sender.url && OHARA_ADMIN_RE.test(sender.url));
 

@@ -4,6 +4,7 @@ import { packMysteryDraws } from "@/lib/live-stream/mystery";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { isPlatformVoided } from "@/lib/live-stream/types";
 import { RESERVED_KEY_PREFIX } from "@/lib/lists/claims";
+import { shippingForCustomers, type BuyerShipping } from "@/lib/shipping/salesShipping";
 import {
   CustomerError,
   ensureCustomers,
@@ -91,6 +92,8 @@ export type SaleBuyer = {
   address: string | null;
   /** Sus cuentas (Palmstreet, web, invitado); con 2+ se puede «Separar». */
   identities: { key: string; label: string; kind: "ps" | "u" | "g" }[];
+  /** Dirección y guía abierta (lib/shipping/salesShipping): Pedidos manda link, arma la guía y la marca enviada. */
+  shipping: BuyerShipping | null;
 };
 
 const PALMSTREET = "palmstreet";
@@ -371,6 +374,12 @@ export async function loadSales(days: number | null) {
       })
     : [];
   const addressOf = new Map(addresses.map((row) => [`ps:${row.buyerKey}`, `${row.city}, ${row.state}`]));
+  const shippingOf = await shippingForCustomers(
+    customers.map((c) => ({ customerId: c.id, identities: c.identities }))
+  ).catch((error) => {
+    console.error("[sales] shipping:", error);
+    return new Map<number, BuyerShipping>();
+  });
 
   const buyers: SaleBuyer[] = customers.map((customer) => {
     const infos = customer.identities
@@ -384,6 +393,7 @@ export async function loadSales(days: number | null) {
       contact: infos.find((info) => info.contact)?.contact ?? null,
       address: customer.identities.map((i) => addressOf.get(i.key)).find(Boolean) ?? null,
       identities: customer.identities.map((i) => ({ key: i.key, label: i.label, kind: kindOf(i.key) })),
+      shipping: shippingOf.get(customer.id) ?? null,
     };
   });
 

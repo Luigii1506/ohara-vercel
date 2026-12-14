@@ -402,7 +402,10 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   segura se oculta. Cada sobre sale UNA sola vez (el dueño no quiere repeticiones: parecen otra venta). `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
 - Sandbox: Live Desk → Fila de prueba → «Mystery» (usa el `productMatch` del pool activo; saca cartas de verdad y
   «Borrar todas» las regresa). Las órdenes `sandbox-local` solo se sortean en local y solo las ve el overlay de prueba.
-- Admin: crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
+- Admin (`components/mystery/MysteryAdminClient.tsx`): arriba siempre el pool elegido (selector), Activar/Pausar, barra
+  de progreso, números clave y avisos de una línea con «Ver»; lo demás por pestañas (`?tab=`): Resumen (salud, lo último
+  que salió, hits dentro) · Cargar cartas (carpeta | catálogo; `?folder=…#armar` abre aquí) · Revisión · Cartas · Ventas
+  (buscador) · Empaque · Videos. Crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
   con «Devolver al pool» (cancelaciones). Un pool con sorteos no se borra (se cierra). Cada carta dice a quién le salió;
   cada fila del registro se abre con TODO de la compra (comprador e id, orden, pago/estado en Palmstreet, horas, si OBS
   la mostró) y dónde está la carta en la carpeta: reservas `reserved:mystery-<poolId>` (ver Apartados).

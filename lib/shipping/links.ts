@@ -345,7 +345,7 @@ export async function applyPendingExtras(buyers: { buyerKey: string; userId: str
 }
 
 /** Usuario de Palmstreet escrito a mano → comprador (con su id si lo conocemos por su pedido). */
-async function resolveBuyer(username: string): Promise<Buyer> {
+export async function resolveBuyer(username: string): Promise<Buyer> {
   const clean = username.replace(/^@+/, "").trim();
   const snap = await prisma.platformShippingSnapshot.findFirst({
     where: { platform: PLATFORM, username: { equals: clean, mode: "insensitive" } },
@@ -444,6 +444,36 @@ export async function confirmFromChat(platform: string, author: { userId: string
     data: { confirmedAt: new Date(), buyerKey: buyerKeyOf(author), username: author.username, userId: author.userId },
   });
   return true;
+}
+
+/**
+ * El dueño une a mano un envío del formulario con un comprador (escribió mal su
+ * usuario, o era un código viejo sin confirmar). Lo hizo el dueño: sin revisión.
+ */
+export async function linkSubmission(linkId: number, username: string) {
+  const link = await prisma.shippingLink.findUnique({ where: { id: linkId } });
+  if (!link || !link.code || !link.draft) return { ok: false as const, error: "No encontré ese envío." };
+  const clean = username.replace(/^@+/, "").trim();
+  if (clean.length < 2) return { ok: false as const, error: "Escribe su usuario de Palmstreet." };
+  const buyer = await resolveBuyer(clean);
+  const buyerKey = buyerKeyOf(buyer);
+  if (isExtrasDraft(link.draft)) {
+    const applied = await applyExtras(buyer, link.draft, "owner");
+    if (!applied && !buyer.userId) return { ok: false as const, error: `No tengo la dirección de Palmstreet de @${clean}: revisa el usuario.` };
+  } else {
+    const valid = validateAddress(link.draft as Record<string, unknown>);
+    if (!valid.ok) return { ok: false as const, error: "La dirección está incompleta." };
+    await upsertAddress(buyer, valid.address, "owner");
+  }
+  // Lo que quedó a nombre del usuario mal escrito ya no sirve.
+  if (link.buyerKey && link.buyerKey !== buyerKey && link.buyerKey.startsWith("name:")) {
+    await prisma.shippingAddress.deleteMany({ where: { platform: PLATFORM, buyerKey: link.buyerKey } });
+  }
+  await prisma.shippingLink.update({
+    where: { id: link.id },
+    data: { buyerKey, userId: buyer.userId, username: buyer.username, confirmedAt: link.confirmedAt ?? new Date() },
+  });
+  return { ok: true as const, username: buyer.username };
 }
 
 /** El dueño confirma a mano una dirección del formulario abierto para un comprador. */

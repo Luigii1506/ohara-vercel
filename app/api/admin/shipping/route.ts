@@ -4,7 +4,8 @@ import prisma from "@/lib/prisma";
 import { getCurrentLiveId } from "@/lib/live-stream/orderQueue";
 import { validateAddress } from "@/lib/shipping/address";
 import { confirmQueue } from "@/lib/shipping/confirmQueue";
-import { confirmDraftForBuyer, createPersonalLink, markAddressReviewed, upsertAddress } from "@/lib/shipping/links";
+import { formSubmissions } from "@/lib/shipping/formLog";
+import { confirmDraftForBuyer, createPersonalLink, linkSubmission, markAddressReviewed, upsertAddress } from "@/lib/shipping/links";
 import {
   cancelShipment,
   prepareGuide,
@@ -17,6 +18,8 @@ import {
  * Envíos del live (/admin/live-stream → Envíos). Solo ADMIN (middleware).
  *  GET ?liveId=                 compradores del live con dirección y guía, pendientes, ajustes.
  *  GET ?view=confirm            «Por confirmar»: a quién mandarle su link (lib/shipping/confirmQueue).
+ *  GET ?view=form               «Llenaron el formulario»: cada envío de /envio y a quién se unió.
+ *  POST op=link_submission      el dueño une un envío del formulario con un usuario { linkId, username }
  *  POST op=link                 link personal (anula el anterior) → { url, message }
  *  POST op=review_ok            el dueño revisó un cambio de dirección hecho por link
  *  POST op=save_address         el dueño escribe/corrige una dirección
@@ -39,6 +42,9 @@ const linkMessage = (username: string, url: string) =>
   `Hola @${username} 👋 Soy Ohara TCG. Para mandarte tus compras necesito confirmar tus datos de envío: ${url} · Es tu link personal (no lo compartas), vence en 7 días. Ahí ves tus datos tapados, los confirmas y agregas tu teléfono. ¡Gracias!`;
 
 export async function GET(request: NextRequest) {
+  if (request.nextUrl.searchParams.get("view") === "form") {
+    return NextResponse.json({ rows: await formSubmissions() }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (request.nextUrl.searchParams.get("view") === "confirm") {
     return NextResponse.json({ rows: await confirmQueue() }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -57,6 +63,11 @@ export async function POST(request: NextRequest) {
       const origin = request.headers.get("origin") || request.nextUrl.origin;
       const url = `${origin}/envio/${token}`;
       return NextResponse.json({ url, message: linkMessage(buyer.username, url) });
+    }
+    case "link_submission": {
+      const result = await linkSubmission(Number(body.linkId), String(body.username ?? ""));
+      if (!result.ok) return NextResponse.json({ error: result.error }, { status: 422 });
+      return NextResponse.json(result);
     }
     case "review_ok": {
       const buyerKey = String(body.buyerKey ?? "");

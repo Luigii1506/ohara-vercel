@@ -27,7 +27,12 @@ export type SaleItem = {
   valueMxn: number | null;
   tier?: string;
   packed: boolean;
+  /** Dónde está en la carpeta ("Pág 9 · F2 · C1"), para sacarla al empacar. */
+  spot: string | null;
 };
+
+/** Cómo se vendió: subasta / precio fijo / regalo (giveaway) del stream; carrito / apartado de la carpeta. */
+export type SaleKind = "auction" | "fixed" | "giveaway" | "manual" | "cart" | "claim";
 
 export type Sale = {
   key: string;
@@ -48,6 +53,18 @@ export type Sale = {
   packedAt: string | null;
   shippedAt: string | null;
   trackingNumber: string | null;
+  kind: SaleKind | null;
+  /** Número de orden de Palmstreet. */
+  orderNumber: string | null;
+  /** Cuándo la despachaste en el live (abriste el sobre / la mostraste). */
+  dispatchedAt: string | null;
+  note: string | null;
+  /** Hay repetición del live (se puede ver el clip del despacho). */
+  hasVideo: boolean;
+  /** Carpeta: lugar y condición de la carta; cómo pagó. */
+  spot: string | null;
+  condition: string | null;
+  paidVia: "mercadopago" | "manual" | null;
   /** Aviso: Mystery sin carta (reembolso) o sigue en la fila del live. */
   flag: "no_card" | "in_queue" | null;
   ref: { orderId?: number; claimId?: number; listId?: number; liveId?: string | null; drawIds?: number[] };
@@ -73,6 +90,20 @@ export class SalesError extends Error {}
 const psKey = (row: { userId: string | null; username: string }) => `ps:${viewerKeyOf(row)}`;
 const folderBuyerKey = (claim: { userId: number | null; guestKey: string | null }) =>
   claim.userId ? `u:${claim.userId}` : `g:${claim.guestKey ?? "?"}`;
+
+const spotOf = (card: { page: number | null; row: number | null; column: number | null } | null | undefined) =>
+  card?.page ? `Pág ${card.page}${card.row ? ` · F${card.row}` : ""}${card.column ? ` · C${card.column}` : ""}` : null;
+
+const KIND_OF_SALE_TYPE: Record<string, SaleKind> = { auction: "auction", normal: "fixed", giveaway: "giveaway" };
+
+/** Cuándo pasó a despachada (último cambio a OPENED del historial). */
+const dispatchedAtOf = (history: unknown) => {
+  if (!Array.isArray(history)) return null;
+  const last = [...history].reverse().find((entry) => entry && (entry as { status?: string }).status === "OPENED") as
+    | { at?: string }
+    | undefined;
+  return typeof last?.at === "string" ? last.at : null;
+};
 
 const liveLabel = (date: Date) =>
   `Live ${new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" })
@@ -112,7 +143,9 @@ export async function loadSales(days: number | null) {
       },
       include: {
         list: { select: { id: true, name: true } },
-        listCard: { select: { card: { select: { name: true, code: true, src: true } } } },
+        listCard: {
+          select: { page: true, row: true, column: true, condition: true, card: { select: { name: true, code: true, src: true } } },
+        },
         user: { select: { name: true, image: true } },
       },
       orderBy: { closedAt: "desc" },
@@ -125,7 +158,7 @@ export async function loadSales(days: number | null) {
   const orderIds = liveOrders.map((order) => order.id);
   const liveIds = Array.from(new Set(liveOrders.map((order) => order.liveId).filter((id): id is string => Boolean(id))));
 
-  const [draws, lives, checkouts] = await Promise.all([
+  const [draws, lives, checkouts, recordings] = await Promise.all([
     orderIds.length
       ? prisma.mysteryDraw.findMany({ where: { orderId: { in: orderIds } }, orderBy: [{ orderId: "asc" }, { packIndex: "asc" }] })
       : Promise.resolve([]),
@@ -138,7 +171,26 @@ export async function loadSales(days: number | null) {
           select: { claimIds: true, items: true, paidAt: true },
         })
       : Promise.resolve([]),
+    // Repeticiones que todavía se pueden ver (respaldadas o aún en Palmstreet).
+    liveIds.length
+      ? prisma.liveStreamRecording.findMany({
+          where: { platform: PALMSTREET, liveId: { in: liveIds }, OR: [{ archivedAt: { not: null } }, { goneAt: null }] },
+          select: { liveId: true },
+        })
+      : Promise.resolve([]),
   ]);
+  const withVideo = new Set(recordings.map((row) => row.liveId));
+  // Lugar en la carpeta de cada carta de Mystery.
+  const poolCardIds = draws.map((draw) => draw.poolCardId).filter((id): id is number => id !== null);
+  const poolSpots = new Map(
+    (poolCardIds.length
+      ? await prisma.mysteryPoolCard.findMany({
+          where: { id: { in: poolCardIds } },
+          select: { id: true, listCard: { select: { page: true, row: true, column: true } } },
+        })
+      : []
+    ).map((row) => [row.id, spotOf(row.listCard)])
+  );
 
   // Mismo usuario de Palmstreet con y sin userId (órdenes viejas): una sola llave.
   const userIdByName = new Map<string, string>();
@@ -196,6 +248,7 @@ export async function loadSales(days: number | null) {
       valueMxn: draw.valueMxn,
       tier: draw.tier,
       packed: Boolean(draw.packedAt),
+      spot: draw.poolCardId ? poolSpots.get(draw.poolCardId) ?? null : null,
     }));
     const packedAt = isMystery
       ? withCard.length && withCard.every((draw) => draw.packedAt)
@@ -220,6 +273,14 @@ export async function loadSales(days: number | null) {
       packedAt,
       shippedAt: f?.shippedAt?.toISOString() ?? null,
       trackingNumber: f?.trackingNumber ?? null,
+      kind: order.origin === "manual" ? "manual" : order.saleType ? KIND_OF_SALE_TYPE[order.saleType] ?? null : null,
+      orderNumber: order.orderNumber,
+      dispatchedAt: dispatchedAtOf(order.statusHistory),
+      note: order.note,
+      hasVideo: Boolean(order.liveId && withVideo.has(order.liveId)),
+      spot: null,
+      condition: null,
+      paidVia: null,
       flag:
         isMystery && withCard.length < orderDraws.length
           ? "no_card"
@@ -258,10 +319,20 @@ export async function loadSales(days: number | null) {
       amountMxn: num(paidItem?.mxn),
       amountUsd: paidItem ? null : num(claim.price),
       imageUrl: card?.src ?? null,
-      items: card ? [{ name: card.name, code: card.code, imageUrl: card.src, valueMxn: null, packed: Boolean(f?.packedAt) }] : [],
+      items: card
+        ? [{ name: card.name, code: card.code, imageUrl: card.src, valueMxn: null, packed: Boolean(f?.packedAt), spot: spotOf(claim.listCard) }]
+        : [],
       packedAt: f?.packedAt?.toISOString() ?? null,
       shippedAt: f?.shippedAt?.toISOString() ?? null,
       trackingNumber: f?.trackingNumber ?? null,
+      kind: claim.kind === "cart" ? "cart" : "claim",
+      orderNumber: null,
+      dispatchedAt: null,
+      note: null,
+      hasVideo: false,
+      spot: spotOf(claim.listCard),
+      condition: claim.listCard?.condition ?? null,
+      paidVia: checkout ? "mercadopago" : "manual",
       flag: null,
       ref: { claimId: claim.id, listId: claim.listId },
     });

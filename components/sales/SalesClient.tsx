@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
   Check,
+  Film,
   FolderOpen,
   Gift,
   Link2,
@@ -23,7 +24,8 @@ import {
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/live-stream/ui";
-import type { Sale, SaleBuyer, SaleChannel } from "@/lib/sales/center";
+import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
+import type { Sale, SaleBuyer, SaleChannel, SaleKind } from "@/lib/sales/center";
 
 /**
  * Centro de ventas: todo lo vendido (stream, Mystery, carpeta) por comprador o por
@@ -94,6 +96,12 @@ export default function SalesClient() {
   const [query, setQuery] = useState("");
   const [mergeFrom, setMergeFrom] = useState<SaleBuyer | null>(null);
   const [showBefore, setShowBefore] = useState(false);
+  const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
+  const [folderSale, setFolderSale] = useState<Sale | null>(null);
+  const openSale = useCallback((sale: Sale) => {
+    if (sale.channel === "folder") setFolderSale(sale);
+    else if (sale.ref.orderId) setDetailOrderId(sale.ref.orderId);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -224,6 +232,7 @@ export default function SalesClient() {
   }, [visible, buyersByKey]);
 
   return (
+    <OpenSaleContext.Provider value={openSale}>
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 self-start px-3 pb-24 pt-4 sm:px-6 sm:pt-8">
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col">
@@ -447,7 +456,21 @@ export default function SalesClient() {
           setShowBefore(false);
         }}
       />
+
+      {/* Orden del stream / Mystery: todo de la compra + el clip del despacho. */}
+      <OrderDetailDialog
+        orderId={detailOrderId}
+        onClose={() => setDetailOrderId(null)}
+        refreshKey={data?.sales}
+        onOpenOrder={setDetailOrderId}
+      />
+      <FolderSaleDrawer
+        sale={folderSale}
+        buyer={folderSale ? buyersByKey.get(folderSale.buyerKey) : undefined}
+        onClose={() => setFolderSale(null)}
+      />
     </div>
+    </OpenSaleContext.Provider>
   );
 }
 
@@ -678,57 +701,178 @@ function SaleThumb({ sale }: { sale: Sale }) {
 }
 
 /** Una venta: imagen, qué, de dónde, precio y la palomita de empacado. */
+const KIND_LABEL: Record<SaleKind, string> = {
+  auction: "Subasta",
+  fixed: "Precio fijo",
+  giveaway: "🎁 Regalo",
+  manual: "Manual",
+  cart: "Carrito",
+  claim: "Apartado",
+};
+
+const clock = (iso: string) =>
+  new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: TZ }).format(new Date(iso));
+
+/** Abre el detalle de una venta (orden del stream con su clip, o carta de la carpeta). */
+const OpenSaleContext = createContext<(sale: Sale) => void>(() => {});
+
+/** Una venta: imagen, qué es, cómo se vendió, de dónde, precio y la palomita de empacado. */
 function SaleRow({ sale, busy, onPack }: { sale: Sale; busy: boolean; onPack: (keys: string[], packed: boolean) => void }) {
+  const openSale = useContext(OpenSaleContext);
   const meta = CHANNEL[sale.channel];
   const packed = Boolean(sale.packedAt);
   const cards = sale.channel === "mystery" ? sale.items : [];
+  const giveaway = sale.kind === "giveaway";
+  // Línea de datos: orden + despacho (stream) · lugar, condición y pago (carpeta).
+  const facts =
+    sale.channel === "folder"
+      ? [sale.items[0]?.code, sale.spot, sale.condition, sale.paidVia === "mercadopago" ? "Mercado Pago" : "pagada a mano"]
+      : [
+          sale.orderNumber ? `#${sale.orderNumber.split("-").pop()}` : null,
+          sale.dispatchedAt ? `despachada ${clock(sale.dispatchedAt)}` : sale.flag === "in_queue" ? "en fila" : null,
+        ];
+
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5">
-      <SaleThumb sale={sale} />
-      <div className="flex min-w-0 flex-1 flex-col">
+    <li className="flex items-start gap-3 px-4 py-3">
+      <button type="button" onClick={() => openSale(sale)} className="shrink-0" aria-label="Ver detalle">
+        <SaleThumb sale={sale} />
+      </button>
+      <button type="button" onClick={() => openSale(sale)} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
         <span className="truncate text-sm font-semibold text-slate-900">
           {sale.quantity > 1 && sale.channel !== "mystery" ? `${sale.quantity}× ` : ""}
           {sale.title}
         </span>
-        {cards.length > 0 && (
-          <span className="truncate text-xs text-slate-600">
-            {cards.length === 1 ? cards[0].code : cards.map((card) => `${card.code ?? ""} ${card.name}`.trim()).join(" · ")}
+        {/* Mystery: cada carta con su lugar en la carpeta (para sacarla al empacar). */}
+        {cards.map((card, index) => (
+          <span key={index} className="flex min-w-0 items-center gap-1.5 text-xs text-slate-600">
+            {cards.length > 1 && <span className="truncate font-medium">{card.name}</span>}
+            <span className="shrink-0 font-mono text-[11px]">{card.code}</span>
+            {card.spot && <span className="truncate text-slate-400">· {card.spot}</span>}
+            {card.tier === "hit" && <span className="shrink-0 text-[10px] font-bold text-orange-600">HIT</span>}
           </span>
+        ))}
+        {facts.some(Boolean) && (
+          <span className="truncate text-xs text-slate-600">{facts.filter(Boolean).join(" · ")}</span>
         )}
-        {sale.channel === "folder" && sale.items[0]?.code && (
-          <span className="truncate text-xs text-slate-600">{sale.items[0].code}</span>
-        )}
-        <span className="flex items-center gap-1.5 truncate text-xs text-slate-400">
+        {sale.note && <span className="truncate text-xs italic text-slate-500">“{sale.note}”</span>}
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
           <span className={`rounded-full px-1.5 py-px text-[10px] font-semibold ${meta.tone}`}>{meta.label}</span>
+          {sale.kind && (
+            <span
+              className={`rounded-full px-1.5 py-px text-[10px] font-semibold ${
+                giveaway ? "bg-pink-50 text-pink-700" : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              {KIND_LABEL[sale.kind]}
+            </span>
+          )}
           <span className="truncate">
             {/* "Live 12 dic" ya trae la fecha. */}
             {sale.origin.startsWith("Live ") ? sale.origin : `${sale.origin} · ${shortDate(sale.at)}`}
           </span>
-          {sale.flag === "in_queue" && <span className="text-amber-600">· en fila</span>}
           {sale.flag === "no_card" && <span className="text-amber-600">· 1+ sin carta</span>}
         </span>
+      </button>
+      <div className="flex shrink-0 flex-col items-end gap-1.5">
+        <div className="flex items-center gap-1.5">
+          <span className={`text-sm font-semibold tabular-nums ${giveaway ? "text-pink-600" : "text-slate-700"}`}>
+            {giveaway ? "Regalo" : priceOf(sale)}
+          </span>
+          {sale.shippedAt ? (
+            <span
+              title={`Enviado ${shortDate(sale.shippedAt)}`}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600"
+            >
+              <Truck className="h-4 w-4" />
+            </span>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onPack([sale.key], !packed)}
+              title={packed ? "Empacada · tocar para quitar" : "Marcar empacada"}
+              aria-label={packed ? "Quitar empacada" : "Marcar empacada"}
+              aria-pressed={packed}
+              className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition disabled:opacity-60 ${
+                packed ? "bg-emerald-500 text-white shadow-sm" : "text-slate-300 ring-1 ring-slate-200 hover:text-emerald-600 hover:ring-emerald-300"
+              }`}
+            >
+              <Check className="h-4 w-4" strokeWidth={3} />
+            </button>
+          )}
+        </div>
+        {sale.hasVideo && (
+          <button
+            type="button"
+            onClick={() => openSale(sale)}
+            className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-200"
+          >
+            <Film className="h-3 w-3" /> Video
+          </button>
+        )}
       </div>
-      <span className="shrink-0 text-sm font-semibold tabular-nums text-slate-700">{priceOf(sale)}</span>
-      {sale.shippedAt ? (
-        <span title={`Enviado ${shortDate(sale.shippedAt)}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600">
-          <Truck className="h-4 w-4" />
-        </span>
-      ) : (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onPack([sale.key], !packed)}
-          title={packed ? "Empacada · tocar para quitar" : "Marcar empacada"}
-          aria-label={packed ? "Quitar empacada" : "Marcar empacada"}
-          aria-pressed={packed}
-          className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition disabled:opacity-60 ${
-            packed ? "bg-emerald-500 text-white shadow-sm" : "text-slate-300 ring-1 ring-slate-200 hover:text-emerald-600 hover:ring-emerald-300"
-          }`}
-        >
-          <Check className="h-4 w-4" strokeWidth={3} />
-        </button>
-      )}
     </li>
+  );
+}
+
+// ─── Detalle de una venta de carpeta ──────────────────────────────────────
+
+function FolderSaleDrawer({ sale, buyer, onClose }: { sale: Sale | null; buyer: SaleBuyer | undefined; onClose: () => void }) {
+  const card = sale?.items[0];
+  const rows: [string, string | null | undefined][] = sale
+    ? [
+        ["Carpeta", sale.origin],
+        ["Lugar", sale.spot],
+        ["Condición", sale.condition],
+        ["Cómo", sale.kind === "cart" ? "Carrito (pagó al momento)" : "Apartado (pagó después)"],
+        ["Pago", sale.paidVia === "mercadopago" ? "Mercado Pago" : "La marcaste pagada a mano"],
+        ["Precio", priceOf(sale)],
+        ["Pagada", `${shortDate(sale.at)} · ${clock(sale.at)}`],
+        ["Comprador", buyer?.name],
+        ["Contacto", buyer?.contact],
+        ["Envío", sale.shippedAt ? `Enviada ${shortDate(sale.shippedAt)}${sale.trackingNumber ? ` · guía ${sale.trackingNumber}` : ""}` : sale.packedAt ? "Empacada" : "Por empacar"],
+      ]
+    : [];
+  return (
+    <BaseDrawer isOpen={Boolean(sale)} onClose={onClose} desktopModal desktopMaxWidth="max-w-lg" maxHeight="90vh">
+      <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col overflow-y-auto px-5 pb-6 pt-2" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col">
+            <h2 className="truncate text-lg font-black text-slate-900">{card?.name ?? "Carta"}</h2>
+            <span className="font-mono text-xs text-slate-500">{card?.code}</span>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <div className="mt-4 flex gap-4">
+          {card?.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={card.imageUrl} alt="" className="w-32 shrink-0 self-start rounded-xl shadow-md ring-1 ring-slate-900/10 sm:w-40" />
+          ) : null}
+          <dl className="grid min-w-0 flex-1 grid-cols-1 gap-2 text-sm">
+            {rows
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
+                <div key={label} className="flex min-w-0 flex-col">
+                  <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</dt>
+                  <dd className="break-words text-slate-800">{value}</dd>
+                </div>
+              ))}
+          </dl>
+        </div>
+        {sale?.ref.listId && (
+          <a
+            href={`/lists/${sale.ref.listId}`}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-5 flex h-11 items-center justify-center gap-2 rounded-2xl bg-slate-900 text-sm font-bold text-white"
+          >
+            <FolderOpen className="h-4 w-4" /> Abrir la carpeta
+          </a>
+        )}
+      </div>
+    </BaseDrawer>
   );
 }
 

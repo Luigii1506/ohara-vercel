@@ -269,12 +269,9 @@ export default function SalesClient() {
 
   return (
     <OpenSaleContext.Provider value={openSale}>
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 self-start px-3 pb-24 pt-4 sm:px-6 sm:pt-8">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 self-start px-3 pb-24 pt-4 sm:px-6">
       <header className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col">
-          <h1 className="text-2xl font-black tracking-tight text-slate-900">Ventas</h1>
-          <span className="text-sm text-slate-500">Stream, Mystery y carpeta en un solo lugar</span>
-        </div>
+        <span className="min-w-0 truncate text-sm text-slate-500">Stream, Mystery y carpeta en un solo lugar</span>
         <div className="flex shrink-0 items-center gap-1">
           <select
             value={period}

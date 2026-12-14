@@ -18,7 +18,6 @@ import {
   Package,
   Copy,
   ExternalLink,
-  Gift,
   Loader2,
   Minus,
   Pause,
@@ -552,19 +551,11 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
 
   return (
     <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-3 self-start px-3 pb-12 pt-4 sm:px-6">
-      {/* Encabezado: título, salud de un vistazo y links */}
+      {/* Encabezado: salud de un vistazo y links (el título lo da la barra de Ohara Studio) */}
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="mr-auto flex items-center gap-2 text-lg font-black text-slate-900 sm:text-2xl">
-          <span className="grid h-8 w-8 place-items-center rounded-xl bg-violet-600 text-white sm:h-9 sm:w-9">
-            <Gift className="h-4 w-4 sm:h-5 sm:w-5" />
-          </span>
-          Mystery packs
-        </h1>
-        {health ? (
-          <div className="order-last w-full sm:order-none sm:w-auto">
-            <HealthDots health={health} sandbox={sandbox} busy={busy} run={run} />
-          </div>
-        ) : null}
+        <div className="mr-auto">
+          {health ? <HealthDots health={health} sandbox={sandbox} busy={busy} run={run} /> : null}
+        </div>
         <div className="flex gap-2">
           <a
             href="/mystery"

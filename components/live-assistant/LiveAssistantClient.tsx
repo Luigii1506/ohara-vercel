@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, Bot, Brain, Eye, Radio, RefreshCw, Tv, Users } from "lucide-react";
-import CommunityTab from "./CommunityTab";
 import LivesTab from "./LivesTab";
 import LoreTab from "./LoreTab";
 import MuseTab from "./MuseTab";
@@ -11,14 +10,14 @@ import PreviewTab from "./PreviewTab";
 import { ago, ErrorNote, formatDay, formatTime, IconButton, number, useApi, type Overview } from "./shared";
 
 /**
- * Asistente del live (Muse / Muse Charm): conexión, cómo es el stream,
- * perfiles de la comunidad, lore, resúmenes de cada live y vista previa de lo
- * que recibe Muse. Ver lib/live-assistant/.
+ * Asistente del live (Muse / Muse Charm): conexión, cómo es el stream, lore,
+ * resúmenes de cada live y vista previa de lo que recibe Muse. Ver
+ * lib/live-assistant/. Los perfiles de cada persona (la Comunidad) viven en
+ * Clientes (/studio/clientes): ficha → pestaña Muse.
  */
 
 const TABS = [
   { key: "lives", label: "Lives", icon: Tv },
-  { key: "community", label: "Comunidad", icon: Users },
   { key: "lore", label: "Lore", icon: BookOpen },
   { key: "muse", label: "Muse", icon: Bot },
   { key: "preview", label: "Vista previa", icon: Eye },
@@ -39,7 +38,8 @@ export default function LiveAssistantClient({
   subtitle = "La memoria del chat para que Ohara chan (tu Muse) sepa todo del live y de tu comunidad.",
 }: { tabs?: Tab[]; title?: string; subtitle?: string } = {}) {
   const router = useRouter();
-  const shown = TABS.filter((t) => tabs.includes(t.key));
+  // En el orden que pide la página (la primera es la que abre).
+  const shown = tabs.map((key) => TABS.find((t) => t.key === key)).filter((t): t is (typeof TABS)[number] => Boolean(t));
   const isTab = useCallback((value: string | null): value is Tab => shown.some((t) => t.key === value), [shown]);
   const [tab, setTabState] = useState<Tab>(shown[0]?.key ?? "lives");
   const overview = useApi<Overview>("view=overview");
@@ -81,7 +81,7 @@ export default function LiveAssistantClient({
 
       {overview.error ? <ErrorNote onRetry={overview.reload}>{overview.error}</ErrorNote> : null}
 
-      <StatusStrip overview={o} onOpen={setTab} />
+      <StatusStrip overview={o} onOpen={setTab} onCommunity={() => router.push("/studio/clientes?filter=chat")} />
 
       {shown.length > 1 ? (
       <nav
@@ -106,7 +106,6 @@ export default function LiveAssistantClient({
       ) : null}
 
       {tab === "lives" ? <LivesTab onChanged={overview.reload} /> : null}
-      {tab === "community" ? <CommunityTab /> : null}
       {tab === "lore" ? <LoreTab onChanged={overview.reload} /> : null}
       {tab === "muse" ? o ? <MuseTab overview={o} onChanged={overview.reload} /> : null : null}
       {tab === "preview" ? <PreviewTab /> : null}
@@ -115,7 +114,15 @@ export default function LiveAssistantClient({
 }
 
 /** Cuatro tarjetas: live, Muse, memoria y comunidad. */
-function StatusStrip({ overview: o, onOpen }: { overview: Overview | null; onOpen: (tab: Tab) => void }) {
+function StatusStrip({
+  overview: o,
+  onOpen,
+  onCommunity,
+}: {
+  overview: Overview | null;
+  onOpen: (tab: Tab) => void;
+  onCommunity: () => void;
+}) {
   const tile = "flex min-w-0 flex-col gap-0.5 rounded-2xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:border-slate-300";
   const label = "flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-400";
   if (!o) return <div className="grid h-[86px] grid-cols-2 gap-2 sm:grid-cols-4"><div className="col-span-full animate-pulse rounded-2xl bg-white/60" /></div>;
@@ -181,7 +188,7 @@ function StatusStrip({ overview: o, onOpen }: { overview: Overview | null; onOpe
         </span>
       </button>
 
-      <button type="button" onClick={() => onOpen("community")} className={tile}>
+      <button type="button" onClick={onCommunity} className={tile} title="Cada persona está en Clientes">
         <span className={label}>
           <Users className="h-3.5 w-3.5" /> Comunidad
         </span>

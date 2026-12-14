@@ -8,7 +8,7 @@ import {
   setCustomerNotes,
   splitIdentity,
 } from "@/lib/customers";
-import { customerProfile } from "@/lib/customers/profile";
+import { customerProfile, updateCustomerMuse } from "@/lib/customers/profile";
 import { addVip, OrderQueueError, removeVip } from "@/lib/live-stream/orderQueue";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 
@@ -22,6 +22,7 @@ import { pushOverlayState } from "@/lib/live-stream/overlayPush";
  *   POST { op: "merge", into }                  «Es la misma persona» (este pasa a `into`)
  *   POST { op: "split", key }                   separar una cuenta
  *   POST { op: "vip", on, until? }              VIP en su cuenta de Palmstreet
+ *   POST { op: "muse", ownerNotes?, optOut?, resetProfile? }   lo que Muse sabe (antes Muse → Comunidad)
  */
 
 export const dynamic = "force-dynamic";
@@ -85,8 +86,11 @@ export async function POST(request: NextRequest, { params }: { params: { ref: st
         await pushOverlayState().catch(() => {});
         return NextResponse.json({ ok: true, id });
       }
+      case "muse":
+        await updateCustomerMuse(id, body);
+        return NextResponse.json({ ok: true, id });
       default:
-        return bad("op: notes | rename | merge | split | vip");
+        return bad("op: notes | rename | merge | split | vip | muse");
     }
   } catch (error) {
     if (error instanceof CustomerError) return bad(error.message);

@@ -51,9 +51,9 @@ export const STUDIO_SECTIONS: StudioSection[] = [
       { href: "/studio/pedidos/envios", label: "Direcciones" },
     ],
   },
-  { key: "clientes", href: "/studio/clientes", label: "Clientes", hint: "Cada comprador con todo lo suyo", mobile: true },
+  { key: "clientes", href: "/studio/clientes", label: "Clientes", hint: "Cada persona: compras, chat, Muse, VIP y envío", mobile: true },
   { key: "historial", href: "/studio/historial", label: "Historial de lives", hint: "Resumen, conversación y repetición de cada live" },
-  { key: "muse", href: "/studio/muse", label: "Muse", hint: "Ohara chan: conexión, comunidad y lore" },
+  { key: "muse", href: "/studio/muse", label: "Muse", hint: "Ohara chan: conexión, lore y vista previa" },
   {
     key: "ajustes",
     href: "/studio/ajustes",

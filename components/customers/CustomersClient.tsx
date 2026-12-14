@@ -2,29 +2,51 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Crown, FolderOpen, MapPin, Radio, RefreshCw, Search, Sparkles, StickyNote, X } from "lucide-react";
+import { Ban, ChevronRight, Crown, FolderOpen, MapPin, Radio, RefreshCw, Search, Sparkles, StickyNote, X } from "lucide-react";
 import { Avatar } from "@/components/live-stream/ui";
-import type { CustomerListItem } from "@/lib/customers/profile";
+import VipDrawer from "@/components/customers/VipDrawer";
+import type { CustomerListItem, CustomerVip } from "@/lib/customers/profile";
 
 /**
  * /studio/clientes: cada persona una vez, con todas sus cuentas (Palmstreet,
- * carpeta, invitado). Tocar = su ficha.
+ * carpeta, invitado) y lo que Muse sabe de ella (antes Muse → Comunidad).
+ * Tocar = su ficha. Aquí viven los VIPs y desde la ficha se une a la gente.
  */
 
-type Filter = "all" | "buyers" | "vip" | "toShip";
-type Sort = "recent" | "spent" | "chat";
+type Filter = "all" | "buyers" | "toShip" | "vip" | "chat" | "notes" | "optout";
+type Sort = "recent" | "spent" | "chat" | "lives" | "new";
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "Todos" },
   { key: "buyers", label: "Compraron" },
   { key: "toShip", label: "Por enviar" },
   { key: "vip", label: "VIP" },
+  { key: "chat", label: "En el chat" },
+  { key: "notes", label: "Con notas" },
+  { key: "optout", label: "!olvidame" },
 ];
 const SORTS: { key: Sort; label: string }[] = [
   { key: "recent", label: "Recientes" },
   { key: "spent", label: "Más gastado" },
-  { key: "chat", label: "Más chat" },
+  { key: "chat", label: "Más mensajes" },
+  { key: "lives", label: "Más lives" },
+  { key: "new", label: "Nuevos" },
 ];
+
+const matches = (c: CustomerListItem, filter: Filter) =>
+  filter === "buyers"
+    ? c.stats.salesCount > 0
+    : filter === "toShip"
+      ? c.stats.toShip > 0
+      : filter === "vip"
+        ? c.vip
+        : filter === "chat"
+          ? c.messages > 0
+          : filter === "notes"
+            ? c.hasNotes || c.museNotes
+            : filter === "optout"
+              ? c.optOut
+              : true;
 
 const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
 const norm = (text: string) =>
@@ -46,6 +68,9 @@ const lastActivity = (c: CustomerListItem) =>
 
 export default function CustomersClient() {
   const [items, setItems] = useState<CustomerListItem[] | null>(null);
+  const [vips, setVips] = useState<CustomerVip[]>([]);
+  const [showVips, setShowVips] = useState(false);
+  const [vipBusy, setVipBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
@@ -59,6 +84,7 @@ export default function CustomersClient() {
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
       setItems(json.customers);
+      setVips(json.vips ?? []);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo cargar");
@@ -68,25 +94,42 @@ export default function CustomersClient() {
   };
   useEffect(() => {
     load();
+    // ?filter=chat (desde Muse) abre la lista ya filtrada.
+    const fromUrl = new URLSearchParams(window.location.search).get("filter");
+    if (FILTERS.some((f) => f.key === fromUrl)) setFilter(fromUrl as Filter);
   }, []);
+
+  // Agregar / quitar VIP: misma acción que el live (vip_add / vip_remove).
+  const vipAct = async (payload: Record<string, unknown>, key: string) => {
+    setVipBusy(key);
+    try {
+      const res = await fetch("/api/admin/live-stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(json?.error ?? `HTTP ${res.status}`);
+        return false;
+      }
+      await load();
+      return true;
+    } finally {
+      setVipBusy(null);
+    }
+  };
 
   const counts = useMemo(() => {
     const list = items ?? [];
-    return {
-      all: list.length,
-      buyers: list.filter((c) => c.stats.salesCount > 0).length,
-      toShip: list.filter((c) => c.stats.toShip > 0).length,
-      vip: list.filter((c) => c.vip).length,
-    };
+    return Object.fromEntries(FILTERS.map((f) => [f.key, list.filter((c) => matches(c, f.key)).length])) as Record<Filter, number>;
   }, [items]);
 
   const visible = useMemo(() => {
     const needle = norm(query.trim().replace(/^@+/, ""));
     return (items ?? [])
       .filter((c) => {
-        if (filter === "buyers" && c.stats.salesCount === 0) return false;
-        if (filter === "toShip" && c.stats.toShip === 0) return false;
-        if (filter === "vip" && !c.vip) return false;
+        if (!matches(c, filter)) return false;
         if (!needle) return true;
         return norm([c.name, ...c.identities.map((i) => i.label)].join(" ")).includes(needle);
       })
@@ -109,6 +152,16 @@ export default function CustomersClient() {
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setShowVips(true)}
+          aria-label="VIPs"
+          className="flex h-10 items-center gap-1.5 rounded-full bg-amber-400 px-3.5 text-xs font-bold text-amber-950 shadow-sm hover:bg-amber-300"
+        >
+          <Crown className="h-4 w-4" />
+          <span className="hidden sm:inline">VIPs</span>
+          <span className="tabular-nums text-amber-900/60">{vips.filter((v) => v.active).length}</span>
+        </button>
         <select
           value={sort}
           onChange={(event) => setSort(event.target.value as Sort)}
@@ -132,6 +185,8 @@ export default function CustomersClient() {
         </div>
       </header>
 
+      <VipDrawer open={showVips} onClose={() => setShowVips(false)} vips={vips} act={vipAct} busy={vipBusy} />
+
       {error && (
         <div className="flex items-center justify-between gap-2 rounded-2xl bg-red-50 px-4 py-2.5 text-sm text-red-700 ring-1 ring-red-100">
           <span>{error}</span>
@@ -147,7 +202,7 @@ export default function CustomersClient() {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar por nombre o usuario…"
+            placeholder="Buscar por nombre o @usuario…"
             className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
           />
           {query && (
@@ -218,12 +273,20 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
           {onPalmstreet && <Radio className="h-3 w-3 shrink-0 text-rose-400" aria-label="Palmstreet" />}
           {onFolder && <FolderOpen className="h-3 w-3 shrink-0 text-sky-400" aria-label="Carpeta" />}
         </span>
+        {c.optOut ? (
+          <span className="flex min-w-0 items-center gap-1 text-xs text-rose-500">
+            <Ban className="h-3 w-3 shrink-0" /> Pidió !olvidame
+          </span>
+        ) : c.museSummary ? (
+          <span className="line-clamp-1 text-xs text-slate-500">{c.museSummary}</span>
+        ) : null}
         <span className="flex min-w-0 items-center gap-2 text-xs text-slate-400">
           {seen && <span className="shrink-0">{seen}</span>}
           {c.messages > 0 && <span className="shrink-0">{c.messages.toLocaleString("es-MX")} msgs</span>}
+          {c.lives > 1 && <span className="shrink-0">{c.lives} lives</span>}
           {c.hasMuse && <Sparkles className="h-3 w-3 shrink-0 text-violet-400" aria-label="Perfil de Muse" />}
           {c.hasAddress && <MapPin className="h-3 w-3 shrink-0 text-emerald-500" aria-label="Tiene dirección" />}
-          {c.hasNotes && <StickyNote className="h-3 w-3 shrink-0 text-amber-500" aria-label="Tiene notas" />}
+          {(c.hasNotes || c.museNotes) && <StickyNote className="h-3 w-3 shrink-0 text-amber-500" aria-label="Tiene notas" />}
         </span>
       </span>
       {c.stats.salesCount > 0 && (

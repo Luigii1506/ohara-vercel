@@ -1,9 +1,11 @@
+import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { isVipActive, listVips, normalizeVipName, type LiveStreamVipRow } from "@/lib/live-stream/vips";
-import type { LiveViewerProfile } from "@/lib/live-assistant/types";
+
 import { loadSales, type Sale } from "@/lib/sales/center";
-import { kindOf, type IdentityKind } from "./index";
+import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./index";
+import { normalizeViewerProfile } from "@/lib/live-assistant/types";
 
 /**
  * Lo que la app sabe de cada cliente, de todas sus cuentas juntas: compras
@@ -69,52 +71,111 @@ export type CustomerListItem = {
   messages: number;
   lastSeenAt: string | null;
   hasNotes: boolean;
+  /** Muse (Comunidad): resumen de su perfil, lives con chat, tus notas para Muse, !olvidame. */
+  museSummary: string | null;
+  museNotes: boolean;
+  lives: number;
+  firstSeenAt: string | null;
+  optOut: boolean;
 };
 
-/** Todos los clientes con sus números (Ventas los crea al verlos por primera vez). */
-export async function listCustomers(): Promise<CustomerListItem[]> {
+export type CustomerVip = {
+  id: number;
+  userId: string | null;
+  username: string;
+  until: string | null;
+  createdBy: string | null;
+  active: boolean;
+  /** Cliente de ese VIP (para abrir su ficha), si ya lo vimos. */
+  customerId: number | null;
+};
+
+/**
+ * Todos los clientes con sus números. Ventas crea al cliente de cada comprador;
+ * aquí también se crea el de cada espectador del chat (la Comunidad de Muse vive
+ * en Clientes), así que una persona que solo platica también tiene ficha.
+ */
+export async function listCustomers(): Promise<{ customers: CustomerListItem[]; vips: CustomerVip[] }> {
   const { sales } = await loadSales(null);
-  const [customers, vips, addresses, viewers] = await Promise.all([
-    prisma.customer.findMany({
-      where: { mergedIntoId: null },
-      select: { id: true, name: true, avatarUrl: true, ownerNotes: true, identities: { select: { key: true, label: true } } },
-    }),
+  const [vips, addresses, viewers] = await Promise.all([
     listVips(),
     prisma.shippingAddress.findMany({ where: { platform: PALMSTREET }, select: { buyerKey: true } }),
     prisma.liveViewer.findMany({
       where: { platform: PALMSTREET },
-      select: { viewerKey: true, messageCount: true, lastSeenAt: true, profile: true, optOut: true },
+      select: {
+        viewerKey: true,
+        username: true,
+        avatarUrl: true,
+        messageCount: true,
+        livesCount: true,
+        firstSeenAt: true,
+        lastSeenAt: true,
+        profile: true,
+        optOut: true,
+        ownerNotes: true,
+      },
     }),
   ]);
+  await ensureCustomers(viewers.map((row) => ({ key: `ps:${row.viewerKey}`, label: row.username, avatarUrl: row.avatarUrl })));
+  const customers = await prisma.customer.findMany({
+    where: { mergedIntoId: null },
+    select: { id: true, name: true, avatarUrl: true, ownerNotes: true, identities: { select: { key: true, label: true } } },
+  });
   const salesBy = new Map<string, Sale[]>();
   for (const sale of sales) salesBy.set(sale.buyerKey, [...(salesBy.get(sale.buyerKey) ?? []), sale]);
   const withAddress = new Set(addresses.map((row) => row.buyerKey));
   const viewerBy = new Map(viewers.map((row) => [row.viewerKey, row]));
   const activeVips = vips.filter((vip) => isVipActive(vip));
+  const customerOfVip = new Map<number, number>();
 
-  return customers
+  const list = customers
     .map((customer) => {
       const ps = palmstreetOf(customer.identities);
-      const seen = ps.viewerKeys.map((key) => viewerBy.get(key)).filter((row): row is NonNullable<typeof row> => Boolean(row));
+      for (const vip of vipsOf(vips, ps)) customerOfVip.set(vip.id, customer.id);
+      const seen = ps.viewerKeys
+        .map((key) => viewerBy.get(key))
+        .filter((row): row is NonNullable<typeof row> => Boolean(row))
+        .sort((a, b) => b.messageCount - a.messageCount);
       const lastSeen = seen.map((row) => row.lastSeenAt.getTime()).sort((a, b) => b - a)[0];
+      const firstSeen = seen.map((row) => row.firstSeenAt.getTime()).sort((a, b) => a - b)[0];
+      const optOut = seen.some((row) => row.optOut);
+      const summary = optOut ? null : seen.map((row) => normalizeViewerProfile(row.profile)?.summary).find(Boolean) ?? null;
       return {
         id: customer.id,
         name: customer.name,
-        avatarUrl: customer.avatarUrl,
+        avatarUrl: customer.avatarUrl ?? seen.find((row) => row.avatarUrl)?.avatarUrl ?? null,
         identities: customer.identities.map((i) => ({ ...i, kind: kindOf(i.key) })),
         stats: statsOf(salesBy.get(`c:${customer.id}`) ?? []),
         vip: vipsOf(activeVips, ps).length > 0,
         hasAddress: ps.viewerKeys.some((key) => withAddress.has(key)),
-        hasMuse: seen.some((row) => row.profile && !row.optOut),
+        hasMuse: Boolean(summary),
         messages: seen.reduce((sum, row) => sum + row.messageCount, 0),
         lastSeenAt: lastSeen ? new Date(lastSeen).toISOString() : null,
         hasNotes: Boolean(customer.ownerNotes),
+        museSummary: summary,
+        museNotes: seen.some((row) => row.ownerNotes),
+        lives: seen.reduce((max, row) => Math.max(max, row.livesCount), 0),
+        firstSeenAt: firstSeen ? new Date(firstSeen).toISOString() : null,
+        optOut,
       };
     })
     .sort((a, b) => {
       const at = (item: CustomerListItem) => Math.max(item.stats.lastSaleAt ? Date.parse(item.stats.lastSaleAt) : 0, item.lastSeenAt ? Date.parse(item.lastSeenAt) : 0);
       return at(b) - at(a);
     });
+
+  return {
+    customers: list,
+    vips: vips.map((vip) => ({
+      id: vip.id,
+      userId: vip.userId,
+      username: vip.username,
+      until: vip.until?.toISOString() ?? null,
+      createdBy: vip.createdBy,
+      active: isVipActive(vip),
+      customerId: customerOfVip.get(vip.id) ?? null,
+    })),
+  };
 }
 
 export type CustomerProfile = Awaited<ReturnType<typeof customerProfile>>;
@@ -168,7 +229,7 @@ export async function customerProfile(id: number) {
           where: { platform: PALMSTREET, buyerKey: { in: ps.viewerKeys } },
           orderBy: { createdAt: "desc" },
           take: 20,
-          select: { id: true, status: true, trackingNumber: true, carrier: true, createdAt: true, orderIds: true },
+          select: { id: true, status: true, trackingNumber: true, carrier: true, createdAt: true, orderIds: true, saleKeys: true },
         })
       : Promise.resolve([]),
     hasPs
@@ -229,6 +290,9 @@ export async function customerProfile(id: number) {
       : null,
     muse: viewer
       ? {
+          /** LiveViewer principal (el de más mensajes) y todos los suyos (para !olvidame). */
+          id: viewer.id,
+          viewerIds: viewers.map((row) => row.id),
           viewerKey: viewer.viewerKey,
           username: viewer.username,
           aliases: viewer.aliases,
@@ -237,7 +301,7 @@ export async function customerProfile(id: number) {
           firstSeenAt: viewer.firstSeenAt.toISOString(),
           lastSeenAt: viewer.lastSeenAt.toISOString(),
           optOut: viewers.some((row) => row.optOut),
-          profile: viewers.some((row) => row.optOut) ? null : ((viewer.profile as LiveViewerProfile | null) ?? null),
+          profile: viewers.some((row) => row.optOut) ? null : normalizeViewerProfile(viewer.profile),
           ownerNotes: viewer.ownerNotes,
           profiledAt: viewer.profiledAt?.toISOString() ?? null,
         }
@@ -269,4 +333,44 @@ export async function customerProfile(id: number) {
       at: row.createdAt.toISOString(),
     })),
   };
+}
+
+/**
+ * Lo que Muse sabe de un cliente (antes en Muse → Comunidad): tus notas para Muse
+ * (en su cuenta de Palmstreet con más mensajes), rehacer el perfil y !olvidame
+ * (en TODAS sus cuentas: olvidar a la persona). Nunca toca compras ni envíos.
+ */
+export async function updateCustomerMuse(
+  id: number,
+  input: { ownerNotes?: unknown; optOut?: unknown; resetProfile?: unknown }
+) {
+  const identities = await prisma.customerIdentity.findMany({
+    where: { customerId: id, key: { startsWith: "ps:" } },
+    select: { key: true },
+  });
+  const viewers = identities.length
+    ? await prisma.liveViewer.findMany({
+        where: { platform: PALMSTREET, viewerKey: { in: identities.map((i) => i.key.slice(3)) } },
+        orderBy: { messageCount: "desc" },
+        select: { id: true },
+      })
+    : [];
+  if (!viewers.length) throw new CustomerError("Muse aún no conoce a esta persona (no ha escrito en el chat).");
+  const all = { id: { in: viewers.map((v) => v.id) } };
+  if (typeof input.ownerNotes === "string") {
+    await prisma.liveViewer.update({
+      where: { id: viewers[0].id },
+      data: { ownerNotes: input.ownerNotes.trim().slice(0, 1500) || null },
+    });
+  }
+  if (typeof input.optOut === "boolean") {
+    await prisma.liveViewer.updateMany({
+      where: all,
+      data: input.optOut ? { optOut: true, profile: Prisma.DbNull, profiledAt: null } : { optOut: false },
+    });
+  }
+  if (input.resetProfile === true) {
+    // Se rehace desde cero en la próxima pasada del asistente.
+    await prisma.liveViewer.updateMany({ where: all, data: { profile: Prisma.DbNull, profiledAt: null, profiledThroughId: 0 } });
+  }
 }

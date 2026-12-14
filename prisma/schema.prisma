@@ -2313,3 +2313,25 @@ model MysterySettings {
   videos        Json?
   updatedAt     DateTime @updatedAt
 }
+
+/// Centro de ventas (/admin/ventas): empaque y envío de cada venta, venga de donde
+/// venga. `saleKey` = "stream:<orderId>" | "mystery:<orderId>" | "folder:<claimId>".
+/// El empacado de Mystery vive en MysteryDraw.packedAt (mismo dato que la pestaña
+/// Empaque de /admin/mystery); aquí solo su envío.
+model SaleFulfillment {
+  saleKey        String    @id
+  packedAt       DateTime?
+  shippedAt      DateTime?
+  trackingNumber String?
+  updatedAt      DateTime  @updatedAt
+}
+
+/// "Es la misma persona": un comprador (`alias`) se ve junto con otro (`primary`).
+/// Llaves: "ps:<userId|name:usuario>" (Palmstreet) · "u:<userId>" / "g:<guestKey>" (carpeta).
+model SaleBuyerAlias {
+  alias     String   @id
+  primary   String
+  createdAt DateTime @default(now())
+
+  @@index([primary])
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Loader2, MapPin, PackageCheck, ShieldCheck } from "lucide-react";
+import { Check, Loader2, MapPin, PackageCheck, ShieldCheck } from "lucide-react";
 import type { AddressFieldErrors } from "@/lib/shipping/address";
 import { AddressFields, AddressSummary, EMPTY_ADDRESS, toDraft, type AddressDraft } from "./AddressFields";
 import PersonalEnvio from "./PersonalEnvio";
@@ -10,11 +10,10 @@ import { Shell } from "./EnvioShell";
 /**
  * Formulario de envío para compradores del stream.
  *  - /envio/<token>: link personal que manda Ohara (PersonalEnvio: datos tapados).
- *  - /envio: formulario abierto. Por defecto pide SOLO lo que Palmstreet no nos da
- *    (teléfono, colonia, interior/referencias) y usa la dirección de su pedido;
- *    "otra dirección" = completa. Al final da un código para escribir en el chat
- *    del live ("!envio 1234") y así confirmar que es su cuenta. Nunca muestra
- *    nada de lo que tenemos de nadie.
+ *  - /envio: formulario abierto, sin código. Por defecto pide SOLO lo que Palmstreet
+ *    no nos da (teléfono, colonia, interior/referencias) y usa la dirección de su
+ *    pedido; "otra dirección" = completa (la revisa Ohara antes del envío). Nunca
+ *    muestra nada de lo que tenemos de nadie.
  */
 
 type Extras = { phone: string; colonia: string; interior: string; references: string };
@@ -39,7 +38,6 @@ export default function EnvioClient({ token }: { token?: string }) {
 }
 
 function OpenEnvio() {
-  const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [username, setUsername] = useState("");
   const [where, setWhere] = useState<Where>("palmstreet");
@@ -49,8 +47,6 @@ function OpenEnvio() {
   const [step, setStep] = useState<"form" | "review" | "done">("form");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [code, setCode] = useState<string | null>(null);
-  const [confirmed, setConfirmed] = useState(false);
 
   const load = useCallback(async (t: string) => {
     const res = await fetch(`/api/envio/${t}`, { cache: "no-store" });
@@ -66,7 +62,6 @@ function OpenEnvio() {
     load(t)
       .then((data) => {
         if (!data) return localStorage.removeItem(OPEN_TOKEN_KEY);
-        setToken(t);
         setUsername(data.username ?? "");
         if (data.mode === "extras") {
           setWhere("palmstreet");
@@ -75,25 +70,10 @@ function OpenEnvio() {
           setWhere("other");
           if (data.address) setAddress(toDraft(data.address));
         }
-        setCode(data.code);
-        setConfirmed(data.confirmed);
         if (data.savedAt) setStep("done");
       })
       .finally(() => setLoading(false));
   }, [load]);
-
-  // Esperar a que escriba el código en el chat.
-  useEffect(() => {
-    if (step !== "done" || confirmed || !token) return;
-    const t = window.setInterval(async () => {
-      const data = await load(token);
-      if (data?.confirmed) {
-        setConfirmed(true);
-        setCode(null);
-      }
-    }, 5000);
-    return () => window.clearInterval(t);
-  }, [step, confirmed, token, load]);
 
   // Revisar solo valida aquí; se guarda hasta "Guardar" (el servidor vuelve a validar).
   const review = () => {
@@ -114,7 +94,7 @@ function OpenEnvio() {
       const res = await fetch("/api/envio", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, username, token }),
+        body: JSON.stringify({ ...body, username }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -124,9 +104,6 @@ function OpenEnvio() {
         return;
       }
       localStorage.setItem(OPEN_TOKEN_KEY, data.token);
-      setToken(data.token);
-      setCode(data.confirmed ? null : data.code);
-      setConfirmed(Boolean(data.confirmed));
       setStep("done");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
@@ -264,17 +241,17 @@ function OpenEnvio() {
 
       {step === "done" ? (
         <section className="flex flex-col gap-4">
-          {!confirmed && code ? (
-            <CodeCard code={code} />
-          ) : (
-            <div className="flex items-start gap-3 rounded-2xl bg-emerald-50 p-4 text-emerald-900">
-              <PackageCheck className="mt-0.5 h-5 w-5 shrink-0" />
-              <div className="flex flex-col gap-0.5">
-                <span className="font-black">¡Listo! Tus datos quedaron guardados.</span>
-                <span className="text-sm">Ohara los usará para tu guía.</span>
-              </div>
+          <div className="flex items-start gap-3 rounded-2xl bg-emerald-50 p-4 text-emerald-900">
+            <PackageCheck className="mt-0.5 h-5 w-5 shrink-0" />
+            <div className="flex flex-col gap-0.5">
+              <span className="font-black">¡Listo! Ya tenemos tus datos.</span>
+              <span className="text-sm">
+                {where === "palmstreet"
+                  ? "Te mandamos tus compras a la dirección de tu pedido en Palmstreet."
+                  : "Ohara revisa tu dirección antes de mandarte tus compras."}
+              </span>
             </div>
-          )}
+          </div>
           <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-4">
             {where === "palmstreet" ? (
               <>
@@ -353,29 +330,6 @@ function Field({ label, hint, error, children }: { label: string; hint?: string;
       {hint && !error ? <span className="text-xs text-slate-400">{hint}</span> : null}
       {error ? <span className="text-xs font-semibold text-rose-600">{error}</span> : null}
     </label>
-  );
-}
-
-function CodeCard({ code }: { code: string }) {
-  const [copied, setCopied] = useState(false);
-  const text = `!envio ${code}`;
-  return (
-    <div className="flex flex-col gap-3 rounded-2xl border-2 border-sky-300 bg-sky-50 p-4 text-sky-950">
-      <span className="font-black">Último paso: confirma que eres tú</span>
-      <span className="text-sm">Escribe esto en el chat del live de Ohara en Palmstreet:</span>
-      <button
-        type="button"
-        onClick={() => navigator.clipboard.writeText(text).then(() => setCopied(true))}
-        className="flex items-center justify-center gap-2 rounded-xl bg-white py-3 font-mono text-2xl font-black tracking-wider text-slate-900 ring-1 ring-sky-200"
-      >
-        {text}
-        {copied ? <Check className="h-5 w-5 text-emerald-600" /> : <Copy className="h-5 w-5 text-slate-400" />}
-      </button>
-      <span className="flex items-center gap-2 text-xs">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Esta página se actualiza sola cuando lo escribas. El código vence en 3 días.
-      </span>
-      <span className="text-xs text-sky-800">¿No estás en el live? Mándale este código a Ohara por mensaje y él lo confirma.</span>
-    </div>
   );
 }
 

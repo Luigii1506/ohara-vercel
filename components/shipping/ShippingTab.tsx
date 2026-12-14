@@ -454,7 +454,8 @@ function OpenFormCard() {
   return (
     <div className="flex flex-col gap-2 rounded-2xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950 sm:flex-row sm:items-center">
       <span className="flex-1">
-        <b>Link para todos:</b> {url} — lo llenan y escriben <code className="rounded bg-white px-1">!envio 1234</code> en el chat para confirmar que son ellos.
+        <b>Link para todos:</b> {url} — ponen su usuario, teléfono y colonia y se junta con la dirección de su pedido. Otra
+        dirección o un teléfono distinto te llegan a revisar.
       </span>
       <button
         type="button"

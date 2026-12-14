@@ -1000,6 +1000,16 @@ export async function packMysteryDraw(drawId: number, packed: boolean) {
   if (!r.count) throw new MysteryError("Ese sobre no tiene carta para empacar", 409);
 }
 
+/** «Empacar todo» de un comprador (o deshacerlo): varios sobres de una vez. */
+export async function packMysteryDraws(drawIds: number[], packed: boolean) {
+  if (!drawIds.length) throw new MysteryError("Elige qué empacar");
+  const r = await prisma.mysteryDraw.updateMany({
+    where: { id: { in: drawIds }, poolCardId: { not: null }, returnedAt: null, packedAt: packed ? null : { not: null } },
+    data: { packedAt: packed ? new Date() : null },
+  });
+  return r.count;
+}
+
 /** Carpetas del dueño (inventario físico) para elegir de dónde armar el pool. */
 export async function listFoldersForMystery(userId: number | null) {
   // Sin id de usuario en la sesión: las carpetas de los ADMIN (el inventario de la tienda).
@@ -1129,7 +1139,19 @@ export async function addMysteryCardsFromList(poolId: number, listCardIds: numbe
         if (r.quantity !== 1) throw new MysteryError(`${where(r)} tiene ${r.quantity} copias en un solo lugar: sepáralas en la carpeta`, 409);
       }
       const now = new Date();
+      // La carpeta es el inventario: lo que viene de ahí entra listo para salir.
+      // Solo si la misma carta queda 2+ veces en el pool (lo de Mr.2: dos filas,
+      // una carta física) se pide confirmar a mano.
+      const cardIds = rows.map((r) => r.card.id);
+      const already = await tx.mysteryPoolCard.groupBy({
+        by: ["cardId"],
+        where: { poolId, cardId: { in: cardIds }, status: { not: "DRAWN" } },
+        _count: { _all: true },
+      });
+      const copies = new Map<number, number>(already.map((g) => [g.cardId as number, g._count._all]));
+      for (const id of cardIds) copies.set(id, (copies.get(id) ?? 0) + 1);
       for (const r of rows) {
+        const repeated = (copies.get(r.card.id) ?? 0) > 1;
         await tx.mysteryPoolCard.create({
           data: {
             poolId,
@@ -1140,7 +1162,8 @@ export async function addMysteryCardsFromList(poolId: number, listCardIds: numbe
             rarity: r.card.rarity,
             alternateArt: r.card.alternateArt,
             listCardId: r.id,
-            status: "UNVERIFIED",
+            status: repeated ? "UNVERIFIED" : "AVAILABLE",
+            verifiedAt: repeated ? null : now,
           },
         });
         const { price, currency } = priceOf(r);

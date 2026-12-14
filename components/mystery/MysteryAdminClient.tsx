@@ -3,18 +3,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot } from "@/lib/live-overlay/mystery";
 import { suggestMysteryPool, summarize, tierOfCard } from "@/lib/mystery/builder";
+import BaseDrawer from "@/components/ui/BaseDrawer";
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
   ChevronsUpDown,
-  Film,
-  LayoutDashboard,
   LayoutGrid,
   PackagePlus,
   Receipt,
   Settings2,
-  ShieldCheck,
   ChevronDown,
   FolderOpen,
   Package,
@@ -39,9 +37,10 @@ import {
  * Mystery packs (/admin/mystery): el pool de cartas reales, lo que queda y el
  * registro de lo que le salió a cada quien. Ver lib/live-stream/mystery.ts.
  *
- * Arriba siempre: pool elegido (selector), Activar/Pausar, cómo va y los avisos.
- * Lo demás va por pestañas (?tab=): Resumen · Cargar cartas · Revisión ·
- * Cartas · Ventas · Empaque · Videos.
+ * Arriba siempre: pool elegido (selector), el interruptor «Vendiendo / Pausado»,
+ * Ajustes (panel: overlay, videos, datos, cerrar/borrar), cómo va y los avisos
+ * (con su acción ahí mismo). Pestañas en el orden de trabajo (?tab=):
+ * Agregar · Cartas · Ventas · Empaque; al abrir se elige sola la que sirve.
  */
 
 type Tier = "normal" | "good" | "hit";
@@ -381,9 +380,11 @@ function HealthPanel({
   );
 }
 
-type TabKey = "resumen" | "cargar" | "revision" | "cartas" | "ventas" | "empaque" | "videos";
-const TAB_KEYS: TabKey[] = ["resumen", "cargar", "revision", "cartas", "ventas", "empaque", "videos"];
-type Alert = { tone: "bad" | "warn"; text: string; tab?: TabKey };
+type TabKey = "agregar" | "cartas" | "ventas" | "empaque";
+const TAB_KEYS: TabKey[] = ["agregar", "cartas", "ventas", "empaque"];
+/** Links viejos (?tab=cargar|revision|resumen|videos) → la pestaña nueva. */
+const OLD_TABS: Record<string, TabKey | "ajustes"> = { cargar: "agregar", revision: "cartas", resumen: "cartas", videos: "ajustes" };
+type Run = (key: string, body: Record<string, unknown>) => Promise<unknown>;
 
 /** Cuántas quedan, hits, valor… del pool (sobre lo que sigue disponible). */
 function usePoolStats(cards: CardGroup[]) {
@@ -393,12 +394,12 @@ function usePoolStats(cards: CardGroup[]) {
     let priced = 0;
     let hits = 0;
     let good = 0;
-    let pending = 0;
     let drawn = 0;
+    const pendingIds: number[] = [];
     for (const c of cards) {
       const n = c.available.length;
       remaining += n;
-      pending += c.pending.length;
+      pendingIds.push(...c.pending);
       drawn += c.drawn;
       if (c.valueMxn != null) {
         value += c.valueMxn * n;
@@ -407,13 +408,22 @@ function usePoolStats(cards: CardGroup[]) {
       if (c.tier === "hit") hits += n;
       if (c.tier === "good") good += n;
     }
-    return { remaining, value, priced, hits, good, pending, drawn, avg: priced ? value / priced : null };
+    return { remaining, value, priced, hits, good, pending: pendingIds.length, pendingIds, drawn, avg: priced ? value / priced : null };
   }, [cards]);
 }
 type PoolStats = ReturnType<typeof usePoolStats>;
 
 const isTest = (d: DrawRow) => d.liveId === "sandbox-local";
 const needsRefund = (d: DrawRow) => !d.cardName && !d.returnedAt && !isTest(d);
+const toPackOf = (draws: DrawRow[]) => draws.filter((d) => !isTest(d) && d.cardName && !d.returnedAt);
+
+/** La pestaña que más sirve ahorita: sin cartas → Agregar; vendiendo → Ventas; algo por empacar → Empaque. */
+function smartTab(detail: PoolDetail): TabKey {
+  if (!detail.cards.length) return "agregar";
+  if (detail.pool.status === "ACTIVE") return "ventas";
+  if (toPackOf(detail.draws).some((d) => !d.packedAt)) return "empaque";
+  return "cartas";
+}
 
 export default function MysteryAdminClient({ overlayToken }: { overlayToken: string | null }) {
   const [pools, setPools] = useState<PoolRow[] | null>(null);
@@ -425,23 +435,27 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [tab, setTabState] = useState<TabKey>("resumen");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tab, setTabState] = useState<TabKey | null>(null);
+  /** Pool para el que ya se eligió pestaña (la automática solo se pone una vez por pool). */
+  const tabFor = useRef<number | null>(null);
+  const navRef = useRef<HTMLElement>(null);
 
-  // Pestaña desde la URL (?tab=…). Desde el botón «Armar Mystery» de la carpeta (?folder=…#armar): Cargar cartas.
+  // Pestaña desde la URL (?tab=…). El botón «Armar Mystery» de la carpeta (?folder=…#armar) abre Agregar.
   useEffect(() => {
     const url = new URL(window.location.href);
-    const fromUrl = url.searchParams.get("tab") as TabKey | null;
-    if (fromUrl && TAB_KEYS.includes(fromUrl)) setTabState(fromUrl);
-    else if (url.hash === "#armar" || url.searchParams.get("folder")) setTabState("cargar");
+    const raw = url.searchParams.get("tab") ?? "";
+    const mapped = (TAB_KEYS as string[]).includes(raw) ? (raw as TabKey) : OLD_TABS[raw];
+    if (mapped === "ajustes") setSettingsOpen(true);
+    else if (mapped) setTabState(mapped);
+    else if (url.hash === "#armar" || url.searchParams.get("folder")) setTabState("agregar");
   }, []);
-  const navRef = useRef<HTMLElement>(null);
+
   const setTab = useCallback((next: TabKey) => {
     setTabState(next);
-    // Si ya bajé (pestañas pegadas arriba), la pestaña nueva empieza desde arriba.
     const nav = navRef.current;
+    // Si ya bajé (pestañas pegadas arriba), la pestaña nueva empieza desde arriba.
     if (nav && nav.getBoundingClientRect().top <= 1) nav.scrollIntoView({ block: "start" });
-    nav?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
     const url = new URL(window.location.href);
     url.searchParams.set("tab", next);
     url.hash = "";
@@ -476,7 +490,18 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
     return () => window.clearInterval(t);
   }, [selectedId, loadDetail]);
 
-  const run = async (key: string, body: Record<string, unknown>) => {
+  const current = detail && detail.pool.id === selectedId ? detail : null;
+
+  // Pestaña automática al abrir (o cambiar de) pool, si la URL no pidió una.
+  useEffect(() => {
+    if (!current || tabFor.current === current.pool.id) return;
+    const first = tabFor.current === null;
+    tabFor.current = current.pool.id;
+    if (first && tab) return; // la URL ya eligió
+    setTabState(smartTab(current));
+  }, [current, tab]);
+
+  const run: Run = async (key, body) => {
     setBusy(key);
     setError(null);
     try {
@@ -487,6 +512,7 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
       if (body.op === "delete_pool") {
         setSelectedId(null);
         setDetail(null);
+        setSettingsOpen(false);
       } else if (id) await loadDetail(id);
       return out;
     } catch (e) {
@@ -497,38 +523,19 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
     }
   };
 
-  const current = detail && detail.pool.id === selectedId ? detail : null;
   const stats = usePoolStats(current?.cards ?? []);
   const draws = current?.draws ?? [];
   const realDraws = draws.filter((d) => !isTest(d));
-  const toPack = realDraws.filter((d) => d.cardName && !d.returnedAt && !d.packedAt).length;
+  const packable = toPackOf(draws);
+  const toPack = packable.filter((d) => !d.packedAt).length;
   const refunds = realDraws.filter(needsRefund).length;
-  const unverified = current?.review.filter((c) => c.status === "UNVERIFIED").length ?? 0;
-
-  // Lo que pide atención, en una línea cada cosa (el detalle vive en su pestaña).
-  const alerts: Alert[] = [];
-  if (current) {
-    if (unverified)
-      alerts.push({ tone: "warn", text: `${unverified} carta(s) por revisar en físico: no salen en sorteos y el pool no se activa hasta revisarlas.`, tab: "revision" });
-    if (current.pool.soldOutAt)
-      alerts.push({ tone: "warn", text: `Se acabaron las cartas (${timeOf(current.pool.soldOutAt)}): pon el producto en 0 en Palmstreet o carga más.`, tab: "cargar" });
-    if (refunds) alerts.push({ tone: "bad", text: `${refunds} sobre(s) sin carta por reembolsar.`, tab: "ventas" });
-  }
-  if (health) {
-    if (health.unhandled.length) alerts.push({ tone: "bad", text: `${health.unhandled.length} compra(s) del mystery sin sorteo.`, tab: "resumen" });
-    if (health.missedReveals) alerts.push({ tone: "warn", text: `${health.missedReveals} revelado(s) no se vieron en el stream: avísale al comprador.`, tab: "resumen" });
-    if (health.stock?.state === "over")
-      alerts.push({ tone: "bad", text: `Palmstreet tiene ${health.stock.diff} sobre(s) de más que saldrían sin carta.`, tab: "resumen" });
-  }
+  const activeTab: TabKey = tab ?? "cartas";
 
   const tabs: { key: TabKey; label: string; icon: React.ReactNode; badge?: number; warn?: boolean }[] = [
-    { key: "resumen", label: "Resumen", icon: <LayoutDashboard className="h-4 w-4" /> },
-    { key: "cargar", label: "Cargar cartas", icon: <PackagePlus className="h-4 w-4" /> },
-    { key: "revision", label: "Revisión", icon: <ShieldCheck className="h-4 w-4" />, badge: unverified, warn: unverified > 0 },
-    { key: "cartas", label: "Cartas", icon: <LayoutGrid className="h-4 w-4" />, badge: stats.remaining },
-    { key: "ventas", label: "Ventas", icon: <Receipt className="h-4 w-4" />, badge: realDraws.length, warn: refunds > 0 },
+    { key: "agregar", label: "Agregar", icon: <PackagePlus className="h-4 w-4" /> },
+    { key: "cartas", label: "Cartas", icon: <LayoutGrid className="h-4 w-4" />, badge: stats.pending || stats.remaining, warn: stats.pending > 0 },
+    { key: "ventas", label: "Ventas", icon: <Receipt className="h-4 w-4" />, badge: refunds || realDraws.length, warn: refunds > 0 },
     { key: "empaque", label: "Empaque", icon: <Package className="h-4 w-4" />, badge: toPack, warn: toPack > 0 },
-    { key: "videos", label: "Videos", icon: <Film className="h-4 w-4" />, badge: settings ? Object.keys(settings.videos).length : undefined },
   ];
 
   const switcher = (
@@ -537,13 +544,9 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
       selectedId={creating ? null : selectedId}
       onSelect={(id) => {
         setCreating(false);
-        setEditing(false);
         setSelectedId(id);
       }}
-      onNew={() => {
-        setCreating(true);
-        setEditing(false);
-      }}
+      onNew={() => setCreating(true)}
     />
   );
 
@@ -559,7 +562,7 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
         </h1>
         {health ? (
           <div className="order-last w-full sm:order-none sm:w-auto">
-            <HealthDots health={health} sandbox={sandbox} onOpen={() => setTab("resumen")} />
+            <HealthDots health={health} sandbox={sandbox} busy={busy} run={run} />
           </div>
         ) : null}
         <div className="flex gap-2">
@@ -611,71 +614,28 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
             const out = await run("save", { op: "save_pool", ...values });
             if (out) {
               setCreating(false);
-              setTab("cargar");
+              tabFor.current = null;
+              setTabState("agregar");
             }
           }}
         />
       ) : current ? (
         <>
-          <PoolHero
-            switcher={switcher}
-            detail={current}
-            stats={stats}
-            busy={busy}
-            run={run}
-            editing={editing}
-            onToggleEdit={() => setEditing((v) => !v)}
-          />
-          {editing ? (
-            <PoolForm
-              key={current.pool.id}
-              pool={current.pool}
-              busy={busy === "save"}
-              onCancel={() => setEditing(false)}
-              onSave={async (values) => {
-                await run("save", { op: "save_pool", ...values });
-                setEditing(false);
-              }}
-            />
-          ) : null}
+          <PoolHero switcher={switcher} detail={current} stats={stats} busy={busy} run={run} onSettings={() => setSettingsOpen(true)} />
 
-          {alerts.length ? (
-            <ul className="flex flex-col gap-1.5">
-              {alerts.map((a, i) => (
-                <li
-                  key={i}
-                  className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ring-1 ${
-                    a.tone === "bad" ? "bg-rose-50 text-rose-900 ring-rose-200" : "bg-amber-50 text-amber-900 ring-amber-200"
-                  }`}
-                >
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span className="min-w-0 flex-1">{a.text}</span>
-                  {a.tab && a.tab !== tab ? (
-                    <button
-                      type="button"
-                      onClick={() => setTab(a.tab!)}
-                      className="shrink-0 rounded-lg bg-white px-2 py-1 text-[11px] font-bold ring-1 ring-current/20"
-                    >
-                      Ver
-                    </button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <Alerts current={current} stats={stats} health={health} refunds={refunds} busy={busy} run={run} goTo={setTab} />
 
-          {/* Pestañas: fijas arriba al bajar; en el celular se deslizan. */}
-          <nav ref={navRef} className="sticky top-0 z-30 -mx-3 scroll-mt-0 bg-[#f0ecdc]/95 px-3 py-2 backdrop-blur sm:-mx-6 sm:px-6">
-            <div className="flex gap-1 overflow-x-auto rounded-2xl bg-white p-1 ring-1 ring-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {/* Pestañas: en el orden en que se trabaja (cargar → vender → empacar). Fijas arriba al bajar. */}
+          <nav ref={navRef} className="sticky top-0 z-30 -mx-3 bg-[#f0ecdc]/95 px-3 py-2 backdrop-blur sm:-mx-6 sm:px-6">
+            <div className="grid grid-cols-4 gap-1 rounded-2xl bg-white p-1 ring-1 ring-slate-200">
               {tabs.map((t) => {
-                const on = tab === t.key;
+                const on = activeTab === t.key;
                 return (
                   <button
                     key={t.key}
                     type="button"
-                    data-tab={t.key}
                     onClick={() => setTab(t.key)}
-                    className={`flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 text-sm font-bold transition ${
+                    className={`relative flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold transition sm:h-11 sm:flex-row sm:gap-1.5 sm:text-sm ${
                       on ? "bg-violet-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"
                     }`}
                   >
@@ -683,7 +643,7 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
                     <span className="whitespace-nowrap">{t.label}</span>
                     {t.badge ? (
                       <span
-                        className={`min-w-[1.25rem] rounded-full px-1.5 text-center text-[11px] font-black tabular-nums ${
+                        className={`absolute right-1 top-1 min-w-[1.1rem] rounded-full px-1 text-center text-[10px] font-black tabular-nums sm:static ${
                           on ? "bg-white/25 text-white" : t.warn ? "bg-amber-400 text-amber-950" : "bg-slate-100 text-slate-500"
                         }`}
                       >
@@ -697,30 +657,25 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
           </nav>
 
           <div className="flex min-w-0 flex-col gap-3">
-            {tab === "resumen" ? (
-              <SummaryTab detail={current} stats={stats} health={health} sandbox={sandbox} busy={busy} run={run} goTo={setTab} />
-            ) : tab === "cargar" ? (
+            {activeTab === "agregar" ? (
               <LoadTab detail={current} busy={busy} run={run} />
-            ) : tab === "revision" ? (
-              current.review.length ? (
-                <ReviewSection poolId={current.pool.id} review={current.review} run={run} busy={busy} />
-              ) : (
-                <Empty icon={<ShieldCheck className="h-8 w-8" />} title="Nada que revisar" body="Las cartas que cargues aparecen aquí para confirmar que las tienes en la mano." />
-              )
-            ) : tab === "cartas" ? (
-              <CardsTab detail={current} busy={busy} run={run} goTo={setTab} />
-            ) : tab === "ventas" ? (
+            ) : activeTab === "cartas" ? (
+              <CardsTab detail={current} stats={stats} busy={busy} run={run} goTo={setTab} />
+            ) : activeTab === "ventas" ? (
               <SalesTab draws={draws} busy={busy} run={run} />
-            ) : tab === "empaque" ? (
-              realDraws.some((d) => d.cardName && !d.returnedAt) ? (
-                <PackingSection draws={draws} run={run} busy={busy} />
-              ) : (
-                <Empty icon={<Package className="h-8 w-8" />} title="Nada que empacar todavía" body="Cuando salgan cartas, aquí las ves por comprador con su código y su lugar en la carpeta." />
-              )
-            ) : settings ? (
-              <VideosSection settings={settings} busy={busy} run={run} />
-            ) : null}
+            ) : (
+              <PackingTab draws={draws} busy={busy} run={run} />
+            )}
           </div>
+
+          <PoolSettings
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
+            detail={current}
+            settings={settings}
+            busy={busy}
+            run={run}
+          />
         </>
       ) : selectedId || pools === null ? (
         <div className="flex justify-center py-16">
@@ -731,34 +686,50 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
   );
 }
 
-/** Extensión, OBS y stock de un vistazo (el detalle está en Resumen). */
-function HealthDots({ health, sandbox, onOpen }: { health: Health; sandbox: boolean; onOpen: () => void }) {
+/** Extensión, OBS y stock de un vistazo; al tocarlo, el detalle (y lo que haya que resolver). */
+function HealthDots({ health, sandbox, busy, run }: { health: Health; sandbox: boolean; busy: string | null; run: Run }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
   const extAgo = health.extension ? Date.now() - Date.parse(health.extension.lastSeenAt) : null;
   const extOk = extAgo !== null && extAgo < 3 * 60_000 && !health.extension?.endedAt;
   const obsAgo = health.overlaySeenAt ? Date.now() - Date.parse(health.overlaySeenAt) : null;
   const obsOk = obsAgo !== null && obsAgo < 2 * 60_000;
   const stock = health.stock;
   const stockTone = !stock || stock.state === "no_data" ? "off" : stock.state === "ok" && !stock.stale ? "ok" : stock.state === "over" ? "bad" : "warn";
-  const dots: { label: string; tone: "ok" | "bad" | "warn" | "off"; title: string }[] = [
-    ...(sandbox ? [] : [{ label: "Extensión", tone: (extOk ? "ok" : "bad") as "ok" | "bad", title: health.extension ? `último latido ${agoOf(health.extension.lastSeenAt)}` : "nunca se ha conectado" }]),
-    { label: "OBS", tone: obsOk ? "ok" : "bad", title: health.overlaySeenAt ? `último aviso ${agoOf(health.overlaySeenAt)}` : "no se ha abierto" },
-    { label: "Stock", tone: stockTone, title: stock ? `Palmstreet ${stock.palmstreet} · pool ${stock.palmstreet - stock.diff}` : "sin lectura" },
+  const dots: { label: string; tone: "ok" | "bad" | "warn" | "off" }[] = [
+    ...(sandbox ? [] : [{ label: "Extensión", tone: (extOk ? "ok" : "bad") as "ok" | "bad" }]),
+    { label: "OBS", tone: obsOk ? "ok" : "bad" },
+    { label: "Stock", tone: stockTone },
   ];
   const color = { ok: "bg-emerald-500", bad: "bg-rose-500", warn: "bg-amber-400", off: "bg-slate-300" };
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex h-9 items-center gap-3 rounded-xl bg-white px-3 text-xs font-bold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
-      title="Ver la salud en Resumen"
-    >
-      {dots.map((d) => (
-        <span key={d.label} className="flex items-center gap-1.5" title={d.title}>
-          <span className={`h-2.5 w-2.5 rounded-full ${color[d.tone]} ${d.tone === "bad" ? "animate-pulse" : ""}`} />
-          {d.label}
-        </span>
-      ))}
-    </button>
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-9 items-center gap-3 rounded-xl bg-white px-3 text-xs font-bold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+        title="Salud del live: toca para ver el detalle"
+      >
+        {dots.map((d) => (
+          <span key={d.label} className="flex items-center gap-1.5">
+            <span className={`h-2.5 w-2.5 rounded-full ${color[d.tone]} ${d.tone === "bad" ? "animate-pulse" : ""}`} />
+            {d.label}
+          </span>
+        ))}
+        <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open ? (
+        <div className="absolute left-0 top-full z-40 mt-1 w-[min(92vw,26rem)] rounded-2xl bg-white p-3 shadow-xl ring-1 ring-slate-200 sm:left-auto sm:right-0">
+          <HealthPanel health={health} sandbox={sandbox} busy={busy} run={run} />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -787,11 +758,11 @@ function PoolSwitcher({
   // Activo primero; luego los más nuevos.
   const sorted = [...(pools ?? [])].sort((a, b) => (a.status === "ACTIVE" ? -1 : 0) - (b.status === "ACTIVE" ? -1 : 0) || b.id - a.id);
   return (
-    <div ref={ref} className="relative flex gap-2">
+    <div ref={ref} className="relative flex min-w-0 flex-1 gap-2">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-white px-3 py-2 text-left ring-1 ring-slate-200 hover:bg-slate-50"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-slate-50 px-3 py-1.5 text-left ring-1 ring-slate-200 hover:bg-slate-100"
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Pool · {pools?.length ?? 0}</span>
@@ -806,11 +777,20 @@ function PoolSwitcher({
         ) : null}
         <ChevronsUpDown className="h-4 w-4 shrink-0 text-slate-400" />
       </button>
-      <button type="button" onClick={onNew} className={`${btn} h-auto bg-violet-600 text-white`} title="Nuevo pool">
-        <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Nuevo pool</span>
-      </button>
       {open ? (
         <ul className="absolute inset-x-0 top-full z-40 mt-1 flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-white p-1.5 shadow-xl ring-1 ring-slate-200">
+          <li>
+            <button
+              type="button"
+              onClick={() => {
+                onNew();
+                setOpen(false);
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-black text-violet-700 hover:bg-violet-50"
+            >
+              <Plus className="h-4 w-4" /> Nuevo pool
+            </button>
+          </li>
           {sorted.map((pool) => (
             <li key={pool.id}>
               <button
@@ -825,7 +805,6 @@ function PoolSwitcher({
                   <span className="truncate text-sm font-bold text-slate-900">{pool.name}</span>
                   <span className="text-[11px] text-slate-500">
                     Quedan {pool.available} de {total(pool)}
-                    {pool.unverified ? ` · ${pool.unverified} por revisar` : ""}
                     {pool.palmstreet ? ` · Palmstreet ${pool.palmstreet.quantity}` : ""}
                     {pool.activatedAt ? ` · ${timeOf(pool.activatedAt)}` : ""}
                   </span>
@@ -843,112 +822,86 @@ function PoolSwitcher({
   );
 }
 
-/** El pool elegido: estado, acción principal y cómo va (barra de progreso + números). */
+/** El pool elegido: selector, el interruptor grande (vender / pausado), Ajustes y cómo va. */
 function PoolHero({
   switcher,
   detail,
   stats,
   busy,
   run,
-  editing,
-  onToggleEdit,
+  onSettings,
 }: {
   switcher: React.ReactNode;
   detail: PoolDetail;
   stats: PoolStats;
   busy: string | null;
-  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
-  editing: boolean;
-  onToggleEdit: () => void;
+  run: Run;
+  onSettings: () => void;
 }) {
-  const { pool, draws } = detail;
+  const { pool } = detail;
   const total = stats.remaining + stats.pending + stats.drawn;
   const pctOf = (n: number) => (total ? `${(n / total) * 100}%` : "0%");
   const share = (n: number) => (stats.remaining ? `${Math.round((n / stats.remaining) * 100)}%` : "0%");
+  const active = pool.status === "ACTIVE";
+  const closed = pool.status === "CLOSED";
   return (
     <section className="flex flex-col gap-3 rounded-3xl bg-white p-3 ring-1 ring-slate-200 sm:p-4">
-      {switcher}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <span className="min-w-0 flex-1 text-xs text-slate-500">
-          Producto con «{pool.productMatch}» · <b className="text-slate-700">{money(pool.priceMxn)} MXN</b> el sobre
-          {pool.activatedAt && pool.status === "ACTIVE" ? ` · activo desde ${timeOf(pool.activatedAt)}` : ""}
-        </span>
-        <div className="flex gap-2">
-          {pool.status !== "ACTIVE" ? (
-            <button
-              type="button"
-              disabled={busy !== null || pool.status === "CLOSED"}
-              onClick={() => run("status", { op: "status", poolId: pool.id, status: "ACTIVE" })}
-              className={`${btn} flex-1 bg-emerald-600 text-white sm:flex-none`}
-            >
-              {busy === "status" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />} Activar
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => run("status", { op: "status", poolId: pool.id, status: "DRAFT" })}
-              className={`${btn} flex-1 bg-slate-900 text-white sm:flex-none`}
-            >
-              {busy === "status" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Pause className="h-4 w-4" />} Pausar
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onToggleEdit}
-            className={`${btn} ring-1 ${editing ? "bg-violet-50 text-violet-700 ring-violet-200" : "bg-white text-slate-700 ring-slate-200"}`}
-            title="Nombre, producto, precio y opciones del overlay"
-          >
-            <Settings2 className="h-4 w-4" /> <span className="hidden sm:inline">Ajustes</span>
-          </button>
-          {pool.status !== "CLOSED" ? (
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => {
-                if (window.confirm("¿Cerrar este pool? Deja de sacar cartas; el registro se queda.")) {
-                  run("close", { op: "status", poolId: pool.id, status: "CLOSED" });
-                }
-              }}
-              className={`${btn} bg-white text-slate-700 ring-1 ring-slate-200`}
-              title="Cerrar el pool (el registro se queda)"
-            >
-              <Square className="h-4 w-4" /> <span className="hidden sm:inline">Cerrar</span>
-            </button>
-          ) : null}
-          {!draws.length ? (
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => {
-                if (window.confirm("¿Borrar el pool y sus cartas?")) run("delete", { op: "delete_pool", poolId: pool.id });
-              }}
-              className={`${btn} bg-white text-rose-600 ring-1 ring-rose-200`}
-              aria-label="Borrar pool"
-              title="Borrar pool (solo sin ventas)"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          ) : null}
-        </div>
+      <div className="flex items-stretch gap-2">
+        {switcher}
+        <button
+          type="button"
+          onClick={onSettings}
+          className="grid w-12 shrink-0 place-items-center rounded-2xl bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 sm:flex sm:w-auto sm:gap-1.5 sm:px-3 sm:text-sm sm:font-bold"
+          title="Ajustes: nombre, precio, overlay, videos"
+          aria-label="Ajustes"
+        >
+          <Settings2 className="h-5 w-5 sm:h-4 sm:w-4" /> <span className="hidden sm:inline">Ajustes</span>
+        </button>
       </div>
 
-      {/* Barra: salieron · quedan · por revisar */}
+      {/* El interruptor grande: vender o no. */}
+      <button
+        type="button"
+        disabled={busy !== null || closed}
+        onClick={() => run("status", { op: "status", poolId: pool.id, status: active ? "DRAFT" : "ACTIVE" })}
+        className={`group flex items-center gap-3 rounded-2xl p-3 text-left ring-1 transition disabled:opacity-60 ${
+          active ? "bg-emerald-50 ring-emerald-200" : closed ? "bg-slate-50 ring-slate-200" : "bg-slate-50 ring-slate-200 hover:bg-slate-100"
+        }`}
+      >
+        <span
+          className={`relative h-8 w-14 shrink-0 rounded-full transition ${active ? "bg-emerald-500" : "bg-slate-300"}`}
+          aria-hidden
+        >
+          <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${active ? "left-7" : "left-1"}`} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className={`text-sm font-black ${active ? "text-emerald-800" : "text-slate-800"}`}>
+            {busy === "status" ? "Cambiando…" : active ? "Vendiendo" : closed ? "Pool cerrado" : "Pausado · toca para empezar a vender"}
+          </span>
+          <span className="truncate text-xs text-slate-500">
+            {active
+              ? `Cada compra de «${pool.productMatch}» saca carta sola. Palmstreet debe tener ${stats.remaining}.`
+              : `Producto «${pool.productMatch}» · ${money(pool.priceMxn)} MXN el sobre`}
+          </span>
+        </span>
+        {busy === "status" ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : null}
+      </button>
+
+      {/* Barra: salieron · quedan · por confirmar */}
       <div className="flex flex-col gap-1.5">
-        <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100">
-          <span className="bg-violet-500" style={{ width: pctOf(stats.drawn) }} title={`Salieron ${stats.drawn}`} />
-          <span className="bg-emerald-500" style={{ width: pctOf(stats.remaining) }} title={`Quedan ${stats.remaining}`} />
-          <span className="bg-amber-400" style={{ width: pctOf(stats.pending) }} title={`Por revisar ${stats.pending}`} />
+        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <span className="bg-violet-500" style={{ width: pctOf(stats.drawn) }} />
+          <span className="bg-emerald-500" style={{ width: pctOf(stats.remaining) }} />
+          <span className="bg-amber-400" style={{ width: pctOf(stats.pending) }} />
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-500">
           <Legend color="bg-violet-500" label={`Salieron ${stats.drawn}`} />
           <Legend color="bg-emerald-500" label={`Quedan ${stats.remaining}`} />
-          {stats.pending ? <Legend color="bg-amber-400" label={`Por revisar ${stats.pending}`} /> : null}
-          <span className="ml-auto">{total} cartas en total</span>
+          {stats.pending ? <Legend color="bg-amber-400" label={`Por confirmar ${stats.pending}`} /> : null}
+          <span className="ml-auto">{total} cartas</span>
         </div>
       </div>
 
-      {/* Números clave en una sola fila (en el celular sin las notas). */}
       <div className="grid grid-cols-4 divide-x divide-slate-200 rounded-2xl bg-slate-50 py-2">
         <Kpi label="Quedan" value={`${stats.remaining}`} hint={`de ${total}`} />
         <Kpi label="Hits" value={`${stats.hits}`} hint={`${share(stats.hits)} · buenas ${stats.good}`} />
@@ -964,6 +917,381 @@ function PoolHero({
         />
       </div>
     </section>
+  );
+}
+
+/** Lo que pide atención, una línea cada cosa y, si se puede, resuelto ahí mismo (un clic). */
+function Alerts({
+  current,
+  stats,
+  health,
+  refunds,
+  busy,
+  run,
+  goTo,
+}: {
+  current: PoolDetail;
+  stats: PoolStats;
+  health: Health | null;
+  refunds: number;
+  busy: string | null;
+  run: Run;
+  goTo: (tab: TabKey) => void;
+}) {
+  const [showOrders, setShowOrders] = useState(false);
+  const rows: { tone: "bad" | "warn"; text: React.ReactNode; action?: React.ReactNode }[] = [];
+  const small = "shrink-0 rounded-lg bg-white px-2.5 py-1 text-[11px] font-black ring-1 ring-current/20 disabled:opacity-50";
+  if (stats.pending) {
+    rows.push({
+      tone: "warn",
+      text: `${stats.pending} copia(s) por confirmar: la misma carta está en varios lugares o la agregaste sin carpeta. No salen hasta confirmarlas.`,
+      action: (
+        <span className="flex shrink-0 gap-1.5">
+          <button type="button" onClick={() => goTo("cartas")} className={small}>
+            Ver
+          </button>
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => {
+              if (window.confirm(`¿Tienes en la mano las ${stats.pending} copias? Quedan listas para salir.`)) {
+                run("verify-all", { op: "verify", poolId: current.pool.id, ids: stats.pendingIds, verified: true });
+              }
+            }}
+            className={`${small} bg-amber-400 text-amber-950`}
+          >
+            {busy === "verify-all" ? "…" : "Sí las tengo"}
+          </button>
+        </span>
+      ),
+    });
+  }
+  if (current.pool.soldOutAt && current.pool.status !== "ACTIVE") {
+    rows.push({
+      tone: "warn",
+      text: `Se acabaron las cartas (${timeOf(current.pool.soldOutAt)}). Pon el producto en 0 en Palmstreet o agrega más.`,
+      action: (
+        <button type="button" onClick={() => goTo("agregar")} className={small}>
+          Agregar
+        </button>
+      ),
+    });
+  }
+  if (refunds) {
+    rows.push({
+      tone: "bad",
+      text: `${refunds} sobre(s) sin carta por reembolsar.`,
+      action: (
+        <button type="button" onClick={() => goTo("ventas")} className={small}>
+          Ver
+        </button>
+      ),
+    });
+  }
+  if (health?.unhandled.length) {
+    rows.push({
+      tone: "bad",
+      text: (
+        <span className="flex flex-col gap-1">
+          <span>
+            {health.unhandled.length} compra(s) sin sorteo (llegaron con el pool pausado o cerrado). Al activar salen solas; si ya las
+            reembolsaste, «Ignorar».
+          </span>
+          {showOrders
+            ? health.unhandled.slice(0, 12).map((o) => (
+                <span key={o.id} className="flex items-center gap-2 font-normal">
+                  <span className="min-w-0 flex-1 truncate">
+                    @{o.username} · {o.quantity}× {timeOf(o.createdAt)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => run(`dismiss:${o.id}`, { op: "dismiss_order", orderId: o.id })}
+                    className={small}
+                  >
+                    {busy === `dismiss:${o.id}` ? "…" : "Ignorar"}
+                  </button>
+                </span>
+              ))
+            : null}
+        </span>
+      ),
+      action: (
+        <button type="button" onClick={() => setShowOrders((v) => !v)} className={small}>
+          {showOrders ? "Ocultar" : "Ver"}
+        </button>
+      ),
+    });
+  }
+  if (health?.missedReveals) {
+    rows.push({ tone: "warn", text: `${health.missedReveals} revelado(s) no se vieron en el stream (OBS cerrado): la carta sí es del comprador, avísale.` });
+  }
+  if (health?.stock?.state === "over") {
+    const s = health.stock;
+    rows.push({ tone: "bad", text: `Palmstreet tiene ${s.palmstreet} y quedan ${s.palmstreet - s.diff} cartas: baja el producto a ${s.palmstreet - s.diff}.` });
+  }
+  if (!rows.length) return null;
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {rows.map((a, i) => (
+        <li
+          key={i}
+          className={`flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-semibold ring-1 ${
+            a.tone === "bad" ? "bg-rose-50 text-rose-900 ring-rose-200" : "bg-amber-50 text-amber-900 ring-amber-200"
+          }`}
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1">{a.text}</span>
+          {a.action}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Ajustes del pool: datos, interruptores del overlay (se guardan al tocarlos), videos y lo delicado. */
+function PoolSettings({
+  open,
+  onClose,
+  detail,
+  settings,
+  busy,
+  run,
+}: {
+  open: boolean;
+  onClose: () => void;
+  detail: PoolDetail;
+  settings: Settings | null;
+  busy: string | null;
+  run: Run;
+}) {
+  const { pool, draws, review } = detail;
+  const [name, setName] = useState(pool.name);
+  const [productMatch, setProductMatch] = useState(pool.productMatch);
+  const [price, setPrice] = useState(String(pool.priceMxn));
+  const [showVideos, setShowVideos] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    setName(pool.name);
+    setProductMatch(pool.productMatch);
+    setPrice(String(pool.priceMxn));
+  }, [open, pool.id, pool.name, pool.productMatch, pool.priceMxn]);
+  const base = { op: "save_pool", id: pool.id, name: pool.name, productMatch: pool.productMatch, priceMxn: pool.priceMxn, showBoard: pool.showBoard, showShowcase: pool.showShowcase };
+  const dirty = name !== pool.name || productMatch !== pool.productMatch || Number(price) !== pool.priceMxn;
+  const videoCount = settings ? Object.keys(settings.videos).length : 0;
+  const left = review.length; // lo que no ha salido (apartado en la carpeta)
+
+  return (
+    <BaseDrawer isOpen={open} onClose={onClose} desktopModal desktopMaxWidth="max-w-2xl" maxHeight="90vh">
+      <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col md:max-h-[calc(85vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-2">
+          <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
+            <Settings2 className="h-5 w-5 text-violet-600" /> Ajustes
+          </h2>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
+            ✕
+          </button>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pb-6">
+          {/* En el overlay: un toque y queda */}
+          <SettingsGroup title="En el overlay" hint="Se guarda al tocarlo.">
+            <ToggleRow
+              label="Videos de Ohara chan"
+              hint={
+                videoCount
+                  ? settings?.videosEnabled
+                    ? "Prendidos: tapan la cámara. Apágalos en un live normal."
+                    : `${videoCount} video(s) listos. Para el live 24/7.`
+                  : "Primero sube los videos (abajo)."
+              }
+              on={Boolean(settings?.videosEnabled)}
+              busy={busy === "videos_enabled"}
+              disabled={busy !== null || (!settings?.videosEnabled && !videoCount)}
+              onToggle={(on) => run("videos_enabled", { op: "videos_enabled", enabled: on })}
+            />
+            <ToggleRow
+              label="«Quedan N» en pantalla"
+              hint="Cuántos sobres quedan y cuántos hits hay dentro."
+              on={pool.showBoard}
+              busy={busy === "toggle-board"}
+              disabled={busy !== null}
+              onToggle={(on) => run("toggle-board", { ...base, showBoard: on })}
+            />
+            <ToggleRow
+              label="Carrusel «Puedes ganar»"
+              hint="Las cartas del pool girando entre compras."
+              on={pool.showShowcase}
+              busy={busy === "toggle-showcase"}
+              disabled={busy !== null}
+              onToggle={(on) => run("toggle-showcase", { ...base, showShowcase: on })}
+            />
+          </SettingsGroup>
+
+          <SettingsGroup title="Pool">
+            <form
+              className="flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run("save", { ...base, name, productMatch, priceMxn: Number(price) });
+              }}
+            >
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">
+                  Nombre (se ve en el stream)
+                  <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">
+                  Producto en Palmstreet contiene…
+                  <input value={productMatch} onChange={(e) => setProductMatch(e.target.value)} className={inputClass} />
+                </label>
+                <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">
+                  Precio del sobre (MXN)
+                  <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="numeric" className={inputClass} />
+                </label>
+              </div>
+              {dirty ? (
+                <button type="submit" disabled={busy !== null} className={`${btn} self-start bg-violet-600 text-white`}>
+                  {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Guardar cambios
+                </button>
+              ) : null}
+            </form>
+          </SettingsGroup>
+
+          <SettingsGroup title={`Videos de Ohara chan${videoCount ? ` · ${videoCount}` : ""}`}>
+            <button
+              type="button"
+              onClick={() => setShowVideos((v) => !v)}
+              className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-700 ring-1 ring-slate-200"
+            >
+              {showVideos ? "Ocultar videos" : "Subir o cambiar videos"}
+              <ChevronDown className={`h-4 w-4 transition ${showVideos ? "rotate-180" : ""}`} />
+            </button>
+            {showVideos && settings ? <VideosSection settings={settings} busy={busy} run={run} /> : null}
+          </SettingsGroup>
+
+          <SettingsGroup title="Terminar con este pool">
+            {pool.status !== "ACTIVE" && left ? (
+              <DangerRow
+                label={`Regresar ${left} carta(s) a la carpeta`}
+                hint="Las que no salieron quedan libres en su lugar para venderlas o armar otro pool."
+                busy={busy === "release-left"}
+                disabled={busy !== null}
+                onClick={() => {
+                  if (window.confirm(`¿Regresar ${left} carta(s) a la carpeta? Salen de este pool.`)) run("release-left", { op: "release_left", poolId: pool.id });
+                }}
+                icon={<FolderOpen className="h-4 w-4" />}
+              />
+            ) : null}
+            {pool.status !== "CLOSED" ? (
+              <DangerRow
+                label="Cerrar pool"
+                hint="Deja de sacar cartas. El registro y los resultados se quedan."
+                busy={busy === "close"}
+                disabled={busy !== null}
+                onClick={() => {
+                  if (window.confirm("¿Cerrar este pool? Deja de sacar cartas; el registro se queda.")) run("close", { op: "status", poolId: pool.id, status: "CLOSED" });
+                }}
+                icon={<Square className="h-4 w-4" />}
+              />
+            ) : null}
+            {!draws.length ? (
+              <DangerRow
+                label="Borrar pool"
+                hint="Solo sin ventas. Las cartas regresan a la carpeta."
+                busy={busy === "delete"}
+                disabled={busy !== null}
+                danger
+                onClick={() => {
+                  if (window.confirm("¿Borrar el pool y sus cartas?")) run("delete", { op: "delete_pool", poolId: pool.id });
+                }}
+                icon={<Trash2 className="h-4 w-4" />}
+              />
+            ) : null}
+          </SettingsGroup>
+        </div>
+      </div>
+    </BaseDrawer>
+  );
+}
+
+function SettingsGroup({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="flex items-baseline gap-2 text-xs font-black uppercase tracking-wider text-slate-400">
+        {title}
+        {hint ? <span className="font-semibold normal-case tracking-normal text-slate-400">{hint}</span> : null}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function ToggleRow({
+  label,
+  hint,
+  on,
+  busy,
+  disabled,
+  onToggle,
+}: {
+  label: string;
+  hint: string;
+  on: boolean;
+  busy: boolean;
+  disabled: boolean;
+  onToggle: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => onToggle(!on)}
+      className="flex items-center gap-3 rounded-2xl bg-white p-3 text-left ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-60"
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm font-bold text-slate-900">{label}</span>
+        <span className="text-xs text-slate-500">{hint}</span>
+      </span>
+      {busy ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : null}
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-emerald-500" : "bg-slate-300"}`} aria-hidden>
+        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-6" : "left-1"}`} />
+      </span>
+    </button>
+  );
+}
+
+function DangerRow({
+  label,
+  hint,
+  icon,
+  busy,
+  disabled,
+  danger,
+  onClick,
+}: {
+  label: string;
+  hint: string;
+  icon: React.ReactNode;
+  busy: boolean;
+  disabled: boolean;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={`flex items-center gap-3 rounded-2xl bg-white p-3 text-left ring-1 hover:bg-slate-50 disabled:opacity-60 ${
+        danger ? "text-rose-700 ring-rose-200" : "text-slate-800 ring-slate-200"
+      }`}
+    >
+      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-sm font-bold">{label}</span>
+        <span className="text-xs text-slate-500">{hint}</span>
+      </span>
+    </button>
   );
 }
 
@@ -996,140 +1324,15 @@ function Empty({ icon, title, body, action }: { icon: React.ReactNode; title: st
   );
 }
 
-/** Resumen: qué está pasando, salud del live y lo último que salió. */
-function SummaryTab({
-  detail,
-  stats,
-  health,
-  sandbox,
-  busy,
-  run,
-  goTo,
-}: {
-  detail: PoolDetail;
-  stats: PoolStats;
-  health: Health | null;
-  sandbox: boolean;
-  busy: string | null;
-  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
-  goTo: (tab: TabKey) => void;
-}) {
-  const { pool, draws, cards } = detail;
-  const latest = draws.filter((d) => !isTest(d) && d.cardName && !d.returnedAt).slice(0, 6);
-  const hitsLeft = cards.filter((c) => c.tier === "hit" && c.available.length).sort((a, b) => (b.valueMxn ?? 0) - (a.valueMxn ?? 0));
-  return (
-    <>
-      {pool.status === "ACTIVE" ? (
-        <p className="rounded-2xl bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
-          Activo: cada orden nueva de «{pool.productMatch}» saca carta sola y el overlay la revela. Mantén la cantidad del producto en
-          Palmstreet igual a las cartas que quedan (<b>{stats.remaining}</b>).
-        </p>
-      ) : null}
-      {pool.status !== "ACTIVE" && detail.review.length ? (
-        <div className="flex flex-col gap-2 rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:flex-row sm:items-center">
-          <p className="flex-1 text-xs font-semibold text-slate-700">
-            {detail.review.length} carta(s) de este pool no han salido y siguen apartadas en la carpeta. Si ya terminaste, regrésalas: quedan
-            libres en su lugar para venderlas o armar otro pool.
-          </p>
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={() => {
-              if (window.confirm(`¿Regresar ${detail.review.length} carta(s) a la carpeta? Salen de este pool y quedan libres en su lugar.`)) {
-                run("release-left", { op: "release_left", poolId: pool.id });
-              }
-            }}
-            className={`${btn} bg-white text-slate-800 ring-1 ring-slate-300`}
-          >
-            {busy === "release-left" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderOpen className="h-4 w-4" />} Regresar a la carpeta
-          </button>
-        </div>
-      ) : null}
-
-      <div className="grid min-w-0 gap-3 lg:grid-cols-5">
-        {/* Salud del live */}
-        <section className="flex min-w-0 flex-col gap-2 rounded-3xl bg-white p-4 ring-1 ring-slate-200 lg:col-span-2">
-          <h3 className="text-sm font-black text-slate-900">Salud del live</h3>
-          {health ? <HealthPanel health={health} sandbox={sandbox} busy={busy} run={run} /> : <Loader2 className="h-5 w-5 animate-spin text-slate-300" />}
-        </section>
-
-        {/* Últimas que salieron */}
-        <section className="flex min-w-0 flex-col gap-2 rounded-3xl bg-white p-4 ring-1 ring-slate-200 lg:col-span-3">
-          <div className="flex items-center gap-2">
-            <h3 className="mr-auto text-sm font-black text-slate-900">Lo último que salió</h3>
-            {latest.length ? (
-              <button type="button" onClick={() => goTo("ventas")} className="text-xs font-bold text-violet-700 hover:underline">
-                Ver todas →
-              </button>
-            ) : null}
-          </div>
-          {latest.length ? (
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {latest.map((d) => (
-                <li key={d.id} className="flex min-w-0 gap-2 rounded-2xl bg-slate-50 p-2 ring-1 ring-slate-200">
-                  {d.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={d.imageUrl} alt="" className="h-16 w-[46px] shrink-0 rounded object-cover" loading="lazy" />
-                  ) : null}
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-xs font-black text-slate-900">@{d.username}</span>
-                    <span className="truncate text-[11px] text-slate-600">{d.cardName}</span>
-                    <span className="mt-auto flex items-center gap-1">
-                      <span className={`rounded px-1 text-[9px] font-black ${TIER_META[d.tier].className}`}>{TIER_META[d.tier].label}</span>
-                      <span className="text-[11px] font-bold tabular-nums text-slate-700">{money(d.valueMxn)}</span>
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="py-6 text-center text-xs text-slate-400">Todavía no sale ninguna carta de este pool.</p>
-          )}
-
-          {hitsLeft.length ? (
-            <>
-              <h3 className="mt-2 text-sm font-black text-slate-900">Hits que siguen dentro</h3>
-              <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
-                {hitsLeft.map((c) => (
-                  <div key={c.key} className="flex w-20 shrink-0 flex-col items-center gap-1" title={`${c.name} · ${c.code}`}>
-                    {c.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={c.imageUrl} alt="" className="h-28 w-20 rounded-lg object-cover ring-2 ring-amber-300" loading="lazy" />
-                    ) : (
-                      <span className="grid h-28 w-20 place-items-center rounded-lg bg-slate-100 text-[10px] text-slate-500">{c.code}</span>
-                    )}
-                    <span className="text-[11px] font-bold tabular-nums text-slate-700">
-                      {money(c.valueMxn)}
-                      {c.available.length > 1 ? ` ×${c.available.length}` : ""}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </>
-          ) : null}
-        </section>
-      </div>
-    </>
-  );
-}
-
-/** Cargar cartas: desde una carpeta (inventario físico) o buscando en el catálogo. */
-function LoadTab({
-  detail,
-  busy,
-  run,
-}: {
-  detail: PoolDetail;
-  busy: string | null;
-  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
-}) {
+/** Agregar cartas: desde una carpeta (inventario físico) o buscando en el catálogo. */
+function LoadTab({ detail, busy, run }: { detail: PoolDetail; busy: string | null; run: Run }) {
   const [mode, setMode] = useState<"folder" | "search">("folder");
   if (detail.pool.status === "CLOSED") {
-    return <Empty icon={<PackagePlus className="h-8 w-8" />} title="Este pool está cerrado" body="Crea un pool nuevo para cargar cartas." />;
+    return <Empty icon={<PackagePlus className="h-8 w-8" />} title="Este pool está cerrado" body="Crea un pool nuevo para agregar cartas." />;
   }
   return (
     <>
-      <div className="flex w-full gap-1 rounded-2xl bg-slate-100 p-1 sm:w-fit">
+      <div className="flex w-full gap-1 rounded-2xl bg-white p-1 ring-1 ring-slate-200 sm:w-fit">
         {(
           [
             ["folder", "Desde una carpeta", <FolderOpen key="f" className="h-4 w-4" />],
@@ -1141,7 +1344,7 @@ function LoadTab({
             type="button"
             onClick={() => setMode(key)}
             className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold sm:flex-none ${
-              mode === key ? "bg-white text-violet-700 shadow-sm" : "text-slate-500"
+              mode === key ? "bg-violet-600 text-white" : "text-slate-500 hover:bg-slate-100"
             }`}
           >
             {icon} {label}
@@ -1157,31 +1360,36 @@ function LoadTab({
   );
 }
 
-/** Las cartas del pool, con filtro por nivel y buscador. */
+/** Las cartas del pool: filtro por nivel, buscador y confirmar las repetidas ahí mismo. */
 function CardsTab({
   detail,
+  stats,
   busy,
   run,
   goTo,
 }: {
   detail: PoolDetail;
+  stats: PoolStats;
   busy: string | null;
-  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
+  run: Run;
   goTo: (tab: TabKey) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [tier, setTier] = useState<Tier | "all" | "left">("all");
+  const [filter, setFilter] = useState<Tier | "all" | "left" | "pending">(stats.pending ? "pending" : "all");
   const { cards, pool } = detail;
+  useEffect(() => {
+    if (!stats.pending && filter === "pending") setFilter("all");
+  }, [stats.pending, filter]);
   if (!cards.length) {
     return (
       <Empty
         icon={<LayoutGrid className="h-8 w-8" />}
         title="Aún no hay cartas"
-        body="Cárgalas desde tu carpeta (inventario físico) o búscalas en el catálogo."
+        body="Agrégalas desde tu carpeta (inventario físico) o búscalas en el catálogo."
         action={
           pool.status !== "CLOSED" ? (
-            <button type="button" onClick={() => goTo("cargar")} className={`${btn} mt-2 bg-violet-600 text-white`}>
-              <PackagePlus className="h-4 w-4" /> Cargar cartas
+            <button type="button" onClick={() => goTo("agregar")} className={`${btn} mt-2 bg-violet-600 text-white`}>
+              <PackagePlus className="h-4 w-4" /> Agregar cartas
             </button>
           ) : null
         }
@@ -1191,31 +1399,37 @@ function CardsTab({
   const q = query.trim().toLowerCase();
   const shown = cards.filter(
     (c) =>
-      (tier === "all" || (tier === "left" ? c.available.length > 0 : c.tier === tier)) &&
+      (filter === "all" ||
+        (filter === "left" ? c.available.length > 0 : filter === "pending" ? c.pending.length > 0 : c.tier === filter)) &&
       (!q || c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q))
   );
-  const chips: [typeof tier, string][] = [
+  const chips: [typeof filter, string][] = [
+    ...(stats.pending ? ([["pending", `Por confirmar (${cards.filter((c) => c.pending.length).length})`]] as [typeof filter, string][]) : []),
     ["all", `Todas (${cards.length})`],
-    ["left", `Con copias (${cards.filter((c) => c.available.length).length})`],
+    ["left", `Quedan (${cards.filter((c) => c.available.length).length})`],
     ["hit", `Hits (${cards.filter((c) => c.tier === "hit").length})`],
     ["good", `Buenas (${cards.filter((c) => c.tier === "good").length})`],
     ["normal", `Normales (${cards.filter((c) => c.tier === "normal").length})`],
   ];
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
+    <section className="flex flex-col gap-3 rounded-3xl bg-white p-3 ring-1 ring-slate-200 sm:p-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative sm:w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nombre o código" className={`${inputClass} pl-9`} />
         </div>
-        <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+        <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:px-0">
           {chips.map(([key, label]) => (
             <button
               key={key}
               type="button"
-              onClick={() => setTier(key)}
+              onClick={() => setFilter(key)}
               className={`h-8 shrink-0 rounded-full px-3 text-xs font-bold ring-1 ${
-                tier === key ? "bg-violet-600 text-white ring-violet-600" : "bg-white text-slate-600 ring-slate-200"
+                filter === key
+                  ? key === "pending"
+                    ? "bg-amber-400 text-amber-950 ring-amber-400"
+                    : "bg-violet-600 text-white ring-violet-600"
+                  : "bg-white text-slate-600 ring-slate-200"
               }`}
             >
               {label}
@@ -1223,6 +1437,12 @@ function CardsTab({
           ))}
         </div>
       </div>
+      {filter === "pending" ? (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+          Estas cartas están en más de un lugar de la carpeta (o las agregaste sin carpeta). Revisa que tengas cada copia en la mano y toca
+          «La tengo». Si una no está, quítala con «−1».
+        </p>
+      ) : null}
       {!shown.length ? <p className="py-6 text-center text-sm text-slate-400">Nada con ese filtro.</p> : null}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {shown.map((card) => (
@@ -1234,15 +1454,7 @@ function CardsTab({
 }
 
 /** Registro de ventas: lo que le salió a cada quien, con buscador. */
-function SalesTab({
-  draws,
-  busy,
-  run,
-}: {
-  draws: DrawRow[];
-  busy: string | null;
-  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
-}) {
+function SalesTab({ draws, busy, run }: { draws: DrawRow[]; busy: string | null; run: Run }) {
   const [hideTests, setHideTests] = useState(true);
   const [query, setQuery] = useState("");
   const [onlyRefund, setOnlyRefund] = useState(false);
@@ -1262,11 +1474,11 @@ function SalesTab({
   const value = delivered.reduce((sum, d) => sum + (d.valueMxn ?? 0), 0);
   const refunds = base.filter(needsRefund).length;
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
-      <div className="grid grid-cols-3 gap-2">
-        <Stat label="Sobres" value={`${delivered.length}`} hint={refunds ? `${refunds} sin carta` : undefined} />
-        <Stat label="Compradores" value={`${buyers}`} />
-        <Stat label="Valor entregado" value={money(value)} />
+    <section className="flex flex-col gap-3 rounded-3xl bg-white p-3 ring-1 ring-slate-200 sm:p-4">
+      <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-2xl bg-slate-50 py-2">
+        <Kpi label="Sobres" value={`${delivered.length}`} hint={refunds ? `${refunds} sin carta` : undefined} />
+        <Kpi label="Compradores" value={`${buyers}`} />
+        <Kpi label="Valor" value={money(value)} hint="entregado" />
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
@@ -1286,7 +1498,6 @@ function SalesTab({
           </label>
         </div>
       </div>
-      <span className="text-xs text-slate-500">Toca una venta para ver todo de la compra y dónde está la carta.</span>
       {!shown.length ? (
         <p className="py-6 text-center text-sm text-slate-400">{base.length ? "Nada con esa búsqueda." : "Todavía no sale ninguna carta."}</p>
       ) : null}
@@ -1296,6 +1507,270 @@ function SalesTab({
         ))}
       </ol>
     </section>
+  );
+}
+
+/**
+ * Lista de empaque, en dos pasos:
+ *   1. «Sacar de la carpeta»: todas las cartas por empacar en el orden de la
+ *      carpeta (página → fila → columna): la recorres UNA vez.
+ *   2. «Por comprador»: el sobre de cada quien; «Empacar todo» de un toque.
+ */
+function PackingTab({ draws, busy, run }: { draws: DrawRow[]; busy: string | null; run: Run }) {
+  const all = useMemo(() => toPackOf(draws), [draws]);
+  const [mode, setMode] = useState<"route" | "buyer">("route");
+  const [onlyPending, setOnlyPending] = useState(true);
+  const [query, setQuery] = useState("");
+  if (!all.length) {
+    return (
+      <Empty
+        icon={<Package className="h-8 w-8" />}
+        title="Nada que empacar todavía"
+        body="Cuando salgan cartas, aquí las sacas de la carpeta en orden y las separas por comprador."
+      />
+    );
+  }
+  const packed = all.filter((d) => d.packedAt).length;
+  const q = query.trim().toLowerCase().replace(/^@/, "");
+  const match = (d: DrawRow) =>
+    !q || d.username.toLowerCase().includes(q) || (d.cardCode ?? "").toLowerCase().includes(q) || (d.cardName ?? "").toLowerCase().includes(q);
+  const visible = all.filter((d) => (!onlyPending || !d.packedAt) && match(d));
+  const pct = Math.round((packed / all.length) * 100);
+  const toggle = (d: DrawRow) => run(`pack${d.id}`, { op: "pack", drawId: d.id, packed: !d.packedAt });
+
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl bg-white p-3 ring-1 ring-slate-200 sm:p-4">
+      {/* Avance */}
+      <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-sm font-black text-slate-900">
+              {packed === all.length ? "¡Todo empacado! 🎉" : `${packed} de ${all.length} empacadas`}
+            </span>
+            <span className="text-xs font-bold text-slate-500">{new Set(all.map((d) => d.username)).size} compradores</span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex gap-1 rounded-2xl bg-slate-100 p-1">
+          {(
+            [
+              ["route", "1 · Sacar de la carpeta", <FolderOpen key="r" className="h-4 w-4" />],
+              ["buyer", "2 · Por comprador", <Package key="b" className="h-4 w-4" />],
+            ] as const
+          ).map(([key, label, icon]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setMode(key)}
+              className={`flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold sm:flex-none ${
+                mode === key ? "bg-white text-violet-700 shadow-sm" : "text-slate-500"
+              }`}
+            >
+              {icon} {label}
+            </button>
+          ))}
+        </div>
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Usuario o código" className={`${inputClass} pl-9`} />
+        </div>
+        <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+          <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} className="accent-violet-600" />
+          Solo pendientes
+        </label>
+      </div>
+
+      {!visible.length ? (
+        <p className="py-8 text-center text-sm font-semibold text-emerald-700">{q ? "Nada con esa búsqueda." : "Nada pendiente aquí. ✓"}</p>
+      ) : mode === "route" ? (
+        <PackRoute draws={visible} busy={busy} onToggle={toggle} />
+      ) : (
+        <PackByBuyer draws={visible} all={all} busy={busy} run={run} onToggle={toggle} />
+      )}
+    </section>
+  );
+}
+
+/** Orden de la carpeta: carpeta → página → fila → columna; las que no tienen lugar, al final. */
+const bySpot = (a: DrawRow, b: DrawRow) => {
+  const x = a.spots[0];
+  const y = b.spots[0];
+  if (!x || !y) return (x ? 0 : 1) - (y ? 0 : 1);
+  return (
+    x.listName.localeCompare(y.listName) ||
+    (x.page ?? 9999) - (y.page ?? 9999) ||
+    (x.row ?? 99) - (y.row ?? 99) ||
+    (x.column ?? 99) - (y.column ?? 99)
+  );
+};
+
+/** Paso 1: en el orden de la carpeta, agrupado por página. */
+function PackRoute({ draws, busy, onToggle }: { draws: DrawRow[]; busy: string | null; onToggle: (d: DrawRow) => void }) {
+  const groups = useMemo(() => {
+    const m = new Map<string, DrawRow[]>();
+    for (const d of [...draws].sort(bySpot)) {
+      const s = d.spots[0];
+      const key = s ? `${s.listName} · página ${s.page ?? "?"}` : "Sin lugar en carpeta";
+      m.set(key, [...(m.get(key) ?? []), d]);
+    }
+    return Array.from(m.entries());
+  }, [draws]);
+  return (
+    <div className="flex flex-col gap-3">
+      {groups.map(([page, list]) => (
+        <div key={page} className="flex flex-col gap-1.5">
+          <h4 className="text-xs font-black uppercase tracking-wide text-violet-700">
+            📖 {page} <span className="font-semibold text-slate-400">· {list.length}</span>
+          </h4>
+          <div className="grid grid-cols-1 gap-1.5 lg:grid-cols-2">
+            {list.map((d) => (
+              <PackRow key={d.id} draw={d} busy={busy === `pack${d.id}`} disabled={busy !== null} onToggle={() => onToggle(d)} showBuyer />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Paso 2: el sobre de cada comprador. */
+function PackByBuyer({
+  draws,
+  all,
+  busy,
+  run,
+  onToggle,
+}: {
+  draws: DrawRow[];
+  all: DrawRow[];
+  busy: string | null;
+  run: Run;
+  onToggle: (d: DrawRow) => void;
+}) {
+  const buyers = useMemo(() => {
+    const m = new Map<string, DrawRow[]>();
+    for (const d of [...draws].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) m.set(d.username, [...(m.get(d.username) ?? []), d]);
+    return Array.from(m.entries());
+  }, [draws]);
+  return (
+    <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
+      {buyers.map(([user, list]) => {
+        const mine = all.filter((d) => d.username === user);
+        const done = mine.filter((d) => d.packedAt).length;
+        const pending = mine.filter((d) => !d.packedAt);
+        const value = mine.reduce((sum, d) => sum + (d.valueMxn ?? 0), 0);
+        const key = `packall:${user}`;
+        const avatar = mine.find((d) => d.avatarUrl)?.avatarUrl;
+        return (
+          <div key={user} className={`flex min-w-0 flex-col gap-2 rounded-2xl p-2.5 ring-1 ${done === mine.length ? "bg-emerald-50 ring-emerald-200" : "bg-slate-50 ring-slate-200"}`}>
+            <div className="flex items-center gap-2">
+              {avatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={avatar} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+              ) : (
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-sm font-black text-violet-700">
+                  {user.slice(0, 1).toUpperCase()}
+                </span>
+              )}
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-black text-slate-900">@{user}</span>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {done}/{mine.length} empacadas · {money(value)}
+                </span>
+              </span>
+              {pending.length ? (
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => run(key, { op: "pack", drawIds: pending.map((d) => d.id), packed: true })}
+                  className={`${btn} h-9 bg-emerald-600 text-xs text-white`}
+                >
+                  {busy === key ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Empacar todo
+                </button>
+              ) : (
+                <span className="flex items-center gap-1 text-xs font-black text-emerald-700">
+                  <CheckCircle2 className="h-4 w-4" /> Listo
+                </span>
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {[...list].sort(bySpot).map((d) => (
+                <PackRow key={d.id} draw={d} busy={busy === `pack${d.id}`} disabled={busy !== null} onToggle={() => onToggle(d)} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Una carta por empacar: toda la fila es el botón (dedo grande, en el celular). */
+function PackRow({
+  draw: d,
+  busy,
+  disabled,
+  onToggle,
+  showBuyer,
+}: {
+  draw: DrawRow;
+  busy: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+  showBuyer?: boolean;
+}) {
+  const s = d.spots[0];
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onToggle}
+      className={`flex w-full items-center gap-2.5 rounded-xl bg-white p-2 text-left ring-1 transition active:scale-[0.99] ${
+        d.packedAt ? "opacity-60 ring-emerald-300" : "ring-slate-200 hover:ring-violet-300"
+      }`}
+    >
+      <span
+        className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ring-2 ${
+          d.packedAt ? "bg-emerald-500 text-white ring-emerald-500" : "bg-white text-transparent ring-slate-300"
+        }`}
+      >
+        {busy ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : <Check className="h-4 w-4" />}
+      </span>
+      {d.imageUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={d.imageUrl} alt="" className="h-16 w-[46px] shrink-0 rounded object-cover" loading="lazy" />
+      ) : null}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-md bg-slate-900 px-2 py-0.5 text-sm font-black tracking-wide text-white">{d.cardCode}</span>
+          {d.tier !== "normal" ? (
+            <span className={`rounded px-1.5 py-0.5 text-[10px] font-black ${TIER_META[d.tier].className}`}>{TIER_META[d.tier].label}</span>
+          ) : null}
+        </span>
+        <span className="truncate text-xs font-bold text-slate-800">
+          {d.cardName}
+          {d.alternateArt ? ` · ${d.alternateArt}` : ""}
+        </span>
+        {showBuyer ? <span className="truncate text-[11px] font-black text-violet-700">→ @{d.username}</span> : null}
+      </span>
+      {/* El lugar, grande: es lo que buscas con la carpeta en la mano. */}
+      {s ? (
+        <span className="flex shrink-0 flex-col items-center rounded-lg bg-violet-50 px-2 py-1 text-violet-800 ring-1 ring-violet-200">
+          <span className="text-[9px] font-black uppercase tracking-wide">Pág</span>
+          <span className="text-lg font-black leading-none tabular-nums">{s.page ?? "?"}</span>
+          <span className="text-[10px] font-bold tabular-nums">
+            F{s.row ?? "?"} · C{s.column ?? "?"}
+          </span>
+        </span>
+      ) : (
+        <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500">Sin carpeta</span>
+      )}
+    </button>
   );
 }
 
@@ -1561,155 +2036,10 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
   );
 }
 
-const FLAG_META: Record<ReviewFlag, { label: string; className: string; hint: string }> = {
-  same_card: {
-    label: "REPETIDA",
-    className: "bg-rose-600 text-white",
-    hint: "La misma carta está más de una vez: confirma cada copia en su lugar (la carpeta puede tener un registro de más).",
-  },
-  same_code: {
-    label: "OTRA VERSIÓN",
-    className: "bg-rose-100 text-rose-700",
-    hint: "Mismo código en otra versión: en el stream se ven casi iguales. Revisa que sea la versión correcta.",
-  },
-  same_name: {
-    label: "MISMO PERSONAJE",
-    className: "bg-amber-100 text-amber-800",
-    hint: "Hay otra carta del mismo personaje: al empacar, guíate por el código.",
-  },
-};
-
 /**
  * Revisión física: cada copia que aún no sale, en el orden de la carpeta. Una
  * copia sin revisar NO sale en sorteos y el pool no se activa con pendientes.
  */
-function ReviewSection({
-  poolId,
-  review,
-  run,
-  busy,
-}: {
-  poolId: number;
-  review: ReviewCopy[];
-  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
-  busy: string | null;
-}) {
-  const pending = review.filter((c) => c.status === "UNVERIFIED");
-  const [onlyPending, setOnlyPending] = useState(true);
-  const shown = onlyPending && pending.length ? pending : review;
-  const flagged = (f: ReviewFlag) => review.filter((c) => c.flags.includes(f)).length;
-  const done = review.length - pending.length;
-  return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto flex flex-col">
-          <span className="text-sm font-black text-slate-900">Revisión física</span>
-          <span className="text-xs text-slate-500">
-            Ve a la carpeta y toca «La tengo» con cada carta en la mano. Si no está, quítala: así nunca se vende una carta que no existe.
-          </span>
-        </h3>
-        {pending.length ? (
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-            <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} className="accent-violet-600" />
-            Solo las que faltan
-          </label>
-        ) : null}
-      </div>
-      <div className="flex flex-col gap-1">
-        <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-          <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${review.length ? (done / review.length) * 100 : 0}%` }} />
-        </div>
-        <span className="text-xs font-bold text-slate-600">
-          {done} de {review.length} revisadas{pending.length ? ` · faltan ${pending.length}` : " · ¡todas listas!"}
-        </span>
-      </div>
-      {flagged("same_card") || flagged("same_code") || flagged("same_name") ? (
-        <div className="flex flex-col gap-1 rounded-2xl bg-rose-50 p-3 text-xs text-rose-900 ring-1 ring-rose-200">
-          {flagged("same_card") ? (
-            <span>
-              <b>{flagged("same_card")} copias de cartas repetidas.</b> {FLAG_META.same_card.hint}
-            </span>
-          ) : null}
-          {flagged("same_code") ? (
-            <span>
-              <b>{flagged("same_code")} con otra versión del mismo código.</b> {FLAG_META.same_code.hint}
-            </span>
-          ) : null}
-          {flagged("same_name") ? (
-            <span className="text-amber-800">
-              <b>{flagged("same_name")} del mismo personaje.</b> {FLAG_META.same_name.hint}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-      <ul className="flex flex-col gap-1.5">
-        {shown.map((c) => {
-          const ok = c.status === "AVAILABLE";
-          const key = `verify${c.id}`;
-          return (
-            <li
-              key={c.id}
-              className={`flex items-center gap-2.5 rounded-2xl p-2 ring-1 ${ok ? "bg-emerald-50 ring-emerald-200" : "bg-white ring-slate-200"}`}
-            >
-              {c.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.imageUrl} alt="" className="h-20 w-[57px] shrink-0 rounded-md object-cover" loading="lazy" />
-              ) : (
-                <span className="flex h-20 w-[57px] shrink-0 items-center justify-center rounded-md bg-slate-200 text-xs">?</span>
-              )}
-              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="w-fit rounded-md bg-slate-900 px-2 py-0.5 text-base font-black tracking-wide text-white">{c.code}</span>
-                <span className="truncate text-sm font-bold text-slate-800">{c.name}</span>
-                <span className="truncate text-[11px] text-slate-500">
-                  {[c.rarity, c.alternateArt].filter(Boolean).join(" · ") || "—"} · {money(c.valueMxn)} · {TIER_META[c.tier].label}
-                </span>
-                <span className={`text-xs font-bold ${c.spot ? "text-violet-700" : "text-amber-700"}`}>
-                  {c.spot ? `📍 ${spotText(c.spot)}` : "Sin carpeta: tenla aparte y confírmala"}
-                </span>
-                {c.flags.length ? (
-                  <span className="flex flex-wrap gap-1">
-                    {c.flags.map((f) => (
-                      <span key={f} title={FLAG_META[f].hint} className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${FLAG_META[f].className}`}>
-                        {FLAG_META[f].label}
-                      </span>
-                    ))}
-                  </span>
-                ) : null}
-              </span>
-              <span className="flex shrink-0 flex-col items-stretch gap-1">
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => run(key, { op: "verify", poolId, ids: [c.id], verified: !ok })}
-                  className={`flex h-10 items-center justify-center gap-1 rounded-xl px-3 text-xs font-black ${
-                    ok ? "bg-white text-emerald-700 ring-1 ring-emerald-300" : "bg-emerald-600 text-white"
-                  }`}
-                  title={ok ? "Deshacer (vuelve a «por revisar» y no sale en sorteos)" : "La tengo en la mano"}
-                >
-                  {busy === key ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                  {ok ? "Revisada" : "La tengo"}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => {
-                    if (window.confirm(`¿Quitar ${c.code} ${c.name} del pool? Vuelve a quedar libre en la carpeta.`)) {
-                      run(`rmc${c.id}`, { op: "remove_cards", poolId, ids: [c.id], count: 1 });
-                    }
-                  }}
-                  className="h-8 rounded-xl bg-white px-3 text-[11px] font-bold text-rose-600 ring-1 ring-rose-200"
-                >
-                  No está · quitar
-                </button>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
 const FOLDER_STATE: Record<FolderCard["state"], { label: string; className: string }> = {
   libre: { label: "Libre", className: "bg-emerald-100 text-emerald-700" },
   apartada: { label: "Apartada", className: "bg-amber-100 text-amber-800" },
@@ -1724,8 +2054,9 @@ const FOLDER_STATE: Record<FolderCard["state"], { label: string; className: stri
  * copia en su lugar. Filtros (página, valor, nivel, texto), selección una por
  * una o masiva, «Armar automático» (sobres + valor total + hits) y la cuenta en
  * vivo de lo que se va a regalar contra lo que entra. Al agregar se aparta en
- * la carpeta («Reservada para …») y entra «por revisar» hasta confirmarla en
- * la mano. Cuando sale en un sobre, la carpeta la marca vendida sola.
+ * la carpeta («Reservada para …») y entra lista para salir; solo si la misma
+ * carta queda 2+ veces en el pool hay que confirmarla en la mano. Cuando sale
+ * en un sobre, la carpeta la marca vendida sola.
  */
 type FolderData = { list: { id: number; name: string }; cards: FolderCard[] };
 /** Como inputClass pero sin ancho completo (para filas con varios campos). */
@@ -1903,8 +2234,8 @@ function FolderAdd({
           <FolderOpen className="h-4 w-4" /> Armar desde la carpeta
         </span>
         <span className="text-xs text-slate-500">
-          Tu carpeta es el inventario: cada fila es una carta física en su lugar. Al agregarla se aparta ahí, entra «por revisar» y, cuando
-          sale en un sobre, la carpeta la marca vendida sola.
+          Tu carpeta es el inventario: cada fila es una carta física en su lugar. Al agregarla se aparta ahí y queda lista para salir (si la
+          misma carta queda repetida en el pool, te pide confirmarla). Cuando sale en un sobre, la carpeta la marca vendida sola.
         </span>
       </h3>
 
@@ -2189,94 +2520,6 @@ function MiniStat({ label, value, hint, tone, className }: { label: string; valu
  * Lista de empaque: lo que le salió a cada comprador, con el código grande y
  * su lugar en la carpeta, para separarlo sin confundir versiones parecidas.
  */
-function PackingSection({
-  draws,
-  run,
-  busy,
-}: {
-  draws: DrawRow[];
-  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
-  busy: string | null;
-}) {
-  const [onlyPending, setOnlyPending] = useState(true);
-  const all = draws.filter((d) => d.cardName && !d.returnedAt && d.liveId !== "sandbox-local");
-  const buyers = useMemo(() => {
-    const m = new Map<string, DrawRow[]>();
-    for (const d of [...all].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
-      m.set(d.username, [...(m.get(d.username) ?? []), d]);
-    }
-    return Array.from(m.entries());
-  }, [all]);
-  if (!all.length) return null;
-  const packed = all.filter((d) => d.packedAt).length;
-  const visible = buyers
-    .map(([user, list]) => [user, onlyPending ? list.filter((d) => !d.packedAt) : list] as const)
-    .filter(([, list]) => list.length);
-  return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-auto flex flex-col">
-          <span className="flex items-center gap-1.5 text-sm font-black text-slate-900">
-            <Package className="h-4 w-4" /> Lista de empaque
-          </span>
-          <span className="text-xs text-slate-500">
-            Por comprador. Guíate por el CÓDIGO y el lugar: hay personajes con varias versiones.
-          </span>
-        </h3>
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-          <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} className="accent-violet-600" />
-          Solo pendientes
-        </label>
-      </div>
-      <span className="text-xs font-bold text-slate-600">
-        {packed} de {all.length} empacadas · {buyers.length} compradores
-      </span>
-      {!visible.length ? <p className="text-sm text-emerald-700">¡Todo empacado!</p> : null}
-      <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-        {visible.map(([user, list]) => (
-          <div key={user} className="flex flex-col gap-1.5 rounded-2xl bg-slate-50 p-2.5 ring-1 ring-slate-200">
-            <span className="text-sm font-black text-slate-900">
-              @{user} <span className="font-semibold text-slate-500">· {buyers.find(([u]) => u === user)?.[1].length} carta(s)</span>
-            </span>
-            {list.map((d) => {
-              const key = `pack${d.id}`;
-              return (
-                <label key={d.id} className={`flex cursor-pointer items-center gap-2 rounded-xl bg-white p-1.5 ring-1 ${d.packedAt ? "ring-emerald-300" : "ring-slate-200"}`}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(d.packedAt)}
-                    disabled={busy !== null}
-                    onChange={(e) => run(key, { op: "pack", drawId: d.id, packed: e.target.checked })}
-                    className="h-5 w-5 shrink-0 accent-emerald-600"
-                  />
-                  {d.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={d.imageUrl} alt="" className="h-16 w-[46px] shrink-0 rounded object-cover" loading="lazy" />
-                  ) : null}
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="w-fit rounded-md bg-slate-900 px-2 py-0.5 text-sm font-black tracking-wide text-white">{d.cardCode}</span>
-                    <span className="truncate text-xs font-bold text-slate-800">
-                      {d.cardName}
-                      {d.alternateArt ? ` · ${d.alternateArt}` : ""}
-                    </span>
-                    <span className="truncate text-[11px] font-bold text-violet-700">
-                      {d.spots[0] ? `📍 ${spotText(d.spots[0])}` : "Sin carpeta"}
-                    </span>
-                    <span className="truncate text-[10px] text-slate-400">
-                      {d.orderNumber ? `orden ${d.orderNumber}` : `orden #${d.orderId}`} · sobre {d.packIndex + 1}
-                    </span>
-                  </span>
-                  {busy === key ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : null}
-                </label>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="flex flex-col rounded-2xl bg-slate-50 px-3 py-2">
@@ -2319,10 +2562,22 @@ function CardTile({
         </span>
         {card.pending.length ? (
           <span className="absolute bottom-1 left-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-900">
-            {card.pending.length} por revisar
+            {card.pending.length} por confirmar
           </span>
         ) : null}
       </div>
+      {card.pending.length ? (
+        <button
+          type="button"
+          disabled={busy !== null}
+          onClick={() => run(`verify${card.key}`, { op: "verify", poolId, ids: card.pending, verified: true })}
+          className="flex h-9 items-center justify-center gap-1 rounded-lg bg-amber-400 text-xs font-black text-amber-950 disabled:opacity-50"
+          title="Ya la tengo en la mano: queda lista para salir"
+        >
+          {busy === `verify${card.key}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+          La tengo{card.pending.length > 1 ? ` (${card.pending.length})` : ""}
+        </button>
+      ) : null}
       <span className="flex flex-col">
         <span className="truncate text-xs font-bold text-slate-800">{card.name}</span>
         <span className="truncate text-[11px] text-slate-500">

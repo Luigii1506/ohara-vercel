@@ -15,6 +15,7 @@ import {
   listFoldersForMystery,
   listMysteryPools,
   packMysteryDraw,
+  packMysteryDraws,
   releaseMysteryLeftovers,
   removeMysteryCards,
   returnMysteryDraw,
@@ -44,7 +45,7 @@ import { getLiveOverlayToken } from "@/lib/live-overlay/token";
  *   POST { op: "add_cards", poolId, cardId, quantity, valueMxn? }   (sin carpeta)
  *   POST { op: "add_from_list", poolId, listCardIds }   desde su lugar en la carpeta (la aparta ahí)
  *   POST { op: "verify", poolId, ids, verified }   revisión física (sin revisar no sale en sorteos)
- *   POST { op: "pack", drawId, packed }   lista de empaque
+ *   POST { op: "pack", drawId | drawIds, packed }   lista de empaque (drawIds = «Empacar todo»)
  *   POST { op: "remove_cards", poolId, ids, count }
  *   POST { op: "release_left", poolId }   pool pausado/cerrado: lo que no salió vuelve libre a la carpeta
  *   POST { op: "set_value", poolId, ids, valueMxn }
@@ -137,7 +138,8 @@ export async function POST(request: NextRequest) {
         overlay = true;
         break;
       case "pack":
-        await packMysteryDraw(idOf(body.drawId), body.packed !== false);
+        if (Array.isArray(body.drawIds)) result = { changed: await packMysteryDraws(idsOf(body.drawIds), body.packed !== false) };
+        else await packMysteryDraw(idOf(body.drawId), body.packed !== false);
         break;
       case "remove_cards":
         result = { removed: await removeMysteryCards(idOf(body.poolId), idsOf(body.ids), Number(body.count ?? 1)) };

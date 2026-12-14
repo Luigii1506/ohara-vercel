@@ -54,7 +54,7 @@ const appleSplashScreens = [
   { width: 2048, height: 2732, name: 'apple-splash-2048-2732.png', media: '(device-width: 1024px) and (device-height: 1366px)' },
 ];
 
-const sourceImage = path.join(__dirname, '../public/new_favicon.png');
+const sourceImage = path.join(__dirname, '../public/favicon.png');
 const iconsDir = path.join(__dirname, '../public/icons');
 const splashDir = path.join(__dirname, '../public/splash');
 

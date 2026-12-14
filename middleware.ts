@@ -74,10 +74,6 @@ export async function middleware(request: NextRequest) {
   const isAdminRoute = pathname.startsWith("/admin");
   const isAdminApi =
     pathname === "/api/admin" || pathname.startsWith("/api/admin/");
-  const isMasterSetsPage =
-    pathname === "/master-sets" || pathname.startsWith("/master-sets/");
-  const isMasterSetsApi =
-    pathname === "/api/master-sets" || pathname.startsWith("/api/master-sets/");
 
   // Permitir rutas públicas y archivos estáticos
   if (
@@ -93,7 +89,7 @@ export async function middleware(request: NextRequest) {
   }
 
   // Solo interceptar rutas protegidas
-  if (!isAdminRoute && !isMasterSetsPage && !isMasterSetsApi) {
+  if (!isAdminRoute) {
     return NextResponse.next();
   }
 
@@ -103,18 +99,9 @@ export async function middleware(request: NextRequest) {
     secret: process.env.NEXTAUTH_SECRET,
   });
 
-  // Si no hay token o no se encontró email, redirige a login o responde 401 en API
+  // Si no hay token o no se encontró email, redirige a login
   if (!token || !token.email) {
-    if (isMasterSetsApi) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const loginUrl = new URL("/login", request.url);
-    if (isMasterSetsPage) {
-      const callbackUrl = `${pathname}${request.nextUrl.search}`;
-      loginUrl.searchParams.set("callbackUrl", callbackUrl);
-    }
-    return NextResponse.redirect(loginUrl);
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
   // Para todas las rutas de /admin, solo permitir ADMIN
@@ -129,7 +116,5 @@ export const config = {
   matcher: [
     "/admin/:path*",
     "/api/admin/:path*",
-    "/master-sets/:path*",
-    "/api/master-sets/:path*",
   ],
 };

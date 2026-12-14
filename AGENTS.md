@@ -305,9 +305,9 @@ las 10 páginas sueltas en /admin eran confusas.
   | En vivo | `/studio/en-vivo` | TODO el live en una pantalla (ver abajo); `/escaner` = escáner; `/stream` = panel completo (lives anteriores, depurar; desde el ⋯) |
   | Mystery 24/7 | `/studio/mystery` | Pools, sorteos, empaque y salud |
   | Pedidos | `/studio/pedidos` | Ventas y envíos (por comprador: empacar, dirección, guía, enviado); `/envios` = Direcciones |
-  | Clientes | `/studio/clientes[/ref]` | Ficha de cada comprador |
+  | Clientes | `/studio/clientes[/ref]` | Cada persona (compradores y gente del chat): ficha, Muse, VIP y unir |
   | Historial de lives | `/studio/historial` | Lives (resumen, conversación, repetición) |
-  | Muse | `/studio/muse` | Conexión, comunidad, lore y vista previa |
+  | Muse | `/studio/muse` | Solo configuración: conexión, lore y vista previa |
   | Ajustes | `/studio/ajustes` | OBS, extensión, teclado; `/voz` = voz del live |
 
 - **En vivo en una pantalla** (`components/studio/StudioLiveClient.tsx`):
@@ -334,9 +334,9 @@ las 10 páginas sueltas en /admin eran confusas.
   - El flujo por live (`prepareGuide` con `liveId`) sigue en el panel completo del stream.
   - **Extensión 0.8.0**: el puente de la página (`ohara-page.js` + `isOharaAdmin`) corre también en `/studio/*`. Con la
     0.7.0 en Studio, «Generar guía» y «Mandar link» caen a copiar.
-- **Fases que faltan** (ya están la 2, En vivo en una pantalla, y la 3, Pedidos):
-  4. Clientes absorbe Comunidad de Muse; VIP y unir en un solo lugar.
-  5. Homologar la UI y quitar duplicados.
+- **Clientes = Comunidad de Muse + VIP + unir** (fase 4): ver la sección Clientes. `/studio/muse?tab=community` y
+  `/admin/live-assistant?tab=community` redirigen a `/studio/clientes?filter=chat`.
+- **Fase que falta** (ya están la 2 En vivo, la 3 Pedidos y la 4 Clientes): 5. Homologar la UI y quitar duplicados.
 
 ---
 
@@ -588,11 +588,19 @@ de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
   `ps:name:x` + `ps:<id>` del mismo usuario de Palmstreet). Backfill idempotente: `npm run customers:backfill [-- --dry]`.
 - Conectado: **Ventas** agrupa por cliente; **VIP** (`getVipMatcher`) también vale para las otras cuentas de Palmstreet
   del cliente; **Envíos** (`addressesFor`) usa la dirección de cualquiera de sus cuentas.
-- Ficha `lib/customers/profile.ts` + `app/api/admin/customers/[ref]` (GET; POST `op: notes | rename | merge | split | vip`).
-  `/studio/clientes/<id o cuenta>`: con una cuenta (`ps:…`, `?name=`) crea el cliente y salta a su id. Pestañas Compras
-  (`CustomerSales` de `SalesClient`: empacar/enviar igual que Ventas), Chat, Muse (`LiveViewer`; `!olvidame` = nada de
-  Muse, las compras siguen) y Envío (dirección, link `/envio`, guías). Notas privadas en `Customer.ownerNotes`.
-- Links a la ficha (`lib/customers/links.ts`): Ventas, detalle de orden, ⋯ de la orden en Compras, Comunidad (Muse),
+- **Lista** (`listCustomers` → `GET /api/admin/customers` = `{ customers, vips }`): también crea el cliente de cada
+  `LiveViewer` (quien solo platica tiene ficha). Filtros Todos · Compraron · Por enviar · VIP · En el chat · Con notas ·
+  !olvidame (`?filter=`), orden (recientes, gastado, mensajes, lives, nuevos) y el resumen de Muse en cada fila.
+- **Ficha** `lib/customers/profile.ts` + `app/api/admin/customers/[ref]` (GET; POST `op: notes | rename | merge | split | vip
+  | muse`). `/studio/clientes/<id o cuenta>`: con una cuenta (`ps:…`, `?name=`) crea el cliente y salta a su id. Pestañas
+  Compras (`CustomerSales`: empacar, enviar y guía igual que Pedidos), Chat, Muse y Envío (dirección, link `/envio`, guías).
+  - Muse (antes Muse → Comunidad): perfil, **tus notas para Muse** (`LiveViewer.ownerNotes` de su cuenta con más mensajes),
+    lore, lo que recibe Muse, «Rehacer perfil» y «Olvidar» (= `!olvidame` en TODAS sus cuentas). `op: muse`
+    (`updateCustomerMuse`). Las **notas privadas** (`Customer.ownerNotes`) NUNCA le llegan a Muse.
+- **Un solo lugar**: `components/customers/VipDrawer.tsx` (lista de VIPs: agregar/quitar, cada uno abre su ficha; en Clientes
+  y en el live con «Probar anuncio») y `components/customers/MergeDrawer.tsx` («Es la misma persona que…», en la ficha y en
+  Pedidos; busca entre TODOS los clientes). La corona de la ficha y la de una orden siguen como atajo.
+- Links a la ficha (`lib/customers/links.ts`): Ventas, detalle de orden, ⋯ de la orden en Compras, VIPs,
   Envíos y el panel del dueño de la carpeta. Muse nunca recibe datos de aquí (contacto, dirección, pagos).
 
 ---
@@ -702,11 +710,12 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   `mergeFragments` junta las palabras sueltas y `cleanSpeech` quita la basura: nunca se guarda el JSON crudo) y **Whisper** gratis en el
   navegador (transformers.js desde jsdelivr en un Web Worker, WebGPU o WASM; solo llega el texto).
 - Panel (`components/live-assistant/`, una pestaña por archivo + `shared.tsx`; `?tab=` en la URL):
-  estado arriba (live, Muse, memoria, comunidad); Lives (horario real = tramo continuo de bloques de
+  estado arriba (live, Muse, memoria, comunidad → Clientes); Lives (horario real = tramo continuo de bloques de
   10 min con ≥5 mensajes, no los latidos; mensajes, personas, compras, top, momentos, preguntas; «Ver conversación»
   = `ConversationDrawer`: voz + chat + compras en orden, `view=conversation`, cada frase al FINAL de su trozo);
-  Comunidad (filtros/orden, ficha con perfil, notas, compras, últimos mensajes); Lore (filtros,
-  editar = fija); Muse (pasos con ✓, llave, "cómo es tu stream" + personalidad); Vista previa.
+  Lore (filtros,
+  editar = fija); Muse (pasos con ✓, llave, "cómo es tu stream" + personalidad); Vista previa. Los perfiles de cada
+  persona (antes «Comunidad») están en Clientes → ficha → Muse.
 - Local: `LIVE_ASSISTANT_READONLY=1` en `.env.local` = el conector solo lee (no actualiza
   resúmenes ni stats) — la base local es la de producción.
 - `LIVE_ASSISTANT_NAME` (por defecto "Ohara chan"): cómo le dice el chat al asistente.

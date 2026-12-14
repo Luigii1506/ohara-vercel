@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import BaseDrawer from "@/components/ui/BaseDrawer";
+import MergeDrawer from "@/components/customers/MergeDrawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/live-stream/ui";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
@@ -478,12 +479,19 @@ export default function SalesClient() {
       )}
 
       <MergeDrawer
-        from={mergeFrom}
-        buyers={data?.buyers ?? []}
+        from={
+          mergeFrom
+            ? {
+                id: mergeFrom.customerId,
+                name: mergeFrom.name,
+                names: [mergeFrom.contact ?? "", ...mergeFrom.identities.map((m) => m.label)].filter(Boolean),
+              }
+            : null
+        }
         onClose={() => setMergeFrom(null)}
         onPick={async (into) => {
           if (!mergeFrom) return;
-          if (await act({ op: "merge", from: mergeFrom.key, into: into.key })) setMergeFrom(null);
+          if (await act({ op: "merge", from: mergeFrom.key, into: `c:${into.id}` })) setMergeFrom(null);
         }}
       />
 
@@ -1034,82 +1042,6 @@ const sideOf = (buyer: SaleBuyer): keyof typeof SIDE_LABEL => {
 /** Otros nombres con los que aparece (cuentas unidas). */
 const alsoKnownAs = (buyer: SaleBuyer) =>
   Array.from(new Set(buyer.identities.map((i) => i.label))).filter((label) => norm(label) !== norm(buyer.name));
-
-const sameName = (a: SaleBuyer, b: SaleBuyer | null) => {
-  if (!b) return false;
-  const names = (buyer: SaleBuyer) =>
-    [buyer.name, buyer.contact].filter(Boolean).map((name) => norm(name!.trim().replace(/^@+/, "")));
-  const other = names(b);
-  return names(a).some((name) => other.includes(name));
-};
-
-function MergeDrawer({
-  from,
-  buyers,
-  onClose,
-  onPick,
-}: {
-  from: SaleBuyer | null;
-  buyers: SaleBuyer[];
-  onClose: () => void;
-  onPick: (into: SaleBuyer) => void;
-}) {
-  const [query, setQuery] = useState("");
-  useEffect(() => setQuery(""), [from]);
-  const needle = norm(query.trim());
-  const options = buyers
-    .filter((buyer) => buyer.key !== from?.key)
-    .filter((buyer) => !needle || norm(`${buyer.name} ${buyer.contact ?? ""} ${buyer.identities.map((m) => m.label).join(" ")}`).includes(needle))
-    // Primero los que se llaman igual (o como el contacto que dejó).
-    .sort((a, b) => Number(sameName(b, from)) - Number(sameName(a, from)))
-    .slice(0, 60);
-
-  return (
-    <BaseDrawer isOpen={Boolean(from)} onClose={onClose} desktopModal desktopMaxWidth="max-w-lg" maxHeight="85vh">
-      <div className="flex max-h-[calc(85dvh-2.25rem)] flex-col md:max-h-[calc(80vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
-        <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-2">
-          <div className="flex min-w-0 flex-col">
-            <h2 className="text-lg font-black text-slate-900">¿Quién más es {from?.name}?</h2>
-            <span className="text-xs text-slate-500">Sus compras se verán juntas. Se puede separar después.</span>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="shrink-0 px-5 pb-2">
-          <input
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar comprador…"
-            className="h-11 w-full rounded-xl bg-slate-100 px-4 text-sm outline-none placeholder:text-slate-400"
-          />
-        </div>
-        <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto px-3 pb-3">
-          {options.map((buyer) => (
-            <li key={buyer.key}>
-              <button
-                type="button"
-                onClick={() => onPick(buyer)}
-                className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left hover:bg-slate-50"
-              >
-                <Avatar name={buyer.name} url={buyer.avatarUrl} size={32} />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <b className="truncate text-sm text-slate-900">{buyer.name}</b>
-                  <span className="truncate text-xs text-slate-400">
-                    {SIDE_LABEL[sideOf(buyer)]}
-                    {buyer.contact ? ` · ${buyer.contact}` : ""}
-                  </span>
-                </span>
-                <Link2 className="h-4 w-4 shrink-0 text-slate-300" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </BaseDrawer>
-  );
-}
 
 // ─── Arranque: lo viejo ya se envió ────────────────────────────────────────
 

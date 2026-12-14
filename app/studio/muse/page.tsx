@@ -5,9 +5,9 @@ export const dynamic = "force-dynamic";
 export default function StudioMusePage() {
   return (
     <LiveAssistantClient
-      tabs={["muse", "community", "lore", "preview"]}
+      tabs={["muse", "lore", "preview"]}
       title="Muse · Ohara chan"
-      subtitle="La conexión con tu Muse Charm y lo que sabe de tu comunidad."
+      subtitle="La conexión con tu Muse Charm, el lore y lo que recibe. Lo de cada persona está en Clientes."
     />
   );
 }

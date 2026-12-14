@@ -166,6 +166,19 @@ const nextConfig = {
         destination: "/studio/historial",
         permanent: false,
       },
+      // La Comunidad de Muse vive en Clientes (fase 4).
+      {
+        source: "/admin/live-assistant",
+        has: [{ type: "query", key: "tab", value: "community" }],
+        destination: "/studio/clientes?filter=chat",
+        permanent: false,
+      },
+      {
+        source: "/studio/muse",
+        has: [{ type: "query", key: "tab", value: "community" }],
+        destination: "/studio/clientes?filter=chat",
+        permanent: false,
+      },
       { source: "/admin/live-assistant", destination: "/studio/muse", permanent: false },
     ];
   },

@@ -18,16 +18,19 @@ import {
   Radio,
   Search,
   Sparkles,
+  RefreshCw,
   Truck,
   Unlink,
   UserRound,
+  UserX,
   X,
 } from "lucide-react";
-import BaseDrawer from "@/components/ui/BaseDrawer";
+import MergeDrawer from "@/components/customers/MergeDrawer";
+import { LORE_KIND } from "@/components/live-assistant/shared";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/live-stream/ui";
 import { CustomerSales } from "@/components/sales/SalesClient";
-import type { CustomerListItem, CustomerProfile } from "@/lib/customers/profile";
+import type { CustomerProfile } from "@/lib/customers/profile";
 
 /**
  * Ficha del cliente (/studio/clientes/<ref>): todo de una persona en un lugar.
@@ -174,12 +177,11 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
 
           {tab === "sales" && <CustomerSales customerId={profile.id} onChange={load} />}
           {tab === "chat" && <ChatTab profile={profile} />}
-          {tab === "muse" && <MuseTab profile={profile} />}
+          {tab === "muse" && <MuseTab profile={profile} busy={busy} act={act} />}
           {tab === "shipping" && <ShippingTab profile={profile} onError={setError} />}
 
           <MergeDrawer
-            open={merging}
-            from={profile}
+            from={merging ? { id: profile.id, name: profile.name, names: profile.identities.map((i) => i.label) } : null}
             onClose={() => setMerging(false)}
             onPick={async (into) => {
               if (await act({ op: "merge", into: String(into.id) })) setMerging(false);
@@ -368,7 +370,7 @@ function Notes({ initial, onSave }: { initial: string; onSave: (notes: string) =
       <span className="flex items-center justify-between text-xs font-semibold text-amber-800">
         Notas privadas
         <span className="font-normal text-amber-700/70">
-          {saved === "saving" ? "Guardando…" : saved === "saved" && !dirty ? "Guardado" : "Solo tú las ves"}
+          {saved === "saving" ? "Guardando…" : saved === "saved" && !dirty ? "Guardado" : "Solo tú · Muse nunca las ve"}
         </span>
       </span>
       <textarea
@@ -447,17 +449,57 @@ function ChatTab({ profile }: { profile: Profile }) {
 
 // ─── Muse ─────────────────────────────────────────────────────────────────
 
-function MuseTab({ profile }: { profile: Profile }) {
+type MuseExtra = { lore: { id: number; kind: string; title: string }[]; preview: string };
+
+
+function MuseTab({
+  profile,
+  busy,
+  act,
+}: {
+  profile: Profile;
+  busy: boolean;
+  act: (payload: Record<string, unknown>) => Promise<boolean>;
+}) {
   const muse = profile.muse;
+  const [notes, setNotes] = useState(muse?.ownerNotes ?? "");
+  const [extra, setExtra] = useState<MuseExtra | null>(null);
+  useEffect(() => setNotes(muse?.ownerNotes ?? ""), [muse?.ownerNotes]);
+  // Lore donde sale y lo que recibe Muse si pregunta por esta persona.
+  useEffect(() => {
+    if (!muse || muse.optOut) return;
+    let alive = true;
+    fetch(`/api/admin/live-assistant?view=viewer&id=${muse.id}`, { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => alive && json && setExtra({ lore: json.lore ?? [], preview: json.preview ?? "" }))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [muse?.id, muse?.optOut, muse?.profiledAt]);
+
   if (!muse) return <Empty>Muse aún no la conoce (no ha escrito en el chat).</Empty>;
   if (muse.optOut) {
     return (
-      <Empty>
-        Pidió <b>!olvidame</b>: Muse no guarda nada de esta persona. Sus compras y envíos siguen aquí.
-      </Empty>
+      <div className="flex flex-col gap-3">
+        <Empty>
+          Pidió <b>!olvidame</b>: Muse no guarda nada de esta persona ni ve sus mensajes. Sus compras y envíos siguen aquí. Si
+          escribe <b>!recuerdame</b> vuelve a contar.
+        </Empty>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => act({ op: "muse", optOut: false })}
+          className="w-fit self-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 disabled:opacity-40"
+        >
+          Volver a recordar
+        </button>
+      </div>
     );
   }
   const p = muse.profile;
+  const notesDirty = notes.trim() !== (muse.ownerNotes ?? "").trim();
+  const aliases = muse.aliases.filter((a) => a !== muse.username);
   return (
     <div className="flex flex-col gap-3">
       <section className="flex flex-col gap-3 rounded-3xl bg-gradient-to-br from-violet-50 to-white px-5 py-4 ring-1 ring-violet-100">
@@ -467,41 +509,104 @@ function MuseTab({ profile }: { profile: Profile }) {
         {p?.summary ? (
           <p className="text-[15px] leading-relaxed text-slate-800">{p.summary}</p>
         ) : (
-          <p className="text-sm text-slate-500">Todavía sin perfil: se arma cuando escribe más en el chat.</p>
+          <p className="text-sm text-slate-500">Todavía sin perfil: se arma cuando escribe lo suficiente (o al terminar el live).</p>
         )}
-        {p?.vibe && <p className="text-sm text-slate-500">{p.vibe}</p>}
+        {p?.vibe && <p className="text-sm italic text-slate-500">{p.vibe}</p>}
         <div className="grid grid-cols-3 gap-2 text-center">
           <MiniStat label="Mensajes" value={muse.messageCount.toLocaleString("es-MX")} />
           <MiniStat label="Lives" value={String(muse.livesCount)} />
           <MiniStat label="Desde" value={dateLabel(muse.firstSeenAt)} />
+        </div>
+        {aliases.length > 0 && <span className="text-xs text-slate-500">Antes: {aliases.map((a) => `@${a}`).join(", ")}</span>}
+      </section>
+
+      {/* Tus notas para Muse: mandan sobre lo que arma la IA. Las notas privadas de arriba NUNCA le llegan. */}
+      <section className="flex flex-col gap-2 rounded-3xl bg-white px-5 py-4 shadow-sm ring-1 ring-slate-900/5">
+        <span className="flex items-center justify-between text-xs font-semibold text-slate-500">
+          Tus notas para Muse
+          <span className="font-normal text-slate-400">Muse las lee y mandan sobre la IA</span>
+        </span>
+        <textarea
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+          rows={3}
+          placeholder="Ej. es mi primo, le dicen «el Brujo», es moderador…"
+          className="w-full resize-none rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none ring-1 ring-slate-200 placeholder:text-slate-400 focus:ring-violet-300"
+        />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={!notesDirty || busy}
+            onClick={() => act({ op: "muse", ownerNotes: notes })}
+            className="flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-30"
+          >
+            <Check className="h-4 w-4" /> Guardar
+          </button>
+          {notesDirty && <span className="text-xs font-semibold text-amber-600">Sin guardar</span>}
         </div>
       </section>
 
       {p && (
         <section className="flex flex-col gap-4 rounded-3xl bg-white px-5 py-4 shadow-sm ring-1 ring-slate-900/5">
           <Chips label="Le gusta" items={p.likes} />
-          <Chips label="Colecciona" items={p.collects} />
-          <Chips label="Frases" items={p.catchphrases} quote />
-          <Chips label="Para la carrilla" items={p.jokeMaterial} />
+          <Chips label="Colecciona / busca" items={p.collects} tone="bg-sky-50 text-sky-800" />
+          <Chips label="Sus frases" items={p.catchphrases} quote tone="bg-amber-50 text-amber-900" />
+          <Chips label="Para echarle carrilla" items={p.jokeMaterial} tone="bg-amber-50 text-amber-900" />
           <Chips label="Se lleva con" items={p.friends.map((f) => `@${f.replace(/^@+/, "")}`)} />
           <Chips label="No tocar" items={p.avoid} tone="bg-red-50 text-red-700" />
           {p.facts.length > 0 && <List label="Datos" items={p.facts.map((f) => f.text)} />}
           {p.moments.length > 0 && <List label="Momentos" items={p.moments.map((m) => m.text)} />}
+          {muse.profiledAt && (
+            <span className="text-[11px] text-slate-400">Perfil armado por la IA el {dateLabel(muse.profiledAt)} con lo que escribió en el chat.</span>
+          )}
         </section>
       )}
 
-      {muse.ownerNotes && (
-        <section className="flex flex-col gap-1 rounded-3xl bg-white px-5 py-4 shadow-sm ring-1 ring-slate-900/5">
-          <span className="text-xs font-semibold text-slate-500">Tus notas para Muse</span>
-          <p className="whitespace-pre-wrap text-sm text-slate-800">{muse.ownerNotes}</p>
+      {extra && extra.lore.length > 0 && (
+        <section className="flex flex-col gap-1.5 rounded-3xl bg-white px-5 py-4 shadow-sm ring-1 ring-slate-900/5">
+          <span className="text-xs font-semibold text-slate-500">Sale en el lore</span>
+          <div className="flex flex-wrap gap-1.5">
+            {extra.lore.map((l) => (
+              <span key={l.id} className={`rounded-full px-2.5 py-1 text-xs ${LORE_KIND[l.kind as keyof typeof LORE_KIND]?.tone ?? "bg-slate-100 text-slate-700"}`}>
+                {LORE_KIND[l.kind as keyof typeof LORE_KIND]?.emoji ?? "📌"} {l.title}
+              </span>
+            ))}
+          </div>
         </section>
       )}
-      <Link
-        href="/studio/muse?tab=community"
-        className="w-fit px-1 text-xs font-semibold text-violet-700 hover:underline"
-      >
-        Editar lo que sabe Muse en Comunidad →
-      </Link>
+
+      {extra?.preview && (
+        <details className="rounded-3xl bg-white px-5 py-3 shadow-sm ring-1 ring-slate-900/5">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-700">Lo que recibe Muse si pregunta por @{muse.username}</summary>
+          <pre className="mt-2 whitespace-pre-wrap break-words text-xs text-slate-700">{extra.preview}</pre>
+        </details>
+      )}
+
+      <div className="flex flex-wrap gap-2 px-1">
+        {p && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              window.confirm("¿Borrar su perfil? Se vuelve a armar desde cero en la próxima pasada.") && act({ op: "muse", resetProfile: true })
+            }
+            className="flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 disabled:opacity-40"
+          >
+            <RefreshCw className="h-4 w-4" /> Rehacer perfil
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            window.confirm("¿Olvidar a esta persona? Se borra lo que Muse sabe y deja de ver sus mensajes. Sus compras y envíos se quedan.") &&
+            act({ op: "muse", optOut: true })
+          }
+          className="flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-red-600 ring-1 ring-red-100 hover:bg-red-50 disabled:opacity-40"
+        >
+          <UserX className="h-4 w-4" /> Olvidar (como !olvidame)
+        </button>
+      </div>
     </div>
   );
 }
@@ -631,7 +736,7 @@ function ShippingTab({ profile, onError }: { profile: Profile; onError: (message
           <Truck className="h-3.5 w-3.5" /> Guías
         </header>
         {profile.shipments.length === 0 ? (
-          <p className="px-5 py-4 text-sm text-slate-500">Sin guías todavía. Se arman en Live Desk → Envíos.</p>
+          <p className="px-5 py-4 text-sm text-slate-500">Sin guías todavía. Se arman en Compras con «Generar guía».</p>
         ) : (
           <ul className="divide-y divide-slate-100">
             {profile.shipments.map((s) => (
@@ -640,7 +745,7 @@ function ShippingTab({ profile, onError }: { profile: Profile; onError: (message
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-sm font-semibold text-slate-800">{SHIPMENT_STATUS[s.status] ?? s.status}</span>
                   <span className="truncate text-xs text-slate-400">
-                    {dateLabel(s.createdAt)} · {s.orderIds.length} orden{s.orderIds.length === 1 ? "" : "es"}
+                    {dateLabel(s.createdAt)} · {s.saleKeys.length ? `${s.saleKeys.length} venta${s.saleKeys.length === 1 ? "" : "s"}` : `${s.orderIds.length} orden${s.orderIds.length === 1 ? "" : "es"}`}
                     {s.trackingNumber ? ` · guía ${s.trackingNumber}` : ""}
                   </span>
                 </span>
@@ -659,84 +764,5 @@ function Empty({ children }: { children: React.ReactNode }) {
       <MessageCircle className="h-5 w-5 text-slate-300" />
       <span>{children}</span>
     </p>
-  );
-}
-
-// ─── Unir ─────────────────────────────────────────────────────────────────
-
-function MergeDrawer({
-  open,
-  from,
-  onClose,
-  onPick,
-}: {
-  open: boolean;
-  from: Profile;
-  onClose: () => void;
-  onPick: (into: CustomerListItem) => void;
-}) {
-  const [all, setAll] = useState<CustomerListItem[] | null>(null);
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    if (!open || all) return;
-    fetch("/api/admin/customers", { cache: "no-store" })
-      .then((res) => res.json())
-      .then((json) => setAll(json.customers ?? []))
-      .catch(() => setAll([]));
-  }, [open, all]);
-  useEffect(() => setQuery(""), [open]);
-
-  const needle = norm(query.trim().replace(/^@+/, ""));
-  const myNames = new Set([from.name, ...from.identities.map((i) => i.label)].map((n) => norm(n)));
-  const options = (all ?? [])
-    .filter((c) => c.id !== from.id)
-    .filter((c) => !needle || norm([c.name, ...c.identities.map((i) => i.label)].join(" ")).includes(needle))
-    .sort((a, b) => {
-      const same = (c: CustomerListItem) => [c.name, ...c.identities.map((i) => i.label)].some((n) => myNames.has(norm(n)));
-      return Number(same(b)) - Number(same(a));
-    })
-    .slice(0, 60);
-
-  return (
-    <BaseDrawer isOpen={open} onClose={onClose} desktopModal desktopMaxWidth="max-w-lg" maxHeight="85vh">
-      <div className="flex max-h-[calc(85dvh-2.25rem)] flex-col md:max-h-[calc(80vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
-        <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-2">
-          <div className="flex min-w-0 flex-col">
-            <h2 className="text-lg font-black text-slate-900">¿Quién más es {from.name}?</h2>
-            <span className="text-xs text-slate-500">Compras, chat, VIP y dirección se juntan en toda la app. Se puede separar después.</span>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div className="shrink-0 px-5 pb-2">
-          <input
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Buscar cliente…"
-            className="h-11 w-full rounded-xl bg-slate-100 px-4 text-sm outline-none placeholder:text-slate-400"
-          />
-        </div>
-        <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto px-3 pb-3">
-          {!all && <li className="px-2 py-6 text-center text-sm text-slate-400">Cargando…</li>}
-          {options.map((c) => (
-            <li key={c.id}>
-              <button type="button" onClick={() => onPick(c)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left hover:bg-slate-50">
-                <Avatar name={c.name} url={c.avatarUrl} size={32} />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <b className="truncate text-sm text-slate-900">{c.name}</b>
-                  <span className="truncate text-xs text-slate-400">
-                    {c.identities.map((i) => `${IDENTITY[i.kind].label}${i.kind === "ps" ? ` @${i.label}` : ""}`).join(" · ")}
-                    {c.stats.salesCount ? ` · ${c.stats.salesCount} compras` : ""}
-                  </span>
-                </span>
-                <Link2 className="h-4 w-4 shrink-0 text-slate-300" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </BaseDrawer>
   );
 }

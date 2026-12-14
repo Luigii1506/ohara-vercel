@@ -32,7 +32,7 @@ import { isLiveSandbox } from "@/lib/live-stream/sandbox";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 
 /**
- * Mystery packs (/admin/mystery). Solo ADMIN (middleware de /api/admin).
+ * Mystery packs (/studio/mystery). Solo ADMIN (middleware de /api/admin).
  *
  *   GET                         → pools, ajustes y salud (compras sin sorteo, revelados sin ver, extensión/OBS)
  *   GET ?poolId=1               → pool con cartas y registro

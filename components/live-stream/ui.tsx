@@ -2,7 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 
-/** Piezas de UI compartidas del panel del stream (/admin/live-stream y Live Desk). */
+/** Piezas de UI compartidas del panel del stream (/studio/en-vivo/stream y Live Desk). */
 
 export const money = (cents: number, currency?: string | null) =>
   `$${(cents / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ""}`;

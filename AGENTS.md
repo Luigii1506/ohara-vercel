@@ -284,6 +284,44 @@ La gente del stream compra cartas de una carpeta pública. Dos caminos:
 
 ---
 
+## 🎬 Ohara Studio (`/studio`, panel del stream)
+
+Todas las herramientas del stream viven en un panel aparte de la web de cartas. Tiene la misma sesión y solo
+entra un ADMIN (`middleware.ts` protege `/studio` igual que `/admin`). Es una decisión del dueño del 2026-12-14:
+las 10 páginas sueltas en /admin eran confusas.
+
+- **Marco** (`components/studio/StudioShell.tsx`, `app/studio/layout.tsx`):
+  - Barra lateral en escritorio; abajo en celular, con «Más» para el resto.
+  - SIN el NavBar de cartas: `ClientLayout` lo salta en `/studio`.
+  - Secciones y pestañas en `lib/studio/nav.ts`. Una sección nueva se agrega ahí.
+- **Encabezado**: live al aire, extensión (versión más nueva de los últimos 10 min; avisa si otra pestaña o compu
+  manda con una vieja), OBS (`mainSeenAt`) y micrófono. Lo da `GET /api/admin/studio/status` cada 20 s.
+- **Voz siempre montada**: `LiveVoiceClient` se monta en el marco la primera vez que abres `/studio/ajustes/voz` y
+  ya no se desmonta. El micrófono sigue transcribiendo aunque cambies de sección (`onRunningChange` → «Mic»).
+- **Secciones** (cada cosa en UN solo lugar):
+
+  | Sección | Ruta | Qué tiene |
+  |---|---|---|
+  | En vivo | `/studio/en-vivo` | Mesa del overlay (LiveDesk); `/stream` = Compras · Chat · Encuestas; `/escaner` = escáner |
+  | Mystery 24/7 | `/studio/mystery` | Pools, sorteos, empaque y salud |
+  | Pedidos | `/studio/pedidos` | Ventas; `/envios` = envíos y direcciones |
+  | Clientes | `/studio/clientes[/ref]` | Ficha de cada comprador |
+  | Historial de lives | `/studio/historial` | Lives (resumen, conversación, repetición) |
+  | Muse | `/studio/muse` | Conexión, comunidad, lore y vista previa |
+  | Ajustes | `/studio/ajustes` | OBS, extensión, teclado; `/voz` = voz del live |
+
+- **Links viejos**: `/admin/live-desk`, `/admin/live-stream`, `/admin/mystery`, `/admin/ventas`, `/admin/clientes`,
+  `/admin/live-assistant`, `/admin/live-voz` y `/admin/live-scan` redirigen a su lugar en `next.config.mjs`.
+  Conservan `?tab=` y `?folder=`.
+- **Lo nuevo del stream va en `/studio`, nunca en `/admin`.**
+- **Fases que faltan**:
+  2. En vivo en una sola pantalla (fila + overlay + chat).
+  3. Pedidos: Ventas + Envíos en una lista por comprador.
+  4. Clientes absorbe Comunidad de Muse; VIP y unir en un solo lugar.
+  5. Homologar la UI y quitar duplicados.
+
+---
+
 ## 📺 Live Stream (chat de Palmstreet)
 
 Palmstreet no tiene API pública. Una extensión de Chrome propia
@@ -387,7 +425,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   de mux.js NO lo abre AVFoundation), lo guarda en `live-downloads/<liveId>-<hmac>/<from>-<to>.mp4` (se reutiliza) y
   regresa un link prefirmado con `attachment`. Máx. 25 min por archivo (/tmp ~512 MB): el live completo va en partes
   de 20 min (`PART_SEC`). El binario entra por `outputFileTracingIncludes` en next.config.mjs.
-- Panel: `/admin/live-stream` (minimalista: Compras · Chat · Encuestas · Envíos; depurar en el menú ⋯). Compras = tarjeta
+- Panel: `/studio/en-vivo/stream` (minimalista: Compras · Chat · Encuestas · Envíos; depurar en el menú ⋯). Compras = tarjeta
   «Ahora» (Despachar grande, Deshacer, vista del overlay) + lista con ⋯ por orden (rechazar, regresar, VIP, nota); VIPs en
   cajón. Los avisos Turno/Prepárate/Hit ya NO tienen botón (el dueño no los usa; siguen en el teclado). Un live sin latido
   por 2 h cuenta como terminado (sin aviso rojo). El mismo `OrdersTab` va en el Live Desk.
@@ -396,7 +434,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 
 ---
 
-## 🎁 Mystery packs (live 24/7 de Ohara chan, `/admin/mystery`)
+## 🎁 Mystery packs (live 24/7 de Ohara chan, `/studio/mystery`)
 
 Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el overlay la revela sola.
 
@@ -447,7 +485,7 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
     (`GET ?folders=1`), filtros (texto, páginas, valor, nivel, solo libres/elegidas, orden), elegir una por una o «todas las
     libres de la vista», cuenta en vivo (valor vs lo que entra, ganas/pierdes, promedio, hits/buenas/normales, repetidas) y
     «Armar automático» (sobres + valor total + hits + tope del premio mayor → propone; se ajusta a mano).
-  - En la carpeta (`/lists/[id]`, dueño ADMIN): botón «Armar Mystery» → `/admin/mystery?folder=<id>#armar`.
+  - En la carpeta (`/lists/[id]`, dueño ADMIN): botón «Armar Mystery» → `/studio/mystery?folder=<id>#armar`.
 - **Resultados públicos** `/mystery` (`lib/live-stream/mysteryResults.ts`, `GET /api/mystery/results?pool=`,
   `components/mystery/public/MysteryResultsClient.tsx`): qué le tocó a cada quien, valor de cada carta, total por comprador
   (+ganancia vs lo pagado), mejores hits, buscador (`?q=` usuario/carta/código, link para compartir) y selector de pools
@@ -494,12 +532,12 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
     con el cron `/api/cron/mystery` (cada minuto: sorteos pendientes + devoluciones). Hasta 100 sobres por orden.
     Devolver y quitar cartas toman el candado del pool (una carta nunca queda con dos dueños).
   - Imagen o video que no carga: nombre de la carta / inicial / se oculta el video (nunca ícono roto ni pantalla negra).
-  - Panel de salud en `/admin/mystery` (`getMysteryHealth`): extensión y OBS vivos, compras sin sorteo, revelados
+  - Panel de salud en `/studio/mystery` (`getMysteryHealth`): extensión y OBS vivos, compras sin sorteo, revelados
     que nadie vio.
 
 ---
 
-## 🧾 Centro de ventas (`/admin/ventas`)
+## 🧾 Centro de ventas (`/studio/pedidos`)
 
 Todo lo vendido en un lugar, por comprador (o por fecha), con dos pasos: **Empacado** y **Enviado** (decisión del dueño:
 nada de "Entregado").
@@ -508,7 +546,7 @@ nada de "Entregado").
   canceladas/reembolsadas ni `sandbox-local`), **mystery** (orden con MysteryDraw: una venta por orden con sus cartas; sin
   devueltas) y **folder** (UserListClaim `PAID`, sin reservas `reserved:`; pesos del link de Mercado Pago si lo hubo).
 - Estado: `SaleFulfillment` (`saleKey` = `stream:<orderId>` | `mystery:<orderId>` | `folder:<claimId>`: `packedAt`, `shippedAt`,
-  `trackingNumber`). El empacado de Mystery es `MysteryDraw.packedAt` (el mismo de /admin/mystery → Empaque).
+  `trackingNumber`). El empacado de Mystery es `MysteryDraw.packedAt` (el mismo de /studio/mystery → Empaque).
 - Compradores = Clientes (ver abajo): cada venta trae su cuenta (`sourceBuyerKey`) y se agrupa por `c:<customerId>`.
   Se unen A MANO («Es la misma persona» = `mergeCustomers`; «Separar» = `splitIdentity`). Mismo nombre en otro canal =
   solo sugerencia con botón «Unir». `SaleBuyerAlias` es obsoleta (el backfill la convierte).
@@ -519,7 +557,7 @@ nada de "Entregado").
 
 ---
 
-## 👥 Clientes (`/admin/clientes`)
+## 👥 Clientes (`/studio/clientes`)
 
 Una persona = un `Customer` con varias `CustomerIdentity` (`key` única): `ps:<viewerKeyOf>` (Palmstreet: userId o
 `name:<usuario>`), `u:<User.id>` (carpeta con cuenta), `g:<guestKey sha256>` (invitado de carpeta). Todo lo que lee
@@ -532,7 +570,7 @@ de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
 - Conectado: **Ventas** agrupa por cliente; **VIP** (`getVipMatcher`) también vale para las otras cuentas de Palmstreet
   del cliente; **Envíos** (`addressesFor`) usa la dirección de cualquiera de sus cuentas.
 - Ficha `lib/customers/profile.ts` + `app/api/admin/customers/[ref]` (GET; POST `op: notes | rename | merge | split | vip`).
-  `/admin/clientes/<id o cuenta>`: con una cuenta (`ps:…`, `?name=`) crea el cliente y salta a su id. Pestañas Compras
+  `/studio/clientes/<id o cuenta>`: con una cuenta (`ps:…`, `?name=`) crea el cliente y salta a su id. Pestañas Compras
   (`CustomerSales` de `SalesClient`: empacar/enviar igual que Ventas), Chat, Muse (`LiveViewer`; `!olvidame` = nada de
   Muse, las compras siguen) y Envío (dirección, link `/envio`, guías). Notas privadas en `Customer.ownerNotes`.
 - Links a la ficha (`lib/customers/links.ts`): Ventas, detalle de orden, ⋯ de la orden en Compras, Comunidad (Muse),
@@ -591,7 +629,7 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
 
 ---
 
-## 🤖 Asistente del live: "Ohara chan" en Muse (`/admin/live-assistant`)
+## 🤖 Asistente del live: "Ohara chan" en Muse (`/studio/muse`)
 
 El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream el chat le dice
 "Ohara chan". Muse no escucha el chat solo: lee lo que Ohara le arma, por un **conector MCP**.
@@ -624,7 +662,7 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   página o `perfiles` 40; `cambios_desde` para que Muse actualice su memoria diario; sin quien pidió
   `!olvidame` y le pide a Muse borrar a quien ya no aparezca) y `que_dije` (lo que dijo el dueño en
   voz, con las reacciones del chat del minuto siguiente).
-- **Voz del dueño** (`/admin/live-voz`, `lib/live-assistant/voice.ts`, `components/live-voice/`): una
+- **Voz del dueño** (`/studio/ajustes/voz`, `lib/live-assistant/voice.ts`, `components/live-voice/`): una
   pestaña escucha el micrófono, corta en las pausas (detector por energía en `audio.ts`, 16 kHz) y
   guarda cada frase como `LiveStreamEvent` `kind: "speech"` (`source: "mic"`, `username: "OHARA"`)
   en el live al aire (o `sandbox-local`). Se deja prendida todo el live: el servidor decide en cada frase si hay live (sin live no guarda); "Modo prueba" no guarda nunca. `createdAt` = cuándo lo
@@ -656,7 +694,7 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
 
 ---
 
-## 🔎 Escáner de cartas en vivo (`/admin/live-scan`)
+## 🔎 Escáner de cartas en vivo (`/studio/en-vivo/escaner`)
 
 La cámara del stream (cenital, arriba de la mesa) ve la carta y una etiqueta muestra su precio.
 

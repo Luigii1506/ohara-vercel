@@ -44,7 +44,8 @@ function loadSettings(): Settings {
   }
 }
 
-export default function LiveVoiceClient() {
+/** onRunningChange: Ohara Studio pinta «Mic» en su encabezado mientras transcribe. */
+export default function LiveVoiceClient({ onRunningChange }: { onRunningChange?: (running: boolean) => void } = {}) {
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
   const [status, setStatus] = useState<Status | null>(null);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
@@ -71,6 +72,10 @@ export default function LiveVoiceClient() {
   const wakeRef = useRef<{ release: () => Promise<void> } | null>(null);
   settingsRef.current = settings;
   statusRef.current = status;
+
+  useEffect(() => {
+    onRunningChange?.(running);
+  }, [running, onRunningChange]);
 
   useEffect(() => {
     setSettings(loadSettings());

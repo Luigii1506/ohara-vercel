@@ -34,7 +34,7 @@ import {
 } from "lucide-react";
 
 /**
- * Mystery packs (/admin/mystery): el pool de cartas reales, lo que queda y el
+ * Mystery packs (/studio/mystery): el pool de cartas reales, lo que queda y el
  * registro de lo que le salió a cada quien. Ver lib/live-stream/mystery.ts.
  *
  * Arriba siempre: pool elegido (selector), el interruptor «Vendiendo / Pausado»,

@@ -15,7 +15,7 @@ import {
 } from "@/lib/shipping/shipments";
 
 /**
- * Envíos del live (/admin/live-stream → Envíos). Solo ADMIN (middleware).
+ * Envíos del live (/studio/en-vivo/stream → Envíos). Solo ADMIN (middleware).
  *  GET ?liveId=                 compradores del live con dirección y guía, pendientes, ajustes.
  *  GET ?view=confirm            «Por confirmar»: a quién mandarle su link (lib/shipping/confirmQueue).
  *  GET ?view=form               «Llenaron el formulario»: cada envío de /envio y a quién se unió.

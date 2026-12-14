@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
       let product = typeof body.product === "string" && body.product.trim() ? body.product.trim() : null;
       if (body.mystery === true) {
         const pool = await receivingMysteryPool();
-        if (!pool) return NextResponse.json({ error: "No hay pool de mystery activo (actívalo en /admin/mystery)" }, { status: 409 });
+        if (!pool) return NextResponse.json({ error: "No hay pool de mystery activo (actívalo en /studio/mystery)" }, { status: 409 });
         product = pool.productMatch;
       }
       const quantity = Math.min(5, Math.max(1, Math.trunc(Number(body.quantity ?? 1)) || 1));

@@ -14,7 +14,7 @@ import {
 import { getUsdMxnRate } from "@/lib/fx/usdMxn";
 
 /**
- * Escáner en vivo (/admin/live-scan). Dos pasos para que la etiqueta salga rápido:
+ * Escáner en vivo (/studio/en-vivo/escaner). Dos pasos para que la etiqueta salga rápido:
  *
  * - `mode=read` file=<recorte de la cámara> → Claude lee la carta. Devuelve la
  *   carta si no hay duda, o las versiones a comparar (`versions`). Sin carta →

@@ -842,7 +842,7 @@ const ListDetailPage = () => {
               {isAdmin && isOwner && !list?.isCollection && !viewingSnapshotId && (
                 // La carpeta es el inventario físico: de aquí salen los pools de Mystery.
                 <Button asChild variant="outline" size="sm" className="gap-2 border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100">
-                  <Link href={`/admin/mystery?folder=${list?.id}#armar`} title="Armar un pool de Mystery Pack con cartas de esta carpeta">
+                  <Link href={`/studio/mystery?folder=${list?.id}#armar`} title="Armar un pool de Mystery Pack con cartas de esta carpeta">
                     <Gift className="h-4 w-4" />
                     <span className="hidden sm:inline">Armar Mystery</span>
                   </Link>

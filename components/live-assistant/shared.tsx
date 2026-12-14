@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Check, Copy, Loader2, type LucideIcon } from "lucide-react";
 
-/** Piezas compartidas del panel del asistente del live (/admin/live-assistant). */
+/** Piezas compartidas del panel del asistente del live (/studio/muse). */
 
 // ─── Tipos de la API ───────────────────────────────────────────────────────
 

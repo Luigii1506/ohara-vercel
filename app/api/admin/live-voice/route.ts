@@ -15,7 +15,7 @@ import {
 import { ASSISTANT_PLATFORM as P } from "@/lib/live-assistant/types";
 
 /**
- * Voz del live (/admin/live-voz). Solo ADMIN (middleware).
+ * Voz del live (/studio/ajustes/voz). Solo ADMIN (middleware).
  *  GET                       estado: live al aire, motor Gemini, últimas frases.
  *  POST audio/wav            Gemini transcribe (encabezados x-segment-id,
  *                            x-spoken-at, x-duration-ms, x-delay-ms, x-save=1,

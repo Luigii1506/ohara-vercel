@@ -59,7 +59,7 @@ import {
  * nota), orden manual, VIPs (cajón) y acomodar la fila a mano (arrastrar ⠿).
  * Los avisos 📣 Turno / 👀 Prepárate / 🔥 Hit solo van por el teclado (queue_announce).
  *
- *   OrdersTab        → la pestaña "Compras" de /admin/live-stream (recibe los datos)
+ *   OrdersTab        → la pestaña "Compras" de /studio/en-vivo/stream (recibe los datos)
  *   LiveOrdersPanel  → lo mismo, autónomo (consulta cada 2 s): pestaña del Live Desk
  */
 

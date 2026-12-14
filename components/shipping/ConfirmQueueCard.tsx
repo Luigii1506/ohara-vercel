@@ -227,10 +227,15 @@ function ConfirmItem({
             ) : (
               <Chip tone="slate">Sin dirección</Chip>
             )}
+            {row.extrasAt ? (
+              <Chip tone="emerald">
+                <Check className="h-3 w-3" /> Dio su teléfono {ago(row.extrasAt)} · falta su dirección de Palmstreet
+              </Chip>
+            ) : null}
             {row.link ? (
               <Chip tone={row.link.alive ? "slate" : "muted"}>
                 <Eye className="h-3 w-3" />
-                {row.link.alive ? "Link" : "Link vencido"} {ago(row.link.createdAt)} ·{" "}
+                {row.link.used ? "Link usado" : row.link.alive ? "Link" : "Link vencido"} {ago(row.link.createdAt)} ·{" "}
                 {row.link.openCount ? `abierto ${row.link.openCount}×` : "sin abrir"}
               </Chip>
             ) : null}
@@ -290,12 +295,13 @@ function ConfirmItem({
   );
 }
 
-function Chip({ tone, children }: { tone: "amber" | "sky" | "slate" | "muted"; children: React.ReactNode }) {
+function Chip({ tone, children }: { tone: "amber" | "sky" | "slate" | "muted" | "emerald"; children: React.ReactNode }) {
   const cls = {
     amber: "bg-amber-100 text-amber-900",
     sky: "bg-sky-50 text-sky-800",
     slate: "bg-slate-100 text-slate-600",
     muted: "bg-slate-50 text-slate-400",
+    emerald: "bg-emerald-50 text-emerald-800",
   }[tone];
   return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{children}</span>;
 }

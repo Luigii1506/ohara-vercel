@@ -52,7 +52,16 @@ type Buyer = {
   address: BuyerAddress | null;
   shipment: { id: number; status: string; trackingNumber: string | null; orderIds: number[]; parcel: Parcel; createdAt: string; updatedAt: string } | null;
 };
-type Draft = { id: number; claimedUsername: string | null; code: string | null; address: AddressInput | null; submittedAt: string; expiresAt: string };
+type Draft = {
+  id: number;
+  claimedUsername: string | null;
+  code: string | null;
+  address: AddressInput | null;
+  /** Formulario "solo lo que falta": teléfono y colonia sobre su dirección de Palmstreet. */
+  extras: { phone: string; colonia: string } | null;
+  submittedAt: string;
+  expiresAt: string;
+};
 type Overview = { liveId: string | null; settings: { defaults: GuideDefaults; presets: ParcelPreset[] }; drafts: Draft[]; buyers: Buyer[] };
 
 const FILTERS = [
@@ -505,6 +514,10 @@ function DraftRow({ draft, buyers, onDone, flash }: { draft: Draft; buyers: Buye
         {draft.address ? (
           <span className="truncate text-slate-500">
             {draft.address.recipientName} · {draft.address.colonia}, {draft.address.city} · C.P. {draft.address.postalCode}
+          </span>
+        ) : draft.extras ? (
+          <span className="truncate text-slate-500">
+            Solo teléfono y colonia ({draft.extras.colonia}) · usa su dirección de Palmstreet
           </span>
         ) : null}
       </div>

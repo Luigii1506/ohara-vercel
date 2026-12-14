@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
-import { validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
+import { LIMITS, normalizePhone, validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
 import { maskAddress } from "./mask";
 import { lookupPostalCode } from "./postal";
 
@@ -15,9 +15,12 @@ import { lookupPostalCode } from "./postal";
  *    "confirmar" solo llena lo que falta (teléfono, colonia…); "corregir" escribe
  *    la dirección completa de nuevo y, si ya había una, queda en revisión del dueño.
  *    Sin dirección guardada, parte de la que tiene Palmstreet (PlatformShippingSnapshot).
- *  - Formulario abierto (/envio): cualquiera lo llena y recibe un código; la
- *    dirección queda en espera hasta que escriba "!envio 1234" en el chat del
- *    live (así se comprueba que es su cuenta de Palmstreet) o el dueño la confirme.
+ *  - Formulario abierto (/envio): cualquiera lo llena y recibe un código; queda
+ *    en espera hasta que escriba "!envio 1234" en el chat del live (así se
+ *    comprueba que es su cuenta de Palmstreet) o el dueño lo confirme. Por
+ *    defecto pide SOLO lo que Palmstreet no da (teléfono, colonia…: "extras") y
+ *    se junta con la dirección de su pedido; "otra dirección" = completa.
+ *    Nunca muestra nada de lo que tenemos.
  *
  * Solo se guarda el sha256 del token. Los datos personales nunca van al asistente.
  */
@@ -173,7 +176,9 @@ export async function readLink(token: string, opened = false) {
   return {
     kind: "open" as const,
     username: link.claimedUsername,
-    address: link.draft ? (link.draft as AddressInput) : null,
+    mode: isExtrasDraft(link.draft) ? ("extras" as const) : ("full" as const),
+    address: link.draft && !isExtrasDraft(link.draft) ? (link.draft as AddressInput) : null,
+    extras: isExtrasDraft(link.draft) ? link.draft : null,
     code: link.confirmedAt ? null : link.code,
     confirmed: Boolean(link.confirmedAt),
     savedAt: link.submittedAt,
@@ -249,13 +254,100 @@ async function freeCode() {
   return String(randomInt(10000, 100000));
 }
 
+// ─── Formulario abierto: solo lo que falta ("extras") ───────────────────────
+
+/** Lo que Palmstreet no da. Se guarda como `draft` del link con `_extras: true`. */
+export type ShippingExtras = { _extras: true; phone: string; colonia: string; interior: string | null; references: string | null };
+
+export const isExtrasDraft = (draft: unknown): draft is ShippingExtras =>
+  Boolean(draft && typeof draft === "object" && (draft as { _extras?: unknown })._extras === true);
+
+const squishTo = (value: unknown, max: number) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+export function validateExtras(raw: Record<string, unknown>):
+  | { ok: true; extras: ShippingExtras }
+  | { ok: false; errors: AddressFieldErrors } {
+  const extras: ShippingExtras = {
+    _extras: true,
+    phone: normalizePhone(raw.phone),
+    colonia: squishTo(raw.colonia, LIMITS.colonia),
+    interior: squishTo(raw.interior, LIMITS.interior) || null,
+    references: squishTo(raw.references, LIMITS.references) || null,
+  };
+  const errors: AddressFieldErrors = {};
+  if (extras.phone.length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
+  if (!extras.colonia) errors.colonia = "Escribe tu colonia.";
+  return Object.keys(errors).length ? { ok: false, errors } : { ok: true, extras };
+}
+
+/**
+ * Junta los extras con lo que ya tenemos del comprador (guardada o Palmstreet)
+ * y guarda. false = aún no tenemos su dirección de Palmstreet: se queda en el
+ * link confirmado y se aplica sola cuando la extensión la lea (applyPendingExtras).
+ */
+async function applyExtras(buyer: Buyer, extras: ShippingExtras, verifiedBy: "chat" | "owner") {
+  const base = await baseFor(buyerKeyOf(buyer));
+  if (!base) return false;
+  const a = base.address;
+  const valid = validateAddress({
+    ...a,
+    phone: extras.phone,
+    // La que escribió el comprador gana a la adivinada; una ya guardada se respeta.
+    colonia: base.source === "saved" && a.colonia ? a.colonia : extras.colonia || a.colonia,
+    interior: extras.interior || a.interior,
+    references: extras.references || a.references,
+  });
+  if (!valid.ok) return false;
+  await upsertAddress(buyer, valid.address, verifiedBy);
+  return true;
+}
+
+/** Extras ya confirmados (por chat o dueño) de compradores que todavía no tienen dirección. */
+async function confirmedExtrasFor(buyerKeys: string[]) {
+  if (!buyerKeys.length) return [];
+  const links = await prisma.shippingLink.findMany({
+    where: { platform: PLATFORM, buyerKey: { in: buyerKeys }, code: { not: null }, confirmedAt: { not: null } },
+    orderBy: { confirmedAt: "desc" },
+  });
+  const seen = new Set<string>();
+  return links.filter((link) => {
+    if (!link.buyerKey || seen.has(link.buyerKey) || !isExtrasDraft(link.draft)) return false;
+    seen.add(link.buyerKey);
+    return true;
+  });
+}
+
+/** La extensión leyó direcciones de Palmstreet: aplica los extras que estaban esperando. */
+export async function applyPendingExtras(buyerKeys: string[]) {
+  const links = await confirmedExtrasFor(buyerKeys);
+  if (!links.length) return 0;
+  const saved = new Set(
+    (await prisma.shippingAddress.findMany({ where: { platform: PLATFORM, buyerKey: { in: links.map((l) => l.buyerKey!) } }, select: { buyerKey: true } })).map((r) => r.buyerKey)
+  );
+  let applied = 0;
+  for (const link of links) {
+    if (saved.has(link.buyerKey!)) continue;
+    const ok = await applyExtras({ userId: link.userId, username: link.username ?? link.buyerKey! }, link.draft as ShippingExtras, "chat");
+    if (ok) applied += 1;
+  }
+  return applied;
+}
+
+/** Para «Por confirmar»: quién ya dio su teléfono y espera su dirección de Palmstreet. */
+export async function waitingExtras(buyerKeys: string[]) {
+  const links = await confirmedExtrasFor(buyerKeys);
+  return new Map(links.map((link) => [link.buyerKey!, link.confirmedAt!]));
+}
+
 /**
  * Formulario abierto. Sin token: crea el registro y da código. Con token (el
  * navegador lo guardó): actualiza lo que ya había mientras no esté confirmado.
  */
 export async function submitOpen(raw: Record<string, unknown>, token?: string | null): Promise<SubmitResult> {
-  const valid = validateAddress(raw);
-  if (!valid.ok) return { ok: false, errors: valid.errors };
+  // mode "extras" (por defecto en /envio): solo teléfono, colonia… sobre la dirección de Palmstreet.
+  const parsed = raw.mode === "extras" ? validateExtras(raw) : validateAddress(raw);
+  if (!parsed.ok) return { ok: false, errors: parsed.errors };
+  const draft = "extras" in parsed ? parsed.extras : parsed.address;
   const claimedUsername = String(raw.username ?? "").replace(/^@+/, "").trim().slice(0, 80);
   if (claimedUsername.length < 2) return { ok: false, errors: {}, error: "Escribe tu usuario de Palmstreet." };
 
@@ -263,14 +355,16 @@ export async function submitOpen(raw: Record<string, unknown>, token?: string | 
     const link = await prisma.shippingLink.findUnique({ where: { tokenHash: hashToken(token) } });
     // Ya confirmó en el chat: cambia su dirección directo (ya sabemos quién es).
     if (link && link.buyerKey && link.confirmedAt && link.code && link.expiresAt > new Date()) {
-      await upsertAddress({ userId: link.userId, username: link.username ?? claimedUsername }, valid.address, "chat");
-      await prisma.shippingLink.update({ where: { id: link.id }, data: { draft: valid.address as Prisma.InputJsonValue, submittedAt: new Date() } });
+      const buyer = { userId: link.userId, username: link.username ?? claimedUsername };
+      if (isExtrasDraft(draft)) await applyExtras(buyer, draft, "chat");
+      else await upsertAddress(buyer, draft, "chat");
+      await prisma.shippingLink.update({ where: { id: link.id }, data: { draft: draft as Prisma.InputJsonValue, submittedAt: new Date() } });
       return { ok: true, kind: "open", code: link.code, token, confirmed: true };
     }
     if (link && !link.buyerKey && !link.confirmedAt && link.expiresAt > new Date() && link.code) {
       await prisma.shippingLink.update({
         where: { id: link.id },
-        data: { draft: valid.address as Prisma.InputJsonValue, claimedUsername, submittedAt: new Date() },
+        data: { draft: draft as Prisma.InputJsonValue, claimedUsername, submittedAt: new Date() },
       });
       return { ok: true, kind: "open", code: link.code, token };
     }
@@ -283,7 +377,7 @@ export async function submitOpen(raw: Record<string, unknown>, token?: string | 
       tokenHash: hashToken(fresh),
       claimedUsername,
       code,
-      draft: valid.address as Prisma.InputJsonValue,
+      draft: draft as Prisma.InputJsonValue,
       submittedAt: new Date(),
       expiresAt: new Date(Date.now() + OPEN_HOURS * 60 * 60 * 1000),
     },
@@ -308,9 +402,14 @@ export async function confirmFromChat(platform: string, author: { userId: string
     orderBy: { id: "desc" },
   });
   if (!link) return false;
-  const valid = validateAddress((link.draft ?? {}) as Record<string, unknown>);
-  if (!valid.ok) return false;
-  await upsertAddress(author, valid.address, "chat");
+  if (isExtrasDraft(link.draft)) {
+    // Sin su dirección de Palmstreet todavía: queda confirmado y se junta cuando llegue.
+    await applyExtras(author, link.draft, "chat");
+  } else {
+    const valid = validateAddress((link.draft ?? {}) as Record<string, unknown>);
+    if (!valid.ok) return false;
+    await upsertAddress(author, valid.address, "chat");
+  }
   await prisma.shippingLink.update({
     where: { id: link.id },
     data: { confirmedAt: new Date(), buyerKey: buyerKeyOf(author), username: author.username, userId: author.userId },
@@ -322,9 +421,13 @@ export async function confirmFromChat(platform: string, author: { userId: string
 export async function confirmDraftForBuyer(linkId: number, buyer: Buyer) {
   const link = await prisma.shippingLink.findUnique({ where: { id: linkId } });
   if (!link || link.buyerKey || link.confirmedAt) return { ok: false as const, error: "Ya no está pendiente." };
-  const valid = validateAddress((link.draft ?? {}) as Record<string, unknown>);
-  if (!valid.ok) return { ok: false as const, error: "La dirección está incompleta." };
-  await upsertAddress(buyer, valid.address, "owner");
+  if (isExtrasDraft(link.draft)) {
+    await applyExtras(buyer, link.draft, "owner");
+  } else {
+    const valid = validateAddress((link.draft ?? {}) as Record<string, unknown>);
+    if (!valid.ok) return { ok: false as const, error: "La dirección está incompleta." };
+    await upsertAddress(buyer, valid.address, "owner");
+  }
   await prisma.shippingLink.update({
     where: { id: link.id },
     data: { confirmedAt: new Date(), buyerKey: buyerKeyOf(buyer), username: buyer.username, userId: buyer.userId },
@@ -343,7 +446,8 @@ export async function pendingDrafts(platform = PLATFORM) {
     id: row.id,
     claimedUsername: row.claimedUsername,
     code: row.code,
-    address: row.draft as AddressInput | null,
+    address: isExtrasDraft(row.draft) ? null : (row.draft as AddressInput | null),
+    extras: isExtrasDraft(row.draft) ? row.draft : null,
     submittedAt: row.submittedAt,
     expiresAt: row.expiresAt,
   }));

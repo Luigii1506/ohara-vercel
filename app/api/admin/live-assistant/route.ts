@@ -178,43 +178,6 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  if (view === "viewers") {
-    const q = (params.get("q") ?? "").trim().replace(/^@+/, "");
-    const sort = params.get("sort") ?? "active";
-    const filter = params.get("filter") ?? "all";
-    const where: Prisma.LiveViewerWhereInput = {
-      platform: P,
-      ...(q ? { OR: [{ username: { contains: q, mode: "insensitive" } }, { aliases: { has: q } }] } : {}),
-      ...(filter === "notes" ? { ownerNotes: { not: null } } : {}),
-      ...(filter === "optout" ? { optOut: true } : {}),
-      ...(filter === "noprofile" ? { profile: { equals: Prisma.DbNull }, optOut: false } : {}),
-    };
-    const orderBy: Prisma.LiveViewerOrderByWithRelationInput[] =
-      sort === "recent"
-        ? [{ lastSeenAt: "desc" }]
-        : sort === "new"
-          ? [{ firstSeenAt: "desc" }]
-          : sort === "loyal"
-            ? [{ livesCount: "desc" }, { messageCount: "desc" }]
-            : [{ messageCount: "desc" }];
-    const [rows, total] = await Promise.all([prisma.liveViewer.findMany({ where, orderBy, take: 300 }), prisma.liveViewer.count({ where })]);
-    return NextResponse.json({
-      total,
-      viewers: rows.map((v) => ({
-        id: v.id,
-        username: v.username,
-        avatarUrl: v.avatarUrl,
-        livesCount: v.livesCount,
-        messageCount: v.messageCount,
-        firstSeenAt: v.firstSeenAt,
-        lastSeenAt: v.lastSeenAt,
-        optOut: v.optOut,
-        hasNotes: Boolean(v.ownerNotes),
-        summary: normalizeViewerProfile(v.profile)?.summary ?? null,
-      })),
-    });
-  }
-
   if (view === "viewer") {
     const viewer = await prisma.liveViewer.findUnique({ where: { id: Number(params.get("id")) } });
     if (!viewer) return bad("No existe", 404);

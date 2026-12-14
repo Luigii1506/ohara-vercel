@@ -336,7 +336,8 @@ las 10 páginas sueltas en /admin eran confusas.
     0.7.0 en Studio, «Generar guía» y «Mandar link» caen a copiar.
 - **Clientes = Comunidad de Muse + VIP + unir** (fase 4): ver la sección Clientes. `/studio/muse?tab=community` y
   `/admin/live-assistant?tab=community` redirigen a `/studio/clientes?filter=chat`.
-- **Fase que falta** (ya están la 2 En vivo, la 3 Pedidos y la 4 Clientes): 5. Homologar la UI y quitar duplicados.
+- **Fases 1–5 hechas** (2026-12-14). Reglas de la UI: las páginas NO repiten el título (lo da la barra de Studio:
+  `label` + `hint` de `lib/studio/nav.ts`); arriba solo números y botones. Las tarjetas de estado de Muse van solo en Muse.
 
 ---
 
@@ -591,6 +592,9 @@ de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
 - **Lista** (`listCustomers` → `GET /api/admin/customers` = `{ customers, vips }`): también crea el cliente de cada
   `LiveViewer` (quien solo platica tiene ficha). Filtros Todos · Compraron · Por enviar · VIP · En el chat · Con notas ·
   !olvidame (`?filter=`), orden (recientes, gastado, mensajes, lives, nuevos) y el resumen de Muse en cada fila.
+  «¿Son la misma persona?»: clientes distintos con el mismo nombre (la cuenta web o el invitado usan su usuario de
+  Palmstreet). «Unir» pasa los demás al de Palmstreet con más compras; «No son la misma» se recuerda en el navegador
+  (`ohara-studio-not-same`). Nunca se une solo.
 - **Ficha** `lib/customers/profile.ts` + `app/api/admin/customers/[ref]` (GET; POST `op: notes | rename | merge | split | vip
   | muse`). `/studio/clientes/<id o cuenta>`: con una cuenta (`ps:…`, `?name=`) crea el cliente y salta a su id. Pestañas
   Compras (`CustomerSales`: empacar, enviar y guía igual que Pedidos), Chat, Muse y Envío (dirección, link `/envio`, guías).

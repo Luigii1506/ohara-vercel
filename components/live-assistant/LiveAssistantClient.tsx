@@ -34,9 +34,12 @@ const STUDIO_HREF = (tab: Tab) => (tab === "lives" ? "/studio/historial" : `/stu
  */
 export default function LiveAssistantClient({
   tabs = TABS.map((t) => t.key),
-  title = "Asistente del live",
-  subtitle = "La memoria del chat para que Ohara chan (tu Muse) sepa todo del live y de tu comunidad.",
-}: { tabs?: Tab[]; title?: string; subtitle?: string } = {}) {
+  status = true,
+}: {
+  tabs?: Tab[];
+  /** Tarjetas de estado (live, Muse, memoria, comunidad): en Muse sí, en Historial no. */
+  status?: boolean;
+} = {}) {
   const router = useRouter();
   // En el orden que pide la página (la primera es la que abre).
   const shown = tabs.map((key) => TABS.find((t) => t.key === key)).filter((t): t is (typeof TABS)[number] => Boolean(t));
@@ -68,20 +71,18 @@ export default function LiveAssistantClient({
 
   return (
     <div className="mx-auto flex h-fit w-full max-w-6xl flex-col gap-4 self-start p-3 pb-24 sm:p-6">
-      <header className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white">
-          <Bot className="h-6 w-6" />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="text-xl font-black text-slate-900 sm:text-2xl">{title}</h1>
-          <p className="hidden text-sm text-slate-500 sm:block">{subtitle}</p>
-        </div>
-        <IconButton icon={RefreshCw} label="Actualizar" onClick={overview.reload} disabled={overview.loading} />
-      </header>
-
-      {overview.error ? <ErrorNote onRetry={overview.reload}>{overview.error}</ErrorNote> : null}
-
-      <StatusStrip overview={o} onOpen={setTab} onCommunity={() => router.push("/studio/clientes?filter=chat")} />
+      {/* Sin título: la barra de Ohara Studio ya lo dice. */}
+      {status ? (
+        <>
+          {overview.error ? <ErrorNote onRetry={overview.reload}>{overview.error}</ErrorNote> : null}
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <StatusStrip overview={o} onOpen={setTab} onCommunity={() => router.push("/studio/clientes?filter=chat")} />
+            </div>
+            <IconButton icon={RefreshCw} label="Actualizar" onClick={overview.reload} disabled={overview.loading} />
+          </div>
+        </>
+      ) : null}
 
       {shown.length > 1 ? (
       <nav

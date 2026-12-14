@@ -35,40 +35,6 @@ export type Overview = {
   mcpUrl: string;
 };
 
-export type ViewerItem = {
-  id: number;
-  username: string;
-  avatarUrl: string | null;
-  livesCount: number;
-  messageCount: number;
-  firstSeenAt: string;
-  lastSeenAt: string;
-  optOut: boolean;
-  hasNotes: boolean;
-  summary: string | null;
-};
-
-export type Profile = {
-  summary: string;
-  vibe: string;
-  likes: string[];
-  collects: string[];
-  catchphrases: string[];
-  jokeMaterial: string[];
-  moments: { text: string }[];
-  friends: string[];
-  facts: { text: string }[];
-  avoid: string[];
-};
-
-export type ViewerDetail = {
-  viewer: ViewerItem & { viewerKey?: string; ownerNotes: string | null; aliases: string[]; profile: Profile | null; profiledAt: string | null };
-  messages: { id: number; text: string | null; createdAt: string; liveId: string | null }[];
-  purchases: { orders: number; units: number; lives: number; recent: string[]; lastAt: string | null };
-  lore: { id: number; kind: LoreKind; title: string }[];
-  preview: string;
-};
-
 export type LoreKind = "gag" | "nickname" | "moment" | "fact";
 
 export type Lore = {

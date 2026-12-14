@@ -550,13 +550,15 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
 - `lib/shipping/`: `address.ts` (validación, límites de J&T, `jtPayload`), `postal.ts` (CP → estado + colonias,
   zippopotam.us), `links.ts`, `shipments.ts` (`shippingOverview`, `prepareGuide`), `rateLimit.ts`.
 - Cómo llega la dirección: **link personal** `/envio/<token>` (`PersonalEnvio.tsx`, 7 días; uno nuevo anula
-  los anteriores; se cuentan aperturas `openCount`) o **formulario abierto** `/envio` → código de 4 dígitos que
-  el comprador escribe en el chat del live (`!envio 1234`, procesador en `ingest.ts`; la cuenta que lo escribe
-  queda dueña). El formulario abierto NUNCA muestra datos por usuario. Por defecto pide SOLO lo que Palmstreet no
-  da (`mode: "extras"`: teléfono, colonia, interior/referencias; «A otra dirección» = completa): al confirmar se
-  junta con su `PlatformShippingSnapshot` (`applyExtras`); si aún no hay, queda en el link confirmado y se junta
-  cuando la extensión lo lea (`applyPendingExtras` en `savePlatformAddresses`; «Dio su teléfono» en Por
-  confirmar). El dueño también puede confirmar a mano o escribirla él. Las líneas `!envio` nunca llegan a Muse (`chat.ts`).
+  los anteriores; se cuentan aperturas `openCount`) o **formulario abierto** `/envio` (el que se anuncia en el
+  live / WhatsApp). **Sin código** (decisión del dueño 2026-12-14): pide SOLO lo que Palmstreet no da (`mode:
+  "extras"`: usuario, teléfono, colonia, interior/referencias opcionales) y `submitOpen` lo guarda al instante a
+  nombre de ese usuario (`resolveBuyer`: snapshot o sus órdenes) juntándolo con su `PlatformShippingSnapshot`
+  (`applyExtras`). Sin dirección de Palmstreet todavía: espera en el registro y se junta cuando la extensión la
+  lea (`applyPendingExtras`, también por usuario; «Dio su teléfono» en Por confirmar). Teléfono distinto al
+  guardado o «A otra dirección» (completa) = `pendingReview` (el dueño la acepta antes de la guía: nadie desvía un
+  paquete ajeno). La respuesta es igual siempre y NUNCA muestra datos. Los `!envio 1234` viejos siguen
+  (`confirmFromChat`). Las líneas `!envio` nunca llegan a Muse (`chat.ts`).
 - **Link personal = datos TAPADOS** (`lib/shipping/mask.ts`: «Juan P. P.», «Av. Ins••• #•••», CP «03•••»,
   tel «••••78»; ciudad y estado completos). Base: la dirección guardada o, si no hay, la de Palmstreet
   (`baseFor`). «Sí, son mis datos» (`mode: "confirm"`) SOLO llena lo que falta (`missingOf`: quién recibe,

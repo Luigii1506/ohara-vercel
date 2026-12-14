@@ -15,19 +15,21 @@ import { lookupPostalCode } from "./postal";
  *    "confirmar" solo llena lo que falta (teléfono, colonia…); "corregir" escribe
  *    la dirección completa de nuevo y, si ya había una, queda en revisión del dueño.
  *    Sin dirección guardada, parte de la que tiene Palmstreet (PlatformShippingSnapshot).
- *  - Formulario abierto (/envio): cualquiera lo llena y recibe un código; queda
- *    en espera hasta que escriba "!envio 1234" en el chat del live (así se
- *    comprueba que es su cuenta de Palmstreet) o el dueño lo confirme. Por
- *    defecto pide SOLO lo que Palmstreet no da (teléfono, colonia…: "extras") y
- *    se junta con la dirección de su pedido; "otra dirección" = completa.
- *    Nunca muestra nada de lo que tenemos.
+ *  - Formulario abierto (/envio), SIN código (decisión del dueño 2026-12-14): pide
+ *    SOLO lo que Palmstreet no da (teléfono, colonia…: "extras") y se junta al
+ *    instante con la dirección de su pedido (si aún no la tenemos, cuando la
+ *    extensión la lea). Cambiar un teléfono ya guardado o «otra dirección»
+ *    (completa) = revisión del dueño antes de la guía: así nadie desvía un
+ *    paquete ajeno. Nunca muestra nada de lo que tenemos.
+ *    (Los códigos "!envio 1234" viejos siguen funcionando: confirmFromChat.)
  *
  * Solo se guarda el sha256 del token. Los datos personales nunca van al asistente.
  */
 
 export const PLATFORM = "palmstreet";
 const PERSONAL_DAYS = 7;
-const OPEN_HOURS = 72;
+/** Registro del formulario abierto (para que su navegador vea lo que mandó). */
+const OPEN_DAYS = 30;
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 const newToken = () => randomBytes(24).toString("base64url");
@@ -57,12 +59,12 @@ export async function upsertAddress(
   buyer: Buyer,
   address: AddressInput,
   verifiedBy: "link" | "chat" | "owner",
-  review?: { previous: AddressInput } | null
+  review?: { previous: AddressInput | null } | null
 ) {
   const buyerKey = buyerKeyOf(buyer);
   const username = buyer.username.replace(/^@+/, "");
   const reviewData = review
-    ? { pendingReview: true, previous: review.previous as Prisma.InputJsonValue }
+    ? { pendingReview: true, previous: review.previous ? (review.previous as Prisma.InputJsonValue) : Prisma.DbNull }
     : verifiedBy === "owner"
       ? { pendingReview: false, previous: Prisma.DbNull }
       : {};
@@ -214,7 +216,8 @@ type SubmitResult =
 export async function submitPersonal(token: string, raw: Record<string, unknown>): Promise<SubmitResult> {
   const link = await prisma.shippingLink.findUnique({ where: { tokenHash: hashToken(token) } });
   if (!link || !linkAlive(link)) return { ok: false, error: "Este link ya venció. Pide uno nuevo." };
-  if (!link.buyerKey) return submitOpen(raw, token);
+  // Registro del formulario abierto (tiene código): no actúa como link personal.
+  if (!link.buyerKey || link.code) return submitOpen(raw);
   const buyer = { userId: link.userId, username: link.username ?? link.buyerKey };
   const base = await baseFor(link.buyerKey);
 
@@ -285,7 +288,7 @@ export function validateExtras(raw: Record<string, unknown>):
  * y guarda. false = aún no tenemos su dirección de Palmstreet: se queda en el
  * link confirmado y se aplica sola cuando la extensión la lea (applyPendingExtras).
  */
-async function applyExtras(buyer: Buyer, extras: ShippingExtras, verifiedBy: "chat" | "owner") {
+async function applyExtras(buyer: Buyer, extras: ShippingExtras, verifiedBy: "chat" | "owner" | "link", reviewChanges = false) {
   const base = await baseFor(buyerKeyOf(buyer));
   if (!base) return false;
   const a = base.address;
@@ -298,7 +301,9 @@ async function applyExtras(buyer: Buyer, extras: ShippingExtras, verifiedBy: "ch
     references: extras.references || a.references,
   });
   if (!valid.ok) return false;
-  await upsertAddress(buyer, valid.address, verifiedBy);
+  // Sin código nadie comprobó quién lo escribió: cambiar un teléfono ya guardado lo revisa el dueño.
+  const phoneChanged = base.source === "saved" && Boolean(a.phone) && a.phone !== valid.address.phone;
+  await upsertAddress(buyer, valid.address, verifiedBy, reviewChanges && phoneChanged ? { previous: a } : null);
   return true;
 }
 
@@ -317,20 +322,43 @@ async function confirmedExtrasFor(buyerKeys: string[]) {
   });
 }
 
-/** La extensión leyó direcciones de Palmstreet: aplica los extras que estaban esperando. */
-export async function applyPendingExtras(buyerKeys: string[]) {
-  const links = await confirmedExtrasFor(buyerKeys);
+/**
+ * La extensión leyó direcciones de Palmstreet: aplica los extras que estaban
+ * esperando (por su llave o por el usuario que escribieron en /envio).
+ */
+export async function applyPendingExtras(buyers: { buyerKey: string; userId: string | null; username: string }[]) {
+  const nameKey = (username: string) => `name:${username.replace(/^@+/, "").trim().toLowerCase()}`;
+  const links = await confirmedExtrasFor(Array.from(new Set(buyers.flatMap((b) => [b.buyerKey, nameKey(b.username)]))));
   if (!links.length) return 0;
   const saved = new Set(
-    (await prisma.shippingAddress.findMany({ where: { platform: PLATFORM, buyerKey: { in: links.map((l) => l.buyerKey!) } }, select: { buyerKey: true } })).map((r) => r.buyerKey)
+    (await prisma.shippingAddress.findMany({ where: { platform: PLATFORM, buyerKey: { in: buyers.map((b) => b.buyerKey) } }, select: { buyerKey: true } })).map((r) => r.buyerKey)
   );
   let applied = 0;
-  for (const link of links) {
-    if (saved.has(link.buyerKey!)) continue;
-    const ok = await applyExtras({ userId: link.userId, username: link.username ?? link.buyerKey! }, link.draft as ShippingExtras, "chat");
+  for (const buyer of buyers) {
+    if (saved.has(buyer.buyerKey)) continue;
+    const link = links.find((l) => l.buyerKey === buyer.buyerKey) ?? links.find((l) => l.buyerKey === nameKey(buyer.username));
+    if (!link) continue;
+    const ok = await applyExtras({ userId: buyer.userId, username: buyer.username }, link.draft as ShippingExtras, "link");
     if (ok) applied += 1;
   }
   return applied;
+}
+
+/** Usuario de Palmstreet escrito a mano → comprador (con su id si lo conocemos por su pedido). */
+async function resolveBuyer(username: string): Promise<Buyer> {
+  const clean = username.replace(/^@+/, "").trim();
+  const snap = await prisma.platformShippingSnapshot.findFirst({
+    where: { platform: PLATFORM, username: { equals: clean, mode: "insensitive" } },
+    orderBy: { seenAt: "desc" },
+  });
+  if (snap) return { userId: snap.userId ?? null, username: snap.username };
+  const order = await prisma.liveStreamOrder.findFirst({
+    where: { platform: PLATFORM, userId: { not: null }, username: { equals: clean, mode: "insensitive" } },
+    orderBy: { createdAt: "desc" },
+    select: { userId: true, username: true },
+  });
+  if (order?.userId && order.userId !== PALMSTREET_SELLER_ID) return { userId: order.userId, username: order.username ?? clean };
+  return { userId: null, username: clean };
 }
 
 /** Para «Por confirmar»: quién ya dio su teléfono y espera su dirección de Palmstreet. */
@@ -340,49 +368,50 @@ export async function waitingExtras(buyerKeys: string[]) {
 }
 
 /**
- * Formulario abierto. Sin token: crea el registro y da código. Con token (el
- * navegador lo guardó): actualiza lo que ya había mientras no esté confirmado.
+ * Formulario abierto (/envio), sin código. Se guarda al instante a nombre del
+ * usuario que escribieron (resolveBuyer). Lo que queda:
+ *  - extras con dirección de Palmstreet → dirección completa ya guardada;
+ *  - extras sin dirección todavía → espera en este registro (applyPendingExtras);
+ *  - teléfono distinto al guardado u «otra dirección» → revisión del dueño.
+ * La respuesta es la misma en todos los casos: no dice si tenemos algo de esa cuenta.
  */
-export async function submitOpen(raw: Record<string, unknown>, token?: string | null): Promise<SubmitResult> {
-  // mode "extras" (por defecto en /envio): solo teléfono, colonia… sobre la dirección de Palmstreet.
+export async function submitOpen(raw: Record<string, unknown>): Promise<SubmitResult> {
   const parsed = raw.mode === "extras" ? validateExtras(raw) : validateAddress(raw);
   if (!parsed.ok) return { ok: false, errors: parsed.errors };
-  const draft = "extras" in parsed ? parsed.extras : parsed.address;
   const claimedUsername = String(raw.username ?? "").replace(/^@+/, "").trim().slice(0, 80);
   if (claimedUsername.length < 2) return { ok: false, errors: {}, error: "Escribe tu usuario de Palmstreet." };
 
-  if (token) {
-    const link = await prisma.shippingLink.findUnique({ where: { tokenHash: hashToken(token) } });
-    // Ya confirmó en el chat: cambia su dirección directo (ya sabemos quién es).
-    if (link && link.buyerKey && link.confirmedAt && link.code && link.expiresAt > new Date()) {
-      const buyer = { userId: link.userId, username: link.username ?? claimedUsername };
-      if (isExtrasDraft(draft)) await applyExtras(buyer, draft, "chat");
-      else await upsertAddress(buyer, draft, "chat");
-      await prisma.shippingLink.update({ where: { id: link.id }, data: { draft: draft as Prisma.InputJsonValue, submittedAt: new Date() } });
-      return { ok: true, kind: "open", code: link.code, token, confirmed: true };
-    }
-    if (link && !link.buyerKey && !link.confirmedAt && link.expiresAt > new Date() && link.code) {
-      await prisma.shippingLink.update({
-        where: { id: link.id },
-        data: { draft: draft as Prisma.InputJsonValue, claimedUsername, submittedAt: new Date() },
-      });
-      return { ok: true, kind: "open", code: link.code, token };
-    }
+  const buyer = await resolveBuyer(claimedUsername);
+  const buyerKey = buyerKeyOf(buyer);
+  let draft: ShippingExtras | AddressInput;
+  if ("extras" in parsed) {
+    draft = parsed.extras;
+    await applyExtras(buyer, parsed.extras, "link", true);
+  } else {
+    draft = parsed.address;
+    const base = await baseFor(buyerKey);
+    const same = base?.source === "saved" && sameAddress(base.address, parsed.address);
+    if (!same) await upsertAddress(buyer, parsed.address, "link", { previous: base?.address ?? null });
   }
-  const fresh = newToken();
-  const code = await freeCode();
+  const token = newToken();
+  const now = new Date();
   await prisma.shippingLink.create({
     data: {
       platform: PLATFORM,
-      tokenHash: hashToken(fresh),
+      tokenHash: hashToken(token),
       claimedUsername,
-      code,
+      // Marca de "formulario abierto" (no es un link personal); ya no se usa en el chat.
+      code: await freeCode(),
+      buyerKey,
+      username: buyer.username,
+      userId: buyer.userId,
       draft: draft as Prisma.InputJsonValue,
-      submittedAt: new Date(),
-      expiresAt: new Date(Date.now() + OPEN_HOURS * 60 * 60 * 1000),
+      submittedAt: now,
+      confirmedAt: now,
+      expiresAt: new Date(now.getTime() + OPEN_DAYS * 24 * 60 * 60 * 1000),
     },
   });
-  return { ok: true, kind: "open", code, token: fresh };
+  return { ok: true, kind: "open", code: "", token, confirmed: true };
 }
 
 /** "!envio 4821", "!envío #4821", "! envio 4821". */

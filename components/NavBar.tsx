@@ -184,6 +184,7 @@ const NavBar = () => {
       category: "Shop & Decks",
       items: [
         { href: "/admin/ventas", label: "Ventas", icon: ShoppingBag, description: "Stream, Mystery y carpeta: quién compró, empacado y enviado" },
+        { href: "/admin/clientes", label: "Clientes", icon: ShoppingBag, description: "Compras, chat, Muse, VIP y dirección de cada comprador" },
         { href: "/admin/products", label: "Productos", icon: ShoppingBag, description: "Gestiona productos aprobados" },
         { href: "/admin/create-decks", label: "Crear Decks", icon: ShoppingBag, description: "Decks para la tienda" },
         { href: "/admin/shop-decks", label: "Gestionar Decks", icon: Layers, description: "Edita y publica decks" },

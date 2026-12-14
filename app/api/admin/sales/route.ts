@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { liveCustomerId } from "@/lib/customers";
 import { MysteryError } from "@/lib/live-stream/mystery";
 import { loadSales, mergeBuyers, SalesError, setPacked, setShipped, unmergeBuyer } from "@/lib/sales/center";
 
 /**
  * Centro de ventas (/admin/ventas). Solo ADMIN (middleware de /api/admin).
  *
- *   GET  ?days=30|90|365|all                         ventas + compradores
+ *   GET  ?days=30|90|365|all[&customer=<id>]         ventas + compradores (o solo un cliente)
  *   POST { op: "pack", keys, packed }                 empacado sí/no
  *   POST { op: "ship", keys, shipped, tracking? }     enviado sí/no (+ guía)
  *   POST { op: "merge", from, into }                  «Es la misma persona»
@@ -19,7 +20,19 @@ const DAY_OPTIONS = new Set([30, 90, 365]);
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("days");
   const days = raw === "all" ? null : DAY_OPTIONS.has(Number(raw)) ? Number(raw) : 90;
-  return NextResponse.json(await loadSales(days));
+  const data = await loadSales(days);
+  // ?customer=<id>: solo las de ese cliente (ficha en /admin/clientes).
+  const customer = Number(request.nextUrl.searchParams.get("customer"));
+  if (Number.isInteger(customer) && customer > 0) {
+    const live = (await liveCustomerId(customer)) ?? customer;
+    const key = `c:${live}`;
+    return NextResponse.json({
+      ...data,
+      sales: data.sales.filter((sale) => sale.buyerKey === key),
+      buyers: data.buyers.filter((buyer) => buyer.key === key),
+    });
+  }
+  return NextResponse.json(data);
 }
 
 export async function POST(request: NextRequest) {

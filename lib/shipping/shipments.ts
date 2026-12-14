@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { siblingKeys } from "@/lib/customers";
 import { isPlatformVoided } from "@/lib/live-stream/types";
 import {
   DEFAULT_GUIDE,
@@ -97,21 +98,29 @@ const summaryOf = (orders: Pick<OrderRow, "quantity" | "productName">[]) =>
 
 /** Direcciones de estos compradores (por llave, o por nombre si la llave cambió). */
 async function addressesFor(buyers: { buyerKey: string; username: string }[]) {
-  if (!buyers.length) return new Map<string, Awaited<ReturnType<typeof prisma.shippingAddress.findMany>>[number]>();
+  type Row = Awaited<ReturnType<typeof prisma.shippingAddress.findMany>>[number];
+  if (!buyers.length) return new Map<string, Row>();
+  // Otras cuentas de Palmstreet de la misma persona (lib/customers): su dirección también vale.
+  const siblings = await siblingKeys(buyers.map((b) => `ps:${b.buyerKey}`)).catch(() => new Map<string, string[]>());
+  const otherKeys = (buyerKey: string) =>
+    (siblings.get(`ps:${buyerKey}`) ?? []).filter((key) => key.startsWith("ps:")).map((key) => key.slice(3));
   const rows = await prisma.shippingAddress.findMany({
     where: {
       platform: PLATFORM,
       OR: [
-        { buyerKey: { in: buyers.map((b) => b.buyerKey) } },
+        { buyerKey: { in: Array.from(new Set(buyers.flatMap((b) => [b.buyerKey, ...otherKeys(b.buyerKey)]))) } },
         { username: { in: buyers.map((b) => b.username), mode: "insensitive" } },
       ],
     },
   });
-  const map = new Map<string, (typeof rows)[number]>();
+  const map = new Map<string, Row>();
   for (const buyer of buyers) {
     const row =
       rows.find((r) => r.buyerKey === buyer.buyerKey) ??
-      rows.find((r) => r.username.toLowerCase() === buyer.username.toLowerCase());
+      rows.find((r) => r.username.toLowerCase() === buyer.username.toLowerCase()) ??
+      otherKeys(buyer.buyerKey)
+        .map((key) => rows.find((r) => r.buyerKey === key))
+        .find(Boolean);
     if (row) map.set(buyer.buyerKey, row);
   }
   return map;

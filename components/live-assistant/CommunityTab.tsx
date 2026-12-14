@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeft, Ban, Check, MessageSquare, NotebookPen, RefreshCw, Search, ShoppingBag, UserCheck, UserX, Users } from "lucide-react";
+import Link from "next/link";
+import { customerHref } from "@/lib/customers/links";
 import {
   ago,
   Avatar,
@@ -209,7 +211,17 @@ function ViewerPanel({ id, onBack, onChanged }: { id: number; onBack: () => void
       <header className="flex items-center gap-3">
         <Avatar url={viewer.avatarUrl} name={viewer.username} size={56} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <h2 className="truncate text-xl font-black text-slate-900">@{viewer.username}</h2>
+          <h2 className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-xl font-black text-slate-900">@{viewer.username}</span>
+            {viewer.viewerKey && (
+              <Link
+                href={customerHref(`ps:${viewer.viewerKey}`)}
+                className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+              >
+                Ficha del cliente
+              </Link>
+            )}
+          </h2>
           <span className="text-xs text-slate-500">
             Desde {formatShortDay(viewer.firstSeenAt)} · visto {ago(viewer.lastSeenAt)}
             {aliases.length ? ` · antes: ${aliases.map((a) => `@${a}`).join(", ")}` : ""}

@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { siblingKeys } from "@/lib/customers";
 
 /**
  * Clientes VIP del stream (suscriptores): sus órdenes se saltan la fila (ver
@@ -90,9 +91,38 @@ let cache: { at: number; rows: LiveStreamVipRow[] } | null = null;
 /** Comparador con la lista actual (en caché ~10 s). */
 export async function getVipMatcher(): Promise<VipMatcher> {
   if (!cache || Date.now() - cache.at > CACHE_MS) {
-    cache = { at: Date.now(), rows: await listVips() };
+    const rows = await listVips();
+    cache = { at: Date.now(), rows: [...rows, ...(await customerSiblingVips(rows))] };
   }
   return makeVipMatcher(cache.rows);
+}
+
+/**
+ * VIP por persona (lib/customers): si el cliente de un VIP tiene otras cuentas de
+ * Palmstreet, también cuentan como VIP (mismo `until`). Si falla, solo la lista.
+ */
+async function customerSiblingVips(rows: LiveStreamVipRow[]): Promise<LiveStreamVipRow[]> {
+  try {
+    const keyOf = (vip: LiveStreamVipRow) =>
+      `ps:${vip.userId ? vip.userId : `name:${normalizeVipName(vip.username)}`}`;
+    const siblings = await siblingKeys(rows.map(keyOf));
+    const extra: LiveStreamVipRow[] = [];
+    for (const vip of rows) {
+      for (const key of siblings.get(keyOf(vip)) ?? []) {
+        if (key === keyOf(vip) || !key.startsWith("ps:")) continue;
+        const viewerKey = key.slice(3);
+        const byName = viewerKey.startsWith("name:");
+        extra.push({
+          ...vip,
+          userId: byName ? null : viewerKey,
+          username: byName ? viewerKey.slice(5) : `\u0000${viewerKey}`,
+        });
+      }
+    }
+    return extra;
+  } catch {
+    return [];
+  }
 }
 
 /** Tras agregar/quitar un VIP: que este servidor relea la lista ya. */

@@ -20,7 +20,9 @@ import {
   Undo2,
   Unlink,
   X,
+  UserRound,
 } from "lucide-react";
+import Link from "next/link";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/live-stream/ui";
@@ -84,29 +86,19 @@ const norm = (text: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-export default function SalesClient() {
-  const [period, setPeriod] = useState<string>("90");
-  const [data, setData] = useState<{ sales: Sale[]; buyers: SaleBuyer[] } | null>(null);
+type SalesData = { sales: Sale[]; buyers: SaleBuyer[] };
+
+/** Ventas de `url` + acciones (empacar, enviar, unir) con cambio al momento. */
+function useSales(url: string) {
+  const [data, setData] = useState<SalesData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<View>("buyers");
-  const [stage, setStage] = useState<StageFilter>("todo");
-  const [channel, setChannel] = useState<ChannelFilter>("all");
-  const [query, setQuery] = useState("");
-  const [mergeFrom, setMergeFrom] = useState<SaleBuyer | null>(null);
-  const [showBefore, setShowBefore] = useState(false);
-  const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
-  const [folderSale, setFolderSale] = useState<Sale | null>(null);
-  const openSale = useCallback((sale: Sale) => {
-    if (sale.channel === "folder") setFolderSale(sale);
-    else if (sale.ref.orderId) setDetailOrderId(sale.ref.orderId);
-  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/sales?days=${period}`, { cache: "no-store" });
+      const res = await fetch(url, { cache: "no-store" });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
       setData(json);
@@ -116,7 +108,7 @@ export default function SalesClient() {
     } finally {
       setLoading(false);
     }
-  }, [period]);
+  }, [url]);
 
   useEffect(() => {
     load();
@@ -163,11 +155,35 @@ export default function SalesClient() {
       trackingNumber: shipped ? tracking || sale.trackingNumber : sale.trackingNumber,
     }));
 
+  return { data, error, setError, loading, busy, load, act, pack, ship };
+}
+
+/** Abrir una venta: orden del stream/Mystery (con su clip) o compra de carpeta. */
+function useSaleDetail() {
+  const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
+  const [folderSale, setFolderSale] = useState<Sale | null>(null);
+  const openSale = useCallback((sale: Sale) => {
+    if (sale.channel === "folder") setFolderSale(sale);
+    else if (sale.ref.orderId) setDetailOrderId(sale.ref.orderId);
+  }, []);
+  return { detailOrderId, setDetailOrderId, folderSale, setFolderSale, openSale };
+}
+
+export default function SalesClient() {
+  const [period, setPeriod] = useState<string>("90");
+  const { data, error, setError, loading, busy, load, act, pack, ship } = useSales(`/api/admin/sales?days=${period}`);
+  const [view, setView] = useState<View>("buyers");
+  const [stage, setStage] = useState<StageFilter>("todo");
+  const [channel, setChannel] = useState<ChannelFilter>("all");
+  const [query, setQuery] = useState("");
+  const [mergeFrom, setMergeFrom] = useState<SaleBuyer | null>(null);
+  const [showBefore, setShowBefore] = useState(false);
+  const { detailOrderId, setDetailOrderId, folderSale, setFolderSale, openSale } = useSaleDetail();
+
   const buyersByKey = useMemo(() => new Map((data?.buyers ?? []).map((buyer) => [buyer.key, buyer])), [data?.buyers]);
 
   /** Mismo nombre en otro canal (Palmstreet ↔ carpeta): se sugiere unir, nunca solo. */
   const twins = useMemo(() => {
-    const kind = (key: string) => (key.startsWith("ps:") ? "ps" : "web");
     const byName = new Map<string, SaleBuyer[]>();
     for (const buyer of data?.buyers ?? []) {
       for (const name of [buyer.name, buyer.contact]) {
@@ -178,7 +194,8 @@ export default function SalesClient() {
     const result = new Map<string, SaleBuyer>();
     for (const group of Array.from(byName.values())) {
       for (const buyer of group) {
-        const other = group.find((item) => item.key !== buyer.key && kind(item.key) !== kind(buyer.key));
+        const mine = sideOf(buyer);
+        const other = group.find((item) => item.key !== buyer.key && sideOf(item) !== mine && sideOf(item) !== "both" && mine !== "both");
         if (other && !result.has(buyer.key)) result.set(buyer.key, other);
       }
     }
@@ -196,7 +213,7 @@ export default function SalesClient() {
       const hay = norm(
         [
           buyer?.name,
-          ...(buyer?.merged.map((m) => m.name) ?? []),
+          ...(buyer?.identities.map((m) => m.label) ?? []),
           buyer?.contact,
           sale.title,
           sale.origin,
@@ -486,7 +503,9 @@ function BuyerCard({
   onMerge,
   onMergeWith,
   onUnmerge,
+  compact = false,
 }: {
+  compact?: boolean;
   buyer: SaleBuyer | undefined;
   sales: Sale[];
   busy: boolean;
@@ -509,17 +528,24 @@ function BuyerCard({
 
   return (
     <article className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5">
+      {!compact && (
       <div className="flex items-start gap-3 px-4 pb-2 pt-4">
         <Avatar name={name} url={buyer?.avatarUrl ?? null} size={44} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-1.5">
-            <b className="truncate text-base text-slate-900">{name}</b>
+            {buyer ? (
+              <Link href={`/admin/clientes/${buyer.customerId}`} className="truncate text-base font-bold text-slate-900 hover:underline">
+                {name}
+              </Link>
+            ) : (
+              <b className="truncate text-base text-slate-900">{name}</b>
+            )}
             {channels.map((channel) => (
               <span key={channel} className={`h-1.5 w-1.5 shrink-0 rounded-full ${CHANNEL[channel].dot}`} title={CHANNEL[channel].label} />
             ))}
           </span>
-          {buyer?.merged.length ? (
-            <span className="truncate text-xs text-slate-400">también {buyer.merged.map((m) => m.name).join(", ")}</span>
+          {buyer && alsoKnownAs(buyer).length ? (
+            <span className="truncate text-xs text-slate-400">también {alsoKnownAs(buyer).join(", ")}</span>
           ) : null}
           <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
             {buyer?.contact && (
@@ -564,29 +590,41 @@ function BuyerCard({
               >
                 <Link2 className="h-4 w-4 text-slate-400" /> Es la misma persona que…
               </button>
-              {buyer.merged.map((m) => (
-                <button
-                  key={m.key}
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onUnmerge(m.key);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-                >
-                  <Unlink className="h-4 w-4 text-slate-400" /> Separar a {m.name}
-                </button>
-              ))}
+              <Link
+                href={`/admin/clientes/${buyer.customerId}`}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+              >
+                <UserRound className="h-4 w-4 text-slate-400" /> Ver ficha del cliente
+              </Link>
+              {buyer.identities.length > 1 &&
+                buyer.identities.map((m) => (
+                  <button
+                    key={m.key}
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onUnmerge(m.key);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                  >
+                    <Unlink className="h-4 w-4 shrink-0 text-slate-400" />
+                    <span className="truncate">
+                      Separar {m.label} <span className="text-slate-400">· {IDENTITY_LABEL[m.kind]}</span>
+                    </span>
+                  </button>
+                ))}
             </PopoverContent>
           </Popover>
         )}
       </div>
 
-      {twin && (
+      )}
+
+      {twin && !compact && (
         <div className="mx-4 mb-2 flex items-center gap-2 rounded-2xl bg-sky-50 px-3 py-2 text-xs text-sky-900">
           <Link2 className="h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 flex-1">
-            ¿Es <b>{twin.name}</b> de {twin.key.startsWith("ps:") ? "Palmstreet" : "la carpeta"}?
+            ¿Es <b>{twin.name}</b> de {sideOf(twin) === "ps" ? "Palmstreet" : "la carpeta"}?
           </span>
           <button
             type="button"
@@ -949,6 +987,20 @@ function DateList({
 
 // ─── Unir compradores ──────────────────────────────────────────────────────
 
+const IDENTITY_LABEL = { ps: "Palmstreet", u: "cuenta web", g: "invitado" } as const;
+const SIDE_LABEL = { ps: "Palmstreet", web: "Carpeta", both: "Palmstreet + carpeta" } as const;
+
+/** De qué lado compra: Palmstreet, la carpeta (cuenta o invitado) o los dos. */
+const sideOf = (buyer: SaleBuyer): keyof typeof SIDE_LABEL => {
+  const ps = buyer.identities.some((i) => i.kind === "ps");
+  const web = buyer.identities.some((i) => i.kind !== "ps");
+  return ps && web ? "both" : ps ? "ps" : "web";
+};
+
+/** Otros nombres con los que aparece (cuentas unidas). */
+const alsoKnownAs = (buyer: SaleBuyer) =>
+  Array.from(new Set(buyer.identities.map((i) => i.label))).filter((label) => norm(label) !== norm(buyer.name));
+
 const sameName = (a: SaleBuyer, b: SaleBuyer | null) => {
   if (!b) return false;
   const names = (buyer: SaleBuyer) =>
@@ -973,7 +1025,7 @@ function MergeDrawer({
   const needle = norm(query.trim());
   const options = buyers
     .filter((buyer) => buyer.key !== from?.key)
-    .filter((buyer) => !needle || norm(`${buyer.name} ${buyer.contact ?? ""} ${buyer.merged.map((m) => m.name).join(" ")}`).includes(needle))
+    .filter((buyer) => !needle || norm(`${buyer.name} ${buyer.contact ?? ""} ${buyer.identities.map((m) => m.label).join(" ")}`).includes(needle))
     // Primero los que se llaman igual (o como el contacto que dejó).
     .sort((a, b) => Number(sameName(b, from)) - Number(sameName(a, from)))
     .slice(0, 60);
@@ -1011,7 +1063,7 @@ function MergeDrawer({
                 <span className="flex min-w-0 flex-1 flex-col">
                   <b className="truncate text-sm text-slate-900">{buyer.name}</b>
                   <span className="truncate text-xs text-slate-400">
-                    {buyer.key.startsWith("ps:") ? "Palmstreet" : "Carpeta"}
+                    {SIDE_LABEL[sideOf(buyer)]}
                     {buyer.contact ? ` · ${buyer.contact}` : ""}
                   </span>
                 </span>
@@ -1086,5 +1138,61 @@ function ShipBeforeDrawer({
         </button>
       </div>
     </BaseDrawer>
+  );
+}
+
+// ─── Ficha del cliente: sus compras ────────────────────────────────────────
+
+/** Compras de un cliente con las mismas acciones que /admin/ventas (empacar, enviar, ver la orden). */
+export function CustomerSales({ customerId, onChange }: { customerId: number; onChange?: () => void }) {
+  const { data, error, setError, loading, busy, pack, ship } = useSales(`/api/admin/sales?days=all&customer=${customerId}`);
+  const { detailOrderId, setDetailOrderId, folderSale, setFolderSale, openSale } = useSaleDetail();
+  const buyer = data?.buyers[0];
+  const sales = (data?.sales ?? []).filter(packable);
+  const after =
+    (fn: (keys: string[], value: boolean, extra?: string) => Promise<boolean>) =>
+    async (keys: string[], value: boolean, extra?: string) => {
+      await fn(keys, value, extra);
+      onChange?.();
+    };
+
+  return (
+    <OpenSaleContext.Provider value={openSale}>
+      {error && (
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-red-50 px-4 py-2.5 text-sm text-red-700 ring-1 ring-red-100">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} aria-label="Cerrar" className="shrink-0">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+      {!data && loading ? (
+        <div className="h-40 animate-pulse rounded-3xl bg-slate-100" />
+      ) : sales.length === 0 ? (
+        <p className="rounded-3xl bg-white px-4 py-10 text-center text-sm text-slate-500 ring-1 ring-slate-900/5">
+          Todavía no tiene compras.
+        </p>
+      ) : (
+        <BuyerCard
+          compact
+          buyer={buyer}
+          sales={sales}
+          busy={busy}
+          onPack={after(pack)}
+          onShip={after(ship)}
+          twin={null}
+          onMerge={() => {}}
+          onMergeWith={() => {}}
+          onUnmerge={() => {}}
+        />
+      )}
+      <OrderDetailDialog
+        orderId={detailOrderId}
+        onClose={() => setDetailOrderId(null)}
+        refreshKey={data?.sales}
+        onOpenOrder={setDetailOrderId}
+      />
+      <FolderSaleDrawer sale={folderSale} buyer={buyer} onClose={() => setFolderSale(null)} />
+    </OpenSaleContext.Provider>
   );
 }

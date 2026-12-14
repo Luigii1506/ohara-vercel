@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Check, ChevronDown, Clock, Copy, Hand, Loader2, RotateCcw, ShoppingCart, TimerReset, User, X } from "lucide-react";
+import Link from "next/link";
+import { customerHref } from "@/lib/customers/links";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Switch } from "@/components/ui/switch";
 import type { ClaimBuyer } from "@/lib/lists/claims";
@@ -180,7 +182,14 @@ function BuyerCard({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col">
           <span className="flex items-center gap-1.5 truncate text-base font-bold text-slate-900">
-            <User className="h-4 w-4 shrink-0 text-slate-400" /> {buyer.name}
+            <User className="h-4 w-4 shrink-0 text-slate-400" />{" "}
+            {/^(u:\d+|g:[0-9a-f]{64})$/.test(buyer.key) ? (
+              <Link href={`${customerHref(buyer.key)}?name=${encodeURIComponent(buyer.name)}`} className="truncate hover:underline">
+                {buyer.name}
+              </Link>
+            ) : (
+              buyer.name
+            )}
             <span
               className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
                 buyer.isGuest ? "bg-slate-100 text-slate-500" : "bg-indigo-100 text-indigo-700"

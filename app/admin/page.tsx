@@ -214,6 +214,12 @@ export default function AdminDashboard() {
           description: "Todo lo vendido (stream, Mystery y carpeta) por comprador: empacado y enviado",
         },
         {
+          href: "/admin/clientes",
+          label: "Clientes",
+          icon: Activity,
+          description: "Cada comprador con sus compras, chat, perfil de Muse, VIP y dirección",
+        },
+        {
           href: "/admin/live-stream",
           label: "Stream Palmstreet",
           icon: Activity,

@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth-config";
-import { prisma } from "@/lib/prisma";
+import { getMasterSetViewerId } from "@/lib/master-sets/viewer";
 import { getMasterSetDetail } from "@/lib/master-sets/query";
 
 export const dynamic = "force-dynamic";
@@ -12,23 +10,13 @@ export async function GET(
 ) {
   try {
     const searchParams = request.nextUrl.searchParams;
-    const session = await getServerSession(authOptions);
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const user = session?.user?.email
-      ? await prisma.user.findUnique({
-          where: { email: session.user.email },
-          select: { id: true },
-        })
-      : null;
+    const userId = await getMasterSetViewerId();
 
     const variantMode = searchParams.get("variantMode") === "all" ? "all" : "base";
     const region = searchParams.get("region") || "all";
 
     const detail = await getMasterSetDetail(params.slug, {
-      userId: user?.id ?? null,
+      userId,
       variantMode,
       region,
     });

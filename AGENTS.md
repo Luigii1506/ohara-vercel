@@ -218,6 +218,18 @@ TCGplayer con el mismo formato que su API. Categoría One Piece = `68`.
 
 ---
 
+## 🎭 Cameos (`/master-sets`, público)
+
+Cada personaje con todas las cartas donde aparece (cameo en el arte, sus cartas, menciones). Público (sin login):
+con sesión se ve «Tienes X de Y» de su colección (`lib/master-sets/viewer.ts`). En el menú: More → Cameos.
+
+- Fuente: Google Sheet `GOOGLE_CAMEO_SPREADSHEET_ID` (una pestaña por personaje) → `npm run sync:cameos:google-sheet`
+  (`lib/master-sets/cameo-sync.ts`, ~20 min, reemplaza los links `GOOGLE_SHEET` de cada pestaña; los manuales se quedan).
+- UI: `app/master-sets/CameoUi.tsx` (pastillas, idioma, Market/Median, números) compartida por lista y detalle.
+  Market y Median NO se mezclan (un Listed Median inflado no puede pasar por Market).
+
+---
+
 ## 🖐️ Apartados en carpetas de venta (`/lists/[id]`)
 
 La gente del stream compra cartas de una carpeta pública. Dos caminos:

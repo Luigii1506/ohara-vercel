@@ -207,6 +207,7 @@ const NavBar = () => {
 
   // Items que van en el menú "More" en pantallas medianas
   const secondaryMenuItems: MenuItem[] = [
+    { href: "/master-sets", label: "Cameos", icon: Users, priority: 5 },
     { href: "/proxies", label: "Proxies", icon: Copy, priority: 5 },
     { href: "/products", label: "Products", icon: ShoppingBag, priority: 6 },
     // Mercado: análisis de mercado, solo admin.
@@ -297,8 +298,9 @@ const NavBar = () => {
             ))}
 
             {/* Private menu items - Compacto en pantallas medianas */}
+            {/* En md-lg no caben: van dentro de "More" */}
             {showPrivateMenus && (
-              <>
+              <div className="hidden xl:flex items-center gap-0.5 lg:gap-1">
                 <span className="text-gray-600 flex-shrink-0 mx-0.5 lg:mx-1">|</span>
                 {privateMenuItems.map((item) => (
                   <Link
@@ -313,7 +315,7 @@ const NavBar = () => {
                     {item.label}
                   </Link>
                 ))}
-              </>
+              </div>
             )}
 
             {/* Menú "More" para items secundarios (proxies, products) */}
@@ -336,6 +338,27 @@ const NavBar = () => {
 
                 {isMoreMenuOpen && (
                   <div className="absolute top-full mt-2 left-0 w-48 bg-gray-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden z-50 py-1">
+                    {showPrivateMenus && (
+                      <div className="xl:hidden border-b border-gray-800 pb-1 mb-1">
+                        {privateMenuItems.map((item) => {
+                          const Icon = item.icon;
+                          const active = isItemActive(item.href);
+                          return (
+                            <Link
+                              key={item.href}
+                              href={item.href}
+                              onClick={() => setIsMoreMenuOpen(false)}
+                              className={`flex items-center gap-3 px-4 py-2.5 transition-all duration-200 ${
+                                active ? "bg-white/10 text-white" : "text-gray-300 hover:bg-white/5 hover:text-white"
+                              }`}
+                            >
+                              <Icon size={16} className={active ? "text-white" : "text-gray-400"} />
+                              <span className="font-medium text-sm">{item.label}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
                     {secondaryMenuItems.map((item) => {
                       const Icon = item.icon;
                       const active = isItemActive(item.href);
@@ -435,7 +458,7 @@ const NavBar = () => {
           {/* Right side - Responsive design */}
           <div className="hidden md:flex items-center gap-1 lg:gap-2 flex-shrink-0 ml-auto">
             {/* Extra large screens: Everything visible */}
-            <div className="hidden xl:flex items-center gap-1 pr-2">
+            <div className="hidden 2xl:flex items-center gap-1 pr-2">
               {socialLinks.map(({ href, label, iconPath }) => (
                 <Link
                   key={href}
@@ -556,7 +579,7 @@ const NavBar = () => {
                   )}
 
                   {/* Social links - shown in user menu on smaller screens */}
-                  <div className="xl:hidden border-t border-gray-800 mt-1 pt-1">
+                  <div className="2xl:hidden border-t border-gray-800 mt-1 pt-1">
                     <p className="px-4 py-1.5 text-[10px] text-gray-500 uppercase tracking-wider">Follow Us</p>
                     <div className="flex items-center gap-1 px-3 pb-2">
                       {socialLinks.map(({ href, label, iconPath }) => (

@@ -32,6 +32,10 @@ export type MasterSetSummary = {
   relationTypes: string[];
   sources: string[];
   setCodes: string[];
+  /** Las cartas más caras del personaje (portada de la lista). */
+  previewSrcs: string[];
+  /** Cartas donde sale de cameo (en el arte). */
+  cameoCount: number;
 };
 
 export type MasterSetDetailCard = {
@@ -309,6 +313,19 @@ function buildRawLinkedCards(links: any[], region: RegionMode) {
   return Array.from(grouped.values());
 }
 
+/** Portada: las 3 cartas con imagen más caras. */
+function previewSrcsOf(cards: RawLinkedCard[]) {
+  return cards
+    .filter((card) => Boolean(card.src))
+    .map((card) => ({ src: card.src, price: toNumber(card.marketPrice) ?? toNumber(card.midPrice) ?? 0 }))
+    .sort((a, b) => b.price - a.price)
+    .slice(0, 3)
+    .map((card) => card.src);
+}
+
+const cameoCountOf = (cards: RawLinkedCard[]) =>
+  cards.filter((card) => card.relationTypes.includes("DEPICTED_IN_ART")).length;
+
 function applyCardFilters(
   cards: RawLinkedCard[],
   filters: {
@@ -401,7 +418,8 @@ async function getCharacterRecordsPage(options: {
 
   return characterEntityClient.findMany({
     where: buildCharacterSearchWhere(options.search),
-    orderBy: [{ id: "asc" }],
+    // Alfabético para quien busca a su personaje; el id desempata el cursor.
+    orderBy: [{ name: "asc" }, { id: "asc" }],
     take: options.take,
     ...(options.cursor
       ? {
@@ -543,6 +561,9 @@ export async function getMasterSetSummaries(options?: {
       setCodes: Array.from(
         new Set(cards.map((card) => card.setCode).filter(Boolean))
       ).sort((a, b) => a.localeCompare(b)),
+
+      previewSrcs: previewSrcsOf(cards),
+      cameoCount: cameoCountOf(cards),
     };
   });
 
@@ -661,6 +682,8 @@ export async function getMasterSetSummariesPage(options?: {
               .filter((value): value is string => Boolean(value))
           )
         ).sort((a, b) => a.localeCompare(b)),
+        previewSrcs: previewSrcsOf(cards),
+        cameoCount: cameoCountOf(cards),
       });
 
       if (items.length >= limit) {

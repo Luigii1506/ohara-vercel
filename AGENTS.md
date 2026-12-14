@@ -552,8 +552,11 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
 - Cómo llega la dirección: **link personal** `/envio/<token>` (`PersonalEnvio.tsx`, 7 días; uno nuevo anula
   los anteriores; se cuentan aperturas `openCount`) o **formulario abierto** `/envio` → código de 4 dígitos que
   el comprador escribe en el chat del live (`!envio 1234`, procesador en `ingest.ts`; la cuenta que lo escribe
-  queda dueña). El formulario abierto NUNCA muestra datos por usuario. El dueño también puede confirmar a
-  mano o escribirla él. Las líneas `!envio` nunca llegan a Muse (`chat.ts`).
+  queda dueña). El formulario abierto NUNCA muestra datos por usuario. Por defecto pide SOLO lo que Palmstreet no
+  da (`mode: "extras"`: teléfono, colonia, interior/referencias; «A otra dirección» = completa): al confirmar se
+  junta con su `PlatformShippingSnapshot` (`applyExtras`); si aún no hay, queda en el link confirmado y se junta
+  cuando la extensión lo lea (`applyPendingExtras` en `savePlatformAddresses`; «Dio su teléfono» en Por
+  confirmar). El dueño también puede confirmar a mano o escribirla él. Las líneas `!envio` nunca llegan a Muse (`chat.ts`).
 - **Link personal = datos TAPADOS** (`lib/shipping/mask.ts`: «Juan P. P.», «Av. Ins••• #•••», CP «03•••»,
   tel «••••78»; ciudad y estado completos). Base: la dirección guardada o, si no hay, la de Palmstreet
   (`baseFor`). «Sí, son mis datos» (`mode: "confirm"`) SOLO llena lo que falta (`missingOf`: quién recibe,

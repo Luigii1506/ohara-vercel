@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import { loadSales } from "@/lib/sales/center";
-import { pickAddress, PLATFORM } from "./links";
+import { pickAddress, PLATFORM, waitingExtras } from "./links";
 import type { AddressInput } from "./address";
 
 /**
@@ -29,12 +29,15 @@ export type ConfirmRow = {
   oldestAt: string | null;
   palmstreet: { city: string; state: string; pendingOrders: number; missing: string[]; seenAt: string } | null;
   review: { current: AddressInput; previous: AddressInput | null; changedAt: string } | null;
+  /** Ya dio teléfono/colonia en /envio y lo confirmó; falta su dirección de Palmstreet para juntarlo. */
+  extrasAt: string | null;
   link: {
     createdAt: string;
     expiresAt: string;
     openCount: number;
     lastOpenedAt: string | null;
     alive: boolean;
+    used: boolean;
   } | null;
 };
 
@@ -104,7 +107,7 @@ export async function confirmQueue(): Promise<ConfirmRow[]> {
 
   const allKeys = Array.from(new Set(Array.from(candidates.values()).flatMap((c) => c.psKeys)));
   if (!allKeys.length) return [];
-  const [addresses, snaps, links, orderIds] = await Promise.all([
+  const [addresses, snaps, links, orderIds, extras] = await Promise.all([
     prisma.shippingAddress.findMany({ where: { platform: PLATFORM, buyerKey: { in: allKeys } } }),
     prisma.platformShippingSnapshot.findMany({ where: { platform: PLATFORM, buyerKey: { in: allKeys } } }),
     prisma.shippingLink.findMany({
@@ -117,6 +120,7 @@ export async function confirmQueue(): Promise<ConfirmRow[]> {
       select: { username: true, userId: true },
       distinct: ["username"],
     }),
+    waitingExtras(allKeys),
   ]);
 
   const now = Date.now();
@@ -159,6 +163,10 @@ export async function confirmQueue(): Promise<ConfirmRow[]> {
             changedAt: saved.updatedAt.toISOString(),
           }
         : null,
+      extrasAt: (() => {
+        const at = keys.map((k) => extras.get(k)).find(Boolean);
+        return at ? at.toISOString() : null;
+      })(),
       link: link
         ? {
             createdAt: link.createdAt.toISOString(),
@@ -166,6 +174,7 @@ export async function confirmQueue(): Promise<ConfirmRow[]> {
             openCount: link.openCount,
             lastOpenedAt: link.lastOpenedAt?.toISOString() ?? null,
             alive: !link.revokedAt && +link.expiresAt > now && !link.confirmedAt,
+            used: Boolean(link.confirmedAt),
           }
         : null,
     });

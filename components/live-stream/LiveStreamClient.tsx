@@ -80,16 +80,14 @@ const ago = (iso: string) => {
   return `hace ${Math.round(seconds / 3600)} h`;
 };
 
-export default function LiveStreamClient() {
-  const [tab, setTab] = useState<Tab>("orders");
+/** Datos del panel (una sola consulta cada 2 s): la usan la página completa y el riel de Ohara Studio → En vivo. */
+function useStreamData() {
   const [liveFilter, setLiveFilter] = useState<string>(""); // "" = live actual
   const [data, setData] = useState<Snapshot | null>(null);
   const [rawEvents, setRawEvents] = useState<LiveEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
   const knownOrderIds = useRef<Set<number> | null>(null);
 
   const load = useCallback(async () => {
@@ -132,10 +130,6 @@ export default function LiveStreamClient() {
     return () => clearInterval(timer);
   }, [load]);
 
-  useEffect(() => {
-    if (tab === "debug") loadRaw();
-  }, [tab, loadRaw]);
-
   const act = useCallback(
     async (payload: Record<string, unknown>, key: string) => {
       setBusy(key);
@@ -160,8 +154,42 @@ export default function LiveStreamClient() {
   );
 
   const counts = useMemo(() => orderCounts(data?.orders ?? []), [data?.orders]);
-
   const activePoll = data?.polls.find((poll) => poll.status === "ACTIVE") ?? null;
+
+  return { liveFilter, setLiveFilter, data, rawEvents, loadRaw, error, setError, busy, soundOn, setSoundOn, act, counts, activePoll };
+}
+
+/** Sonido al entrar una compra. */
+function SoundToggle({ soundOn, setSoundOn }: { soundOn: boolean; setSoundOn: (fn: (on: boolean) => boolean) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        unlockOverlayAudio();
+        setSoundOn((on) => !on);
+        if (!soundOn) playOverlaySfx("coin");
+      }}
+      className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ${soundOn ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-white"}`}
+      title={soundOn ? "Sonido al entrar una compra: prendido" : "Sonido al entrar una compra: apagado"}
+      aria-label="Sonido al entrar una compra"
+      aria-pressed={soundOn}
+    >
+      {soundOn ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
+    </button>
+  );
+}
+
+export default function LiveStreamClient() {
+  const [tab, setTab] = useState<Tab>("orders");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
+  const { liveFilter, setLiveFilter, data, rawEvents, loadRaw, error, setError, busy, soundOn, setSoundOn, act, counts, activePoll } =
+    useStreamData();
+
+  useEffect(() => {
+    if (tab === "debug") loadRaw();
+  }, [tab, loadRaw]);
+
   const live = data?.live ?? null;
 
   return (
@@ -188,22 +216,7 @@ export default function LiveStreamClient() {
             ))}
             <option value="all">Todos los lives</option>
           </select>
-          <button
-            type="button"
-            onClick={() => {
-              unlockOverlayAudio();
-              setSoundOn((on) => !on);
-              if (!soundOn) playOverlaySfx("coin");
-            }}
-            className={`grid h-9 w-9 place-items-center rounded-full ${
-              soundOn ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-white"
-            }`}
-            title={soundOn ? "Sonido al entrar una compra: prendido" : "Sonido al entrar una compra: apagado"}
-            aria-label="Sonido al entrar una compra"
-            aria-pressed={soundOn}
-          >
-            {soundOn ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}
-          </button>
+          <SoundToggle soundOn={soundOn} setSoundOn={setSoundOn} />
           <Popover open={menuOpen} onOpenChange={setMenuOpen}>
             <PopoverTrigger asChild>
               <button
@@ -308,6 +321,161 @@ export default function LiveStreamClient() {
         />
       ) : (
         <DebugTab events={rawEvents} reload={loadRaw} act={act} busy={busy} onBack={() => setTab("orders")} />
+      )}
+
+      <OrderDetailDialog
+        orderId={detailOrderId}
+        onClose={() => setDetailOrderId(null)}
+        refreshKey={data?.orders}
+        onOpenOrder={setDetailOrderId}
+      />
+    </div>
+  );
+}
+
+// ─── Riel de Ohara Studio → En vivo ───────────────────────────────────────
+
+export type RailTab = "orders" | "chat" | "polls";
+
+// Una sola columna (xl) con pestañas, o dos (≥1760 px, `min-[1760px]:`): compras | chat y encuestas.
+// Las clases van escritas completas: Tailwind no ve clases armadas con variables.
+
+/**
+ * La fila de compras, el chat y las encuestas al lado de la mesa del overlay,
+ * con la misma consulta que la página completa. En celular la pantalla de En
+ * vivo elige la pestaña (tab/onTabChange) y aquí no se pinta el menú.
+ */
+export function LiveStreamRail({
+  tab,
+  onTabChange,
+  ordersExtra,
+  fullHref,
+}: {
+  tab: RailTab;
+  onTabChange: (tab: RailTab) => void;
+  /** Algo debajo de la fila (la fila de prueba del sandbox). */
+  ordersExtra?: React.ReactNode;
+  /** La página completa (lives anteriores, depurar). */
+  fullHref: string;
+}) {
+  const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
+  const [side, setSide] = useState<"chat" | "polls">("chat");
+  const { data, error, setError, busy, soundOn, setSoundOn, act, counts, activePoll, setLiveFilter } = useStreamData();
+  useEffect(() => {
+    if (tab !== "orders") setSide(tab);
+  }, [tab]);
+  const live = data?.live ?? null;
+  const sideTab = tab === "orders" ? side : tab;
+
+  const tabButton = (key: RailTab, label: string, badge: number | null) => (
+    <button
+      key={key}
+      type="button"
+      onClick={() => onTabChange(key)}
+      className={`flex items-center justify-center gap-1.5 rounded-full py-1.5 text-sm font-semibold transition ${
+        tab === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+      }`}
+    >
+      {label}
+      {badge ? <span className="text-xs tabular-nums text-slate-400">{badge}</span> : null}
+      {key === "polls" && activePoll ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-violet-500" /> : null}
+    </button>
+  );
+
+  return (
+    <div className="flex min-h-0 w-full flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-2 px-3 pb-2 pt-3">
+        <div className="min-w-0 flex-1">
+          <StatusLine live={live} hasData={Boolean(data)} />
+        </div>
+        <SoundToggle soundOn={soundOn} setSoundOn={setSoundOn} />
+        <a
+          href={fullHref}
+          title="Panel completo: lives anteriores y eventos sin reconocer"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-white"
+          aria-label="Panel completo"
+        >
+          <MoreHorizontal className="h-4 w-4" />
+        </a>
+      </div>
+
+      {error || data ? (
+        <div className="flex shrink-0 flex-col gap-1.5 px-3 pb-2 empty:hidden">
+          {error ? (
+            <div className="flex items-center justify-between gap-2 rounded-2xl bg-red-50 px-3.5 py-2 text-sm text-red-700 ring-1 ring-red-100">
+              <span>{error}</span>
+              <button type="button" onClick={() => setError(null)} aria-label="Cerrar" className="shrink-0">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ) : null}
+          {data ? <HealthBanners data={data} liveFilter="" onSelectLive={setLiveFilter} /> : null}
+        </div>
+      ) : null}
+
+      {/* Pestañas: solo con una columna en escritorio (en celular las pone En vivo). */}
+      <nav className={`mx-3 mb-2 hidden shrink-0 grid-cols-3 gap-1 rounded-full bg-slate-900/5 p-1 xl:grid min-[1760px]:hidden`}>
+        {tabButton("orders", "Compras", counts.active)}
+        {tabButton("chat", "Chat", null)}
+        {tabButton("polls", "Encuestas", activePoll ? activePoll.totalVotes : null)}
+      </nav>
+
+      {!data ? (
+        <p className="py-16 text-center text-sm text-slate-400">Cargando…</p>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <div
+            className={`${tab === "orders" ? "flex" : "hidden"} min-[1760px]:flex min-h-0 w-full min-w-0 flex-col gap-3 overflow-y-auto overscroll-contain px-3 pb-6 min-[1760px]:w-1/2 min-[1760px]:border-r min-[1760px]:border-slate-900/10`}
+          >
+            <h3 className={`hidden shrink-0 pt-1 text-xs font-black uppercase tracking-wide text-slate-500 min-[1760px]:block`}>
+              Compras {counts.active ? <span className="tabular-nums text-slate-400">· {counts.active} en fila</span> : null}
+            </h3>
+            <OrdersTab
+              orders={data.orders}
+              queue={data.queue}
+              vips={data.vips}
+              counts={counts}
+              act={act}
+              busy={busy}
+              liveId={data.liveId}
+              onOpen={setDetailOrderId}
+            />
+            {ordersExtra}
+          </div>
+          <div
+            className={`${tab === "orders" ? "hidden" : "flex"} min-[1760px]:flex min-h-0 w-full min-w-0 flex-col gap-3 px-3 pb-3 min-[1760px]:w-1/2`}
+          >
+            <div className={`hidden shrink-0 grid-cols-2 gap-1 rounded-full bg-slate-900/5 p-1 min-[1760px]:grid`}>
+              {(["chat", "polls"] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => (tab === "orders" ? setSide(key) : onTabChange(key))}
+                  className={`flex items-center justify-center gap-1.5 rounded-full py-1.5 text-sm font-semibold ${
+                    sideTab === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {key === "chat" ? "Chat" : "Encuestas"}
+                  {key === "polls" && activePoll ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-violet-500" /> : null}
+                </button>
+              ))}
+            </div>
+            {sideTab === "chat" ? (
+              <ChatTab events={data.events} activePoll={activePoll} fill />
+            ) : (
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-3">
+                <PollsPanel
+                  polls={data.polls}
+                  templates={data.templates ?? []}
+                  durations={data.pollDurations ?? [30, 60, 120, 300]}
+                  act={act}
+                  busy={busy}
+                  liveId={data.liveId}
+                />
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       <OrderDetailDialog
@@ -509,7 +677,8 @@ function HealthBanners({
 const CHAT_KINDS = new Set(["chat", "purchase", "broadcast"]);
 const ALL_KINDS = new Set(["chat", "purchase", "purchase_hint", "broadcast", "join", "system"]);
 
-function ChatTab({ events, activePoll }: { events: LiveEvent[]; activePoll: Poll | null }) {
+/** fill: llena el alto de su columna (riel de Ohara Studio) en vez de 65vh. */
+function ChatTab({ events, activePoll, fill = false }: { events: LiveEvent[]; activePoll: Poll | null; fill?: boolean }) {
   const [everything, setEverything] = useState(false);
   const [query, setQuery] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
@@ -529,7 +698,7 @@ function ChatTab({ events, activePoll }: { events: LiveEvent[]; activePoll: Poll
   }, [visible.length]);
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className={`flex flex-col gap-3 ${fill ? "min-h-0 flex-1" : ""}`}>
       <div className="flex items-center gap-2">
         <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 shadow-sm ring-1 ring-slate-900/5">
           <Search className="h-4 w-4 shrink-0 text-slate-400" />
@@ -572,7 +741,7 @@ function ChatTab({ events, activePoll }: { events: LiveEvent[]; activePoll: Poll
           const el = event.currentTarget;
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
-        className="flex h-[65vh] flex-col overflow-y-auto rounded-3xl bg-white px-2 py-2 shadow-sm ring-1 ring-slate-900/5"
+        className={`flex ${fill ? "min-h-0 flex-1" : "h-[65vh]"} flex-col overflow-y-auto rounded-3xl bg-white px-2 py-2 shadow-sm ring-1 ring-slate-900/5`}
       >
         {visible.length === 0 ? (
           <EmptyState icon={MessageSquare} title="Sin mensajes" text="Aparecen aquí mientras la extensión lee el broadcast." />

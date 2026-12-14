@@ -65,6 +65,8 @@ type LiveDeskClientProps = {
   tokenEnvKey: string;
   /** Sandbox local (LIVE_SANDBOX=1): muestra la fila de prueba. */
   sandbox?: boolean;
+  /** Dentro de Ohara Studio → En vivo: la fila de compras va al lado, sin pestaña «Órdenes». */
+  embedded?: boolean;
 };
 
 type FlattenedCardResult = LiveOverlayCard & {
@@ -443,7 +445,10 @@ export default function LiveDeskClient({
   overlayToken,
   tokenEnvKey,
   sandbox = false,
+  embedded = false,
 }: LiveDeskClientProps) {
+  const deskTabs = embedded ? DESK_TABS.filter((tab) => tab.key !== "orders") : DESK_TABS;
+  const mobileTabs = embedded ? MOBILE_TABS.filter((item) => item.key !== "orders") : MOBILE_TABS;
   const { region } = useRegion();
   const [origin, setOrigin] = useState("");
   const [search, setSearch] = useState("");
@@ -2903,7 +2908,7 @@ export default function LiveDeskClient({
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-900 text-white">
               <Radio className="h-4 w-4" />
             </span>
-            <span className="text-[15px] font-bold tracking-tight text-slate-900">Live Desk</span>
+            <span className="text-[15px] font-bold tracking-tight text-slate-900">{embedded ? "Overlay" : "Live Desk"}</span>
             <span
               title={socketConnected ? "En vivo por socket" : "Modo polling"}
               className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
@@ -2971,7 +2976,7 @@ export default function LiveDeskClient({
           aria-label="Secciones del Live Desk"
           className="flex shrink-0 gap-1 border-b border-slate-200 bg-white px-4 xl:px-6"
         >
-          {DESK_TABS.map((tab) => {
+          {deskTabs.map((tab) => {
             const Icon = tab.icon;
             const active = desktopTab === tab.key;
             return (
@@ -3542,9 +3547,9 @@ export default function LiveDeskClient({
         <nav
           role="tablist"
           aria-label="Secciones del Live Desk"
-          className="grid shrink-0 grid-cols-6 border-t border-slate-200 bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+          className={`grid shrink-0 ${mobileTabs.length === 6 ? "grid-cols-6" : "grid-cols-5"} border-t border-slate-200 bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur`}
         >
-          {MOBILE_TABS.map(({ key, tab }) => {
+          {mobileTabs.map(({ key, tab }) => {
             const Icon = tab.icon;
             const active = mobileTab === key;
             return (

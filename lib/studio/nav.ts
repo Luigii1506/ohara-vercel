@@ -8,7 +8,8 @@ export const STUDIO_HOME = "/studio/en-vivo";
 
 export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "clientes" | "historial" | "muse" | "ajustes";
 
-export type StudioTab = { href: string; label: string };
+/** short: nombre corto para el celular (pestañas en la línea del encabezado). */
+export type StudioTab = { href: string; label: string; short?: string };
 
 export type StudioSection = {
   key: StudioSectionKey;
@@ -19,6 +20,8 @@ export type StudioSection = {
   tabs?: StudioTab[];
   /** En la barra de abajo del celular (el resto va en «Más»). */
   mobile?: boolean;
+  /** Pantalla de trabajo: barra lateral solo con íconos y, en celular, menú en vez de barra de abajo. */
+  immersive?: boolean;
 };
 
 export const STUDIO_SECTIONS: StudioSection[] = [
@@ -28,11 +31,13 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     label: "En vivo",
     hint: "Overlay, fila de compras, chat y encuestas",
     mobile: true,
+    // /studio/en-vivo/stream (panel completo: lives anteriores, depurar) sigue
+    // existiendo, pero se abre desde el ⋯ de la pantalla del live.
     tabs: [
-      { href: "/studio/en-vivo", label: "Mesa del overlay" },
-      { href: "/studio/en-vivo/stream", label: "Compras · Chat · Encuestas" },
-      { href: "/studio/en-vivo/escaner", label: "Escáner de cartas" },
+      { href: "/studio/en-vivo", label: "Pantalla del live", short: "Live" },
+      { href: "/studio/en-vivo/escaner", label: "Escáner de cartas", short: "Escáner" },
     ],
+    immersive: true,
   },
   { key: "mystery", href: "/studio/mystery", label: "Mystery 24/7", hint: "Pools, sorteos, empaque y salud", mobile: true },
   {

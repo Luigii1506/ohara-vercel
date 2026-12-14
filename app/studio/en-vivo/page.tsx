@@ -1,15 +1,12 @@
-import LiveDeskClient from "@/components/live-overlay/LiveDeskClient";
+import StudioLiveClient from "@/components/studio/StudioLiveClient";
 import { getLiveOverlayToken, getLiveOverlayTokenEnvKey } from "@/lib/live-overlay/token";
 import { isLiveSandbox } from "@/lib/live-stream/sandbox";
 
 export const dynamic = "force-dynamic";
 
-export default function LiveDeskPage() {
+/** Ohara Studio → En vivo: overlay + compras + chat + encuestas en una pantalla. */
+export default function StudioLivePage() {
   return (
-    <LiveDeskClient
-      overlayToken={getLiveOverlayToken()}
-      tokenEnvKey={getLiveOverlayTokenEnvKey()}
-      sandbox={isLiveSandbox()}
-    />
+    <StudioLiveClient overlayToken={getLiveOverlayToken()} tokenEnvKey={getLiveOverlayTokenEnvKey()} sandbox={isLiveSandbox()} />
   );
 }

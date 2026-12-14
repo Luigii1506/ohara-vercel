@@ -302,7 +302,7 @@ las 10 páginas sueltas en /admin eran confusas.
 
   | Sección | Ruta | Qué tiene |
   |---|---|---|
-  | En vivo | `/studio/en-vivo` | Mesa del overlay (LiveDesk); `/stream` = Compras · Chat · Encuestas; `/escaner` = escáner |
+  | En vivo | `/studio/en-vivo` | TODO el live en una pantalla (ver abajo); `/escaner` = escáner; `/stream` = panel completo (lives anteriores, depurar; desde el ⋯) |
   | Mystery 24/7 | `/studio/mystery` | Pools, sorteos, empaque y salud |
   | Pedidos | `/studio/pedidos` | Ventas; `/envios` = envíos y direcciones |
   | Clientes | `/studio/clientes[/ref]` | Ficha de cada comprador |
@@ -310,12 +310,18 @@ las 10 páginas sueltas en /admin eran confusas.
   | Muse | `/studio/muse` | Conexión, comunidad, lore y vista previa |
   | Ajustes | `/studio/ajustes` | OBS, extensión, teclado; `/voz` = voz del live |
 
-- **Links viejos**: `/admin/live-desk`, `/admin/live-stream`, `/admin/mystery`, `/admin/ventas`, `/admin/clientes`,
+- **En vivo en una pantalla** (`components/studio/StudioLiveClient.tsx`):
+  - En escritorio la mesa del overlay (`LiveDeskClient embedded`, sin su pestaña «Órdenes») va al centro.
+  - Al lado va el riel `LiveStreamRail` (en `LiveStreamClient.tsx`): fila de compras, chat y encuestas, con UNA consulta
+    (`useStreamData`, la misma de la página completa). Desde 1760 px se parte en dos columnas: compras | chat y encuestas.
+  - En celular y tablet hay un selector arriba: Compras · Chat · Encuestas · Overlay. Las partes quedan montadas.
+  - La sección es «immersive»: la barra lateral queda solo con íconos y en celular hay menú ⋯ en vez de barra de abajo,
+    porque la mesa trae la suya.
+- **Links viejos**: `/admin/live-desk`, `/admin/live-stream` (→ la pantalla del live), `/admin/mystery`, `/admin/ventas`, `/admin/clientes`,
   `/admin/live-assistant`, `/admin/live-voz` y `/admin/live-scan` redirigen a su lugar en `next.config.mjs`.
   Conservan `?tab=` y `?folder=`.
 - **Lo nuevo del stream va en `/studio`, nunca en `/admin`.**
-- **Fases que faltan**:
-  2. En vivo en una sola pantalla (fila + overlay + chat).
+- **Fases que faltan** (la 2, En vivo en una pantalla, ya está):
   3. Pedidos: Ventas + Envíos en una lista por comprador.
   4. Clientes absorbe Comunidad de Muse; VIP y unir en un solo lugar.
   5. Homologar la UI y quitar duplicados.

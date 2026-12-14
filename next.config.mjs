@@ -153,7 +153,7 @@ const nextConfig = {
       // Las herramientas del stream se mudaron a Ohara Studio (/studio). Los links
       // viejos (favoritos, extensión, README) siguen funcionando; ?tab= y ?folder= se conservan.
       { source: "/admin/live-desk", destination: "/studio/en-vivo", permanent: false },
-      { source: "/admin/live-stream", destination: "/studio/en-vivo/stream", permanent: false },
+      { source: "/admin/live-stream", destination: "/studio/en-vivo", permanent: false },
       { source: "/admin/live-scan", destination: "/studio/en-vivo/escaner", permanent: false },
       { source: "/admin/mystery", destination: "/studio/mystery", permanent: false },
       { source: "/admin/ventas", destination: "/studio/pedidos", permanent: false },

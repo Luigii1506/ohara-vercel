@@ -640,7 +640,9 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   bien los @usuarios porque recibe una lista CORTA — Gemini no recuerda entre llamadas y la lista
   viaja con cada envío — de quien escribe en ese live (45) + los de siempre (25), ~430 tokens; las
   frases se juntan en trozos de ~12 s y los silencios de en medio se recortan (`audio.ts`); los alias `*-latest` piensan y tardan 30–60 s; los 3.x rechazan
-  `thinkingBudget`; sin saldo → 402 y la página ofrece cambiar a Whisper) y **Whisper** gratis en el
+  `thinkingBudget`; sin saldo → 402 y la página ofrece cambiar a Whisper; si Gemini se atora (parte palabra por
+  palabra o repite caracteres de control hasta el tope de tokens) `readPieces` rescata las partes completas,
+  `mergeFragments` junta las palabras sueltas y `cleanSpeech` quita la basura: nunca se guarda el JSON crudo) y **Whisper** gratis en el
   navegador (transformers.js desde jsdelivr en un Web Worker, WebGPU o WASM; solo llega el texto).
 - Panel (`components/live-assistant/`, una pestaña por archivo + `shared.tsx`; `?tab=` en la URL):
   estado arriba (live, Muse, memoria, comunidad); Lives (horario real = tramo continuo de bloques de

@@ -40,14 +40,20 @@ const HALLUCINATIONS = [
 ];
 
 /** Limpia y descarta transcripciones vacías o inventadas. */
+const CONTROL_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\uFFFD]/g;
+
 export function cleanSpeech(text: string | null | undefined) {
   const clean = String(text ?? "")
+    // Gemini atorado escupe caracteres de control (\u0090\u0090…, \u0098\u0080…): fuera.
+    .replace(CONTROL_CHARS, "")
     // Marcas que a veces mete Gemini junto a la voz ("[silencio] Ya te llegaron…").
     .replace(/\[(?:silencio|m[uú]sica|ruido|inaudible|risas?)\]/gi, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 2000);
   if (clean.length < 2) return "";
+  // Nunca guardar la respuesta cruda de Gemini como si él la hubiera dicho.
+  if (/^\s*[{[]/.test(clean) && /"(?:partes|texto)"\s*:/.test(clean)) return "";
   if (HALLUCINATIONS.some((re) => re.test(clean))) return "";
   // Whisper atorado: la misma palabra una y otra vez (">> >> >>", "no no no no…").
   const words = clean.toLowerCase().split(" ");
@@ -209,15 +215,55 @@ export function splitAssistantCue(pieces: SpeechPiece[]): SpeechPiece[] {
   return out;
 }
 
+type RawPart = { t?: unknown; texto?: unknown; voz?: unknown };
+
+/**
+ * Respuesta cortada (llegó al tope de tokens: Gemini partió palabra por palabra
+ * o se atoró repitiendo basura): se rescatan las partes que sí llegaron completas.
+ */
+function salvageParts(text: string): RawPart[] {
+  const parts: RawPart[] = [];
+  const re = /\{\s*"t"\s*:\s*(-?[\d.]+)\s*,\s*"texto"\s*:\s*("(?:[^"\\]|\\.)*")(?:\s*,\s*"voz"\s*:\s*"(\w+)")?\s*\}/g;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    try {
+      parts.push({ t: Number(m[1]), texto: JSON.parse(m[2]), voz: m[3] });
+    } catch {
+      // parte ilegible: se salta
+    }
+  }
+  return parts;
+}
+
+const ENDS_SENTENCE = /[.!?…]["»”)]?$/;
+
+/**
+ * A veces Gemini parte palabra por palabra ("banana,", "ChatGPT,", …): se juntan
+ * las piezas seguidas de la misma voz hasta el fin de la oración.
+ */
+export function mergeFragments(pieces: SpeechPiece[]): SpeechPiece[] {
+  const out: SpeechPiece[] = [];
+  let lastT = -Infinity; // segundo de la última pieza juntada (no del inicio de la oración)
+  for (const piece of pieces) {
+    const prev = out[out.length - 1];
+    if (prev && prev.voice === piece.voice && !ENDS_SENTENCE.test(prev.text) && piece.t - lastT < 3 && prev.text.length < 400) {
+      prev.text = `${prev.text} ${piece.text}`;
+    } else {
+      out.push({ ...piece });
+    }
+    lastT = piece.t;
+  }
+  return out;
+}
+
 /** Lee la respuesta de Gemini; si no viene en JSON, todo es una sola parte. */
 export function readPieces(raw: string | undefined): SpeechPiece[] {
   const text = String(raw ?? "").trim();
-  let parts: { t?: unknown; texto?: unknown; voz?: unknown }[] | null = null;
+  let parts: RawPart[] | null = null;
   try {
     const data = JSON.parse(text);
     parts = Array.isArray(data?.partes) ? data.partes : Array.isArray(data) ? data : null;
   } catch {
-    parts = null;
+    parts = /^\s*[{[]/.test(text) && /"texto"\s*:/.test(text) ? salvageParts(text) : null;
   }
   if (!parts) {
     const clean = cleanSpeech(text);
@@ -225,7 +271,8 @@ export function readPieces(raw: string | undefined): SpeechPiece[] {
   }
   const pieces: SpeechPiece[] = [];
   for (const part of parts) {
-    const clean = cleanSpeech(String(part.texto ?? ""));
+    // Limpieza ligera por pieza (una palabra suelta como "y" cuenta); la completa va después de juntar.
+    const clean = String(part.texto ?? "").replace(CONTROL_CHARS, "").replace(/\s+/g, " ").trim();
     if (!clean) continue;
     const t = Number(part.t);
     pieces.push({
@@ -236,7 +283,10 @@ export function readPieces(raw: string | undefined): SpeechPiece[] {
   }
   // Por si vienen desordenadas: nunca antes que la anterior.
   for (let i = 1; i < pieces.length; i += 1) if (pieces[i].t < pieces[i - 1].t) pieces[i].t = pieces[i - 1].t;
-  return splitAssistantCue(pieces);
+  const merged = mergeFragments(pieces)
+    .map((p) => ({ ...p, text: cleanSpeech(p.text) }))
+    .filter((p) => p.text);
+  return splitAssistantCue(merged);
 }
 
 export async function transcribeWithGemini(wav: Buffer, liveId: string | null = null): Promise<Transcription> {
@@ -245,9 +295,9 @@ export async function transcribeWithGemini(wav: Buffer, liveId: string | null = 
   client ??= new GoogleGenAI({ apiKey: key });
   const vocab = await voiceVocabulary(liveId);
   const prompt = [
-    "Transcribe palabra por palabra lo que dice la voz de este audio (español de México, un streamer abriendo sobres de One Piece TCG en vivo).",
-    "Sin traducir, sin resumir y sin agregar nada.",
-    "Divide la transcripción en partes. Empieza una parte nueva cada vez que cambie de tema, cuando le hable a otra persona (por ejemplo responde a un @usuario o lee un mensaje del chat) o cuando haga una pausa. Cada parte de 1 a 3 oraciones; no mezcles dos temas en una parte.",
+    "Transcribe fielmente todo lo que dice la voz de este audio (español de México, un streamer abriendo sobres de One Piece TCG en vivo).",
+    "Sin traducir, sin resumir y sin agregar nada. Solo texto normal (sin caracteres raros ni símbolos de control).",
+    "Divide la transcripción en partes. Empieza una parte nueva cada vez que cambie de tema, cuando le hable a otra persona (por ejemplo responde a un @usuario o lee un mensaje del chat) o cuando haga una pausa. Cada parte de 1 a 3 oraciones completas; NUNCA una parte por palabra; no mezcles dos temas en una parte.",
     "En cada parte, t = el segundo del audio donde empieza (con un decimal) y texto = lo que dice.",
     `Tiene una co-host de IA, "${ASSISTANT_NAME}", que solo él escucha; a veces él lee en voz alta lo que ella le contesta. voz = "ohara_chan" SOLO en las partes donde él está leyendo la respuesta de ${ASSISTANT_NAME}: cuando lo anuncia ("${ASSISTANT_NAME} dice…", "dice ${ASSISTANT_NAME}…", "me dice…") o cuando acaba de preguntarle algo a ${ASSISTANT_NAME} y enseguida lee una respuesta que suena a ella (habla como co-host o como IA, se dirige a la tripulación o al chat como asistente). Lo demás, incluida la pregunta que él le hace, va con voz = "ohara". Si dudas, "ohara". Pon el anuncio ("${ASSISTANT_NAME} dice") en la parte de "ohara" y lo que ella dijo en una parte aparte con "ohara_chan".`,
     "Si no hay voz clara (silencio, música, ruido), devuelve partes vacías.",
@@ -260,7 +310,8 @@ export async function transcribeWithGemini(wav: Buffer, liveId: string | null = 
     // Los 2.x piensan si no se les dice; los 3.x lite no piensan y rechazan thinkingBudget.
     config: {
       temperature: 0,
-      maxOutputTokens: 1536,
+      // Holgura para un trozo con mucho habla; si aun así se corta, readPieces rescata lo completo.
+      maxOutputTokens: 2048,
       responseMimeType: "application/json",
       responseSchema: PIECES_SCHEMA,
       ...(LIVE_VOICE_MODEL.startsWith("gemini-2") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),

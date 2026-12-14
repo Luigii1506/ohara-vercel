@@ -402,16 +402,21 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   segura se oculta. Cada sobre sale UNA sola vez (el dueño no quiere repeticiones: parecen otra venta). `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
 - Sandbox: Live Desk → Fila de prueba → «Mystery» (usa el `productMatch` del pool activo; saca cartas de verdad y
   «Borrar todas» las regresa). Las órdenes `sandbox-local` solo se sortean en local y solo las ve el overlay de prueba.
-- Admin (`components/mystery/MysteryAdminClient.tsx`): arriba siempre el pool elegido (selector), Activar/Pausar, barra
-  de progreso, números clave y avisos de una línea con «Ver»; lo demás por pestañas (`?tab=`): Resumen (salud, lo último
-  que salió, hits dentro) · Cargar cartas (carpeta | catálogo; `?folder=…#armar` abre aquí) · Revisión · Cartas · Ventas
-  (buscador) · Empaque · Videos. Crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
+- Admin (`components/mystery/MysteryAdminClient.tsx`): arriba siempre el pool elegido (selector), el interruptor
+  «Vendiendo / Pausado», ⚙️ Ajustes (panel: interruptores del overlay que se guardan al tocarlos —videos, «quedan N»,
+  carrusel—, datos del pool, subir videos, regresar a la carpeta / cerrar / borrar), barra de progreso, números clave y
+  avisos de una línea que se resuelven ahí (p. ej. «Sí las tengo»). Salud = puntos del encabezado (tocar = detalle).
+  Pestañas en el orden de trabajo (`?tab=`, al abrir se elige sola): Agregar (carpeta | catálogo; `?folder=…#armar`) ·
+  Cartas (filtros, «La tengo») · Ventas (buscador) · Empaque (1 · Sacar de la carpeta en orden pág/fila/col, 2 · Por
+  comprador con «Empacar todo» = `pack` con `drawIds`). Crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
   con «Devolver al pool» (cancelaciones). Un pool con sorteos no se borra (se cierra). Cada carta dice a quién le salió;
   cada fila del registro se abre con TODO de la compra (comprador e id, orden, pago/estado en Palmstreet, horas, si OBS
   la mostró) y dónde está la carta en la carpeta: reservas `reserved:mystery-<poolId>` (ver Apartados).
 - **Candados contra cartas que no existen** (se vendió dos veces una Mr.2 que la carpeta tenía en 2 filas y en físico era 1):
-  - Toda copia entra `UNVERIFIED`: no sale en sorteos ni en el carrusel, y el pool NO se activa (409) hasta revisarla.
-    «Revisión física» en el admin: una fila por copia con su lugar, «La tengo» (`verify`) o «No está · quitar».
+  - Desde la carpeta entra `AVAILABLE` (la carpeta es el inventario). Solo queda `UNVERIFIED` si la misma carta queda 2+
+    veces en el pool (lo de Mr.2) o se agrega desde el catálogo: no sale en sorteos y el pool NO se activa (409) hasta
+    confirmarla («La tengo» en la carta o «Sí las tengo» en el aviso = `verify`). Ya no hay pestaña de revisión (decisión
+    del dueño 2026-12-14).
   - Avisos: `same_card` (misma carta 2+ veces = REPETIDA), `same_code` (mismo código, otra versión), `same_name` (mismo
     personaje: dos Kaido alternos). Se confirman copia por copia.
   - «Armar desde la carpeta» (`add_from_list`, `listFolderCardsForMystery` = toda la carpeta): cada fila = 1 copia física

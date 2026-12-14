@@ -134,17 +134,21 @@ export async function savePlatformAddresses(platform: string, data: { complete?:
   });
   const before = new Map(existing.map((row) => [row.buyerKey, row]));
 
-  // Colonia: solo se vuelve a adivinar si cambió la dirección (y con tope por corrida).
+  // Colonia: se adivina si cambió la dirección o si nunca se buscó (null), con tope
+  // por corrida: la primera lectura trae cientos y las siguientes completan el resto.
+  // "" = ya se buscó y no hubo coincidencia (no se repite); null = falta buscar.
   let lookups = 0;
   const now = new Date();
-  for (const row of rows) {
+  const ordered = [...rows].sort((a, b) => Number(Boolean(before.get(a.buyerKey))) - Number(Boolean(before.get(b.buyerKey))));
+  for (const row of ordered) {
     const prev = before.get(row.buyerKey);
     let coloniaGuess = prev?.coloniaGuess ?? null;
     const changed = !prev || prev.postalCode !== row.postalCode || prev.street !== row.street || prev.line2 !== row.line2;
-    if (changed && lookups < 40) {
+    if (changed) coloniaGuess = null;
+    if (coloniaGuess === null && lookups < 40) {
       lookups += 1;
       const info = await lookupPostalCode(row.postalCode);
-      coloniaGuess = info ? guessColonia(info.colonias, row.line2, row.street) : null;
+      if (info) coloniaGuess = guessColonia(info.colonias, row.line2, row.street) ?? "";
     }
     await prisma.platformShippingSnapshot.upsert({
       where: { platform_buyerKey: { platform, buyerKey: row.buyerKey } },

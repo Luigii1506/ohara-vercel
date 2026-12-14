@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import type { JtGuidePayload } from "@/lib/shipping/address";
 
 /**
@@ -52,6 +53,9 @@ export const JT_ORDER_URL = "https://vip.jtjms-mx.com/singleOrder";
 export const EXT_MESSAGE_MIN_VERSION = "0.7.0";
 export const extensionCanMessage = (version: string | null) => Boolean(version && newer(version, EXT_MESSAGE_MIN_VERSION));
 
+/** La que hay que instalar: desde la 0.8.0 el puente también corre en Ohara Studio (/studio). */
+export const EXT_LATEST_VERSION = "0.8.0";
+
 /**
  * Abre el chat de Palmstreet del comprador con el mensaje ESCRITO (no enviado).
  * Resuelve true si la extensión lo recibió.
@@ -74,4 +78,23 @@ export function sendPalmstreetMessage(input: { userId: string; username: string;
     window.addEventListener("message", onMessage);
     window.postMessage({ source: "ohara-page", type: "ps_message", requestId, ...input }, window.location.origin);
   });
+}
+
+/** Versión de la extensión en esta página (se vuelve a leer cuando la extensión avisa). */
+export function useExtensionVersion() {
+  const [version, setVersion] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => setVersion(extensionVersion());
+    read();
+    const onMessage = (event: MessageEvent) => {
+      if (event.source === window && (event.data as { source?: string })?.source === "ohara-ext") read();
+    };
+    window.addEventListener("message", onMessage);
+    const t = window.setTimeout(read, 1500);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      window.clearTimeout(t);
+    };
+  }, []);
+  return version;
 }

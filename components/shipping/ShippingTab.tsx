@@ -32,7 +32,7 @@ import {
   type ParcelPreset,
 } from "@/lib/shipping/address";
 import { AddressFields, AddressSummary, toDraft, type AddressDraft } from "./AddressFields";
-import { extensionCanMessage, extensionReady, extensionVersion, EXT_MESSAGE_MIN_VERSION, EXT_MIN_VERSION, JT_ORDER_URL, sendGuideToExtension } from "./extensionBridge";
+import { extensionCanMessage, extensionReady, extensionVersion, EXT_LATEST_VERSION, EXT_MIN_VERSION, JT_ORDER_URL, sendGuideToExtension } from "./extensionBridge";
 
 /**
  * Envíos del live (/studio/en-vivo/stream → Envíos): quién compró, si ya tenemos
@@ -81,7 +81,12 @@ async function api<T = Record<string, unknown>>(body: Record<string, unknown>): 
   return { ...json, ok: res.ok && json.ok !== false };
 }
 
-export default function ShippingTab({ liveId }: { liveId: string | null }) {
+/**
+ * mode "addresses" (Ohara Studio → Pedidos → Direcciones): solo lo de direcciones
+ * (formulario, por confirmar, link para todos, pendientes y ajustes de J&T). Las
+ * guías se hacen desde Ventas, por comprador. "live" = el panel del stream (por live).
+ */
+export default function ShippingTab({ liveId, mode = "live" }: { liveId: string | null; mode?: "live" | "addresses" }) {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -148,6 +153,7 @@ export default function ShippingTab({ liveId }: { liveId: string | null }) {
     <section className="flex flex-col gap-3">
       <ExtensionBanner version={ext} />
 
+      {mode === "live" ? (
       <div className="grid grid-cols-3 gap-2">
         {[
           ["Compradores", counts.all],
@@ -160,6 +166,12 @@ export default function ShippingTab({ liveId }: { liveId: string | null }) {
           </div>
         ))}
       </div>
+      ) : (
+        <p className="rounded-xl bg-white px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
+          Las guías se hacen en <b>Ventas</b>: cada comprador trae su dirección, «Generar guía» con todo lo que tiene sin enviar y
+          el número de guía, que lo marca enviado. Aquí llegan las direcciones.
+        </p>
+      )}
 
       <FormSubmissionsCard flash={flash} />
       <ConfirmQueueCard ext={ext} flash={flash} />
@@ -168,6 +180,8 @@ export default function ShippingTab({ liveId }: { liveId: string | null }) {
 
       {data.drafts.length ? <DraftsCard drafts={data.drafts} buyers={buyers} onDone={load} flash={flash} /> : null}
 
+      {mode === "live" ? (
+      <>
       <div className="flex flex-wrap items-center gap-1.5">
         {FILTERS.map(([key, label]) => (
           <button
@@ -207,6 +221,8 @@ export default function ShippingTab({ liveId }: { liveId: string | null }) {
           ))}
         </div>
       )}
+      </>
+      ) : null}
 
       <SettingsCard settings={data.settings} onSaved={load} flash={flash} />
 
@@ -441,7 +457,7 @@ function ExtensionBanner({ version }: { version: string | null }) {
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>
         {version ? `Tienes la extensión v${version}.` : "No veo la extensión Ohara Live en este navegador."} Instala la{" "}
-        <b>v{EXT_MESSAGE_MIN_VERSION}</b> (integrations/chrome-extension) y recarga: llena J&T sola y deja escrito el mensaje del link en
+        <b>v{EXT_LATEST_VERSION}</b> (integrations/chrome-extension) y recarga: llena J&T sola y deja escrito el mensaje del link en
         Palmstreet. Mientras, «Generar guía» copia la dirección para el «Relleno inteligente» de J&T y «Mandar link» copia el mensaje.
       </span>
     </p>
@@ -546,7 +562,16 @@ function DraftRow({ draft, buyers, onDone, flash }: { draft: Draft; buyers: Buye
 
 // ─── Editar dirección ──────────────────────────────────────────────────────
 
-function EditAddressDialog({ buyer, onClose, onSaved }: { buyer: Buyer | null; onClose: () => void; onSaved: () => void }) {
+/** También lo usa Pedidos (SalesClient): solo necesita el usuario de Palmstreet y la dirección de hoy. */
+export function EditAddressDialog({
+  buyer,
+  onClose,
+  onSaved,
+}: {
+  buyer: { username: string; userId: string | null; address: AddressInput | null } | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [draft, setDraft] = useState<AddressDraft>(toDraft(null));
   const [errors, setErrors] = useState<AddressFieldErrors>({});
   const [busy, setBusy] = useState(false);

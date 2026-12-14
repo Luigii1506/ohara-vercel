@@ -111,6 +111,12 @@ y manda SOLO id, nombre, cantidad, disponibilidad y precio de cada producto a
 En Ohara: `/studio/mystery` → salud compara la cantidad del producto del pool con las cartas que quedan
 (rojo si Palmstreet puede vender sobres sin carta).
 
+## Ohara Studio (v0.8.0)
+
+Desde la 0.8.0 el puente con la página (`ohara-page.js`: «Generar guía» llena J&T y «Mandar link» deja el mensaje
+escrito en Palmstreet) también corre en `/studio/*` (Ohara Studio → Pedidos), no solo en `/admin/*`. Con la 0.7.0 en
+Studio esos botones caen al plan B (copiar).
+
 ## Direcciones de envío y mensaje del link (v0.7.0)
 
 - **Leer direcciones**: en cualquier página del Seller Hub, cada ~10 min (se reenvía a la hora si no cambió),

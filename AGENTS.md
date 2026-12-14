@@ -375,7 +375,10 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   de mux.js NO lo abre AVFoundation), lo guarda en `live-downloads/<liveId>-<hmac>/<from>-<to>.mp4` (se reutiliza) y
   regresa un link prefirmado con `attachment`. Máx. 25 min por archivo (/tmp ~512 MB): el live completo va en partes
   de 20 min (`PART_SEC`). El binario entra por `outputFileTracingIncludes` en next.config.mjs.
-- Panel: `/admin/live-stream` (compras, chat, encuestas, depurar).
+- Panel: `/admin/live-stream` (minimalista: Compras · Chat · Encuestas · Envíos; depurar en el menú ⋯). Compras = tarjeta
+  «Ahora» (Despachar grande, Deshacer, vista del overlay) + lista con ⋯ por orden (rechazar, regresar, VIP, nota); VIPs en
+  cajón. Los avisos Turno/Prepárate/Hit ya NO tienen botón (el dueño no los usa; siguen en el teclado). Un live sin latido
+  por 2 h cuenta como terminado (sin aviso rojo). El mismo `OrdersTab` va en el Live Desk.
 - Para una idea nueva (comandos de chat, disparar escenas del overlay…) agrega
   otro procesador en `ingest.ts` sobre los mismos eventos.
 

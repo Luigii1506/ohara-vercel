@@ -4,6 +4,14 @@ import { packMysteryDraws } from "@/lib/live-stream/mystery";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { isPlatformVoided } from "@/lib/live-stream/types";
 import { RESERVED_KEY_PREFIX } from "@/lib/lists/claims";
+import {
+  CustomerError,
+  ensureCustomers,
+  kindOf,
+  mergeCustomers,
+  splitIdentity,
+  viewerKeyOfIdentity,
+} from "@/lib/customers";
 
 /**
  * Centro de ventas (/admin/ventas): junta lo vendido por los tres caminos y su
@@ -15,7 +23,8 @@ import { RESERVED_KEY_PREFIX } from "@/lib/lists/claims";
  *
  * Empacado: SaleFulfillment.packedAt (Mystery: MysteryDraw.packedAt, el mismo dato
  * que la pestaña Empaque de /admin/mystery). Enviado: SaleFulfillment.shippedAt.
- * Compradores: llave por canal ("ps:…", "u:…", "g:…"); SaleBuyerAlias los une a mano.
+ * Compradores: cada venta trae la identidad del canal ("ps:…", "u:…", "g:…") y se
+ * agrupa por su Cliente (lib/customers): `buyerKey` = "c:<customerId>".
  */
 
 export type SaleChannel = "stream" | "mystery" | "folder";
@@ -27,7 +36,12 @@ export type SaleItem = {
   valueMxn: number | null;
   tier?: string;
   packed: boolean;
+  /** Dónde está en la carpeta ("Pág 9 · F2 · C1"), para sacarla al empacar. */
+  spot: string | null;
 };
+
+/** Cómo se vendió: subasta / precio fijo / regalo (giveaway) del stream; carrito / apartado de la carpeta. */
+export type SaleKind = "auction" | "fixed" | "giveaway" | "manual" | "cart" | "claim";
 
 export type Sale = {
   key: string;
@@ -48,21 +62,35 @@ export type Sale = {
   packedAt: string | null;
   shippedAt: string | null;
   trackingNumber: string | null;
+  kind: SaleKind | null;
+  /** Número de orden de Palmstreet. */
+  orderNumber: string | null;
+  /** Cuándo la despachaste en el live (abriste el sobre / la mostraste). */
+  dispatchedAt: string | null;
+  note: string | null;
+  /** Hay repetición del live (se puede ver el clip del despacho). */
+  hasVideo: boolean;
+  /** Carpeta: lugar y condición de la carta; cómo pagó. */
+  spot: string | null;
+  condition: string | null;
+  paidVia: "mercadopago" | "manual" | null;
   /** Aviso: Mystery sin carta (reembolso) o sigue en la fila del live. */
   flag: "no_card" | "in_queue" | null;
   ref: { orderId?: number; claimId?: number; listId?: number; liveId?: string | null; drawIds?: number[] };
 };
 
 export type SaleBuyer = {
+  /** "c:<customerId>". */
   key: string;
+  customerId: number;
   name: string;
   avatarUrl: string | null;
   /** WhatsApp / usuario que dejó en la carpeta. */
   contact: string | null;
   /** Ciudad, estado de su dirección de envío (si la dejó en /envio). */
   address: string | null;
-  /** Compradores unidos a este (para «Separar»). */
-  merged: { key: string; name: string }[];
+  /** Sus cuentas (Palmstreet, web, invitado); con 2+ se puede «Separar». */
+  identities: { key: string; label: string; kind: "ps" | "u" | "g" }[];
 };
 
 const PALMSTREET = "palmstreet";
@@ -74,6 +102,20 @@ const psKey = (row: { userId: string | null; username: string }) => `ps:${viewer
 const folderBuyerKey = (claim: { userId: number | null; guestKey: string | null }) =>
   claim.userId ? `u:${claim.userId}` : `g:${claim.guestKey ?? "?"}`;
 
+const spotOf = (card: { page: number | null; row: number | null; column: number | null } | null | undefined) =>
+  card?.page ? `Pág ${card.page}${card.row ? ` · F${card.row}` : ""}${card.column ? ` · C${card.column}` : ""}` : null;
+
+const KIND_OF_SALE_TYPE: Record<string, SaleKind> = { auction: "auction", normal: "fixed", giveaway: "giveaway" };
+
+/** Cuándo pasó a despachada (último cambio a OPENED del historial). */
+const dispatchedAtOf = (history: unknown) => {
+  if (!Array.isArray(history)) return null;
+  const last = [...history].reverse().find((entry) => entry && (entry as { status?: string }).status === "OPENED") as
+    | { at?: string }
+    | undefined;
+  return typeof last?.at === "string" ? last.at : null;
+};
+
 const liveLabel = (date: Date) =>
   `Live ${new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" })
     .format(date)
@@ -84,16 +126,11 @@ const num = (value: unknown) => {
   return Number.isFinite(n) ? n : null;
 };
 
-async function aliasMap() {
-  const rows = await prisma.saleBuyerAlias.findMany();
-  return new Map(rows.map((row) => [row.alias, row.primary]));
-}
-
 /** Todo lo vendido desde `days` días atrás (null = todo). */
 export async function loadSales(days: number | null) {
   const since = days ? new Date(Date.now() - days * MS_DAY) : undefined;
 
-  const [orders, claims, aliases] = await Promise.all([
+  const [orders, claims] = await Promise.all([
     prisma.liveStreamOrder.findMany({
       where: {
         platform: PALMSTREET,
@@ -112,20 +149,21 @@ export async function loadSales(days: number | null) {
       },
       include: {
         list: { select: { id: true, name: true } },
-        listCard: { select: { card: { select: { name: true, code: true, src: true } } } },
+        listCard: {
+          select: { page: true, row: true, column: true, condition: true, card: { select: { name: true, code: true, src: true } } },
+        },
         user: { select: { name: true, image: true } },
       },
       orderBy: { closedAt: "desc" },
       take: 3000,
     }),
-    aliasMap(),
   ]);
 
   const liveOrders = orders.filter((order) => !isPlatformVoided(order));
   const orderIds = liveOrders.map((order) => order.id);
   const liveIds = Array.from(new Set(liveOrders.map((order) => order.liveId).filter((id): id is string => Boolean(id))));
 
-  const [draws, lives, checkouts] = await Promise.all([
+  const [draws, lives, checkouts, recordings] = await Promise.all([
     orderIds.length
       ? prisma.mysteryDraw.findMany({ where: { orderId: { in: orderIds } }, orderBy: [{ orderId: "asc" }, { packIndex: "asc" }] })
       : Promise.resolve([]),
@@ -138,7 +176,26 @@ export async function loadSales(days: number | null) {
           select: { claimIds: true, items: true, paidAt: true },
         })
       : Promise.resolve([]),
+    // Repeticiones que todavía se pueden ver (respaldadas o aún en Palmstreet).
+    liveIds.length
+      ? prisma.liveStreamRecording.findMany({
+          where: { platform: PALMSTREET, liveId: { in: liveIds }, OR: [{ archivedAt: { not: null } }, { goneAt: null }] },
+          select: { liveId: true },
+        })
+      : Promise.resolve([]),
   ]);
+  const withVideo = new Set(recordings.map((row) => row.liveId));
+  // Lugar en la carpeta de cada carta de Mystery.
+  const poolCardIds = draws.map((draw) => draw.poolCardId).filter((id): id is number => id !== null);
+  const poolSpots = new Map(
+    (poolCardIds.length
+      ? await prisma.mysteryPoolCard.findMany({
+          where: { id: { in: poolCardIds } },
+          select: { id: true, listCard: { select: { page: true, row: true, column: true } } },
+        })
+      : []
+    ).map((row) => [row.id, spotOf(row.listCard)])
+  );
 
   // Mismo usuario de Palmstreet con y sin userId (órdenes viejas): una sola llave.
   const userIdByName = new Map<string, string>();
@@ -147,7 +204,6 @@ export async function loadSales(days: number | null) {
   }
   const sourceKeyOf = (row: { userId: string | null; username: string }) =>
     psKey({ userId: row.userId ?? userIdByName.get(row.username.toLowerCase()) ?? null, username: row.username });
-  const resolve = (key: string) => aliases.get(key) ?? key;
 
   const drawsByOrder = new Map<number, typeof draws>();
   for (const draw of draws) drawsByOrder.set(draw.orderId, [...(drawsByOrder.get(draw.orderId) ?? []), draw]);
@@ -196,6 +252,7 @@ export async function loadSales(days: number | null) {
       valueMxn: draw.valueMxn,
       tier: draw.tier,
       packed: Boolean(draw.packedAt),
+      spot: draw.poolCardId ? poolSpots.get(draw.poolCardId) ?? null : null,
     }));
     const packedAt = isMystery
       ? withCard.length && withCard.every((draw) => draw.packedAt)
@@ -206,7 +263,7 @@ export async function loadSales(days: number | null) {
     sales.push({
       key,
       channel: isMystery ? "mystery" : "stream",
-      buyerKey: resolve(sourceBuyerKey),
+      buyerKey: sourceBuyerKey,
       sourceBuyerKey,
       at: order.createdAt.toISOString(),
       // Mystery: la carta que le salió (o cuántas); el producto ya lo dice la etiqueta.
@@ -220,6 +277,14 @@ export async function loadSales(days: number | null) {
       packedAt,
       shippedAt: f?.shippedAt?.toISOString() ?? null,
       trackingNumber: f?.trackingNumber ?? null,
+      kind: order.origin === "manual" ? "manual" : order.saleType ? KIND_OF_SALE_TYPE[order.saleType] ?? null : null,
+      orderNumber: order.orderNumber,
+      dispatchedAt: dispatchedAtOf(order.statusHistory),
+      note: order.note,
+      hasVideo: Boolean(order.liveId && withVideo.has(order.liveId)),
+      spot: null,
+      condition: null,
+      paidVia: null,
       flag:
         isMystery && withCard.length < orderDraws.length
           ? "no_card"
@@ -249,7 +314,7 @@ export async function loadSales(days: number | null) {
     sales.push({
       key,
       channel: "folder",
-      buyerKey: resolve(sourceBuyerKey),
+      buyerKey: sourceBuyerKey,
       sourceBuyerKey,
       at: at.toISOString(),
       title: card ? `${card.name}` : "Carta",
@@ -258,10 +323,20 @@ export async function loadSales(days: number | null) {
       amountMxn: num(paidItem?.mxn),
       amountUsd: paidItem ? null : num(claim.price),
       imageUrl: card?.src ?? null,
-      items: card ? [{ name: card.name, code: card.code, imageUrl: card.src, valueMxn: null, packed: Boolean(f?.packedAt) }] : [],
+      items: card
+        ? [{ name: card.name, code: card.code, imageUrl: card.src, valueMxn: null, packed: Boolean(f?.packedAt), spot: spotOf(claim.listCard) }]
+        : [],
       packedAt: f?.packedAt?.toISOString() ?? null,
       shippedAt: f?.shippedAt?.toISOString() ?? null,
       trackingNumber: f?.trackingNumber ?? null,
+      kind: claim.kind === "cart" ? "cart" : "claim",
+      orderNumber: null,
+      dispatchedAt: null,
+      note: null,
+      hasVideo: false,
+      spot: spotOf(claim.listCard),
+      condition: claim.listCard?.condition ?? null,
+      paidVia: checkout ? "mercadopago" : "manual",
       flag: null,
       ref: { claimId: claim.id, listId: claim.listId },
     });
@@ -269,33 +344,46 @@ export async function loadSales(days: number | null) {
 
   sales.sort((a, b) => b.at.localeCompare(a.at));
 
-  // Compradores (ya unidos) con su nombre, contacto y si dejaron dirección.
-  const psRaw = Array.from(buyerInfo.keys())
-    .filter((key) => key.startsWith("ps:"))
-    .map((key) => key.slice(3));
-  const addresses = psRaw.length
+  // Cliente de cada comprador (se crea la primera vez) y ventas agrupadas por cliente.
+  const customerOf = await ensureCustomers(
+    Array.from(buyerInfo.entries()).map(([key, info]) => ({ key, label: info.name, avatarUrl: info.avatarUrl }))
+  );
+  for (const sale of sales) {
+    const id = customerOf.get(sale.sourceBuyerKey);
+    if (id) sale.buyerKey = `c:${id}`;
+  }
+  const customerIds = Array.from(new Set(Array.from(customerOf.values())));
+  const customers = customerIds.length
+    ? await prisma.customer.findMany({
+        where: { id: { in: customerIds } },
+        select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } },
+      })
+    : [];
+
+  // Dirección de envío de cualquiera de sus cuentas de Palmstreet.
+  const viewerKeys = customers.flatMap((c) =>
+    c.identities.map((i) => viewerKeyOfIdentity(i.key)).filter((k): k is string => Boolean(k))
+  );
+  const addresses = viewerKeys.length
     ? await prisma.shippingAddress.findMany({
-        where: { platform: PALMSTREET, buyerKey: { in: psRaw } },
+        where: { platform: PALMSTREET, buyerKey: { in: viewerKeys } },
         select: { buyerKey: true, city: true, state: true },
       })
     : [];
   const addressOf = new Map(addresses.map((row) => [`ps:${row.buyerKey}`, `${row.city}, ${row.state}`]));
 
-  const groups = new Map<string, string[]>();
-  for (const key of Array.from(buyerInfo.keys())) {
-    const primary = resolve(key);
-    groups.set(primary, [...(groups.get(primary) ?? []), key]);
-  }
-  const buyers: SaleBuyer[] = Array.from(groups.entries()).map(([primary, keys]) => {
-    const main = buyerInfo.get(primary) ?? buyerInfo.get(keys[0])!;
-    const infos = keys.map((key) => buyerInfo.get(key)!);
+  const buyers: SaleBuyer[] = customers.map((customer) => {
+    const infos = customer.identities
+      .map((i) => buyerInfo.get(i.key))
+      .filter((info): info is NonNullable<typeof info> => Boolean(info));
     return {
-      key: primary,
-      name: main.name,
-      avatarUrl: main.avatarUrl ?? infos.find((info) => info.avatarUrl)?.avatarUrl ?? null,
+      key: `c:${customer.id}`,
+      customerId: customer.id,
+      name: customer.name,
+      avatarUrl: customer.avatarUrl ?? infos.find((info) => info.avatarUrl)?.avatarUrl ?? null,
       contact: infos.find((info) => info.contact)?.contact ?? null,
-      address: keys.map((key) => addressOf.get(key)).find(Boolean) ?? null,
-      merged: keys.filter((key) => key !== primary).map((key) => ({ key, name: buyerInfo.get(key)!.name })),
+      address: customer.identities.map((i) => addressOf.get(i.key)).find(Boolean) ?? null,
+      identities: customer.identities.map((i) => ({ key: i.key, label: i.label, kind: kindOf(i.key) })),
     };
   });
 
@@ -359,25 +447,29 @@ export async function setShipped(rawKeys: unknown, shipped: boolean, trackingNum
   return keys.length;
 }
 
-const BUYER_KEY_RE = /^(ps|u|g):.{1,200}$/;
+const CUSTOMER_KEY_RE = /^c:(\d+)$/;
+const customerIdOf = (value: unknown) => {
+  const match = typeof value === "string" ? CUSTOMER_KEY_RE.exec(value) : null;
+  if (!match) throw new SalesError("Cliente inválido");
+  return Number(match[1]);
+};
 
-/** «Es la misma persona»: `from` (y lo que ya tenía unido) pasa a verse con `into`. */
+/** «Es la misma persona»: el cliente `from` se une a `into` (en toda la app). */
 export async function mergeBuyers(from: unknown, into: unknown) {
-  if (typeof from !== "string" || typeof into !== "string" || !BUYER_KEY_RE.test(from) || !BUYER_KEY_RE.test(into)) {
-    throw new SalesError("Compradores inválidos");
+  try {
+    await mergeCustomers(customerIdOf(from), customerIdOf(into));
+  } catch (error) {
+    if (error instanceof CustomerError) throw new SalesError(error.message);
+    throw error;
   }
-  const aliases = await aliasMap();
-  const primary = aliases.get(into) ?? into;
-  const source = aliases.get(from) ?? from;
-  if (primary === source) throw new SalesError("Ya están juntos");
-  await prisma.$transaction([
-    prisma.saleBuyerAlias.updateMany({ where: { primary: source }, data: { primary } }),
-    prisma.saleBuyerAlias.upsert({ where: { alias: source }, create: { alias: source, primary }, update: { primary } }),
-  ]);
 }
 
-/** Separa un comprador que se había unido a otro. */
+/** Separa una cuenta ("ps:…", "u:…", "g:…") de su cliente. */
 export async function unmergeBuyer(key: unknown) {
-  if (typeof key !== "string" || !BUYER_KEY_RE.test(key)) throw new SalesError("Comprador inválido");
-  await prisma.saleBuyerAlias.deleteMany({ where: { alias: key } });
+  try {
+    await splitIdentity(String(key ?? ""));
+  } catch (error) {
+    if (error instanceof CustomerError) throw new SalesError(error.message);
+    throw error;
+  }
 }

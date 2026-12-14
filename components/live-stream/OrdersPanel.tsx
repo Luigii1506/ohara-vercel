@@ -38,8 +38,11 @@ import {
   ShoppingBag,
   Undo2,
   X,
+  UserRound,
 } from "lucide-react";
+import Link from "next/link";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
+import { customerHrefForViewer } from "@/lib/customers/links";
 import { Avatar, EmptyState, money, timeOf } from "@/components/live-stream/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -641,6 +644,9 @@ function RowMenu({
         <button type="button" onClick={run(onOpen)} className={item}>
           <ReceiptText className="h-4 w-4 text-slate-400" /> Ver la orden
         </button>
+        <Link href={customerHrefForViewer(order)} className={item}>
+          <UserRound className="h-4 w-4 text-slate-400" /> Ver cliente
+        </Link>
       </PopoverContent>
     </Popover>
   );

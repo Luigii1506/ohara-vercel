@@ -16,6 +16,8 @@ import {
   Truck,
   X,
 } from "lucide-react";
+import Link from "next/link";
+import { customerHrefForViewer } from "@/lib/customers/links";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Avatar, EmptyState, money } from "@/components/live-stream/ui";
 import {
@@ -293,7 +295,9 @@ function BuyerCard({
       <header className="flex items-start gap-2">
         <Avatar name={buyer.username} url={buyer.avatarUrl} size={36} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-bold text-slate-900">@{buyer.username}</span>
+          <Link href={customerHrefForViewer(buyer)} title="Ver ficha del cliente" className="truncate font-bold text-slate-900 hover:underline">
+            @{buyer.username}
+          </Link>
           <span className="line-clamp-2 text-xs text-slate-500">{buyer.summary}</span>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">

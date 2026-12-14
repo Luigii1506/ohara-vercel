@@ -62,7 +62,7 @@ export type Profile = {
 };
 
 export type ViewerDetail = {
-  viewer: ViewerItem & { ownerNotes: string | null; aliases: string[]; profile: Profile | null; profiledAt: string | null };
+  viewer: ViewerItem & { viewerKey?: string; ownerNotes: string | null; aliases: string[]; profile: Profile | null; profiledAt: string | null };
   messages: { id: number; text: string | null; createdAt: string; liveId: string | null }[];
   purchases: { orders: number; units: number; lives: number; recent: string[]; lastAt: string | null };
   lore: { id: number; kind: LoreKind; title: string }[];

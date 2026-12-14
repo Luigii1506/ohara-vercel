@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Film, Link2, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { customerHrefForViewer } from "@/lib/customers/links";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import RecordingPlayer, { type VideoMark } from "@/components/live-stream/RecordingPlayer";
 import { isPlayable, type RecordingView } from "@/lib/live-stream/recordingTime";
@@ -232,7 +234,13 @@ export default function OrderDetailDialog({
                 </span>
               )}
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="truncate text-xl font-black text-slate-900">{order.username}</span>
+                <Link
+                  href={customerHrefForViewer(order)}
+                  title="Ver ficha del cliente"
+                  className="truncate text-xl font-black text-slate-900 hover:underline"
+                >
+                  {order.username}
+                </Link>
                 <span className="flex flex-wrap items-center gap-1.5">
                   <StatusBadge status={order.status} />
                   {order.firstPurchase && (

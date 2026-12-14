@@ -1,0 +1,244 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ChevronRight, Crown, FolderOpen, MapPin, Radio, RefreshCw, Search, Sparkles, StickyNote, X } from "lucide-react";
+import { Avatar } from "@/components/live-stream/ui";
+import type { CustomerListItem } from "@/lib/customers/profile";
+
+/**
+ * /admin/clientes: cada persona una vez, con todas sus cuentas (Palmstreet,
+ * carpeta, invitado). Tocar = su ficha.
+ */
+
+type Filter = "all" | "buyers" | "vip" | "toShip";
+type Sort = "recent" | "spent" | "chat";
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: "all", label: "Todos" },
+  { key: "buyers", label: "Compraron" },
+  { key: "toShip", label: "Por enviar" },
+  { key: "vip", label: "VIP" },
+];
+const SORTS: { key: Sort; label: string }[] = [
+  { key: "recent", label: "Recientes" },
+  { key: "spent", label: "Más gastado" },
+  { key: "chat", label: "Más chat" },
+];
+
+const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
+const norm = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+const ago = (iso: string | null) => {
+  if (!iso) return null;
+  const days = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000);
+  if (days <= 0) return "hoy";
+  if (days === 1) return "ayer";
+  if (days < 30) return `hace ${days} d`;
+  if (days < 365) return `hace ${Math.floor(days / 30)} m`;
+  return `hace ${Math.floor(days / 365)} a`;
+};
+const lastActivity = (c: CustomerListItem) =>
+  Math.max(c.stats.lastSaleAt ? Date.parse(c.stats.lastSaleAt) : 0, c.lastSeenAt ? Date.parse(c.lastSeenAt) : 0);
+
+export default function CustomersClient() {
+  const [items, setItems] = useState<CustomerListItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const [sort, setSort] = useState<Sort>("recent");
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/customers", { cache: "no-store" });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
+      setItems(json.customers);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo cargar");
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => {
+    load();
+  }, []);
+
+  const counts = useMemo(() => {
+    const list = items ?? [];
+    return {
+      all: list.length,
+      buyers: list.filter((c) => c.stats.salesCount > 0).length,
+      toShip: list.filter((c) => c.stats.toShip > 0).length,
+      vip: list.filter((c) => c.vip).length,
+    };
+  }, [items]);
+
+  const visible = useMemo(() => {
+    const needle = norm(query.trim().replace(/^@+/, ""));
+    return (items ?? [])
+      .filter((c) => {
+        if (filter === "buyers" && c.stats.salesCount === 0) return false;
+        if (filter === "toShip" && c.stats.toShip === 0) return false;
+        if (filter === "vip" && !c.vip) return false;
+        if (!needle) return true;
+        return norm([c.name, ...c.identities.map((i) => i.label)].join(" ")).includes(needle);
+      })
+      .sort((a, b) =>
+        sort === "spent"
+          ? b.stats.totalMxn - a.stats.totalMxn
+          : sort === "chat"
+            ? b.messages - a.messages
+            : lastActivity(b) - lastActivity(a)
+      );
+  }, [items, query, filter, sort]);
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-3 pb-24 pt-4 sm:px-4 [&>*]:shrink-0">
+      <header className="flex items-end justify-between gap-3">
+        <div className="flex flex-col">
+          <h1 className="text-2xl font-black tracking-tight text-slate-900">Clientes</h1>
+          <span className="text-sm text-slate-500">
+            {items ? `${counts.all} personas` : "Cargando…"}
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+        <select
+          value={sort}
+          onChange={(event) => setSort(event.target.value as Sort)}
+          aria-label="Ordenar"
+          className="h-10 rounded-full bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm ring-1 ring-slate-900/5"
+        >
+          {SORTS.map((s) => (
+            <option key={s.key} value={s.key}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={load}
+          aria-label="Actualizar"
+          className="grid h-10 w-10 place-items-center rounded-full bg-white text-slate-500 shadow-sm ring-1 ring-slate-900/5 hover:text-slate-900"
+        >
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+        </button>
+        </div>
+      </header>
+
+      {error && (
+        <div className="flex items-center justify-between gap-2 rounded-2xl bg-red-50 px-4 py-2.5 text-sm text-red-700 ring-1 ring-red-100">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError(null)} aria-label="Cerrar">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <div className="sticky top-0 z-10 -mx-3 flex flex-col gap-2 bg-slate-50/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
+        <label className="flex h-11 items-center gap-2 rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-900/5">
+          <Search className="h-4 w-4 shrink-0 text-slate-400" />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Buscar por nombre o usuario…"
+            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery("")} aria-label="Borrar búsqueda" className="text-slate-400">
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </label>
+        <div className="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0">
+          <div className="flex gap-1">
+            {FILTERS.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => setFilter(f.key)}
+                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
+                  filter === f.key ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"
+                }`}
+              >
+                {f.label}
+                <span className={filter === f.key ? "text-white/60" : "text-slate-400"}>{counts[f.key]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {!items && loading ? (
+        <div className="flex flex-col gap-2">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="h-[68px] animate-pulse rounded-2xl bg-white/70" />
+          ))}
+        </div>
+      ) : visible.length === 0 ? (
+        <p className="rounded-3xl bg-white px-4 py-12 text-center text-sm text-slate-500 ring-1 ring-slate-900/5">
+          {query ? `Nadie con “${query}”.` : "Nadie por aquí todavía."}
+        </p>
+      ) : (
+        <ul className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5">
+          {visible.slice(0, 400).map((c) => (
+            <li key={c.id} className="border-b border-slate-100 last:border-0">
+              <CustomerRow customer={c} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
+  const onPalmstreet = c.identities.some((i) => i.kind === "ps");
+  const onFolder = c.identities.some((i) => i.kind !== "ps");
+  const seen = ago(c.stats.lastSaleAt ?? c.lastSeenAt);
+  return (
+    <Link href={`/admin/clientes/${c.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50">
+      <span className="relative">
+        <Avatar name={c.name} url={c.avatarUrl} size={40} />
+        {c.vip && (
+          <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-amber-400 ring-2 ring-white">
+            <Crown className="h-3 w-3 text-amber-950" />
+          </span>
+        )}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <b className="truncate text-sm text-slate-900">{c.name}</b>
+          {onPalmstreet && <Radio className="h-3 w-3 shrink-0 text-rose-400" aria-label="Palmstreet" />}
+          {onFolder && <FolderOpen className="h-3 w-3 shrink-0 text-sky-400" aria-label="Carpeta" />}
+        </span>
+        <span className="flex min-w-0 items-center gap-2 text-xs text-slate-400">
+          {seen && <span className="shrink-0">{seen}</span>}
+          {c.messages > 0 && <span className="shrink-0">{c.messages.toLocaleString("es-MX")} msgs</span>}
+          {c.hasMuse && <Sparkles className="h-3 w-3 shrink-0 text-violet-400" aria-label="Perfil de Muse" />}
+          {c.hasAddress && <MapPin className="h-3 w-3 shrink-0 text-emerald-500" aria-label="Tiene dirección" />}
+          {c.hasNotes && <StickyNote className="h-3 w-3 shrink-0 text-amber-500" aria-label="Tiene notas" />}
+        </span>
+      </span>
+      {c.stats.salesCount > 0 && (
+        <span className="flex shrink-0 flex-col items-end">
+          <b className="text-sm tabular-nums text-slate-900">{mxn(c.stats.totalMxn)}</b>
+          {c.stats.toShip > 0 ? (
+            <span className="text-xs font-semibold text-amber-600">{c.stats.toShip} por enviar</span>
+          ) : (
+            <span className="text-xs text-slate-400">
+              {c.stats.salesCount} compra{c.stats.salesCount === 1 ? "" : "s"}
+            </span>
+          )}
+        </span>
+      )}
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+    </Link>
+  );
+}

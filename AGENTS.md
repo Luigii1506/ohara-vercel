@@ -497,13 +497,34 @@ nada de "Entregado").
   devueltas) y **folder** (UserListClaim `PAID`, sin reservas `reserved:`; pesos del link de Mercado Pago si lo hubo).
 - Estado: `SaleFulfillment` (`saleKey` = `stream:<orderId>` | `mystery:<orderId>` | `folder:<claimId>`: `packedAt`, `shippedAt`,
   `trackingNumber`). El empacado de Mystery es `MysteryDraw.packedAt` (el mismo de /admin/mystery → Empaque).
-- Compradores: `ps:<viewerKeyOf>` (Palmstreet; mismo usuario con/sin userId = uno), `u:<userId>` / `g:<guestKey>` (carpeta).
-  Se unen A MANO («Es la misma persona», `SaleBuyerAlias` alias → primary; «Separar»). Mismo nombre en otro canal = solo
-  sugerencia con botón «Unir».
+- Compradores = Clientes (ver abajo): cada venta trae su cuenta (`sourceBuyerKey`) y se agrupa por `c:<customerId>`.
+  Se unen A MANO («Es la misma persona» = `mergeCustomers`; «Separar» = `splitIdentity`). Mismo nombre en otro canal =
+  solo sugerencia con botón «Unir». `SaleBuyerAlias` es obsoleta (el backfill la convierte).
 - API `app/api/admin/sales` (GET `?days=30|90|365|all`; POST `op: pack | ship | merge | unmerge`).
 - UI `components/sales/SalesClient.tsx`: números (por empacar / por enviar / vendido), filtros de etapa y canal, buscador
   (comprador, carta, producto, guía), tarjeta por comprador (✓ por venta, «Empacar», «Marcar enviado» + guía opcional) y
   ⋯ → «Marcar enviadas las de antes de…» (arranque: lo viejo ya se mandó).
+
+---
+
+## 👥 Clientes (`/admin/clientes`)
+
+Una persona = un `Customer` con varias `CustomerIdentity` (`key` única): `ps:<viewerKeyOf>` (Palmstreet: userId o
+`name:<usuario>`), `u:<User.id>` (carpeta con cuenta), `g:<guestKey sha256>` (invitado de carpeta). Todo lo que lee
+de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
+
+- `lib/customers/index.ts`: `ensureCustomers` (crea al cliente la primera vez que ve la cuenta; Ventas lo llama en
+  cada carga), `mergeCustomers` (mueve las cuentas; el viejo queda con `mergedIntoId`), `splitIdentity`,
+  `siblingKeys`, `resolveCustomerRef` (id o cuenta → cliente), `unifyPalmstreetNames` (única unión automática:
+  `ps:name:x` + `ps:<id>` del mismo usuario de Palmstreet). Backfill idempotente: `npm run customers:backfill [-- --dry]`.
+- Conectado: **Ventas** agrupa por cliente; **VIP** (`getVipMatcher`) también vale para las otras cuentas de Palmstreet
+  del cliente; **Envíos** (`addressesFor`) usa la dirección de cualquiera de sus cuentas.
+- Ficha `lib/customers/profile.ts` + `app/api/admin/customers/[ref]` (GET; POST `op: notes | rename | merge | split | vip`).
+  `/admin/clientes/<id o cuenta>`: con una cuenta (`ps:…`, `?name=`) crea el cliente y salta a su id. Pestañas Compras
+  (`CustomerSales` de `SalesClient`: empacar/enviar igual que Ventas), Chat, Muse (`LiveViewer`; `!olvidame` = nada de
+  Muse, las compras siguen) y Envío (dirección, link `/envio`, guías). Notas privadas en `Customer.ownerNotes`.
+- Links a la ficha (`lib/customers/links.ts`): Ventas, detalle de orden, ⋯ de la orden en Compras, Comunidad (Muse),
+  Envíos y el panel del dueño de la carpeta. Muse nunca recibe datos de aquí (contacto, dirección, pagos).
 
 ---
 

@@ -2326,6 +2326,8 @@ model SaleFulfillment {
   updatedAt      DateTime  @updatedAt
 }
 
+/// OBSOLETO: las uniones ahora viven en Customer/CustomerIdentity (se migraron con
+/// scripts/customers-backfill.ts). Se deja la tabla para no borrar datos.
 /// "Es la misma persona": un comprador (`alias`) se ve junto con otro (`primary`).
 /// Llaves: "ps:<userId|name:usuario>" (Palmstreet) · "u:<userId>" / "g:<guestKey>" (carpeta).
 model SaleBuyerAlias {
@@ -2334,4 +2336,38 @@ model SaleBuyerAlias {
   createdAt DateTime @default(now())
 
   @@index([primary])
+}
+
+/// Cliente: UNA persona que te compra, venga de donde venga (stream, Mystery,
+/// carpeta). Sus cuentas son CustomerIdentity; unir clientes = mover identidades.
+/// Todo lo de la persona (perfil de Muse, compras, chat, VIP, dirección, guías)
+/// se encuentra por sus identidades. Ficha: /admin/clientes/[id].
+model Customer {
+  id           Int                @id @default(autoincrement())
+  name         String
+  avatarUrl    String?
+  /// Notas privadas del dueño (NO van a Muse; las de Muse viven en LiveViewer.ownerNotes).
+  ownerNotes   String?
+  /// Se unió a otro cliente: sus identidades ya se movieron; queda para redirigir enlaces viejos.
+  mergedIntoId Int?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  identities   CustomerIdentity[]
+
+  @@index([mergedIntoId])
+}
+
+/// Una cuenta de un cliente. `key` = "ps:<viewerKey>" (Palmstreet: userId o
+/// name:usuario, igual que LiveViewer/ShippingAddress) | "u:<User.id>" (cuenta web)
+/// | "g:<sha256 de la llave de invitado>" (carpeta sin cuenta).
+model CustomerIdentity {
+  id         Int      @id @default(autoincrement())
+  key        String   @unique
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// Nombre visible en esa cuenta (@usuario o el nombre que escribió).
+  label      String
+  createdAt  DateTime @default(now())
+
+  @@index([customerId])
 }

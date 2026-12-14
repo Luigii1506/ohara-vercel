@@ -1,0 +1,96 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
+import {
+  CustomerError,
+  mergeCustomers,
+  renameCustomer,
+  resolveCustomerRef,
+  setCustomerNotes,
+  splitIdentity,
+} from "@/lib/customers";
+import { customerProfile } from "@/lib/customers/profile";
+import { addVip, OrderQueueError, removeVip } from "@/lib/live-stream/orderQueue";
+import { pushOverlayState } from "@/lib/live-stream/overlayPush";
+
+/**
+ * Ficha de un cliente. `ref` = id del cliente o una identidad ("ps:…", "u:…", "g:…";
+ * se crea el cliente si no existía). Solo ADMIN (middleware de /api/admin).
+ *
+ *   GET                                         la ficha (con `id` vigente: tras unir, el de destino)
+ *   POST { op: "notes", notes }                 notas privadas
+ *   POST { op: "rename", name }
+ *   POST { op: "merge", into }                  «Es la misma persona» (este pasa a `into`)
+ *   POST { op: "split", key }                   separar una cuenta
+ *   POST { op: "vip", on, until? }              VIP en su cuenta de Palmstreet
+ */
+
+export const dynamic = "force-dynamic";
+
+const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
+
+async function idOf(ref: string, label?: string | null) {
+  return resolveCustomerRef(ref, label);
+}
+
+export async function GET(request: NextRequest, { params }: { params: { ref: string } }) {
+  const id = await idOf(params.ref, request.nextUrl.searchParams.get("name"));
+  if (!id) return bad("Cliente no encontrado", 404);
+  const profile = await customerProfile(id);
+  if (!profile) return bad("Cliente no encontrado", 404);
+  return NextResponse.json({ profile });
+}
+
+export async function POST(request: NextRequest, { params }: { params: { ref: string } }) {
+  const id = await idOf(params.ref);
+  if (!id) return bad("Cliente no encontrado", 404);
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  try {
+    switch (body.op) {
+      case "notes":
+        await setCustomerNotes(id, body.notes);
+        return NextResponse.json({ ok: true, id });
+      case "rename":
+        await renameCustomer(id, body.name);
+        return NextResponse.json({ ok: true, id });
+      case "merge": {
+        const into = await idOf(String(body.into ?? ""));
+        if (!into) return bad("Cliente destino no encontrado", 404);
+        return NextResponse.json({ ok: true, id: await mergeCustomers(id, into) });
+      }
+      case "split":
+        return NextResponse.json({ ok: true, id, newId: await splitIdentity(String(body.key ?? "")) });
+      case "vip": {
+        const profile = await customerProfile(id);
+        if (!profile?.palmstreet) return bad("No tiene cuenta de Palmstreet");
+        if (body.on === false) {
+          // Quita el VIP de todas sus cuentas de Palmstreet.
+          let removed = 0;
+          for (const identity of profile.identities.filter((i) => i.kind === "ps")) {
+            const viewerKey = identity.key.slice(3);
+            const userId = viewerKey.startsWith("name:") ? null : viewerKey;
+            removed += await removeVip({ userId, username: identity.label })
+              .then((r) => r.removed)
+              .catch(() => 0);
+          }
+          if (!removed) return bad("No estaba en la lista de VIPs", 404);
+        } else {
+          const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+          await addVip({
+            username: profile.palmstreet.username,
+            userId: profile.palmstreet.userId,
+            until: body.until,
+            by: `Clientes${session?.name ? ` (${session.name})` : ""}`,
+          });
+        }
+        await pushOverlayState().catch(() => {});
+        return NextResponse.json({ ok: true, id });
+      }
+      default:
+        return bad("op: notes | rename | merge | split | vip");
+    }
+  } catch (error) {
+    if (error instanceof CustomerError) return bad(error.message);
+    if (error instanceof OrderQueueError) return bad(error.message, error.status);
+    throw error;
+  }
+}

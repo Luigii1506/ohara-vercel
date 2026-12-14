@@ -4,10 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Loader2, MapPin, PackageCheck, ShieldCheck } from "lucide-react";
 import type { AddressFieldErrors } from "@/lib/shipping/address";
 import { AddressFields, AddressSummary, EMPTY_ADDRESS, toDraft, type AddressDraft } from "./AddressFields";
+import PersonalEnvio from "./PersonalEnvio";
+import { Shell } from "./EnvioShell";
 
 /**
  * Formulario de envío para compradores del stream.
- *  - /envio/<token>: link personal que manda Ohara (ya sabemos quién es).
+ *  - /envio/<token>: link personal que manda Ohara (PersonalEnvio: datos tapados).
  *  - /envio: formulario abierto; al final da un código para escribir en el
  *    chat del live ("!envio 1234") y así confirmar que es su cuenta.
  */
@@ -18,8 +20,14 @@ type LinkInfo =
 
 const OPEN_TOKEN_KEY = "ohara-envio-token";
 
-export default function EnvioClient({ token: personalToken }: { token?: string }) {
-  const [token, setToken] = useState<string | null>(personalToken ?? null);
+export default function EnvioClient({ token }: { token?: string }) {
+  return token ? <PersonalEnvio token={token} /> : <OpenEnvio />;
+}
+
+/** Formulario abierto (/envio): usuario de Palmstreet + dirección → código para el chat. */
+function OpenEnvio() {
+  const personalToken: string | undefined = undefined;
+  const [token, setToken] = useState<string | null>(null);
   const [info, setInfo] = useState<LinkInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [fatal, setFatal] = useState<string | null>(null);
@@ -250,13 +258,6 @@ function CodeCard({ code }: { code: string }) {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="mx-auto flex min-h-[70vh] w-full max-w-xl flex-col gap-5 px-4 py-8 sm:py-12">
-      <div className="flex flex-col gap-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">{children}</div>
-    </main>
-  );
-}
 
 /** Revisión rápida en el navegador (el servidor vuelve a validar al guardar). */
 function quickCheck(a: AddressDraft, username: string) {

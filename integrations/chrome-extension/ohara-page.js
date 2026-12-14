@@ -2,8 +2,9 @@
  * Ohara Live — en las páginas /admin de Ohara.
  *
  * Puente con el panel de Envíos: marca <html data-ohara-ext="versión"> para que
- * el panel sepa que la extensión está, y pasa "Generar guía" al service worker
- * (que abre J&T). Los datos van por mensajes, nunca en la URL.
+ * el panel sepa que la extensión está, y pasa "Generar guía" (abre J&T) y
+ * "Mandar link" (abre el chat de Palmstreet con el mensaje escrito) al service
+ * worker. Los datos van por mensajes, nunca en la URL.
  */
 (() => {
   const VERSION = chrome.runtime.getManifest().version;
@@ -26,7 +27,22 @@
   window.addEventListener("message", (event) => {
     if (event.source !== window || event.origin !== location.origin) return;
     const data = event.data;
-    if (!data || data.source !== "ohara-page" || data.type !== "jt_fill" || !data.payload) return;
+    if (!data || data.source !== "ohara-page") return;
+    if (data.type === "ps_message") {
+      try {
+        chrome.runtime.sendMessage(
+          { type: "ps_message", userId: data.userId, username: data.username, text: data.text },
+          (res) => {
+            const ok = !chrome.runtime.lastError && Boolean(res && res.ok);
+            window.postMessage({ source: "ohara-ext", type: "ps_message_ack", requestId: data.requestId, ok }, location.origin);
+          }
+        );
+      } catch (_) {
+        window.postMessage({ source: "ohara-ext", type: "ps_message_ack", requestId: data.requestId, ok: false }, location.origin);
+      }
+      return;
+    }
+    if (data.type !== "jt_fill" || !data.payload) return;
     try {
       chrome.runtime.sendMessage({ type: "jt_fill", payload: data.payload }, (res) => {
         const ok = !chrome.runtime.lastError && Boolean(res && res.ok);

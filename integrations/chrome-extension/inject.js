@@ -27,6 +27,13 @@
  *     cantidad, disponibilidad y precio de cada producto: Ohara avisa si la
  *     cantidad del producto del mystery no cuadra con las cartas del pool.
  *
+ *  6. Las direcciones de «Ready to ship» (Shipping orders: POST
+ *     /oms/order/bundle/users/summary, la misma que pide esa página), cada
+ *     ~10 min en cualquier página del portal. Solo sale usuario, nombre de
+ *     quien recibe, calle, línea 2, ciudad, estado, C.P., país y cuántas
+ *     órdenes esperan: Ohara arma el link /envio para que el comprador confirme
+ *     y agregue su teléfono. Nada de pagos, notas ni ids de orden.
+ *
  * Todo se pasa a content.js con window.postMessage.
  */
 (() => {
@@ -491,10 +498,93 @@
     }
   }
 
+  // ── 6. Direcciones de «Ready to ship» ─────────────────────────────────
+  const SHIP_EVERY_MS = 10 * 60000;
+  const SHIP_RESEND_MS = 60 * 60000;
+  const SHIP_PAGE = 30;
+  const SHIP_MAX_PAGES = 30;
+  let shipSyncing = false;
+  let lastShipAt = 0;
+  let lastShipPosted = "";
+  let lastShipPostedAt = 0;
+
+  const shipBody = (page) => ({
+    page_size: SHIP_PAGE,
+    page_index: page,
+    shipment_method: "standard",
+    shipment_status: "pending",
+    payment_status: "",
+    order_source: "",
+    start_time: null,
+    end_time: null,
+    include_orders: true, // igual que la página (solo se leen los campos de arriba)
+    sort_by: { field: "order_count", order: "desc" },
+    key_word: "",
+    country_state: null,
+    group_by: "address_snapshot",
+    live_ids: null,
+    purge_ids: null,
+    include_free_shipping_order_item: true,
+    is_ignore_in_package_order: true,
+  });
+
+  async function syncShipping() {
+    if (shipSyncing || !apiBase || !apiHeaders) return;
+    if (Date.now() - lastShipAt < SHIP_EVERY_MS) return;
+    shipSyncing = true;
+    lastShipAt = Date.now();
+    try {
+      const buyers = [];
+      let complete = false;
+      for (let page = 1; page <= SHIP_MAX_PAGES; page += 1) {
+        const res = await apiPost("/oms/order/bundle/users/summary", shipBody(page));
+        const data = res && res.data;
+        // Error: no mandar una lectura a medias (se reintenta en el siguiente ciclo).
+        if (!data || !Array.isArray(data.list)) return;
+        for (const row of data.list) {
+          const user = row && row.user;
+          const addr = row && row.shipping_to_address;
+          if (!user || !addr || !text(addr.address_line1) || !text(addr.zip_code)) continue;
+          const name = addr.recipient_name || user.recipient_name || {};
+          buyers.push({
+            userId: text(user.user_id),
+            username: text(user.name),
+            firstName: text(name.first_name),
+            lastName: text(name.last_name),
+            line1: text(addr.address_line1),
+            line2: text(addr.address_line2),
+            city: text(addr.city),
+            state: text(addr.state),
+            postalCode: text(addr.zip_code),
+            country: text(addr.country),
+            orderCount: num(row.order_count),
+            oldestOrderAt: text(row.oldest_order_date),
+          });
+        }
+        const totalPages = num(data.total_page);
+        if (data.list.length < SHIP_PAGE || (totalPages !== null && page >= totalPages)) {
+          complete = true;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 800)); // sin prisa: no saturar su API
+      }
+      const payload = { complete, buyers };
+      const key = JSON.stringify(payload);
+      if (key === lastShipPosted && Date.now() - lastShipPostedAt < SHIP_RESEND_MS) return;
+      lastShipPosted = key;
+      lastShipPostedAt = Date.now();
+      post({ type: "shipping", t: Date.now(), data: payload });
+    } catch (_) {
+    } finally {
+      shipSyncing = false;
+    }
+  }
+
   // Chrome frena los timers de pestañas en segundo plano a ~1/min: suficiente.
   setInterval(() => {
     if (Date.now() - lastSyncAt >= ORDERS_EVERY_MS) syncOrders();
     scanRecordings(); // se frena sola (1 vez cada 6 h)
     syncStock(); // se frena sola (1 vez cada 3 min)
+    syncShipping(); // se frena sola (1 vez cada 10 min)
   }, 30000);
 })();

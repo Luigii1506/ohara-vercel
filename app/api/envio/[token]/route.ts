@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, { params }: { params: { token: s
   if (!tokenOk(params.token) || rateLimited(`envio-get:${clientIp(request.headers)}`, 60, 10 * 60 * 1000)) {
     return NextResponse.json({ error: "Link no válido" }, { status: 404 });
   }
-  const link = await readLink(params.token);
+  const link = await readLink(params.token, true);
   if (!link) return NextResponse.json({ error: "Este link ya venció o no existe." }, { status: 404 });
   return NextResponse.json(link, { headers: { "Cache-Control": "no-store" } });
 }

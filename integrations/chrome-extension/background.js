@@ -362,6 +362,54 @@ async function flushStock() {
   }
 }
 
+// ── Direcciones de «Ready to ship»: solo la lectura más reciente ──────────
+async function queueShipping(data) {
+  await chrome.storage.local.set({ shippingPending: { at: Date.now(), data } });
+  flushShipping();
+}
+
+let shippingFlushing = false;
+async function flushShipping() {
+  if (shippingFlushing) return;
+  shippingFlushing = true;
+  try {
+    const { shippingPending } = await chrome.storage.local.get("shippingPending");
+    if (!shippingPending) return;
+    const result = await post({ shippingAddresses: shippingPending.data });
+    if (!result.ok) return; // se reintenta con la siguiente lectura
+    const { shippingPending: now } = await chrome.storage.local.get("shippingPending");
+    if (now && now.at === shippingPending.at) await chrome.storage.local.remove("shippingPending");
+    const count = Array.isArray(shippingPending.data.buyers) ? shippingPending.data.buyers.length : 0;
+    await setStatus({ lastShippingAt: Date.now(), shippingCount: count });
+  } finally {
+    shippingFlushing = false;
+  }
+}
+
+// ── Mensaje con el link de envío (panel «Por confirmar» → chat de Palmstreet) ──
+// Abre el chat del comprador y ps-message.js DEJA ESCRITO el mensaje. Nunca lo
+// envía: el dueño lo revisa y presiona Enter.
+const PS_MESSAGE_TTL_MS = 3 * 60_000;
+const PS_MESSAGE_URL = "https://seller.palmstreet.com/seller/message/index?user_id=";
+
+async function openPalmstreetChat(message) {
+  const userId = String(message.userId || "");
+  const text = String(message.text || "");
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(userId) || !text || text.length > 1000) throw new Error("Datos inválidos");
+  await chrome.storage.session.set({
+    psMessagePending: { userId, username: String(message.username || "").slice(0, 80), text, at: Date.now() },
+  });
+  await chrome.tabs.create({ url: PS_MESSAGE_URL + encodeURIComponent(userId), active: true });
+}
+
+async function takePalmstreetMessage(userId) {
+  const { psMessagePending: pending } = await chrome.storage.session.get("psMessagePending");
+  if (!pending || Date.now() - pending.at > PS_MESSAGE_TTL_MS) return null;
+  if (userId && pending.userId !== userId) return null;
+  await chrome.storage.session.remove("psMessagePending");
+  return pending;
+}
+
 let helloTimer = null;
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object") return false;
@@ -398,6 +446,24 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (cfg.enabled) queueStock(message.data).catch(() => {});
     });
     return false;
+  }
+  // Direcciones de «Ready to ship» (portal): aparte de la cola del chat.
+  if (message.type === "shipping" && message.data && Array.isArray(message.data.buyers) && sender.url?.startsWith("https://seller.palmstreet.com/")) {
+    getConfig().then((cfg) => {
+      if (cfg.enabled) queueShipping(message.data).catch(() => {});
+    });
+    return false;
+  }
+  // ── Link de envío por el chat de Palmstreet (panel → ps-message.js) ─────────
+  if (message.type === "ps_message" && isOharaAdmin(sender)) {
+    openPalmstreetChat(message)
+      .then(() => sendResponse({ ok: true }))
+      .catch((error) => sendResponse({ ok: false, error: String(error && error.message ? error.message : error) }));
+    return true;
+  }
+  if (message.type === "ps_message_take" && sender.url && sender.url.startsWith("https://seller.palmstreet.com/seller/message")) {
+    takePalmstreetMessage(typeof message.userId === "string" ? message.userId : null).then(sendResponse);
+    return true;
   }
   // ── Guías de J&T (panel de Envíos → jt-fill.js) ──────────────────────────
   if (message.type === "jt_fill" && message.payload && isOharaAdmin(sender)) {

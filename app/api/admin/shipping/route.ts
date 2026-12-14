@@ -3,7 +3,8 @@ import { getToken } from "next-auth/jwt";
 import prisma from "@/lib/prisma";
 import { getCurrentLiveId } from "@/lib/live-stream/orderQueue";
 import { validateAddress } from "@/lib/shipping/address";
-import { confirmDraftForBuyer, createPersonalLink, upsertAddress } from "@/lib/shipping/links";
+import { confirmQueue } from "@/lib/shipping/confirmQueue";
+import { confirmDraftForBuyer, createPersonalLink, markAddressReviewed, upsertAddress } from "@/lib/shipping/links";
 import {
   cancelShipment,
   prepareGuide,
@@ -15,7 +16,9 @@ import {
 /**
  * Envíos del live (/admin/live-stream → Envíos). Solo ADMIN (middleware).
  *  GET ?liveId=                 compradores del live con dirección y guía, pendientes, ajustes.
- *  POST op=link                 link personal para un comprador → { url }
+ *  GET ?view=confirm            «Por confirmar»: a quién mandarle su link (lib/shipping/confirmQueue).
+ *  POST op=link                 link personal (anula el anterior) → { url, message }
+ *  POST op=review_ok            el dueño revisó un cambio de dirección hecho por link
  *  POST op=save_address         el dueño escribe/corrige una dirección
  *  POST op=confirm_draft        el dueño confirma una dirección del formulario abierto
  *  POST op=delete_draft         descarta una pendiente
@@ -31,7 +34,14 @@ const buyerOf = (body: Record<string, unknown>) => ({
   username: String(body.username ?? "").replace(/^@+/, "").trim(),
 });
 
+/** Mensaje para el chat de Palmstreet. Una sola línea: ahí Enter = enviar. */
+const linkMessage = (username: string, url: string) =>
+  `Hola @${username} 👋 Soy Ohara TCG. Para mandarte tus compras necesito confirmar tus datos de envío: ${url} · Es tu link personal (no lo compartas), vence en 7 días. Ahí ves tus datos tapados, los confirmas y agregas tu teléfono. ¡Gracias!`;
+
 export async function GET(request: NextRequest) {
+  if (request.nextUrl.searchParams.get("view") === "confirm") {
+    return NextResponse.json({ rows: await confirmQueue() }, { headers: { "Cache-Control": "no-store" } });
+  }
   const requested = request.nextUrl.searchParams.get("liveId");
   const liveId = requested && requested !== "all" ? requested : await getCurrentLiveId();
   return NextResponse.json(await shippingOverview(liveId), { headers: { "Cache-Control": "no-store" } });
@@ -45,7 +55,14 @@ export async function POST(request: NextRequest) {
       if (!buyer.username) return NextResponse.json({ error: "Falta el comprador" }, { status: 400 });
       const token = await createPersonalLink(buyer);
       const origin = request.headers.get("origin") || request.nextUrl.origin;
-      return NextResponse.json({ url: `${origin}/envio/${token}` });
+      const url = `${origin}/envio/${token}`;
+      return NextResponse.json({ url, message: linkMessage(buyer.username, url) });
+    }
+    case "review_ok": {
+      const buyerKey = String(body.buyerKey ?? "");
+      if (!buyerKey) return NextResponse.json({ error: "Falta el comprador" }, { status: 400 });
+      await markAddressReviewed(buyerKey);
+      return NextResponse.json({ ok: true });
     }
     case "save_address": {
       const buyer = buyerOf(body);

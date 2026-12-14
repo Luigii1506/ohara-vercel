@@ -2107,6 +2107,41 @@ model ShippingAddress {
   /// Cómo se confirmó que es suya: "link" (link personal), "chat" (código en el chat) u "owner".
   verifiedBy    String
   lastUsedAt    DateTime?
+  /// Alguien la cambió desde el link teniendo ya una guardada: el dueño la revisa
+  /// antes de hacer otra guía (nadie desvía un paquete en silencio).
+  pendingReview Boolean   @default(false)
+  /// La dirección de antes del cambio (para comparar en la revisión).
+  previous      Json?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([platform, buyerKey])
+}
+
+/// La dirección que Palmstreet tiene del comprador (Seller Hub → Shipping orders →
+/// Ready to ship), leída por la extensión. Sin teléfono: no es una dirección lista
+/// para guía; el link /envio la muestra tapada para que el comprador la confirme.
+model PlatformShippingSnapshot {
+  id            Int       @id @default(autoincrement())
+  platform      String    @default("palmstreet")
+  buyerKey      String
+  userId        String?
+  username      String
+  recipientName String
+  /// address_line1 (calle y número).
+  street        String
+  /// address_line2: a veces la colonia, a veces una referencia.
+  line2         String?
+  city          String
+  /// Nombre como lo usa J&T ("Ciudad de México"); stateCode = el de Palmstreet (CMX).
+  state         String
+  stateCode     String?
+  postalCode    String
+  /// Colonia adivinada con el C.P. (lib/shipping/postal.ts); null = no se pudo.
+  coloniaGuess  String?
+  pendingOrders Int       @default(0)
+  oldestOrderAt DateTime?
+  seenAt        DateTime  @default(now())
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -2130,6 +2165,11 @@ model ShippingLink {
   submittedAt DateTime?
   confirmedAt DateTime?
   expiresAt   DateTime
+  /// Link personal: cuántas veces y cuándo se abrió (se ve en el panel).
+  openCount    Int       @default(0)
+  lastOpenedAt DateTime?
+  /// Se generó otro link para el mismo comprador: este ya no sirve.
+  revokedAt    DateTime?
   createdAt   DateTime  @default(now())
 
   @@index([code])

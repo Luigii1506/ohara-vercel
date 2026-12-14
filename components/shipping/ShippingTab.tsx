@@ -1,5 +1,6 @@
 "use client";
 
+import ConfirmQueueCard from "./ConfirmQueueCard";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -30,7 +31,7 @@ import {
   type ParcelPreset,
 } from "@/lib/shipping/address";
 import { AddressFields, AddressSummary, toDraft, type AddressDraft } from "./AddressFields";
-import { extensionReady, extensionVersion, EXT_MIN_VERSION, JT_ORDER_URL, sendGuideToExtension } from "./extensionBridge";
+import { extensionCanMessage, extensionReady, extensionVersion, EXT_MESSAGE_MIN_VERSION, EXT_MIN_VERSION, JT_ORDER_URL, sendGuideToExtension } from "./extensionBridge";
 
 /**
  * Envíos del live (/admin/live-stream → Envíos): quién compró, si ya tenemos
@@ -38,7 +39,7 @@ import { extensionReady, extensionVersion, EXT_MIN_VERSION, JT_ORDER_URL, sendGu
  * y la llena; el dueño revisa y da "Realizar pedido").
  */
 
-type BuyerAddress = AddressInput & { verifiedBy: string; updatedAt: string; lastUsedAt: string | null };
+type BuyerAddress = AddressInput & { verifiedBy: string; updatedAt: string; lastUsedAt: string | null; pendingReview?: boolean };
 type Buyer = {
   buyerKey: string;
   username: string;
@@ -149,6 +150,8 @@ export default function ShippingTab({ liveId }: { liveId: string | null }) {
           </div>
         ))}
       </div>
+
+      <ConfirmQueueCard ext={ext} flash={flash} />
 
       <OpenFormCard />
 
@@ -312,6 +315,11 @@ function BuyerCard({
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <AddressSummary address={toDraft(buyer.address)} className="text-xs" />
             <span className="text-[11px] text-slate-400">Dirección {VERIFIED_LABEL[buyer.address.verifiedBy] ?? ""}</span>
+            {buyer.address.pendingReview ? (
+              <span className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800">
+                Cambió su dirección por el link: revísala en «Por confirmar» antes de la guía.
+              </span>
+            ) : null}
           </div>
           <button type="button" onClick={onEdit} title="Editar dirección" className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-700">
             <Pencil className="h-4 w-4" />
@@ -410,10 +418,10 @@ function BuyerCard({
 // ─── Extensión ─────────────────────────────────────────────────────────────
 
 function ExtensionBanner({ version }: { version: string | null }) {
-  if (extensionReady(version)) {
+  if (extensionReady(version) && extensionCanMessage(version)) {
     return (
       <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-        <Check className="h-4 w-4" /> Extensión lista (v{version}): «Generar guía» abre J&T y la llena sola.
+        <Check className="h-4 w-4" /> Extensión lista (v{version}): «Generar guía» llena J&T sola y «Mandar link» deja el mensaje escrito en Palmstreet.
       </p>
     );
   }
@@ -421,8 +429,9 @@ function ExtensionBanner({ version }: { version: string | null }) {
     <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>
-        {version ? `Tienes la extensión v${version}.` : "No veo la extensión Ohara Live en este navegador."} Para que J&T se llene sola, instala la{" "}
-        <b>v{EXT_MIN_VERSION}</b> (integrations/chrome-extension) y recarga. Mientras, «Generar guía» copia la dirección para el «Relleno inteligente» de J&T.
+        {version ? `Tienes la extensión v${version}.` : "No veo la extensión Ohara Live en este navegador."} Instala la{" "}
+        <b>v{EXT_MESSAGE_MIN_VERSION}</b> (integrations/chrome-extension) y recarga: llena J&T sola y deja escrito el mensaje del link en
+        Palmstreet. Mientras, «Generar guía» copia la dirección para el «Relleno inteligente» de J&T y «Mandar link» copia el mensaje.
       </span>
     </p>
   );

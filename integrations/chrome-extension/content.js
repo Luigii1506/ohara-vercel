@@ -82,6 +82,13 @@
       send({ type: "stock", data: { complete: msg.data.complete === true, products } });
       return;
     }
+    // Direcciones de «Ready to ship»: en cualquier página del portal.
+    if (msg.type === "shipping") {
+      const buyers = msg.data && Array.isArray(msg.data.buyers) ? msg.data.buyers : null;
+      if (!buyers || buyers.length > 2000) return;
+      send({ type: "shipping", data: { complete: msg.data.complete === true, buyers } });
+      return;
+    }
     const liveId = liveIdNow();
     if (!liveId) return;
 

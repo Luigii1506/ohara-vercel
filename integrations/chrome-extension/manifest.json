@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Ohara Live — Palmstreet",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Lee el chat y las órdenes del broadcast de Palmstreet y los manda a Ohara (cola de compras, encuestas…), llena las guías de J&T y deja escrito el link de envío en el chat del comprador (no lo envía).",
   "permissions": [
     "storage",

@@ -132,6 +132,8 @@ export type JtGuidePayload = {
   shipmentId: number;
   username: string;
   summary: string;
+  /** Avisos para el dueño en J&T (p. ej. "dirección de Palmstreet sin confirmar"). Extensión 0.8.1+. */
+  notes?: string[];
   receiver: {
     receiverName: string;
     receiverMobilePhone: string;
@@ -170,12 +172,14 @@ export function jtPayload(input: {
   address: AddressInput;
   parcel: Parcel;
   orderRef: string;
+  notes?: string[];
 }): JtGuidePayload {
   const { address: a, parcel: p } = input;
   return {
     shipmentId: input.shipmentId,
     username: input.username,
     summary: input.summary,
+    ...(input.notes?.length ? { notes: input.notes } : {}),
     receiver: {
       receiverName: a.recipientName.slice(0, LIMITS.recipientName),
       receiverMobilePhone: a.phone,

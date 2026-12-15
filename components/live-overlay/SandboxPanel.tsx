@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, FlaskConical, Loader2, MessageSquare, Plus, Trash2 } from "lucide-react";
+import { StudioBanner, StudioButton, StudioInput } from "@/components/studio/ui";
 
 /**
  * Fila de prueba (solo local, LIVE_SANDBOX=1): compras falsas y chat simulado
@@ -58,50 +59,49 @@ export default function SandboxPanel({
   };
 
   const pending = orders.filter((o) => o.status === "PENDING");
-  const btn = "flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold transition disabled:opacity-50";
 
   return (
-    <section className="flex flex-col gap-3 rounded-3xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-4">
+    <section className="flex flex-col gap-3 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-3.5">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto flex items-center gap-2 text-base font-black text-amber-900">
-          <FlaskConical className="h-5 w-5" />
-          Fila de prueba (solo local)
+        <h2 className="mr-auto flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-900">
+          <FlaskConical className="h-4 w-4" />
+          Sandbox local (solo pruebas)
         </h2>
         {overlayToken ? (
           <a
             href={`/overlay/${overlayToken}`}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-xs font-bold text-amber-900 shadow-sm"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-amber-200 bg-white px-2 text-xs font-medium text-amber-900 hover:bg-amber-50"
           >
-            Overlay de prueba <ExternalLink className="h-3.5 w-3.5" />
+            Overlay de prueba <ExternalLink className="h-3 w-3" />
           </a>
         ) : null}
       </div>
-      <p className="text-xs text-amber-800">
-        Compras y chat falsos en un live y overlay de prueba. El stream real (fila, overlay, teclado de producción) no cambia.
+      <p className="text-xs text-amber-900/80">
+        Compras y chat simulados para ensayar sin tocar producción.
       </p>
 
       {/* Compras */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {[1, 2, 5].map((n) => (
-          <button key={n} type="button" disabled={busy !== null} onClick={() => send(`add${n}`, { op: "add", count: n })} className={`${btn} bg-amber-500 text-white`}>
-            {busy === `add${n}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+          <StudioButton key={n} variant="primary" size="sm" disabled={busy !== null} onClick={() => send(`add${n}`, { op: "add", count: n })}>
+            {busy === `add${n}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
             {n} compra{n > 1 ? "s" : ""}
-          </button>
+          </StudioButton>
         ))}
         {[1, 3].map((n) => (
-          <button
+          <StudioButton
             key={`m${n}`}
-            type="button"
+            variant="secondary"
+            size="sm"
             disabled={busy !== null}
             onClick={() => send(`mystery${n}`, { op: "add", mystery: true, quantity: n, ...(username.trim() ? { username } : {}) })}
-            className={`${btn} bg-violet-600 text-white`}
-            title="Compra del producto del pool de mystery activo (saca carta de verdad; «Borrar todas» la regresa)"
+            title="Compra del producto del pool de mystery activo"
           >
-            {busy === `mystery${n}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            {busy === `mystery${n}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
             Mystery{n > 1 ? ` ×${n}` : ""}
-          </button>
+          </StudioButton>
         ))}
         <form
           className="flex items-center gap-1.5"
@@ -110,15 +110,10 @@ export default function SandboxPanel({
             if (username.trim()) send("addUser", { op: "add", username }).then(() => setUsername(""));
           }}
         >
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="@usuario"
-            className="h-10 w-32 rounded-xl border border-amber-200 bg-white px-3 text-sm"
-          />
-          <button type="submit" disabled={busy !== null || !username.trim()} className={`${btn} bg-white text-amber-900`}>
+          <StudioInput value={username} onChange={(e) => setUsername(e.target.value)} placeholder="@usuario" className="h-8 w-28 text-xs" />
+          <StudioButton type="submit" variant="secondary" size="sm" disabled={busy !== null || !username.trim()}>
             Compra
-          </button>
+          </StudioButton>
         </form>
       </div>
 
@@ -133,18 +128,18 @@ export default function SandboxPanel({
               send(`chat-${side}`, { op: "chat", side, text: numbers[side] });
             }}
           >
-            <span className={`text-xs font-black ${side === "a" ? "text-red-600" : "text-blue-600"}`}>
-              {side === "a" ? "Rojo" : "Azul"} escribe
+            <span className={`text-xs font-semibold ${side === "a" ? "text-rose-600" : "text-blue-600"}`}>
+              {side === "a" ? "Rojo" : "Azul"}:
             </span>
-            <input
+            <StudioInput
               value={numbers[side]}
               onChange={(e) => setNumbers((n) => ({ ...n, [side]: e.target.value }))}
-              className="h-10 w-16 rounded-xl border border-amber-200 bg-white px-2 text-sm font-bold"
+              className="h-8 w-16 text-xs font-semibold tabular-nums"
             />
-            <button type="submit" disabled={busy !== null} className={`${btn} bg-white text-slate-800`}>
-              {busy === `chat-${side}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageSquare className="h-4 w-4" />}
+            <StudioButton type="submit" variant="secondary" size="sm" disabled={busy !== null}>
+              {busy === `chat-${side}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageSquare className="h-3.5 w-3.5" />}
               Enviar
-            </button>
+            </StudioButton>
           </form>
         ))}
       </div>
@@ -155,37 +150,32 @@ export default function SandboxPanel({
           if (chatUser.trim() && chatText.trim()) send("chat-free", { op: "chat", username: chatUser, text: chatText });
         }}
       >
-        <span className="text-xs font-bold text-amber-900">Chat como</span>
-        <input value={chatUser} onChange={(e) => setChatUser(e.target.value)} placeholder="@usuario" className="h-9 w-32 rounded-xl border border-amber-200 bg-white px-2 text-sm" />
-        <input value={chatText} onChange={(e) => setChatText(e.target.value)} placeholder="mensaje (ej. 30)" className="h-9 min-w-0 flex-1 rounded-xl border border-amber-200 bg-white px-2 text-sm" />
-        <button type="submit" disabled={busy !== null} className={`${btn} h-9 bg-white text-slate-800`}>
+        <span className="text-xs font-medium text-amber-900">Chat como</span>
+        <StudioInput value={chatUser} onChange={(e) => setChatUser(e.target.value)} placeholder="@usuario" className="h-8 w-28 text-xs" />
+        <StudioInput value={chatText} onChange={(e) => setChatText(e.target.value)} placeholder="mensaje (ej. 30)" className="h-8 min-w-0 flex-1 text-xs" />
+        <StudioButton type="submit" variant="secondary" size="sm" disabled={busy !== null}>
           Enviar
-        </button>
+        </StudioButton>
       </form>
 
       {/* Órdenes */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs font-bold text-amber-900">
+        <span className="text-xs font-medium tabular-nums text-amber-900">
           En fila: {pending.length} · total: {orders.length}
         </span>
         {pending.slice(0, 12).map((o) => (
-          <span key={o.id} className="rounded-lg bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 shadow-sm">
+          <span key={o.id} className="rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700">
             @{o.username}
           </span>
         ))}
         {orders.length ? (
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={() => send("clear", { op: "clear" })}
-            className="ml-auto flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-rose-700 hover:bg-rose-50"
-          >
+          <StudioButton variant="danger-ghost" size="xs" disabled={busy !== null} onClick={() => send("clear", { op: "clear" })} className="ml-auto">
             <Trash2 className="h-3.5 w-3.5" /> Borrar todas
-          </button>
+          </StudioButton>
         ) : null}
       </div>
 
-      {error ? <p className="text-sm font-semibold text-rose-700">{error}</p> : null}
+      {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Link2, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Avatar } from "@/components/live-stream/ui";
+import { StudioBadge, StudioIconButton, StudioSearchInput } from "@/components/studio/ui";
 import type { CustomerListItem } from "@/lib/customers/profile";
 
 /**
@@ -61,43 +62,43 @@ export default function MergeDrawer({
       <div className="flex max-h-[calc(85dvh-2.25rem)] flex-col md:max-h-[calc(80vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
         <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-2">
           <div className="flex min-w-0 flex-col">
-            <h2 className="text-lg font-black text-slate-900">¿Quién más es {from?.name}?</h2>
-            <span className="text-xs text-slate-500">
+            <h2 className="text-base font-semibold text-zinc-950">¿Quién más es {from?.name}?</h2>
+            <span className="text-xs text-zinc-500">
               Compras, chat, Muse, VIP y dirección se juntan en toda la app. Se puede separar después.
             </span>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
-            <X className="h-5 w-5" />
-          </button>
+          <StudioIconButton size="sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
+            <X className="h-4 w-4" />
+          </StudioIconButton>
         </div>
-        <div className="shrink-0 px-5 pb-2">
-          <input
+        <div className="shrink-0 px-5 pb-2.5">
+          <StudioSearchInput
             autoFocus
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
+            onClear={() => setQuery("")}
             placeholder="Buscar cliente…"
-            className="h-11 w-full rounded-xl bg-slate-100 px-4 text-sm outline-none placeholder:text-slate-400"
           />
         </div>
-        <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto px-3 pb-3">
-          {!all && <li className="px-2 py-6 text-center text-sm text-slate-400">Cargando…</li>}
-          {all && !options.length && <li className="px-2 py-6 text-center text-sm text-slate-400">Nadie con “{query}”.</li>}
+        <ul className="min-h-0 flex-1 divide-y divide-zinc-100 overflow-y-auto px-3 pb-3">
+          {!all && <li className="px-2 py-6 text-center text-sm text-zinc-400">Cargando…</li>}
+          {all && !options.length && <li className="px-2 py-6 text-center text-sm text-zinc-400">Nadie con “{query}”.</li>}
           {options.map((c) => (
             <li key={c.id}>
-              <button type="button" onClick={() => onPick(c)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2.5 text-left hover:bg-slate-50">
+              <button type="button" onClick={() => onPick(c)} className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left hover:bg-zinc-50">
                 <Avatar name={c.name} url={c.avatarUrl} size={32} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <b className="truncate text-sm text-slate-900">{c.name}</b>
-                    {same(c) && <span className="shrink-0 rounded-full bg-sky-50 px-1.5 text-[10px] font-semibold text-sky-700">mismo nombre</span>}
+                    <b className="truncate text-sm font-medium text-zinc-950">{c.name}</b>
+                    {same(c) && <StudioBadge tone="info">mismo nombre</StudioBadge>}
                   </span>
-                  <span className="truncate text-xs text-slate-400">
+                  <span className="truncate text-xs text-zinc-400">
                     {c.identities.map((i) => `${KIND_LABEL[i.kind]}${i.kind === "ps" ? ` @${i.label}` : ""}`).join(" · ")}
                     {c.stats.salesCount ? ` · ${c.stats.salesCount} compras` : ""}
                     {c.messages ? ` · ${c.messages.toLocaleString("es-MX")} msgs` : ""}
                   </span>
                 </span>
-                <Link2 className="h-4 w-4 shrink-0 text-slate-300" />
+                <Link2 className="h-4 w-4 shrink-0 text-zinc-300" />
               </button>
             </li>
           ))}

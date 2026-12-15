@@ -47,6 +47,13 @@ import { customerHrefForViewer } from "@/lib/customers/links";
 import { Avatar, EmptyState, money, timeOf } from "@/components/live-stream/ui";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  StudioBanner,
+  StudioButton,
+  StudioIconButton,
+  StudioInput,
+  StudioSegmented,
+} from "@/components/studio/ui";
 import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
 import {
   LIVE_STREAM_ORDER_STATUS_LABEL,
@@ -136,7 +143,7 @@ const byQueue = (a: Order, b: Order) =>
   a.createdAt.localeCompare(b.createdAt) ||
   a.id - b.id;
 
-const card = "overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5";
+const card = "overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]";
 
 export function OrdersTab({
   orders,
@@ -202,54 +209,45 @@ export function OrdersTab({
       )}
 
       <div className="flex items-center gap-2">
-        <div className="flex min-w-0 items-center gap-0.5 rounded-full bg-slate-900/5 p-1">
-          {ORDER_FILTERS.map(([key, label]) => {
-            const count = key === "all" ? orders.length : counts[key] ?? 0;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setFilter(key)}
-                className={`flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                  filter === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                {label}
-                <span className="tabular-nums opacity-50">{count}</span>
-              </button>
-            );
-          })}
-        </div>
+        <StudioSegmented
+          value={filter}
+          onChange={setFilter}
+          options={ORDER_FILTERS.map(([key, label]) => ({
+            value: key,
+            label,
+            count: key === "all" ? orders.length : counts[key] ?? 0,
+          }))}
+        />
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {filter === "active" && queue.manual ? (
-            <button
-              type="button"
+            <StudioButton
+              variant="ghost"
+              size="sm"
               disabled={busy === "queue-reset-order"}
               onClick={() => act({ action: "queue_reset_order" }, "queue-reset-order")}
               title="La acomodaste a mano: regresar al orden automático (VIP → el que compró primero)"
-              className="flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-slate-500 hover:bg-white disabled:opacity-40"
             >
-              <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Orden automático</span>
-            </button>
+              <RotateCcw className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Auto</span>
+            </StudioButton>
           ) : null}
-          <button
-            type="button"
+          <StudioButton
+            variant="secondary"
+            size="sm"
             onClick={() => setShowVips(true)}
             title="VIPs: sus compras se saltan la fila"
-            className="flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-slate-600 hover:bg-white"
           >
-            <Crown className="h-4 w-4 text-amber-500" />
+            <Crown className="h-3.5 w-3.5 text-amber-500" />
             <span className="tabular-nums">{activeVips}</span>
-          </button>
-          <button
-            type="button"
+          </StudioButton>
+          <StudioIconButton
+            label="Agregar una orden a mano"
+            variant="secondary"
+            size="icon-sm"
+            active={showAdd}
             onClick={() => setShowAdd((on) => !on)}
-            title="Agregar una orden a mano"
-            aria-label="Agregar una orden a mano"
-            className={`grid h-9 w-9 place-items-center rounded-full ${showAdd ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-white"}`}
           >
             <Plus className="h-4 w-4" />
-          </button>
+          </StudioIconButton>
         </div>
       </div>
 
@@ -326,16 +324,16 @@ export function OrdersTab({
   );
 }
 
-const QUEUE_VIEWS = [
-  ["off", "Oculta"],
-  ["mini", "Mini"],
-  ["list", "Lista"],
-  ["avatars", "Avatares"],
-] as const;
+const QUEUE_VIEW_LABELS: Record<string, string> = {
+  off: "Oculta",
+  mini: "Mini",
+  list: "Lista",
+  avatars: "Avatares",
+};
 
 /**
- * Quién va ahora + Despachar (la orden completa, aunque traiga varios sobres),
- * Deshacer y cómo se ve la fila en el stream.
+ * Quién va ahora + Despachar (la orden completa, aunque traiga varios sobres) y
+ * Deshacer. Los controles de cómo se ve en OBS viven centralizados en «En OBS».
  */
 function NowCard({
   queue,
@@ -353,37 +351,29 @@ function NowCard({
   stats: { orders: number; total: string | null };
 }) {
   const loading = busy?.startsWith("queue") ?? false;
+  const view = queue.view ?? "off";
   const boardOn = Boolean(queue.boardUntil && Date.parse(queue.boardUntil) > Date.now());
-  const view = queue.view;
-  // Franja mini: arriba/abajo. Lista/avatares: columna izquierda/derecha.
-  const position =
-    view === "mini"
-      ? (queue.strip ?? "top") === "top"
-        ? { icon: PanelTop, label: "Arriba", other: "bottom" }
-        : { icon: PanelBottom, label: "Abajo", other: "top" }
-      : (queue.side ?? "right") === "right"
-        ? { icon: PanelRight, label: "Derecha", other: "left" }
-        : { icon: PanelLeft, label: "Izquierda", other: "right" };
+  const obsLabel = boardOn ? "Tablero completo" : QUEUE_VIEW_LABELS[view] ?? "Oculta";
 
   return (
     <div className={card}>
-      <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
         {head ? (
-          <div className="flex min-w-0 flex-1 items-center gap-3.5">
-            <Avatar name={head.username} url={head.avatarUrl} size={52} />
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Avatar name={head.username} url={head.avatarUrl} size={44} />
             <div className="flex min-w-0 flex-col">
-              <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-600">Ahora</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600">Turno actual</span>
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate text-xl font-black tracking-tight text-slate-900">{head.username}</span>
-                {head.vip && <Crown className="h-4 w-4 shrink-0 fill-amber-400 text-amber-500" />}
+                <span className="truncate text-base font-semibold tracking-tight text-zinc-950">{head.username}</span>
+                {head.vip && <Crown className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" />}
               </span>
-              <span className="truncate text-sm text-slate-500">
-                {head.quantity > 1 && <b className="text-slate-700">{head.quantity}× </b>}
+              <span className="truncate text-xs text-zinc-500">
+                {head.quantity > 1 && <b className="font-semibold text-zinc-700">{head.quantity}× </b>}
                 {head.productName}
               </span>
               {following && (
-                <span className="mt-0.5 truncate text-xs text-slate-400">
-                  Sigue <b className="font-semibold text-slate-600">{following.username}</b>
+                <span className="mt-0.5 truncate text-[11px] text-zinc-400">
+                  Sigue <b className="font-medium text-zinc-600">{following.username}</b>
                   {following.vip && " 👑"}
                 </span>
               )}
@@ -391,86 +381,48 @@ function NowCard({
           </div>
         ) : (
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">Ahora</span>
-            <span className="text-xl font-black tracking-tight text-slate-300">Fila vacía</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Turno actual</span>
+            <span className="text-base font-semibold tracking-tight text-zinc-300">Fila vacía</span>
           </div>
         )}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
+        <div className="flex items-center gap-1.5">
+          <StudioIconButton
+            label="Deshacer el último despacho"
+            variant="secondary"
+            size="icon"
             disabled={loading}
             onClick={() => act({ action: "queue_undo" }, "queue-undo")}
-            title="Deshacer el último despacho"
-            aria-label="Deshacer el último despacho"
-            className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50 active:bg-slate-100 disabled:opacity-40"
           >
-            <Undo2 className="h-5 w-5" />
-          </button>
+            <Undo2 className="h-4 w-4" />
+          </StudioIconButton>
           {head && (
-            <button
-              type="button"
+            <StudioButton
+              variant="primary"
+              size="md"
               disabled={loading}
               onClick={() => act({ action: "queue_dispatch", orderId: head.id, opened: head.openedCount }, "queue-dispatch")}
-              className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-slate-900 px-6 text-base font-bold text-white shadow-sm active:bg-slate-800 disabled:opacity-40 sm:flex-none"
+              className="flex-1 sm:flex-none"
             >
-              <PackageOpen className="h-5 w-5" /> Despachar
-            </button>
+              <PackageOpen className="h-4 w-4" /> Despachar
+            </StudioButton>
           )}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 sm:px-5">
-        <span className="flex items-baseline gap-3 text-sm text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 bg-zinc-50/70 px-4 py-2 text-xs text-zinc-500">
+        <span className="flex items-baseline gap-2.5">
           <span>
-            <b className="tabular-nums text-slate-900">{queue.total}</b> en fila
+            <b className="font-semibold tabular-nums text-zinc-900">{queue.total}</b> en fila
           </span>
           <span>
-            <b className="tabular-nums text-slate-900">{stats.orders}</b> órdenes
+            <b className="font-semibold tabular-nums text-zinc-900">{stats.orders}</b> órd.
           </span>
-          {stats.total && <b className="tabular-nums text-slate-900">{stats.total}</b>}
+          {stats.total && <b className="font-semibold tabular-nums text-zinc-900">{stats.total}</b>}
         </span>
-        <div className="ml-auto flex items-center gap-1.5">
-          <span className="hidden text-xs text-slate-400 sm:inline">En el stream</span>
-          <div className="flex items-center rounded-full bg-white p-0.5 ring-1 ring-slate-200">
-            {QUEUE_VIEWS.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                disabled={loading || view === null}
-                onClick={() => act({ action: "queue_view", view: key }, `queue-view-${key}`)}
-                className={`rounded-full px-2.5 py-1 text-xs font-semibold transition ${
-                  view === key ? "bg-slate-900 text-white" : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {view && view !== "off" ? (
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => act({ action: "queue_position", position: position.other }, `queue-pos-${position.other}`)}
-              title={`${position.label} · tocar para cambiar de lado`}
-              aria-label={`Posición: ${position.label}. Cambiar de lado`}
-              className="grid h-7 w-7 place-items-center rounded-full bg-white text-slate-600 ring-1 ring-slate-200 disabled:opacity-40"
-            >
-              <position.icon className="h-3.5 w-3.5" />
-            </button>
-          ) : null}
-          {/* Toda la fila en el stream (en páginas) para que la gente vea cuándo le toca. */}
-          <button
-            type="button"
-            disabled={loading || (!head && !boardOn)}
-            onClick={() => act({ action: "queue_board", show: !boardOn }, "queue-board")}
-            title={boardOn ? "Ocultar la fila completa del stream" : "Mostrar la fila completa en el stream"}
-            className={`flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold ring-1 disabled:opacity-40 ${
-              boardOn ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-600 ring-slate-200"
-            }`}
-          >
-            <ListOrdered className="h-3.5 w-3.5" /> Toda
-          </button>
-        </div>
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-500" title="Cambia la vista de la fila desde el botón «En OBS» arriba">
+          <span className={`h-1.5 w-1.5 rounded-full ${view !== "off" || boardOn ? "bg-emerald-500" : "bg-zinc-300"}`} />
+          OBS: {obsLabel}
+        </span>
       </div>
     </div>
   );
@@ -597,7 +549,7 @@ function OrderRow({
             }
           }}
         >
-          <input
+          <StudioInput
             autoFocus
             value={note}
             onChange={(event) => setNote(event.target.value)}
@@ -605,11 +557,11 @@ function OrderRow({
               if (event.key === "Escape") setEditingNote(false);
             }}
             placeholder="Nota (ej. pagó envío)"
-            className="h-9 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm"
+            className="min-w-0 flex-1"
           />
-          <button type="submit" disabled={loading} className="rounded-xl bg-slate-900 px-3 text-xs font-bold text-white disabled:opacity-40">
+          <StudioButton type="submit" variant="primary" size="md" disabled={loading}>
             Guardar
-          </button>
+          </StudioButton>
         </form>
       )}
     </div>
@@ -800,17 +752,19 @@ function AddOrderForm({ act, busy, liveId, onDone }: { act: Act; busy: string | 
         if (await act({ action: "add_order", username, productName, quantity, liveId }, "add-order")) onDone();
       }}
     >
-      <input autoFocus value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Usuario" className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm" />
-      <input value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="Producto" className="h-10 min-w-0 flex-[2] rounded-xl border border-slate-200 px-3 text-sm" />
+      <StudioInput autoFocus value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Usuario" className="min-w-0 flex-1" />
+      <StudioInput value={productName} onChange={(e) => setProductName(e.target.value)} placeholder="Producto" className="min-w-0 flex-[2]" />
       <div className="flex gap-2">
-        <input type="number" min={1} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} aria-label="Cantidad" className="h-10 w-20 rounded-xl border border-slate-200 px-3 text-sm" />
-        <button
+        <StudioInput type="number" min={1} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} aria-label="Cantidad" className="w-20" />
+        <StudioButton
           type="submit"
+          variant="primary"
+          size="md"
           disabled={busy === "add-order" || !username.trim() || !productName.trim()}
-          className="h-10 flex-1 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-30"
+          className="flex-1 sm:flex-none"
         >
           Agregar
-        </button>
+        </StudioButton>
       </div>
     </form>
   );
@@ -917,12 +871,9 @@ export default function LiveOrdersPanel() {
         </button>
       </div>
       {error && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} className="shrink-0">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <StudioBanner tone="danger" onDismiss={() => setError(null)}>
+          {error}
+        </StudioBanner>
       )}
       {!data ? (
         <p className="py-10 text-center text-sm text-slate-400">Cargando órdenes…</p>

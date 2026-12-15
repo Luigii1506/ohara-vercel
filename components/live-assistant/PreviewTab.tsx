@@ -42,23 +42,28 @@ export default function PreviewTab() {
     <div className="flex flex-col gap-4">
       <Card title="Lo que ve Muse" icon={Eye} description="Prueba cada herramienta del conector y ve exactamente el texto que le llega a Muse.">
         <div className="flex flex-wrap gap-1.5">
-          {TOOLS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => {
-                setTool(t.key);
-                setResult(null);
-              }}
-              className={`rounded-full px-3 py-1.5 font-mono text-xs font-bold transition ${
-                tool === t.key ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+          {TOOLS.map((t) => {
+            const active = tool === t.key;
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => {
+                  setTool(t.key);
+                  setResult(null);
+                }}
+                className={`inline-flex h-7 items-center rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors ${
+                  active
+                    ? "border-zinc-900 bg-zinc-900 text-white"
+                    : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950"
+                }`}
+              >
+                {t.label}
+              </button>
+            );
+          })}
         </div>
-        <p className="text-sm text-slate-600">{current.help}</p>
+        <p className="block text-xs text-zinc-600">{current.help}</p>
         <form
           className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(e) => {
@@ -80,7 +85,7 @@ export default function PreviewTab() {
           description={`${number(result.chars)} caracteres · ${(result.ms / 1000).toFixed(1)} s`}
           action={<CopyButton text={result.text} />}
         >
-          <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap break-words rounded-2xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-800">
+          <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-zinc-200/80 bg-zinc-50 p-3 font-mono text-xs leading-relaxed text-zinc-800">
             {result.text}
           </pre>
         </Card>

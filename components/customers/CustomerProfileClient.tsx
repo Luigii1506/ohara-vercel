@@ -16,7 +16,6 @@ import {
   Package,
   Pencil,
   Radio,
-  Search,
   Sparkles,
   RefreshCw,
   Truck,
@@ -30,6 +29,19 @@ import { LORE_KIND } from "@/components/live-assistant/shared";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/live-stream/ui";
 import { CustomerSales } from "@/components/sales/SalesClient";
+import {
+  StudioBadge,
+  StudioBanner,
+  StudioButton,
+  StudioCard,
+  StudioEmpty,
+  StudioIconButton,
+  StudioInput,
+  StudioPage,
+  StudioSearchInput,
+  StudioTabs,
+  StudioTextarea,
+} from "@/components/studio/ui";
 import type { CustomerProfile } from "@/lib/customers/profile";
 
 /**
@@ -53,9 +65,9 @@ const timeLabel = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 
 const IDENTITY = {
-  ps: { label: "Palmstreet", Icon: Radio, tone: "bg-rose-50 text-rose-700 ring-rose-100" },
-  u: { label: "Cuenta web", Icon: UserRound, tone: "bg-sky-50 text-sky-700 ring-sky-100" },
-  g: { label: "Invitado carpeta", Icon: FolderOpen, tone: "bg-slate-100 text-slate-600 ring-slate-200" },
+  ps: { label: "Palmstreet", Icon: Radio, tone: "danger" as const },
+  u: { label: "Cuenta web", Icon: UserRound, tone: "info" as const },
+  g: { label: "Invitado carpeta", Icon: FolderOpen, tone: "neutral" as const },
 } as const;
 
 export default function CustomerProfileClient({ refParam }: { refParam: string }) {
@@ -116,69 +128,71 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
 
   if (notFound) {
     return (
-      <div className="mx-auto flex max-w-3xl flex-col items-center gap-3 px-4 py-20 text-center">
-        <p className="text-slate-500">No encontramos a este cliente.</p>
-        <Link href="/studio/clientes" className="text-sm font-semibold text-slate-900 underline">
-          Ver todos los clientes
-        </Link>
-      </div>
+      <StudioPage size="default">
+        <StudioEmpty
+          icon={UserRound}
+          title="Cliente no encontrado"
+          description="No encontramos una ficha con ese identificador."
+          action={
+            <Link href="/studio/clientes" className="text-xs font-medium text-zinc-900 underline underline-offset-2">
+              Ver todos los clientes
+            </Link>
+          }
+        />
+      </StudioPage>
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-3 pb-24 pt-4 sm:px-4 [&>*]:shrink-0">
-      <Link href="/studio/clientes" className="flex w-fit items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900">
-        <ArrowLeft className="h-4 w-4" /> Clientes
+    <StudioPage size="default">
+      <Link href="/studio/clientes" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-950">
+        <ArrowLeft className="h-3.5 w-3.5" /> Clientes
       </Link>
 
       {error && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl bg-red-50 px-4 py-2.5 text-sm text-red-700 ring-1 ring-red-100">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Cerrar">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <StudioBanner
+          tone="danger"
+          action={
+            <StudioIconButton size="sm" variant="ghost" onClick={() => setError(null)} aria-label="Cerrar">
+              <X className="h-3.5 w-3.5" />
+            </StudioIconButton>
+          }
+        >
+          {error}
+        </StudioBanner>
       )}
 
       {!profile ? (
-        <div className="flex flex-col gap-3">
-          <div className="h-44 animate-pulse rounded-3xl bg-white/70" />
-          <div className="h-24 animate-pulse rounded-3xl bg-white/70" />
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
+          <div className="h-64 animate-pulse rounded-xl border border-zinc-200 bg-white" />
+          <div className="h-80 animate-pulse rounded-xl border border-zinc-200 bg-white" />
         </div>
       ) : (
-        <>
-          <Hero profile={profile} busy={busy} act={act} onMerge={() => setMerging(true)} />
-          <Notes key={profile.id} initial={profile.ownerNotes ?? ""} onSave={(notes) => act({ op: "notes", notes })} />
-
-          <div className="sticky top-0 z-10 -mx-3 bg-slate-50/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
-            <div className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-200/60 p-1">
-              {(
-                [
-                  ["sales", "Compras", profile.stats.salesCount],
-                  ["chat", "Chat", profile.stats.messages],
-                  ["muse", "Muse", null],
-                  ["shipping", "Envío", null],
-                ] as const
-              ).map(([key, label, count]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTab(key)}
-                  className={`flex h-9 items-center justify-center gap-1 rounded-xl text-sm font-semibold transition ${
-                    tab === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
-                  }`}
-                >
-                  {label}
-                  {count ? <span className="text-xs font-normal text-slate-400">{count > 999 ? "999+" : count}</span> : null}
-                </button>
-              ))}
-            </div>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
+          {/* Columna izquierda: ficha + notas privadas */}
+          <div className="flex flex-col gap-4 lg:sticky lg:top-4">
+            <Hero profile={profile} busy={busy} act={act} onMerge={() => setMerging(true)} />
+            <Notes key={profile.id} initial={profile.ownerNotes ?? ""} onSave={(notes) => act({ op: "notes", notes })} />
           </div>
 
-          {tab === "sales" && <CustomerSales customerId={profile.id} onChange={load} />}
-          {tab === "chat" && <ChatTab profile={profile} />}
-          {tab === "muse" && <MuseTab profile={profile} busy={busy} act={act} />}
-          {tab === "shipping" && <ShippingTab profile={profile} onError={setError} />}
+          {/* Columna derecha: pestañas */}
+          <div className="flex min-w-0 flex-col gap-4">
+            <StudioTabs
+              value={tab}
+              onChange={setTab}
+              items={[
+                { key: "sales", label: "Compras", badge: profile.stats.salesCount || undefined },
+                { key: "chat", label: "Chat", badge: profile.stats.messages ? (profile.stats.messages > 999 ? "999+" : profile.stats.messages) : undefined },
+                { key: "muse", label: "Muse" },
+                { key: "shipping", label: "Envío" },
+              ]}
+            />
+
+            {tab === "sales" && <CustomerSales customerId={profile.id} onChange={load} />}
+            {tab === "chat" && <ChatTab profile={profile} />}
+            {tab === "muse" && <MuseTab profile={profile} busy={busy} act={act} />}
+            {tab === "shipping" && <ShippingTab profile={profile} onError={setError} />}
+          </div>
 
           <MergeDrawer
             from={merging ? { id: profile.id, name: profile.name, names: profile.identities.map((i) => i.label) } : null}
@@ -187,9 +201,9 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
               if (await act({ op: "merge", into: String(into.id) })) setMerging(false);
             }}
           />
-        </>
+        </div>
       )}
-    </div>
+    </StudioPage>
   );
 }
 
@@ -213,73 +227,73 @@ function Hero({
   const vipActive = profile.vip?.active ?? false;
 
   return (
-    <section className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5">
-      <div className="flex items-start gap-4 px-5 pb-4 pt-5">
-        <span className="relative">
-          <Avatar name={profile.name} url={profile.avatarUrl} size={64} />
+    <StudioCard className="overflow-hidden">
+      <div className="flex items-start gap-3.5 p-4">
+        <span className="relative shrink-0">
+          <Avatar name={profile.name} url={profile.avatarUrl} size={52} />
           {vipActive && (
-            <span className="absolute -right-1 -top-1 grid h-7 w-7 place-items-center rounded-full bg-amber-400 ring-[3px] ring-white">
-              <Crown className="h-4 w-4 text-amber-950" />
+            <span className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-amber-400 ring-2 ring-white">
+              <Crown className="h-3.5 w-3.5 text-amber-950" />
             </span>
           )}
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           {editing ? (
             <form
-              className="flex gap-2"
+              className="flex items-center gap-1.5"
               onSubmit={async (event) => {
                 event.preventDefault();
                 if (await act({ op: "rename", name })) setEditing(false);
               }}
             >
-              <input
+              <StudioInput
                 autoFocus
+                controlSize="sm"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-lg font-bold"
+                className="min-w-0 flex-1 font-semibold"
               />
-              <button type="submit" disabled={busy} aria-label="Guardar nombre" className="grid h-10 w-10 place-items-center rounded-xl bg-slate-900 text-white">
-                <Check className="h-4 w-4" />
-              </button>
-              <button type="button" onClick={() => setEditing(false)} aria-label="Cancelar" className="px-1 text-slate-400">
-                <X className="h-4 w-4" />
-              </button>
+              <StudioIconButton type="submit" size="sm" variant="primary" disabled={busy} aria-label="Guardar nombre">
+                <Check className="h-3.5 w-3.5" />
+              </StudioIconButton>
+              <StudioIconButton size="sm" variant="ghost" onClick={() => setEditing(false)} aria-label="Cancelar">
+                <X className="h-3.5 w-3.5" />
+              </StudioIconButton>
             </form>
           ) : (
-            <button type="button" onClick={() => setEditing(true)} className="group flex min-w-0 items-center gap-2 text-left">
-              <h1 className="truncate text-2xl font-black tracking-tight text-slate-900">{profile.name}</h1>
-              <Pencil className="h-3.5 w-3.5 shrink-0 text-slate-300 group-hover:text-slate-500" />
+            <button type="button" onClick={() => setEditing(true)} className="group flex min-w-0 items-center gap-1.5 text-left">
+              <h2 className="truncate text-lg font-semibold tracking-tight text-zinc-950">{profile.name}</h2>
+              <Pencil className="h-3.5 w-3.5 shrink-0 text-zinc-300 group-hover:text-zinc-600" />
             </button>
           )}
           <div className="flex flex-wrap gap-1.5">
             {profile.identities.map((identity) => {
               const meta = IDENTITY[identity.kind];
               return (
-                <span key={identity.key} className={`flex max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ${meta.tone}`}>
+                <StudioBadge key={identity.key} tone={meta.tone}>
                   <meta.Icon className="h-3 w-3 shrink-0" />
-                  <span className="truncate">
+                  <span className="max-w-[140px] truncate">
                     {identity.kind === "ps" ? `@${identity.label}` : identity.webName ?? identity.label}
                   </span>
-                  <span className="shrink-0 opacity-60">· {meta.label}</span>
-                </span>
+                </StudioBadge>
               );
             })}
           </div>
         </div>
         <Popover open={menuOpen} onOpenChange={setMenuOpen}>
           <PopoverTrigger asChild>
-            <button type="button" aria-label="Más opciones" className="-mr-2 grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-100">
-              <MoreHorizontal className="h-5 w-5" />
-            </button>
+            <StudioIconButton size="sm" variant="ghost" aria-label="Más opciones" className="-mr-1">
+              <MoreHorizontal className="h-4 w-4" />
+            </StudioIconButton>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 rounded-2xl p-1.5">
+          <PopoverContent align="end" className="w-72 rounded-xl border-zinc-200 p-1.5 shadow-lg">
             <MenuButton
               onClick={() => {
                 setMenuOpen(false);
                 onMerge();
               }}
             >
-              <Link2 className="h-4 w-4 text-slate-400" /> Es la misma persona que…
+              <Link2 className="h-4 w-4 text-zinc-400" /> Es la misma persona que…
             </MenuButton>
             {profile.identities.length > 1 &&
               profile.identities.map((identity) => (
@@ -290,9 +304,9 @@ function Hero({
                     act({ op: "split", key: identity.key });
                   }}
                 >
-                  <Unlink className="h-4 w-4 shrink-0 text-slate-400" />
+                  <Unlink className="h-4 w-4 shrink-0 text-zinc-400" />
                   <span className="truncate">
-                    Separar {identity.label} <span className="text-slate-400">· {IDENTITY[identity.kind].label}</span>
+                    Separar {identity.label} <span className="text-zinc-400">· {IDENTITY[identity.kind].label}</span>
                   </span>
                 </MenuButton>
               ))}
@@ -301,20 +315,20 @@ function Hero({
       </div>
 
       {/* Números */}
-      <div className="grid grid-cols-2 gap-px border-t border-slate-100 bg-slate-100 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px border-t border-zinc-100 bg-zinc-100">
         <Stat label="Gastado" value={mxn(profile.stats.totalMxn)} />
         <Stat label="Compras" value={String(profile.stats.salesCount)} />
-        <Stat label="Por enviar" value={String(profile.stats.toShip)} tone={profile.stats.toShip ? "text-amber-600" : undefined} />
+        <Stat label="Por enviar" value={String(profile.stats.toShip)} tone={profile.stats.toShip ? "text-amber-700" : undefined} />
         <Stat label="Mensajes" value={profile.stats.messages.toLocaleString("es-MX")} />
       </div>
 
       {/* VIP */}
       {profile.palmstreet && (
-        <div className="flex items-center gap-3 border-t border-slate-100 px-5 py-3">
-          <Crown className={`h-4 w-4 shrink-0 ${vipActive ? "text-amber-500" : "text-slate-300"}`} />
+        <div className="flex items-center gap-3 border-t border-zinc-100 px-4 py-3">
+          <Crown className={`h-4 w-4 shrink-0 ${vipActive ? "text-amber-500" : "text-zinc-300"}`} />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-semibold text-slate-800">{vipActive ? "VIP" : profile.vip ? "VIP vencido" : "No es VIP"}</span>
-            <span className="truncate text-xs text-slate-400">
+            <span className="text-xs font-semibold text-zinc-900">{vipActive ? "VIP activo" : profile.vip ? "VIP vencido" : "No es VIP"}</span>
+            <span className="truncate text-[11px] text-zinc-500">
               {vipActive
                 ? profile.vip?.until
                   ? `Hasta ${dateLabel(profile.vip.until)} · pasa primero en la fila`
@@ -322,27 +336,25 @@ function Hero({
                 : "Los VIP pasan primero en la fila"}
             </span>
           </span>
-          <button
-            type="button"
+          <StudioButton
+            size="sm"
+            variant={vipActive ? "secondary" : "primary"}
             disabled={busy}
             onClick={() => act({ op: "vip", on: !vipActive })}
-            className={`h-9 shrink-0 rounded-full px-4 text-sm font-bold transition disabled:opacity-40 ${
-              vipActive ? "bg-white text-slate-600 ring-1 ring-slate-200" : "bg-amber-400 text-amber-950"
-            }`}
           >
             {vipActive ? "Quitar VIP" : "Hacer VIP"}
-          </button>
+          </StudioButton>
         </div>
       )}
-    </section>
+    </StudioCard>
   );
 }
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="flex flex-col bg-white px-5 py-3">
-      <span className="text-xs text-slate-400">{label}</span>
-      <b className={`text-lg tabular-nums ${tone ?? "text-slate-900"}`}>{value}</b>
+    <div className="flex flex-col bg-white px-4 py-2.5">
+      <span className="text-[11px] font-medium text-zinc-500">{label}</span>
+      <b className={`text-base font-semibold tabular-nums ${tone ?? "text-zinc-950"}`}>{value}</b>
     </div>
   );
 }
@@ -352,7 +364,7 @@ function MenuButton({ children, onClick }: { children: React.ReactNode; onClick:
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
     >
       {children}
     </button>
@@ -366,10 +378,10 @@ function Notes({ initial, onSave }: { initial: string; onSave: (notes: string) =
   const [saved, setSaved] = useState<"idle" | "saving" | "saved">("idle");
   const dirty = value.trim() !== initial.trim();
   return (
-    <section className="flex flex-col gap-1.5 rounded-3xl bg-amber-50/60 px-4 py-3 ring-1 ring-amber-100">
-      <span className="flex items-center justify-between text-xs font-semibold text-amber-800">
+    <StudioCard className="flex flex-col gap-2 border-amber-200/80 bg-amber-50/40 p-4">
+      <span className="flex items-center justify-between text-xs font-semibold text-amber-900">
         Notas privadas
-        <span className="font-normal text-amber-700/70">
+        <span className="font-normal text-amber-800/70">
           {saved === "saving" ? "Guardando…" : saved === "saved" && !dirty ? "Guardado" : "Solo tú · Muse nunca las ve"}
         </span>
       </span>
@@ -384,11 +396,11 @@ function Notes({ initial, onSave }: { initial: string; onSave: (notes: string) =
           setSaved("saving");
           setSaved((await onSave(value)) ? "saved" : "idle");
         }}
-        rows={value.split("\n").length > 2 ? 4 : 2}
+        rows={value.split("\n").length > 2 ? 4 : 3}
         placeholder="Le gustan los Luffy alternos, paga rápido, prefiere envío a la oficina…"
-        className="w-full resize-none bg-transparent text-sm text-slate-800 outline-none placeholder:text-amber-900/30"
+        className="w-full resize-none rounded-lg border border-amber-200/70 bg-white/80 px-2.5 py-2 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-amber-400"
       />
-    </section>
+    </StudioCard>
   );
 }
 
@@ -412,36 +424,33 @@ function ChatTab({ profile }: { profile: Profile }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <label className="flex h-11 items-center gap-2 rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-900/5">
-        <Search className="h-4 w-4 shrink-0 text-slate-400" />
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Buscar en lo que ha escrito…"
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
-        />
-      </label>
+      <StudioSearchInput
+        value={query}
+        onChange={setQuery}
+        onClear={() => setQuery("")}
+        placeholder="Buscar en lo que ha escrito…"
+      />
       {profile.stats.messages > profile.chat.length && (
-        <span className="px-1 text-xs text-slate-400">
+        <span className="px-1 text-xs text-zinc-400">
           Últimos {profile.chat.length} de {profile.stats.messages.toLocaleString("es-MX")} mensajes
         </span>
       )}
       {groups.map(([key, messages]) => (
-        <section key={key} className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5">
-          <header className="flex items-center gap-2 border-b border-slate-100 px-4 py-2 text-xs font-semibold text-slate-500">
-            <Radio className="h-3.5 w-3.5 text-rose-400" />
+        <StudioCard key={key} className="overflow-hidden">
+          <header className="flex items-center gap-2 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2 text-xs font-medium text-zinc-600">
+            <Radio className="h-3.5 w-3.5 text-rose-500" />
             Live {dateLabel(messages[0].liveStartedAt ?? messages[0].at)}
-            <span className="font-normal text-slate-400">· {messages.length}</span>
+            <span className="tabular-nums text-zinc-400">· {messages.length}</span>
           </header>
-          <ul className="flex flex-col gap-1 px-4 py-2.5">
+          <ul className="flex flex-col gap-1.5 px-4 py-3">
             {messages.map((message) => (
               <li key={message.id} className="flex gap-3 text-sm">
-                <span className="w-10 shrink-0 pt-px text-xs tabular-nums text-slate-400">{timeLabel(message.at)}</span>
-                <span className="min-w-0 flex-1 break-words text-slate-800">{message.text}</span>
+                <span className="w-10 shrink-0 pt-px text-xs tabular-nums text-zinc-400">{timeLabel(message.at)}</span>
+                <span className="min-w-0 flex-1 break-words text-zinc-800">{message.text}</span>
               </li>
             ))}
           </ul>
-        </section>
+        </StudioCard>
       ))}
     </div>
   );
@@ -450,7 +459,6 @@ function ChatTab({ profile }: { profile: Profile }) {
 // ─── Muse ─────────────────────────────────────────────────────────────────
 
 type MuseExtra = { lore: { id: number; kind: string; title: string }[]; preview: string };
-
 
 function MuseTab({
   profile,
@@ -481,19 +489,14 @@ function MuseTab({
   if (!muse) return <Empty>Muse aún no la conoce (no ha escrito en el chat).</Empty>;
   if (muse.optOut) {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col items-center gap-3">
         <Empty>
           Pidió <b>!olvidame</b>: Muse no guarda nada de esta persona ni ve sus mensajes. Sus compras y envíos siguen aquí. Si
           escribe <b>!recuerdame</b> vuelve a contar.
         </Empty>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => act({ op: "muse", optOut: false })}
-          className="w-fit self-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 disabled:opacity-40"
-        >
+        <StudioButton variant="secondary" disabled={busy} onClick={() => act({ op: "muse", optOut: false })}>
           Volver a recordar
-        </button>
+        </StudioButton>
       </div>
     );
   }
@@ -502,110 +505,104 @@ function MuseTab({
   const aliases = muse.aliases.filter((a) => a !== muse.username);
   return (
     <div className="flex flex-col gap-3">
-      <section className="flex flex-col gap-3 rounded-3xl bg-gradient-to-br from-violet-50 to-white px-5 py-4 ring-1 ring-violet-100">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-violet-700">
-          <Sparkles className="h-3.5 w-3.5" /> Lo que Ohara chan sabe
+      <StudioCard className="flex flex-col gap-3 p-4">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-600">
+          <Sparkles className="h-3.5 w-3.5 text-zinc-400" /> Lo que Ohara chan sabe
         </span>
         {p?.summary ? (
-          <p className="text-[15px] leading-relaxed text-slate-800">{p.summary}</p>
+          <p className="block text-sm leading-relaxed text-zinc-800">{p.summary}</p>
         ) : (
-          <p className="text-sm text-slate-500">Todavía sin perfil: se arma cuando escribe lo suficiente (o al terminar el live).</p>
+          <p className="block text-sm text-zinc-500">Todavía sin perfil: se arma cuando escribe lo suficiente (o al terminar el live).</p>
         )}
-        {p?.vibe && <p className="text-sm italic text-slate-500">{p.vibe}</p>}
-        <div className="grid grid-cols-3 gap-2 text-center">
+        {p?.vibe && <p className="block text-xs italic text-zinc-500">{p.vibe}</p>}
+        <div className="grid grid-cols-3 gap-2">
           <MiniStat label="Mensajes" value={muse.messageCount.toLocaleString("es-MX")} />
           <MiniStat label="Lives" value={String(muse.livesCount)} />
           <MiniStat label="Desde" value={dateLabel(muse.firstSeenAt)} />
         </div>
-        {aliases.length > 0 && <span className="text-xs text-slate-500">Antes: {aliases.map((a) => `@${a}`).join(", ")}</span>}
-      </section>
+        {aliases.length > 0 && <span className="text-xs text-zinc-500">Antes: {aliases.map((a) => `@${a}`).join(", ")}</span>}
+      </StudioCard>
 
       {/* Tus notas para Muse: mandan sobre lo que arma la IA. Las notas privadas de arriba NUNCA le llegan. */}
-      <section className="flex flex-col gap-2 rounded-3xl bg-white px-5 py-4 shadow-sm ring-1 ring-slate-900/5">
-        <span className="flex items-center justify-between text-xs font-semibold text-slate-500">
+      <StudioCard className="flex flex-col gap-2.5 p-4">
+        <span className="flex items-center justify-between text-xs font-semibold text-zinc-700">
           Tus notas para Muse
-          <span className="font-normal text-slate-400">Muse las lee y mandan sobre la IA</span>
+          <span className="font-normal text-zinc-400">Muse las lee y mandan sobre la IA</span>
         </span>
-        <textarea
+        <StudioTextarea
           value={notes}
           onChange={(event) => setNotes(event.target.value)}
           rows={3}
           placeholder="Ej. es mi primo, le dicen «el Brujo», es moderador…"
-          className="w-full resize-none rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none ring-1 ring-slate-200 placeholder:text-slate-400 focus:ring-violet-300"
         />
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            disabled={!notesDirty || busy}
-            onClick={() => act({ op: "muse", ownerNotes: notes })}
-            className="flex h-9 items-center gap-1.5 rounded-full bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-30"
-          >
-            <Check className="h-4 w-4" /> Guardar
-          </button>
-          {notesDirty && <span className="text-xs font-semibold text-amber-600">Sin guardar</span>}
+          <StudioButton size="sm" variant="primary" disabled={!notesDirty || busy} onClick={() => act({ op: "muse", ownerNotes: notes })}>
+            <Check className="h-3.5 w-3.5" /> Guardar
+          </StudioButton>
+          {notesDirty && <span className="text-xs font-medium text-amber-700">Sin guardar</span>}
         </div>
-      </section>
+      </StudioCard>
 
       {p && (
-        <section className="flex flex-col gap-4 rounded-3xl bg-white px-5 py-4 shadow-sm ring-1 ring-slate-900/5">
+        <StudioCard className="flex flex-col gap-4 p-4">
           <Chips label="Le gusta" items={p.likes} />
-          <Chips label="Colecciona / busca" items={p.collects} tone="bg-sky-50 text-sky-800" />
-          <Chips label="Sus frases" items={p.catchphrases} quote tone="bg-amber-50 text-amber-900" />
-          <Chips label="Para echarle carrilla" items={p.jokeMaterial} tone="bg-amber-50 text-amber-900" />
+          <Chips label="Colecciona / busca" items={p.collects} tone="info" />
+          <Chips label="Sus frases" items={p.catchphrases} quote tone="warning" />
+          <Chips label="Para echarle carrilla" items={p.jokeMaterial} tone="warning" />
           <Chips label="Se lleva con" items={p.friends.map((f) => `@${f.replace(/^@+/, "")}`)} />
-          <Chips label="No tocar" items={p.avoid} tone="bg-red-50 text-red-700" />
+          <Chips label="No tocar" items={p.avoid} tone="danger" />
           {p.facts.length > 0 && <List label="Datos" items={p.facts.map((f) => f.text)} />}
           {p.moments.length > 0 && <List label="Momentos" items={p.moments.map((m) => m.text)} />}
           {muse.profiledAt && (
-            <span className="text-[11px] text-slate-400">Perfil armado por la IA el {dateLabel(muse.profiledAt)} con lo que escribió en el chat.</span>
+            <span className="text-[11px] text-zinc-400">Perfil armado por la IA el {dateLabel(muse.profiledAt)} con lo que escribió en el chat.</span>
           )}
-        </section>
+        </StudioCard>
       )}
 
       {extra && extra.lore.length > 0 && (
-        <section className="flex flex-col gap-1.5 rounded-3xl bg-white px-5 py-4 shadow-sm ring-1 ring-slate-900/5">
-          <span className="text-xs font-semibold text-slate-500">Sale en el lore</span>
+        <StudioCard className="flex flex-col gap-2 p-4">
+          <span className="text-xs font-semibold text-zinc-600">Sale en el lore</span>
           <div className="flex flex-wrap gap-1.5">
             {extra.lore.map((l) => (
-              <span key={l.id} className={`rounded-full px-2.5 py-1 text-xs ${LORE_KIND[l.kind as keyof typeof LORE_KIND]?.tone ?? "bg-slate-100 text-slate-700"}`}>
+              <span key={l.id} className={`rounded-md border px-2 py-0.5 text-xs font-medium ${LORE_KIND[l.kind as keyof typeof LORE_KIND]?.tone ?? "border-zinc-200 bg-zinc-50 text-zinc-700"}`}>
                 {LORE_KIND[l.kind as keyof typeof LORE_KIND]?.emoji ?? "📌"} {l.title}
               </span>
             ))}
           </div>
-        </section>
+        </StudioCard>
       )}
 
       {extra?.preview && (
-        <details className="rounded-3xl bg-white px-5 py-3 shadow-sm ring-1 ring-slate-900/5">
-          <summary className="cursor-pointer text-sm font-semibold text-slate-700">Lo que recibe Muse si pregunta por @{muse.username}</summary>
-          <pre className="mt-2 whitespace-pre-wrap break-words text-xs text-slate-700">{extra.preview}</pre>
+        <details className="rounded-xl border border-zinc-200 bg-white px-4 py-3">
+          <summary className="cursor-pointer text-xs font-semibold text-zinc-700">Lo que recibe Muse si pregunta por @{muse.username}</summary>
+          <pre className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-zinc-50 p-3 font-mono text-xs text-zinc-700">{extra.preview}</pre>
         </details>
       )}
 
-      <div className="flex flex-wrap gap-2 px-1">
+      <div className="flex flex-wrap gap-2">
         {p && (
-          <button
-            type="button"
+          <StudioButton
+            size="sm"
+            variant="secondary"
             disabled={busy}
             onClick={() =>
               window.confirm("¿Borrar su perfil? Se vuelve a armar desde cero en la próxima pasada.") && act({ op: "muse", resetProfile: true })
             }
-            className="flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 disabled:opacity-40"
           >
-            <RefreshCw className="h-4 w-4" /> Rehacer perfil
-          </button>
+            <RefreshCw className="h-3.5 w-3.5" /> Rehacer perfil
+          </StudioButton>
         )}
-        <button
-          type="button"
+        <StudioButton
+          size="sm"
+          variant="danger"
           disabled={busy}
           onClick={() =>
             window.confirm("¿Olvidar a esta persona? Se borra lo que Muse sabe y deja de ver sus mensajes. Sus compras y envíos se quedan.") &&
             act({ op: "muse", optOut: true })
           }
-          className="flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-semibold text-red-600 ring-1 ring-red-100 hover:bg-red-50 disabled:opacity-40"
         >
-          <UserX className="h-4 w-4" /> Olvidar (como !olvidame)
-        </button>
+          <UserX className="h-3.5 w-3.5" /> Olvidar (como !olvidame)
+        </StudioButton>
       </div>
     </div>
   );
@@ -613,23 +610,23 @@ function MuseTab({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col rounded-2xl bg-white/80 px-2 py-2 ring-1 ring-violet-100">
-      <span className="text-[11px] text-slate-400">{label}</span>
-      <b className="truncate text-sm text-slate-800">{value}</b>
+    <div className="flex flex-col rounded-lg border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-center">
+      <span className="text-[11px] text-zinc-500">{label}</span>
+      <b className="truncate text-sm font-semibold tabular-nums text-zinc-900">{value}</b>
     </div>
   );
 }
 
-function Chips({ label, items, quote, tone }: { label: string; items: string[]; quote?: boolean; tone?: string }) {
+function Chips({ label, items, quote, tone = "neutral" }: { label: string; items: string[]; quote?: boolean; tone?: "neutral" | "info" | "warning" | "danger" }) {
   if (!items?.length) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-semibold text-slate-500">{label}</span>
+      <span className="text-xs font-semibold text-zinc-600">{label}</span>
       <div className="flex flex-wrap gap-1.5">
         {items.map((item) => (
-          <span key={item} className={`rounded-full px-2.5 py-1 text-xs ${tone ?? "bg-slate-100 text-slate-700"}`}>
+          <StudioBadge key={item} tone={tone}>
             {quote ? `“${item}”` : item}
-          </span>
+          </StudioBadge>
         ))}
       </div>
     </div>
@@ -639,11 +636,11 @@ function Chips({ label, items, quote, tone }: { label: string; items: string[]; 
 function List({ label, items }: { label: string; items: string[] }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-semibold text-slate-500">{label}</span>
+      <span className="text-xs font-semibold text-zinc-600">{label}</span>
       <ul className="flex flex-col gap-1">
         {items.slice(0, 12).map((item) => (
-          <li key={item} className="flex gap-2 text-sm text-slate-700">
-            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-slate-300" />
+          <li key={item} className="flex gap-2 text-sm text-zinc-700">
+            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-zinc-300" />
             <span className="min-w-0 flex-1">{item}</span>
           </li>
         ))}
@@ -686,13 +683,13 @@ function ShippingTab({ profile, onError }: { profile: Profile; onError: (message
 
   return (
     <div className="flex flex-col gap-3">
-      <section className="flex flex-col gap-3 rounded-3xl bg-white px-5 py-4 shadow-sm ring-1 ring-slate-900/5">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-          <MapPin className="h-3.5 w-3.5" /> Dirección para la guía
+      <StudioCard className="flex flex-col gap-3 p-4">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-600">
+          <MapPin className="h-3.5 w-3.5 text-zinc-400" /> Dirección para la guía
         </span>
         {a ? (
-          <div className="flex flex-col gap-0.5 text-sm text-slate-800">
-            <b className="text-base">{a.recipientName}</b>
+          <div className="flex flex-col gap-0.5 text-sm text-zinc-800">
+            <b className="font-semibold text-zinc-950">{a.recipientName}</b>
             <span>
               {a.street}
               {a.interior ? `, int. ${a.interior}` : ""}
@@ -700,8 +697,8 @@ function ShippingTab({ profile, onError }: { profile: Profile; onError: (message
             <span>
               {a.colonia}, {a.city}, {a.state} · CP {a.postalCode}
             </span>
-            {a.references && <span className="text-slate-500">{a.references}</span>}
-            <span className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500">
+            {a.references && <span className="text-zinc-500">{a.references}</span>}
+            <span className="mt-1 flex flex-wrap gap-x-3 text-xs text-zinc-500">
               <span>Tel. {a.phone}</span>
               {a.email && <span>{a.email}</span>}
               <span>
@@ -711,40 +708,35 @@ function ShippingTab({ profile, onError }: { profile: Profile; onError: (message
             </span>
           </div>
         ) : (
-          <p className="text-sm text-slate-500">Todavía no deja su dirección.</p>
+          <p className="block text-sm text-zinc-500">Todavía no deja su dirección.</p>
         )}
         {profile.palmstreet ? (
           <div className="flex flex-col gap-1.5">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={copyLink}
-              className="flex h-10 w-fit items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-40"
-            >
+            <StudioButton variant="primary" disabled={busy} onClick={copyLink} className="w-fit">
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
               {copied ? "Link copiado" : a ? "Copiar link para cambiarla" : "Copiar link para pedirla"}
-            </button>
-            {link && <span className="break-all text-xs text-slate-400">{link}</span>}
+            </StudioButton>
+            {link && <span className="break-all font-mono text-xs text-zinc-400">{link}</span>}
           </div>
         ) : (
-          <p className="text-xs text-slate-400">Los envíos con link son para compradores de Palmstreet.</p>
+          <p className="block text-xs text-zinc-400">Los envíos con link son para compradores de Palmstreet.</p>
         )}
-      </section>
+      </StudioCard>
 
-      <section className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5">
-        <header className="flex items-center gap-1.5 border-b border-slate-100 px-5 py-2.5 text-xs font-semibold text-slate-500">
-          <Truck className="h-3.5 w-3.5" /> Guías
+      <StudioCard className="overflow-hidden">
+        <header className="flex items-center gap-1.5 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2.5 text-xs font-semibold text-zinc-600">
+          <Truck className="h-3.5 w-3.5 text-zinc-400" /> Guías
         </header>
         {profile.shipments.length === 0 ? (
-          <p className="px-5 py-4 text-sm text-slate-500">Sin guías todavía. Se arman en Compras con «Generar guía».</p>
+          <p className="block px-4 py-4 text-sm text-zinc-500">Sin guías todavía. Se arman en Compras con «Generar guía».</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-zinc-100">
             {profile.shipments.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 px-5 py-3">
-                <Package className="h-4 w-4 shrink-0 text-slate-400" />
+              <li key={s.id} className="flex items-center gap-3 px-4 py-3">
+                <Package className="h-4 w-4 shrink-0 text-zinc-400" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-sm font-semibold text-slate-800">{SHIPMENT_STATUS[s.status] ?? s.status}</span>
-                  <span className="truncate text-xs text-slate-400">
+                  <span className="text-sm font-medium text-zinc-900">{SHIPMENT_STATUS[s.status] ?? s.status}</span>
+                  <span className="truncate text-xs text-zinc-400">
                     {dateLabel(s.createdAt)} · {s.saleKeys.length ? `${s.saleKeys.length} venta${s.saleKeys.length === 1 ? "" : "s"}` : `${s.orderIds.length} orden${s.orderIds.length === 1 ? "" : "es"}`}
                     {s.trackingNumber ? ` · guía ${s.trackingNumber}` : ""}
                   </span>
@@ -753,16 +745,16 @@ function ShippingTab({ profile, onError }: { profile: Profile; onError: (message
             ))}
           </ul>
         )}
-      </section>
+      </StudioCard>
     </div>
   );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex flex-col items-center gap-2 rounded-3xl bg-white px-6 py-10 text-center text-sm text-slate-500 ring-1 ring-slate-900/5">
-      <MessageCircle className="h-5 w-5 text-slate-300" />
+    <StudioCard className="flex flex-col items-center gap-2 px-6 py-10 text-center text-sm text-zinc-500">
+      <MessageCircle className="h-5 w-5 text-zinc-300" />
       <span>{children}</span>
-    </p>
+    </StudioCard>
   );
 }

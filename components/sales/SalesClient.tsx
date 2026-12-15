@@ -14,7 +14,6 @@ import {
   PackageCheck,
   Radio,
   RefreshCw,
-  Search,
   Send,
   Truck,
   Undo2,
@@ -28,6 +27,20 @@ import MergeDrawer from "@/components/customers/MergeDrawer";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/live-stream/ui";
 import OrderDetailDialog from "@/components/live-stream/OrderDetailDialog";
+import {
+  StudioBadge,
+  StudioBanner,
+  StudioButton,
+  StudioEmpty,
+  StudioIconButton,
+  StudioInput,
+  StudioPage,
+  StudioSearchInput,
+  StudioSegmented,
+  StudioSelect,
+  StudioToolbar,
+  studioButtonClass,
+} from "@/components/studio/ui";
 import type { Sale, SaleBuyer, SaleChannel, SaleKind } from "@/lib/sales/center";
 import type { ParcelPreset } from "@/lib/shipping/address";
 import { useExtensionVersion } from "@/components/shipping/extensionBridge";
@@ -269,258 +282,247 @@ export default function SalesClient() {
 
   return (
     <OpenSaleContext.Provider value={openSale}>
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 self-start px-3 pb-24 pt-4 sm:px-6">
-      <header className="flex items-center justify-between gap-3">
-        <span className="min-w-0 truncate text-sm text-slate-500">Stream, Mystery y carpeta en un solo lugar</span>
-        <div className="flex shrink-0 items-center gap-1">
-          <select
-            value={period}
-            onChange={(event) => setPeriod(event.target.value)}
-            aria-label="Periodo"
-            className="h-9 rounded-full border-0 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-slate-900/5"
-          >
-            {PERIODS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            onClick={() => load()}
-            aria-label="Actualizar"
-            className="grid h-9 w-9 place-items-center rounded-full text-slate-500 hover:bg-white"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          </button>
-          <Popover>
-            <PopoverTrigger asChild>
-              <button type="button" aria-label="Más" className="grid h-9 w-9 place-items-center rounded-full text-slate-500 hover:bg-white">
-                <MoreHorizontal className="h-4 w-4" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 rounded-2xl p-1.5">
-              <button
-                type="button"
-                onClick={() => setShowBefore(true)}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-              >
-                <Truck className="h-4 w-4 text-slate-400" /> Marcar enviadas las de antes de…
-              </button>
-            </PopoverContent>
-          </Popover>
-        </div>
-      </header>
-
-      {error && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl bg-red-50 px-4 py-2.5 text-sm text-red-700 ring-1 ring-red-100">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Cerrar" className="shrink-0">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {/* Números: tocar = filtrar */}
-      <div className="grid grid-cols-3 gap-2">
-        {(
-          [
-            ["todo", "Por empacar", counts.todo, Package],
-            ["packed", "Por enviar", counts.packed, PackageCheck],
-            ["all", "Vendido", mxn(totalMxn), null],
-          ] as const
-        ).map(([key, label, value, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setStage(key)}
-            className={`flex min-w-0 flex-col items-start rounded-3xl px-3.5 py-3 text-left sm:px-4 shadow-sm ring-1 transition ${
-              stage === key ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-900 ring-slate-900/5 hover:ring-slate-300"
-            }`}
-          >
-            <span className={`flex items-center gap-1.5 text-xs font-semibold ${stage === key ? "text-white/70" : "text-slate-500"}`}>
-              {Icon ? <Icon className="h-3.5 w-3.5" /> : null}
-              {label}
-            </span>
-            <span className="w-full truncate text-xl font-black tabular-nums tracking-tight sm:text-2xl">{value}</span>
-          </button>
-        ))}
-      </div>
-
-      {refunds.length > 0 && (
-        <p className="rounded-2xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 ring-1 ring-amber-100">
-          <b>{refunds.length}</b> Mystery sin carta por reembolsar ({refunds.map((sale) => buyersByKey.get(sale.buyerKey)?.name).join(", ")}).
-        </p>
-      )}
-
-      {/* Controles */}
-      <div className="sticky top-0 z-20 -mx-3 flex flex-col gap-2 bg-[#f0ecdc]/95 px-3 py-2 backdrop-blur sm:-mx-6 sm:px-6">
-        <div className="flex items-center gap-2">
-          <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 shadow-sm ring-1 ring-slate-900/5">
-            <Search className="h-4 w-4 shrink-0 text-slate-400" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Comprador, carta, producto, guía…"
-              className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
-            />
-            {query && (
-              <button type="button" onClick={() => setQuery("")} aria-label="Borrar búsqueda" className="text-slate-400">
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </label>
-          <div className="flex shrink-0 items-center rounded-full bg-slate-900/5 p-1">
+      <StudioPage size="default">
+        {/* KPIs (tocar filtra) + acciones de periodo */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+          <div className="grid flex-1 grid-cols-3 gap-2.5">
             {(
               [
-                ["buyers", "Personas"],
-                ["dates", "Fechas"],
+                ["todo", "Por empacar", counts.todo, Package],
+                ["packed", "Por enviar", counts.packed, PackageCheck],
+                ["all", "Vendido", mxn(totalMxn), null],
               ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setView(key)}
-                className={`rounded-full px-3 py-1.5 text-xs font-semibold ${view === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-          <div className="flex shrink-0 items-center rounded-full bg-slate-900/5 p-1">
-            {STAGES.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setStage(key)}
-                className={`flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${
-                  stage === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"
-                }`}
-              >
-                {label}
-                <span className="tabular-nums opacity-50">{counts[key]}</span>
-              </button>
-            ))}
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {(["all", "stream", "mystery", "folder"] as const).map((key) => {
-              const meta = key === "all" ? null : CHANNEL[key];
+            ).map(([key, label, value, Icon]) => {
+              const active = stage === key;
               return (
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setChannel(key)}
-                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ${
-                    channel === key ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-600 ring-slate-200"
+                  onClick={() => setStage(key)}
+                  className={`flex min-w-0 flex-col items-start rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                    active
+                      ? "border-zinc-900 bg-zinc-900 text-white"
+                      : "border-zinc-200 bg-white text-zinc-950 hover:border-zinc-300"
                   }`}
                 >
-                  {meta ? <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} /> : null}
-                  {meta ? meta.label : "Todo"}
-                  {meta ? <span className="tabular-nums opacity-50">{channelCounts[key] ?? 0}</span> : null}
+                  <span className={`flex items-center gap-1.5 text-xs font-medium ${active ? "text-zinc-300" : "text-zinc-500"}`}>
+                    {Icon ? <Icon className="h-3.5 w-3.5" /> : null}
+                    {label}
+                  </span>
+                  <span className="mt-1 w-full truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{value}</span>
                 </button>
               );
             })}
           </div>
-        </div>
-      </div>
 
-      {!data ? (
-        <p className="py-16 text-center text-sm text-slate-400">Cargando…</p>
-      ) : visible.length === 0 ? (
-        <div className="flex flex-col items-center gap-1 rounded-3xl bg-white py-14 text-center shadow-sm ring-1 ring-slate-900/5">
-          <PackageCheck className="h-8 w-8 text-slate-300" />
-          <b className="text-slate-700">{stage === "todo" ? "Todo empacado" : stage === "packed" ? "Nada por enviar" : "Nada por aquí"}</b>
-          <span className="text-sm text-slate-500">{query ? "Prueba con otra búsqueda." : "Cambia el filtro o el periodo para ver más."}</span>
+          <div className="flex shrink-0 items-center justify-end gap-1.5 self-end sm:self-center">
+            <StudioSelect
+              value={period}
+              onChange={(event) => setPeriod(event.target.value)}
+              aria-label="Periodo"
+              className="w-28"
+            >
+              {PERIODS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </StudioSelect>
+            <StudioIconButton variant="secondary" onClick={() => load()} aria-label="Actualizar" title="Actualizar">
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            </StudioIconButton>
+            <Popover>
+              <PopoverTrigger asChild>
+                <StudioIconButton variant="secondary" aria-label="Más opciones" title="Más opciones">
+                  <MoreHorizontal className="h-4 w-4" />
+                </StudioIconButton>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64 rounded-xl border-zinc-200 p-1.5 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => setShowBefore(true)}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                >
+                  <Truck className="h-4 w-4 text-zinc-400" /> Marcar enviadas las de antes de…
+                </button>
+              </PopoverContent>
+            </Popover>
+          </div>
         </div>
-      ) : view === "buyers" ? (
-        <div className="flex flex-col gap-3">
-          {buyerGroups.map(({ key, buyer, sales }) => (
-            <BuyerCard
-              key={key}
-              buyer={buyer}
-              sales={sales}
-              busy={busy}
-              onPack={pack}
-              onShip={ship}
-              twin={twins.get(key) ?? null}
-              onMerge={() => buyer && setMergeFrom(buyer)}
-              onMergeWith={(into) => act({ op: "merge", from: key, into: into.key })}
-              onUnmerge={(alias) => act({ op: "unmerge", key: alias })}
-              shippingSlot={
-                buyer ? (
-                  <BuyerShipping
-                    buyer={buyer}
-                    unshipped={unshippedByBuyer.get(key) ?? []}
-                    presets={data.presets ?? []}
-                    ext={ext}
-                    onChanged={load}
-                  />
-                ) : null
-              }
+
+        {error && (
+          <StudioBanner
+            tone="danger"
+            action={
+              <StudioIconButton size="sm" variant="ghost" onClick={() => setError(null)} aria-label="Cerrar">
+                <X className="h-3.5 w-3.5" />
+              </StudioIconButton>
+            }
+          >
+            {error}
+          </StudioBanner>
+        )}
+
+        {refunds.length > 0 && (
+          <StudioBanner tone="warning">
+            <b>{refunds.length}</b> Mystery sin carta por reembolsar ({refunds.map((sale) => buyersByKey.get(sale.buyerKey)?.name).join(", ")}).
+          </StudioBanner>
+        )}
+
+        {/* Controles sticky */}
+        <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2 border-b border-zinc-200/80 bg-zinc-50/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6">
+          <StudioToolbar>
+            <StudioSearchInput
+              value={query}
+              onChange={setQuery}
+              onClear={() => setQuery("")}
+              placeholder="Comprador, carta, producto, guía…"
+              containerClassName="min-w-[200px] flex-1"
             />
-          ))}
+            <StudioSegmented
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "buyers", label: "Personas" },
+                { value: "dates", label: "Fechas" },
+              ]}
+            />
+          </StudioToolbar>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <StudioSegmented
+              size="sm"
+              value={stage}
+              onChange={setStage}
+              options={STAGES.map(([key, label]) => ({
+                value: key,
+                label,
+                count: counts[key],
+              }))}
+            />
+            <div className="flex flex-wrap items-center gap-1">
+              {(["all", "stream", "mystery", "folder"] as const).map((key) => {
+                const meta = key === "all" ? null : CHANNEL[key];
+                const active = channel === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setChannel(key)}
+                    className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+                      active
+                        ? "border-zinc-900 bg-zinc-900 text-white"
+                        : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950"
+                    }`}
+                  >
+                    {meta ? <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} /> : null}
+                    {meta ? meta.label : "Todo"}
+                    {meta ? <span className="tabular-nums opacity-60">{channelCounts[key] ?? 0}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
-      ) : (
-        <DateList
-          sales={visible}
-          buyersByKey={buyersByKey}
-          busy={busy}
-          onPack={pack}
-          onBuyer={(name) => {
-            setQuery(name);
-            setView("buyers");
+
+        {!data ? (
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-44 animate-pulse rounded-xl border border-zinc-200 bg-white" />
+            ))}
+          </div>
+        ) : visible.length === 0 ? (
+          <StudioEmpty
+            icon={PackageCheck}
+            title={stage === "todo" ? "Todo empacado" : stage === "packed" ? "Nada por enviar" : "Nada por aquí"}
+            description={query ? "Prueba con otra búsqueda." : "Cambia el filtro o el periodo para ver más."}
+          />
+        ) : view === "buyers" ? (
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+            {buyerGroups.map(({ key, buyer, sales }) => (
+              <BuyerCard
+                key={key}
+                buyer={buyer}
+                sales={sales}
+                busy={busy}
+                onPack={pack}
+                onShip={ship}
+                twin={twins.get(key) ?? null}
+                onMerge={() => buyer && setMergeFrom(buyer)}
+                onMergeWith={(into) => act({ op: "merge", from: key, into: into.key })}
+                onUnmerge={(alias) => act({ op: "unmerge", key: alias })}
+                shippingSlot={
+                  buyer ? (
+                    <BuyerShipping
+                      buyer={buyer}
+                      unshipped={unshippedByBuyer.get(key) ?? []}
+                      presets={data.presets ?? []}
+                      ext={ext}
+                      onChanged={load}
+                    />
+                  ) : null
+                }
+              />
+            ))}
+          </div>
+        ) : (
+          <DateList
+            sales={visible}
+            buyersByKey={buyersByKey}
+            busy={busy}
+            onPack={pack}
+            onBuyer={(name) => {
+              setQuery(name);
+              setView("buyers");
+            }}
+          />
+        )}
+
+        <MergeDrawer
+          from={
+            mergeFrom
+              ? {
+                  id: mergeFrom.customerId,
+                  name: mergeFrom.name,
+                  names: [mergeFrom.contact ?? "", ...mergeFrom.identities.map((m) => m.label)].filter(Boolean),
+                }
+              : null
+          }
+          onClose={() => setMergeFrom(null)}
+          onPick={async (into) => {
+            if (!mergeFrom) return;
+            if (await act({ op: "merge", from: mergeFrom.key, into: `c:${into.id}` })) setMergeFrom(null);
           }}
         />
-      )}
 
-      <MergeDrawer
-        from={
-          mergeFrom
-            ? {
-                id: mergeFrom.customerId,
-                name: mergeFrom.name,
-                names: [mergeFrom.contact ?? "", ...mergeFrom.identities.map((m) => m.label)].filter(Boolean),
-              }
-            : null
-        }
-        onClose={() => setMergeFrom(null)}
-        onPick={async (into) => {
-          if (!mergeFrom) return;
-          if (await act({ op: "merge", from: mergeFrom.key, into: `c:${into.id}` })) setMergeFrom(null);
-        }}
-      />
+        <ShipBeforeDrawer
+          open={showBefore}
+          onClose={() => setShowBefore(false)}
+          sales={data?.sales ?? []}
+          period={period}
+          onShowAll={() => setPeriod("all")}
+          onConfirm={async (keys) => {
+            for (let i = 0; i < keys.length; i += 500) {
+              const chunk = keys.slice(i, i + 500);
+              await pack(chunk, true);
+              await ship(chunk, true);
+            }
+            setShowBefore(false);
+          }}
+        />
 
-      <ShipBeforeDrawer
-        open={showBefore}
-        onClose={() => setShowBefore(false)}
-        sales={data?.sales ?? []}
-        period={period}
-        onShowAll={() => setPeriod("all")}
-        onConfirm={async (keys) => {
-          for (let i = 0; i < keys.length; i += 500) {
-            const chunk = keys.slice(i, i + 500);
-            await pack(chunk, true);
-            await ship(chunk, true);
-          }
-          setShowBefore(false);
-        }}
-      />
-
-      {/* Orden del stream / Mystery: todo de la compra + el clip del despacho. */}
-      <OrderDetailDialog
-        orderId={detailOrderId}
-        onClose={() => setDetailOrderId(null)}
-        refreshKey={data?.sales}
-        onOpenOrder={setDetailOrderId}
-      />
-      <FolderSaleDrawer
-        sale={folderSale}
-        buyer={folderSale ? buyersByKey.get(folderSale.buyerKey) : undefined}
-        onClose={() => setFolderSale(null)}
-      />
-    </div>
+        {/* Orden del stream / Mystery: todo de la compra + el clip del despacho. */}
+        <OrderDetailDialog
+          orderId={detailOrderId}
+          onClose={() => setDetailOrderId(null)}
+          refreshKey={data?.sales}
+          onOpenOrder={setDetailOrderId}
+        />
+        <FolderSaleDrawer
+          sale={folderSale}
+          buyer={folderSale ? buyersByKey.get(folderSale.buyerKey) : undefined}
+          onClose={() => setFolderSale(null)}
+        />
+      </StudioPage>
     </OpenSaleContext.Provider>
   );
 }
@@ -564,117 +566,112 @@ function BuyerCard({
   const name = buyer?.name ?? "Comprador";
 
   return (
-    <article className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5">
+    <article className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
       {!compact && (
-      <div className="flex items-start gap-3 px-4 pb-2 pt-4">
-        <Avatar name={name} url={buyer?.avatarUrl ?? null} size={44} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-center gap-1.5">
-            {buyer ? (
-              <Link href={`/studio/clientes/${buyer.customerId}`} className="truncate text-base font-bold text-slate-900 hover:underline">
-                {name}
-              </Link>
-            ) : (
-              <b className="truncate text-base text-slate-900">{name}</b>
-            )}
-            {channels.map((channel) => (
-              <span key={channel} className={`h-1.5 w-1.5 shrink-0 rounded-full ${CHANNEL[channel].dot}`} title={CHANNEL[channel].label} />
-            ))}
-          </span>
-          {buyer && alsoKnownAs(buyer).length ? (
-            <span className="truncate text-xs text-slate-400">también {alsoKnownAs(buyer).join(", ")}</span>
-          ) : null}
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
-            {buyer?.contact && (
-              <span className="flex min-w-0 items-center gap-1">
-                <MessageCircle className="h-3 w-3 shrink-0" />
-                <span className="truncate">{buyer.contact}</span>
-              </span>
-            )}
-            {buyer?.address && (
-              <span className="flex min-w-0 items-center gap-1">
-                <MapPin className="h-3 w-3 shrink-0" />
-                <span className="truncate">{buyer.address}</span>
-              </span>
-            )}
-          </span>
+        <div className="flex items-start gap-3 border-b border-zinc-100 px-4 py-3.5">
+          <Avatar name={name} url={buyer?.avatarUrl ?? null} size={40} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="flex min-w-0 items-center gap-1.5">
+              {buyer ? (
+                <Link href={`/studio/clientes/${buyer.customerId}`} className="truncate text-sm font-semibold text-zinc-950 hover:underline">
+                  {name}
+                </Link>
+              ) : (
+                <b className="truncate text-sm font-semibold text-zinc-950">{name}</b>
+              )}
+              {channels.map((channel) => (
+                <span key={channel} className={`h-1.5 w-1.5 shrink-0 rounded-full ${CHANNEL[channel].dot}`} title={CHANNEL[channel].label} />
+              ))}
+            </span>
+            {buyer && alsoKnownAs(buyer).length ? (
+              <span className="truncate text-xs text-zinc-400">también {alsoKnownAs(buyer).join(", ")}</span>
+            ) : null}
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-zinc-500">
+              {buyer?.contact && (
+                <span className="flex min-w-0 items-center gap-1">
+                  <MessageCircle className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{buyer.contact}</span>
+                </span>
+              )}
+              {buyer?.address && (
+                <span className="flex min-w-0 items-center gap-1">
+                  <MapPin className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{buyer.address}</span>
+                </span>
+              )}
+            </span>
+          </div>
+          <div className="flex shrink-0 flex-col items-end">
+            <b className="text-sm font-semibold tabular-nums text-zinc-950">{mxn(total)}</b>
+            <span className="text-[11px] text-zinc-400">
+              {sales.length} venta{sales.length === 1 ? "" : "s"}
+            </span>
+          </div>
+          {buyer && (
+            <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+              <PopoverTrigger asChild>
+                <StudioIconButton
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Más opciones de ${name}`}
+                  className="-mr-1"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </StudioIconButton>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64 rounded-xl border-zinc-200 p-1.5 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onMerge();
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                >
+                  <Link2 className="h-4 w-4 text-zinc-400" /> Es la misma persona que…
+                </button>
+                <Link
+                  href={`/studio/clientes/${buyer.customerId}`}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                >
+                  <UserRound className="h-4 w-4 text-zinc-400" /> Ver ficha del cliente
+                </Link>
+                {buyer.identities.length > 1 &&
+                  buyer.identities.map((m) => (
+                    <button
+                      key={m.key}
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onUnmerge(m.key);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                    >
+                      <Unlink className="h-4 w-4 shrink-0 text-zinc-400" />
+                      <span className="truncate">
+                        Separar {m.label} <span className="text-zinc-400">· {IDENTITY_LABEL[m.kind]}</span>
+                      </span>
+                    </button>
+                  ))}
+              </PopoverContent>
+            </Popover>
+          )}
         </div>
-        <div className="flex shrink-0 flex-col items-end">
-          <b className="text-base tabular-nums text-slate-900">{mxn(total)}</b>
-          <span className="text-xs text-slate-400">
-            {sales.length} venta{sales.length === 1 ? "" : "s"}
-          </span>
-        </div>
-        {buyer && (
-          <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label={`Más opciones de ${name}`}
-                className="-mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-100"
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 rounded-2xl p-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onMerge();
-                }}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-              >
-                <Link2 className="h-4 w-4 text-slate-400" /> Es la misma persona que…
-              </button>
-              <Link
-                href={`/studio/clientes/${buyer.customerId}`}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-              >
-                <UserRound className="h-4 w-4 text-slate-400" /> Ver ficha del cliente
-              </Link>
-              {buyer.identities.length > 1 &&
-                buyer.identities.map((m) => (
-                  <button
-                    key={m.key}
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onUnmerge(m.key);
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
-                  >
-                    <Unlink className="h-4 w-4 shrink-0 text-slate-400" />
-                    <span className="truncate">
-                      Separar {m.label} <span className="text-slate-400">· {IDENTITY_LABEL[m.kind]}</span>
-                    </span>
-                  </button>
-                ))}
-            </PopoverContent>
-          </Popover>
-        )}
-      </div>
-
       )}
 
       {twin && !compact && (
-        <div className="mx-4 mb-2 flex items-center gap-2 rounded-2xl bg-sky-50 px-3 py-2 text-xs text-sky-900">
+        <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
           <Link2 className="h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 flex-1">
             ¿Es <b>{twin.name}</b> de {sideOf(twin) === "ps" ? "Palmstreet" : "la carpeta"}?
           </span>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onMergeWith(twin)}
-            className="shrink-0 rounded-full bg-white px-3 py-1 font-semibold text-sky-800 ring-1 ring-sky-200 disabled:opacity-40"
-          >
+          <StudioButton size="sm" variant="secondary" disabled={busy} onClick={() => onMergeWith(twin)}>
             Unir
-          </button>
+          </StudioButton>
         </div>
       )}
 
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-zinc-100">
         {sales.map((sale) => (
           <SaleRow key={sale.key} sale={sale} busy={busy} onPack={onPack} />
         ))}
@@ -684,10 +681,10 @@ function BuyerCard({
 
       {/* Acciones del paquete completo */}
       {(toPack.length > 0 || toShip.length > 0 || shipped.length > 0) && (
-        <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/70 px-4 py-3">
+        <div className="flex flex-col gap-2 border-t border-zinc-100 bg-zinc-50/70 px-4 py-3">
           {shipping ? (
             <form
-              className="flex gap-2"
+              className="flex items-center gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 onShip(
@@ -699,44 +696,42 @@ function BuyerCard({
                 setTracking("");
               }}
             >
-              <input
+              <StudioInput
                 autoFocus
                 value={tracking}
                 onChange={(event) => setTracking(event.target.value)}
                 placeholder="Número de guía (opcional)"
-                className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm"
+                className="min-w-0 flex-1"
               />
-              <button type="submit" disabled={busy} className="h-10 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-40">
+              <StudioButton type="submit" variant="primary" disabled={busy}>
                 Enviado
-              </button>
-              <button type="button" onClick={() => setShipping(false)} aria-label="Cancelar" className="px-1 text-slate-400">
+              </StudioButton>
+              <StudioIconButton variant="ghost" onClick={() => setShipping(false)} aria-label="Cancelar">
                 <X className="h-4 w-4" />
-              </button>
+              </StudioIconButton>
             </form>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               {toPack.length > 0 && (
-                <button
-                  type="button"
+                <StudioButton
+                  variant="secondary"
                   disabled={busy}
                   onClick={() => onPack(toPack.map((sale) => sale.key), true)}
-                  className="flex h-10 items-center gap-1.5 rounded-xl bg-white px-4 text-sm font-bold text-slate-800 ring-1 ring-slate-200 hover:ring-slate-300 disabled:opacity-40"
                 >
                   <PackageCheck className="h-4 w-4" /> Empacar {toPack.length > 1 ? `las ${toPack.length}` : ""}
-                </button>
+                </StudioButton>
               )}
               {toShip.length > 0 && (
-                <button
-                  type="button"
+                <StudioButton
+                  variant="primary"
                   disabled={busy}
                   onClick={() => setShipping(true)}
-                  className="flex h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-40"
                 >
                   <Send className="h-4 w-4" /> Marcar enviado
-                </button>
+                </StudioButton>
               )}
               {shipped.length > 0 && (
-                <span className="flex min-w-0 items-center gap-1.5 text-xs text-emerald-700">
+                <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-emerald-700">
                   <Truck className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">
                     Enviado {shortDate(shipped[0].shippedAt!)}
@@ -744,16 +739,16 @@ function BuyerCard({
                       ? ` · guía ${shipped.find((sale) => sale.trackingNumber)!.trackingNumber}`
                       : ""}
                   </span>
-                  <button
-                    type="button"
+                  <StudioIconButton
+                    size="sm"
+                    variant="ghost"
                     disabled={busy}
                     onClick={() => onShip(shipped.map((sale) => sale.key), false)}
                     title="Deshacer envío"
                     aria-label="Deshacer envío"
-                    className="ml-1 rounded-full p-1 text-slate-400 hover:bg-white hover:text-slate-700"
                   >
                     <Undo2 className="h-3.5 w-3.5" />
-                  </button>
+                  </StudioIconButton>
                 </span>
               )}
             </div>
@@ -768,7 +763,7 @@ function SaleThumb({ sale }: { sale: Sale }) {
   const meta = CHANNEL[sale.channel];
   if (sale.imageUrl) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={sale.imageUrl} alt="" className="h-14 w-10 shrink-0 rounded-md object-cover shadow-sm ring-1 ring-slate-900/10" />;
+    return <img src={sale.imageUrl} alt="" className="h-14 w-10 shrink-0 rounded-md object-cover ring-1 ring-zinc-900/10" />;
   }
   return (
     <span className={`grid h-14 w-10 shrink-0 place-items-center rounded-md ${meta.tone}`}>
@@ -815,33 +810,31 @@ function SaleRow({ sale, busy, onPack }: { sale: Sale; busy: boolean; onPack: (k
         <SaleThumb sale={sale} />
       </button>
       <button type="button" onClick={() => openSale(sale)} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-        <span className="truncate text-sm font-semibold text-slate-900">
+        <span className="truncate text-sm font-semibold text-zinc-900">
           {sale.quantity > 1 && sale.channel !== "mystery" ? `${sale.quantity}× ` : ""}
           {sale.title}
         </span>
         {/* Mystery: cada carta con su lugar en la carpeta (para sacarla al empacar). */}
         {cards.map((card, index) => (
-          <span key={index} className="flex min-w-0 items-center gap-1.5 text-xs text-slate-600">
+          <span key={index} className="flex min-w-0 items-center gap-1.5 text-xs text-zinc-600">
             {cards.length > 1 && <span className="truncate font-medium">{card.name}</span>}
             <span className="shrink-0 font-mono text-[11px]">{card.code}</span>
-            {card.spot && <span className="truncate text-slate-400">· {card.spot}</span>}
+            {card.spot && <span className="truncate text-zinc-400">· {card.spot}</span>}
             {card.tier === "hit" && <span className="shrink-0 text-[10px] font-bold text-orange-600">HIT</span>}
           </span>
         ))}
         {facts.some(Boolean) && (
-          <span className="truncate text-xs text-slate-600">{facts.filter(Boolean).join(" · ")}</span>
+          <span className="truncate text-xs text-zinc-600">{facts.filter(Boolean).join(" · ")}</span>
         )}
-        {sale.note && <span className="truncate text-xs italic text-slate-500">“{sale.note}”</span>}
-        <span className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
-          <span className={`rounded-full px-1.5 py-px text-[10px] font-semibold ${meta.tone}`}>{meta.label}</span>
+        {sale.note && <span className="truncate text-xs italic text-zinc-500">“{sale.note}”</span>}
+        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-400">
+          <StudioBadge tone={sale.channel === "stream" ? "info" : sale.channel === "folder" ? "warning" : "neutral"}>
+            {meta.label}
+          </StudioBadge>
           {sale.kind && (
-            <span
-              className={`rounded-full px-1.5 py-px text-[10px] font-semibold ${
-                giveaway ? "bg-pink-50 text-pink-700" : "bg-slate-100 text-slate-600"
-              }`}
-            >
+            <StudioBadge tone={giveaway ? "danger" : "neutral"}>
               {KIND_LABEL[sale.kind]}
-            </span>
+            </StudioBadge>
           )}
           <span className="truncate">
             {/* "Live 12 dic" ya trae la fecha. */}
@@ -852,13 +845,13 @@ function SaleRow({ sale, busy, onPack }: { sale: Sale; busy: boolean; onPack: (k
       </button>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         <div className="flex items-center gap-1.5">
-          <span className={`text-sm font-semibold tabular-nums ${giveaway ? "text-pink-600" : "text-slate-700"}`}>
+          <span className={`text-sm font-semibold tabular-nums ${giveaway ? "text-rose-600" : "text-zinc-800"}`}>
             {giveaway ? "Regalo" : priceOf(sale)}
           </span>
           {sale.shippedAt ? (
             <span
               title={`Enviado ${shortDate(sale.shippedAt)}`}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-600"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-600"
             >
               <Truck className="h-4 w-4" />
             </span>
@@ -870,11 +863,13 @@ function SaleRow({ sale, busy, onPack }: { sale: Sale; busy: boolean; onPack: (k
               title={packed ? "Empacada · tocar para quitar" : "Marcar empacada"}
               aria-label={packed ? "Quitar empacada" : "Marcar empacada"}
               aria-pressed={packed}
-              className={`grid h-9 w-9 shrink-0 place-items-center rounded-full transition disabled:opacity-60 ${
-                packed ? "bg-emerald-500 text-white shadow-sm" : "text-slate-300 ring-1 ring-slate-200 hover:text-emerald-600 hover:ring-emerald-300"
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border transition-colors disabled:opacity-60 ${
+                packed
+                  ? "border-emerald-600 bg-emerald-600 text-white"
+                  : "border-zinc-200 bg-white text-zinc-300 hover:border-emerald-300 hover:text-emerald-600"
               }`}
             >
-              <Check className="h-4 w-4" strokeWidth={3} />
+              <Check className="h-4 w-4" strokeWidth={2.5} />
             </button>
           )}
         </div>
@@ -882,7 +877,7 @@ function SaleRow({ sale, busy, onPack }: { sale: Sale; busy: boolean; onPack: (k
           <button
             type="button"
             onClick={() => openSale(sale)}
-            className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-200"
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
           >
             <Film className="h-3 w-3" /> Video
           </button>
@@ -915,25 +910,25 @@ function FolderSaleDrawer({ sale, buyer, onClose }: { sale: Sale | null; buyer: 
       <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col overflow-y-auto px-5 pb-6 pt-2" onPointerDown={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">
-            <h2 className="truncate text-lg font-black text-slate-900">{card?.name ?? "Carta"}</h2>
-            <span className="font-mono text-xs text-slate-500">{card?.code}</span>
+            <h2 className="truncate text-base font-semibold text-zinc-950">{card?.name ?? "Carta"}</h2>
+            <span className="font-mono text-xs text-zinc-500">{card?.code}</span>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
-            <X className="h-5 w-5" />
-          </button>
+          <StudioIconButton size="sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
+            <X className="h-4 w-4" />
+          </StudioIconButton>
         </div>
         <div className="mt-4 flex gap-4">
           {card?.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={card.imageUrl} alt="" className="w-32 shrink-0 self-start rounded-xl shadow-md ring-1 ring-slate-900/10 sm:w-40" />
+            <img src={card.imageUrl} alt="" className="w-32 shrink-0 self-start rounded-lg ring-1 ring-zinc-900/10 sm:w-40" />
           ) : null}
           <dl className="grid min-w-0 flex-1 grid-cols-1 gap-2 text-sm">
             {rows
               .filter(([, value]) => value)
               .map(([label, value]) => (
                 <div key={label} className="flex min-w-0 flex-col">
-                  <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</dt>
-                  <dd className="break-words text-slate-800">{value}</dd>
+                  <dt className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">{label}</dt>
+                  <dd className="break-words text-zinc-800">{value}</dd>
                 </div>
               ))}
           </dl>
@@ -943,7 +938,7 @@ function FolderSaleDrawer({ sale, buyer, onClose }: { sale: Sale | null; buyer: 
             href={`/lists/${sale.ref.listId}`}
             target="_blank"
             rel="noreferrer"
-            className="mt-5 flex h-11 items-center justify-center gap-2 rounded-2xl bg-slate-900 text-sm font-bold text-white"
+            className={studioButtonClass("primary", "md", "mt-5 w-full")}
           >
             <FolderOpen className="h-4 w-4" /> Abrir la carpeta
           </a>
@@ -992,11 +987,11 @@ function DateList({
     <div className="flex flex-col gap-4">
       {days.map((day) => (
         <section key={dayKey(day[0].at)} className="flex flex-col gap-1.5">
-          <h2 className="flex items-baseline justify-between px-1 text-xs font-bold uppercase tracking-wide text-slate-500">
+          <h2 className="flex items-baseline justify-between px-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">
             <span>{dayLabel(day[0].at)}</span>
-            <span className="tabular-nums text-slate-400">{mxn(day.reduce((sum, sale) => sum + (sale.amountMxn ?? 0), 0))}</span>
+            <span className="tabular-nums text-zinc-400">{mxn(day.reduce((sum, sale) => sum + (sale.amountMxn ?? 0), 0))}</span>
           </h2>
-          <ul className="divide-y divide-slate-100 overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5">
+          <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white">
             {runsOf(day).map((run) => {
               const buyer = buyersByKey.get(run[0].buyerKey);
               return (
@@ -1004,7 +999,7 @@ function DateList({
                   <button
                     type="button"
                     onClick={() => buyer && onBuyer(buyer.name)}
-                    className="flex items-center gap-1.5 px-4 pt-2.5 text-left text-xs font-semibold text-slate-500 hover:text-slate-900"
+                    className="flex items-center gap-1.5 px-4 pt-2.5 text-left text-xs font-medium text-zinc-500 hover:text-zinc-950"
                   >
                     <Avatar name={buyer?.name ?? "?"} url={buyer?.avatarUrl ?? null} size={18} />
                     {buyer?.name ?? "Comprador"}
@@ -1068,24 +1063,24 @@ function ShipBeforeDrawer({
       <div className="flex flex-col gap-4 px-5 pb-6 pt-2" onPointerDown={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col">
-            <h2 className="text-lg font-black text-slate-900">Ya enviadas</h2>
-            <span className="text-sm text-slate-500">Marca como empacado y enviado todo lo vendido antes de un día.</span>
+            <h2 className="text-base font-semibold text-zinc-950">Ya enviadas</h2>
+            <span className="text-xs text-zinc-500">Marca como empacado y enviado todo lo vendido antes de un día.</span>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
-            <X className="h-5 w-5" />
-          </button>
+          <StudioIconButton size="sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
+            <X className="h-4 w-4" />
+          </StudioIconButton>
         </div>
-        <label className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-700">
+        <label className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-700">
           Antes del
-          <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className="rounded-lg bg-white px-2 py-1 ring-1 ring-slate-200" />
+          <StudioInput type="date" controlSize="sm" value={date} onChange={(event) => setDate(event.target.value)} className="w-auto" />
         </label>
         {period !== "all" && (
-          <button type="button" onClick={onShowAll} className="text-left text-xs font-semibold text-slate-500 underline">
+          <button type="button" onClick={onShowAll} className="text-left text-xs font-medium text-zinc-500 underline hover:text-zinc-900">
             Solo cuenta lo del periodo elegido: ver «Todo» para incluir lo más viejo
           </button>
         )}
-        <button
-          type="button"
+        <StudioButton
+          variant="primary"
           disabled={!keys.length || working}
           onClick={async () => {
             setWorking(true);
@@ -1095,10 +1090,10 @@ function ShipBeforeDrawer({
               setWorking(false);
             }
           }}
-          className="h-12 rounded-2xl bg-slate-900 text-sm font-bold text-white disabled:opacity-30"
+          className="w-full"
         >
           {working ? "Marcando…" : `Marcar ${keys.length} como enviadas`}
-        </button>
+        </StudioButton>
       </div>
     </BaseDrawer>
   );
@@ -1124,19 +1119,22 @@ export function CustomerSales({ customerId, onChange }: { customerId: number; on
   return (
     <OpenSaleContext.Provider value={openSale}>
       {error && (
-        <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl bg-red-50 px-4 py-2.5 text-sm text-red-700 ring-1 ring-red-100">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Cerrar" className="shrink-0">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <StudioBanner
+          tone="danger"
+          className="mb-3"
+          action={
+            <StudioIconButton size="sm" variant="ghost" onClick={() => setError(null)} aria-label="Cerrar">
+              <X className="h-3.5 w-3.5" />
+            </StudioIconButton>
+          }
+        >
+          {error}
+        </StudioBanner>
       )}
       {!data && loading ? (
-        <div className="h-40 animate-pulse rounded-3xl bg-slate-100" />
+        <div className="h-40 animate-pulse rounded-xl border border-zinc-200 bg-white" />
       ) : sales.length === 0 ? (
-        <p className="rounded-3xl bg-white px-4 py-10 text-center text-sm text-slate-500 ring-1 ring-slate-900/5">
-          Todavía no tiene compras.
-        </p>
+        <StudioEmpty icon={Package} title="Sin compras" description="Todavía no tiene compras registradas." />
       ) : (
         <BuyerCard
           compact

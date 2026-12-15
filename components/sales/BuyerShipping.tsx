@@ -1,11 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Check, ClipboardCopy, Link2, Loader2, MapPin, Pencil, Send, Truck } from "lucide-react";
+import { Check, ClipboardCopy, Link2, Loader2, MapPin, Pencil, Send, Truck } from "lucide-react";
 import type { ParcelPreset } from "@/lib/shipping/address";
 import { addressText } from "@/lib/shipping/address";
 import type { Sale, SaleBuyer } from "@/lib/sales/center";
 import { EditAddressDialog } from "@/components/shipping/ShippingTab";
+import {
+  StudioBanner,
+  StudioButton,
+  StudioIconButton,
+  StudioInput,
+  StudioSelect,
+} from "@/components/studio/ui";
 import {
   extensionCanMessage,
   extensionReady,
@@ -123,27 +130,35 @@ export default function BuyerShipping({
 
   const a = info.address;
   const tone =
-    info.state === "ready" ? "bg-emerald-50/70 ring-emerald-100" : info.state === "web" ? "bg-slate-50 ring-slate-100" : "bg-amber-50 ring-amber-100";
+    info.state === "ready"
+      ? "border-emerald-200/80 bg-emerald-50/50"
+      : info.state === "web"
+        ? "border-zinc-200 bg-zinc-50/70"
+        : "border-amber-200 bg-amber-50/60";
 
   return (
-    <div className={`mx-4 mb-3 flex flex-col gap-2 rounded-2xl p-3 text-sm ring-1 ${tone}`}>
+    <div className={`mx-4 mb-3 flex flex-col gap-2.5 rounded-xl border p-3 text-sm ${tone}`}>
       {/* Dirección */}
       <div className="flex items-start gap-2">
-        <MapPin className={`mt-0.5 h-4 w-4 shrink-0 ${info.state === "ready" ? "text-emerald-600" : "text-amber-600"}`} />
+        <MapPin
+          className={`mt-0.5 h-4 w-4 shrink-0 ${
+            info.state === "ready" ? "text-emerald-600" : info.state === "web" ? "text-zinc-400" : "text-amber-600"
+          }`}
+        />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           {info.state === "ready" && a ? (
             <>
-              <span className="truncate font-semibold text-slate-900">
+              <span className="truncate font-semibold text-zinc-900">
                 {a.recipientName} · {a.phone.replace(/^(\d{2})(\d{4})(\d{4})$/, "$1 $2 $3")}
               </span>
-              <span className="line-clamp-2 text-xs text-slate-600">
+              <span className="line-clamp-2 text-xs text-zinc-600">
                 {[a.street, a.interior ? `Int. ${a.interior}` : "", a.colonia, `${a.city}, ${a.state}`, a.postalCode].filter(Boolean).join(", ")}
               </span>
-              <span className="text-[11px] text-slate-400">Dirección {VERIFIED[a.verifiedBy] ?? ""}</span>
+              <span className="text-[11px] text-zinc-400">Dirección {VERIFIED[a.verifiedBy] ?? ""}</span>
             </>
           ) : info.state === "review" ? (
             <>
-              <span className="font-semibold text-amber-900">Cambió su dirección por el link: revísala antes de la guía</span>
+              <span className="font-semibold text-amber-950">Cambió su dirección por el link: revísala antes de la guía</span>
               {a ? (
                 <span className="text-xs text-amber-900">
                   <b>Nueva:</b> {[a.street, a.colonia, `${a.city}, ${a.state}`, a.postalCode].filter(Boolean).join(", ")}
@@ -157,101 +172,88 @@ export default function BuyerShipping({
             </>
           ) : info.state === "extras" ? (
             <>
-              <span className="font-semibold text-amber-900">Falta su teléfono y colonia</span>
-              <span className="text-xs text-amber-800">
+              <span className="font-semibold text-amber-950">Falta su teléfono y colonia</span>
+              <span className="text-xs text-amber-900/90">
                 Tenemos la dirección de su pedido en Palmstreet{info.base ? ` (${info.base.city}, ${info.base.state})` : ""}: mándale su link.
               </span>
             </>
           ) : info.state === "missing" ? (
             <>
-              <span className="font-semibold text-amber-900">Sin dirección</span>
-              <span className="text-xs text-amber-800">Mándale su link o escríbela tú si ya te la pasó.</span>
+              <span className="font-semibold text-amber-950">Sin dirección</span>
+              <span className="text-xs text-amber-900/90">Mándale su link o escríbela tú si ya te la pasó.</span>
             </>
           ) : (
-            <span className="text-xs text-slate-500">Compró por la carpeta: escribe su dirección en J&T y marca enviado.</span>
+            <span className="text-xs text-zinc-500">Compró por la carpeta: escribe su dirección en J&T y marca enviado.</span>
           )}
         </div>
         {ps && info.state !== "web" ? (
-          <button
-            type="button"
+          <StudioIconButton
+            size="sm"
+            variant="ghost"
             onClick={() => setEditing(true)}
             title={a ? "Editar dirección" : "Escribirla yo"}
             aria-label={a ? "Editar dirección" : "Escribirla yo"}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-700"
           >
-            <Pencil className="h-4 w-4" />
-          </button>
+            <Pencil className="h-3.5 w-3.5" />
+          </StudioIconButton>
         ) : null}
       </div>
 
       {/* Qué hacer */}
       {info.state === "review" ? (
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={busy === "review"}
-            onClick={acceptReview}
-            className="flex h-9 items-center gap-1.5 rounded-xl bg-amber-500 px-3 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-60"
-          >
-            {busy === "review" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Está bien, usarla
-          </button>
-          <button type="button" onClick={() => setEditing(true)} className="h-9 rounded-xl bg-white px-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">
+          <StudioButton size="sm" variant="primary" disabled={busy === "review"} onClick={acceptReview}>
+            {busy === "review" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+            Está bien, usarla
+          </StudioButton>
+          <StudioButton size="sm" variant="secondary" onClick={() => setEditing(true)}>
             Corregirla yo
-          </button>
+          </StudioButton>
         </div>
       ) : info.state === "extras" || info.state === "missing" ? (
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={busy === "link"}
-            onClick={sendLink}
-            className="flex h-9 items-center gap-1.5 rounded-xl bg-amber-500 px-3 text-xs font-bold text-white hover:bg-amber-600 disabled:opacity-60"
-          >
+          <StudioButton size="sm" variant="primary" disabled={busy === "link"} onClick={sendLink}>
             {busy === "link" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
             {ps?.userId && extensionCanMessage(ext) ? "Mandar link" : "Copiar mensaje con su link"}
-          </button>
-          <button type="button" onClick={() => setEditing(true)} className="h-9 rounded-xl bg-white px-3 text-xs font-bold text-amber-900 ring-1 ring-amber-200">
+          </StudioButton>
+          <StudioButton size="sm" variant="secondary" onClick={() => setEditing(true)}>
             Escribirla yo
-          </button>
+          </StudioButton>
         </div>
       ) : info.state === "ready" && unshipped.length ? (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <StudioSelect
+              controlSize="sm"
               value={presetKey}
               onChange={(event) => setPresetKey(event.target.value)}
               title="Tamaño del paquete"
-              className="h-9 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-2 text-xs"
+              className="min-w-0 flex-1"
             >
               {presets.map((p) => (
                 <option key={p.key} value={p.key}>
                   {p.label} · {p.weightKg} kg · {p.lengthCm}×{p.widthCm}×{p.heightCm}
                 </option>
               ))}
-            </select>
-            <button
-              type="button"
-              disabled={busy === "guide"}
-              onClick={guide}
-              className="flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-black text-white hover:bg-slate-700 disabled:opacity-60"
-            >
+            </StudioSelect>
+            <StudioButton size="sm" variant="primary" disabled={busy === "guide"} onClick={guide}>
               {busy === "guide" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
               {shipment ? "Abrir J&T otra vez" : "Generar guía"} · {unshipped.length}
-            </button>
+            </StudioButton>
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-500">
-            {unpacked ? <span className="text-amber-700">{unpacked} sin empacar todavía</span> : <span>Todo empacado</span>}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-zinc-500">
+            {unpacked ? <span className="font-semibold text-amber-700">{unpacked} sin empacar todavía</span> : <span>Todo empacado</span>}
             {a ? (
               <button
                 type="button"
                 onClick={() => navigator.clipboard.writeText(addressText(a)).then(() => say("ok", "Dirección copiada"))}
-                className="flex items-center gap-1 hover:text-slate-800"
+                className="flex items-center gap-1 hover:text-zinc-900"
               >
                 <ClipboardCopy className="h-3.5 w-3.5" /> Copiar dirección
               </button>
             ) : null}
             {ps ? (
-              <button type="button" onClick={sendLink} className="flex items-center gap-1 hover:text-slate-800">
+              <button type="button" onClick={sendLink} className="flex items-center gap-1 hover:text-zinc-900">
                 <Link2 className="h-3.5 w-3.5" /> Link para que la cambie
               </button>
             ) : null}
@@ -262,42 +264,33 @@ export default function BuyerShipping({
       {/* Guía abierta: el número la cierra y deja enviadas esas ventas */}
       {shipment ? (
         <form
-          className="flex flex-col gap-1.5 rounded-xl bg-white p-2.5 ring-1 ring-slate-200"
+          className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 bg-white p-2.5"
           onSubmit={(event) => {
             event.preventDefault();
             if (tracking.trim()) saveTracking();
           }}
         >
-          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
+          <span className="text-[11px] font-medium text-zinc-500">
             Guía abierta en J&T · {shipment.saleKeys.length} venta{shipment.saleKeys.length === 1 ? "" : "s"}
           </span>
           <div className="flex gap-2">
-            <input
+            <StudioInput
+              controlSize="sm"
               value={tracking}
               onChange={(event) => setTracking(event.target.value)}
               placeholder="Pega el número de guía de J&T"
-              className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 font-mono text-xs"
+              className="min-w-0 flex-1 font-mono"
             />
-            <button
-              type="submit"
-              disabled={busy === "tracking" || !tracking.trim()}
-              className="flex h-9 items-center gap-1 rounded-lg bg-slate-900 px-3 text-xs font-bold text-white disabled:opacity-40"
-            >
-              {busy === "tracking" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Enviado
-            </button>
+            <StudioButton type="submit" size="sm" variant="primary" disabled={busy === "tracking" || !tracking.trim()}>
+              {busy === "tracking" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+              Enviado
+            </StudioButton>
           </div>
         </form>
       ) : null}
 
       {notice ? (
-        <p
-          className={`flex items-start gap-2 rounded-xl px-2.5 py-2 text-xs ${
-            notice.tone === "ok" ? "bg-white text-emerald-800 ring-1 ring-emerald-100" : "bg-white text-amber-900 ring-1 ring-amber-200"
-          }`}
-        >
-          {notice.tone === "ok" ? <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
-          {notice.text}
-        </p>
+        <StudioBanner tone={notice.tone === "ok" ? "success" : "warning"}>{notice.text}</StudioBanner>
       ) : null}
 
       <EditAddressDialog

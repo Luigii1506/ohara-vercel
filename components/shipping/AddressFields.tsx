@@ -198,16 +198,16 @@ export function AddressFields({
 }
 
 const inputCls = (error?: string) =>
-  `h-11 w-full rounded-xl border bg-white px-3 text-base outline-none transition focus:border-slate-900 sm:text-sm ${
-    error ? "border-rose-400 bg-rose-50" : "border-slate-200"
+  `h-10 w-full rounded-lg border bg-white px-3 text-base text-zinc-950 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/15 sm:text-sm ${
+    error ? "border-rose-400 bg-rose-50" : "border-zinc-200"
   }`;
 
 function Field({ label, error, hint, wide, children }: { label: string; error?: string; hint?: string; wide?: boolean; children: React.ReactNode }) {
   return (
     <label className={`flex flex-col gap-1.5 ${wide ? "sm:col-span-2" : ""}`}>
-      <span className="text-xs font-bold text-slate-600">{label}</span>
+      <span className="text-xs font-medium text-zinc-700">{label}</span>
       {children}
-      {error ? <span className="text-xs font-semibold text-rose-600">{error}</span> : hint ? <span className="text-xs text-slate-500">{hint}</span> : null}
+      {error ? <span className="text-xs font-medium text-rose-600">{error}</span> : hint ? <span className="text-xs text-zinc-500">{hint}</span> : null}
     </label>
   );
 }
@@ -215,8 +215,8 @@ function Field({ label, error, hint, wide, children }: { label: string; error?: 
 /** Resumen de una dirección (texto plano, en líneas). */
 export function AddressSummary({ address, className = "" }: { address: Partial<AddressDraft>; className?: string }) {
   return (
-    <div className={`flex flex-col gap-0.5 text-sm text-slate-800 ${className}`}>
-      <span className="font-bold">{address.recipientName}</span>
+    <div className={`flex flex-col gap-0.5 text-sm text-zinc-800 ${className}`}>
+      <span className="font-semibold text-zinc-950">{address.recipientName}</span>
       <span>{address.phone}{address.email ? ` · ${address.email}` : ""}</span>
       <span>
         {address.street}
@@ -228,7 +228,7 @@ export function AddressSummary({ address, className = "" }: { address: Partial<A
       <span>
         {address.city}, {address.state}
       </span>
-      {address.references ? <span className="text-slate-500">{address.references}</span> : null}
+      {address.references ? <span className="text-zinc-500">{address.references}</span> : null}
     </div>
   );
 }

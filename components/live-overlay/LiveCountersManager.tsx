@@ -20,6 +20,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { StudioBanner, StudioButton, StudioInput } from "@/components/studio/ui";
 import {
   LIVE_OVERLAY_COUNTER_LABEL_MAX,
   LIVE_OVERLAY_MAX_COUNTERS,
@@ -78,40 +79,39 @@ export function CountersMasterToggle({
       onClick={() =>
         runAction({ action: "set_counters_enabled", enabled: !enabled }, "counters-enabled")
       }
-      className={`flex w-full items-center gap-3 rounded-2xl border text-left transition disabled:opacity-60 ${
-        big ? "px-4 py-3" : "px-3 py-2.5"
+      className={`flex w-full items-center gap-3 rounded-xl border text-left transition-colors disabled:opacity-60 ${
+        big ? "px-4 py-3" : "px-3.5 py-2.5"
       } ${
         enabled
-          ? "border-emerald-200 bg-emerald-50"
-          : "border-slate-200 bg-slate-100"
+          ? "border-emerald-200 bg-emerald-50/70"
+          : "border-zinc-200 bg-white hover:border-zinc-300"
       }`}
     >
       <span
-        className={`flex shrink-0 items-center justify-center rounded-xl ${
-          big ? "h-11 w-11" : "h-9 w-9"
-        } ${enabled ? "bg-emerald-500 text-white" : "bg-slate-300 text-slate-600"}`}
+        className={`flex shrink-0 items-center justify-center rounded-lg ${
+          big ? "h-10 w-10" : "h-8 w-8"
+        } ${enabled ? "bg-emerald-600 text-white" : "bg-zinc-100 text-zinc-500"}`}
       >
-        {enabled ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
+        {enabled ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className={`font-bold text-slate-900 ${big ? "text-base" : "text-sm"}`}>
-          {enabled ? "Contadores en el stream" : "Contadores ocultos"}
+        <span className={`font-semibold text-zinc-950 ${big ? "text-sm" : "text-[13px]"}`}>
+          {enabled ? "Visibles en el stream" : "Ocultos en el stream"}
         </span>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-zinc-500">
           {enabled
-            ? "Se muestran en el overlay. Toca para ocultarlos todos."
-            : "No salen en el overlay. Toca para mostrarlos."}
+            ? "Los contadores se muestran en OBS."
+            : "Enciende para mostrarlos en OBS."}
         </span>
       </span>
-      {/* Switch visual */}
       <span
         aria-hidden
-        className={`relative h-7 w-12 shrink-0 rounded-full transition ${
-          enabled ? "bg-emerald-500" : "bg-slate-300"
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+          enabled ? "bg-emerald-600" : "bg-zinc-200"
         }`}
       >
         <span
-          className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all ${
             enabled ? "left-[22px]" : "left-0.5"
           }`}
         />
@@ -162,37 +162,35 @@ export default function LiveCountersManager({
   return (
     <div className="flex flex-col gap-4">
       {/* Encabezado: conteo + acciones globales */}
-      <div className="flex items-center gap-2">
-        <h2 className="mr-auto flex items-center gap-2 text-base font-bold text-slate-900">
-          Contadores
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-500">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="mr-auto flex items-center gap-2">
+          <h2 className="text-sm font-semibold text-zinc-950">Contadores</h2>
+          <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-zinc-500">
             {counters.length}/{LIVE_OVERLAY_MAX_COUNTERS}
           </span>
-        </h2>
+          {counters.length > 0 ? (
+            <span className="hidden text-xs text-zinc-400 sm:inline">· Toca un número para escribirlo directo</span>
+          ) : null}
+        </div>
         {counters.length > 0 ? (
-          <button
-            type="button"
+          <StudioButton
+            variant="secondary"
+            size="sm"
             onClick={() => act({ action: "reset_counters" }, "reset-all")}
-            className="h-10 shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"
           >
             Todo a 0
-          </button>
+          </StudioButton>
         ) : null}
-        <button
-          type="button"
+        <StudioButton
+          variant="primary"
+          size="sm"
           disabled={atMax}
           onClick={() => setCreating(true)}
-          className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-40"
           title={atMax ? `Máximo ${LIVE_OVERLAY_MAX_COUNTERS} contadores` : undefined}
         >
-          <Plus className="h-4 w-4" /> Nuevo
-        </button>
+          <Plus className="h-3.5 w-3.5" /> Nuevo contador
+        </StudioButton>
       </div>
-      {counters.length > 0 ? (
-        <p className="-mt-2 text-xs text-slate-500">
-          Toca un número para escribirlo directo.
-        </p>
-      ) : null}
 
       {!hideMasterToggle ? (
         <div className={isDesktop ? "max-w-md" : undefined}>
@@ -205,12 +203,9 @@ export default function LiveCountersManager({
       ) : null}
 
       {error ? (
-        <div className="flex items-start justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          <span>{error}</span>
-          <button type="button" aria-label="Cerrar" onClick={() => setError(null)}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <StudioBanner tone="danger" onDismiss={() => setError(null)}>
+          {error}
+        </StudioBanner>
       ) : null}
 
       {creating && !atMax ? (
@@ -230,17 +225,17 @@ export default function LiveCountersManager({
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="flex min-h-[160px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 text-slate-500 hover:border-slate-400 hover:bg-slate-50"
+          className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 bg-white text-zinc-500 transition-colors hover:border-zinc-400 hover:bg-zinc-50"
         >
-          <Plus className="h-6 w-6" />
-          <span className="text-sm font-semibold">Crea tu primer contador</span>
+          <Plus className="h-5 w-5" />
+          <span className="text-sm font-medium">Crea tu primer contador</span>
         </button>
       ) : null}
 
       <div
         className={
           isDesktop
-            ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+            ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
             : "grid grid-cols-1 gap-3 min-[480px]:grid-cols-2"
         }
       >
@@ -313,18 +308,18 @@ function CounterCard({
 
   return (
     <div
-      className={`flex flex-col overflow-hidden rounded-2xl border shadow-sm transition ${
+      className={`flex flex-col overflow-hidden rounded-xl border shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors ${
         counter.visible
-          ? "border-slate-200 bg-white"
-          : "border-dashed border-slate-300 bg-slate-50"
+          ? "border-zinc-200 bg-white"
+          : "border-dashed border-zinc-300 bg-zinc-50/70"
       }`}
     >
       {/* Encabezado: ícono + nombre + visibilidad + menú */}
       <div className="flex items-center gap-2 px-3 pt-3">
         {counter.icon ? (
-          <span className="text-2xl leading-none">{counter.icon}</span>
+          <span className="text-xl leading-none">{counter.icon}</span>
         ) : null}
-        <span className="min-w-0 flex-1 truncate font-black uppercase tracking-wide text-slate-700">
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-wide text-zinc-700">
           {counter.label}
         </span>
         <SmallButton
@@ -433,7 +428,7 @@ function CounterCard({
       </div>
 
       {/* − / + */}
-      <div className="grid grid-cols-2 gap-px border-t border-slate-200 bg-slate-200">
+      <div className="grid grid-cols-2 gap-px border-t border-zinc-200 bg-zinc-200">
         <button
           type="button"
           aria-label={`Restar ${name}`}
@@ -441,9 +436,9 @@ function CounterCard({
           onClick={() =>
             act({ action: "decrement_counter", counterId: counter.id, amount: 1 }, `minus-${counter.id}`)
           }
-          className="flex h-14 items-center justify-center bg-white text-slate-700 transition hover:bg-slate-100 active:scale-95 disabled:opacity-25"
+          className="flex h-12 items-center justify-center bg-white text-zinc-600 transition-colors hover:bg-zinc-50 hover:text-zinc-950 active:scale-95 disabled:opacity-25"
         >
-          <Minus className="h-7 w-7" strokeWidth={2.5} />
+          <Minus className="h-5 w-5" strokeWidth={2.25} />
         </button>
         <button
           type="button"
@@ -452,9 +447,9 @@ function CounterCard({
           onClick={() =>
             act({ action: "increment_counter", counterId: counter.id, amount: 1 }, `plus-${counter.id}`)
           }
-          className="flex h-14 items-center justify-center bg-amber-400 text-slate-900 transition hover:bg-amber-300 active:scale-95 disabled:opacity-60"
+          className="flex h-12 items-center justify-center bg-zinc-900 text-white transition-colors hover:bg-zinc-800 active:scale-95 disabled:opacity-50"
         >
-          <Plus className="h-8 w-8" strokeWidth={2.5} />
+          <Plus className="h-5 w-5" strokeWidth={2.25} />
         </button>
       </div>
     </div>
@@ -494,37 +489,29 @@ function CounterForm({
         await onSubmit({ label: label.trim(), icon });
         setSaving(false);
       }}
-      className="flex flex-col gap-3 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm ring-4 ring-slate-100"
+      className="flex flex-col gap-3 rounded-xl border border-zinc-300 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
     >
-      <p className="text-sm font-bold text-slate-900">{title}</p>
+      <p className="text-sm font-semibold text-zinc-950">{title}</p>
       <div className="flex gap-2">
         <IconPicker value={icon} onChange={setIcon} />
-        <input
+        <StudioInput
           autoFocus
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           maxLength={LIVE_OVERLAY_COUNTER_LABEL_MAX}
           placeholder="Nombre (ej. Packs, AA, SR)"
           aria-label="Nombre del contador"
-          className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-slate-400"
+          className="min-w-0 flex-1"
         />
       </div>
-      <p className="text-[11px] text-slate-400">Pon un nombre, un ícono o los dos.</p>
+      <p className="text-[11px] text-zinc-400">Pon un nombre, un ícono o los dos.</p>
       <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-40"
-        >
+        <StudioButton type="submit" variant="primary" size="md" disabled={!canSubmit} className="flex-1">
           <Check className="h-4 w-4" /> {submitLabel}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-        >
+        </StudioButton>
+        <StudioButton variant="secondary" size="md" onClick={onCancel}>
           Cancelar
-        </button>
+        </StudioButton>
       </div>
     </form>
   );
@@ -545,10 +532,10 @@ export function IconPicker({
         <button
           type="button"
           aria-label={value ? `Ícono ${value}, cambiar` : "Elegir ícono"}
-          className={`flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-sm font-semibold transition data-[state=open]:border-slate-400 ${
+          className={`flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors data-[state=open]:border-zinc-400 ${
             value
-              ? "w-14 border-slate-300 bg-slate-50 text-2xl"
-              : "border-dashed border-slate-300 text-slate-500 hover:bg-slate-50"
+              ? "w-12 border-zinc-200 bg-zinc-50 text-lg"
+              : "border-dashed border-zinc-300 text-zinc-500 hover:bg-zinc-50"
           }`}
         >
           {value ? (
@@ -560,9 +547,9 @@ export function IconPicker({
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" collisionPadding={12} className="w-[19rem] rounded-xl p-3">
+      <PopoverContent align="start" collisionPadding={12} className="w-[19rem] rounded-xl border-zinc-200 p-3">
         <div className="mb-2 flex items-center justify-between">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
             Elige un ícono
           </p>
           {value ? (
@@ -572,7 +559,7 @@ export function IconPicker({
                 onChange("");
                 setOpen(false);
               }}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-900 hover:underline"
+              className="text-xs font-medium text-zinc-500 hover:text-zinc-900 hover:underline"
             >
               Quitar ícono
             </button>
@@ -588,8 +575,8 @@ export function IconPicker({
                 onChange(emoji);
                 setOpen(false);
               }}
-              className={`grid aspect-square place-items-center rounded-lg text-xl transition hover:bg-slate-100 ${
-                value === emoji ? "bg-slate-900/10 ring-2 ring-slate-900/40" : ""
+              className={`grid aspect-square place-items-center rounded-lg text-xl transition-colors hover:bg-zinc-100 ${
+                value === emoji ? "bg-zinc-900/10 ring-1 ring-zinc-900/40" : ""
               }`}
             >
               {emoji}

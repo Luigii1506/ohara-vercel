@@ -5,7 +5,7 @@ import { getCurrentLiveId } from "@/lib/live-stream/orderQueue";
 import { validateAddress } from "@/lib/shipping/address";
 import { confirmQueue } from "@/lib/shipping/confirmQueue";
 import { formSubmissions } from "@/lib/shipping/formLog";
-import { confirmDraftForBuyer, createPersonalLink, linkSubmission, markAddressReviewed, upsertAddress } from "@/lib/shipping/links";
+import { confirmDraftForBuyer, createPersonalLink, linkSubmission, markAddressReviewed, personalLinkFor, upsertAddress } from "@/lib/shipping/links";
 import {
   cancelShipment,
   prepareGuide,
@@ -20,7 +20,8 @@ import {
  *  GET ?view=confirm            «Por confirmar»: a quién mandarle su link (lib/shipping/confirmQueue).
  *  GET ?view=form               «Llenaron el formulario»: cada envío de /envio y a quién se unió.
  *  POST op=link_submission      el dueño une un envío del formulario con un usuario { linkId, username }
- *  POST op=link                 link personal (anula el anterior) → { url, message }
+ *  POST op=link                 link personal: el vivo (mismo link) o uno nuevo; fresh=true anula el anterior → { url, reused, message }
+ *  POST op=links                { buyers: [{ username, userId }] } → { links: [{ username, url, message }] }
  *  POST op=review_ok            el dueño revisó un cambio de dirección hecho por link
  *  POST op=save_address         el dueño escribe/corrige una dirección
  *  POST op=confirm_draft        el dueño confirma una dirección del formulario abierto
@@ -62,10 +63,25 @@ export async function POST(request: NextRequest) {
     case "link": {
       const buyer = buyerOf(body);
       if (!buyer.username) return NextResponse.json({ error: "Falta el comprador" }, { status: 400 });
-      const token = await createPersonalLink(buyer);
+      // Por defecto el mismo link vivo (copiar otra vez no anula el que ya se mandó); fresh = uno nuevo.
+      const { token, reused } = body.fresh === true ? { token: await createPersonalLink(buyer), reused: false } : await personalLinkFor(buyer);
       const origin = request.headers.get("origin") || request.nextUrl.origin;
       const url = `${origin}/envio/${token}`;
-      return NextResponse.json({ url, message: linkMessage(buyer.username, url) });
+      return NextResponse.json({ url, reused, message: linkMessage(buyer.username, url) });
+    }
+    case "links": {
+      // Varios a la vez («Copiar links» de la libreta): el link vivo de cada uno o uno nuevo.
+      const list = Array.isArray(body.buyers) ? (body.buyers as Record<string, unknown>[]).slice(0, 200) : [];
+      const origin = request.headers.get("origin") || request.nextUrl.origin;
+      const links = [];
+      for (const raw of list) {
+        const buyer = buyerOf(raw ?? {});
+        if (!buyer.username) continue;
+        const { token } = await personalLinkFor(buyer);
+        const url = `${origin}/envio/${token}`;
+        links.push({ username: buyer.username, url, message: linkMessage(buyer.username, url) });
+      }
+      return NextResponse.json({ links });
     }
     case "link_submission": {
       const result = await linkSubmission(Number(body.linkId), String(body.username ?? ""));

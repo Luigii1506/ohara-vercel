@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
@@ -126,24 +126,60 @@ function missingOf(address: AddressInput, coloniaKnown: boolean) {
 
 // ─── Link personal ─────────────────────────────────────────────────────────
 
+/**
+ * El token del link personal sale de su id con HMAC (llave del servidor): se puede volver a
+ * copiar el MISMO link sin guardarlo (en la base sigue solo su sha256). Sin llave: aleatorio.
+ */
+const linkSecret = () => process.env.NEXTAUTH_SECRET || "";
+const derivedToken = (id: number, secret: string) =>
+  createHmac("sha256", secret).update(`envio-link:${id}`).digest("base64url").slice(0, 32);
+const personalExpiry = () => new Date(Date.now() + PERSONAL_DAYS * 24 * 60 * 60 * 1000);
+
+/** Link nuevo: anula los anteriores (un link vivo por comprador). */
 export async function createPersonalLink(buyer: Buyer) {
-  const token = newToken();
-  // Un link vivo por comprador: el nuevo anula los anteriores.
+  const buyerKey = buyerKeyOf(buyer);
   await prisma.shippingLink.updateMany({
-    where: { platform: PLATFORM, buyerKey: buyerKeyOf(buyer), code: null, revokedAt: null, expiresAt: { gt: new Date() } },
+    where: { platform: PLATFORM, buyerKey, code: null, revokedAt: null, expiresAt: { gt: new Date() } },
     data: { revokedAt: new Date() },
   });
-  await prisma.shippingLink.create({
+  const secret = linkSecret();
+  const placeholder = newToken();
+  const row = await prisma.shippingLink.create({
     data: {
       platform: PLATFORM,
-      tokenHash: hashToken(token),
-      buyerKey: buyerKeyOf(buyer),
+      tokenHash: hashToken(placeholder),
+      buyerKey,
       username: buyer.username.replace(/^@+/, ""),
       userId: buyer.userId,
-      expiresAt: new Date(Date.now() + PERSONAL_DAYS * 24 * 60 * 60 * 1000),
+      expiresAt: personalExpiry(),
     },
   });
+  if (!secret) return placeholder;
+  const token = derivedToken(row.id, secret);
+  await prisma.shippingLink.update({ where: { id: row.id }, data: { tokenHash: hashToken(token) } });
   return token;
+}
+
+/**
+ * «Copiar link»: el link vivo de ese comprador (vuelve a contar 7 días) o uno nuevo si no
+ * tiene. Copiarlo otra vez da el mismo: no deja muerto el que ya se le mandó.
+ */
+export async function personalLinkFor(buyer: Buyer): Promise<{ token: string; reused: boolean }> {
+  const secret = linkSecret();
+  if (secret) {
+    const alive = await prisma.shippingLink.findFirst({
+      where: { platform: PLATFORM, buyerKey: buyerKeyOf(buyer), code: null, revokedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (alive) {
+      const token = derivedToken(alive.id, secret);
+      if (hashToken(token) === alive.tokenHash) {
+        await prisma.shippingLink.update({ where: { id: alive.id }, data: { expiresAt: personalExpiry() } });
+        return { token, reused: true };
+      }
+    }
+  }
+  return { token: await createPersonalLink(buyer), reused: false };
 }
 
 const linkAlive = (link: { expiresAt: Date; revokedAt: Date | null } | null) =>

@@ -1,13 +1,17 @@
+import AddressBookClient from "@/components/shipping/addresses/AddressBookClient";
 import ShippingTab from "@/components/shipping/ShippingTab";
-import { StudioPage } from "@/components/studio/ui";
 
 export const dynamic = "force-dynamic";
 
-/** Pedidos → Direcciones: formulario /envio, por confirmar, link para todos y ajustes de J&T. Las guías van en Ventas. */
+/**
+ * Pedidos → Direcciones: la libreta (quién tiene su dirección completa, qué le falta y su link
+ * personal, components/shipping/addresses) y abajo el formulario abierto /envio, lo que llegó por
+ * él y los ajustes de J&T.
+ */
 export default function StudioShippingPage() {
   return (
-    <StudioPage size="default">
-      <ShippingTab liveId={null} mode="addresses" />
-    </StudioPage>
+    <AddressBookClient>
+      <ShippingTab liveId={null} mode="addresses" hideConfirmQueue />
+    </AddressBookClient>
   );
 }

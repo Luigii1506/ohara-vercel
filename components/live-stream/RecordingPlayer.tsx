@@ -116,7 +116,7 @@ export default function RecordingPlayer({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative mx-auto w-full max-w-[340px] overflow-hidden rounded-2xl bg-black">
+      <div className="relative mx-auto w-full max-w-[340px] overflow-hidden rounded-xl bg-black">
         <video
           ref={videoRef}
           className="aspect-[9/16] max-h-[62vh] w-full bg-black object-contain"
@@ -129,18 +129,18 @@ export default function RecordingPlayer({
           onPause={() => setPlaying(false)}
         />
         {error ? (
-          <p className="absolute inset-x-3 top-3 rounded-xl bg-rose-600/90 p-2 text-center text-xs font-bold text-white">{error}</p>
+          <p className="absolute inset-x-3 top-3 rounded-lg bg-rose-600/95 p-2 text-center text-xs font-medium text-white">{error}</p>
         ) : null}
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-1.5">
-        <button type="button" onClick={() => jump(now - 10)} className="flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-200">
+        <button type="button" onClick={() => jump(now - 10)} className="flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
           <RotateCcw className="h-3.5 w-3.5" /> 10 s
         </button>
-        <button type="button" onClick={toggle} className="flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1 text-xs font-bold text-white">
+        <button type="button" onClick={toggle} className="flex h-7 items-center gap-1 rounded-lg bg-zinc-900 px-3 text-xs font-medium tabular-nums text-white hover:bg-zinc-800">
           {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />} {clock(now)}
         </button>
-        <button type="button" onClick={() => jump(now + 10)} className="flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-200">
+        <button type="button" onClick={() => jump(now + 10)} className="flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
           10 s <RotateCw className="h-3.5 w-3.5" />
         </button>
         {marks.map((mark) => (
@@ -148,7 +148,7 @@ export default function RecordingPlayer({
             key={mark.label}
             type="button"
             onClick={() => jump(mark.sec)}
-            className="rounded-full bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-800 ring-1 ring-violet-200 hover:bg-violet-100"
+            className="h-7 rounded-lg border border-sky-200 bg-sky-50 px-2.5 text-xs font-medium tabular-nums text-sky-800 hover:bg-sky-100"
           >
             {mark.label} · {clock(mark.sec)}
           </button>
@@ -226,8 +226,10 @@ export function DownloadButton({
         disabled={state === "busy"}
         title={error ?? label}
         aria-label={label}
-        className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ring-1 ${
-          state === "error" ? "bg-rose-50 text-rose-600 ring-rose-200" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-100"
+        className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border transition-colors ${
+          state === "error"
+            ? "border-rose-200 bg-rose-50 text-rose-600"
+            : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950"
         }`}
       >
         {state === "busy" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
@@ -239,13 +241,15 @@ export function DownloadButton({
       type="button"
       onClick={run}
       disabled={state === "busy"}
-      className={`flex w-full min-w-0 items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold disabled:opacity-70 ${
-        primary ? "bg-violet-600 text-white hover:bg-violet-700" : "bg-slate-50 text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
+      className={`flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border px-3 text-left text-xs font-medium transition-colors disabled:opacity-60 ${
+        primary
+          ? "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800"
+          : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950"
       }`}
     >
-      {state === "busy" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
+      {state === "busy" ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> : <Download className="h-3.5 w-3.5 shrink-0" />}
       <span className="min-w-0 flex-1 truncate">{state === "busy" ? "Preparando el mp4…" : label}</span>
-      {state === "error" && error ? <span className="shrink-0 text-[11px] font-semibold text-rose-500">{error}</span> : null}
+      {state === "error" && error ? <span className="shrink-0 text-[11px] font-medium text-rose-500">{error}</span> : null}
     </button>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, KeyRound, PlugZap, ShieldAlert, Sparkles, Wand2 } from "lucide-react";
-import { ago, Button, Card, CopyButton, formatShortDay, number, post, Stat, textareaClass, useBusy, type Overview } from "./shared";
+import { Check, ChevronDown, KeyRound, PlugZap, ShieldAlert, Sparkles, Wand2 } from "lucide-react";
+import { StudioButton } from "@/components/studio/ui";
+import { ago, Button, Card, CopyButton, formatShortDay, number, post, textareaClass, useBusy, type Overview } from "./shared";
 
 /** Texto de personalidad que se pega en Muse (Identidad → personalidad / memoria). */
 export function soulText(persona: string) {
@@ -57,14 +58,17 @@ function RejectNote({ config }: { config: Overview["config"] }) {
   return (
     <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
       <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-      <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-1">
         <span className="font-semibold">Muse intentó conectarse {ago(config.lastRejectAt)} y fue rechazado</span>
         <span>{reason}</span>
-        <span className="text-[11px] text-rose-600/80">
-          {[r.method, r.keyHeaders?.join(", ") || "sin encabezado de llave", r.authScheme, r.keyLength ? `${r.keyLength} caracteres` : null, r.ua]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
+        <details className="text-[11px] text-rose-700/80">
+          <summary className="cursor-pointer font-medium hover:text-rose-900">Detalle técnico</summary>
+          <span className="mt-0.5 block font-mono">
+            {[r.method, r.keyHeaders?.join(", ") || "sin encabezado de llave", r.authScheme, r.keyLength ? `${r.keyLength} caracteres` : null, r.ua]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </details>
       </div>
     </div>
   );
@@ -77,6 +81,8 @@ export default function MuseTab({ overview, onChanged }: { overview: Overview; o
   const { busy, run } = useBusy();
   const hasKey = Boolean(config.keyHint || config.envKey);
   const connected = config.callCount > 0;
+  // Si Muse ya está conectado, plegamos el wizard de 5 pasos para que «Cómo es tu stream» salga primero.
+  const [setupOpen, setSetupOpen] = useState(!connected);
   const effectivePersona = persona.trim() || config.defaultPersona;
   const personaDirty = persona !== config.persona;
 
@@ -84,121 +90,9 @@ export default function MuseTab({ overview, onChanged }: { overview: Overview; o
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Estado */}
-      <Card
-        title={connected ? "Muse está conectado" : "Conecta a Ohara chan"}
-        icon={PlugZap}
-        description={
-          connected
-            ? "Muse ya está leyendo Ohara Live. Si cambias la llave, actualízala en Muse."
-            : "Sigue los pasos: al terminar, cada pregunta que le hagas al Charm trae el contexto del chat."
-        }
-      >
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <Stat label="Último uso" value={ago(config.lastCallAt)} tone={connected ? "text-emerald-600" : "text-zinc-950"} />
-          <Stat label="Llamadas" value={number(config.callCount)} />
-          <Stat label="Última herramienta" value={config.lastTool ?? "—"} />
-          <Stat
-            label="IA de la memoria"
-            value={overview.ai.claude ? "Claude" : overview.ai.deepseek ? "DeepSeek" : "Sin llave"}
-            hint={`${overview.ai.model}${overview.ai.deepseek ? " · respaldo DeepSeek" : ""}`}
-            tone={overview.ai.claude ? "text-zinc-950" : "text-rose-600"}
-          />
-        </div>
+      <RejectNote config={config} />
 
-        <RejectNote config={config} />
-
-        <ol className="flex flex-col gap-4 pt-2">
-          <Step n={1} done={hasKey} title="Crea la llave del conector">
-            <div className="flex flex-col gap-2">
-              {newKey ? (
-                <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3">
-                  <div className="flex items-center gap-2">
-                    <code className="min-w-0 flex-1 break-all font-mono text-xs font-semibold text-zinc-950">{newKey}</code>
-                    <CopyButton text={newKey} />
-                  </div>
-                  <p className="flex items-start gap-1.5 text-xs font-medium text-amber-800">
-                    <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    Cópiala ahora: no se vuelve a mostrar. Pégala solo en la ventana segura de Muse (nunca en un chat).
-                  </p>
-                </div>
-              ) : (
-                <span>
-                  {config.keyHint
-                    ? `Llave activa que termina en …${config.keyHint} (creada ${config.keyAt ? formatShortDay(config.keyAt) : "—"}).`
-                    : config.envKey
-                      ? "Usando LIVE_ASSISTANT_KEY de las variables de entorno."
-                      : "Todavía no hay llave."}
-                </span>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  icon={KeyRound}
-                  busy={busy === "rotate"}
-                  disabled={busy !== null}
-                  onClick={() =>
-                    run("rotate", async () => {
-                      if (hasKey && !window.confirm("¿Crear una llave nueva? La anterior deja de funcionar y tendrás que actualizarla en Muse.")) return;
-                      const { key } = await post<{ key: string }>({ op: "rotate_key" });
-                      setNewKey(key);
-                      onChanged();
-                    })
-                  }
-                >
-                  {hasKey ? "Crear llave nueva" : "Crear llave"}
-                </Button>
-                {config.keyHint ? (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    busy={busy === "revoke"}
-                    disabled={busy !== null}
-                    onClick={() =>
-                      run("revoke", async () => {
-                        if (!window.confirm("¿Revocar la llave? Muse ya no podrá leer Ohara Live.")) return;
-                        await post({ op: "revoke_key" });
-                        setNewKey(null);
-                        onChanged();
-                      })
-                    }
-                  >
-                    Revocar
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          </Step>
-
-          <Step n={2} done={connected} title="Agrega el conector en Muse">
-            <div className="flex flex-col gap-2">
-              <span>En la app de Muse escríbele esto. Cuando te pida la llave, pégala en la ventana segura; en permisos elige &quot;Permitir siempre&quot; (solo lee).</span>
-              <div className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
-                <p className="min-w-0 flex-1 text-xs italic text-zinc-700">{instruction}</p>
-                <CopyButton text={instruction} />
-              </div>
-              <div className="flex items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs text-zinc-700">{overview.mcpUrl}</code>
-                <CopyButton text={overview.mcpUrl} label="URL" />
-              </div>
-            </div>
-          </Step>
-
-          <Step n={3} done={false} title="Pega la personalidad en Muse">
-            Muse → Identidad → personalidad / memoria. Es el texto de abajo (incluye &quot;Cómo es tu stream&quot;).
-          </Step>
-
-          <Step n={4} done={false} title={`Apaga "mejorar la IA"`}>
-            Muse → Ajustes → Controles de datos. Son nombres y mensajes de tu comunidad.
-          </Step>
-
-          <Step n={5} done={connected} title="Pruébalo con el Charm">
-            Mantén presionado el botón (no el modo continuo) y pregunta: <i>&quot;¿qué onda con el chat?&quot;</i>,{" "}
-            <i>&quot;¿quién es Roy? échale carrilla&quot;</i>, <i>&quot;¿alguien me preguntó algo?&quot;</i>. Arriba cambia &quot;Último uso&quot;.
-          </Step>
-        </ol>
-      </Card>
-
+      {/* Lo que más se edita en el día a día: cómo es tu stream y la personalidad */}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card
           title="Cómo es tu stream"
@@ -239,6 +133,130 @@ export default function MuseTab({ overview, onChanged }: { overview: Overview; o
           {personaDirty ? <p className="block text-xs font-medium text-amber-700">Guarda &quot;Cómo es tu stream&quot; antes de copiar si cambiaste algo.</p> : null}
         </Card>
       </div>
+
+      {/* Conexión y llave (colapsada si ya está conectado) */}
+      <Card
+        title={connected ? "Conexión y llave de Muse" : "Conecta a Ohara chan"}
+        icon={PlugZap}
+        description={
+          connected
+            ? `Conectado · último uso ${ago(config.lastCallAt)} · ${number(config.callCount)} llamadas.`
+            : "Sigue los pasos para conectar Ohara Live con tu Charm."
+        }
+        action={
+          connected ? (
+            <StudioButton size="sm" variant="secondary" onClick={() => setSetupOpen((v) => !v)}>
+              {setupOpen ? "Ocultar pasos" : "Configuración y llave"}
+              <ChevronDown className={`h-3.5 w-3.5 transition ${setupOpen ? "rotate-180" : ""}`} />
+            </StudioButton>
+          ) : null
+        }
+      >
+        {setupOpen || newKey ? (
+          <>
+            <ol className="flex flex-col gap-4">
+              <Step n={1} done={hasKey} title="Crea la llave del conector">
+                <div className="flex flex-col gap-2">
+                  {newKey ? (
+                    <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3">
+                      <div className="flex items-center gap-2">
+                        <code className="min-w-0 flex-1 break-all font-mono text-xs font-semibold text-zinc-950">{newKey}</code>
+                        <CopyButton text={newKey} />
+                      </div>
+                      <p className="flex items-start gap-1.5 text-xs font-medium text-amber-800">
+                        <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        Cópiala ahora: no se vuelve a mostrar. Pégala solo en la ventana segura de Muse (nunca en un chat).
+                      </p>
+                    </div>
+                  ) : (
+                    <span>
+                      {config.keyHint
+                        ? `Llave activa que termina en …${config.keyHint} (creada ${config.keyAt ? formatShortDay(config.keyAt) : "—"}).`
+                        : config.envKey
+                          ? "Usando LIVE_ASSISTANT_KEY de las variables de entorno."
+                          : "Todavía no hay llave."}
+                    </span>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      icon={KeyRound}
+                      busy={busy === "rotate"}
+                      disabled={busy !== null}
+                      onClick={() =>
+                        run("rotate", async () => {
+                          if (hasKey && !window.confirm("¿Crear una llave nueva? La anterior deja de funcionar y tendrás que actualizarla en Muse.")) return;
+                          const { key } = await post<{ key: string }>({ op: "rotate_key" });
+                          setNewKey(key);
+                          onChanged();
+                        })
+                      }
+                    >
+                      {hasKey ? "Crear llave nueva" : "Crear llave"}
+                    </Button>
+                    {config.keyHint ? (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        busy={busy === "revoke"}
+                        disabled={busy !== null}
+                        onClick={() =>
+                          run("revoke", async () => {
+                            if (!window.confirm("¿Revocar la llave? Muse ya no podrá leer Ohara Live.")) return;
+                            await post({ op: "revoke_key" });
+                            setNewKey(null);
+                            onChanged();
+                          })
+                        }
+                      >
+                        Revocar
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              </Step>
+
+              <Step n={2} done={connected} title="Agrega el conector en Muse">
+                <div className="flex flex-col gap-2">
+                  <span>En la app de Muse escríbele esto. Cuando te pida la llave, pégala en la ventana segura; en permisos elige &quot;Permitir siempre&quot; (solo lee).</span>
+                  <div className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
+                    <p className="min-w-0 flex-1 text-xs italic text-zinc-700">{instruction}</p>
+                    <CopyButton text={instruction} />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <code className="min-w-0 flex-1 truncate rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs text-zinc-700">{overview.mcpUrl}</code>
+                    <CopyButton text={overview.mcpUrl} label="URL" />
+                  </div>
+                </div>
+              </Step>
+
+              <Step n={3} done={connected} title="Pega la personalidad en Muse">
+                Muse → Identidad → personalidad / memoria. Es el texto de arriba (incluye &quot;Cómo es tu stream&quot;).
+              </Step>
+
+              <Step n={4} done={connected} title={`Apaga "mejorar la IA"`}>
+                Muse → Ajustes → Controles de datos. Son nombres y mensajes de tu comunidad.
+              </Step>
+
+              <Step n={5} done={connected} title="Pruébalo con el Charm">
+                Mantén presionado el botón (no el modo continuo) y pregunta: <i>&quot;¿qué onda con el chat?&quot;</i>,{" "}
+                <i>&quot;¿quién es Roy? échale carrilla&quot;</i>, <i>&quot;¿alguien me preguntó algo?&quot;</i>.
+              </Step>
+            </ol>
+
+            <details className="border-t border-zinc-100 pt-3 text-xs text-zinc-500">
+              <summary className="cursor-pointer font-medium hover:text-zinc-800">Detalles técnicos</summary>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-zinc-600">
+                <span>Última herramienta: {config.lastTool ?? "—"}</span>
+                <span>
+                  IA memoria: {overview.ai.claude ? overview.ai.model : overview.ai.deepseek ? "DeepSeek" : "Sin llave"}
+                  {overview.ai.claude && overview.ai.deepseek ? " · respaldo DeepSeek" : ""}
+                </span>
+              </div>
+            </details>
+          </>
+        ) : null}
+      </Card>
     </div>
   );
 }

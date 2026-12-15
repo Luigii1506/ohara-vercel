@@ -6,16 +6,17 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
-  Copy,
   Crown,
   FolderOpen,
   Link2,
+  Loader2,
   MapPin,
   MessageCircle,
   MoreHorizontal,
   Package,
   Pencil,
   Radio,
+  Send,
   Sparkles,
   RefreshCw,
   Truck,
@@ -29,6 +30,8 @@ import { LORE_KIND } from "@/components/live-assistant/shared";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/live-stream/ui";
 import { CustomerSales } from "@/components/sales/SalesClient";
+import { EditAddressDialog } from "@/components/shipping/ShippingTab";
+import { extensionCanMessage, sendPalmstreetMessage, useExtensionVersion } from "@/components/shipping/extensionBridge";
 import {
   StudioBadge,
   StudioBanner,
@@ -154,14 +157,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
       </Link>
 
       {error && (
-        <StudioBanner
-          tone="danger"
-          action={
-            <StudioIconButton size="sm" variant="ghost" onClick={() => setError(null)} aria-label="Cerrar">
-              <X className="h-3.5 w-3.5" />
-            </StudioIconButton>
-          }
-        >
+        <StudioBanner tone="danger" onDismiss={() => setError(null)}>
           {error}
         </StudioBanner>
       )}
@@ -195,7 +191,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
             {tab === "sales" && <CustomerSales customerId={profile.id} onChange={load} />}
             {tab === "chat" && <ChatTab profile={profile} />}
             {tab === "muse" && <MuseTab profile={profile} busy={busy} act={act} />}
-            {tab === "shipping" && <ShippingTab profile={profile} onError={setError} />}
+            {tab === "shipping" && <ShippingTab profile={profile} onError={setError} onSaved={load} />}
           </div>
 
           <MergeDrawer
@@ -380,30 +376,40 @@ function MenuButton({ children, onClick }: { children: React.ReactNode; onClick:
 function Notes({ initial, onSave }: { initial: string; onSave: (notes: string) => Promise<boolean> }) {
   const [value, setValue] = useState(initial);
   const [saved, setSaved] = useState<"idle" | "saving" | "saved">("idle");
+  useEffect(() => setValue(initial), [initial]);
   const dirty = value.trim() !== initial.trim();
+  const commit = async () => {
+    if (!dirty) return;
+    setSaved("saving");
+    setSaved((await onSave(value)) ? "saved" : "idle");
+  };
   return (
-    <StudioCard className="flex flex-col gap-2 border-amber-200/80 bg-amber-50/40 p-4">
+    <StudioCard className="flex flex-col gap-2.5 border-amber-200/80 bg-amber-50/40 p-4">
       <span className="flex items-center justify-between text-xs font-semibold text-amber-900">
         Notas privadas
-        <span className="font-normal text-amber-800/70">
-          {saved === "saving" ? "Guardando…" : saved === "saved" && !dirty ? "Guardado" : "Solo tú · Muse nunca las ve"}
-        </span>
+        <span className="font-normal text-amber-800/70">Solo tú · Muse nunca las ve</span>
       </span>
-      <textarea
+      <StudioTextarea
         value={value}
         onChange={(event) => {
           setValue(event.target.value);
           setSaved("idle");
         }}
-        onBlur={async () => {
-          if (!dirty) return;
-          setSaved("saving");
-          setSaved((await onSave(value)) ? "saved" : "idle");
-        }}
         rows={value.split("\n").length > 2 ? 4 : 3}
         placeholder="Le gustan los Luffy alternos, paga rápido, prefiere envío a la oficina…"
-        className="w-full resize-none rounded-lg border border-amber-200/70 bg-white/80 px-2.5 py-2 text-sm text-zinc-900 outline-none placeholder:text-zinc-400 focus:border-amber-400"
+        className="border-amber-200/80 bg-white/90 focus-visible:border-amber-400"
       />
+      <div className="flex items-center gap-2">
+        <StudioButton size="sm" variant="primary" disabled={!dirty || saved === "saving"} onClick={commit}>
+          {saved === "saving" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+          Guardar
+        </StudioButton>
+        {dirty ? (
+          <span className="text-xs font-medium text-amber-800">Sin guardar</span>
+        ) : saved === "saved" ? (
+          <span className="text-xs font-medium text-emerald-700">Guardado</span>
+        ) : null}
+      </div>
     </StudioCard>
   );
 }
@@ -423,8 +429,20 @@ function ChatTab({ profile }: { profile: Profile }) {
     return Array.from(map.entries());
   }, [profile.chat, needle]);
 
-  if (!profile.palmstreet) return <Empty>Sin cuenta de Palmstreet: no hay chat del live.</Empty>;
-  if (!profile.chat.length) return <Empty>Todavía no escribe en el chat.</Empty>;
+  if (!profile.palmstreet) {
+    return (
+      <StudioCard>
+        <StudioEmpty icon={MessageCircle} title="Sin chat del live" description="Esta persona aún no tiene cuenta de Palmstreet vinculada." />
+      </StudioCard>
+    );
+  }
+  if (!profile.chat.length) {
+    return (
+      <StudioCard>
+        <StudioEmpty icon={MessageCircle} title="Todavía no escribe" description="Sus mensajes del chat aparecerán aquí agrupados por live." />
+      </StudioCard>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -490,18 +508,27 @@ function MuseTab({
     };
   }, [muse?.id, muse?.optOut, muse?.profiledAt]);
 
-  if (!muse) return <Empty>Muse aún no la conoce (no ha escrito en el chat).</Empty>;
+  if (!muse) {
+    return (
+      <StudioCard>
+        <StudioEmpty icon={Sparkles} title="Muse aún no la conoce" description="El perfil se crea cuando esta persona escribe en el chat del live." />
+      </StudioCard>
+    );
+  }
   if (muse.optOut) {
     return (
-      <div className="flex flex-col items-center gap-3">
-        <Empty>
-          Pidió <b>!olvidame</b>: Muse no guarda nada de esta persona ni ve sus mensajes. Sus compras y envíos siguen aquí. Si
-          escribe <b>!recuerdame</b> vuelve a contar.
-        </Empty>
-        <StudioButton variant="secondary" disabled={busy} onClick={() => act({ op: "muse", optOut: false })}>
-          Volver a recordar
-        </StudioButton>
-      </div>
+      <StudioCard>
+        <StudioEmpty
+          icon={UserX}
+          title="Pidió !olvidame"
+          description="Muse no guarda nada de esta persona ni ve sus mensajes. Sus compras y envíos siguen aquí."
+          action={
+            <StudioButton variant="secondary" size="sm" disabled={busy} onClick={() => act({ op: "muse", optOut: false })}>
+              Volver a recordar
+            </StudioButton>
+          }
+        />
+      </StudioCard>
     );
   }
   const p = muse.profile;
@@ -565,12 +592,21 @@ function MuseTab({
 
       {extra && extra.lore.length > 0 && (
         <StudioCard className="flex flex-col gap-2 p-4">
-          <span className="text-xs font-semibold text-zinc-600">Sale en el lore</span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-zinc-600">Sale en el lore</span>
+            <Link href="/studio/muse?tab=lore" className="text-[11px] font-medium text-zinc-400 hover:text-zinc-900">
+              Ver lore →
+            </Link>
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {extra.lore.map((l) => (
-              <span key={l.id} className={`rounded-md border px-2 py-0.5 text-xs font-medium ${LORE_KIND[l.kind as keyof typeof LORE_KIND]?.tone ?? "border-zinc-200 bg-zinc-50 text-zinc-700"}`}>
+              <Link
+                key={l.id}
+                href="/studio/muse?tab=lore"
+                className={`rounded-md border px-2 py-0.5 text-xs font-medium transition-opacity hover:opacity-80 ${LORE_KIND[l.kind as keyof typeof LORE_KIND]?.tone ?? "border-zinc-200 bg-zinc-50 text-zinc-700"}`}
+              >
                 {LORE_KIND[l.kind as keyof typeof LORE_KIND]?.emoji ?? "📌"} {l.title}
-              </span>
+              </Link>
             ))}
           </div>
         </StudioCard>
@@ -657,27 +693,42 @@ function List({ label, items }: { label: string; items: string[] }) {
 
 const SHIPMENT_STATUS: Record<string, string> = { opened: "En J&T (sin confirmar)", created: "Guía creada", cancelled: "Cancelada" };
 
-function ShippingTab({ profile, onError }: { profile: Profile; onError: (message: string) => void }) {
-  const [link, setLink] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+function ShippingTab({
+  profile,
+  onError,
+  onSaved,
+}: {
+  profile: Profile;
+  onError: (message: string) => void;
+  onSaved: () => void;
+}) {
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const ext = useExtensionVersion();
   const a = profile.address;
+  const ps = profile.palmstreet;
 
-  const copyLink = async () => {
-    if (!profile.palmstreet) return;
+  const sendLink = async () => {
+    if (!ps) return;
     setBusy(true);
+    setNotice(null);
     try {
       const res = await fetch("/api/admin/shipping", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ op: "link", userId: profile.palmstreet.userId, username: profile.palmstreet.username }),
+        body: JSON.stringify({ op: "link", userId: ps.userId, username: ps.username }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
-      setLink(json.url);
-      await navigator.clipboard?.writeText(json.url).catch(() => {});
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      const message = String(json.message ?? json.url ?? "");
+      const sent = ps.userId && extensionCanMessage(ext) ? await sendPalmstreetMessage({ userId: ps.userId, username: ps.username, text: message }) : false;
+      if (sent) {
+        setNotice("Se abrió su chat de Palmstreet con el mensaje escrito: revísalo y presiona Enter.");
+      } else {
+        await navigator.clipboard?.writeText(message).catch(() => {});
+        setNotice("Mensaje con su link copiado (el link anterior ya no sirve): pégalo en su chat de Palmstreet.");
+      }
     } catch (err) {
       onError(err instanceof Error ? err.message : "No se pudo crear el link");
     } finally {
@@ -688,9 +739,16 @@ function ShippingTab({ profile, onError }: { profile: Profile; onError: (message
   return (
     <div className="flex flex-col gap-3">
       <StudioCard className="flex flex-col gap-3 p-4">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-600">
-          <MapPin className="h-3.5 w-3.5 text-zinc-400" /> Dirección para la guía
-        </span>
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-600">
+            <MapPin className="h-3.5 w-3.5 text-zinc-400" /> Dirección para la guía
+          </span>
+          {ps ? (
+            <StudioButton size="xs" variant="secondary" onClick={() => setEditing(true)}>
+              <Pencil className="h-3 w-3" /> {a ? "Editar" : "Escribirla yo"}
+            </StudioButton>
+          ) : null}
+        </div>
         {a ? (
           <div className="flex flex-col gap-0.5 text-sm text-zinc-800">
             <b className="font-semibold text-zinc-950">{a.recipientName}</b>
@@ -714,13 +772,25 @@ function ShippingTab({ profile, onError }: { profile: Profile; onError: (message
         ) : (
           <p className="block text-sm text-zinc-500">Todavía no deja su dirección.</p>
         )}
-        {profile.palmstreet ? (
-          <div className="flex flex-col gap-1.5">
-            <StudioButton variant="primary" disabled={busy} onClick={copyLink} className="w-fit">
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              {copied ? "Link copiado" : a ? "Copiar link para cambiarla" : "Copiar link para pedirla"}
-            </StudioButton>
-            {link && <span className="break-all font-mono text-xs text-zinc-400">{link}</span>}
+        {ps ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-2">
+              <StudioButton size="sm" variant="primary" disabled={busy} onClick={sendLink}>
+                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                {ps.userId && extensionCanMessage(ext)
+                  ? a
+                    ? "Mandar link para cambiarla"
+                    : "Mandar link para pedirla"
+                  : a
+                    ? "Copiar mensaje con link"
+                    : "Copiar mensaje para pedirla"}
+              </StudioButton>
+            </div>
+            {notice ? (
+              <StudioBanner tone="success" onDismiss={() => setNotice(null)}>
+                {notice}
+              </StudioBanner>
+            ) : null}
           </div>
         ) : (
           <p className="block text-xs text-zinc-400">Los envíos con link son para compradores de Palmstreet.</p>
@@ -732,7 +802,7 @@ function ShippingTab({ profile, onError }: { profile: Profile; onError: (message
           <Truck className="h-3.5 w-3.5 text-zinc-400" /> Guías
         </header>
         {profile.shipments.length === 0 ? (
-          <p className="block px-4 py-4 text-sm text-zinc-500">Sin guías todavía. Se arman en Compras con «Generar guía».</p>
+          <StudioEmpty icon={Truck} title="Sin guías todavía" description="Se arman en la pestaña Compras con «Generar guía»." />
         ) : (
           <ul className="divide-y divide-zinc-100">
             {profile.shipments.map((s) => (
@@ -750,15 +820,16 @@ function ShippingTab({ profile, onError }: { profile: Profile; onError: (message
           </ul>
         )}
       </StudioCard>
-    </div>
-  );
-}
 
-function Empty({ children }: { children: React.ReactNode }) {
-  return (
-    <StudioCard className="flex flex-col items-center gap-2 px-6 py-10 text-center text-sm text-zinc-500">
-      <MessageCircle className="h-5 w-5 text-zinc-300" />
-      <span>{children}</span>
-    </StudioCard>
+      <EditAddressDialog
+        buyer={editing && ps ? { username: ps.username, userId: ps.userId, address: a } : null}
+        onClose={() => setEditing(false)}
+        onSaved={() => {
+          setEditing(false);
+          setNotice("Dirección guardada");
+          onSaved();
+        }}
+      />
+    </div>
   );
 }

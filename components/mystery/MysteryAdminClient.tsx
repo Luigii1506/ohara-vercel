@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot } from "@/lib/live-overlay/mystery";
 import { suggestMysteryPool, summarize, tierOfCard } from "@/lib/mystery/builder";
 import BaseDrawer from "@/components/ui/BaseDrawer";
@@ -12,6 +13,7 @@ import {
   ChevronsUpDown,
   LayoutGrid,
   PackagePlus,
+  Pencil,
   Receipt,
   Settings2,
   ChevronDown,
@@ -21,8 +23,6 @@ import {
   ExternalLink,
   Loader2,
   Minus,
-  Pause,
-  Play,
   Plus,
   RotateCcw,
   Search,
@@ -252,7 +252,7 @@ function StockPanel({ stock, sandbox }: { stock: StockCheck; sandbox: boolean })
   const when = stock.seenAt ? `leído ${agoOf(stock.seenAt)}` : "";
   const stale = stock.stale && stock.state !== "no_data" ? (
     <span className="text-[11px] font-medium text-amber-800">
-      Ojo: la lectura es vieja ({when}). Deja abierta una pestaña del portal de Palmstreet con la extensión 0.6.0 o más nueva.
+      Ojo: la lectura es vieja ({when}). Deja abierta una pestaña del portal de Palmstreet con la extensión activa.
     </span>
   ) : null;
   const box = (tone: "ok" | "warn" | "bad", title: string, body: string) => (
@@ -278,7 +278,7 @@ function StockPanel({ stock, sandbox }: { stock: StockCheck; sandbox: boolean })
       : box(
           "warn",
           "Stock de Palmstreet: sin lectura",
-          "La extensión (0.6.0 o más nueva) lee la cantidad de tus productos en cualquier pestaña del portal de Palmstreet. Abre una y espera unos minutos."
+          "La extensión lee la cantidad de tus productos desde cualquier pestaña del portal de Palmstreet. Abre una y espera unos minutos."
         );
   if (stock.state === "no_match")
     return box(
@@ -306,83 +306,6 @@ const agoOf = (iso: string | null) => {
   const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
   return s < 90 ? `hace ${s} s` : s < 5400 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`;
 };
-
-/**
- * Salud del live 24/7 de un vistazo: ¿la extensión sigue leyendo Palmstreet?
- * ¿el overlay de OBS sigue abierto? + lo que quedó pendiente para el dueño.
- */
-function HealthPanel({
-  health,
-  sandbox,
-  busy,
-  run,
-}: {
-  health: Health;
-  sandbox: boolean;
-  busy: string | null;
-  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
-}) {
-  const extAgo = health.extension ? Date.now() - Date.parse(health.extension.lastSeenAt) : null;
-  const extOk = extAgo !== null && extAgo < 3 * 60_000 && !health.extension?.endedAt;
-  const obsAgo = health.overlaySeenAt ? Date.now() - Date.parse(health.overlaySeenAt) : null;
-  const obsOk = obsAgo !== null && obsAgo < 2 * 60_000;
-  const chip = (ok: boolean, label: string, detail: string) => (
-    <span className={`flex flex-col rounded-xl border px-3 py-2 ${ok ? "border-emerald-200 bg-emerald-50" : "border-rose-200 bg-rose-50"}`}>
-      <span className={`text-xs font-semibold ${ok ? "text-emerald-800" : "text-rose-800"}`}>
-        {ok ? "✓" : "✕"} {label}
-      </span>
-      <span className="text-[11px] text-zinc-500">{detail}</span>
-    </span>
-  );
-  return (
-    <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
-        {sandbox
-          ? null
-          : chip(
-              extOk,
-              "Lector de Palmstreet (extensión)",
-              !health.extension
-                ? "nunca se ha conectado"
-                : health.extension.endedAt
-                  ? `el live terminó ${agoOf(health.extension.endedAt)}`
-                  : `último latido ${agoOf(health.extension.lastSeenAt)}`
-            )}
-        {chip(obsOk, "Overlay en OBS", health.overlaySeenAt ? `último aviso ${agoOf(health.overlaySeenAt)}` : "no se ha abierto")}
-      </div>
-      {health.stock ? <StockPanel stock={health.stock} sandbox={sandbox} /> : null}
-      {health.unhandled.length ? (
-        <div className="flex flex-col gap-1.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
-          <span className="font-semibold">
-            ⚠️ {health.unhandled.length} compra(s) del mystery sin sorteo: llegaron con el pool pausado a mano o cerrado (si tú lo
-            pausaste, el sistema no decide). Al activar el pool salen solas; si ya las resolviste (reembolso), márcalas «Ignorar».
-          </span>
-          {health.unhandled.slice(0, 12).map((o) => (
-            <span key={o.id} className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1">
-                @{o.username} · {o.quantity}× «{o.productName}» · {timeOf(o.createdAt)} · orden #{o.id}
-              </span>
-              <button
-                type="button"
-                disabled={busy !== null}
-                onClick={() => run(`dismiss:${o.id}`, { op: "dismiss_order", orderId: o.id })}
-                className="rounded-lg border border-rose-200 bg-white px-2 py-1 text-[11px] font-medium text-rose-800 hover:bg-rose-50 disabled:opacity-50"
-              >
-                {busy === `dismiss:${o.id}` ? "…" : "Ignorar"}
-              </button>
-            </span>
-          ))}
-        </div>
-      ) : null}
-      {health.missedReveals ? (
-        <StudioBanner tone="warning">
-          {health.missedReveals} revelado(s) no se vieron en el stream (OBS estaba cerrado o sin internet). No se repiten: la carta
-          sí es del comprador (está en el registro); avísale.
-        </StudioBanner>
-      ) : null}
-    </section>
-  );
-}
 
 type TabKey = "agregar" | "cartas" | "ventas" | "empaque";
 const TAB_KEYS: TabKey[] = ["agregar", "cartas", "ventas", "empaque"];
@@ -722,8 +645,8 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
   );
 }
 
-/** Extensión, OBS y stock de un vistazo; al tocarlo, el detalle (y lo que haya que resolver). */
-function HealthDots({ health, sandbox, busy, run }: { health: Health; sandbox: boolean; busy: string | null; run: Run }) {
+/** Estado de stock en Palmstreet (Extensión y OBS ya viven en la barra superior de Studio). */
+function HealthDots({ health, sandbox }: { health: Health; sandbox: boolean; busy: string | null; run: Run }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -732,37 +655,38 @@ function HealthDots({ health, sandbox, busy, run }: { health: Health; sandbox: b
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
-  const extAgo = health.extension ? Date.now() - Date.parse(health.extension.lastSeenAt) : null;
-  const extOk = extAgo !== null && extAgo < 3 * 60_000 && !health.extension?.endedAt;
-  const obsAgo = health.overlaySeenAt ? Date.now() - Date.parse(health.overlaySeenAt) : null;
-  const obsOk = obsAgo !== null && obsAgo < 2 * 60_000;
   const stock = health.stock;
-  const stockTone = !stock || stock.state === "no_data" ? "off" : stock.state === "ok" && !stock.stale ? "ok" : stock.state === "over" ? "bad" : "warn";
-  const dots: { label: string; tone: "ok" | "bad" | "warn" | "off" }[] = [
-    ...(sandbox ? [] : [{ label: "Extensión", tone: (extOk ? "ok" : "bad") as "ok" | "bad" }]),
-    { label: "OBS", tone: obsOk ? "ok" : "bad" },
-    { label: "Stock", tone: stockTone },
-  ];
+  if (!stock) return null;
+  const stockTone: "ok" | "bad" | "warn" | "off" =
+    stock.state === "no_data" ? "off" : stock.state === "ok" && !stock.stale ? "ok" : stock.state === "over" ? "bad" : "warn";
+  const label =
+    stock.state === "no_data"
+      ? "Stock: sin lectura"
+      : stock.state === "no_match"
+        ? "Stock: sin coincidencia"
+        : stock.state === "over"
+          ? `Stock Palmstreet: +${stock.diff} de más`
+          : stock.state === "under"
+            ? `Stock Palmstreet: ${stock.palmstreet} / ${stock.palmstreet - stock.diff}`
+            : stock.stale
+              ? "Stock: lectura vieja"
+              : `Stock OK · ${stock.palmstreet}`;
   const color = { ok: "bg-emerald-500", bad: "bg-rose-500", warn: "bg-amber-400", off: "bg-zinc-300" };
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-8 items-center gap-3 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50"
-        title="Salud del live: toca para ver el detalle"
+        className="flex h-8 items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50"
+        title="Stock en Palmstreet vs cartas del pool"
       >
-        {dots.map((d) => (
-          <span key={d.label} className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-full ${color[d.tone]} ${d.tone === "bad" ? "animate-pulse" : ""}`} />
-            {d.label}
-          </span>
-        ))}
+        <span className={`h-2 w-2 rounded-full ${color[stockTone]} ${stockTone === "bad" ? "animate-pulse" : ""}`} />
+        <span className="tabular-nums">{label}</span>
         <ChevronDown className={`h-3.5 w-3.5 text-zinc-400 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? (
-        <div className="absolute left-0 top-full z-40 mt-1.5 w-[min(92vw,26rem)] rounded-xl border border-zinc-200 bg-white p-3 shadow-lg sm:left-0">
-          <HealthPanel health={health} sandbox={sandbox} busy={busy} run={run} />
+        <div className="absolute left-0 top-full z-40 mt-1.5 w-[min(92vw,26rem)] rounded-xl border border-zinc-200 bg-white p-3 shadow-lg">
+          <StockPanel stock={stock} sandbox={sandbox} />
         </div>
       ) : null}
     </div>
@@ -980,7 +904,7 @@ function Alerts({
 }) {
   const [showOrders, setShowOrders] = useState(false);
   const rows: { tone: "bad" | "warn"; text: React.ReactNode; action?: React.ReactNode }[] = [];
-  const small = "shrink-0 rounded-lg bg-white px-2.5 py-1 text-[11px] font-black ring-1 ring-current/20 disabled:opacity-50";
+  const small = "shrink-0 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-current/20 disabled:opacity-50";
   if (stats.pending) {
     rows.push({
       tone: "warn",
@@ -1581,7 +1505,7 @@ function PackingTab({ draws, busy, run }: { draws: DrawRow[]; busy: string | nul
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
       {/* Avance */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-sm font-semibold text-zinc-950">
@@ -1593,6 +1517,9 @@ function PackingTab({ draws, busy, run }: { draws: DrawRow[]; busy: string | nul
             <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
           </div>
         </div>
+        <Link href="/studio/pedidos?channel=mystery" className={studioButtonClass("secondary", "sm")}>
+          Guías y envíos en Pedidos →
+        </Link>
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -1992,75 +1919,69 @@ function DrawItem({
         </button>
       </div>
       {open ? (
-        <div className="grid grid-cols-1 gap-2 border-t border-zinc-200/80 px-3 py-2.5 sm:grid-cols-2">
-          <Detail label="Comprador">
-            @{draw.username}
-            {o?.firstPurchase ? <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700">1ª COMPRA</span> : null}
-            {o?.buyerId ? <span className="block text-[11px] font-normal text-zinc-400">id Palmstreet {o.buyerId}</span> : null}
-          </Detail>
-          <Detail label="Orden">
-            {draw.orderNumber ?? "sin número"} <span className="font-normal text-zinc-400">(#{draw.orderId})</span>
-            {o?.externalOrderId ? <span className="block text-[11px] font-normal text-zinc-400">id {o.externalOrderId}</span> : null}
-          </Detail>
-          <Detail label="Compró">
-            {o ? `${o.quantity}× «${o.productName}»` : "—"}
-            <span className="block text-[11px] font-normal text-zinc-500">
-              Pagó {o?.price ?? "—"} · este es el sobre {draw.packIndex + 1}
-              {o ? ` de ${o.quantity}` : ""}
-            </span>
-          </Detail>
-          <Detail label="Pago y estado en Palmstreet">
-            {o?.paymentStatus ? (PAYMENT_LABEL[o.paymentStatus] ?? o.paymentStatus) : "—"}
-            {" · "}
-            {o?.platformStatus ? (PLATFORM_LABEL[o.platformStatus] ?? o.platformStatus) : "—"}
-            {draw.voided ? <span className="ml-1 font-semibold text-rose-600">CANCELADA</span> : null}
-            <span className="block text-[11px] font-normal text-zinc-500">
-              Fila: {o ? (QUEUE_LABEL[o.queueStatus] ?? o.queueStatus) : "—"}
-              {o?.origin === "backfill" ? " · recuperada de la lista de órdenes" : ""}
-            </span>
-          </Detail>
-          <Detail label="Le salió">
-            {draw.cardName ? `${draw.cardCode} · ${draw.cardName}` : "Sin carta (reembolso)"}
-            <span className="block text-[11px] font-normal text-zinc-500">
-              {[draw.rarity, draw.alternateArt].filter(Boolean).join(" · ") || "—"}
-              {draw.valueMxn != null ? ` · vale ${money(draw.valueMxn)} MXN` : ""}
-              {` · ${TIER_META[draw.tier].label}`}
-            </span>
-          </Detail>
-          <Detail label="Dónde está la carta">
-            {draw.spots.length ? (
-              draw.spots.map((sp, i) => (
-                <span key={i} className="block">
-                  {spotText(sp)}
-                </span>
-              ))
-            ) : (
-              <span className="font-normal text-zinc-400">No está reservada en una carpeta</span>
-            )}
-            {draw.spots.length > 1 ? (
-              <span className="block text-[11px] font-normal text-zinc-400">Hay varias copias: cualquiera sirve.</span>
-            ) : null}
-          </Detail>
-          <Detail label="Horas">
-            Compra: {timeFull(o?.createdAt ?? draw.createdAt)}
-            <span className="block text-[11px] font-normal text-zinc-500">
-              Revelado: {timeFull(draw.revealAt)}
-              {" · "}
-              {draw.shownAt ? `OBS lo mostró ${timeFull(draw.shownAt)}` : "OBS no ha confirmado que se vio"}
-              {draw.replays ? ` · repetido ${draw.replays}×` : ""}
-            </span>
-          </Detail>
-          <Detail label="Live">
-            <span className="break-all">{draw.liveId ?? "—"}</span>
-          </Detail>
-          <button
-            type="button"
-            onClick={copy}
-            className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700 hover:bg-zinc-100 sm:col-span-2"
-          >
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? "Copiado" : "Copiar datos de la compra"}
-          </button>
+        <div className="flex flex-col gap-2 border-t border-zinc-200/80 px-3 py-2.5">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Detail label="Comprador">
+              @{draw.username}
+              {o?.firstPurchase ? <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700">1ª COMPRA</span> : null}
+              <span className="block text-[11px] font-normal text-zinc-500">
+                Orden {draw.orderNumber ?? `#${draw.orderId}`}
+              </span>
+            </Detail>
+            <Detail label="Compró">
+              {o ? `${o.quantity}× «${o.productName}»` : "—"}
+              <span className="block text-[11px] font-normal text-zinc-500">
+                Pagó {o?.price ?? "—"} · sobre {draw.packIndex + 1}
+                {o ? ` de ${o.quantity}` : ""}
+                {draw.voided ? <span className="ml-1 font-semibold text-rose-600">· CANCELADA</span> : null}
+              </span>
+            </Detail>
+            <Detail label="Le salió">
+              {draw.cardName ? `${draw.cardCode} · ${draw.cardName}` : "Sin carta (reembolso)"}
+              <span className="block text-[11px] font-normal text-zinc-500">
+                {[draw.rarity, draw.alternateArt].filter(Boolean).join(" · ") || "—"}
+                {draw.valueMxn != null ? ` · vale ${money(draw.valueMxn)} MXN` : ""}
+                {` · ${TIER_META[draw.tier].label}`}
+              </span>
+            </Detail>
+            <Detail label="Dónde está la carta">
+              {draw.spots.length ? (
+                draw.spots.map((sp, i) => (
+                  <span key={i} className="block">
+                    {spotText(sp)}
+                  </span>
+                ))
+              ) : (
+                <span className="font-normal text-zinc-400">No está reservada en una carpeta</span>
+              )}
+              {draw.spots.length > 1 ? (
+                <span className="block text-[11px] font-normal text-zinc-400">Hay varias copias: cualquiera sirve.</span>
+              ) : null}
+            </Detail>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <details className="text-[11px] text-zinc-500">
+              <summary className="cursor-pointer font-medium hover:text-zinc-800">Datos técnicos</summary>
+              <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[11px] text-zinc-600">
+                <span>Compra: {timeFull(o?.createdAt ?? draw.createdAt)}</span>
+                <span>Revelado: {timeFull(draw.revealAt)}</span>
+                <span>{draw.shownAt ? `OBS: ${timeFull(draw.shownAt)}` : "OBS sin confirmar"}</span>
+                {o?.paymentStatus ? <span>Pago: {PAYMENT_LABEL[o.paymentStatus] ?? o.paymentStatus}</span> : null}
+                {o?.platformStatus ? <span>Estado: {PLATFORM_LABEL[o.platformStatus] ?? o.platformStatus}</span> : null}
+                {o?.buyerId ? <span>ID comprador: {o.buyerId}</span> : null}
+                {o?.externalOrderId ? <span>ID Palmstreet: {o.externalOrderId}</span> : null}
+                {draw.liveId ? <span>Live: {draw.liveId}</span> : null}
+              </div>
+            </details>
+            <button
+              type="button"
+              onClick={copy}
+              className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+            >
+              {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? "Copiado" : "Copiar datos"}
+            </button>
+          </div>
         </div>
       ) : null}
     </li>
@@ -2083,9 +2004,9 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 const FOLDER_STATE: Record<FolderCard["state"], { label: string; className: string }> = {
   libre: { label: "Libre", className: "bg-emerald-100 text-emerald-700" },
   apartada: { label: "Apartada", className: "bg-amber-100 text-amber-800" },
-  vendida: { label: "Vendida", className: "bg-slate-200 text-slate-600" },
-  falta: { label: "Falta", className: "bg-slate-200 text-slate-600" },
-  en_pool: { label: "En un pool", className: "bg-violet-100 text-violet-700" },
+  vendida: { label: "Vendida", className: "bg-zinc-200 text-zinc-600" },
+  falta: { label: "Falta", className: "bg-zinc-200 text-zinc-600" },
+  en_pool: { label: "En un pool", className: "bg-sky-100 text-sky-700" },
   varias: { label: "Varias en un lugar", className: "bg-rose-100 text-rose-700" },
 };
 
@@ -2290,24 +2211,13 @@ function FolderAdd({
           }}
           className={`${fieldClass} min-w-0 flex-1 sm:w-80 sm:flex-none`}
         >
-          <option value="">{folders.length ? "Elige una carpeta…" : "Carpeta (id) →"}</option>
+          <option value="">Elige una carpeta…</option>
           {folders.map((f) => (
             <option key={f.id} value={f.id}>
               {f.name} · {f.cards} cartas
             </option>
           ))}
         </select>
-        <input
-          value={folder}
-          onChange={(e) => {
-            setFolder(e.target.value);
-            setPicked(new Set());
-          }}
-          inputMode="numeric"
-          placeholder="id"
-          className={`${fieldClass} w-20`}
-          aria-label="Id de la carpeta"
-        />
         {data ? (
           <a href={`/lists/${data.list.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-medium text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-950">
             Abrir «{data.list.name}» <ExternalLink className="h-3 w-3" />
@@ -2556,20 +2466,6 @@ function MiniStat({ label, value, hint, tone, className }: { label: string; valu
   );
 }
 
-/**
- * Lista de empaque: lo que le salió a cada comprador, con el código grande y
- * su lugar en la carpeta, para separarlo sin confundir versiones parecidas.
- */
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <div className="flex flex-col rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
-      <span className="text-[11px] font-medium text-zinc-500">{label}</span>
-      <span className="text-lg font-semibold tabular-nums text-zinc-950">{value}</span>
-      {hint ? <span className="text-[11px] text-zinc-500">{hint}</span> : null}
-    </div>
-  );
-}
-
 function CardTile({
   card,
   poolId,
@@ -2581,6 +2477,7 @@ function CardTile({
   run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
   busy: string | null;
 }) {
+  const [editingPrice, setEditingPrice] = useState(false);
   const [value, setValue] = useState(card.manualValue && card.valueMxn != null ? String(card.valueMxn) : "");
   // Para quitar: primero las que faltan por revisar.
   const ids = [...card.pending, ...card.available];
@@ -2625,35 +2522,54 @@ function CardTile({
           {card.rarity ? ` · ${card.rarity}` : ""}
           {card.alternateArt ? " · alterna" : ""}
         </span>
-        <span className="text-[11px] font-medium tabular-nums text-zinc-700">
-          {money(card.valueMxn)} {card.manualValue ? "(a mano)" : card.valueMxn != null ? "(Market)" : ""}
-        </span>
+        {editingPrice ? (
+          <form
+            className="mt-1 flex items-center gap-1"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (ids.length) {
+                await run(`value${card.key}`, { op: "set_value", poolId, ids, valueMxn: value.trim() ? Number(value) : null });
+              }
+              setEditingPrice(false);
+            }}
+          >
+            <input
+              autoFocus
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder="MXN"
+              inputMode="numeric"
+              className="h-7 min-w-0 flex-1 rounded-md border border-zinc-300 px-2 text-xs text-zinc-900 outline-none focus:border-zinc-500"
+            />
+            <button type="submit" disabled={busy !== null || empty} className="h-7 rounded-md bg-zinc-900 px-2 text-[11px] font-medium text-white hover:bg-zinc-800">
+              OK
+            </button>
+          </form>
+        ) : (
+          <button
+            type="button"
+            disabled={empty}
+            onClick={() => {
+              setValue(card.manualValue && card.valueMxn != null ? String(card.valueMxn) : "");
+              setEditingPrice(true);
+            }}
+            title="Editar valor en MXN"
+            className="group mt-0.5 flex items-center gap-1 text-left text-[11px] font-medium tabular-nums text-zinc-700 hover:text-zinc-950 disabled:pointer-events-none"
+          >
+            <span>
+              {card.valueMxn != null ? money(card.valueMxn) : "Sin valor"}{" "}
+              <span className="font-normal text-zinc-400">{card.manualValue ? "(a mano)" : card.valueMxn != null ? "(Market)" : ""}</span>
+            </span>
+            {!empty ? <Pencil className="h-2.5 w-2.5 text-zinc-300 group-hover:text-zinc-600" /> : null}
+          </button>
+        )}
         {card.winners.map((w, i) => (
           <span key={i} className="mt-0.5 truncate rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700" title={timeOf(w.at)}>
             🎁 @{w.username}
           </span>
         ))}
       </span>
-      <form
-        className="flex items-center gap-1"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const all = ids.length ? ids : [];
-          if (all.length) run(`value${card.key}`, { op: "set_value", poolId, ids: all, valueMxn: value.trim() ? Number(value) : null });
-        }}
-      >
-        <input
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="Valor MXN"
-          inputMode="numeric"
-          className="h-7 min-w-0 flex-1 rounded-md border border-zinc-200 px-2 text-xs text-zinc-900 outline-none focus:border-zinc-400"
-        />
-        <button type="submit" disabled={busy !== null || empty} className="h-7 rounded-md border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100">
-          OK
-        </button>
-      </form>
-      <div className="flex items-center gap-1">
+      <div className="mt-auto flex items-center gap-1 pt-0.5">
         <button
           type="button"
           disabled={busy !== null || empty}
@@ -2842,38 +2758,17 @@ function VideosSection({
   const next = mysteryTiming(settings.videos, { firstPack: false, tier: "normal", hasCard: true });
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto flex flex-col">
-          <span className="text-sm font-semibold text-zinc-950">Videos de Ohara chan</span>
-          <span className="text-xs text-zinc-500">
-            Capa a pantalla completa (vertical 1080×1920) detrás de todo el overlay. MP4 en H.264 (no HEVC/H.265: OBS puede no
-            reproducirlo), sin audio. Cada video empieza en el cuadro en que termina el anterior.
-          </span>
-        </h2>
-        <button
-          type="button"
-          disabled={busy !== null || (!settings.videosEnabled && !count)}
-          onClick={() => run("videos_enabled", { op: "videos_enabled", enabled: !settings.videosEnabled })}
-          className={`${btn} ${settings.videosEnabled ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-zinc-900 text-white hover:bg-zinc-800"}`}
-        >
-          {busy === "videos_enabled" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : settings.videosEnabled ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-          {settings.videosEnabled ? "Prendidos · apagar" : "Prender en el overlay"}
-        </button>
-      </div>
-      {settings.videosEnabled ? (
-        <StudioBanner tone="warning">
-          Prendidos: el overlay muestra los videos encima de lo que haya detrás (tu cámara). Apágalos para tu live normal.
-        </StudioBanner>
-      ) : null}
+      <p className="block text-xs text-zinc-500">
+        Vertical 1080×1920, MP4 (H.264), sin audio. Se prende y apaga arriba en <b>En el overlay</b>.
+      </p>
       {count ? (
         <StudioBanner tone="info">
           <span className="font-semibold">
             Cada compra: la carta sale a los {secs(first.cardMs)} y el sobre dura {secs(first.durationMs)}.{" "}
           </span>
           <span>
-            {first.introMs ? `venta ${secs(first.introMs)} → ` : ""}apertura → carta y reacción (mín. 12 s para leerla y tomar captura).
-            {first.introMs ? ` Los demás sobres de la misma orden no repiten la venta: ${secs(next.durationMs)} cada uno.` : ""} Los
-            cambios cuentan para los sobres que se sorteen después.
+            {first.introMs ? `venta ${secs(first.introMs)} → ` : ""}apertura → carta y reacción.
+            {first.introMs ? ` Sobres extra de la misma orden: ${secs(next.durationMs)} c/u.` : ""}
           </span>
         </StudioBanner>
       ) : null}
@@ -3006,9 +2901,9 @@ function VideoSlotCard({
           value={link}
           onChange={(e) => setLink(e.target.value)}
           placeholder={allowImage ? "o pega un link .mp4/.webm/.png" : "o pega un link .mp4/.webm"}
-          className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 px-2 text-xs"
+          className="h-8 min-w-0 flex-1 rounded-lg border border-zinc-200 px-2 text-xs text-zinc-900 outline-none focus:border-zinc-400"
         />
-        <button type="submit" disabled={busy !== null || !link.trim()} className="h-8 rounded-lg bg-slate-100 px-2 text-[11px] font-bold text-slate-700">
+        <button type="submit" disabled={busy !== null || !link.trim()} className="h-8 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-45">
           OK
         </button>
       </form>
@@ -3024,22 +2919,22 @@ function TearInput({ video, busy, onSave }: { video: MysteryVideo; busy: string 
   const fallback = video.durationMs ? Math.max(0, video.durationMs - 1100) / 1000 : null;
   return (
     <form
-      className="flex items-center gap-1.5 text-[11px] text-slate-600"
+      className="flex items-center gap-1.5 text-[11px] text-zinc-600"
       onSubmit={(e) => {
         e.preventDefault();
         const n = Number(value.replace(",", "."));
         onSave(value.trim() && Number.isFinite(n) && n >= 0 ? Math.round(n * 1000) : "");
       }}
     >
-      <span className="shrink-0 font-semibold">Se rompe en el segundo</span>
+      <span className="shrink-0 font-medium">Se rompe en el seg.</span>
       <input
         value={value}
         onChange={(e) => setValue(e.target.value)}
         inputMode="decimal"
-        placeholder={fallback != null ? `${fallback.toFixed(1)} (al final)` : "al final"}
-        className="h-8 w-24 min-w-0 rounded-lg border border-slate-200 px-2 text-xs"
+        placeholder={fallback != null ? `${fallback.toFixed(1)} (final)` : "al final"}
+        className="h-8 w-24 min-w-0 rounded-lg border border-zinc-200 px-2 text-xs text-zinc-900 outline-none focus:border-zinc-400"
       />
-      <button type="submit" disabled={busy !== null} className="h-8 rounded-lg bg-slate-100 px-2 text-[11px] font-bold text-slate-700">
+      <button type="submit" disabled={busy !== null} className="h-8 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-45">
         Guardar
       </button>
     </form>

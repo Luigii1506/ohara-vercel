@@ -342,13 +342,6 @@ export default function StudioShell({ children }: { children: React.ReactNode })
                       )}
                     />
                   ) : null}
-                  {item.key === "ajustes" && micOn ? (
-                    collapsed ? (
-                      <span className="absolute right-2 top-2 h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" />
-                    ) : (
-                      <Mic className="ml-auto h-3.5 w-3.5 shrink-0 animate-pulse text-rose-500" />
-                    )
-                  ) : null}
                 </Link>
               </div>
             );

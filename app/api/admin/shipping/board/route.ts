@@ -1,0 +1,96 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth-config";
+import {
+  batchShipments,
+  BoardError,
+  fillShipment,
+  loadShippingBoard,
+  prepareShipments,
+  removeShipment,
+  reopenShipment,
+  setShipmentTracking,
+  shipWithoutGuide,
+  updateShipment,
+} from "@/lib/shipping/board";
+import { getShippingSettings, saveShippingSettings } from "@/lib/shipping/shipments";
+
+/**
+ * Pedidos → Envíos (lib/shipping/board.ts). Solo ADMIN (middleware de /api/admin).
+ *
+ *  GET                               el tablero: por preparar, preparadas, en J&T, enviadas y paquetes
+ *  GET ?view=packages                solo Mis paquetes
+ *  POST op=prepare  { customerIds, presetKey?, keys? }   → Preparadas
+ *  POST op=update   { id, presetKey?, parcel?, keys?, address? }
+ *  POST op=remove   { id }                               → vuelve a Por preparar
+ *  POST op=fill     { id }                               → { payload } para la extensión (Pedido individual)
+ *  POST op=batch    { ids }                              → { file (base64 .xls), filename, count, skipped }
+ *  POST op=tracking { id, tracking }                     número de guía a mano
+ *  POST op=reopen   { id }                               → Preparadas (desde En J&T o deshace la guía)
+ *  POST op=ship_without_guide { keys }                   ya se mandaron por fuera
+ *  POST op=packages { presets }                          Mis paquetes
+ */
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+export async function GET(request: NextRequest) {
+  if (request.nextUrl.searchParams.get("view") === "packages") {
+    const { presets } = await getShippingSettings();
+    return NextResponse.json({ presets }, { headers: { "Cache-Control": "no-store" } });
+  }
+  return NextResponse.json(await loadShippingBoard(), { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function POST(request: NextRequest) {
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  try {
+    switch (body.op) {
+      case "prepare": {
+        const session = await getServerSession(authOptions);
+        return NextResponse.json(
+          await prepareShipments({
+            customerIds: body.customerIds,
+            presetKey: body.presetKey,
+            keys: body.keys,
+            createdBy: session?.user?.email ?? null,
+          })
+        );
+      }
+      case "update": {
+        const result = await updateShipment({
+          id: body.id,
+          presetKey: body.presetKey,
+          parcel: body.parcel,
+          keys: body.keys,
+          address: body.address,
+        });
+        return NextResponse.json(result, { status: result.ok ? 200 : 422 });
+      }
+      case "remove":
+        await removeShipment(body.id);
+        return NextResponse.json({ ok: true });
+      case "fill":
+        return NextResponse.json({ ok: true, payload: await fillShipment(body.id) });
+      case "batch":
+        return NextResponse.json({ ok: true, ...(await batchShipments(body.ids)) });
+      case "tracking":
+        await setShipmentTracking(body.id, body.tracking);
+        return NextResponse.json({ ok: true });
+      case "reopen":
+        await reopenShipment(body.id);
+        return NextResponse.json({ ok: true });
+      case "ship_without_guide":
+        return NextResponse.json({ ok: true, count: await shipWithoutGuide(body.keys) });
+      case "packages": {
+        const saved = await saveShippingSettings({ presets: body.presets });
+        return NextResponse.json({ ok: true, presets: saved.presets });
+      }
+      default:
+        return NextResponse.json({ error: "op: prepare | update | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });
+    }
+  } catch (error) {
+    if (error instanceof BoardError) return NextResponse.json({ error: error.message }, { status: 409 });
+    console.error("[shipping-board]", error);
+    return NextResponse.json({ error: "No se pudo completar" }, { status: 500 });
+  }
+}

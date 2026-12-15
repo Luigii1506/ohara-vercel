@@ -199,7 +199,19 @@ async function platformAddressOf(identities: { key: string; label: string }[]): 
     where: { platform: PLATFORM, buyerKey: { in: buyerKeys } },
     orderBy: { seenAt: "desc" },
   });
-  if (!snap) return null;
+  return snap ? snapshotAddress(snap) : null;
+}
+
+/** Una dirección de Palmstreet (PlatformShippingSnapshot) en forma de guía, sin teléfono. */
+export function snapshotAddress(snap: {
+  recipientName: string;
+  street: string;
+  line2: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  coloniaGuess: string | null;
+}): AddressInput {
   const line2 = snap.line2?.replace(/\s+/g, " ").trim() || null;
   const colonia = snap.coloniaGuess || line2 || "";
   return {

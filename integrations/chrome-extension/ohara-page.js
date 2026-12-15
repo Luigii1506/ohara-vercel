@@ -4,7 +4,8 @@
  * Puente con el panel de Envíos: marca <html data-ohara-ext="versión"> para que
  * el panel sepa que la extensión está, y pasa "Generar guía" (abre J&T) y
  * "Mandar link" (abre el chat de Palmstreet con el mensaje escrito) al service
- * worker. Los datos van por mensajes, nunca en la URL.
+ * worker. Los datos van por mensajes, nunca en la URL. 0.9.0: también el Excel
+ * de «Pedido múltiple» (jt_batch) y «Revisar J&T ahora» (jt_sync).
  */
 (() => {
   const VERSION = chrome.runtime.getManifest().version;
@@ -39,6 +40,21 @@
         );
       } catch (_) {
         window.postMessage({ source: "ohara-ext", type: "ps_message_ack", requestId: data.requestId, ok: false }, location.origin);
+      }
+      return;
+    }
+    // 0.9.0: Excel de «Pedido múltiple» y «Revisar J&T ahora».
+    if (data.type === "jt_batch" || data.type === "jt_sync") {
+      const ack = `${data.type}_ack`;
+      const message =
+        data.type === "jt_batch" ? { type: "jt_batch", name: data.name, b64: data.b64, count: data.count } : { type: "jt_sync" };
+      try {
+        chrome.runtime.sendMessage(message, (res) => {
+          const ok = !chrome.runtime.lastError && Boolean(res && res.ok);
+          window.postMessage({ source: "ohara-ext", type: ack, requestId: data.requestId, ok, result: res || null }, location.origin);
+        });
+      } catch (_) {
+        window.postMessage({ source: "ohara-ext", type: ack, requestId: data.requestId, ok: false }, location.origin);
       }
       return;
     }

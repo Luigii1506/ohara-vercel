@@ -1,0 +1,603 @@
+import { Prisma } from "@prisma/client";
+import prisma from "@/lib/prisma";
+import { loadSales, setShipped, type Sale, type SaleBuyer, type SaleChannel } from "@/lib/sales/center";
+import { jtPayload, validateAddress, type AddressFieldErrors, type AddressInput, type JtGuidePayload, type Parcel, type ParcelPreset } from "./address";
+import { jtBatchWorkbook } from "./jtExcel";
+import { PLATFORM, pickAddress, upsertAddress } from "./links";
+import { buildParcel, getShippingSettings } from "./shipments";
+import { snapshotAddress } from "./salesShipping";
+
+/**
+ * Pedidos → Envíos: el flujo de «Preparar órdenes» de Skydropx, con J&T.
+ *
+ *   Por preparar  — compradores con ventas sin enviar que no están en ninguna guía.
+ *   Preparadas    — Shipment "prepared": caja (paquete guardado) + qué va dentro. La dirección
+ *                   se resuelve al momento (guardada > la de Palmstreet), salvo que el dueño la
+ *                   haya escrito para este envío ("manual").
+ *   En J&T        — Shipment "opened": ya se llenó en J&T (uno por uno o Excel de Pedido múltiple)
+ *                   con «Número de pedido del cliente» = OHARA-<id>. Falta «Realizar pedido».
+ *   Enviadas      — Shipment "created": la extensión (0.9.0) leyó «Pedidos en línea» de J&T, encontró
+ *                   OHARA-<id> y trajo su número de guía → esas ventas quedan enviadas con esa guía.
+ *
+ * «Realizar pedido» (genera el cobro) lo aprieta SIEMPRE el dueño en J&T.
+ */
+
+export const JT_ORDER_PREFIX = "OHARA-";
+export const jtOrderIdOf = (shipmentId: number) => `${JT_ORDER_PREFIX}${shipmentId}`;
+
+const ACTIVE = ["prepared", "opened"];
+const RECENT_SHIPPED_DAYS = 30;
+const MS_DAY = 24 * 60 * 60 * 1000;
+
+export type MissingField = "recipientName" | "phone" | "postalCode" | "colonia" | "street";
+export type AddressSource = "saved" | "palmstreet" | "manual" | "none";
+
+export type BoardDestination = {
+  address: AddressInput | null;
+  /** saved = guardada (link /envio o el dueño) · palmstreet = la de su pedido, sin teléfono · manual = escrita para este envío. */
+  source: AddressSource;
+  missing: MissingField[];
+  /** Cambió su dirección por el link: el dueño la acepta antes de la guía. */
+  review: boolean;
+};
+
+export type BoardSale = {
+  key: string;
+  channel: SaleChannel;
+  title: string;
+  origin: string;
+  quantity: number;
+  amountMxn: number | null;
+  at: string;
+  imageUrl: string | null;
+  orderNumber: string | null;
+  packedAt: string | null;
+  items: { name: string; code: string | null; imageUrl: string | null; valueMxn: number | null; spot: string | null }[];
+};
+
+type BoardPerson = {
+  customerId: number | null;
+  name: string;
+  avatarUrl: string | null;
+  palmstreet: { buyerKey: string; username: string; userId: string | null } | null;
+  destination: BoardDestination;
+};
+
+export type BoardBuyer = BoardPerson & {
+  customerId: number;
+  sales: BoardSale[];
+  totalMxn: number;
+  newestAt: string;
+  oldestAt: string;
+};
+
+export type CarrierStatus = "wait_print" | "printed" | "picked" | "cancelled";
+
+export type BoardShipment = BoardPerson & {
+  id: number;
+  status: "prepared" | "opened" | "created";
+  jtOrderId: string;
+  sales: BoardSale[];
+  totalMxn: number;
+  parcel: Parcel;
+  trackingNumber: string | null;
+  carrierStatus: CarrierStatus | null;
+  printedAt: string | null;
+  pickedAt: string | null;
+  freightMxn: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export class BoardError extends Error {}
+
+// ─── Dirección ─────────────────────────────────────────────────────────────
+
+export function missingOf(address: AddressInput | null): MissingField[] {
+  if (!address) return ["recipientName", "phone", "postalCode", "colonia", "street"];
+  const missing: MissingField[] = [];
+  if ((address.recipientName ?? "").trim().length < 3) missing.push("recipientName");
+  if (!/^\d{10}$/.test(address.phone ?? "")) missing.push("phone");
+  if (!/^\d{5}$/.test(address.postalCode ?? "")) missing.push("postalCode");
+  if (!(address.colonia ?? "").trim()) missing.push("colonia");
+  if ((address.street ?? "").trim().length < 4) missing.push("street");
+  return missing;
+}
+
+const MISSING_LABEL: Record<MissingField, string> = {
+  recipientName: "nombre",
+  phone: "teléfono",
+  postalCode: "C.P.",
+  colonia: "colonia",
+  street: "calle y número",
+};
+export const missingText = (missing: MissingField[]) => missing.map((m) => MISSING_LABEL[m]).join(", ");
+
+type StoredAddress = AddressInput & { source?: AddressSource };
+
+const psOf = (buyer: SaleBuyer) => {
+  const ps = buyer.shipping?.palmstreet;
+  if (ps) return ps;
+  const identity = buyer.identities.find((i) => i.kind === "ps");
+  if (!identity) return null;
+  const buyerKey = identity.key.slice(3);
+  return { buyerKey, username: identity.label.replace(/^@+/, ""), userId: buyerKey.startsWith("name:") ? null : buyerKey };
+};
+
+function destinationOf(
+  buyer: SaleBuyer | null,
+  snapshot: AddressInput | null,
+  stored: StoredAddress | null
+): BoardDestination {
+  if (stored?.source === "manual") {
+    const address = pickAddress(stored) as AddressInput;
+    return { address, source: "manual", missing: missingOf(address), review: false };
+  }
+  const saved = buyer?.shipping?.address ?? null;
+  if (saved) {
+    const address = pickAddress(saved) as AddressInput;
+    return { address, source: "saved", missing: missingOf(address), review: buyer?.shipping?.state === "review" };
+  }
+  if (snapshot) return { address: snapshot, source: "palmstreet", missing: missingOf(snapshot), review: false };
+  if (stored && stored.street) {
+    const address = pickAddress(stored) as AddressInput;
+    return { address, source: stored.source ?? "saved", missing: missingOf(address), review: false };
+  }
+  return { address: null, source: "none", missing: missingOf(null), review: false };
+}
+
+// ─── Tablero ───────────────────────────────────────────────────────────────
+
+const toBoardSale = (sale: Sale): BoardSale => ({
+  key: sale.key,
+  channel: sale.channel,
+  title: sale.title,
+  origin: sale.origin,
+  quantity: sale.quantity,
+  amountMxn: sale.amountMxn,
+  at: sale.at,
+  imageUrl: sale.imageUrl,
+  orderNumber: sale.orderNumber,
+  packedAt: sale.packedAt,
+  items: sale.items.map((item) => ({
+    name: item.name,
+    code: item.code,
+    imageUrl: item.imageUrl,
+    valueMxn: item.valueMxn,
+    spot: item.spot,
+  })),
+});
+
+const sumMxn = (sales: BoardSale[]) => Math.round(sales.reduce((total, sale) => total + (sale.amountMxn ?? 0), 0) * 100) / 100;
+
+/** Nada que mandar: Mystery sin carta (reembolso) o sigue en la fila del live. */
+const shippable = (sale: Sale) => !sale.shippedAt && sale.flag !== "no_card" && sale.flag !== "in_queue";
+
+export async function loadShippingBoard() {
+  const since = new Date(Date.now() - RECENT_SHIPPED_DAYS * MS_DAY);
+  const [{ sales, buyers }, settings, rows] = await Promise.all([
+    loadSales(365),
+    getShippingSettings(),
+    prisma.shipment.findMany({
+      where: {
+        platform: PLATFORM,
+        NOT: { saleKeys: { isEmpty: true } },
+        OR: [{ status: { in: ACTIVE } }, { status: "created", updatedAt: { gte: since } }],
+      },
+      orderBy: { id: "desc" },
+    }),
+  ]);
+
+  const saleByKey = new Map(sales.map((sale) => [sale.key, sale]));
+  const buyerById = new Map(buyers.map((buyer) => [buyer.customerId, buyer]));
+  const buyerByPs = new Map<string, SaleBuyer>();
+  for (const buyer of buyers) {
+    for (const identity of buyer.identities) if (identity.kind === "ps") buyerByPs.set(identity.key.slice(3), buyer);
+  }
+
+  // Direcciones de Palmstreet (sin teléfono) de todos, en una consulta.
+  const psKeys = Array.from(buyerByPs.keys());
+  const snapshots = psKeys.length
+    ? await prisma.platformShippingSnapshot.findMany({
+        where: { platform: PLATFORM, buyerKey: { in: psKeys } },
+        orderBy: { seenAt: "desc" },
+      })
+    : [];
+  const snapshotByCustomer = new Map<number, AddressInput>();
+  for (const snap of snapshots) {
+    const buyer = buyerByPs.get(snap.buyerKey);
+    if (buyer && !snapshotByCustomer.has(buyer.customerId)) snapshotByCustomer.set(buyer.customerId, snapshotAddress(snap));
+  }
+
+  const person = (buyer: SaleBuyer | null, fallbackName: string, stored: StoredAddress | null): BoardPerson => ({
+    customerId: buyer?.customerId ?? null,
+    name: buyer?.name ?? fallbackName,
+    avatarUrl: buyer?.avatarUrl ?? null,
+    palmstreet: buyer ? psOf(buyer) : null,
+    destination: destinationOf(buyer, buyer ? snapshotByCustomer.get(buyer.customerId) ?? null : null, stored),
+  });
+
+  const inShipment = new Set<string>();
+  const shipments: BoardShipment[] = [];
+  for (const row of rows) {
+    if (ACTIVE.includes(row.status)) row.saleKeys.forEach((key) => inShipment.add(key));
+    const buyer = (row.customerId ? buyerById.get(row.customerId) : null) ?? buyerByPs.get(row.buyerKey) ?? null;
+    const boardSales = row.saleKeys.map((key) => {
+      const sale = saleByKey.get(key);
+      return sale
+        ? toBoardSale(sale)
+        : ({ key, channel: key.split(":")[0] as SaleChannel, title: key, origin: "", quantity: 1, amountMxn: null, at: row.createdAt.toISOString(), imageUrl: null, orderNumber: null, packedAt: null, items: [] } as BoardSale);
+    });
+    shipments.push({
+      ...person(buyer, row.username, (row.address ?? null) as StoredAddress | null),
+      id: row.id,
+      status: row.status as BoardShipment["status"],
+      jtOrderId: jtOrderIdOf(row.id),
+      sales: boardSales,
+      totalMxn: sumMxn(boardSales),
+      parcel: row.parcel as unknown as Parcel,
+      trackingNumber: row.trackingNumber,
+      carrierStatus: (row.carrierStatus as CarrierStatus | null) ?? null,
+      printedAt: row.printedAt?.toISOString() ?? null,
+      pickedAt: row.pickedAt?.toISOString() ?? null,
+      freightMxn: row.freightMxn,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    });
+  }
+
+  const pending = new Map<number, Sale[]>();
+  for (const sale of sales) {
+    if (!shippable(sale) || inShipment.has(sale.key)) continue;
+    const id = Number(sale.buyerKey.slice(2));
+    const list = pending.get(id);
+    if (list) list.push(sale);
+    else pending.set(id, [sale]);
+  }
+  const todo: BoardBuyer[] = [];
+  for (const [customerId, list] of Array.from(pending.entries())) {
+    const buyer = buyerById.get(customerId);
+    if (!buyer) continue;
+    const boardSales = list.map(toBoardSale).sort((a, b) => b.at.localeCompare(a.at));
+    todo.push({
+      ...person(buyer, buyer.name, null),
+      customerId,
+      sales: boardSales,
+      totalMxn: sumMxn(boardSales),
+      newestAt: boardSales[0].at,
+      oldestAt: boardSales[boardSales.length - 1].at,
+    });
+  }
+  todo.sort((a, b) => b.newestAt.localeCompare(a.newestAt));
+
+  return { todo, shipments, presets: settings.presets, defaults: settings.defaults };
+}
+
+export type ShippingBoard = Awaited<ReturnType<typeof loadShippingBoard>>;
+
+// ─── Preparar ──────────────────────────────────────────────────────────────
+
+const SALE_KEY_RE = /^(stream|mystery|folder):\d+$/;
+const cleanKeys = (raw: unknown) =>
+  Array.isArray(raw) ? Array.from(new Set(raw.filter((k): k is string => typeof k === "string" && SALE_KEY_RE.test(k)))) : [];
+
+const storedOf = (destination: BoardDestination): Prisma.InputJsonValue =>
+  (destination.address ? { ...destination.address, source: destination.source } : { source: "none" }) as Prisma.InputJsonValue;
+
+/**
+ * Pasa compradores de «Por preparar» a «Preparadas» con un paquete. Sin `keys` van todas sus
+ * ventas pendientes; si ya tenía un envío preparado, se le suman (una caja por comprador).
+ */
+export async function prepareShipments(input: {
+  customerIds: unknown;
+  presetKey?: unknown;
+  keys?: unknown;
+  createdBy?: string | null;
+}) {
+  const ids = Array.isArray(input.customerIds)
+    ? Array.from(new Set(input.customerIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))).slice(0, 200)
+    : [];
+  if (!ids.length) throw new BoardError("Elige a quién preparar.");
+  const board = await loadShippingBoard();
+  const presetKey = typeof input.presetKey === "string" ? input.presetKey : null;
+  const onlyKeys = ids.length === 1 ? cleanKeys(input.keys) : [];
+  const parcel = await buildParcel(presetKey);
+  const created: number[] = [];
+
+  for (const customerId of ids) {
+    const buyer = board.todo.find((b) => b.customerId === customerId);
+    if (!buyer) continue;
+    const keys = onlyKeys.length ? buyer.sales.map((s) => s.key).filter((k) => onlyKeys.includes(k)) : buyer.sales.map((s) => s.key);
+    if (!keys.length) continue;
+    const open = board.shipments.find((s) => s.customerId === customerId && s.status === "prepared");
+    if (open) {
+      await prisma.shipment.update({
+        where: { id: open.id },
+        data: { saleKeys: Array.from(new Set([...open.sales.map((s) => s.key), ...keys])) },
+      });
+      created.push(open.id);
+      continue;
+    }
+    const ps = buyer.palmstreet;
+    const row = await prisma.shipment.create({
+      data: {
+        platform: PLATFORM,
+        buyerKey: ps?.buyerKey ?? `c:${customerId}`,
+        username: ps?.username ?? buyer.name,
+        customerId,
+        liveId: null,
+        orderIds: [],
+        saleKeys: keys,
+        status: "prepared",
+        address: storedOf(buyer.destination),
+        parcel: parcel as unknown as Prisma.InputJsonValue,
+        createdBy: input.createdBy ?? null,
+      },
+    });
+    created.push(row.id);
+  }
+  return { ids: created };
+}
+
+async function activeShipment(id: unknown) {
+  const shipmentId = Number(id);
+  if (!Number.isInteger(shipmentId) || shipmentId <= 0) throw new BoardError("Envío inválido.");
+  const row = await prisma.shipment.findUnique({ where: { id: shipmentId } });
+  if (!row || row.platform !== PLATFORM) throw new BoardError("No encontré el envío.");
+  return row;
+}
+
+/** Cambia la caja, las medidas, lo que va dentro o la dirección (escrita por el dueño) de un envío. */
+export async function updateShipment(input: {
+  id: unknown;
+  presetKey?: unknown;
+  parcel?: unknown;
+  keys?: unknown;
+  address?: unknown;
+}): Promise<{ ok: true } | { ok: false; error: string; errors?: AddressFieldErrors }> {
+  const row = await activeShipment(input.id);
+  if (!ACTIVE.includes(row.status)) throw new BoardError("Ese envío ya tiene guía.");
+  const data: Prisma.ShipmentUpdateInput = {};
+
+  if (input.presetKey !== undefined || input.parcel !== undefined) {
+    const current = row.parcel as unknown as Parcel;
+    const override = (input.parcel && typeof input.parcel === "object" ? input.parcel : {}) as Partial<Parcel>;
+    const presetKey = typeof input.presetKey === "string" ? input.presetKey : current.presetKey;
+    const changedPreset = typeof input.presetKey === "string" && input.presetKey !== current.presetKey;
+    const parcel = await buildParcel(presetKey, changedPreset ? override : { ...current, ...override });
+    data.parcel = parcel as unknown as Prisma.InputJsonValue;
+  }
+  if (input.keys !== undefined) {
+    const keys = cleanKeys(input.keys);
+    if (!keys.length) throw new BoardError("Un envío necesita al menos una venta (o quítalo).");
+    data.saleKeys = keys;
+  }
+  if (input.address !== undefined) {
+    const valid = validateAddress((input.address ?? {}) as Record<string, unknown>);
+    if (!valid.ok) return { ok: false, error: "Revisa los campos marcados.", errors: valid.errors };
+    data.address = { ...valid.address, source: "manual" } as Prisma.InputJsonValue;
+    // Si tiene cuenta de Palmstreet, queda guardada para la próxima.
+    if (!row.buyerKey.startsWith("c:")) {
+      await upsertAddress(
+        { username: row.username, userId: row.buyerKey.startsWith("name:") ? null : row.buyerKey },
+        valid.address,
+        "owner"
+      );
+      data.address = { ...valid.address, source: "saved" } as Prisma.InputJsonValue;
+    }
+  }
+  await prisma.shipment.update({ where: { id: row.id }, data });
+  return { ok: true };
+}
+
+/** Lo regresa a «Por preparar» (no toca J&T: si ya se hizo la guía allá, cancélala allá). */
+export async function removeShipment(id: unknown) {
+  const row = await activeShipment(id);
+  if (!ACTIVE.includes(row.status)) throw new BoardError("Ese envío ya tiene guía: usa «Quitar guía».");
+  await prisma.shipment.update({ where: { id: row.id }, data: { status: "cancelled" } });
+}
+
+// ─── Mandar a J&T ──────────────────────────────────────────────────────────
+
+const summaryOf = (sales: BoardSale[]) =>
+  sales.map((sale) => `${sale.quantity > 1 ? `${sale.quantity}× ` : ""}${sale.title}`).join(" · ").slice(0, 300);
+
+function payloadFor(shipment: BoardShipment, address: AddressInput, notes: string[]): JtGuidePayload {
+  const parcel = { ...shipment.parcel };
+  const username = shipment.palmstreet?.username ?? shipment.name;
+  // Observaciones: quién es (sale en la guía; ayuda al empacar). El número OHARA-… va en «Número de pedido del cliente».
+  if (!parcel.remarks) parcel.remarks = `@${username} · ${shipment.sales.length} venta${shipment.sales.length === 1 ? "" : "s"}`;
+  return jtPayload({
+    shipmentId: shipment.id,
+    username,
+    summary: summaryOf(shipment.sales),
+    address,
+    parcel,
+    orderRef: shipment.jtOrderId,
+    notes,
+  });
+}
+
+async function shipmentsByIds(ids: number[]) {
+  const board = await loadShippingBoard();
+  return ids.map((id) => board.shipments.find((s) => s.id === id && ACTIVE.includes(s.status)) ?? null);
+}
+
+/** Uno por uno: arma lo que la extensión escribe en «Pedido individual» y lo deja «En J&T». */
+export async function fillShipment(id: unknown) {
+  const row = await activeShipment(id);
+  const [shipment] = await shipmentsByIds([row.id]);
+  if (!shipment) throw new BoardError("Ese envío ya no está pendiente.");
+  const { destination } = shipment;
+  if (destination.review) throw new BoardError("Cambió su dirección por el link: acéptala antes de la guía.");
+  if (!destination.address) throw new BoardError("Falta su dirección: escríbela o mándale su link.");
+  const notes: string[] = [];
+  if (destination.source === "palmstreet") notes.push("Dirección de su pedido en Palmstreet (no la ha confirmado).");
+  if (destination.missing.includes("phone")) notes.push("Teléfono: escríbelo tú (no lo tenemos).");
+  if (destination.missing.includes("colonia")) notes.push("Colonia: elígela tú.");
+  const payload = payloadFor(shipment, destination.address, notes);
+  await prisma.shipment.update({
+    where: { id: shipment.id },
+    data: { status: "opened", address: storedOf(destination) },
+  });
+  return payload;
+}
+
+/**
+ * Lote: el Excel de «Pedido múltiple» de J&T con los envíos completos (con teléfono y colonia;
+ * J&T rechaza los demás). Los incluidos pasan a «En J&T».
+ */
+export async function batchShipments(rawIds: unknown) {
+  const ids = Array.isArray(rawIds)
+    ? Array.from(new Set(rawIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))).slice(0, 300)
+    : [];
+  if (!ids.length) throw new BoardError("Elige qué envíos van en el Excel.");
+  const found = await shipmentsByIds(ids);
+  const payloads: JtGuidePayload[] = [];
+  const included: BoardShipment[] = [];
+  const skipped: { id: number; name: string; reason: string }[] = [];
+  found.forEach((shipment, i) => {
+    if (!shipment) return skipped.push({ id: ids[i], name: `#${ids[i]}`, reason: "ya no está pendiente" });
+    const { destination } = shipment;
+    if (destination.review) return skipped.push({ id: shipment.id, name: shipment.name, reason: "cambió su dirección: acéptala" });
+    if (!destination.address || destination.missing.length) {
+      return skipped.push({ id: shipment.id, name: shipment.name, reason: `falta ${missingText(destination.missing)}` });
+    }
+    payloads.push(payloadFor(shipment, destination.address, []));
+    included.push(shipment);
+  });
+  if (!payloads.length) return { file: null, filename: null, count: 0, ids: [] as number[], skipped };
+  const file = jtBatchWorkbook(payloads);
+  await prisma.$transaction(
+    included.map((shipment) =>
+      prisma.shipment.update({ where: { id: shipment.id }, data: { status: "opened", address: storedOf(shipment.destination) } })
+    )
+  );
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  return {
+    file: file.toString("base64"),
+    filename: `ohara-jt-${stamp}-${payloads.length}.xls`,
+    count: payloads.length,
+    ids: included.map((s) => s.id),
+    skipped,
+  };
+}
+
+// ─── Guía ──────────────────────────────────────────────────────────────────
+
+async function markCreated(row: { id: number; saleKeys: string[] }, tracking: string, extra?: Prisma.ShipmentUpdateInput) {
+  await prisma.shipment.update({ where: { id: row.id }, data: { status: "created", trackingNumber: tracking, ...(extra ?? {}) } });
+  if (row.saleKeys.length) await setShipped(row.saleKeys, true, tracking);
+}
+
+/** Por si J&T no se pudo leer: el número de guía a mano. */
+export async function setShipmentTracking(id: unknown, raw: unknown) {
+  const row = await activeShipment(id);
+  const tracking = String(raw ?? "").replace(/\s+/g, "").slice(0, 60);
+  if (!tracking) throw new BoardError("Escribe el número de guía.");
+  await markCreated(row, tracking);
+}
+
+/**
+ * Regresa a «Preparadas»: desde «En J&T» (no se hizo el pedido) o desde «Enviadas»
+ * (deshace la guía en Ohara; en J&T se cancela allá).
+ */
+export async function reopenShipment(id: unknown) {
+  const row = await activeShipment(id);
+  if (row.status === "opened") {
+    await prisma.shipment.update({ where: { id: row.id }, data: { status: "prepared" } });
+    return;
+  }
+  if (row.status !== "created") throw new BoardError("Ese envío no tiene guía.");
+  await prisma.shipment.update({ where: { id: row.id }, data: { status: "prepared", trackingNumber: null, carrierStatus: null } });
+  if (row.saleKeys.length) await setShipped(row.saleKeys, false);
+}
+
+/** Limpieza: ventas que ya se mandaron por fuera (antes de Ohara) → enviadas sin guía. */
+export async function shipWithoutGuide(rawKeys: unknown) {
+  const keys = cleanKeys(rawKeys);
+  if (!keys.length) throw new BoardError("Elige qué ventas ya se enviaron.");
+  return setShipped(keys, true);
+}
+
+// ─── Lo que dice J&T (extensión 0.9.0 → ingest { jtOrders }) ──────────────
+
+export type JtOrderRecord = {
+  customerOrderId: string;
+  waybillNo: string | null;
+  inputTime?: string | null;
+  printTime?: string | null;
+  pickTime?: string | null;
+  cancelTime?: string | null;
+  totalFreight?: number | string | null;
+};
+
+/** Las horas de J&T vienen sin zona; la página las pide con `timezone: GMT-8`. */
+const jtTime = (value: unknown) => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(value)) return null;
+  const date = new Date(`${value.trim().replace(" ", "T")}-08:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+};
+
+const carrierStatusOf = (rec: JtOrderRecord): CarrierStatus =>
+  rec.cancelTime ? "cancelled" : rec.pickTime ? "picked" : rec.printTime ? "printed" : "wait_print";
+
+/**
+ * Cada guía de J&T con «Número de pedido del cliente» = OHARA-<id>: trae su número de guía
+ * (→ ventas enviadas) y su estado. Cancelada en J&T → el envío regresa a «Preparadas».
+ * Solo llegan números de pedido, guías, horas y costo: nada de direcciones.
+ */
+export async function applyJtOrders(raw: unknown) {
+  const records = (Array.isArray(raw) ? raw : []).slice(0, 2000) as JtOrderRecord[];
+  const byId = new Map<number, JtOrderRecord>();
+  for (const rec of records) {
+    const match = typeof rec?.customerOrderId === "string" ? /^OHARA-(\d+)$/i.exec(rec.customerOrderId.trim()) : null;
+    if (!match) continue;
+    const id = Number(match[1]);
+    const prev = byId.get(id);
+    // Si J&T tiene dos (una cancelada y la buena), manda la que no está cancelada.
+    if (!prev || (prev.cancelTime && !rec.cancelTime)) byId.set(id, rec);
+  }
+  if (!byId.size) return { matched: 0, shipped: 0, cancelled: 0 };
+  const rows = await prisma.shipment.findMany({ where: { id: { in: Array.from(byId.keys()) }, platform: PLATFORM } });
+  let shipped = 0;
+  let cancelled = 0;
+  for (const row of rows) {
+    const rec = byId.get(row.id)!;
+    const status = carrierStatusOf(rec);
+    const waybill = typeof rec.waybillNo === "string" ? rec.waybillNo.replace(/\s+/g, "").slice(0, 60) : "";
+    const freight = Number(rec.totalFreight);
+    const carrier: Prisma.ShipmentUpdateInput = {
+      carrierStatus: status,
+      carrierSyncedAt: new Date(),
+      printedAt: jtTime(rec.printTime),
+      pickedAt: jtTime(rec.pickTime),
+      freightMxn: Number.isFinite(freight) && freight > 0 ? freight : null,
+    };
+    if (row.status === "cancelled") {
+      // El dueño lo quitó en Ohara pero en J&T sigue: solo se apunta.
+      await prisma.shipment.update({ where: { id: row.id }, data: carrier });
+      continue;
+    }
+    if (status === "cancelled") {
+      if (row.status === "created" && (!row.trackingNumber || row.trackingNumber === waybill)) {
+        await prisma.shipment.update({ where: { id: row.id }, data: { ...carrier, status: "prepared", trackingNumber: null } });
+        if (row.saleKeys.length) await setShipped(row.saleKeys, false);
+        cancelled += 1;
+      } else if (row.status === "opened") {
+        await prisma.shipment.update({ where: { id: row.id }, data: { ...carrier, status: "prepared" } });
+        cancelled += 1;
+      }
+      continue;
+    }
+    if (waybill && (row.status !== "created" || row.trackingNumber !== waybill)) {
+      await markCreated(row, waybill, carrier);
+      shipped += 1;
+    } else {
+      await prisma.shipment.update({ where: { id: row.id }, data: carrier });
+    }
+  }
+  return { matched: rows.length, shipped, cancelled };
+}
+
+export type { ParcelPreset };

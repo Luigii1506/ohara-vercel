@@ -1,0 +1,1172 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  Check,
+  ExternalLink,
+  FileSpreadsheet,
+  Loader2,
+  MapPin,
+  Package,
+  RefreshCw,
+  Send,
+  Truck,
+  X,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  StudioBadge,
+  StudioBanner,
+  StudioButton,
+  StudioCard,
+  StudioEmpty,
+  StudioField,
+  StudioInput,
+  StudioPage,
+  StudioSearchInput,
+  StudioSegmented,
+  StudioSelect,
+  StudioToolbar,
+  type StudioTone,
+} from "@/components/studio/ui";
+import { AddressFields, AddressSummary, toDraft, type AddressDraft } from "@/components/shipping/AddressFields";
+import {
+  JT_BATCH_URL,
+  JT_ORDER_URL,
+  downloadBase64File,
+  extensionCanBatch,
+  extensionCanMessage,
+  extensionReady,
+  sendBatchToExtension,
+  sendGuideToExtension,
+  sendPalmstreetMessage,
+  syncJtNow,
+  useExtensionVersion,
+  EXT_LATEST_VERSION,
+} from "@/components/shipping/extensionBridge";
+import { customerHref } from "@/lib/customers/links";
+import type { AddressFieldErrors, JtGuidePayload, Parcel, ParcelPreset } from "@/lib/shipping/address";
+import type {
+  BoardBuyer,
+  BoardDestination,
+  BoardSale,
+  BoardShipment,
+  CarrierStatus,
+  MissingField,
+  ShippingBoard,
+} from "@/lib/shipping/board";
+
+/**
+ * Pedidos → Envíos: «Preparar órdenes» como en Skydropx, pero con J&T.
+ * Por preparar → Preparadas (caja + contenido) → En J&T (Excel de Pedido múltiple o uno por uno)
+ * → Enviadas (la extensión trae el número de guía de cada OHARA-<id>).
+ * «Realizar pedido» en J&T siempre lo aprieta el dueño.
+ */
+
+type Stage = "todo" | "prepared" | "opened" | "created";
+type Panel = { kind: "buyer"; id: number } | { kind: "shipment"; id: number } | null;
+type Flash = { tone: "success" | "warning" | "danger" | "info"; text: string } | null;
+
+const API = "/api/admin/shipping/board";
+
+async function call<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<T> {
+  const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok && res.status !== 422) throw new Error((json as { error?: string }).error || "No se pudo completar");
+  return json as T;
+}
+
+const mxn = (n: number | null | undefined) =>
+  n == null ? "—" : n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
+
+const shortDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" }) : "—";
+
+const MISSING_LABEL: Record<MissingField, string> = {
+  recipientName: "nombre",
+  phone: "teléfono",
+  postalCode: "C.P.",
+  colonia: "colonia",
+  street: "calle",
+};
+
+function destinationBadge(d: BoardDestination): { tone: StudioTone; text: string; title?: string } {
+  if (d.review) return { tone: "warning", text: "Cambió su dirección", title: "La cambió por el link: acéptala antes de la guía" };
+  if (!d.address) return { tone: "danger", text: "Sin dirección" };
+  if (!d.missing.length) {
+    return { tone: "success", text: d.source === "palmstreet" ? "Completa (Palmstreet)" : "Completa" };
+  }
+  const missing = d.missing.map((m) => MISSING_LABEL[m]).join(", ");
+  return {
+    tone: "warning",
+    text: `Falta ${missing}`,
+    title: d.source === "palmstreet" ? "Dirección de su pedido en Palmstreet (sin teléfono)" : undefined,
+  };
+}
+
+const CARRIER: Record<CarrierStatus, { tone: StudioTone; text: string }> = {
+  wait_print: { tone: "info", text: "Por imprimir" },
+  printed: { tone: "neutral", text: "Etiqueta impresa" },
+  picked: { tone: "success", text: "Recolectada" },
+  cancelled: { tone: "danger", text: "Cancelada en J&T" },
+};
+
+const parcelText = (p: Parcel, presets: ParcelPreset[]) => {
+  const preset = presets.find((x) => x.key === p.presetKey);
+  const dims = p.lengthCm && p.widthCm && p.heightCm ? `${p.lengthCm}×${p.widthCm}×${p.heightCm} cm` : "sin medidas";
+  return `${preset?.label ?? "Paquete"} · ${dims} · ${p.weightKg} kg`;
+};
+
+function Avatar({ name, url, className }: { name: string; url: string | null; className?: string }) {
+  return url ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url} alt="" className={cn("h-8 w-8 shrink-0 rounded-full object-cover", className)} />
+  ) : (
+    <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-600", className)}>
+      {name.replace(/^@/, "").slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+function Thumbs({ sales }: { sales: BoardSale[] }) {
+  const images = sales.flatMap((s) => (s.items.length ? s.items.map((i) => i.imageUrl) : [s.imageUrl])).filter(Boolean) as string[];
+  if (!images.length) return null;
+  return (
+    <div className="flex -space-x-2">
+      {images.slice(0, 5).map((src, i) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={`${src}-${i}`} src={src} alt="" className="h-8 w-6 rounded border border-white object-cover shadow-sm" />
+      ))}
+      {images.length > 5 ? (
+        <span className="grid h-8 w-6 place-items-center rounded border border-white bg-zinc-100 text-[10px] font-semibold text-zinc-600">
+          +{images.length - 5}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <input
+      type="checkbox"
+      aria-label={label}
+      checked={checked}
+      onChange={(e) => onChange(e.target.checked)}
+      onClick={(e) => e.stopPropagation()}
+      className="h-4 w-4 shrink-0 cursor-pointer rounded border-zinc-300 accent-zinc-900"
+    />
+  );
+}
+
+export default function ShippingBoardClient() {
+  const [board, setBoard] = useState<ShippingBoard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [stage, setStage] = useState<Stage>("todo");
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [panel, setPanel] = useState<Panel>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [flash, setFlash] = useState<Flash>(null);
+  const [bulkPreset, setBulkPreset] = useState("");
+  const ext = useExtensionVersion();
+
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
+    try {
+      const res = await fetch(API, { cache: "no-store" });
+      if (res.ok) setBoard((await res.json()) as ShippingBoard);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Mientras hay envíos esperando en J&T, se vuelve a leer solo (la extensión trae las guías).
+  const waiting = board?.shipments.some((s) => s.status === "opened") ?? false;
+  useEffect(() => {
+    if (!waiting) return;
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") load(true);
+    }, 30_000);
+    return () => window.clearInterval(t);
+  }, [waiting, load]);
+
+  useEffect(() => setSelected(new Set()), [stage]);
+
+  const run = async (key: string, fn: () => Promise<void>) => {
+    setBusy(key);
+    setFlash(null);
+    try {
+      await fn();
+    } catch (error) {
+      setFlash({ tone: "danger", text: error instanceof Error ? error.message : "No se pudo completar" });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const presets = board?.presets ?? [];
+  const defaultKey = presets.find((p) => p.isDefault)?.key ?? presets[0]?.key ?? "";
+  useEffect(() => {
+    if (!bulkPreset && defaultKey) setBulkPreset(defaultKey);
+  }, [bulkPreset, defaultKey]);
+
+  const q = query.trim().toLowerCase();
+  const matches = (p: { name: string; palmstreet: { username: string } | null; sales: BoardSale[] }, extra = "") =>
+    !q ||
+    [p.name, p.palmstreet?.username ?? "", extra, ...p.sales.flatMap((s) => [s.title, ...s.items.map((i) => `${i.name} ${i.code ?? ""}`)])]
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+
+  const byStage = useMemo(() => {
+    const shipments = board?.shipments ?? [];
+    return {
+      todo: (board?.todo ?? []).filter((b) => matches(b)),
+      prepared: shipments.filter((s) => s.status === "prepared" && matches(s, s.jtOrderId)),
+      opened: shipments.filter((s) => s.status === "opened" && matches(s, s.jtOrderId)),
+      created: shipments.filter((s) => s.status === "created" && matches(s, `${s.jtOrderId} ${s.trackingNumber ?? ""}`)),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [board, q]);
+
+  const counts = {
+    todo: board?.todo.length ?? 0,
+    prepared: board?.shipments.filter((s) => s.status === "prepared").length ?? 0,
+    opened: board?.shipments.filter((s) => s.status === "opened").length ?? 0,
+    created: board?.shipments.filter((s) => s.status === "created").length ?? 0,
+  };
+
+  const rows: (BoardBuyer | BoardShipment)[] = byStage[stage];
+  const idOf = (row: BoardBuyer | BoardShipment) => ("id" in row ? row.id : row.customerId);
+  const allSelected = rows.length > 0 && rows.every((r) => selected.has(idOf(r)));
+  const toggle = (id: number, on: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const chosen = Array.from(selected).filter((id) => rows.some((r) => idOf(r) === id));
+
+  // ─── Acciones ────────────────────────────────────────────────────────────
+
+  const prepare = (customerIds: number[], presetKey: string, keys?: string[]) =>
+    run("prepare", async () => {
+      const { ids } = await call<{ ids: number[] }>({ op: "prepare", customerIds, presetKey, keys });
+      await load(true);
+      setSelected(new Set());
+      setFlash({ tone: "success", text: `${ids.length} envío${ids.length === 1 ? "" : "s"} en Preparadas.` });
+      if (customerIds.length === 1 && ids[0]) setPanel({ kind: "shipment", id: ids[0] });
+      else setPanel(null);
+    });
+
+  const shipWithoutGuide = (keys: string[]) =>
+    run("without", async () => {
+      if (!window.confirm(`¿Marcar ${keys.length} venta${keys.length === 1 ? "" : "s"} como enviadas sin guía? (ya se mandaron por fuera)`)) return;
+      const { count } = await call<{ count: number }>({ op: "ship_without_guide", keys });
+      await load(true);
+      setSelected(new Set());
+      setPanel(null);
+      setFlash({ tone: "success", text: `${count} venta${count === 1 ? "" : "s"} marcadas como enviadas.` });
+    });
+
+  const assignPreset = (ids: number[], presetKey: string) =>
+    run("assign", async () => {
+      for (const id of ids) await call({ op: "update", id, presetKey });
+      await load(true);
+      setFlash({ tone: "success", text: `Paquete cambiado en ${ids.length} envío${ids.length === 1 ? "" : "s"}.` });
+    });
+
+  const batch = (ids: number[]) =>
+    run("batch", async () => {
+      const res = await call<{ file: string | null; filename: string | null; count: number; skipped: { name: string; reason: string }[] }>({
+        op: "batch",
+        ids,
+      });
+      await load(true);
+      setSelected(new Set());
+      const skippedText = res.skipped.length
+        ? ` Se quedaron fuera: ${res.skipped.map((s) => `${s.name} (${s.reason})`).join(", ")}.`
+        : "";
+      if (!res.file || !res.filename) {
+        setFlash({ tone: "warning", text: `Ninguno estaba completo para el Excel.${skippedText}` });
+        return;
+      }
+      const sent = extensionCanBatch(ext) ? await sendBatchToExtension({ name: res.filename, b64: res.file, count: res.count }) : false;
+      if (sent) {
+        setFlash({
+          tone: res.skipped.length ? "warning" : "success",
+          text: `Se abrió «Pedido múltiple» de J&T y se sube el Excel (${res.count}). Revisa y da «Realizar pedido»: las guías llegan solas.${skippedText}`,
+        });
+      } else {
+        downloadBase64File(res.filename, res.file);
+        window.open(JT_BATCH_URL, "_blank", "noopener");
+        setFlash({
+          tone: "warning",
+          text: `Excel descargado (${res.count}). En J&T: «Importar Excel» → primera plantilla → «Cargar ahora» → «Realizar pedido».${skippedText}`,
+        });
+      }
+      setStage("opened");
+    });
+
+  const fill = (shipment: BoardShipment) =>
+    run(`fill-${shipment.id}`, async () => {
+      const { payload } = await call<{ payload: JtGuidePayload }>({ op: "fill", id: shipment.id });
+      await load(true);
+      const sent = extensionReady(ext) ? await sendGuideToExtension(payload) : false;
+      if (sent) setFlash({ tone: "success", text: `Se abrió J&T con la guía de ${shipment.name}. Revisa y da «Realizar pedido».` });
+      else {
+        window.open(JT_ORDER_URL, "_blank", "noopener");
+        setFlash({ tone: "warning", text: "Sin la extensión no se llena sola: instálala para que J&T se llene y la guía regrese sola." });
+      }
+    });
+
+  const syncNow = () =>
+    run("sync", async () => {
+      const res = await syncJtNow();
+      await load(true);
+      if (!res.ok) setFlash({ tone: "warning", text: res.error ?? "No pude leer J&T." });
+      else
+        setFlash({
+          tone: "success",
+          text: res.shipped ? `J&T: ${res.shipped} guía${res.shipped === 1 ? "" : "s"} nueva${res.shipped === 1 ? "" : "s"}.` : "J&T leído: nada nuevo.",
+        });
+    });
+
+  const panelBuyer = panel?.kind === "buyer" ? board?.todo.find((b) => b.customerId === panel.id) ?? null : null;
+  const panelShipment = panel?.kind === "shipment" ? board?.shipments.find((s) => s.id === panel.id) ?? null : null;
+
+  // ─── Vista ───────────────────────────────────────────────────────────────
+
+  const STAGES: { value: Stage; label: string; count: number }[] = [
+    { value: "todo", label: "Por preparar", count: counts.todo },
+    { value: "prepared", label: "Preparadas", count: counts.prepared },
+    { value: "opened", label: "En J&T", count: counts.opened },
+    { value: "created", label: "Enviadas", count: counts.created },
+  ];
+
+  const HINT: Record<Stage, string> = {
+    todo: "Compradores con ventas sin enviar. Elige a quién mandar y con qué paquete.",
+    prepared: "Revisa destino, paquete y contenido. Luego: Excel para J&T (varios) o «Llenar en J&T» (uno).",
+    opened: "Ya están en J&T: falta «Realizar pedido». Al hacerlo, el número de guía llega solo.",
+    created: "Con guía de J&T (últimos 30 días). Las ventas ya cuentan como enviadas.",
+  };
+
+  const stageCanBatch = extensionCanBatch(ext);
+
+  return (
+    <StudioPage size="default">
+      <StudioToolbar
+        left={
+          <>
+            <StudioSegmented value={stage} onChange={setStage} options={STAGES} />
+            <StudioSearchInput controlSize="sm" value={query} onChange={setQuery} placeholder="Comprador, carta, OHARA-…" containerClassName="w-full sm:w-64" />
+          </>
+        }
+        right={
+          <>
+            {ext && !stageCanBatch ? (
+              <StudioBadge tone="warning" title="El Excel y las guías automáticas necesitan la extensión nueva">
+                Extensión {ext} → {EXT_LATEST_VERSION}
+              </StudioBadge>
+            ) : null}
+            <StudioButton size="sm" onClick={syncNow} disabled={!stageCanBatch || busy === "sync"} title="Lee «Pedidos en línea» de J&T y trae las guías">
+              {busy === "sync" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
+              Revisar J&T
+            </StudioButton>
+            <StudioButton size="sm" variant="ghost" onClick={() => load()} aria-label="Recargar">
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            </StudioButton>
+          </>
+        }
+      />
+
+      {flash ? (
+        <StudioBanner tone={flash.tone} onDismiss={() => setFlash(null)}>
+          {flash.text}
+        </StudioBanner>
+      ) : null}
+
+      <StudioCard>
+        <div className="flex flex-wrap items-center gap-3 border-b border-zinc-100 px-4 py-2.5">
+          {stage !== "created" && rows.length ? (
+            <Checkbox
+              label="Elegir todos"
+              checked={allSelected}
+              onChange={(on) => setSelected(on ? new Set(rows.map(idOf)) : new Set())}
+            />
+          ) : null}
+          <span className="min-w-0 flex-1 text-xs text-zinc-500">
+            {chosen.length ? <b className="text-zinc-900">{chosen.length} elegidos · </b> : null}
+            {HINT[stage]}
+          </span>
+          {stage === "todo" && chosen.length ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <StudioSelect controlSize="sm" value={bulkPreset} onChange={(e) => setBulkPreset(e.target.value)} className="w-44">
+                {presets.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label}
+                  </option>
+                ))}
+              </StudioSelect>
+              <StudioButton size="sm" variant="primary" disabled={busy === "prepare"} onClick={() => prepare(chosen, bulkPreset)}>
+                {busy === "prepare" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Package className="h-3.5 w-3.5" />}
+                Preparar {chosen.length}
+              </StudioButton>
+              <StudioButton
+                size="sm"
+                variant="ghost"
+                disabled={busy === "without"}
+                onClick={() =>
+                  shipWithoutGuide((board?.todo ?? []).filter((b) => chosen.includes(b.customerId)).flatMap((b) => b.sales.map((s) => s.key)))
+                }
+              >
+                Ya se enviaron
+              </StudioButton>
+            </div>
+          ) : null}
+          {stage === "prepared" && chosen.length ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <StudioSelect
+                controlSize="sm"
+                value=""
+                onChange={(e) => e.target.value && assignPreset(chosen, e.target.value)}
+                className="w-44"
+                disabled={busy === "assign"}
+              >
+                <option value="">Asignar paquete…</option>
+                {presets.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label}
+                  </option>
+                ))}
+              </StudioSelect>
+              <StudioButton size="sm" variant="primary" disabled={busy === "batch"} onClick={() => batch(chosen)}>
+                {busy === "batch" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}
+                Mandar {chosen.length} a J&T
+              </StudioButton>
+            </div>
+          ) : null}
+        </div>
+
+        {loading && !board ? (
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-zinc-500">
+            <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
+          </div>
+        ) : !rows.length ? (
+          <StudioEmpty
+            icon={stage === "created" ? Truck : Package}
+            title={q ? "Nada con esa búsqueda" : stage === "todo" ? "Todo está preparado" : "Nada aquí"}
+            description={q ? undefined : HINT[stage]}
+          />
+        ) : (
+          <ul className="divide-y divide-zinc-100">
+            {stage === "todo"
+              ? (rows as BoardBuyer[]).map((buyer) => (
+                  <BuyerRow
+                    key={buyer.customerId}
+                    buyer={buyer}
+                    checked={selected.has(buyer.customerId)}
+                    onCheck={(on) => toggle(buyer.customerId, on)}
+                    onOpen={() => setPanel({ kind: "buyer", id: buyer.customerId })}
+                    active={panel?.kind === "buyer" && panel.id === buyer.customerId}
+                  />
+                ))
+              : (rows as BoardShipment[]).map((shipment) => (
+                  <ShipmentRow
+                    key={shipment.id}
+                    shipment={shipment}
+                    presets={presets}
+                    selectable={stage !== "created"}
+                    checked={selected.has(shipment.id)}
+                    onCheck={(on) => toggle(shipment.id, on)}
+                    onOpen={() => setPanel({ kind: "shipment", id: shipment.id })}
+                    active={panel?.kind === "shipment" && panel.id === shipment.id}
+                  />
+                ))}
+          </ul>
+        )}
+      </StudioCard>
+
+      {panelBuyer ? (
+        <Drawer onClose={() => setPanel(null)} title={panelBuyer.name} subtitle={panelBuyer.palmstreet ? `@${panelBuyer.palmstreet.username}` : undefined}>
+          <BuyerPanel
+            buyer={panelBuyer}
+            presets={presets}
+            defaultKey={defaultKey}
+            busy={busy}
+            onPrepare={(presetKey, keys) => prepare([panelBuyer.customerId], presetKey, keys)}
+            onShipWithout={(keys) => shipWithoutGuide(keys)}
+          />
+        </Drawer>
+      ) : null}
+
+      {panelShipment ? (
+        <Drawer
+          onClose={() => setPanel(null)}
+          title={panelShipment.name}
+          subtitle={`${panelShipment.jtOrderId}${panelShipment.palmstreet ? ` · @${panelShipment.palmstreet.username}` : ""}`}
+        >
+          <ShipmentPanel
+            key={`${panelShipment.id}-${panelShipment.updatedAt}`}
+            shipment={panelShipment}
+            presets={presets}
+            busy={busy}
+            ext={ext}
+            run={run}
+            reload={() => load(true)}
+            onFill={() => fill(panelShipment)}
+            onFlash={setFlash}
+            onClose={() => setPanel(null)}
+          />
+        </Drawer>
+      ) : null}
+    </StudioPage>
+  );
+}
+
+// ─── Filas ─────────────────────────────────────────────────────────────────
+
+function BuyerRow({
+  buyer,
+  checked,
+  onCheck,
+  onOpen,
+  active,
+}: {
+  buyer: BoardBuyer;
+  checked: boolean;
+  onCheck: (on: boolean) => void;
+  onOpen: () => void;
+  active: boolean;
+}) {
+  const badge = destinationBadge(buyer.destination);
+  return (
+    <li
+      onClick={onOpen}
+      className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-zinc-50", active && "bg-zinc-50")}
+    >
+      <Checkbox label={`Elegir a ${buyer.name}`} checked={checked} onChange={onCheck} />
+      <Avatar name={buyer.name} url={buyer.avatarUrl} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="truncate text-sm font-semibold text-zinc-950">{buyer.name}</span>
+          {buyer.palmstreet && buyer.palmstreet.username !== buyer.name ? (
+            <span className="truncate text-xs text-zinc-500">@{buyer.palmstreet.username}</span>
+          ) : null}
+          <StudioBadge tone={badge.tone} dot title={badge.title}>
+            {badge.text}
+          </StudioBadge>
+        </div>
+        <span className="text-xs text-zinc-500 tabular-nums">
+          {buyer.sales.length} venta{buyer.sales.length === 1 ? "" : "s"} · {mxn(buyer.totalMxn)} ·{" "}
+          {buyer.oldestAt === buyer.newestAt ? shortDate(buyer.newestAt) : `${shortDate(buyer.oldestAt)} – ${shortDate(buyer.newestAt)}`}
+        </span>
+      </div>
+      <div className="hidden sm:block">
+        <Thumbs sales={buyer.sales} />
+      </div>
+    </li>
+  );
+}
+
+function ShipmentRow({
+  shipment,
+  presets,
+  selectable,
+  checked,
+  onCheck,
+  onOpen,
+  active,
+}: {
+  shipment: BoardShipment;
+  presets: ParcelPreset[];
+  selectable: boolean;
+  checked: boolean;
+  onCheck: (on: boolean) => void;
+  onOpen: () => void;
+  active: boolean;
+}) {
+  const badge = destinationBadge(shipment.destination);
+  const carrier = shipment.carrierStatus ? CARRIER[shipment.carrierStatus] : null;
+  return (
+    <li
+      onClick={onOpen}
+      className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-zinc-50", active && "bg-zinc-50")}
+    >
+      {selectable ? <Checkbox label={`Elegir ${shipment.jtOrderId}`} checked={checked} onChange={onCheck} /> : null}
+      <Avatar name={shipment.name} url={shipment.avatarUrl} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="truncate text-sm font-semibold text-zinc-950">{shipment.name}</span>
+          <span className="font-mono text-[11px] text-zinc-400">{shipment.jtOrderId}</span>
+          {shipment.status === "created" ? (
+            <>
+              {shipment.trackingNumber ? <span className="font-mono text-xs font-semibold text-zinc-800">{shipment.trackingNumber}</span> : null}
+              {carrier ? <StudioBadge tone={carrier.tone}>{carrier.text}</StudioBadge> : null}
+            </>
+          ) : (
+            <StudioBadge tone={badge.tone} dot title={badge.title}>
+              {badge.text}
+            </StudioBadge>
+          )}
+          {shipment.status === "opened" ? <StudioBadge tone="info">Falta «Realizar pedido»</StudioBadge> : null}
+        </div>
+        <span className="truncate text-xs text-zinc-500 tabular-nums">
+          {parcelText(shipment.parcel, presets)} · {shipment.sales.length} venta{shipment.sales.length === 1 ? "" : "s"} · {mxn(shipment.totalMxn)}
+          {shipment.freightMxn ? ` · envío ${mxn(shipment.freightMxn)}` : ""}
+        </span>
+      </div>
+      <div className="hidden sm:block">
+        <Thumbs sales={shipment.sales} />
+      </div>
+    </li>
+  );
+}
+
+// ─── Panel lateral ─────────────────────────────────────────────────────────
+
+function Drawer({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 bg-zinc-950/20" />
+      <aside className="relative flex h-full w-full max-w-[480px] flex-col border-l border-zinc-200 bg-white shadow-xl">
+        <header className="flex items-center gap-3 border-b border-zinc-100 px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-semibold text-zinc-950">{title}</span>
+            {subtitle ? <span className="truncate text-xs text-zinc-500">{subtitle}</span> : null}
+          </div>
+          <StudioButton size="icon-sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
+            <X className="h-4 w-4" />
+          </StudioButton>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
+      </aside>
+    </div>
+  );
+}
+
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2.5 border-b border-zinc-100 px-4 py-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{title}</h3>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function SaleList({
+  sales,
+  picked,
+  onPick,
+}: {
+  sales: BoardSale[];
+  picked?: Set<string>;
+  onPick?: (key: string, on: boolean) => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {sales.map((sale) => {
+        const img = sale.items[0]?.imageUrl ?? sale.imageUrl;
+        return (
+          <li key={sale.key} className="flex items-start gap-2.5 rounded-lg border border-zinc-100 p-2">
+            {picked && onPick ? <Checkbox label={sale.title} checked={picked.has(sale.key)} onChange={(on) => onPick(sale.key, on)} /> : null}
+            {img ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={img} alt="" className="h-12 w-9 shrink-0 rounded object-cover" />
+            ) : (
+              <span className="grid h-12 w-9 shrink-0 place-items-center rounded bg-zinc-100 text-zinc-400">
+                <Package className="h-4 w-4" />
+              </span>
+            )}
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="truncate text-sm font-medium text-zinc-900">
+                {sale.quantity > 1 ? `${sale.quantity}× ` : ""}
+                {sale.title}
+              </span>
+              <span className="truncate text-xs text-zinc-500">
+                {sale.origin} · {shortDate(sale.at)}
+                {sale.packedAt ? " · empacada" : ""}
+              </span>
+              {sale.items.length > 1 ? (
+                <span className="truncate text-[11px] text-zinc-400">{sale.items.map((i) => i.code ?? i.name).join(" · ")}</span>
+              ) : null}
+            </div>
+            <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-800">{mxn(sale.amountMxn)}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function DestinationView({ destination }: { destination: BoardDestination }) {
+  const badge = destinationBadge(destination);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <StudioBadge tone={badge.tone} dot>
+          {badge.text}
+        </StudioBadge>
+        <StudioBadge>
+          {destination.source === "saved"
+            ? "Guardada"
+            : destination.source === "palmstreet"
+              ? "De su pedido en Palmstreet"
+              : destination.source === "manual"
+                ? "Escrita para este envío"
+                : "Sin dirección"}
+        </StudioBadge>
+      </div>
+      {destination.address ? <AddressSummary address={toDraft(destination.address)} /> : null}
+    </div>
+  );
+}
+
+function BuyerPanel({
+  buyer,
+  presets,
+  defaultKey,
+  busy,
+  onPrepare,
+  onShipWithout,
+}: {
+  buyer: BoardBuyer;
+  presets: ParcelPreset[];
+  defaultKey: string;
+  busy: string | null;
+  onPrepare: (presetKey: string, keys: string[]) => void;
+  onShipWithout: (keys: string[]) => void;
+}) {
+  const [presetKey, setPresetKey] = useState(defaultKey);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(buyer.sales.map((s) => s.key)));
+  const keys = buyer.sales.map((s) => s.key).filter((k) => picked.has(k));
+  return (
+    <>
+      <Section
+        title="Destino"
+        action={
+          buyer.customerId ? (
+            <Link href={customerHref(buyer.customerId)} className="text-xs font-medium text-zinc-500 hover:text-zinc-900">
+              Ver ficha
+            </Link>
+          ) : null
+        }
+      >
+        <DestinationView destination={buyer.destination} />
+        <span className="text-[11px] text-zinc-400">Al prepararlo puedes corregirla o escribir el teléfono.</span>
+      </Section>
+      <Section title="Paquete">
+        <StudioSelect value={presetKey} onChange={(e) => setPresetKey(e.target.value)}>
+          {presets.map((p) => (
+            <option key={p.key} value={p.key}>
+              {p.label} · {p.lengthCm}×{p.widthCm}×{p.heightCm} cm · {p.weightKg} kg
+            </option>
+          ))}
+        </StudioSelect>
+      </Section>
+      <Section title={`Contenido · ${keys.length} de ${buyer.sales.length}`}>
+        <SaleList
+          sales={buyer.sales}
+          picked={picked}
+          onPick={(key, on) =>
+            setPicked((prev) => {
+              const next = new Set(prev);
+              if (on) next.add(key);
+              else next.delete(key);
+              return next;
+            })
+          }
+        />
+      </Section>
+      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2 border-t border-zinc-100 bg-zinc-50 px-4 py-3">
+        <StudioButton variant="primary" disabled={!keys.length || busy === "prepare"} onClick={() => onPrepare(presetKey, keys)}>
+          {busy === "prepare" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
+          Preparar envío
+        </StudioButton>
+        <StudioButton variant="ghost" disabled={!keys.length || busy === "without"} onClick={() => onShipWithout(keys)}>
+          Ya se enviaron
+        </StudioButton>
+      </div>
+    </>
+  );
+}
+
+const PARCEL_NUM = ["lengthCm", "widthCm", "heightCm", "weightKg", "pieces"] as const;
+type ParcelDraft = Record<(typeof PARCEL_NUM)[number], string> & { presetKey: string; content: string; remarks: string; insured: "No" | "Sí" };
+
+const parcelDraft = (p: Parcel): ParcelDraft => ({
+  presetKey: p.presetKey ?? "",
+  lengthCm: p.lengthCm == null ? "" : String(p.lengthCm),
+  widthCm: p.widthCm == null ? "" : String(p.widthCm),
+  heightCm: p.heightCm == null ? "" : String(p.heightCm),
+  weightKg: String(p.weightKg),
+  pieces: String(p.pieces),
+  content: p.content,
+  remarks: p.remarks,
+  insured: p.insured,
+});
+
+function ShipmentPanel({
+  shipment,
+  presets,
+  busy,
+  ext,
+  run,
+  reload,
+  onFill,
+  onFlash,
+  onClose,
+}: {
+  shipment: BoardShipment;
+  presets: ParcelPreset[];
+  busy: string | null;
+  ext: string | null;
+  run: (key: string, fn: () => Promise<void>) => Promise<void>;
+  reload: () => Promise<void>;
+  onFill: () => void;
+  onFlash: (f: Flash) => void;
+  onClose: () => void;
+}) {
+  const editable = shipment.status === "prepared" || shipment.status === "opened";
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<AddressDraft>(() => toDraft(shipment.destination.address));
+  const [errors, setErrors] = useState<AddressFieldErrors>({});
+  const [parcel, setParcel] = useState<ParcelDraft>(() => parcelDraft(shipment.parcel));
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(shipment.sales.map((s) => s.key)));
+  const [tracking, setTracking] = useState("");
+  const ps = shipment.palmstreet;
+  const { destination } = shipment;
+
+  const parcelDirty = JSON.stringify(parcel) !== JSON.stringify(parcelDraft(shipment.parcel));
+  const keysDirty = picked.size !== shipment.sales.length;
+
+  const saveAddress = () =>
+    run("address", async () => {
+      const res = await call<{ ok: boolean; error?: string; errors?: AddressFieldErrors }>({ op: "update", id: shipment.id, address: draft });
+      if (!res.ok) {
+        setErrors(res.errors ?? {});
+        onFlash({ tone: "warning", text: res.error ?? "Revisa los campos marcados." });
+        return;
+      }
+      setErrors({});
+      setEditing(false);
+      await reload();
+      onFlash({ tone: "success", text: ps ? "Dirección guardada (también para sus próximos envíos)." : "Dirección guardada para este envío." });
+    });
+
+  const changePreset = (presetKey: string) =>
+    run("parcel", async () => {
+      await call({ op: "update", id: shipment.id, presetKey });
+      await reload();
+    });
+
+  const saveParcel = () =>
+    run("parcel", async () => {
+      const num = (v: string) => (v.trim() === "" ? null : Number(v));
+      await call({
+        op: "update",
+        id: shipment.id,
+        parcel: {
+          lengthCm: num(parcel.lengthCm),
+          widthCm: num(parcel.widthCm),
+          heightCm: num(parcel.heightCm),
+          weightKg: num(parcel.weightKg) ?? undefined,
+          pieces: num(parcel.pieces) ?? undefined,
+          content: parcel.content,
+          remarks: parcel.remarks,
+          insured: parcel.insured,
+        },
+      });
+      await reload();
+      onFlash({ tone: "success", text: "Paquete guardado." });
+    });
+
+  const saveKeys = () =>
+    run("keys", async () => {
+      const keys = shipment.sales.map((s) => s.key).filter((k) => picked.has(k));
+      await call({ op: "update", id: shipment.id, keys });
+      await reload();
+      onFlash({ tone: "success", text: "Las ventas que quitaste regresan a «Por preparar»." });
+    });
+
+  const acceptReview = () =>
+    run("review", async () => {
+      if (!ps) return;
+      const res = await fetch("/api/admin/shipping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "review_ok", buyerKey: ps.buyerKey }),
+      });
+      if (!res.ok) throw new Error("No se pudo aceptar");
+      await reload();
+    });
+
+  const sendLink = () =>
+    run("link", async () => {
+      if (!ps) return;
+      const res = await fetch("/api/admin/shipping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "link", username: ps.username, userId: ps.userId }),
+      });
+      const { message } = (await res.json()) as { message?: string };
+      if (!message) throw new Error("No se pudo crear el link");
+      const sent = ps.userId && extensionCanMessage(ext) ? await sendPalmstreetMessage({ userId: ps.userId, username: ps.username, text: message }) : false;
+      if (sent) onFlash({ tone: "success", text: "Se abrió su chat de Palmstreet con el mensaje escrito: revísalo y presiona Enter." });
+      else {
+        await navigator.clipboard.writeText(message).catch(() => null);
+        onFlash({ tone: "success", text: "Mensaje con su link copiado: pégalo en su chat de Palmstreet." });
+      }
+    });
+
+  const op = (name: "remove" | "reopen", confirmText: string, done: string) =>
+    run(name, async () => {
+      if (!window.confirm(confirmText)) return;
+      await call({ op: name, id: shipment.id });
+      await reload();
+      onFlash({ tone: "success", text: done });
+      if (name === "remove") onClose();
+    });
+
+  const saveTracking = () =>
+    run("tracking", async () => {
+      await call({ op: "tracking", id: shipment.id, tracking });
+      await reload();
+      onFlash({ tone: "success", text: "Guía guardada: esas ventas quedan enviadas." });
+    });
+
+  return (
+    <>
+      {shipment.status === "created" ? (
+        <Section title="Guía de J&T">
+          <div className="flex flex-col gap-1.5">
+            <span className="font-mono text-lg font-semibold tracking-tight text-zinc-950">{shipment.trackingNumber ?? "—"}</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {shipment.carrierStatus ? <StudioBadge tone={CARRIER[shipment.carrierStatus].tone}>{CARRIER[shipment.carrierStatus].text}</StudioBadge> : null}
+              {shipment.freightMxn ? <StudioBadge>Envío {mxn(shipment.freightMxn)}</StudioBadge> : null}
+              {shipment.printedAt ? <StudioBadge>Impresa {shortDate(shipment.printedAt)}</StudioBadge> : null}
+              {shipment.pickedAt ? <StudioBadge tone="success">Recolectada {shortDate(shipment.pickedAt)}</StudioBadge> : null}
+            </div>
+            <span className="text-[11px] text-zinc-400">La etiqueta se imprime en J&T → Pedidos en línea.</span>
+          </div>
+        </Section>
+      ) : null}
+
+      {shipment.status === "opened" ? (
+        <div className="px-4 pt-4">
+          <StudioBanner tone="info">
+            Está en J&T con el número de pedido <b className="font-mono">{shipment.jtOrderId}</b>. Al dar «Realizar pedido» la guía llega sola.
+          </StudioBanner>
+        </div>
+      ) : null}
+
+      <Section
+        title="Destino"
+        action={
+          <div className="flex items-center gap-2">
+            {shipment.customerId ? (
+              <Link href={customerHref(shipment.customerId)} className="text-xs font-medium text-zinc-500 hover:text-zinc-900">
+                Ver ficha
+              </Link>
+            ) : null}
+            {editable && !editing ? (
+              <StudioButton size="xs" variant="ghost" onClick={() => setEditing(true)}>
+                <MapPin className="h-3.5 w-3.5" />
+                {destination.address ? "Corregir" : "Escribir"}
+              </StudioButton>
+            ) : null}
+          </div>
+        }
+      >
+        {editing ? (
+          <div className="flex flex-col gap-3">
+            <AddressFields value={draft} onChange={setDraft} errors={errors} compact />
+            <div className="flex gap-2">
+              <StudioButton size="sm" variant="primary" disabled={busy === "address"} onClick={saveAddress}>
+                {busy === "address" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+                Guardar dirección
+              </StudioButton>
+              <StudioButton size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                Cancelar
+              </StudioButton>
+            </div>
+          </div>
+        ) : (
+          <>
+            <DestinationView destination={destination} />
+            {destination.review && ps ? (
+              <StudioBanner
+                tone="warning"
+                action={
+                  <StudioButton size="xs" onClick={acceptReview} disabled={busy === "review"}>
+                    Está bien, usarla
+                  </StudioButton>
+                }
+              >
+                La cambió por su link. Revísala antes de la guía.
+              </StudioBanner>
+            ) : null}
+            {editable && destination.missing.length && ps ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <StudioButton size="xs" onClick={sendLink} disabled={busy === "link"}>
+                  <Send className="h-3.5 w-3.5" />
+                  Mandarle su link
+                </StudioButton>
+                <span className="text-[11px] text-zinc-400">
+                  {destination.missing.length === 1 && destination.missing[0] === "phone"
+                    ? "o deja el teléfono vacío y escríbelo en J&T"
+                    : "o escríbela tú con «Corregir»"}
+                </span>
+              </div>
+            ) : null}
+          </>
+        )}
+      </Section>
+
+      <Section title="Paquete">
+        {editable ? (
+          <div className="flex flex-col gap-3">
+            <StudioSelect value={parcel.presetKey} onChange={(e) => changePreset(e.target.value)} disabled={busy === "parcel"}>
+              {presets.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label} · {p.lengthCm}×{p.widthCm}×{p.heightCm} cm · {p.weightKg} kg
+                </option>
+              ))}
+            </StudioSelect>
+            <div className="grid grid-cols-5 gap-2">
+              {(
+                [
+                  ["lengthCm", "Largo"],
+                  ["widthCm", "Ancho"],
+                  ["heightCm", "Alto"],
+                  ["weightKg", "Kg"],
+                  ["pieces", "Piezas"],
+                ] as const
+              ).map(([key, label]) => (
+                <StudioField key={key} label={label}>
+                  <StudioInput
+                    controlSize="sm"
+                    inputMode="decimal"
+                    value={parcel[key]}
+                    onChange={(e) => setParcel({ ...parcel, [key]: e.target.value.replace(/[^\d.]/g, "") })}
+                  />
+                </StudioField>
+              ))}
+            </div>
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <StudioField label="Contenido (J&T: 20 letras)">
+                <StudioInput controlSize="sm" maxLength={20} value={parcel.content} onChange={(e) => setParcel({ ...parcel, content: e.target.value })} />
+              </StudioField>
+              <StudioField label="Seguro">
+                <StudioSelect controlSize="sm" value={parcel.insured} onChange={(e) => setParcel({ ...parcel, insured: e.target.value as "No" | "Sí" })}>
+                  <option>No</option>
+                  <option>Sí</option>
+                </StudioSelect>
+              </StudioField>
+            </div>
+            <StudioField label="Observaciones" hint="Vacío = «@usuario · N ventas»">
+              <StudioInput controlSize="sm" maxLength={256} value={parcel.remarks} onChange={(e) => setParcel({ ...parcel, remarks: e.target.value })} />
+            </StudioField>
+            {parcelDirty ? (
+              <StudioButton size="sm" className="self-start" variant="primary" disabled={busy === "parcel"} onClick={saveParcel}>
+                Guardar paquete
+              </StudioButton>
+            ) : null}
+          </div>
+        ) : (
+          <span className="text-sm text-zinc-700">{parcelText(shipment.parcel, presets)}</span>
+        )}
+      </Section>
+
+      <Section
+        title={`Contenido · ${shipment.sales.length} venta${shipment.sales.length === 1 ? "" : "s"} · ${mxn(shipment.totalMxn)}`}
+        action={
+          editable && keysDirty && picked.size ? (
+            <StudioButton size="xs" variant="primary" disabled={busy === "keys"} onClick={saveKeys}>
+              Quitar {shipment.sales.length - picked.size}
+            </StudioButton>
+          ) : null
+        }
+      >
+        <SaleList
+          sales={shipment.sales}
+          picked={editable ? picked : undefined}
+          onPick={
+            editable
+              ? (key, on) =>
+                  setPicked((prev) => {
+                    const next = new Set(prev);
+                    if (on) next.add(key);
+                    else next.delete(key);
+                    return next;
+                  })
+              : undefined
+          }
+        />
+      </Section>
+
+      {editable ? (
+        <Section title="Ya tiene guía">
+          <div className="flex gap-2">
+            <StudioInput controlSize="sm" placeholder="Número de guía de J&T" value={tracking} onChange={(e) => setTracking(e.target.value)} />
+            <StudioButton size="sm" disabled={!tracking.trim() || busy === "tracking"} onClick={saveTracking}>
+              Guardar
+            </StudioButton>
+          </div>
+          <span className="text-[11px] text-zinc-400">Solo si no llegó sola (la extensión la lee de J&T).</span>
+        </Section>
+      ) : null}
+
+      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2 border-t border-zinc-100 bg-zinc-50 px-4 py-3">
+        {editable ? (
+          <>
+            <StudioButton variant="primary" disabled={busy === `fill-${shipment.id}` || destination.review || !destination.address} onClick={onFill}>
+              {busy === `fill-${shipment.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
+              {shipment.status === "opened" ? "Volver a llenar en J&T" : "Llenar en J&T"}
+            </StudioButton>
+            {shipment.status === "opened" ? (
+              <StudioButton variant="ghost" onClick={() => op("reopen", "¿Regresarlo a Preparadas? (si ya hiciste el pedido en J&T, cancélalo allá)", "De vuelta en Preparadas.")}>
+                Regresar
+              </StudioButton>
+            ) : null}
+            <StudioButton
+              variant="danger-ghost"
+              className="ml-auto"
+              onClick={() => op("remove", "¿Quitar este envío? Sus ventas regresan a «Por preparar».", "Envío quitado: sus ventas regresan a «Por preparar».")}
+            >
+              Quitar envío
+            </StudioButton>
+          </>
+        ) : (
+          <StudioButton
+            variant="danger-ghost"
+            onClick={() =>
+              op(
+                "reopen",
+                "¿Deshacer la guía en Ohara? Las ventas vuelven a «sin enviar». En J&T cancélala allá.",
+                "Guía deshecha: el envío regresó a Preparadas."
+              )
+            }
+          >
+            Deshacer guía
+          </StudioButton>
+        )}
+      </div>
+    </>
+  );
+}

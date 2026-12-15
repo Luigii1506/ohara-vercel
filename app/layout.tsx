@@ -93,8 +93,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    // Sin traductor del navegador: el sitio ya trae su idioma (EN/ES, I18nProvider
+    // cambia `lang`), y el traductor de Chrome le cambia el DOM a React →
+    // "Application error" al abrir el carrito (le pasó a un comprador).
+    <html lang="en" translate="no">
       <head>
+        <meta name="google" content="notranslate" />
         {/* PWA Meta tags */}
         <meta name="application-name" content="Ohara TCG" />
         <meta name="apple-mobile-web-app-capable" content="yes" />

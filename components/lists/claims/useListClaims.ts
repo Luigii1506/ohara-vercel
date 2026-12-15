@@ -17,7 +17,9 @@ import type { CartQuote } from "@/lib/lists/checkoutTypes";
  *
  * Carrito (con o sin cuenta): las cartas que quiero pagar al momento viven en
  * este navegador (`ohara-cart-<carpeta>`); el servidor solo las bloquea al
- * tocar «Pagar».
+ * tocar «Pagar». Al pagar se recuerda qué había (`ohara-cart-pay-<carpeta>`):
+ * si regresa a la carpeta sin pagar, ese pago se cancela, las cartas se
+ * sueltan y vuelven a su carrito, como estaba.
  */
 
 const KEY_STORAGE = "ohara-claim-key";
@@ -28,6 +30,31 @@ const KEY_RE = /^[A-Za-z0-9_-]{20,100}$/;
 const CART_STORAGE = (listId: number) => `ohara-cart-${listId}`;
 const CART_MAX = 60;
 const CART_PAY_STORAGE = (listId: number) => `ohara-cart-pay-${listId}`;
+
+type CartPayment = { token: string; ids: number[] };
+
+/** El carrito que está pagando (o el token solo, formato viejo). */
+function readCartPayment(listId: number): CartPayment | null {
+  try {
+    const raw = localStorage.getItem(CART_PAY_STORAGE(listId));
+    if (!raw) return null;
+    if (/^[A-Za-z0-9_-]{16,64}$/.test(raw)) return { token: raw, ids: [] };
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.token !== "string" || !/^[A-Za-z0-9_-]{16,64}$/.test(parsed.token)) return null;
+    const ids = Array.isArray(parsed.ids) ? parsed.ids.filter((n: unknown) => Number.isInteger(n) && (n as number) > 0) : [];
+    return { token: parsed.token, ids: ids.slice(0, CART_MAX) };
+  } catch {
+    return null;
+  }
+}
+
+function clearCartPayment(listId: number) {
+  try {
+    localStorage.removeItem(CART_PAY_STORAGE(listId));
+  } catch {
+    /* sin storage */
+  }
+}
 
 function readCart(listId: number): number[] {
   try {
@@ -90,9 +117,12 @@ export function useListClaims(listId: number | null) {
   const [profile, setProfileState] = useState<ClaimProfile>({ name: "", contact: "" });
   const [recovered, setRecovered] = useState(false);
   const [cart, setCartState] = useState<number[]>([]);
-  /** El último link de pago del carrito (para volver a él si cerró la pestaña). */
+  /** El último link de pago del carrito (solo si el pago sigue en proceso en Mercado Pago). */
   const [cartToken, setCartToken] = useState<string | null>(null);
+  /** Sube cada vez que un pago abandonado regresa sus cartas al carrito (para abrirlo). */
+  const [cartRestored, setCartRestored] = useState(0);
   const keyRef = useRef<string>("");
+  const refreshRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     setRecovered(adoptRecoveryKey());
@@ -104,10 +134,37 @@ export function useListClaims(listId: number | null) {
   useEffect(() => {
     if (!listId) return;
     setCartState(readCart(listId));
-    try {
-      setCartToken(localStorage.getItem(CART_PAY_STORAGE(listId)));
-    } catch {
-      /* sin storage */
+    const payment = readCartPayment(listId);
+    setCartToken(payment?.token ?? null);
+    if (payment) {
+      // Regresó sin pagar: se cancela ese pago, se sueltan las cartas y vuelven al carrito.
+      void fetch(`/api/pago/${payment.token}/presence`, {
+        method: "POST",
+        cache: "no-store",
+        body: JSON.stringify({ state: "cancel" }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json: { result?: string; listCardIds?: number[] } | null) => {
+          if (!json?.result) return; // sin red: se intenta la próxima vez
+          if (json.result === "paying") return; // pago en revisión: "Volver al pago" sigue a la mano
+          clearCartPayment(listId);
+          setCartToken(null);
+          if (json.result === "released") {
+            const back = payment.ids.length ? payment.ids : json.listCardIds ?? [];
+            if (back.length) {
+              const merged = Array.from(new Set([...back, ...readCart(listId)])).slice(0, CART_MAX);
+              setCartState(merged);
+              try {
+                localStorage.setItem(CART_STORAGE(listId), JSON.stringify(merged));
+              } catch {
+                /* sin storage */
+              }
+              setCartRestored((n) => n + 1);
+            }
+          }
+          void refreshRef.current();
+        })
+        .catch(() => {});
     }
     const onStorage = (event: StorageEvent) => event.key === CART_STORAGE(listId) && setCartState(readCart(listId));
     window.addEventListener("storage", onStorage);
@@ -156,6 +213,7 @@ export function useListClaims(listId: number | null) {
       // sin red / carpeta privada: se queda lo último que vimos
     }
   }, [listId, request]);
+  refreshRef.current = refresh;
 
   useEffect(() => {
     if (!listId) return;
@@ -323,11 +381,13 @@ export function useListClaims(listId: number | null) {
         return {};
       });
       if (ok && token) {
-        // Ya quedaron bloqueadas a su nombre: el carrito se vacía y el link se recuerda.
+        // Ya quedaron bloqueadas a su nombre: el carrito se vacía, pero se recuerda
+        // qué tenía para regresárselo si vuelve sin pagar.
+        const payment: CartPayment = { token, ids: cart };
         setCart([]);
         setCartToken(token);
         try {
-          localStorage.setItem(CART_PAY_STORAGE(listId as number), token);
+          localStorage.setItem(CART_PAY_STORAGE(listId as number), JSON.stringify(payment));
         } catch {
           /* sin storage */
         }
@@ -377,6 +437,7 @@ export function useListClaims(listId: number | null) {
     quoteCart,
     payCart,
     cartToken,
+    cartRestored,
   };
 }
 

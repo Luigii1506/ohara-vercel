@@ -3,10 +3,12 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   CART_HOLD_MS,
+  CART_PRESENCE_MS,
   ClaimError,
   applyOwnerOp,
   cartBlockedReason,
   cartLines,
+  expireClaims,
   holdCart,
   priceOf,
   releaseCartHolds,
@@ -348,6 +350,8 @@ const viewerBuyerKey = (viewer: ClaimViewer) =>
 
 /** Disponibilidad y total en pesos del carrito (no bloquea nada). */
 export async function quoteCart(list: { id: number; ownerRole?: string | null }, viewer: ClaimViewer, listCardIds: unknown): Promise<CartQuote> {
+  // Un carrito ajeno que se fue sin pagar ya no debe verse como "apartada".
+  await expireClaims(list.id).catch((error) => console.error("[list-cart] expire", error));
   const lines = await cartLines(list.id, viewer, listCardIds);
   const buyable = lines.filter((l) => l.status === "ok" || l.status === "mine");
   const priced = buyable.map((l) => ({ price: l.price, currency: (l.currency || "USD").toUpperCase() }));
@@ -409,6 +413,65 @@ export async function checkoutCart(
     await releaseCartHolds(claimIds).catch(() => {});
     throw error;
   }
+}
+
+// ─── Carrito: mientras paga, y si se va sin pagar ────────────────────────
+
+/**
+ * Dónde anda el comprador de un carrito: en la página de pago (`here`, se
+ * renueva cada minuto), en Mercado Pago (`mp`) o se acaba de ir (`left`: unos
+ * segundos por si solo recargó). Lo bloqueado dura eso; si no vuelve, se
+ * suelta solo (expireClaims) y la carpeta le regresa su carrito.
+ */
+const PRESENCE_MS = { here: CART_PRESENCE_MS, mp: 15 * 60 * 1000, left: 45 * 1000 } as const;
+export type CartPresence = keyof typeof PRESENCE_MS;
+export const isCartPresence = (value: unknown): value is CartPresence =>
+  typeof value === "string" && Object.prototype.hasOwnProperty.call(PRESENCE_MS, value);
+
+async function holdCartWhile(row: CheckoutRow, state: CartPresence) {
+  if (row.kind !== "cart" || row.status !== "PENDING" || isExpired(row)) return false;
+  // Pago en proceso (revisión): no se toca, expireClaims tampoco lo suelta.
+  if (row.mpStatus && IN_PROGRESS.has(row.mpStatus)) return true;
+  const until = new Date(Math.min(row.expiresAt.getTime(), Date.now() + PRESENCE_MS[state]));
+  const updated = await prisma.userListClaim.updateMany({
+    where: { id: { in: row.claimIds }, kind: "cart", status: "ACTIVE" },
+    data: { expiresAt: until },
+  });
+  return updated.count > 0;
+}
+
+/** La página de pago avisa que el comprador sigue ahí / se fue a Mercado Pago / se salió. */
+export async function touchCartPresence(token: string, state: CartPresence) {
+  const row = await loadByToken(token);
+  return row ? holdCartWhile(row, state) : false;
+}
+
+export type CartAbandonResult = { result: "released" | "paid" | "paying" | "gone"; listCardIds: number[] };
+
+/**
+ * Regresó a la carpeta sin pagar: se cancela el link y se sueltan las cartas
+ * que bloqueó el carrito (lo que ya tenía apartado sigue apartado). Antes se
+ * pregunta a Mercado Pago por si sí pagó. Devuelve las cartas para volver a
+ * ponerlas en su carrito.
+ */
+export async function abandonCart(token: string): Promise<CartAbandonResult> {
+  let row = await loadByToken(token);
+  if (!row || row.kind !== "cart") return { result: "gone", listCardIds: [] };
+  if (row.status === "PENDING" && row.mpPreferenceId) {
+    await syncCheckoutFromMercadoPago(token).catch((error) => console.error("[pago] abandon sync", error));
+    row = (await loadByToken(token)) ?? row;
+  }
+  const listCardIds = (row.items as unknown as CheckoutItem[]).map((item) => item.listCardId);
+  if (row.status === "PAID") return { result: "paid", listCardIds };
+  if (row.status === "PENDING" && row.mpStatus && IN_PROGRESS.has(row.mpStatus)) return { result: "paying", listCardIds };
+  if (row.status === "PENDING") {
+    await prisma.userListCheckout.updateMany({
+      where: { id: row.id, status: "PENDING" },
+      data: { status: "CANCELLED", note: "El comprador regresó a su carrito sin pagar" },
+    });
+  }
+  await releaseCartHolds(row.claimIds);
+  return { result: "released", listCardIds };
 }
 
 // ─── Acciones del dueño sobre un cobro ────────────────────────────────────
@@ -528,6 +591,8 @@ export async function startMercadoPago(token: string, origin?: string) {
   }
   const mp = mercadoPagoFor(row.list.user?.role);
   if (!mp.ok) throw new ClaimError("Este vendedor no acepta Mercado Pago", 503);
+  // Carrito: mientras está en Mercado Pago se le guardan más minutos.
+  await holdCartWhile(row, "mp").catch((error) => console.error("[pago] hold mp", error));
   if (row.mpInitPoint) return { url: row.mpInitPoint };
 
   const base = siteUrl(origin);

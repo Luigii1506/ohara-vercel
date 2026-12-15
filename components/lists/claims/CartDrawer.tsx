@@ -157,7 +157,7 @@ export function CartDrawer({
                   return (
                     <li
                       key={listCardId}
-                      className={`flex items-center gap-3 rounded-xl bg-white p-2 ring-1 ${line?.blocked ? "ring-amber-300" : "ring-slate-200"}`}
+                      className={`flex items-start gap-3 rounded-xl bg-white p-2 ring-1 ${line?.blocked ? "ring-amber-300" : "ring-slate-200"}`}
                     >
                       <button type="button" onClick={() => onOpenCard?.(listCardId)} className="shrink-0" title="Ver carta">
                         {src ? (
@@ -167,32 +167,37 @@ export function CartDrawer({
                           <span className="block h-14 w-10 rounded bg-slate-100" />
                         )}
                       </button>
-                      <div className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-sm font-semibold text-slate-900">{title}</span>
-                        <span className="font-mono text-[11px] text-slate-500">
-                          {code}
-                          {info?.page ? ` · pág. ${info.page}` : ""}
-                        </span>
-                        {line?.blocked ? (
-                          <span className="text-[11px] font-semibold text-amber-700">Ya no: {line.blocked}</span>
-                        ) : line?.status === "mine" ? (
-                          <span className="text-[11px] font-semibold text-emerald-600">La tienes apartada · se paga aquí</span>
-                        ) : null}
-                      </div>
-                      <span className={`flex shrink-0 flex-col items-end ${line?.blocked ? "opacity-50" : ""}`}>
-                        {line ? (
-                          <>
-                            <span className="text-sm font-bold tabular-nums text-slate-900">
-                              {line.mxn != null ? mxn(line.mxn) : line.price != null ? usd(line.price) : "Sin precio"}
+                      {/* Nombre a lo ancho (hasta 2 líneas); abajo código a la izquierda y precio a la derecha. */}
+                      <div className="flex min-w-0 flex-1 flex-col gap-1 py-0.5">
+                        <span className="line-clamp-2 break-words text-sm font-semibold leading-snug text-slate-900">{title}</span>
+                        <div className="flex items-end justify-between gap-2">
+                          <div className="flex min-w-0 flex-col">
+                            <span className="whitespace-nowrap font-mono text-[11px] text-slate-500">
+                              {code}
+                              {info?.page ? ` · pág. ${info.page}` : ""}
                             </span>
-                            {line.mxn != null && line.price != null && (line.currency ?? "USD").toUpperCase() === "USD" ? (
-                              <span className="text-[11px] tabular-nums text-slate-500">{usd(line.price)}</span>
+                            {line?.blocked ? (
+                              <span className="text-[11px] font-semibold leading-tight text-amber-700">Ya no: {line.blocked}</span>
+                            ) : line?.status === "mine" ? (
+                              <span className="text-[11px] font-semibold leading-tight text-emerald-600">La tienes apartada · se paga aquí</span>
                             ) : null}
-                          </>
-                        ) : (
-                          <span className="h-4 w-16 animate-pulse rounded bg-slate-100" />
-                        )}
-                      </span>
+                          </div>
+                          <span className={`flex shrink-0 flex-col items-end whitespace-nowrap ${line?.blocked ? "opacity-50" : ""}`}>
+                            {line ? (
+                              <>
+                                <span className="text-sm font-bold tabular-nums text-slate-900">
+                                  {line.mxn != null ? mxn(line.mxn) : line.price != null ? usd(line.price) : "Sin precio"}
+                                </span>
+                                {line.mxn != null && line.price != null && (line.currency ?? "USD").toUpperCase() === "USD" ? (
+                                  <span className="text-[11px] tabular-nums text-slate-500">{usd(line.price)}</span>
+                                ) : null}
+                              </>
+                            ) : (
+                              <span className="h-4 w-16 animate-pulse rounded bg-slate-100" />
+                            )}
+                          </span>
+                        </div>
+                      </div>
                       <button
                         type="button"
                         aria-label="Quitar del carrito"
@@ -298,7 +303,7 @@ export function CartDrawer({
             <p className="mt-1.5 text-center text-[11px] text-slate-500">
               {!name.trim() && quote?.canPay
                 ? "Escribe tu nombre para pagar."
-                : `Tarjeta o saldo de Mercado Pago · Te las guardamos ${quote?.holdMinutes ?? 30} min mientras pagas`}
+                : "Tarjeta o saldo de Mercado Pago · Te las guardamos mientras pagas; si te sales, regresan aquí"}
             </p>
             {claims.error ? <p className="mt-1.5 text-center text-xs font-semibold text-red-600">{claims.error}</p> : null}
           </div>

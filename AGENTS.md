@@ -236,9 +236,17 @@ La gente del stream compra cartas de una carpeta pública. Dos caminos:
 
 - **Carrito (con o sin cuenta)**: las cartas viven en el navegador (`ohara-cart-<carpeta>`) y nada se
   bloquea hasta «Pagar ahora»: `checkoutCart` (`lib/lists/checkout.ts`) → `holdCart` (`lib/lists/claims.ts`)
-  bloquea TODAS o ninguna (409 dice cuáles ya no) como apartados `kind: "cart"` por `CART_HOLD_MS` (30 min) y
-  crea el link (`UserListCheckout.kind = "cart"`, vence igual, sin OXXO: `instantOnly` excluye ticket/atm).
+  bloquea TODAS o ninguna (409 dice cuáles ya no) como apartados `kind: "cart"` y crea el link
+  (`UserListCheckout.kind = "cart"`, tope `CART_HOLD_MS` 30 min, sin OXXO: `instantOnly` excluye ticket/atm).
   Pedir otro carrito suelta el anterior sin pagar. Si ya tenía la carta apartada, se reutiliza su apartado.
+  **Solo bloquea mientras sigue pagando** (decisión del dueño 2026-12-15): `/pago` avisa a
+  `POST /api/pago/<token>/presence` (`touchCartPresence`): `here` cada minuto = 5 min (`CART_PRESENCE_MS`), `mp` al
+  abrir Mercado Pago = 15 min, `left` al salirse (sendBeacon en `pagehide`) = 45 s. Al volver a la carpeta,
+  `useListClaims` manda `cancel` (`abandonCart`: primero pregunta a Mercado Pago; si no pagó, cancela el link y suelta
+  lo del carrito; lo apartado 72 h sigue) y le regresa sus cartas al carrito (`ohara-cart-pay-<carpeta>` guarda
+  `{token, ids}`) y lo abre. Lo vencido se suelta también al cotizar/pagar un carrito (`expireClaims`).
+- **Sin traductor del navegador**: `<html translate="no">` + `meta google notranslate` en `app/layout.tsx`. El
+  traductor de Chrome le cambiaba el DOM a React y la carpeta tronaba («Application error») al abrir el carrito.
   API: `POST /api/lists/[id]/cart` (paga) y `/cart/quote` (total en MXN, qué se puede comprar; no bloquea).
 - **Apartar 72 h (solo con cuenta)**: `createClaim` da 401 sin sesión. `kind: "claim"`, `expiresAt` = 72 h
   (`CLAIM_TTL_MS`; también al subir de la espera). El dueño puede dar «+72 h» (`op: extend`).

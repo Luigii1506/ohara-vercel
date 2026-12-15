@@ -14,12 +14,14 @@ import {
   updateShipment,
 } from "@/lib/shipping/board";
 import { getShippingSettings, saveShippingSettings } from "@/lib/shipping/shipments";
+import { loadAddressBook } from "@/lib/shipping/addressBook";
 
 /**
  * Pedidos → Envíos (lib/shipping/board.ts). Solo ADMIN (middleware de /api/admin).
  *
  *  GET                               el tablero: por preparar, preparadas, en J&T, enviadas y paquetes
  *  GET ?view=packages                solo Mis paquetes
+ *  GET ?view=addresses               la libreta de Direcciones (lib/shipping/addressBook)
  *  POST op=prepare  { customerIds, presetKey?, keys? }   → Preparadas
  *  POST op=update   { id, presetKey?, parcel?, keys?, address? }
  *  POST op=remove   { id }                               → vuelve a Por preparar
@@ -37,6 +39,9 @@ export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("view") === "packages") {
     const { presets } = await getShippingSettings();
     return NextResponse.json({ presets }, { headers: { "Cache-Control": "no-store" } });
+  }
+  if (request.nextUrl.searchParams.get("view") === "addresses") {
+    return NextResponse.json({ rows: await loadAddressBook() }, { headers: { "Cache-Control": "no-store" } });
   }
   return NextResponse.json(await loadShippingBoard(), { headers: { "Cache-Control": "no-store" } });
 }

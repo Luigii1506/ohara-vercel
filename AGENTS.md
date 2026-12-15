@@ -332,8 +332,15 @@ las 10 páginas sueltas en /admin eran confusas.
     en amarillo, deja el cursor ahí y muestra `payload.notes` («no la ha confirmado»). El dueño escribe el teléfono.
   - Pegar el número de guía = `op: tracking`: esas ventas quedan enviadas con esa guía.
   - «Mandar link», «Está bien, usarla» y editar usan `/api/admin/shipping`.
-  - La pestaña Direcciones (`ShippingTab mode="addresses"`) queda con el formulario, Por confirmar, el link para todos,
-    los pendientes y los ajustes de J&T.
+  - La pestaña Direcciones (`/studio/pedidos/envios`) es la **libreta** (`components/shipping/addresses/AddressBookClient.tsx`,
+    `lib/shipping/addressBook.ts`, `GET /api/admin/shipping/board?view=addresses`): cada comprador con algo por enviar, con el
+    MISMO destino del tablero (Completa · Faltan datos · Sin dirección · Por revisar), estado de su link (abierto N×, confirmó,
+    llenó el formulario) y «Copiar link» / «Copiar N links» / abrir su chat. Cuentas web sin Palmstreet: «¿Es @x? Unir»
+    (`mergeCustomers`, a mano). Abajo siguen el link para todos, los pendientes, «Llenaron el formulario» y los ajustes de J&T
+    (`ShippingTab mode="addresses" hideConfirmQueue`).
+  - **Link personal reutilizable** (`personalLinkFor`): el token = HMAC(NEXTAUTH_SECRET, id del link), así «Copiar link» da el
+    MISMO link vivo (vuelve a contar 7 días) sin guardar el token (solo su sha256). `op: link` con `fresh: true` (= «Link nuevo»)
+    anula el anterior. Los links de antes del cambio (aleatorios) no se pueden volver a copiar: al copiar sale uno nuevo.
   - El flujo por live (`prepareGuide` con `liveId`) sigue en el panel completo del stream.
   - **Extensión 0.8.0**: el puente de la página (`ohara-page.js` + `isOharaAdmin`) corre también en `/studio/*`. Con la
     0.7.0 en Studio, «Generar guía» y «Mandar link» caen a copiar.

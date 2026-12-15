@@ -77,10 +77,10 @@ async function call<T = Record<string, unknown>>(body: Record<string, unknown>):
   return json as T;
 }
 
-const mxn = (n: number | null | undefined) =>
+export const mxn = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 });
 
-const shortDate = (iso: string | null) =>
+export const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" }) : "—";
 
 const MISSING_LABEL: Record<MissingField, string> = {
@@ -91,7 +91,7 @@ const MISSING_LABEL: Record<MissingField, string> = {
   street: "calle",
 };
 
-function destinationBadge(d: BoardDestination): { tone: StudioTone; text: string; title?: string } {
+export function destinationBadge(d: BoardDestination): { tone: StudioTone; text: string; title?: string } {
   if (d.review) return { tone: "warning", text: "Cambió su dirección", title: "La cambió por el link: acéptala antes de la guía" };
   if (!d.address) return { tone: "danger", text: "Sin dirección" };
   if (!d.missing.length) {
@@ -118,7 +118,7 @@ const parcelText = (p: Parcel, presets: ParcelPreset[]) => {
   return `${preset?.label ?? "Paquete"} · ${dims} · ${p.weightKg} kg`;
 };
 
-function Avatar({ name, url, className }: { name: string; url: string | null; className?: string }) {
+export function Avatar({ name, url, className }: { name: string; url: string | null; className?: string }) {
   return url ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={url} alt="" className={cn("h-8 w-8 shrink-0 rounded-full object-cover", className)} />
@@ -147,7 +147,7 @@ function Thumbs({ sales }: { sales: BoardSale[] }) {
   );
 }
 
-function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <input
       type="checkbox"
@@ -632,7 +632,7 @@ function ShipmentRow({
 
 // ─── Panel lateral ─────────────────────────────────────────────────────────
 
-function Drawer({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode }) {
+export function Drawer({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -657,7 +657,7 @@ function Drawer({ title, subtitle, onClose, children }: { title: string; subtitl
   );
 }
 
-function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+export function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2.5 border-b border-zinc-100 px-4 py-4">
       <div className="flex items-center justify-between gap-2">
@@ -714,7 +714,7 @@ function SaleList({
   );
 }
 
-function DestinationView({ destination }: { destination: BoardDestination }) {
+export function DestinationView({ destination }: { destination: BoardDestination }) {
   const badge = destinationBadge(destination);
   return (
     <div className="flex flex-col gap-2">

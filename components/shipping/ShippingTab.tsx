@@ -107,7 +107,16 @@ async function api<T = Record<string, unknown>>(body: Record<string, unknown>): 
  * (formulario, por confirmar, link para todos, pendientes y ajustes de J&T). Las
  * guías se hacen desde Ventas, por comprador. "live" = el panel del stream (por live).
  */
-export default function ShippingTab({ liveId, mode = "live" }: { liveId: string | null; mode?: "live" | "addresses" }) {
+export default function ShippingTab({
+  liveId,
+  mode = "live",
+  hideConfirmQueue = false,
+}: {
+  liveId: string | null;
+  mode?: "live" | "addresses";
+  /** Pedidos → Direcciones: la libreta ya muestra a quién le falta (y su link). */
+  hideConfirmQueue?: boolean;
+}) {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -198,7 +207,8 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
 
       {data?.drafts.length ? <DraftsCard drafts={data.drafts} buyers={buyers} onDone={load} flash={flash} /> : null}
 
-      <div className={mode === "addresses" ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-2" : "flex flex-col gap-4"}>
+      <div className={mode === "addresses" && !hideConfirmQueue ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-2" : "flex flex-col gap-4"}>
+        {hideConfirmQueue ? null : (
         <ConfirmQueueCard
           ext={ext}
           flash={flash}
@@ -212,6 +222,7 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
             })
           }
         />
+        )}
         <FormSubmissionsCard flash={flash} refreshKey={syncKey} onSynced={bumpSync} />
       </div>
 
@@ -507,7 +518,9 @@ function OpenFormToolbar({
   settingsSummary?: string;
 }) {
   const [copied, setCopied] = useState(false);
-  const url = typeof window === "undefined" ? "/envio" : `${window.location.origin}/envio`;
+  // El origen se pone al montar: en el render del servidor no existe (evita el error de hidratación).
+  const [url, setUrl] = useState("/envio");
+  useEffect(() => setUrl(`${window.location.origin}/envio`), []);
   return (
     <StudioCard className="px-4 py-3">
       <StudioToolbar>

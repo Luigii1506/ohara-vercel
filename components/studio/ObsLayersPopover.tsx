@@ -1,0 +1,340 @@
+"use client";
+
+import {
+  ExternalLink,
+  Hash,
+  Layers,
+  ListOrdered,
+  MonitorPlay,
+  Package,
+  PanelBottom,
+  PanelLeft,
+  PanelRight,
+  PanelTop,
+  Swords,
+  Vote,
+  X,
+} from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { StudioButton, StudioIconButton, StudioSegmented } from "@/components/studio/ui";
+import type { LiveOverlayCard } from "@/lib/live-overlay/types";
+import type { Act, QueueInfo } from "@/components/live-stream/OrdersPanel";
+import type { Poll } from "@/components/live-stream/PollsPanel";
+
+/**
+ * Controlador único de TODO lo que afecta el OBS en /studio/en-vivo:
+ *   - Carta en pantalla
+ *   - Fila de compras (Oculta / Mini / Lista / Avatares + lado + Tablero completo)
+ *   - Contadores (ON / OFF)
+ *   - Encuesta activa (ON / OFF + Arriba / Abajo)
+ *   - Juegos (Duelo 1vs1 y Break de colores ON / OFF)
+ *
+ * Un solo lugar, un solo patrón de controles para saber en 1 segundo qué está en OBS.
+ */
+
+const QUEUE_VIEWS = [
+  { value: "off", label: "Oculta" },
+  { value: "mini", label: "Mini" },
+  { value: "list", label: "Lista" },
+  { value: "avatars", label: "Avatares" },
+] as const;
+
+function SwitchRow({
+  icon: Icon,
+  label,
+  sub,
+  checked,
+  disabled,
+  onToggle,
+}: {
+  icon: typeof Hash;
+  label: string;
+  sub?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 py-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+        <div className="flex min-w-0 flex-col">
+          <span className="truncate text-xs font-medium text-zinc-900">{label}</span>
+          {sub ? <span className="truncate text-[11px] text-zinc-400">{sub}</span> : null}
+        </div>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={onToggle}
+        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-45 ${
+          checked ? "bg-emerald-600" : "bg-zinc-200"
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${
+            checked ? "left-[18px]" : "left-0.5"
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
+
+export default function ObsLayersPopover({
+  liveCard,
+  onClearCard,
+  countersEnabled,
+  countersCount,
+  onToggleCounters,
+  duelActive,
+  onToggleDuel,
+  colorBreakActive,
+  onToggleColorBreak,
+  queue,
+  streamAct,
+  streamBusy,
+  focusPoll,
+  overlayUrl,
+  actionLoading,
+}: {
+  liveCard: LiveOverlayCard | null;
+  onClearCard: () => void;
+  countersEnabled: boolean;
+  countersCount: number;
+  onToggleCounters: () => void;
+  duelActive: boolean;
+  onToggleDuel: () => void;
+  colorBreakActive: boolean;
+  onToggleColorBreak: () => void;
+  queue: QueueInfo | null;
+  streamAct?: Act;
+  streamBusy?: string | null;
+  focusPoll?: Poll | null;
+  overlayUrl?: string | null;
+  actionLoading: string | null;
+}) {
+  const queueView = queue?.view ?? "off";
+  const boardOn = Boolean(queue?.boardUntil && Date.parse(queue.boardUntil) > Date.now());
+  const pollOnScreen = Boolean(focusPoll?.showOnOverlay);
+
+  const activeCount =
+    (liveCard ? 1 : 0) +
+    (queueView !== "off" || boardOn ? 1 : 0) +
+    (countersEnabled && countersCount > 0 ? 1 : 0) +
+    (pollOnScreen ? 1 : 0) +
+    (duelActive ? 1 : 0) +
+    (colorBreakActive ? 1 : 0);
+
+  const position =
+    queueView === "mini"
+      ? (queue?.strip ?? "top") === "top"
+        ? { icon: PanelTop, label: "Arriba", other: "bottom" }
+        : { icon: PanelBottom, label: "Abajo", other: "top" }
+      : (queue?.side ?? "right") === "right"
+        ? { icon: PanelRight, label: "Derecha", other: "left" }
+        : { icon: PanelLeft, label: "Izquierda", other: "right" };
+
+  const queueBusy = Boolean(streamBusy?.startsWith("queue"));
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+            activeCount > 0
+              ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-50"
+              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+          }`}
+          title="Ver y controlar todo lo que aparece en OBS"
+        >
+          <span
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+              activeCount > 0 ? "bg-emerald-500" : "bg-zinc-300"
+            }`}
+          />
+          <MonitorPlay className="h-3.5 w-3.5 shrink-0" />
+          <span>En OBS</span>
+          {activeCount > 0 ? (
+            <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-emerald-800">
+              {activeCount}
+            </span>
+          ) : null}
+        </button>
+      </PopoverTrigger>
+
+      <PopoverContent align="end" className="w-[340px] rounded-xl border-zinc-200 p-0 shadow-lg">
+        <div className="flex items-center justify-between border-b border-zinc-100 px-3.5 py-2.5">
+          <div className="flex flex-col">
+            <span className="text-xs font-semibold text-zinc-950">Capas en OBS</span>
+            <span className="text-[11px] text-zinc-400">Todo lo que ven tus viewers en pantalla</span>
+          </div>
+          {overlayUrl ? (
+            <a
+              href={overlayUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
+            >
+              Ver <ExternalLink className="h-3 w-3" />
+            </a>
+          ) : null}
+        </div>
+
+        <div className="divide-y divide-zinc-100 px-3.5 py-1">
+          {/* 1. Carta en pantalla */}
+          <div className="flex items-center justify-between gap-2 py-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <Layers className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+              <div className="flex min-w-0 flex-col">
+                <span className="text-xs font-medium text-zinc-900">Carta en pantalla</span>
+                <span className="truncate text-[11px] text-zinc-400">
+                  {liveCard ? `${liveCard.code} · ${liveCard.name}` : "Ninguna"}
+                </span>
+              </div>
+            </div>
+            {liveCard ? (
+              <StudioButton variant="danger-ghost" size="xs" onClick={onClearCard}>
+                <X className="h-3 w-3" /> Quitar
+              </StudioButton>
+            ) : null}
+          </div>
+
+          {/* 2. Fila de compras en OBS */}
+          {queue && streamAct ? (
+            <div className="flex flex-col gap-2 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2 text-xs font-medium text-zinc-900">
+                  <Package className="h-3.5 w-3.5 text-zinc-400" />
+                  Fila de compras
+                </span>
+                <div className="flex items-center gap-1">
+                  {queueView !== "off" ? (
+                    <StudioIconButton
+                      label={`Posición: ${position.label}. Cambiar lado`}
+                      title={`${position.label} · cambiar lado`}
+                      variant="secondary"
+                      size="icon-sm"
+                      className="h-7 w-7"
+                      disabled={queueBusy}
+                      onClick={() =>
+                        streamAct({ action: "queue_position", position: position.other }, `queue-pos-${position.other}`)
+                      }
+                    >
+                      <position.icon className="h-3.5 w-3.5" />
+                    </StudioIconButton>
+                  ) : null}
+                  <StudioButton
+                    variant={boardOn ? "primary" : "secondary"}
+                    size="xs"
+                    disabled={queueBusy || (queue.total === 0 && !boardOn)}
+                    onClick={() => streamAct({ action: "queue_board", show: !boardOn }, "queue-board")}
+                    title="Mostrar toda la fila en pantalla"
+                  >
+                    <ListOrdered className="h-3 w-3" /> Toda
+                  </StudioButton>
+                </div>
+              </div>
+              <StudioSegmented
+                fullWidth
+                size="xs"
+                value={queueView}
+                onChange={(v) => streamAct({ action: "queue_view", view: v }, `queue-view-${v}`)}
+                options={QUEUE_VIEWS.map((opt) => ({
+                  ...opt,
+                  disabled: queueBusy || queue.view === null,
+                }))}
+              />
+            </div>
+          ) : null}
+
+          {/* 3. Contadores */}
+          <SwitchRow
+            icon={Hash}
+            label="Contadores"
+            sub={countersCount > 0 ? `${countersCount} configurados` : "Sin contadores creados"}
+            checked={countersEnabled}
+            disabled={actionLoading === "counters-enabled"}
+            onToggle={onToggleCounters}
+          />
+
+          {/* 4. Encuesta (si hay alguna activa o en pantalla) */}
+          {focusPoll && streamAct ? (
+            <div className="flex flex-col gap-2 py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Vote className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  <div className="flex min-w-0 flex-col">
+                    <span className="text-xs font-medium text-zinc-900">Encuesta</span>
+                    <span className="truncate text-[11px] text-zinc-400">{focusPoll.question}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={focusPoll.showOnOverlay}
+                  disabled={streamBusy === `poll-${focusPoll.id}-overlay`}
+                  onClick={() =>
+                    streamAct(
+                      { pollId: focusPoll.id, action: "set_poll_overlay", show: !focusPoll.showOnOverlay },
+                      `poll-${focusPoll.id}-overlay`
+                    )
+                  }
+                  className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+                    focusPoll.showOnOverlay ? "bg-emerald-600" : "bg-zinc-200"
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${
+                      focusPoll.showOnOverlay ? "left-[18px]" : "left-0.5"
+                    }`}
+                  />
+                </button>
+              </div>
+              {focusPoll.showOnOverlay ? (
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-zinc-400">Posición en pantalla</span>
+                  <StudioSegmented
+                    size="xs"
+                    value={focusPoll.overlayPosition === "bottom" ? "bottom" : "top"}
+                    onChange={(pos) =>
+                      streamAct(
+                        { pollId: focusPoll.id, action: "set_poll_overlay", show: true, position: pos },
+                        `poll-${focusPoll.id}-pos`
+                      )
+                    }
+                    options={[
+                      { value: "top", label: "Arriba" },
+                      { value: "bottom", label: "Abajo" },
+                    ]}
+                  />
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {/* 5. Juegos */}
+          <SwitchRow
+            icon={Swords}
+            label="Duelo 1vs1"
+            sub={duelActive ? "Mostrando duelo en OBS" : "Oculto"}
+            checked={duelActive}
+            disabled={actionLoading === "duel-active"}
+            onToggle={onToggleDuel}
+          />
+          <SwitchRow
+            icon={Swords}
+            label="Break de colores"
+            sub={colorBreakActive ? "Mostrando break en OBS" : "Oculto"}
+            checked={colorBreakActive}
+            disabled={actionLoading === "cb-active"}
+            onToggle={onToggleColorBreak}
+          />
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

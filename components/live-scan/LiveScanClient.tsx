@@ -277,156 +277,189 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const total = history.reduce((s, h) => s + (h.card.price ?? 0), 0);
 
   return (
-    <div className="min-h-screen w-full bg-neutral-950 p-4 text-white">
-      <div className="mx-auto flex max-w-[1500px] flex-col gap-4 xl:flex-row">
-        {/* Cámara */}
-        <div className="flex-1">
-          <div className="mb-3 flex flex-wrap items-center gap-3">
-            <h1 className="flex items-center gap-2 text-lg font-bold">
-              <ScanLine className="h-5 w-5 text-amber-400" /> Escáner en vivo
-            </h1>
-            <select
-              className="rounded-lg border border-white/15 bg-neutral-900 px-2 py-1.5 text-sm"
-              value={deviceId}
-              onChange={(e) => setDeviceId(e.target.value)}
-            >
-              <option value="">Cámara por defecto</option>
-              {devices.map((d) => (
-                <option key={d.deviceId} value={d.deviceId}>
-                  {d.label || "Cámara"}
-                </option>
-              ))}
-            </select>
-            <button
-              onClick={() => (forceNext.current = true)}
-              className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-semibold text-black hover:bg-amber-400"
-            >
-              <Camera className="h-4 w-4" /> Escanear ya <kbd className="rounded bg-black/20 px-1 text-[10px]">Espacio</kbd>
-            </button>
-          </div>
-
-          <div
-            className="relative cursor-crosshair overflow-hidden rounded-2xl border border-white/10 bg-black"
-            title="Clic para poner la zona ahí"
-            onClick={(e) => {
-              // Clic en el video = la zona se centra ahí (donde pones la carta).
-              const rect = e.currentTarget.getBoundingClientRect();
-              const fx = (e.clientX - rect.left) / rect.width;
-              const fy = (e.clientY - rect.top) / rect.height;
-              setZone((z) => ({ ...z, cx: mirror ? 1 - fx : fx, cy: fy }));
-            }}
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-zinc-50 text-zinc-950">
+      {/* Barra superior del workspace (alineada a 44px con el resto de Studio) */}
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <ScanLine className="h-4 w-4 shrink-0 text-zinc-500" />
+          <select
+            aria-label="Cámara"
+            className="h-8 max-w-[220px] cursor-pointer rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-900 transition-colors hover:border-zinc-300 focus-visible:border-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15"
+            value={deviceId}
+            onChange={(e) => setDeviceId(e.target.value)}
           >
-            <video
-              ref={videoRef}
-              playsInline
-              muted
-              className="block h-auto w-full"
-              style={mirror ? { transform: "scaleX(-1)" } : undefined}
-            />
-            {camError ? (
-              <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-red-300">
-                {camError}
-              </div>
-            ) : null}
-            {boxPct ? (
-              <div
-                className={`pointer-events-none absolute rounded-xl border-2 transition-colors ${
-                  tag?.state === "reading" || tag?.state === "picking"
-                    ? "border-amber-400"
-                    : tag?.state === "done"
-                      ? "border-emerald-400"
-                      : "border-white/50 border-dashed"
-                }`}
-                style={{ left: `${shownLeft}%`, top: `${boxPct.top}%`, width: `${boxPct.width}%`, height: `${boxPct.height}%` }}
-              />
-            ) : null}
-            {boxPct && tag ? (
-              <div
-                className="absolute w-[min(300px,40%)]"
-                style={{
-                  top: `${boxPct.top + 4}%`,
-                  ...(tagOnLeft
-                    ? { right: `${100 - shownLeft + 1.5}%` }
-                    : { left: `${shownLeft + boxPct.width + 1.5}%` }),
-                }}
-              >
-                <PriceTag tag={tag} usdMxn={usdMxn} onPick={(c) => tag.state === "done" && showFinal(c, tag.versions, tag.ms)} />
-              </div>
-            ) : null}
-          </div>
+            <option value="">Cámara por defecto</option>
+            {devices.map((d) => (
+              <option key={d.deviceId} value={d.deviceId}>
+                {d.label || "Cámara"}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => (forceNext.current = true)}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-zinc-900 px-3 text-xs font-medium text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15"
+          >
+            <Camera className="h-3.5 w-3.5" />
+            <span>Escanear ya</span>
+            <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium text-zinc-200 sm:inline">
+              Espacio
+            </kbd>
+          </button>
         </div>
 
-        {/* Controles + historial */}
-        <aside className="flex w-full flex-col gap-4 xl:w-[360px]">
-          <section className="rounded-2xl border border-white/10 bg-neutral-900 p-4 text-sm">
-            <h2 className="mb-3 font-semibold">Ajustes</h2>
-            <Toggle label="Automático (al quedarse quieta)" on={auto} set={setAuto} />
-            <Toggle label="Distinguir versión (alterna, manga, SP…)" on={variants} set={setVariants} />
-            <Toggle label="Video en espejo" on={mirror} set={setMirror} />
-            <Toggle
-              label={overlayToken ? "Mandar al overlay del stream" : "Mandar al overlay (falta LIVE_OVERLAY_TOKEN)"}
-              on={toOverlay && Boolean(overlayToken)}
-              set={(v) => overlayToken && setToOverlay(v)}
-              icon={<Send className="h-3.5 w-3.5" />}
-            />
-            <Toggle label="Carta acostada (horizontal)" on={zone.landscape} set={(v) => setZone((z) => ({ ...z, landscape: v }))} />
-            <p className="mt-1 text-[11px] text-white/40">Haz clic en el video donde pones la carta para mover la zona.</p>
-            <div className="mt-3 flex flex-col gap-2">
-              <Slider label="Zona: tamaño" value={zone.size} min={0.3} max={1} step={0.02} onChange={(v) => setZone((z) => ({ ...z, size: v }))} />
-              <Slider label="Zona: horizontal" value={zone.cx} min={0} max={1} step={0.01} onChange={(v) => setZone((z) => ({ ...z, cx: mirror ? 1 - v : v }))} display={mirror ? 1 - zone.cx : zone.cx} />
-              <Slider label="Zona: vertical" value={zone.cy} min={0} max={1} step={0.01} onChange={(v) => setZone((z) => ({ ...z, cy: v }))} />
-            </div>
-          </section>
+        <div className="flex shrink-0 items-center gap-2 text-xs text-zinc-500">
+          <span className="hidden sm:inline">
+            Total escaneado: <b className="font-semibold tabular-nums text-zinc-950">{usd(total)}</b>
+            {usdMxn ? <span className="ml-1 tabular-nums text-zinc-400">({mxn(total * usdMxn)})</span> : null}
+          </span>
+        </div>
+      </div>
 
-          <section className="rounded-2xl border border-white/10 bg-neutral-900 p-4 text-xs">
-            <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-              <Eye className="h-4 w-4" /> Detector
-            </h2>
-            <Meter label="Movimiento" value={meter.motion} threshold={stillT} hint="debajo de la línea = quieta" />
-            <Meter label="Cambio vs. lo último reconocido" value={meter.change} threshold={changeT} hint="arriba de la línea = algo nuevo" />
-            <div className="mt-2 flex flex-col gap-2">
-              <Slider label="Quieta si el movimiento es menor a" value={stillT} min={0.005} max={0.1} step={0.005} onChange={setStillT} />
-              <Slider label="Nuevo si cambió más de" value={changeT} min={0.02} max={0.3} step={0.01} onChange={setChangeT} />
-            </div>
-          </section>
-
-          <section className="flex min-h-0 flex-1 flex-col rounded-2xl border border-white/10 bg-neutral-900 p-4 text-sm">
-            <div className="mb-2 flex items-baseline justify-between">
-              <h2 className="font-semibold">Salieron ({history.length})</h2>
-              <div className="flex flex-col items-end">
-                <span className="font-bold text-emerald-400">{usd(total)}</span>
-                {usdMxn ? <span className="text-[11px] text-white/50">{mxn(total * usdMxn)}</span> : null}
-              </div>
-            </div>
-            <ul className="flex max-h-[420px] flex-col gap-1.5 overflow-y-auto">
-              {history.map((h) => (
-                <li key={`${h.card.id}-${h.at}`}>
-                  <button
-                    onClick={() => showFinal(h.card, [], 0)}
-                    className="flex w-full items-center gap-2 rounded-lg p-1.5 text-left hover:bg-white/5"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={h.card.imageUrl ?? ""} alt="" className="h-12 w-auto rounded" />
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate font-medium">{h.card.name}</span>
-                      <span className="truncate text-[11px] text-white/50">
-                        {h.card.code} · {h.card.alternateArt ?? "Normal"}
-                      </span>
-                    </div>
-                    <span className={h.card.price && h.card.price >= HIT_USD ? "font-bold text-amber-400" : "text-white/80"}>
-                      {h.card.price !== null ? usd(h.card.price) : "—"}
-                    </span>
-                  </button>
-                </li>
-              ))}
-              {history.length === 0 ? (
-                <li className="py-6 text-center text-xs text-white/40">
-                  Pon una carta dentro del recuadro y déjala quieta un momento.
-                </li>
+      {/* Área de trabajo: cámara + panel lateral */}
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4 xl:flex-row">
+          {/* Monitor de cámara */}
+          <div className="min-w-0 flex-1">
+            <div
+              className="relative cursor-crosshair overflow-hidden rounded-xl border border-zinc-200 bg-zinc-950 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+              title="Clic para poner la zona ahí"
+              onClick={(e) => {
+                // Clic en el video = la zona se centra ahí (donde pones la carta).
+                const rect = e.currentTarget.getBoundingClientRect();
+                const fx = (e.clientX - rect.left) / rect.width;
+                const fy = (e.clientY - rect.top) / rect.height;
+                setZone((z) => ({ ...z, cx: mirror ? 1 - fx : fx, cy: fy }));
+              }}
+            >
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                className="block h-auto w-full"
+                style={mirror ? { transform: "scaleX(-1)" } : undefined}
+              />
+              {camError ? (
+                <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/90 p-6 text-center text-sm text-rose-300">
+                  {camError}
+                </div>
               ) : null}
-            </ul>
-          </section>
-        </aside>
+              {boxPct ? (
+                <div
+                  className={`pointer-events-none absolute rounded-lg border-2 transition-colors ${
+                    tag?.state === "reading" || tag?.state === "picking"
+                      ? "border-amber-400"
+                      : tag?.state === "done"
+                        ? "border-emerald-400"
+                        : "border-dashed border-white/60"
+                  }`}
+                  style={{ left: `${shownLeft}%`, top: `${boxPct.top}%`, width: `${boxPct.width}%`, height: `${boxPct.height}%` }}
+                />
+              ) : null}
+              {boxPct && tag ? (
+                <div
+                  className="absolute w-[min(300px,40%)] text-white"
+                  style={{
+                    top: `${boxPct.top + 4}%`,
+                    ...(tagOnLeft
+                      ? { right: `${100 - shownLeft + 1.5}%` }
+                      : { left: `${shownLeft + boxPct.width + 1.5}%` }),
+                  }}
+                >
+                  <PriceTag tag={tag} usdMxn={usdMxn} onPick={(c) => tag.state === "done" && showFinal(c, tag.versions, tag.ms)} />
+                </div>
+              ) : null}
+            </div>
+            <p className="mt-2 text-xs text-zinc-500">
+              Haz clic en cualquier punto del video para centrar el recuadro de lectura donde colocas la carta.
+            </p>
+          </div>
+
+          {/* Controles + historial */}
+          <aside className="flex w-full shrink-0 flex-col gap-4 xl:w-[360px]">
+            <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="border-b border-zinc-100 px-4 py-2.5">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Ajustes</h2>
+              </div>
+              <div className="flex flex-col gap-1 p-4 text-sm">
+                <Toggle label="Automático (al quedarse quieta)" on={auto} set={setAuto} />
+                <Toggle label="Distinguir versión (alterna, manga, SP…)" on={variants} set={setVariants} />
+                <Toggle label="Video en espejo" on={mirror} set={setMirror} />
+                <Toggle
+                  label={overlayToken ? "Mandar al overlay del stream" : "Mandar al overlay (falta LIVE_OVERLAY_TOKEN)"}
+                  on={toOverlay && Boolean(overlayToken)}
+                  set={(v) => overlayToken && setToOverlay(v)}
+                  icon={<Send className="h-3.5 w-3.5 text-zinc-400" />}
+                />
+                <Toggle label="Carta acostada (horizontal)" on={zone.landscape} set={(v) => setZone((z) => ({ ...z, landscape: v }))} />
+                <div className="mt-3 flex flex-col gap-2.5 border-t border-zinc-100 pt-3">
+                  <Slider label="Zona: tamaño" value={zone.size} min={0.3} max={1} step={0.02} onChange={(v) => setZone((z) => ({ ...z, size: v }))} />
+                  <Slider label="Zona: horizontal" value={zone.cx} min={0} max={1} step={0.01} onChange={(v) => setZone((z) => ({ ...z, cx: mirror ? 1 - v : v }))} display={mirror ? 1 - zone.cx : zone.cx} />
+                  <Slider label="Zona: vertical" value={zone.cy} min={0} max={1} step={0.01} onChange={(v) => setZone((z) => ({ ...z, cy: v }))} />
+                </div>
+              </div>
+            </section>
+
+            <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="flex items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
+                <Eye className="h-3.5 w-3.5 text-zinc-400" />
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Detector</h2>
+              </div>
+              <div className="flex flex-col gap-2 p-4 text-xs">
+                <Meter label="Movimiento" value={meter.motion} threshold={stillT} hint="debajo de la línea = quieta" />
+                <Meter label="Cambio vs. lo último reconocido" value={meter.change} threshold={changeT} hint="arriba de la línea = algo nuevo" />
+                <div className="mt-2 flex flex-col gap-2.5 border-t border-zinc-100 pt-3">
+                  <Slider label="Quieta si el movimiento es menor a" value={stillT} min={0.005} max={0.1} step={0.005} onChange={setStillT} />
+                  <Slider label="Nuevo si cambió más de" value={changeT} min={0.02} max={0.3} step={0.01} onChange={setChangeT} />
+                </div>
+              </div>
+            </section>
+
+            <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2.5">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                  Salieron <span className="tabular-nums text-zinc-400">({history.length})</span>
+                </h2>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-sm font-semibold tabular-nums text-emerald-700">{usd(total)}</span>
+                  {usdMxn ? <span className="text-[11px] tabular-nums text-zinc-400">{mxn(total * usdMxn)}</span> : null}
+                </div>
+              </div>
+              <ul className="flex max-h-[380px] flex-col divide-y divide-zinc-100 overflow-y-auto p-1.5 text-sm">
+                {history.map((h) => (
+                  <li key={`${h.card.id}-${h.at}`}>
+                    <button
+                      type="button"
+                      onClick={() => showFinal(h.card, [], 0)}
+                      className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-zinc-50"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={h.card.imageUrl ?? ""} alt="" className="h-11 w-auto rounded border border-zinc-200/80" />
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-sm font-medium text-zinc-950">{h.card.name}</span>
+                        <span className="truncate text-[11px] text-zinc-500">
+                          {h.card.code} · {h.card.alternateArt ?? "Normal"}
+                        </span>
+                      </div>
+                      <span
+                        className={`shrink-0 text-sm font-semibold tabular-nums ${
+                          h.card.price && h.card.price >= HIT_USD ? "text-amber-600" : "text-zinc-700"
+                        }`}
+                      >
+                        {h.card.price !== null ? usd(h.card.price) : "—"}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+                {history.length === 0 ? (
+                  <li className="px-4 py-8 text-center text-xs text-zinc-400">
+                    Pon una carta dentro del recuadro y déjala quieta un momento.
+                  </li>
+                ) : null}
+              </ul>
+            </section>
+          </aside>
+        </div>
       </div>
     </div>
   );
@@ -522,11 +555,11 @@ function PriceTag({
 function Toggle({ label, on, set, icon }: { label: string; on: boolean; set: (v: boolean) => void; icon?: React.ReactNode }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 py-1.5">
-      <span className="flex items-center gap-1.5 text-white/80">
+      <span className="flex items-center gap-1.5 text-[13px] text-zinc-700">
         {icon}
         {label}
       </span>
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-4 w-4 accent-amber-500" />
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-4 w-4 rounded accent-zinc-900" />
     </label>
   );
 }
@@ -551,11 +584,11 @@ function Slider({
   const shown = display ?? value;
   return (
     <label className="flex flex-col gap-1">
-      <span className="flex justify-between text-white/60">
+      <span className="flex justify-between text-xs text-zinc-600">
         <span>{label}</span>
-        <span className="tabular-nums">{shown.toFixed(3)}</span>
+        <span className="font-medium tabular-nums text-zinc-900">{shown.toFixed(3)}</span>
       </span>
-      <input type="range" min={min} max={max} step={step} value={shown} onChange={(e) => onChange(Number(e.target.value))} className="accent-amber-500" />
+      <input type="range" min={min} max={max} step={step} value={shown} onChange={(e) => onChange(Number(e.target.value))} className="accent-zinc-900" />
     </label>
   );
 }
@@ -564,15 +597,15 @@ function Meter({ label, value, threshold, hint }: { label: string; value: number
   const scale = 0.3;
   return (
     <div className="flex flex-col gap-1 py-1">
-      <span className="flex justify-between text-white/60">
+      <span className="flex justify-between text-xs text-zinc-600">
         <span>{label}</span>
-        <span className="tabular-nums">{value.toFixed(3)}</span>
+        <span className="font-medium tabular-nums text-zinc-900">{value.toFixed(3)}</span>
       </span>
-      <div className="relative h-2 overflow-hidden rounded bg-white/10">
-        <div className="h-full bg-sky-400 transition-[width] duration-100" style={{ width: `${Math.min(100, (value / scale) * 100)}%` }} />
-        <div className="absolute top-0 h-full w-0.5 bg-amber-400" style={{ left: `${Math.min(100, (threshold / scale) * 100)}%` }} />
+      <div className="relative h-2 overflow-hidden rounded-full bg-zinc-100">
+        <div className="h-full bg-zinc-900 transition-[width] duration-100" style={{ width: `${Math.min(100, (value / scale) * 100)}%` }} />
+        <div className="absolute top-0 h-full w-0.5 bg-amber-500" style={{ left: `${Math.min(100, (threshold / scale) * 100)}%` }} />
       </div>
-      <span className="text-[10px] text-white/30">{hint}</span>
+      <span className="text-[11px] text-zinc-400">{hint}</span>
     </div>
   );
 }

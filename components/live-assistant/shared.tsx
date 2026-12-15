@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Check, Copy, Loader2, type LucideIcon } from "lucide-react";
+import { STUDIO_FOCUS, studioControlClass } from "@/components/studio/ui";
 
-/** Piezas compartidas del panel del asistente del live (/studio/muse). */
+/** Piezas compartidas del panel del asistente del live (/studio/muse y /studio/historial). */
 
 // ─── Tipos de la API ───────────────────────────────────────────────────────
 
@@ -76,10 +77,10 @@ export type LiveItem = {
 };
 
 export const LORE_KIND: Record<LoreKind, { label: string; emoji: string; tone: string }> = {
-  gag: { label: "Chiste", emoji: "😂", tone: "bg-amber-100 text-amber-800" },
-  nickname: { label: "Apodo", emoji: "🏷️", tone: "bg-sky-100 text-sky-800" },
-  moment: { label: "Momento", emoji: "⭐", tone: "bg-violet-100 text-violet-800" },
-  fact: { label: "Dato", emoji: "📌", tone: "bg-emerald-100 text-emerald-800" },
+  gag: { label: "Chiste", emoji: "😂", tone: "border-amber-200 bg-amber-50 text-amber-800" },
+  nickname: { label: "Apodo", emoji: "🏷️", tone: "border-sky-200 bg-sky-50 text-sky-800" },
+  moment: { label: "Momento", emoji: "⭐", tone: "border-zinc-200 bg-zinc-100 text-zinc-800" },
+  fact: { label: "Dato", emoji: "📌", tone: "border-emerald-200 bg-emerald-50 text-emerald-800" },
 };
 
 // ─── API ───────────────────────────────────────────────────────────────────
@@ -178,7 +179,7 @@ export function duration(fromIso: string, toIso: string) {
 
 export const number = (n: number) => n.toLocaleString("es-MX");
 
-// ─── UI ────────────────────────────────────────────────────────────────────
+// ─── UI (alineado al Design System de Ohara Studio) ────────────────────────
 
 export function Card({
   title,
@@ -196,17 +197,17 @@ export function Card({
   className?: string;
 }) {
   return (
-    <section className={`flex min-w-0 flex-col gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 ${className}`}>
+    <section className={`flex min-w-0 flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 ${className}`}>
       {title || action ? (
         <header className="flex items-start gap-3">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             {title ? (
-              <h2 className="flex items-center gap-2 text-base font-black text-slate-900">
-                {Icon ? <Icon className="h-5 w-5 shrink-0 text-slate-500" /> : null}
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
+                {Icon ? <Icon className="h-4 w-4 shrink-0 text-zinc-400" /> : null}
                 {title}
               </h2>
             ) : null}
-            {description ? <p className="text-sm text-slate-500">{description}</p> : null}
+            {description ? <p className="block text-xs text-zinc-500">{description}</p> : null}
           </div>
           {action ? <div className="flex shrink-0 items-center gap-2">{action}</div> : null}
         </header>
@@ -217,11 +218,11 @@ export function Card({
 }
 
 const VARIANT = {
-  primary: "bg-slate-900 text-white hover:bg-slate-700",
-  soft: "bg-slate-100 text-slate-700 hover:bg-slate-200",
-  danger: "bg-rose-50 text-rose-700 hover:bg-rose-100",
-  success: "bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
-  ghost: "text-slate-500 hover:bg-slate-100 hover:text-slate-900",
+  primary: "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800",
+  soft: "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950",
+  danger: "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
+  success: "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
+  ghost: "border-transparent bg-transparent text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950",
 } as const;
 
 export function Button({
@@ -243,11 +244,11 @@ export function Button({
       type="button"
       {...props}
       disabled={busy || props.disabled}
-      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-        size === "sm" ? "h-8 px-2.5 text-xs" : "h-10 px-3.5 text-sm"
+      className={`inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${STUDIO_FOCUS} ${
+        size === "sm" ? "h-8 px-2.5 text-xs" : "h-9 px-3.5 text-sm"
       } ${VARIANT[variant]} ${className}`}
     >
-      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : Icon ? <Icon className="h-4 w-4" /> : null}
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : Icon ? <Icon className="h-3.5 w-3.5" /> : null}
       {children}
     </button>
   );
@@ -260,9 +261,19 @@ export function IconButton({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon; label: string; tone?: "default" | "danger" | "active" }) {
   const toneClass =
-    tone === "danger" ? "text-rose-500 hover:bg-rose-50" : tone === "active" ? "text-amber-600 hover:bg-amber-50" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700";
+    tone === "danger"
+      ? "text-rose-500 hover:bg-rose-50"
+      : tone === "active"
+        ? "text-amber-600 hover:bg-amber-50"
+        : "text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900";
   return (
-    <button type="button" title={label} aria-label={label} {...props} className={`rounded-lg p-2 transition disabled:opacity-40 ${toneClass}`}>
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      {...props}
+      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors disabled:opacity-40 ${STUDIO_FOCUS} ${toneClass}`}
+    >
       <Icon className="h-4 w-4" />
     </button>
   );
@@ -273,7 +284,7 @@ export function CopyButton({ text, label = "Copiar", size = "sm" }: { text: stri
   return (
     <Button
       size={size}
-      variant={done ? "success" : "primary"}
+      variant={done ? "success" : "soft"}
       icon={done ? Check : Copy}
       onClick={() =>
         navigator.clipboard.writeText(text).then(() => {
@@ -287,17 +298,21 @@ export function CopyButton({ text, label = "Copiar", size = "sm" }: { text: stri
   );
 }
 
-export function Chip({ children, tone = "bg-slate-100 text-slate-700", className = "" }: { children: ReactNode; tone?: string; className?: string }) {
-  return <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${tone} ${className}`}>{children}</span>;
+export function Chip({ children, tone = "border-zinc-200/80 bg-zinc-100 text-zinc-700", className = "" }: { children: ReactNode; tone?: string; className?: string }) {
+  return (
+    <span className={`inline-flex max-w-full items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium leading-4 ${tone} ${className}`}>
+      {children}
+    </span>
+  );
 }
 
 /** Etiqueta arriba, valor abajo. */
-export function Stat({ label, value, hint, tone = "text-slate-900" }: { label: string; value: ReactNode; hint?: ReactNode; tone?: string }) {
+export function Stat({ label, value, hint, tone = "text-zinc-950" }: { label: string; value: ReactNode; hint?: ReactNode; tone?: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-2xl bg-slate-50 px-3 py-2.5">
-      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</span>
-      <span className={`truncate text-lg font-black leading-tight ${tone}`}>{value}</span>
-      {hint ? <span className="truncate text-xs text-slate-500">{hint}</span> : null}
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-lg border border-zinc-200/80 bg-zinc-50 px-3 py-2.5">
+      <span className="text-[11px] font-medium text-zinc-500">{label}</span>
+      <span className={`truncate text-base font-semibold tabular-nums leading-tight ${tone}`}>{value}</span>
+      {hint ? <span className="truncate text-xs text-zinc-500">{hint}</span> : null}
     </div>
   );
 }
@@ -306,10 +321,10 @@ export function Avatar({ url, name, size = 40 }: { url: string | null; name: str
   const style = { width: size, height: size };
   if (url) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" style={style} className="shrink-0 rounded-full bg-slate-100 object-cover" loading="lazy" />;
+    return <img src={url} alt="" style={style} className="shrink-0 rounded-full bg-zinc-100 object-cover" loading="lazy" />;
   }
   return (
-    <span style={{ ...style, fontSize: size * 0.4 }} className="flex shrink-0 items-center justify-center rounded-full bg-slate-200 font-black text-slate-500">
+    <span style={{ ...style, fontSize: size * 0.4 }} className="flex shrink-0 items-center justify-center rounded-full bg-zinc-200 font-semibold text-zinc-600">
       {name.replace(/^@+/, "").slice(0, 1).toUpperCase() || "?"}
     </span>
   );
@@ -317,27 +332,27 @@ export function Avatar({ url, name, size = 40 }: { url: string | null; name: str
 
 export function Empty({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100">
-        <Icon className="h-6 w-6 text-slate-400" />
+    <div className="flex flex-col items-center gap-1.5 px-4 py-10 text-center">
+      <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50">
+        <Icon className="h-5 w-5 text-zinc-400" />
       </span>
-      <span className="text-sm font-bold text-slate-700">{title}</span>
-      {children ? <span className="max-w-sm text-sm text-slate-500">{children}</span> : null}
+      <span className="mt-1 text-sm font-semibold text-zinc-900">{title}</span>
+      {children ? <span className="max-w-sm text-xs text-zinc-500">{children}</span> : null}
     </div>
   );
 }
 
 export function Spinner({ label = "Cargando…" }: { label?: string }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
-      <Loader2 className="h-5 w-5 animate-spin" /> {label}
+    <div className="flex items-center justify-center gap-2 py-10 text-xs text-zinc-500">
+      <Loader2 className="h-4 w-4 animate-spin" /> {label}
     </div>
   );
 }
 
 export function ErrorNote({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+    <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
       <span className="flex-1">{children}</span>
       {onRetry ? (
         <Button size="sm" variant="danger" onClick={onRetry}>
@@ -348,7 +363,7 @@ export function ErrorNote({ children, onRetry }: { children: ReactNode; onRetry?
   );
 }
 
-/** Botones tipo "pastilla" para filtrar. */
+/** Botones tipo filtro segmentado. */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -359,24 +374,27 @@ export function Segmented<T extends string>({
   options: { value: T; label: ReactNode }[];
 }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          onClick={() => onChange(o.value)}
-          className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${
-            value === o.value ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div className="flex flex-wrap gap-1">
+      {options.map((o) => {
+        const active = value === o.value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            onClick={() => onChange(o.value)}
+            className={`inline-flex h-7 items-center rounded-lg border px-2.5 text-xs font-medium transition-colors ${STUDIO_FOCUS} ${
+              active
+                ? "border-zinc-900 bg-zinc-900 text-white"
+                : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950"
+            }`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-export const inputClass =
-  "h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100";
-export const textareaClass =
-  "w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-100";
+export const inputClass = studioControlClass;
+export const textareaClass = `w-full rounded-lg border border-zinc-200 bg-white p-3 text-sm text-zinc-950 placeholder:text-zinc-400 transition-colors hover:border-zinc-300 ${STUDIO_FOCUS}`;

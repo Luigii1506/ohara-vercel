@@ -22,7 +22,19 @@ import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
 import { LIVE_OVERLAY_SFX } from "@/lib/live-overlay/sfx";
 import { LIVE_OVERLAY_COMBOS } from "@/lib/live-overlay/combos";
 import VideoTrimmer from "@/components/live-overlay/VideoTrimmer";
-import LiveOrdersPanel from "@/components/live-stream/OrdersPanel";
+import {
+  StudioBadge,
+  StudioButton,
+  StudioIconButton,
+  StudioSearchInput,
+  StudioSegmented,
+  StudioSelect,
+  studioControlClass,
+} from "@/components/studio/ui";
+import ObsLayersPopover from "@/components/studio/ObsLayersPopover";
+import LiveOrdersPanel, { type Act as StreamAct, type QueueInfo } from "@/components/live-stream/OrdersPanel";
+import type { Poll } from "@/components/live-stream/PollsPanel";
+import { useSetsQuery } from "@/hooks/queries/useSetsQuery";
 import ColorBreakPanel from "@/components/live-overlay/ColorBreakPanel";
 import DuelPanel from "@/components/live-overlay/DuelPanel";
 import SandboxPanel from "@/components/live-overlay/SandboxPanel";
@@ -35,8 +47,8 @@ import {
   Clapperboard,
   Copy,
   ExternalLink,
+  Gamepad2,
   Hash,
-  Crosshair,
   Layers,
   Loader2,
   Minus,
@@ -45,9 +57,11 @@ import {
   Radio,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Swords,
   Trash2,
   Trophy,
+  Vote,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -67,6 +81,17 @@ type LiveDeskClientProps = {
   sandbox?: boolean;
   /** Dentro de Ohara Studio → En vivo: la fila de compras va al lado, sin pestaña «Órdenes». */
   embedded?: boolean;
+  /** Panel de encuestas (vive como pestaña principal de la mesa en /studio/en-vivo). */
+  pollsPanel?: React.ReactNode;
+  /** Votos de la encuesta activa (si hay una en vivo, pinta punto y contador en la pestaña). */
+  activePollVotes?: number | null;
+  /** Acción extra a la derecha de la barra superior (ej. botón «Fila» cuando el riel está oculto). */
+  headerExtra?: React.ReactNode;
+  /** Datos de la fila y encuestas para controlar todo lo de OBS desde el menú único «En OBS». */
+  streamQueue?: QueueInfo | null;
+  streamAct?: StreamAct;
+  streamBusy?: string | null;
+  focusPoll?: Poll | null;
 };
 
 type FlattenedCardResult = LiveOverlayCard & {
@@ -328,7 +353,8 @@ const MODE_PRESETS: { label: string; emoji: string; accent: string }[] = [
 // Una sola definición de las secciones para desktop (pestañas arriba), móvil
 // (barra inferior) y los encabezados de cada sección.
 
-type DeskTab = "cards" | "counters" | "duel" | "scenes" | "orders" | "bracket" | "battle";
+type DeskTab = "cards" | "polls" | "counters" | "games" | "scenes" | "orders";
+type GameTab = "duel" | "color_break";
 
 const DESK_TABS: {
   key: DeskTab;
@@ -336,83 +362,66 @@ const DESK_TABS: {
   short: string;
   icon: LucideIcon;
   description: string;
-  /** Ancho máximo del contenido en desktop. */
-  width: string;
 }[] = [
   {
     key: "cards",
     label: "Cartas",
     short: "Cartas",
     icon: Layers,
-    description: "Busca una carta o producto y ponlo en vivo en el overlay.",
-    width: "max-w-[1600px]",
+    description: "Explora y pon cualquier carta o producto en vivo en OBS.",
+  },
+  {
+    key: "polls",
+    label: "Encuestas",
+    short: "Encuestas",
+    icon: Vote,
+    description: "Crea y lanza encuestas rápidas al chat.",
   },
   {
     key: "counters",
     label: "Contadores",
     short: "Contar",
     icon: Hash,
-    description: "Crea, ordena y ajusta los contadores que se ven en el stream.",
-    width: "max-w-6xl",
+    description: "Crea, ordena y ajusta los contadores del stream.",
   },
   {
-    key: "duel",
-    label: "Duelo 1vs1",
-    short: "Duelo",
-    icon: Crosshair,
-    description: "Rojo vs Azul con la fila: números del chat, puntos por carta, ganador y siguiente duelo.",
-    width: "max-w-5xl",
+    key: "games",
+    label: "Juegos",
+    short: "Juegos",
+    icon: Gamepad2,
+    description: "Duelo 1vs1 y Break de colores en el overlay.",
   },
   {
     key: "scenes",
-    label: "Escenas y efectos",
+    label: "Efectos",
     short: "Efectos",
-    icon: Clapperboard,
-    description: "Banners, metas, sonidos, videos y efectos para el stream.",
-    width: "max-w-6xl",
+    icon: Sparkles,
+    description: "Confeti, efectos en pantalla y clips de audio/video.",
   },
   {
     key: "orders",
     label: "Órdenes",
     short: "Órdenes",
     icon: Package,
-    description: "Fila de sobres del live: abre, rechaza y cambia la vista del overlay.",
-    width: "max-w-5xl",
-  },
-  {
-    key: "bracket",
-    label: "Torneo",
-    short: "Torneo",
-    icon: Trophy,
-    description: "Bracket del torneo en el overlay.",
-    width: "max-w-4xl",
-  },
-  {
-    key: "battle",
-    label: "Batalla",
-    short: "Batalla",
-    icon: Swords,
-    description: "Side Battle por equipos: poder, regalos y marcador.",
-    width: "max-w-4xl",
+    description: "Fila de sobres del live.",
   },
 ];
 
-type MobileTab = "counters" | "cards" | "effects" | "orders" | "bracket" | "battle";
+type MobileTab = "cards" | "polls" | "counters" | "games" | "scenes" | "orders";
 
 const deskTab = (key: DeskTab) => DESK_TABS.find((tab) => tab.key === key)!;
 
-/** Móvil: contadores primero (lo que más se toca en vivo); "effects" = escenas. */
 const MOBILE_TABS: { key: MobileTab; tab: (typeof DESK_TABS)[number] }[] = [
-  { key: "counters", tab: deskTab("counters") },
   { key: "cards", tab: deskTab("cards") },
-  { key: "effects", tab: deskTab("scenes") },
+  { key: "polls", tab: deskTab("polls") },
+  { key: "counters", tab: deskTab("counters") },
+  { key: "games", tab: deskTab("games") },
+  { key: "scenes", tab: deskTab("scenes") },
   { key: "orders", tab: deskTab("orders") },
-  { key: "bracket", tab: deskTab("bracket") },
-  { key: "battle", tab: deskTab("battle") },
 ];
 
 const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/25 focus-visible:ring-offset-2";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15";
 
 function DeskSectionHeader({
   icon: Icon,
@@ -446,9 +455,25 @@ export default function LiveDeskClient({
   tokenEnvKey,
   sandbox = false,
   embedded = false,
+  pollsPanel,
+  activePollVotes = null,
+  headerExtra,
+  streamQueue = null,
+  streamAct,
+  streamBusy = null,
+  focusPoll = null,
 }: LiveDeskClientProps) {
-  const deskTabs = embedded ? DESK_TABS.filter((tab) => tab.key !== "orders") : DESK_TABS;
-  const mobileTabs = embedded ? MOBILE_TABS.filter((item) => item.key !== "orders") : MOBILE_TABS;
+  const { data: setsList } = useSetsQuery();
+  const deskTabs = DESK_TABS.filter((tab) => {
+    if (embedded && tab.key === "orders") return false;
+    if (!pollsPanel && tab.key === "polls") return false;
+    return true;
+  });
+  const mobileTabs = MOBILE_TABS.filter((item) => {
+    if (embedded && item.key === "orders") return false;
+    if (!pollsPanel && item.key === "polls") return false;
+    return true;
+  });
   const { region } = useRegion();
   const [origin, setOrigin] = useState("");
   const [search, setSearch] = useState("");
@@ -458,6 +483,7 @@ export default function LiveDeskClient({
   const [searchLoading, setSearchLoading] = useState(false);
   const [productLoading, setProductLoading] = useState(false);
   // Filtros del buscador (como /card-list).
+  const [fSetCode, setFSetCode] = useState("");
   const [fColors, setFColors] = useState<string[]>([]);
   const [fRarities, setFRarities] = useState<string[]>([]);
   const [fCategories, setFCategories] = useState<string[]>([]);
@@ -471,26 +497,29 @@ export default function LiveDeskClient({
   const filtersKey = useMemo(
     () =>
       [
+        fSetCode,
         fColors.join(","),
         fRarities.join(","),
         fCategories.join(","),
         fAltArts.join(","),
       ].join("|"),
-    [fColors, fRarities, fCategories, fAltArts]
+    [fSetCode, fColors, fRarities, fCategories, fAltArts]
   );
   const anyFilter =
+    Boolean(fSetCode) ||
     fColors.length + fRarities.length + fCategories.length + fAltArts.length > 0;
   const [state, setState] = useState<LiveOverlayState>(EMPTY_STATE);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied">("idle");
   // Mobile: pestaña del controlador ("counters" = mando de rarezas, "cards" =
   // buscar/seleccionar carta en vivo, "effects" = escenas/efectos).
-  const [mobileTab, setMobileTab] = useState<MobileTab>("counters");
+  const [mobileTab, setMobileTab] = useState<MobileTab>("cards");
   // Mobile → Contadores: "play" = steppers grandes, "manage" = CRUD.
   const [mobileCountersMode, setMobileCountersMode] = useState<"play" | "manage" | "break" | "duel">(
     "play"
   );
   const [desktopTab, setDesktopTab] = useState<DeskTab>("cards");
+  const [gameTab, setGameTab] = useState<GameTab>("duel");
   const [bannerText, setBannerText] = useState("");
   const [bannerSubtitle, setBannerSubtitle] = useState("");
   // TikTok LIVE: usuario a escuchar + estado de la conexión (worker ↔ Eulerstream).
@@ -689,21 +718,13 @@ export default function LiveDeskClient({
     }
 
     const q = search.trim();
-    const active = q.length >= 2 || anyFilter;
-    if (!active) {
-      setResults([]);
-      setResultBaseCount(0);
-      setTotalCount(null);
-      setSearchLoading(false);
-      return;
-    }
-
     const controller = new AbortController();
     const timeout = window.setTimeout(async () => {
       setSearchLoading(true);
       try {
         const params = new URLSearchParams();
         if (q) params.set("search", q);
+        if (fSetCode) params.set("setCode", fSetCode);
         if (fColors.length) params.set("colors", fColors.join(","));
         if (fRarities.length) params.set("rarities", fRarities.join(","));
         if (fCategories.length) params.set("categories", fCategories.join(","));
@@ -1256,79 +1277,81 @@ export default function LiveDeskClient({
 
   // Panel de escenas/efectos reutilizable (desktop sidebar + tab móvil + drawer
   // de la tablet).
+  const bracketInput = studioControlClass;
+
   const scenesPanel = (
-    <div className="space-y-3 xl:columns-2 xl:gap-4 xl:space-y-0 2xl:columns-3 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
-      {/* Combos: un toque = varias escenas juntas */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3">
-        <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Combos
-        </span>
-        <div className="grid grid-cols-2 gap-2">
-          {LIVE_OVERLAY_COMBOS.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => triggerCombo(c.id)}
-              disabled={actionLoading === `combo-${c.id}`}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-br from-fuchsia-500 to-amber-400 py-3 text-sm font-black text-white shadow-sm active:scale-95 disabled:opacity-60"
-            >
-              <span className="text-lg leading-none">{c.emoji}</span> {c.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Efectos rápidos */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3">
-        <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Efectos
-        </span>
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { key: "confetti", emoji: "🎊", label: "Confeti", onClick: triggerConfetti },
-            { key: "coins", emoji: "🪙", label: "Monedas", onClick: () => triggerFx("coins") },
-            { key: "fireworks", emoji: "🎆", label: "Fuegos", onClick: () => triggerFx("fireworks") },
-            { key: "bubbles", emoji: "🫧", label: "Burbujas", onClick: () => triggerFx("bubbles") },
-            { key: "shine", emoji: "✨", label: "Brillo", onClick: triggerShine },
-          ].map((fx) => (
-            <button
-              key={fx.key}
-              type="button"
-              onClick={fx.onClick}
-              className="flex flex-col items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-slate-800 active:scale-95 active:bg-slate-100"
-            >
-              <span className="text-xl leading-none">{fx.emoji}</span>
-              <span className="text-[11px] font-bold">{fx.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Videos */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Videos y sonidos
-          </span>
-          <div className="flex items-center gap-2">
-            {videoActive ? (
+    <div className="grid w-full gap-4 lg:grid-cols-2">
+      {/* Columna izquierda: Efectos visuales + Sonidos rápidos */}
+      <div className="flex flex-col gap-4">
+        <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="mb-3 flex flex-col">
+            <h2 className="text-sm font-semibold text-zinc-950">Efectos en pantalla</h2>
+            <span className="text-xs text-zinc-500">Se disparan al instante sobre el overlay de OBS.</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+            {[
+              { key: "confetti", emoji: "🎊", label: "Confeti", onClick: triggerConfetti },
+              { key: "coins", emoji: "🪙", label: "Monedas", onClick: () => triggerFx("coins") },
+              { key: "fireworks", emoji: "🎆", label: "Fuegos", onClick: () => triggerFx("fireworks") },
+              { key: "bubbles", emoji: "🫧", label: "Burbujas", onClick: () => triggerFx("bubbles") },
+              { key: "shine", emoji: "✨", label: "Brillo", onClick: triggerShine },
+            ].map((fx) => (
               <button
+                key={fx.key}
                 type="button"
-                onClick={stopVideo}
-                className="rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-rose-700 active:bg-rose-200"
+                onClick={fx.onClick}
+                className="flex flex-col items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50/70 py-3 text-zinc-800 transition-colors hover:border-zinc-300 hover:bg-zinc-100 active:scale-[0.98]"
               >
-                ■ Detener
+                <span className="text-xl leading-none">{fx.emoji}</span>
+                <span className="text-xs font-medium">{fx.label}</span>
               </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="mb-3 flex flex-col">
+            <h2 className="text-sm font-semibold text-zinc-950">Sonidos rápidos</h2>
+            <span className="text-xs text-zinc-500">Suenan en OBS al hacer clic.</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {LIVE_OVERLAY_SFX.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => triggerSound(s.id)}
+                className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2.5 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-300 hover:bg-zinc-100 active:scale-[0.98]"
+              >
+                <span className="text-base leading-none">{s.emoji}</span>
+                <span className="truncate">{s.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      {/* Columna derecha: Clips propios (audio / video) */}
+      <section className="flex flex-col rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex flex-col">
+            <h2 className="text-sm font-semibold text-zinc-950">Clips de audio y video</h2>
+            <span className="text-xs text-zinc-500">Sube tus propios sonidos (.mp3) o videos (.mp4) y dispáralos en 1 clic.</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {videoActive ? (
+              <StudioButton variant="danger" size="xs" onClick={stopVideo}>
+                Detener
+              </StudioButton>
             ) : null}
-            <button
-              type="button"
+            <StudioButton
+              variant={showVideoEditor ? "secondary" : "primary"}
+              size="xs"
               onClick={() =>
                 showVideoEditor ? resetVideoEditor() : setShowVideoEditor(true)
               }
-              className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[10px] font-bold uppercase text-white active:bg-slate-800"
             >
-              {showVideoEditor ? "Cancelar" : "➕ Agregar"}
-            </button>
+              {showVideoEditor ? "Cancelar" : "+ Agregar clip"}
+            </StudioButton>
           </div>
         </div>
 
@@ -1341,7 +1364,7 @@ export default function LiveDeskClient({
                   type="button"
                   onClick={() => triggerVideo(clip)}
                   disabled={actionLoading === `video-${clip.id}`}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-sm font-bold text-slate-800 active:scale-95 active:bg-slate-100 disabled:opacity-50"
+                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2.5 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-300 hover:bg-zinc-100 active:scale-[0.98] disabled:opacity-50"
                 >
                   <span>{clip.emoji}</span>
                   <span className="truncate">{clip.label}</span>
@@ -1350,7 +1373,7 @@ export default function LiveDeskClient({
                   type="button"
                   onClick={() => removeVideoClip(clip.id)}
                   aria-label="Eliminar clip"
-                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-rose-500 text-xs font-black text-white shadow active:bg-rose-600"
+                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-rose-500 text-xs font-semibold text-white shadow hover:bg-rose-600"
                 >
                   ×
                 </button>
@@ -1358,28 +1381,29 @@ export default function LiveDeskClient({
             ))}
           </div>
         ) : !showVideoEditor ? (
-          <p className="text-[11px] leading-snug text-slate-400">
-            Sin clips. Toca “➕ Agregar” para subir un video o audio (mp3) y
-            recortarlo.
-          </p>
+          <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-zinc-200 bg-zinc-50/50 px-4 py-10 text-center">
+            <p className="text-xs text-zinc-500">
+              Aún no tienes clips guardados. Pulsa “+ Agregar clip” para subir un audio o video.
+            </p>
+          </div>
         ) : null}
 
         {/* Editor / trimmer */}
         {showVideoEditor ? (
-          <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+          <div className="mt-3 space-y-2.5 border-t border-zinc-100 pt-3">
             <div className="flex gap-2">
               <input
                 value={vUrl}
                 onChange={(e) => setVUrl(e.target.value)}
                 placeholder="URL directa (.mp4/.webm/.mp3) o sube uno →"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
+                className={bracketInput}
               />
               <label
-                className={`inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-bold text-slate-700 active:bg-slate-100 ${
+                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 ${
                   vUploading ? "pointer-events-none opacity-60" : ""
                 }`}
               >
-                {vUploading ? "Subiendo…" : "⬆ Subir"}
+                {vUploading ? "Subiendo…" : "Subir"}
                 <input
                   type="file"
                   accept="video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,audio/wav"
@@ -1393,20 +1417,15 @@ export default function LiveDeskClient({
               </label>
             </div>
             {vUploadError ? (
-              <p className="text-[11px] font-semibold text-rose-600">
-                {vUploadError}
-              </p>
+              <p className="text-xs font-medium text-rose-600">{vUploadError}</p>
             ) : null}
             {!vUrl.trim() ? (
-              <p className="text-[11px] text-slate-400">
-                Sube un video o audio (mp3) con ⬆, o pega una URL directa
-                (.mp4/.webm/.mp3) para recortarlo.
+              <p className="text-[11px] text-zinc-400">
+                Sube un video o audio (mp3), o pega una URL directa (.mp4/.webm/.mp3) para recortarlo.
               </p>
             ) : /youtube\.com|youtu\.be/i.test(vUrl) ? (
-              <p className="rounded-lg bg-rose-50 p-2 text-[11px] font-semibold leading-snug text-rose-700">
-                Los enlaces de YouTube NO son archivos de video (son una página).
-                Descarga el clip (yt-dlp, si tienes derechos) y súbelo con “⬆
-                Subir”, o pega una URL directa que termine en .mp4/.webm.
+              <p className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs leading-snug text-rose-800">
+                Los enlaces de YouTube no son archivos de video. Descarga el clip y súbelo con “Subir”, o pega una URL directa .mp4/.webm.
               </p>
             ) : (
               <VideoTrimmer
@@ -1424,20 +1443,21 @@ export default function LiveDeskClient({
                 value={vLabel}
                 onChange={(e) => setVLabel(e.target.value)}
                 placeholder="Nombre del botón"
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
+                className={bracketInput}
               />
               <input
                 value={vEmoji}
                 onChange={(e) => setVEmoji(e.target.value)}
                 placeholder="🎬"
                 maxLength={4}
-                className="h-10 w-full rounded-lg border border-slate-200 bg-white text-center text-lg outline-none focus:border-amber-400"
+                className={`${bracketInput} px-1 text-center text-base`}
               />
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-600">
               <label className="flex items-center gap-1.5">
                 <input
                   type="checkbox"
+                  className="accent-zinc-900"
                   checked={vLoop}
                   onChange={(e) => setVLoop(e.target.checked)}
                 />
@@ -1446,6 +1466,7 @@ export default function LiveDeskClient({
               <label className="flex items-center gap-1.5">
                 <input
                   type="checkbox"
+                  className="accent-zinc-900"
                   checked={vMuted}
                   onChange={(e) => setVMuted(e.target.checked)}
                 />
@@ -1458,285 +1479,25 @@ export default function LiveDeskClient({
                   onChange={(e) =>
                     setVFit(e.target.value === "contain" ? "contain" : "cover")
                   }
-                  className="rounded border border-slate-200 bg-white px-1 py-0.5"
+                  className="h-7 rounded-md border border-zinc-200 bg-white px-1.5 text-xs text-zinc-800"
                 >
                   <option value="cover">Llenar</option>
                   <option value="contain">Contener</option>
                 </select>
               </label>
             </div>
-            <button
-              type="button"
+            <StudioButton
+              variant="primary"
+              size="md"
               onClick={saveVideoClip}
               disabled={!vUrl.trim() || actionLoading === "video-save"}
-              className="h-11 w-full rounded-xl bg-slate-900 text-sm font-bold text-white active:bg-slate-800 disabled:opacity-40"
+              className="w-full"
             >
               Guardar clip
-            </button>
+            </StudioButton>
           </div>
         ) : null}
-      </div>
-
-      {/* Sonidos SFX */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3">
-        <span className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Sonidos
-        </span>
-        <div className="grid grid-cols-3 gap-2">
-          {LIVE_OVERLAY_SFX.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => triggerSound(s.id)}
-              className="flex flex-col items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 py-2 text-slate-700 active:scale-95 active:bg-slate-100"
-            >
-              <span className="text-xl leading-none">{s.emoji}</span>
-              <span className="text-[11px] font-bold">{s.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Modalidad */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Modalidad
-          </span>
-          {modeScene ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
-              {String(modeScene.props.emoji || "")}{" "}
-              {String(modeScene.props.label)}
-            </span>
-          ) : null}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {MODE_PRESETS.map((m) => (
-            <button
-              key={m.label}
-              type="button"
-              onClick={() => setMode(m.label, m.emoji, m.accent)}
-              disabled={actionLoading === "mode"}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-sm font-bold text-slate-800 active:scale-95 active:bg-slate-100 disabled:opacity-50"
-            >
-              <span>{m.emoji}</span> {m.label}
-            </button>
-          ))}
-        </div>
-        {modeScene ? (
-          <button
-            type="button"
-            onClick={hideMode}
-            className="mt-2 h-10 w-full rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-500 active:bg-slate-50"
-          >
-            Quitar modalidad
-          </button>
-        ) : null}
-      </div>
-
-      {/* Meta */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Meta
-          </span>
-          {goalScene ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
-              {Number(goalScene.props.current ?? 0)} /{" "}
-              {Number(goalScene.props.target ?? 0)}
-            </span>
-          ) : null}
-        </div>
-        {goalActive ? (
-          <div className="grid grid-cols-4 gap-2">
-            {[-1, 1, 5, 10].map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => adjustGoal(n)}
-                className={`h-10 rounded-xl text-sm font-black active:scale-95 ${
-                  n < 0
-                    ? "bg-slate-100 text-slate-700"
-                    : "bg-amber-400 text-slate-900"
-                }`}
-              >
-                {n > 0 ? `+${n}` : n}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={hideGoal}
-              className="col-span-4 mt-1 h-10 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-500 active:bg-slate-50"
-            >
-              Quitar meta
-            </button>
-          </div>
-        ) : (
-          <>
-            <input
-              value={goalLabel}
-              onChange={(e) => setGoalLabel(e.target.value)}
-              placeholder="Etiqueta (ej. Likes, Ventas)"
-              className="mb-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
-            />
-            <div className="flex gap-2">
-              <input
-                value={goalTarget}
-                onChange={(e) => setGoalTarget(e.target.value)}
-                inputMode="numeric"
-                placeholder="Meta (nº)"
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
-              />
-              <input
-                value={goalUnit}
-                onChange={(e) => setGoalUnit(e.target.value)}
-                placeholder="Unidad"
-                className="h-11 w-24 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={setGoal}
-              disabled={!goalTarget.trim() || actionLoading === "goal"}
-              className="mt-2 h-11 w-full rounded-xl bg-slate-900 text-sm font-bold text-white active:bg-slate-800 disabled:opacity-40"
-            >
-              Poner meta
-            </button>
-          </>
-        )}
-      </div>
-
-      {/* Banner */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Banner
-          </span>
-          {bannerActive ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> En vivo
-            </span>
-          ) : null}
-        </div>
-        <input
-          value={bannerText}
-          onChange={(e) => setBannerText(e.target.value)}
-          placeholder="Texto principal…"
-          className="mb-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
-        />
-        <input
-          value={bannerSubtitle}
-          onChange={(e) => setBannerSubtitle(e.target.value)}
-          placeholder="Subtítulo (opcional)"
-          className="mb-2 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
-        />
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={showBanner}
-            disabled={!bannerText.trim() || actionLoading === "banner"}
-            className="h-11 flex-1 rounded-xl bg-slate-900 text-sm font-bold text-white active:bg-slate-800 disabled:opacity-40"
-          >
-            Mostrar
-          </button>
-          <button
-            type="button"
-            onClick={hideBanner}
-            disabled={!bannerActive || actionLoading === "banner-hide"}
-            className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-600 active:bg-slate-50 disabled:opacity-40"
-          >
-            Ocultar
-          </button>
-        </div>
-      </div>
-
-      {/* TikTok LIVE */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            TikTok LIVE
-          </span>
-          {tiktokConnected ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> @
-              {tiktokConnectedUser}
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-500">
-              Desconectado
-            </span>
-          )}
-        </div>
-        {tiktokConnected && tiktokHealth ? (
-          <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-semibold text-slate-500">
-            <span>Conectado {formatAgo(tiktokHealth.connectedSince)}</span>
-            <span
-              className={
-                tiktokHealth.lastMessageAt &&
-                Date.now() - tiktokHealth.lastMessageAt > 45000
-                  ? "font-bold text-rose-600"
-                  : ""
-              }
-            >
-              Último evento {formatAgo(tiktokHealth.lastMessageAt)}
-            </span>
-            {tiktokHealth.reconnectCount > 0 ? (
-              <span>🔁 {tiktokHealth.reconnectCount}</span>
-            ) : null}
-          </div>
-        ) : null}
-        {!tiktokConnected ? (
-          <>
-            <input
-              value={tiktokUsername}
-              onChange={(e) => setTiktokUsername(e.target.value)}
-              placeholder="@usuario de TikTok"
-              className="mb-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
-            />
-            <button
-              type="button"
-              onClick={connectTikTokLive}
-              disabled={!tiktokUsername.trim() || tiktokLoading}
-              className="h-11 w-full rounded-xl bg-slate-900 text-sm font-bold text-white active:bg-slate-800 disabled:opacity-40"
-            >
-              {tiktokLoading ? "Conectando…" : "Conectar"}
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={disconnectTikTokLive}
-            disabled={tiktokLoading}
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-600 active:bg-slate-50 disabled:opacity-40"
-          >
-            {tiktokLoading ? "Desconectando…" : "Desconectar"}
-          </button>
-        )}
-        {tiktokError ? (
-          <p className="mt-2 text-xs font-semibold text-rose-600">{tiktokError}</p>
-        ) : null}
-        <p className="mt-2 text-[11px] leading-snug text-slate-400">
-          Chat, likes, gifts y follows del live aparecen solos en el overlay.
-        </p>
-
-        <div className="mt-3 border-t border-slate-100 pt-3">
-          <span className="mb-2 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-            Debug: seguir a un usuario en vivo
-          </span>
-          <input
-            value={watchUsername}
-            onChange={(e) => setWatchUsername(e.target.value)}
-            placeholder="@usuario a seguir"
-            className="mb-2 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
-          />
-          {watchUsername.trim() ? (
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-sm font-bold text-slate-800">
-              <span>❤️ likes: {watchCounts?.likes ?? "…"}</span>
-              <span>🎁 gifts: {watchCounts?.gifts ?? "…"}</span>
-            </div>
-          ) : null}
-        </div>
-      </div>
+      </section>
     </div>
   );
 
@@ -1775,118 +1536,173 @@ export default function LiveDeskClient({
     runAction({ action: "clear_bracket" }, "bracket-clear");
   }, [runAction]);
 
-  const bracketInput =
-    "h-10 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200";
-
   const bracketPanel = (
-    <div className="space-y-3">
-      <button
-        type="button"
-        onClick={toggleBracket}
-        disabled={actionLoading === "bracket-active"}
-        className={`flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-black shadow-sm transition active:scale-[0.98] disabled:opacity-60 ${
-          bracketActive
-            ? "bg-emerald-500 text-white"
-            : "bg-slate-900 text-white"
-        }`}
-      >
-        {bracketActive ? "● Bracket EN VIVO — Ocultar" : "▶ Mostrar bracket en overlay"}
-      </button>
+    <section className="w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      {/* Encabezado estándar de juego */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white">
+            <Trophy className="h-4 w-4" />
+          </span>
+          <div className="flex min-w-0 flex-col">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-zinc-950">Torneo (Bracket)</h2>
+              <StudioBadge tone={bracketActive ? "success" : "neutral"} dot>
+                {bracketActive ? "En pantalla" : "Oculto"}
+              </StudioBadge>
+            </div>
+            <span className="truncate text-xs text-zinc-500">
+              Llave de 4 jugadores (Semifinales → Final → Campeón)
+            </span>
+          </div>
+        </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <input
-          value={bracketForm.title}
-          onChange={(e) =>
-            setBracketForm((f) => ({ ...f, title: e.target.value }))
-          }
-          placeholder="Título (BRACKET)"
-          className={bracketInput}
-        />
-        <input
-          value={bracketForm.subtitle}
-          onChange={(e) =>
-            setBracketForm((f) => ({ ...f, subtitle: e.target.value }))
-          }
-          placeholder="Subtítulo"
-          className={bracketInput}
-        />
+        <button
+          type="button"
+          role="switch"
+          aria-checked={bracketActive}
+          disabled={actionLoading === "bracket-active"}
+          onClick={toggleBracket}
+          className={`flex items-center gap-3 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:opacity-50 ${
+            bracketActive ? "border-emerald-200 bg-emerald-50/70" : "border-zinc-200 bg-zinc-50 hover:border-zinc-300"
+          }`}
+        >
+          <span className="text-xs font-medium text-zinc-700">
+            {bracketActive ? "Visible en OBS" : "Mostrar en OBS"}
+          </span>
+          <span
+            aria-hidden
+            className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+              bracketActive ? "bg-emerald-600" : "bg-zinc-300"
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${
+                bracketActive ? "left-[18px]" : "left-0.5"
+              }`}
+            />
+          </span>
+        </button>
       </div>
 
-      <div>
-        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Ronda 1
-        </span>
-        <div className="grid grid-cols-2 gap-2">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex items-center gap-1.5">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-slate-900 text-xs font-black text-white">
-                {i + 1}
-              </span>
+      {/* Guía rápida paso a paso */}
+      <div className="border-b border-zinc-100 bg-zinc-50/80 px-4 py-2 text-xs text-zinc-500">
+        <b className="font-medium text-zinc-700">Cómo funciona:</b> 1) Captura los 4 jugadores de Ronda 1 y el título · 2) Pulsa <b className="font-medium text-zinc-700">Actualizar bracket</b> para enviar los cambios a OBS · 3) Enciende «Mostrar en OBS» (cubre las cartas mientras está activo).
+      </div>
+
+      {/* Cuerpo a ancho completo: árbol de llaves + configuración */}
+      <div className="grid gap-4 p-4 lg:grid-cols-[1fr_280px]">
+        <div className="grid gap-3 md:grid-cols-3">
+          {/* Ronda 1 (Semifinales) */}
+          <div className="flex flex-col gap-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-3">
+            <span className="text-xs font-semibold text-zinc-700">1. Semifinales</span>
+            <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 bg-white p-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Cruce A</span>
+              {[0, 1].map((i) => (
+                <input
+                  key={i}
+                  value={bracketForm.round1[i]}
+                  onChange={(e) => setR1(i, e.target.value)}
+                  placeholder={`Jugador ${i + 1}`}
+                  className={bracketInput}
+                />
+              ))}
+            </div>
+            <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 bg-white p-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Cruce B</span>
+              {[2, 3].map((i) => (
+                <input
+                  key={i}
+                  value={bracketForm.round1[i]}
+                  onChange={(e) => setR1(i, e.target.value)}
+                  placeholder={`Jugador ${i + 1}`}
+                  className={bracketInput}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Final */}
+          <div className="flex flex-col justify-center gap-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-3">
+            <span className="text-xs font-semibold text-zinc-700">2. Gran Final</span>
+            <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-2.5">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Ganador A vs Ganador B</span>
+              {[0, 1].map((i) => (
+                <input
+                  key={i}
+                  value={bracketForm.round2[i]}
+                  onChange={(e) => setR2(i, e.target.value)}
+                  placeholder={`Finalista ${i + 1}`}
+                  className={bracketInput}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Campeón */}
+          <div className="flex flex-col justify-center gap-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-3">
+            <span className="text-xs font-semibold text-zinc-700">3. Campeón</span>
+            <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 bg-white p-2.5">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Ganador del torneo</span>
               <input
-                value={bracketForm.round1[i]}
-                onChange={(e) => setR1(i, e.target.value)}
-                placeholder={`Jugador ${i + 1}`}
+                value={bracketForm.champion}
+                onChange={(e) =>
+                  setBracketForm((f) => ({ ...f, champion: e.target.value }))
+                }
+                placeholder="Nombre del campeón"
                 className={bracketInput}
               />
             </div>
-          ))}
+          </div>
         </div>
-      </div>
 
-      <div>
-        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Final
-        </span>
-        <div className="grid grid-cols-2 gap-2">
-          {[0, 1].map((i) => (
+        {/* Columna derecha: título + guardar/limpiar */}
+        <div className="flex flex-col gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-3.5">
+          <span className="text-xs font-semibold text-zinc-700">Encabezado del overlay</span>
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium text-zinc-500">Título</span>
             <input
-              key={i}
-              value={bracketForm.round2[i]}
-              onChange={(e) => setR2(i, e.target.value)}
-              placeholder={`Finalista ${i + 1}`}
+              value={bracketForm.title}
+              onChange={(e) =>
+                setBracketForm((f) => ({ ...f, title: e.target.value }))
+              }
+              placeholder="Ej. Torneo OP-13"
               className={bracketInput}
             />
-          ))}
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium text-zinc-500">Subtítulo</span>
+            <input
+              value={bracketForm.subtitle}
+              onChange={(e) =>
+                setBracketForm((f) => ({ ...f, subtitle: e.target.value }))
+              }
+              placeholder="Ej. Top 4 · Premio caja"
+              className={bracketInput}
+            />
+          </label>
+          <div className="mt-auto flex flex-col gap-2 pt-2">
+            <StudioButton
+              variant="primary"
+              size="md"
+              onClick={updateBracket}
+              disabled={actionLoading === "bracket"}
+              className="w-full"
+            >
+              Actualizar bracket
+            </StudioButton>
+            <StudioButton
+              variant="secondary"
+              size="md"
+              onClick={clearBracket}
+              className="w-full"
+            >
+              Limpiar todo
+            </StudioButton>
+          </div>
         </div>
       </div>
-
-      <div>
-        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Campeón
-        </span>
-        <input
-          value={bracketForm.champion}
-          onChange={(e) =>
-            setBracketForm((f) => ({ ...f, champion: e.target.value }))
-          }
-          placeholder="Campeón 👑"
-          className={bracketInput}
-        />
-      </div>
-
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={updateBracket}
-          disabled={actionLoading === "bracket"}
-          className="h-11 flex-1 rounded-xl bg-slate-900 text-sm font-bold text-white active:bg-slate-800 disabled:opacity-40"
-        >
-          Actualizar bracket
-        </button>
-        <button
-          type="button"
-          onClick={clearBracket}
-          className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-600 active:bg-slate-50"
-        >
-          Limpiar
-        </button>
-      </div>
-
-      <p className="text-[11px] leading-snug text-slate-400">
-        Usa la MISMA Browser Source del overlay. Al activar, el bracket cubre la
-        pantalla; al ocultar, vuelve la vista de cartas.
-      </p>
-    </div>
+    </section>
   );
 
   // ---------------------------------------------------------------------
@@ -2046,7 +1862,7 @@ export default function LiveDeskClient({
   // número (daño vs. curación vs. HP de escudo vs. segundos, etc.).
   const battleField = (label: string, input: React.ReactNode) => (
     <div className="flex w-24 shrink-0 flex-col gap-1">
-      <span className="text-[10px] font-semibold leading-tight text-slate-400">{label}</span>
+      <span className="text-[11px] font-medium leading-tight text-zinc-500">{label}</span>
       {input}
     </div>
   );
@@ -2058,7 +1874,7 @@ export default function LiveDeskClient({
   ) => (
     <>
       <div className="flex w-40 shrink-0 flex-col gap-1">
-        <span className="text-[10px] font-semibold leading-tight text-slate-400">Poder</span>
+        <span className="text-[11px] font-medium leading-tight text-zinc-500">Poder</span>
         <select
           value={row.kind}
           onChange={(e) => onChange({ ...row, kind: e.target.value as BattlePowerKind })}
@@ -2126,414 +1942,438 @@ export default function LiveDeskClient({
         type="button"
         onClick={onRemove}
         aria-label="Quitar"
-        className="flex h-9 w-9 shrink-0 items-center justify-center self-end rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+        className="flex h-9 w-9 shrink-0 items-center justify-center self-end rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-rose-600"
       >
-        ✕
+        <X className="h-4 w-4" />
       </button>
     </>
   );
 
   const battlePanel = (
-    <div className="space-y-4">
-      <button
-        type="button"
-        onClick={battleActive ? endBattle : startBattle}
-        disabled={actionLoading === "battle-start" || actionLoading === "battle-end"}
-        className={`flex h-12 w-full items-center justify-center gap-2 rounded-2xl text-base font-black shadow-sm transition active:scale-[0.98] disabled:opacity-60 ${
-          battleActive ? "bg-rose-600 text-white" : "bg-emerald-500 text-white"
-        }`}
-      >
-        {battleActive ? "■ Terminar ronda" : "▶ Iniciar ronda"}
-      </button>
-
-      {state.battle.roundStartedAt && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold text-slate-700">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-black text-slate-900">{state.battle.teamAName}</span>
-              <span>❤️ {battleOutcome.teamAHp} HP</span>
-              <span>{battleOutcome.teamAAlive} vivos</span>
-              <span>{battleOutcome.teamAKills} kills</span>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-black text-slate-900">{state.battle.teamBName}</span>
-              <span>❤️ {battleOutcome.teamBHp} HP</span>
-              <span>{battleOutcome.teamBAlive} vivos</span>
-              <span>{battleOutcome.teamBKills} kills</span>
-            </div>
-          </div>
-          {battleOutcome.ended && (
-            <p className="mt-2 font-black text-emerald-600">
-              {battleOutcome.winner
-                ? `Ganó ${battleOutcome.winner === "A" ? state.battle.teamAName : state.battle.teamBName}`
-                : "Empate"}
-            </p>
-          )}
-        </div>
-      )}
-
-      {battleActive && (
-        <div className="space-y-3 rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50 p-3">
-          <div>
-            <p className="text-xs font-black uppercase tracking-wide text-indigo-700">🧪 Modo prueba</p>
-            <p className="text-[11px] leading-snug text-indigo-600">
-              Únete tú mismo o agrega bots a cada equipo, elige quién actúa y dispara
-              cualquier poder con un clic para ver la animación — sin esperar un regalo real.
-            </p>
-          </div>
-
-          <div className="flex gap-2">
-            <input
-              value={testJoinName}
-              onChange={(e) => setTestJoinName(e.target.value)}
-              placeholder="tu nombre o el de un bot (vacío = bot al azar)"
-              className={`${battleInput} flex-1`}
-            />
-            <button
-              type="button"
-              onClick={() => joinTestFighter("A")}
-              disabled={actionLoading === "battle-test-join"}
-              className="shrink-0 rounded-lg bg-rose-500 px-3 text-xs font-bold text-white disabled:opacity-50"
-            >
-              + {state.battle.teamAName}
-            </button>
-            <button
-              type="button"
-              onClick={() => joinTestFighter("B")}
-              disabled={actionLoading === "battle-test-join"}
-              className="shrink-0 rounded-lg bg-indigo-500 px-3 text-xs font-bold text-white disabled:opacity-50"
-            >
-              + {state.battle.teamBName}
-            </button>
-          </div>
-
-          {rosterEntries.length > 0 ? (
-            <>
-              <div>
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-indigo-600">
-                  Actuar como
-                </span>
-                <select
-                  value={testActor}
-                  onChange={(e) => setTestActor(e.target.value)}
-                  className={battleInput}
-                >
-                  {rosterEntries.map(([user, f]) => (
-                    <option key={user} value={user}>
-                      {f.team === "A" ? "🅰️" : "🅱️"} {f.displayName} · {f.hp}/{f.maxHp} HP
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                {(Object.keys(BATTLE_POWER_KIND_LABEL) as BattlePowerKind[]).map((kind) => (
-                  <button
-                    key={kind}
-                    type="button"
-                    onClick={() => fireTestPower(kind)}
-                    disabled={!testActor || actionLoading === "battle-test-power"}
-                    className="rounded-lg border border-indigo-200 bg-white px-2 py-2 text-[11px] font-bold leading-snug text-indigo-700 active:scale-[0.97] disabled:opacity-40"
-                  >
-                    {BATTLE_POWER_KIND_LABEL[kind]}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className="text-[11px] font-semibold text-indigo-500">
-              Agrega a alguien a un equipo primero para poder disparar poderes.
-            </p>
-          )}
-        </div>
-      )}
-
-      <div>
-        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Equipos
-        </span>
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            value={battleForm.teamAName}
-            onChange={(e) => setBattleForm((f) => ({ ...f, teamAName: e.target.value }))}
-            placeholder="Nombre equipo A"
-            className={battleInput}
-          />
-          <input
-            value={battleForm.teamBName}
-            onChange={(e) => setBattleForm((f) => ({ ...f, teamBName: e.target.value }))}
-            placeholder="Nombre equipo B"
-            className={battleInput}
-          />
-          <input
-            value={battleForm.teamAKeyword}
-            onChange={(e) => setBattleForm((f) => ({ ...f, teamAKeyword: e.target.value }))}
-            placeholder="Palabra clave A (ej. 1)"
-            className={battleInput}
-          />
-          <input
-            value={battleForm.teamBKeyword}
-            onChange={(e) => setBattleForm((f) => ({ ...f, teamBKeyword: e.target.value }))}
-            placeholder="Palabra clave B (ej. 2)"
-            className={battleInput}
-          />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            HP inicial
+    <section className="w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      {/* Encabezado estándar de juego */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white">
+            <Swords className="h-4 w-4" />
           </span>
-          <input
-            type="number"
-            min={1}
-            value={battleForm.maxHp}
-            onChange={(e) => setBattleForm((f) => ({ ...f, maxHp: e.target.value }))}
-            className={battleInput}
-          />
+          <div className="flex min-w-0 flex-col">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-zinc-950">Batalla por equipos</h2>
+              <StudioBadge tone={battleActive ? "live" : "neutral"} dot>
+                {battleActive ? "Ronda en curso" : "Detenida"}
+              </StudioBadge>
+            </div>
+            <span className="truncate text-xs text-zinc-500">
+              Dinámica interactiva por equipos con comentarios y regalos de TikTok LIVE
+            </span>
+          </div>
         </div>
-        <div>
-          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Modo de victoria
-          </span>
-          <select
-            value={battleForm.winMode}
-            onChange={(e) =>
-              setBattleForm((f) => ({
-                ...f,
-                winMode: e.target.value as typeof f.winMode,
-              }))
-            }
-            className={battleInput}
+
+        <div className="flex items-center gap-2">
+          <StudioButton
+            variant="secondary"
+            size="md"
+            onClick={saveBattleConfig}
+            disabled={actionLoading === "battle-config"}
           >
-            <option value="timed">Por tiempo</option>
-            <option value="elimination">Eliminación</option>
-            <option value="firstToKills">Primero a N kills</option>
-            <option value="sandbox">Sandbox (manual)</option>
-          </select>
+            Guardar ajustes
+          </StudioButton>
+          <StudioButton
+            variant={battleActive ? "danger" : "primary"}
+            size="md"
+            onClick={battleActive ? endBattle : startBattle}
+            disabled={actionLoading === "battle-start" || actionLoading === "battle-end"}
+          >
+            {battleActive ? "Terminar ronda" : "Iniciar ronda"}
+          </StudioButton>
         </div>
       </div>
 
-      {battleForm.winMode === "timed" && (
-        <div>
-          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Duración (minutos)
-          </span>
-          <input
-            type="number"
-            min={1}
-            value={battleForm.durationMin}
-            onChange={(e) => setBattleForm((f) => ({ ...f, durationMin: e.target.value }))}
-            className={battleInput}
-          />
-        </div>
-      )}
-      {battleForm.winMode === "firstToKills" && (
-        <div>
-          <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Kills para ganar
-          </span>
-          <input
-            type="number"
-            min={1}
-            value={battleForm.killTarget}
-            onChange={(e) => setBattleForm((f) => ({ ...f, killTarget: e.target.value }))}
-            className={battleInput}
-          />
-        </div>
-      )}
+      {/* Guía rápida paso a paso */}
+      <div className="border-b border-zinc-100 bg-zinc-50/80 px-4 py-2 text-xs text-zinc-500">
+        <b className="font-medium text-zinc-700">Cómo funciona:</b> 1) Define los 2 equipos, sus palabras clave y los poderes por regalo · 2) Pulsa <b className="font-medium text-zinc-700">Iniciar ronda</b> (guarda tu configuración y arranca el combate) · 3) Los espectadores se unen escribiendo la palabra clave en el chat.
+      </div>
 
-      <div>
-        <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          <input
-            type="checkbox"
-            checked={battleForm.autoFireEnabled}
-            onChange={(e) => setBattleForm((f) => ({ ...f, autoFireEnabled: e.target.checked }))}
-            className="h-4 w-4"
-          />
-          Auto-ataque (para que nunca se vea congelado sin regalos)
-        </label>
-        {battleForm.autoFireEnabled && (
-          <>
-            <button
-              type="button"
-              onClick={() => setShowAutoFireAdvanced((v) => !v)}
-              className="text-xs font-semibold text-slate-400 hover:text-slate-600"
-            >
-              {showAutoFireAdvanced ? "▾" : "▸"} Ajustes avanzados (cooldown/daño)
-            </button>
-            {showAutoFireAdvanced && (
-              <div className="mt-1.5 grid grid-cols-2 gap-2">
+      {/* Cuerpo a ancho completo en 2 columnas */}
+      <div className="grid gap-4 p-4 lg:grid-cols-2">
+        {/* Columna izquierda: marcador + prueba + equipos y reglas */}
+        <div className="flex flex-col gap-4">
+          {state.battle.roundStartedAt ? (
+            <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5">
+              <span className="mb-2 block text-xs font-semibold text-zinc-700">Marcador actual</span>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-0.5 rounded-lg border border-zinc-200 bg-white p-2.5 text-xs text-zinc-600">
+                  <span className="text-sm font-semibold text-zinc-950">{state.battle.teamAName}</span>
+                  <span className="tabular-nums">❤️ {battleOutcome.teamAHp} HP</span>
+                  <span className="tabular-nums">{battleOutcome.teamAAlive} vivos · {battleOutcome.teamAKills} kills</span>
+                </div>
+                <div className="flex flex-col gap-0.5 rounded-lg border border-zinc-200 bg-white p-2.5 text-xs text-zinc-600">
+                  <span className="text-sm font-semibold text-zinc-950">{state.battle.teamBName}</span>
+                  <span className="tabular-nums">❤️ {battleOutcome.teamBHp} HP</span>
+                  <span className="tabular-nums">{battleOutcome.teamBAlive} vivos · {battleOutcome.teamBKills} kills</span>
+                </div>
+              </div>
+              {battleOutcome.ended ? (
+                <p className="mt-2 text-xs font-semibold text-emerald-700">
+                  {battleOutcome.winner
+                    ? `Ganó ${battleOutcome.winner === "A" ? state.battle.teamAName : state.battle.teamBName}`
+                    : "Empate"}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {battleActive ? (
+            <div className="flex flex-col gap-3 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 p-3.5">
+              <div>
+                <span className="text-xs font-semibold text-zinc-900">Simulador en vivo</span>
+                <p className="mt-0.5 text-[11px] leading-snug text-zinc-500">
+                  Agrega bots a cada equipo y dispara cualquier poder con un clic para probar animaciones sin esperar regalos reales.
+                </p>
+              </div>
+              <div className="flex gap-2">
                 <input
-                  type="number"
-                  min={100}
-                  step={50}
-                  value={battleForm.autoFireCooldownMs}
-                  onChange={(e) => setBattleForm((f) => ({ ...f, autoFireCooldownMs: e.target.value }))}
-                  placeholder="Cooldown en ms (300 = metralleta)"
+                  value={testJoinName}
+                  onChange={(e) => setTestJoinName(e.target.value)}
+                  placeholder="Nombre o vacío = bot al azar"
+                  className={`${battleInput} flex-1`}
+                />
+                <StudioButton
+                  variant="secondary"
+                  size="md"
+                  onClick={() => joinTestFighter("A")}
+                  disabled={actionLoading === "battle-test-join"}
+                >
+                  + {state.battle.teamAName}
+                </StudioButton>
+                <StudioButton
+                  variant="secondary"
+                  size="md"
+                  onClick={() => joinTestFighter("B")}
+                  disabled={actionLoading === "battle-test-join"}
+                >
+                  + {state.battle.teamBName}
+                </StudioButton>
+              </div>
+              {rosterEntries.length > 0 ? (
+                <>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[11px] font-medium text-zinc-500">Actuar como</span>
+                    <select
+                      value={testActor}
+                      onChange={(e) => setTestActor(e.target.value)}
+                      className={battleInput}
+                    >
+                      {rosterEntries.map(([user, f]) => (
+                        <option key={user} value={user}>
+                          {f.team === "A" ? "[A]" : "[B]"} {f.displayName} · {f.hp}/{f.maxHp} HP
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(Object.keys(BATTLE_POWER_KIND_LABEL) as BattlePowerKind[]).map((kind) => (
+                      <StudioButton
+                        key={kind}
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => fireTestPower(kind)}
+                        disabled={!testActor || actionLoading === "battle-test-power"}
+                        className="h-8 justify-center text-[11px]"
+                      >
+                        {BATTLE_POWER_KIND_LABEL[kind]}
+                      </StudioButton>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-zinc-400">
+                  Agrega al menos un jugador a un equipo para probar los poderes.
+                </p>
+              )}
+            </div>
+          ) : null}
+
+          {/* Equipos y reglas */}
+          <div className="flex flex-col gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/40 p-3.5">
+            <span className="text-xs font-semibold text-zinc-700">Equipos y reglas</span>
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-zinc-500">Equipo A</span>
+                <input
+                  value={battleForm.teamAName}
+                  onChange={(e) => setBattleForm((f) => ({ ...f, teamAName: e.target.value }))}
+                  placeholder="Nombre equipo A"
                   className={battleInput}
                 />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-zinc-500">Equipo B</span>
+                <input
+                  value={battleForm.teamBName}
+                  onChange={(e) => setBattleForm((f) => ({ ...f, teamBName: e.target.value }))}
+                  placeholder="Nombre equipo B"
+                  className={battleInput}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-zinc-500">Palabra clave A</span>
+                <input
+                  value={battleForm.teamAKeyword}
+                  onChange={(e) => setBattleForm((f) => ({ ...f, teamAKeyword: e.target.value }))}
+                  placeholder="Ej. 1"
+                  className={battleInput}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-zinc-500">Palabra clave B</span>
+                <input
+                  value={battleForm.teamBKeyword}
+                  onChange={(e) => setBattleForm((f) => ({ ...f, teamBKeyword: e.target.value }))}
+                  placeholder="Ej. 2"
+                  className={battleInput}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-zinc-500">HP inicial</span>
                 <input
                   type="number"
                   min={1}
-                  value={battleForm.autoFireAmount}
-                  onChange={(e) => setBattleForm((f) => ({ ...f, autoFireAmount: e.target.value }))}
-                  placeholder="Daño por auto-ataque"
+                  value={battleForm.maxHp}
+                  onChange={(e) => setBattleForm((f) => ({ ...f, maxHp: e.target.value }))}
                   className={battleInput}
                 />
-              </div>
-            )}
-          </>
-        )}
-      </div>
-
-      <div>
-        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Fondo (solo vista dedicada — /overlay/{overlayToken}/battle)
-        </span>
-        <div className="flex gap-2">
-          <input
-            value={battleForm.backgroundUrl}
-            onChange={(e) => setBattleForm((f) => ({ ...f, backgroundUrl: e.target.value }))}
-            placeholder="https://…"
-            className={battleInput}
-          />
-          <label
-            className={`flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 ${
-              battleBgUploading ? "pointer-events-none opacity-60" : ""
-            }`}
-          >
-            {battleBgUploading ? "Subiendo…" : "⬆ Subir"}
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) uploadBattleBackground(f);
-                e.target.value = "";
-              }}
-            />
-          </label>
-        </div>
-        {battleBgError && <p className="mt-1 text-xs text-rose-600">{battleBgError}</p>}
-      </div>
-
-      <div className="rounded-xl border border-slate-200 bg-white p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            Regalo → poder
-          </span>
-          <button
-            type="button"
-            onClick={() =>
-              setBattleForm((f) => ({
-                ...f,
-                giftPowerMap: [...f.giftPowerMap, { ...DEFAULT_BATTLE_POWER_ROW, giftName: "" }],
-              }))
-            }
-            className="text-xs font-bold text-amber-600"
-          >
-            + agregar
-          </button>
-        </div>
-        {giftCatalog.length > 0 && (
-          <datalist id="tiktok-gift-names">
-            {giftCatalog.map((g) => (
-              <option key={g.id} value={g.name} />
-            ))}
-          </datalist>
-        )}
-        <div className="space-y-2.5">
-          {battleForm.giftPowerMap.map((row, i) => {
-            const typed = row.giftName.trim().toLowerCase();
-            const matchedGift = typed
-              ? giftCatalog.find((g) => g.name.trim().toLowerCase() === typed)
-              : undefined;
-            const catalogReady = giftCatalog.length > 0;
-            const setGiftName = (value: string) =>
-              setBattleForm((f) => ({
-                ...f,
-                giftPowerMap: f.giftPowerMap.map((r, idx) =>
-                  idx === i ? { ...r, giftName: value } : r
-                ),
-              }));
-            return (
-            <div key={i} className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-              <div className="flex min-w-0 flex-col gap-0.5">
-                {catalogReady ? (
-                  <select
-                    value={row.giftName}
-                    onChange={(e) => setGiftName(e.target.value)}
-                    className={battleInput}
-                  >
-                    <option value="">— Elegí un regalo —</option>
-                    {giftCatalog.map((g) => (
-                      <option key={g.id} value={g.name}>
-                        {g.name} ({g.diamondCount}💎)
-                      </option>
-                    ))}
-                    {row.giftName && !matchedGift && (
-                      <option value={row.giftName}>{row.giftName} (guardado, no está en el catálogo)</option>
-                    )}
-                  </select>
-                ) : (
-                  <>
-                    <input
-                      value={row.giftName}
-                      onChange={(e) => setGiftName(e.target.value)}
-                      list="tiktok-gift-names"
-                      placeholder="Nombre exacto del regalo"
-                      className={battleInput}
-                    />
-                    <span className="text-[10px] font-semibold text-slate-400">
-                      Catálogo no disponible — escribí el nombre exacto del regalo
-                    </span>
-                  </>
-                )}
-              </div>
-              <div className="flex flex-wrap items-end gap-2">
-                {battlePowerRowFields(
-                  row,
-                  (next) =>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-zinc-500">Modo de victoria</span>
+                <select
+                  value={battleForm.winMode}
+                  onChange={(e) =>
                     setBattleForm((f) => ({
                       ...f,
-                      giftPowerMap: f.giftPowerMap.map((r, idx) => (idx === i ? { ...r, ...next } : r)),
-                    })),
-                  () =>
-                    setBattleForm((f) => ({
-                      ...f,
-                      giftPowerMap: f.giftPowerMap.filter((_, idx) => idx !== i),
+                      winMode: e.target.value as typeof f.winMode,
                     }))
-                )}
-              </div>
+                  }
+                  className={battleInput}
+                >
+                  <option value="timed">Por tiempo</option>
+                  <option value="elimination">Eliminación</option>
+                  <option value="firstToKills">Primero a N kills</option>
+                  <option value="sandbox">Sandbox (manual)</option>
+                </select>
+              </label>
             </div>
-            );
-          })}
-          {battleForm.giftPowerMap.length === 0 && (
-            <p className="text-xs text-slate-400">
-              Sin regalos mapeados — ningún regalo va a disparar un poder todavía.
-            </p>
-          )}
+
+            {battleForm.winMode === "timed" ? (
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-zinc-500">Duración (minutos)</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={battleForm.durationMin}
+                  onChange={(e) => setBattleForm((f) => ({ ...f, durationMin: e.target.value }))}
+                  className={battleInput}
+                />
+              </label>
+            ) : null}
+            {battleForm.winMode === "firstToKills" ? (
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] font-medium text-zinc-500">Kills para ganar</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={battleForm.killTarget}
+                  onChange={(e) => setBattleForm((f) => ({ ...f, killTarget: e.target.value }))}
+                  className={battleInput}
+                />
+              </label>
+            ) : null}
+
+            <div className="border-t border-zinc-200/80 pt-2.5">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-700">
+                <input
+                  type="checkbox"
+                  checked={battleForm.autoFireEnabled}
+                  onChange={(e) => setBattleForm((f) => ({ ...f, autoFireEnabled: e.target.checked }))}
+                  className="h-4 w-4 accent-zinc-900"
+                />
+                Auto-ataque continuo (evita que la arena quede congelada sin regalos)
+              </label>
+              {battleForm.autoFireEnabled ? (
+                <div className="mt-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowAutoFireAdvanced((v) => !v)}
+                    className="text-xs font-medium text-zinc-500 hover:text-zinc-900"
+                  >
+                    {showAutoFireAdvanced ? "▾" : "▸"} Ajustes avanzados (cooldown / daño)
+                  </button>
+                  {showAutoFireAdvanced ? (
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] text-zinc-500">Cooldown (ms)</span>
+                        <input
+                          type="number"
+                          min={100}
+                          step={50}
+                          value={battleForm.autoFireCooldownMs}
+                          onChange={(e) => setBattleForm((f) => ({ ...f, autoFireCooldownMs: e.target.value }))}
+                          className={battleInput}
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] text-zinc-500">Daño por disparo</span>
+                        <input
+                          type="number"
+                          min={1}
+                          value={battleForm.autoFireAmount}
+                          onChange={(e) => setBattleForm((f) => ({ ...f, autoFireAmount: e.target.value }))}
+                          className={battleInput}
+                        />
+                      </label>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        {/* Columna derecha: poderes por regalo + fondo */}
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/40 p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-700">Regalos → Poderes</span>
+              <StudioButton
+                variant="secondary"
+                size="xs"
+                onClick={() =>
+                  setBattleForm((f) => ({
+                    ...f,
+                    giftPowerMap: [...f.giftPowerMap, { ...DEFAULT_BATTLE_POWER_ROW, giftName: "" }],
+                  }))
+                }
+              >
+                <Plus className="h-3.5 w-3.5" /> Agregar regalo
+              </StudioButton>
+            </div>
+            {giftCatalog.length > 0 && (
+              <datalist id="tiktok-gift-names">
+                {giftCatalog.map((g) => (
+                  <option key={g.id} value={g.name} />
+                ))}
+              </datalist>
+            )}
+            <div className="space-y-2.5">
+              {battleForm.giftPowerMap.map((row, i) => {
+                const typed = row.giftName.trim().toLowerCase();
+                const matchedGift = typed
+                  ? giftCatalog.find((g) => g.name.trim().toLowerCase() === typed)
+                  : undefined;
+                const catalogReady = giftCatalog.length > 0;
+                const setGiftName = (value: string) =>
+                  setBattleForm((f) => ({
+                    ...f,
+                    giftPowerMap: f.giftPowerMap.map((r, idx) =>
+                      idx === i ? { ...r, giftName: value } : r
+                    ),
+                  }));
+                return (
+                  <div key={i} className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-2.5">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      {catalogReady ? (
+                        <select
+                          value={row.giftName}
+                          onChange={(e) => setGiftName(e.target.value)}
+                          className={battleInput}
+                        >
+                          <option value="">— Elige un regalo —</option>
+                          {giftCatalog.map((g) => (
+                            <option key={g.id} value={g.name}>
+                              {g.name} ({g.diamondCount}💎)
+                            </option>
+                          ))}
+                          {row.giftName && !matchedGift && (
+                            <option value={row.giftName}>{row.giftName} (guardado, fuera de catálogo)</option>
+                          )}
+                        </select>
+                      ) : (
+                        <>
+                          <input
+                            value={row.giftName}
+                            onChange={(e) => setGiftName(e.target.value)}
+                            list="tiktok-gift-names"
+                            placeholder="Nombre exacto del regalo"
+                            className={battleInput}
+                          />
+                          <span className="text-[11px] text-zinc-400">
+                            Catálogo no disponible — escribe el nombre exacto del regalo
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-end gap-2">
+                      {battlePowerRowFields(
+                        row,
+                        (next) =>
+                          setBattleForm((f) => ({
+                            ...f,
+                            giftPowerMap: f.giftPowerMap.map((r, idx) => (idx === i ? { ...r, ...next } : r)),
+                          })),
+                        () =>
+                          setBattleForm((f) => ({
+                            ...f,
+                            giftPowerMap: f.giftPowerMap.filter((_, idx) => idx !== i),
+                          }))
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {battleForm.giftPowerMap.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-zinc-200 bg-white px-3 py-4 text-center text-xs text-zinc-400">
+                  Sin regalos asignados todavía. Pulsa “Agregar regalo” para vincular un regalo a un poder.
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-xl border border-zinc-200/80 bg-zinc-50/40 p-3.5">
+            <span className="text-xs font-semibold text-zinc-700">Fondo dedicado</span>
+            <span className="text-[11px] text-zinc-400">
+              Solo aplica en la ruta dedicada <code className="rounded bg-zinc-100 px-1 py-0.5">/overlay/{overlayToken}/battle</code>
+            </span>
+            <div className="flex gap-2">
+              <input
+                value={battleForm.backgroundUrl}
+                onChange={(e) => setBattleForm((f) => ({ ...f, backgroundUrl: e.target.value }))}
+                placeholder="https://…"
+                className={battleInput}
+              />
+              <label
+                className={`inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 ${
+                  battleBgUploading ? "pointer-events-none opacity-60" : ""
+                }`}
+              >
+                {battleBgUploading ? "Subiendo…" : "Subir"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) uploadBattleBackground(f);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+            {battleBgError ? <p className="text-xs text-rose-600">{battleBgError}</p> : null}
+          </div>
         </div>
       </div>
-
-      <button
-        type="button"
-        onClick={saveBattleConfig}
-        disabled={actionLoading === "battle-config"}
-        className="h-11 w-full rounded-xl bg-slate-900 text-sm font-bold text-white active:bg-slate-800 disabled:opacity-40"
-      >
-        Guardar configuración
-      </button>
-
-      <p className="text-[11px] leading-snug text-slate-400">
-        Los espectadores se unen comentando la palabra clave de su equipo. "Iniciar
-        ronda" vacía el roster y arranca de nuevo — cambia la configuración ANTES
-        de iniciar.
-      </p>
-    </div>
+    </section>
   );
 
   const renderedResults =
@@ -2589,23 +2429,23 @@ export default function LiveDeskClient({
               ) : null}
             </div>
             <div className="p-1.5">
-              <div className="truncate text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+              <div className="truncate text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
                 {item.code}
               </div>
-              <div className="truncate text-[11px] font-medium text-slate-800">
+              <div className="truncate text-[11px] font-medium text-zinc-900">
                 {item.name}
               </div>
               {item.alternateArt ? (
-                <div className="truncate text-[10px] text-slate-400">
+                <div className="truncate text-[10px] text-zinc-400">
                   {item.alternateArt}
                 </div>
               ) : item.setTitle ? (
-                <div className="truncate text-[10px] text-slate-400">
+                <div className="truncate text-[10px] text-zinc-400">
                   {item.setTitle}
                 </div>
               ) : null}
               {item.price != null ? (
-                <div className="mt-0.5 truncate text-[10px] font-semibold text-emerald-700">
+                <div className="mt-0.5 truncate text-[10px] font-semibold tabular-nums text-emerald-700">
                   {new Intl.NumberFormat("en-US", {
                     style: "currency",
                     currency: item.priceCurrency || "USD",
@@ -2639,6 +2479,7 @@ export default function LiveDeskClient({
 
   const clearSearch = () => {
     setSearch("");
+    setFSetCode("");
     setFColors([]);
     setFRarities([]);
     setFCategories([]);
@@ -2646,29 +2487,16 @@ export default function LiveDeskClient({
   };
 
   const searchInput = (
-    <div className="relative">
-      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-      <input
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-        placeholder={
-          searchMode === "cards"
-            ? "Busca por nombre o código…"
-            : "Busca productos por nombre…"
-        }
-        className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-12 text-base text-slate-900 outline-none transition focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
-      />
-      {search ? (
-        <button
-          type="button"
-          onClick={() => setSearch("")}
-          aria-label="Borrar búsqueda"
-          className="absolute right-2.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      ) : null}
-    </div>
+    <StudioSearchInput
+      value={search}
+      onChange={setSearch}
+      placeholder={
+        searchMode === "cards"
+          ? "Busca por nombre o código…"
+          : "Busca productos por nombre…"
+      }
+      containerClassName="w-full"
+    />
   );
 
   const filterGroup = (
@@ -2678,7 +2506,7 @@ export default function LiveDeskClient({
     setSelected: (v: string[]) => void
   ) => (
     <div>
-      <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+      <div className="mb-1.5 text-[11px] font-medium text-zinc-500">
         {title}
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -2695,10 +2523,10 @@ export default function LiveDeskClient({
                     : [...selected, o.value]
                 )
               }
-              className={`rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+              className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                 on
-                  ? "border-amber-400 bg-amber-100 text-amber-800"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  ? "border-zinc-900 bg-zinc-900 text-white"
+                  : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50"
               }`}
             >
               {o.label}
@@ -2712,57 +2540,36 @@ export default function LiveDeskClient({
   const searchFilters = (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
-          {(
-            [
-              ["cards", "Cartas"],
-              ["products", "Productos"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setSearchMode(key)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-bold transition ${
-                searchMode === key
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-500 hover:bg-slate-100"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <button
-          type="button"
+        <StudioSegmented
+          value={searchMode}
+          onChange={setSearchMode}
+          options={[
+            { value: "cards", label: "Cartas" },
+            { value: "products", label: "Productos" },
+          ]}
+        />
+        <StudioButton
+          variant={anyFilter ? "primary" : "secondary"}
+          size="sm"
           onClick={() => setShowFilters((v) => !v)}
           disabled={searchMode !== "cards"}
-          className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-bold transition ${
-            anyFilter
-              ? "border-amber-400 bg-amber-50 text-amber-800"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          } ${searchMode !== "cards" ? "cursor-not-allowed opacity-40" : ""}`}
         >
-          <SlidersHorizontal className="h-4 w-4" />
+          <SlidersHorizontal className="h-3.5 w-3.5" />
           Filtros
           {anyFilter ? (
-            <span className="rounded-full bg-amber-400 px-1.5 text-[11px] font-black text-slate-900">
+            <span className="rounded bg-white/20 px-1.5 text-[11px] font-semibold tabular-nums">
               {fColors.length + fRarities.length + fCategories.length + fAltArts.length}
             </span>
           ) : null}
-        </button>
+        </StudioButton>
         {anyFilter || search ? (
-          <button
-            type="button"
-            onClick={clearSearch}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800"
-          >
+          <StudioButton variant="ghost" size="sm" onClick={clearSearch}>
             <X className="h-3.5 w-3.5" /> Limpiar
-          </button>
+          </StudioButton>
         ) : null}
       </div>
       {showFilters ? (
-        <div className="mt-2 space-y-3 rounded-2xl border border-slate-200 bg-white p-3">
+        <div className="mt-2.5 space-y-3 rounded-xl border border-zinc-200 bg-white p-3.5">
           {filterGroup("Color", colorOptions, fColors, setFColors)}
           {filterGroup("Rareza", rarityOptions, fRarities, setFRarities)}
           {filterGroup("Categoría", categoryOptions, fCategories, setFCategories)}
@@ -2775,7 +2582,7 @@ export default function LiveDeskClient({
         </div>
       ) : null}
       {searchMode === "products" ? (
-        <div className="mt-2 rounded-2xl border border-slate-200 bg-white p-3 text-xs text-slate-500">
+        <div className="mt-2.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-500">
           Productos usa el mismo overlay que cartas. Puedes mostrar sellados y
           otros productos con imagen, set y market price.
         </div>
@@ -2786,7 +2593,7 @@ export default function LiveDeskClient({
   const resultsFooter =
     renderedResults.length > 0 ? (
       <div className="mt-3 flex items-center justify-center gap-3 pb-2">
-        <span className="text-xs font-semibold text-slate-500">
+        <span className="text-xs font-medium tabular-nums text-zinc-500">
           {visibleCount}{" "}
           {searchMode === "cards"
             ? `carta${visibleCount === 1 ? "" : "s"}`
@@ -2794,39 +2601,37 @@ export default function LiveDeskClient({
         </span>
         {searchMode === "cards" ? (
           resultBaseCount >= searchLimit ? (
-            <button
-              type="button"
+            <StudioButton
+              variant="primary"
+              size="sm"
               onClick={() => setSearchLimit((l) => l + 60)}
               disabled={searchLoading}
-              className="rounded-xl bg-slate-900 px-4 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
             >
               {searchLoading ? "Cargando…" : "Mostrar más"}
-            </button>
+            </StudioButton>
           ) : null
         ) : visibleTotalCount != null && productResults.length < visibleTotalCount ? (
-          <button
-            type="button"
+          <StudioButton
+            variant="primary"
+            size="sm"
             onClick={() => setProductPage((page) => page + 1)}
             disabled={productLoading}
-            className="rounded-xl bg-slate-900 px-4 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
           >
             {productLoading ? "Cargando…" : "Mostrar más"}
-          </button>
+          </StudioButton>
         ) : null}
       </div>
     ) : null;
 
   const emptyOrLoading = isResultsLoading ? (
-    <div className="flex items-center gap-2 py-10 text-sm text-slate-500">
-      <Loader2 className="h-4 w-4 animate-spin" /> Buscando…
+    <div className="flex items-center justify-center gap-2 py-12 text-xs text-zinc-500">
+      <Loader2 className="h-4 w-4 animate-spin" /> Cargando cartas…
     </div>
   ) : (
-    <div className="rounded-2xl border border-dashed border-slate-200 bg-white/70 px-4 py-12 text-center text-sm text-slate-500">
-      {searchMode === "cards" && search.trim().length < 2 && !anyFilter
-        ? "Escribe al menos 2 caracteres o usa un filtro para buscar."
-        : searchMode === "cards"
-          ? "No encontramos cartas con esos criterios."
-          : "No encontramos productos con esos criterios."}
+    <div className="rounded-xl border border-dashed border-zinc-200 bg-white px-4 py-12 text-center text-sm text-zinc-500">
+      {searchMode === "cards"
+        ? "No encontramos cartas con esos filtros."
+        : "No encontramos productos con esos criterios."}
     </div>
   );
 
@@ -2862,208 +2667,289 @@ export default function LiveDeskClient({
     </div>
   );
 
-  // Carta/producto en vivo: ficha compacta (header en tablet/desktop, fila en móvil).
+  // Carta/producto en vivo: solo aparece cuando SÍ hay algo en OBS (cero espacio muerto).
   const liveCardChip = liveCard ? (
-    <div className="flex min-w-0 items-center gap-2.5 rounded-xl bg-slate-900 py-1.5 pl-3 pr-1.5 text-white shadow-sm">
-      <span className="relative flex h-2.5 w-2.5 shrink-0">
+    <div className="flex h-8 max-w-[260px] min-w-0 items-center gap-2 rounded-lg bg-zinc-900 pl-2.5 pr-1 text-white">
+      <span className="relative flex h-2 w-2 shrink-0">
         <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60" />
-        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
       </span>
-      <span className="hidden shrink-0 text-[10px] font-bold uppercase tracking-wider text-rose-300 sm:inline">
-        En vivo
-      </span>
-      <span className="min-w-0 truncate text-sm font-semibold">
-        <span className="tabular-nums">{liveCard.code}</span>
+      <span className="min-w-0 truncate text-xs font-medium">
+        <span className="font-semibold tabular-nums">{liveCard.code}</span>
         <span className="text-white/40"> · </span>
         {liveCard.name}
       </span>
-      {liveCard.setTitle ? (
-        <span className="hidden min-w-0 shrink truncate text-xs text-white/45 2xl:inline">{liveCard.setTitle}</span>
-      ) : null}
       <button
         type="button"
         onClick={() => runAction({ action: "clear_card" }, "clear")}
         aria-label="Quitar carta del overlay"
-        className={`ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-white/10 px-2 text-xs font-bold transition hover:bg-rose-600 ${FOCUS_RING}`}
+        className={`ml-auto inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-white/10 px-1.5 text-[11px] font-medium transition-colors hover:bg-rose-600 ${FOCUS_RING}`}
       >
-        <X className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">Quitar</span>
+        <X className="h-3 w-3" />
+        <span className="hidden 2xl:inline">Quitar</span>
       </button>
     </div>
-  ) : (
-    <div className="flex min-w-0 items-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-1.5 text-sm text-slate-400">
-      <span className="h-2 w-2 shrink-0 rounded-full bg-slate-300" />
-      <span className="truncate">Sin carta ni producto en vivo</span>
-    </div>
+  ) : null;
+
+  const obsLayersControl = (
+    <ObsLayersPopover
+      liveCard={liveCard}
+      onClearCard={() => void runAction({ action: "clear_card" }, "clear")}
+      countersEnabled={state.countersEnabled}
+      countersCount={state.counters.length}
+      onToggleCounters={() =>
+        void runAction({ action: "set_counters_enabled", enabled: !state.countersEnabled }, "counters-enabled")
+      }
+      duelActive={Boolean(state.duel?.active)}
+      onToggleDuel={() =>
+        void runAction({ action: "duel_active", active: !state.duel?.active }, "duel-active")
+      }
+      colorBreakActive={Boolean(state.colorBreak?.active)}
+      onToggleColorBreak={() =>
+        void runAction({ action: "color_break_active", active: !state.colorBreak?.active }, "cb-active")
+      }
+      queue={streamQueue}
+      streamAct={streamAct}
+      streamBusy={streamBusy}
+      focusPoll={focusPoll}
+      overlayUrl={overlayUrl}
+      actionLoading={actionLoading}
+    />
   );
 
   return (
-    // Llena exactamente el área bajo la barra del sitio (ClientLayout) y maneja
-    // su propio scroll: así el fondo, el header y las pestañas no se mueven.
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-slate-50 text-slate-900">
-      {/* Header: marca + estado · carta en vivo · overlay */}
-      <header className="z-30 shrink-0 border-b border-slate-200 bg-white">
-        <div className="flex h-14 items-center gap-3 px-3 sm:px-4 xl:px-6">
-          <div className="flex shrink-0 items-center gap-2.5">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-slate-900 text-white">
-              <Radio className="h-4 w-4" />
-            </span>
-            <span className="text-[15px] font-bold tracking-tight text-slate-900">{embedded ? "Overlay" : "Live Desk"}</span>
-            <span
-              title={socketConnected ? "En vivo por socket" : "Modo polling"}
-              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
-                socketConnected
-                  ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                  : "bg-slate-100 text-slate-500 ring-1 ring-slate-200"
-              }`}
-            >
-              <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  socketConnected ? "animate-pulse bg-emerald-500" : "bg-slate-400"
-                }`}
-              />
-              {socketConnected ? "Socket" : "Polling"}
-            </span>
-            <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500 ring-1 ring-slate-200 sm:inline">
-              {region || "US"}
-            </span>
-          </div>
-
-          <div className="hidden min-w-0 flex-1 justify-center md:flex">
-            <div className="w-full max-w-xl min-w-0">{liveCardChip}</div>
-          </div>
-
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0">
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-zinc-50 text-zinc-950">
+      {/* Header móvil/tablet (o standalone): en desktop embedded se fusiona con la barra de pestañas */}
+      <header className={`z-30 shrink-0 border-b border-zinc-200 bg-white ${embedded ? "xl:hidden" : ""}`}>
+        <div className="flex h-11 items-center gap-2 px-3 sm:px-4">
+          {liveCardChip ? <div className="min-w-0 flex-1">{liveCardChip}</div> : <div className="flex-1" />}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {obsLayersControl}
             {overlayUrl ? (
-              <>
-                <button
-                  type="button"
-                  onClick={handleCopyOverlayUrl}
-                  title="Copiar URL del overlay"
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:px-3 ${FOCUS_RING}`}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  <span className="hidden lg:inline">
-                    {copyStatus === "copied" ? "¡Copiada!" : "Overlay URL"}
-                  </span>
-                </button>
-                <a
-                  href={overlayUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  title="Abrir overlay"
-                  aria-label="Abrir overlay en otra pestaña"
-                  className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 ${FOCUS_RING}`}
-                >
-                  <ExternalLink className="h-4 w-4" />
-                </a>
-              </>
+              <a
+                href={overlayUrl}
+                target="_blank"
+                rel="noreferrer"
+                title="Abrir vista previa del overlay"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 hover:text-zinc-950"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Ver overlay</span>
+              </a>
             ) : null}
           </div>
         </div>
       </header>
 
       {!overlayToken ? (
-        <div className="shrink-0 border-b border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-900">
+        <div className="shrink-0 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-900">
           Falta configurar <code className="font-semibold">{tokenEnvKey}</code> para habilitar el overlay.
         </div>
       ) : null}
 
-      {/* ===================== DESKTOP (≥ xl) — pestañas + contenido ======== */}
+      {/* ===================== DESKTOP (≥ xl) — barra única 44px + contenido ======== */}
       <div className="hidden min-h-0 flex-1 flex-col xl:flex">
-        <nav
-          role="tablist"
-          aria-label="Secciones del Live Desk"
-          className="flex shrink-0 gap-1 border-b border-slate-200 bg-white px-4 xl:px-6"
-        >
-          {deskTabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = desktopTab === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setDesktopTab(tab.key)}
-                className={`relative inline-flex h-12 items-center gap-2 rounded-t-lg px-3.5 text-sm font-semibold transition ${FOCUS_RING} ${
-                  active ? "text-slate-900" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
-                }`}
-              >
-                <Icon className={`h-4 w-4 ${active ? "text-slate-900" : "text-slate-400"}`} />
-                {tab.label}
-                <span
-                  className={`absolute inset-x-2 -bottom-px h-0.5 rounded-full transition ${
-                    active ? "bg-slate-900" : "bg-transparent"
-                  }`}
-                />
-              </button>
-            );
-          })}
-        </nav>
+        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4">
+          <nav role="tablist" aria-label="Secciones del overlay" className="flex h-full min-w-0 items-center gap-0.5 overflow-x-auto">
+            {deskTabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = desktopTab === tab.key;
+              const anyGameLive =
+                Boolean(state.duel?.active) ||
+                Boolean(state.colorBreak?.active);
+              const countersLive = state.countersEnabled && state.counters.length > 0;
+              const showPollLive = tab.key === "polls" && activePollVotes !== null;
+              const showGameLive = tab.key === "games" && anyGameLive;
+              const showCountersLive = tab.key === "counters" && countersLive;
 
-        {/* Solo esta zona hace scroll. */}
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setDesktopTab(tab.key)}
+                  className={`relative inline-flex h-full shrink-0 items-center gap-1.5 px-2.5 text-[13px] font-medium transition-colors ${FOCUS_RING} ${
+                    active ? "font-semibold text-zinc-950" : "text-zinc-500 hover:text-zinc-900"
+                  }`}
+                >
+                  <Icon className={`h-3.5 w-3.5 ${active ? "text-zinc-900" : "text-zinc-400"}`} />
+                  {tab.label}
+                  {showPollLive ? (
+                    <span className="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-sky-700">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-500" />
+                      {activePollVotes}
+                    </span>
+                  ) : null}
+                  {showGameLive ? (
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" title="Juego activo en OBS" />
+                  ) : null}
+                  {showCountersLive ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" title="Contadores visibles en OBS" />
+                  ) : null}
+                  <span
+                    className={`absolute inset-x-2 bottom-0 h-0.5 rounded-full transition-colors ${
+                      active ? "bg-zinc-950" : "bg-transparent"
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Barra limpia: carta activa (solo si hay) + En OBS + Ver overlay + Fila */}
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+            {liveCardChip}
+            {obsLayersControl}
+            {overlayUrl ? (
+              <a
+                href={overlayUrl}
+                target="_blank"
+                rel="noreferrer"
+                title="Abrir vista previa del overlay en otra pestaña"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 hover:text-zinc-950"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span className="hidden 2xl:inline">Ver overlay</span>
+              </a>
+            ) : null}
+            {headerExtra}
+          </div>
+        </div>
+
+        {/* Solo esta zona hace scroll — ancho completo y padding uniforme */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
-          <div className={`mx-auto w-full px-6 py-6 2xl:px-8 ${activeDeskTab.width}`}>
-            <DeskSectionHeader
-              icon={activeDeskTab.icon}
-              title={activeDeskTab.key === "orders" ? "Órdenes y fila" : activeDeskTab.label}
-              description={activeDeskTab.description}
-              actions={
-                desktopTab === "scenes" && state.scenes.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => runAction({ action: "clear_scenes" }, "clear-scenes")}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 ${FOCUS_RING}`}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" /> Limpiar escenas
-                  </button>
-                ) : null
-              }
-            />
+          <div className="w-full px-4 py-4 sm:px-5">
             {desktopTab === "cards" ? (
               <>
-                <div className="mb-4 max-w-2xl">{searchInput}</div>
-                {searchBody}
+                <div className="mb-3 flex flex-wrap items-center gap-2">
+                  <div className="min-w-[200px] flex-1">{searchInput}</div>
+                  {searchMode === "cards" ? (
+                    <StudioSelect
+                      aria-label="Filtrar por set"
+                      value={fSetCode}
+                      onChange={(e) => setFSetCode(e.target.value)}
+                      className="w-auto max-w-[200px] text-xs"
+                    >
+                      <option value="">Todos los sets</option>
+                      {(setsList ?? []).map((s) => (
+                        <option key={s.id} value={s.code ?? s.title}>
+                          {s.code ? `${s.code} · ${s.title}` : s.title}
+                        </option>
+                      ))}
+                    </StudioSelect>
+                  ) : null}
+                  <StudioSegmented
+                    value={searchMode}
+                    onChange={setSearchMode}
+                    options={[
+                      { value: "cards", label: "Cartas" },
+                      { value: "products", label: "Productos" },
+                    ]}
+                  />
+                  <StudioButton
+                    variant={fColors.length + fRarities.length + fCategories.length + fAltArts.length > 0 ? "primary" : "secondary"}
+                    size="md"
+                    onClick={() => setShowFilters((v) => !v)}
+                    disabled={searchMode !== "cards"}
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                    Filtros
+                    {fColors.length + fRarities.length + fCategories.length + fAltArts.length > 0 ? (
+                      <span className="rounded bg-white/20 px-1.5 text-[11px] font-semibold tabular-nums">
+                        {fColors.length + fRarities.length + fCategories.length + fAltArts.length}
+                      </span>
+                    ) : null}
+                  </StudioButton>
+                  {anyFilter || search ? (
+                    <StudioButton variant="ghost" size="md" onClick={clearSearch}>
+                      <X className="h-3.5 w-3.5" /> Limpiar
+                    </StudioButton>
+                  ) : null}
+                </div>
+                {showFilters ? (
+                  <div className="mb-3 space-y-3 rounded-xl border border-zinc-200 bg-white p-3.5">
+                    {filterGroup("Color", colorOptions, fColors, setFColors)}
+                    {filterGroup("Rareza", rarityOptions, fRarities, setFRarities)}
+                    {filterGroup("Categoría", categoryOptions, fCategories, setFCategories)}
+                    {filterGroup("Arte alterno", altArtOptions.slice(0, 12), fAltArts, setFAltArts)}
+                  </div>
+                ) : null}
+                {searchMode === "products" ? (
+                  <div className="mb-3 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-500">
+                    Productos usa el mismo overlay que cartas. Puedes mostrar sellados y otros productos con imagen, set y market price.
+                  </div>
+                ) : null}
+                {renderedResults.length > 0 ? (
+                  <>
+                    {resultsGrid}
+                    {resultsFooter}
+                  </>
+                ) : (
+                  emptyOrLoading
+                )}
               </>
+            ) : desktopTab === "polls" ? (
+              <div className="w-full">{pollsPanel}</div>
             ) : desktopTab === "counters" ? (
-              <div className="flex flex-col gap-6">
-                <LiveCountersManager
-                  variant="desktop"
-                  counters={state.counters}
-                  enabled={state.countersEnabled}
-                  runAction={runAction}
-                  actionLoading={actionLoading}
-                />
-                <ColorBreakPanel
-                  variant="desktop"
-                  colorBreak={state.colorBreak}
-                  runAction={runAction}
-                  actionLoading={actionLoading}
-                />
-              </div>
-            ) : desktopTab === "duel" ? (
-              <div className="flex flex-col gap-6">
-                {sandbox ? <SandboxPanel overlayToken={overlayToken} onChanged={() => loadState().catch(() => {})} /> : null}
-                <DuelPanel
-                  variant="desktop"
-                  duel={state.duel}
-                  queue={state.orderQueue}
-                  runAction={runAction}
-                  actionLoading={actionLoading}
-                />
+              <LiveCountersManager
+                variant="desktop"
+                counters={state.counters}
+                enabled={state.countersEnabled}
+                runAction={runAction}
+                actionLoading={actionLoading}
+              />
+            ) : desktopTab === "games" ? (
+              <div className="flex w-full flex-col gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StudioSegmented
+                    value={gameTab}
+                    onChange={setGameTab}
+                    options={[
+                      {
+                        value: "duel",
+                        label: "Duelo 1vs1",
+                        dot: state.duel?.active ? "bg-emerald-500 animate-pulse" : undefined,
+                      },
+                      {
+                        value: "color_break",
+                        label: "Break de colores",
+                        dot: state.colorBreak?.active ? "bg-emerald-500 animate-pulse" : undefined,
+                      },
+                    ]}
+                  />
+                  <span className="text-xs text-zinc-400">
+                    Controla visibilidad desde «En OBS» o con el interruptor de cada juego
+                  </span>
+                </div>
+
+                {gameTab === "duel" ? (
+                  <div className="flex w-full flex-col gap-4">
+                    {sandbox ? <SandboxPanel overlayToken={overlayToken} onChanged={() => loadState().catch(() => {})} /> : null}
+                    <DuelPanel
+                      variant="desktop"
+                      duel={state.duel}
+                      queue={state.orderQueue}
+                      runAction={runAction}
+                      actionLoading={actionLoading}
+                    />
+                  </div>
+                ) : (
+                  <ColorBreakPanel
+                    variant="desktop"
+                    colorBreak={state.colorBreak}
+                    runAction={runAction}
+                    actionLoading={actionLoading}
+                  />
+                )}
               </div>
             ) : desktopTab === "scenes" ? (
               scenesPanel
-            ) : desktopTab === "orders" ? (
-              <div className="flex flex-col gap-6">
+            ) : (
+              <div className="flex flex-col gap-4">
                 {sandbox ? <SandboxPanel overlayToken={overlayToken} onChanged={() => loadState().catch(() => {})} /> : null}
                 <LiveOrdersPanel />
               </div>
-            ) : desktopTab === "bracket" ? (
-              bracketPanel
-            ) : (
-              battlePanel
             )}
           </div>
         </div>
@@ -3507,36 +3393,59 @@ export default function LiveDeskClient({
               </>
             )}
           </div>
-        ) : mobileTab === "effects" ? (
+        ) : mobileTab === "polls" ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
+            {pollsPanel}
+          </div>
+        ) : mobileTab === "games" ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
+            <StudioSegmented
+              fullWidth
+              value={gameTab}
+              onChange={setGameTab}
+              options={[
+                { value: "duel", label: "Duelo 1vs1", dot: state.duel?.active ? "bg-emerald-500" : undefined },
+                { value: "color_break", label: "Break de colores", dot: state.colorBreak?.active ? "bg-emerald-500" : undefined },
+              ]}
+            />
+            {gameTab === "duel" ? (
+              <DuelPanel
+                variant="mobile"
+                duel={state.duel}
+                queue={state.orderQueue}
+                runAction={runAction}
+                actionLoading={actionLoading}
+              />
+            ) : (
+              <ColorBreakPanel
+                variant="mobile"
+                colorBreak={state.colorBreak}
+                runAction={runAction}
+                actionLoading={actionLoading}
+              />
+            )}
+          </div>
+        ) : mobileTab === "scenes" ? (
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
             {scenesPanel}
             {state.scenes.length > 0 ? (
-              <button
-                type="button"
-                onClick={() =>
-                  runAction({ action: "clear_scenes" }, "clear-scenes")
-                }
-                className="h-11 shrink-0 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-500 active:bg-slate-50"
+              <StudioButton
+                variant="secondary"
+                size="md"
+                onClick={() => runAction({ action: "clear_scenes" }, "clear-scenes")}
+                className="w-full"
               >
                 Limpiar escenas
-              </button>
+              </StudioButton>
             ) : null}
           </div>
         ) : mobileTab === "orders" ? (
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
             <LiveOrdersPanel />
           </div>
-        ) : mobileTab === "bracket" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
-            {bracketPanel}
-          </div>
-        ) : mobileTab === "battle" ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
-            {battlePanel}
-          </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
-            <div className="sticky top-0 z-10 -mx-3 -mt-3 bg-slate-50 px-3 pb-2 pt-3">
+            <div className="sticky top-0 z-10 -mx-3 -mt-3 bg-zinc-50 px-3 pb-2 pt-3">
               {searchInput}
             </div>
             {searchBody}
@@ -3547,7 +3456,7 @@ export default function LiveDeskClient({
         <nav
           role="tablist"
           aria-label="Secciones del Live Desk"
-          className={`grid shrink-0 ${mobileTabs.length === 6 ? "grid-cols-6" : "grid-cols-5"} border-t border-slate-200 bg-white/95 px-1 pb-[env(safe-area-inset-bottom)] backdrop-blur`}
+          className={`grid shrink-0 ${mobileTabs.length === 6 ? "grid-cols-6" : "grid-cols-5"} border-t border-zinc-200 bg-white px-1 pb-[env(safe-area-inset-bottom)]`}
         >
           {mobileTabs.map(({ key, tab }) => {
             const Icon = tab.icon;
@@ -3559,17 +3468,11 @@ export default function LiveDeskClient({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setMobileTab(key)}
-                className={`flex h-[58px] min-w-0 flex-col items-center justify-center gap-1 text-[10px] font-semibold transition ${FOCUS_RING} ${
-                  active ? "text-slate-900" : "text-slate-400 active:text-slate-600"
+                className={`flex h-14 min-w-0 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors ${FOCUS_RING} ${
+                  active ? "font-semibold text-zinc-950" : "text-zinc-400 active:text-zinc-600"
                 }`}
               >
-                <span
-                  className={`grid h-7 w-11 place-items-center rounded-full transition ${
-                    active ? "bg-slate-900 text-white" : ""
-                  }`}
-                >
-                  <Icon className="h-[18px] w-[18px]" />
-                </span>
+                <Icon className="h-4 w-4" />
                 <span className="max-w-full truncate px-0.5">{tab.short}</span>
               </button>
             );

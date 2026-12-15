@@ -29,14 +29,8 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     key: "en-vivo",
     href: "/studio/en-vivo",
     label: "En vivo",
-    hint: "Overlay, fila de compras, chat y encuestas",
+    hint: "Overlay, fila de compras, encuestas y juegos",
     mobile: true,
-    // /studio/en-vivo/stream (panel completo: lives anteriores, depurar) sigue
-    // existiendo, pero se abre desde el ⋯ de la pantalla del live.
-    tabs: [
-      { href: "/studio/en-vivo", label: "Pantalla del live", short: "Live" },
-      { href: "/studio/en-vivo/escaner", label: "Escáner de cartas", short: "Escáner" },
-    ],
     immersive: true,
   },
   { key: "mystery", href: "/studio/mystery", label: "Mystery 24/7", hint: "Pools, sorteos, empaque y salud", mobile: true },

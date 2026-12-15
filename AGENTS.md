@@ -290,31 +290,23 @@ Todas las herramientas del stream viven en un panel aparte de la web de cartas. 
 entra un ADMIN (`middleware.ts` protege `/studio` igual que `/admin`). Es una decisión del dueño del 2026-12-14:
 las 10 páginas sueltas en /admin eran confusas.
 
+- **Design System de Studio** (`docs/STUDIO_DESIGN_SYSTEM.md`, primitivas en `components/studio/ui/`):
+  - Tema **claro neutro estilo Linear / Vercel** (`bg-zinc-50` canvas, `bg-white` tarjetas, bordes `border-zinc-200`, tipografía `Inter` en `app/studio/layout.tsx`, `tabular-nums`).
+  - **Monocromático** (`zinc-900` para acción primaria; colores solo para estados semánticos: Live/Error `rose`, OK `emerald`, Alerta `amber`, Info `sky`).
+  - **Prohibido en `/studio`**: fondo beige `#f0ecdc`, vistas `bg-neutral-950` completas, `rounded-3xl`, inputs/selects `rounded-full`, `max-w-3xl` para tablas/listas, o repetir `<h1>` dentro de la página (`StudioShell` es dueño del encabezado de 48 px).
+  - Usar siempre las primitivas de `@/components/studio/ui` (`StudioPage`, `StudioToolbar`, `StudioCard`, `StudioButton`, `StudioInput`, `StudioSearchInput`, `StudioSelect`, `StudioSegmented`, `StudioTabs`, `StudioBadge`, `StudioBanner`, `StudioStat`, `StudioEmpty`).
 - **Marco** (`components/studio/StudioShell.tsx`, `app/studio/layout.tsx`):
   - Barra lateral en escritorio; abajo en celular, con «Más» para el resto.
   - SIN el NavBar de cartas: `ClientLayout` lo salta en `/studio`.
   - Secciones y pestañas en `lib/studio/nav.ts`. Una sección nueva se agrega ahí.
 - **Encabezado**: live al aire, extensión (versión más nueva de los últimos 10 min; avisa si otra pestaña o compu
   manda con una vieja), OBS (`mainSeenAt`) y micrófono. Lo da `GET /api/admin/studio/status` cada 20 s.
-- **Voz siempre montada**: `LiveVoiceClient` se monta en el marco la primera vez que abres `/studio/ajustes/voz` y
-  ya no se desmonta. El micrófono sigue transcribiendo aunque cambies de sección (`onRunningChange` → «Mic»).
-- **Secciones** (cada cosa en UN solo lugar):
-
-  | Sección | Ruta | Qué tiene |
-  |---|---|---|
-  | En vivo | `/studio/en-vivo` | TODO el live en una pantalla (ver abajo); `/escaner` = escáner; `/stream` = panel completo (lives anteriores, depurar; desde el ⋯) |
-  | Mystery 24/7 | `/studio/mystery` | Pools, sorteos, empaque y salud |
-  | Pedidos | `/studio/pedidos` | Ventas y envíos (por comprador: empacar, dirección, guía, enviado); `/envios` = Direcciones |
-  | Clientes | `/studio/clientes[/ref]` | Cada persona (compradores y gente del chat): ficha, Muse, VIP y unir |
-  | Historial de lives | `/studio/historial` | Lives (resumen, conversación, repetición) |
-  | Muse | `/studio/muse` | Solo configuración: conexión, lore y vista previa |
-  | Ajustes | `/studio/ajustes` | OBS, extensión, teclado; `/voz` = voz del live |
-
+- **Voz en 1 clic**: el botón «Voz» del encabezado (`StudioShell`) prende/apaga `LiveVoiceClient` directo sin ir a Ajustes; el ícono de ajustes junto a él abre `/studio/ajustes/voz`. Una vez prendida sigue transcribiendo aunque cambies de sección.
+- **Control único de OBS (`components/studio/ObsLayersPopover.tsx`)**: botón «En OBS» en `/studio/en-vivo` centraliza todas las capas que salen en OBS (carta en pantalla, vista de fila `Oculta/Mini/Lista/Avatares` + lado + tablero completo, contadores, encuesta activa y juegos).
 - **En vivo en una pantalla** (`components/studio/StudioLiveClient.tsx`):
-  - En escritorio la mesa del overlay (`LiveDeskClient embedded`, sin su pestaña «Órdenes») va al centro.
-  - Al lado va el riel `LiveStreamRail` (en `LiveStreamClient.tsx`): fila de compras, chat y encuestas, con UNA consulta
-    (`useStreamData`, la misma de la página completa). Desde 1760 px se parte en dos columnas: compras | chat y encuestas.
-  - En celular y tablet hay un selector arriba: Compras · Chat · Encuestas · Overlay. Las partes quedan montadas.
+  - En escritorio la mesa de control (`LiveDeskClient embedded`) va al centro con 5 pestañas limpias: **Cartas** (carga directa ordenada como `/card-list` + selector de set + filtros), **Encuestas** (compositor rápido + chips 1-clic + historial plegable), **Contadores**, **Juegos** (`Duelo 1vs1` y `Break de colores`) y **Efectos** (efectos en pantalla, sonidos rápidos y clips propios).
+  - Al lado va el riel colapsable `LiveQueueRail` (en `LiveStreamClient.tsx`) dedicado 100% a la **Fila de compras**, con vista rápida del chat bajo demanda desde el botón «Chat».
+  - En celular y tablet hay un selector simple de 2 vistas: **Fila de compras** · **En pantalla**. Las partes quedan montadas.
   - La sección es «immersive»: la barra lateral queda solo con íconos y en celular hay menú ⋯ en vez de barra de abajo,
     porque la mesa trae la suya.
 - **Links viejos**: `/admin/live-desk`, `/admin/live-stream` (→ la pantalla del live), `/admin/mystery`, `/admin/ventas`, `/admin/clientes`,

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot } from "@/lib/live-overlay/mystery";
 import { suggestMysteryPool, summarize, tierOfCard } from "@/lib/mystery/builder";
 import BaseDrawer from "@/components/ui/BaseDrawer";
+import { StudioBanner, StudioPage, studioButtonClass, studioControlClass } from "@/components/studio/ui";
 import {
   AlertTriangle,
   Check,
@@ -171,14 +172,14 @@ type SearchCard = {
 };
 
 const TIER_META: Record<Tier, { label: string; className: string }> = {
-  hit: { label: "HIT", className: "bg-amber-400 text-amber-950" },
-  good: { label: "Buena", className: "bg-violet-100 text-violet-800" },
-  normal: { label: "Normal", className: "bg-slate-100 text-slate-600" },
+  hit: { label: "HIT", className: "border border-amber-300 bg-amber-100 text-amber-900" },
+  good: { label: "Buena", className: "border border-sky-200 bg-sky-50 text-sky-800" },
+  normal: { label: "Normal", className: "border border-zinc-200 bg-zinc-100 text-zinc-600" },
 };
 const STATUS_META: Record<PoolRow["status"], { label: string; className: string }> = {
-  ACTIVE: { label: "Activo", className: "bg-emerald-100 text-emerald-800" },
-  DRAFT: { label: "Pausado", className: "bg-slate-100 text-slate-600" },
-  CLOSED: { label: "Cerrado", className: "bg-rose-50 text-rose-700" },
+  ACTIVE: { label: "Activo", className: "border border-emerald-200 bg-emerald-50 text-emerald-700" },
+  DRAFT: { label: "Pausado", className: "border border-zinc-200 bg-zinc-100 text-zinc-600" },
+  CLOSED: { label: "Cerrado", className: "border border-rose-200 bg-rose-50 text-rose-700" },
 };
 
 const money = (mxn: number | null | undefined) => (mxn == null ? "—" : `$${Math.round(mxn).toLocaleString("es-MX")}`);
@@ -198,8 +199,8 @@ const PLATFORM_LABEL: Record<string, string> = {
   cancelled: "Cancelada",
 };
 const QUEUE_LABEL: Record<string, string> = { PENDING: "En fila", OPENED: "Abierta (carta asignada)", REJECTED: "Rechazada" };
-const inputClass = "h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-violet-400";
-const btn = "flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-3 text-sm font-bold transition disabled:opacity-50";
+const inputClass = studioControlClass;
+const btn = "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors disabled:opacity-45";
 
 async function api<T = Record<string, unknown>>(body?: Record<string, unknown>, query?: string): Promise<T> {
   const res = await fetch(`/api/admin/mystery${query ? `?${query}` : ""}`, {
@@ -239,7 +240,7 @@ type StockCheck = {
  */
 function StockPanel({ stock, sandbox }: { stock: StockCheck; sandbox: boolean }) {
   const list = stock.products.length ? (
-    <span className="flex flex-col text-[11px] text-slate-600">
+    <span className="flex flex-col text-[11px] text-zinc-600">
       {stock.products.map((p, i) => (
         <span key={i}>
           · {p.title}: <b>{p.quantity}</b>
@@ -250,17 +251,21 @@ function StockPanel({ stock, sandbox }: { stock: StockCheck; sandbox: boolean })
   ) : null;
   const when = stock.seenAt ? `leído ${agoOf(stock.seenAt)}` : "";
   const stale = stock.stale && stock.state !== "no_data" ? (
-    <span className="text-[11px] font-semibold text-amber-800">
+    <span className="text-[11px] font-medium text-amber-800">
       Ojo: la lectura es vieja ({when}). Deja abierta una pestaña del portal de Palmstreet con la extensión 0.6.0 o más nueva.
     </span>
   ) : null;
   const box = (tone: "ok" | "warn" | "bad", title: string, body: string) => (
     <div
-      className={`flex flex-col gap-1 rounded-2xl p-3 text-xs ring-1 ${
-        tone === "ok" ? "bg-emerald-50 text-emerald-900 ring-emerald-200" : tone === "warn" ? "bg-amber-50 text-amber-900 ring-amber-200" : "bg-rose-50 text-rose-900 ring-rose-200"
+      className={`flex flex-col gap-1 rounded-xl border p-3 text-xs ${
+        tone === "ok"
+          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+          : tone === "warn"
+            ? "border-amber-200 bg-amber-50 text-amber-900"
+            : "border-rose-200 bg-rose-50 text-rose-900"
       }`}
     >
-      <span className="font-black">{title}</span>
+      <span className="font-semibold">{title}</span>
       <span>{body}</span>
       {list}
       {stale}
@@ -322,11 +327,11 @@ function HealthPanel({
   const obsAgo = health.overlaySeenAt ? Date.now() - Date.parse(health.overlaySeenAt) : null;
   const obsOk = obsAgo !== null && obsAgo < 2 * 60_000;
   const chip = (ok: boolean, label: string, detail: string) => (
-    <span className={`flex flex-col rounded-2xl px-3 py-2 ring-1 ${ok ? "bg-emerald-50 ring-emerald-200" : "bg-rose-50 ring-rose-200"}`}>
-      <span className={`text-xs font-black ${ok ? "text-emerald-800" : "text-rose-800"}`}>
+    <span className={`flex flex-col rounded-xl border px-3 py-2 ${ok ? "border-emerald-200 bg-emerald-50" : "border-rose-200 bg-rose-50"}`}>
+      <span className={`text-xs font-semibold ${ok ? "text-emerald-800" : "text-rose-800"}`}>
         {ok ? "✓" : "✕"} {label}
       </span>
-      <span className="text-[11px] text-slate-500">{detail}</span>
+      <span className="text-[11px] text-zinc-500">{detail}</span>
     </span>
   );
   return (
@@ -347,8 +352,8 @@ function HealthPanel({
       </div>
       {health.stock ? <StockPanel stock={health.stock} sandbox={sandbox} /> : null}
       {health.unhandled.length ? (
-        <div className="flex flex-col gap-1 rounded-2xl bg-rose-50 p-3 text-xs text-rose-900 ring-1 ring-rose-200">
-          <span className="font-black">
+        <div className="flex flex-col gap-1.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
+          <span className="font-semibold">
             ⚠️ {health.unhandled.length} compra(s) del mystery sin sorteo: llegaron con el pool pausado a mano o cerrado (si tú lo
             pausaste, el sistema no decide). Al activar el pool salen solas; si ya las resolviste (reembolso), márcalas «Ignorar».
           </span>
@@ -361,7 +366,7 @@ function HealthPanel({
                 type="button"
                 disabled={busy !== null}
                 onClick={() => run(`dismiss:${o.id}`, { op: "dismiss_order", orderId: o.id })}
-                className="rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-rose-800 ring-1 ring-rose-200 disabled:opacity-50"
+                className="rounded-lg border border-rose-200 bg-white px-2 py-1 text-[11px] font-medium text-rose-800 hover:bg-rose-50 disabled:opacity-50"
               >
                 {busy === `dismiss:${o.id}` ? "…" : "Ignorar"}
               </button>
@@ -370,10 +375,10 @@ function HealthPanel({
         </div>
       ) : null}
       {health.missedReveals ? (
-        <p className="rounded-2xl bg-amber-50 p-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
-          ⚠️ {health.missedReveals} revelado(s) no se vieron en el stream (OBS estaba cerrado o sin internet). No se repiten: la carta
+        <StudioBanner tone="warning">
+          {health.missedReveals} revelado(s) no se vieron en el stream (OBS estaba cerrado o sin internet). No se repiten: la carta
           sí es del comprador (está en el registro); avísale.
-        </p>
+        </StudioBanner>
       ) : null}
     </section>
   );
@@ -550,7 +555,7 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
   );
 
   return (
-    <main className="mx-auto flex w-full min-w-0 max-w-6xl flex-1 flex-col gap-3 self-start px-3 pb-12 pt-4 sm:px-6">
+    <StudioPage size="default">
       {/* Encabezado: salud de un vistazo y links (el título lo da la barra de Ohara Studio) */}
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="mr-auto">
@@ -561,37 +566,41 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
             href="/mystery"
             target="_blank"
             rel="noreferrer"
-            className="flex h-9 items-center gap-1.5 rounded-xl bg-lime-300 px-3 text-xs font-bold text-slate-900"
+            className={studioButtonClass("secondary", "sm")}
             title="Resultados públicos: lo que le tocó a cada quien"
           >
-            <Trophy className="h-4 w-4" /> <span className="hidden sm:inline">Resultados</span>
+            <Trophy className="h-3.5 w-3.5 text-amber-500" /> <span className="hidden sm:inline">Resultados</span>
           </a>
           {overlayToken ? (
             <a
               href={`/overlay/${overlayToken}`}
               target="_blank"
               rel="noreferrer"
-              className="flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-bold text-white"
+              className={studioButtonClass("primary", "sm")}
               title={`Ver overlay${sandbox ? " de prueba" : ""}`}
             >
-              <MonitorPlay className="h-4 w-4" /> <span className="hidden sm:inline">Overlay{sandbox ? " de prueba" : ""}</span>
+              <MonitorPlay className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Overlay{sandbox ? " de prueba" : ""}</span>
             </a>
           ) : null}
         </div>
       </header>
 
       {sandbox ? (
-        <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
-          Sandbox local: prueba con «Mystery» en Live Desk → Fila de prueba («Borrar todas» regresa las cartas).
-        </p>
+        <StudioBanner tone="warning">
+          Sandbox local: prueba con «Mystery» en En vivo → Fila de prueba («Borrar todas» regresa las cartas).
+        </StudioBanner>
       ) : null}
       {error ? (
-        <p className="flex items-start justify-between gap-2 rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700 ring-1 ring-rose-200">
+        <StudioBanner
+          tone="danger"
+          action={
+            <button type="button" onClick={() => setError(null)} className="text-rose-500 hover:text-rose-800" aria-label="Cerrar">
+              ✕
+            </button>
+          }
+        >
           {error}
-          <button type="button" onClick={() => setError(null)} className="text-rose-400 hover:text-rose-700" aria-label="Cerrar">
-            ✕
-          </button>
-        </p>
+        </StudioBanner>
       ) : null}
 
       {creating || !current ? switcher : null}
@@ -617,8 +626,8 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
           <Alerts current={current} stats={stats} health={health} refunds={refunds} busy={busy} run={run} goTo={setTab} />
 
           {/* Pestañas: en el orden en que se trabaja (cargar → vender → empacar). Fijas arriba al bajar. */}
-          <nav ref={navRef} className="sticky top-0 z-30 -mx-3 bg-[#f0ecdc]/95 px-3 py-2 backdrop-blur sm:-mx-6 sm:px-6">
-            <div className="grid grid-cols-4 gap-1 rounded-2xl bg-white p-1 ring-1 ring-slate-200">
+          <nav ref={navRef} className="sticky top-0 z-30 -mx-4 border-b border-zinc-200/80 bg-zinc-50/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
+            <div className="grid grid-cols-4 gap-1 rounded-xl border border-zinc-200 bg-white p-1">
               {tabs.map((t) => {
                 const on = activeTab === t.key;
                 return (
@@ -626,16 +635,16 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
                     key={t.key}
                     type="button"
                     onClick={() => setTab(t.key)}
-                    className={`relative flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold transition sm:h-11 sm:flex-row sm:gap-1.5 sm:text-sm ${
-                      on ? "bg-violet-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"
+                    className={`relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium transition-colors sm:h-9 sm:flex-row sm:gap-1.5 sm:text-xs ${
+                      on ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
                     }`}
                   >
                     {t.icon}
                     <span className="whitespace-nowrap">{t.label}</span>
                     {t.badge ? (
                       <span
-                        className={`absolute right-1 top-1 min-w-[1.1rem] rounded-full px-1 text-center text-[10px] font-black tabular-nums sm:static ${
-                          on ? "bg-white/25 text-white" : t.warn ? "bg-amber-400 text-amber-950" : "bg-slate-100 text-slate-500"
+                        className={`absolute right-1 top-1 min-w-[1.1rem] rounded px-1 text-center text-[10px] font-semibold tabular-nums sm:static ${
+                          on ? "bg-white/20 text-white" : t.warn ? "bg-amber-100 text-amber-800" : "bg-zinc-100 text-zinc-600"
                         }`}
                       >
                         {t.badge}
@@ -647,7 +656,7 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
             </div>
           </nav>
 
-          <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex min-w-0 flex-col gap-4">
             {activeTab === "agregar" ? (
               <LoadTab detail={current} busy={busy} run={run} />
             ) : activeTab === "cartas" ? (
@@ -670,10 +679,10 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
         </>
       ) : selectedId || pools === null ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+          <Loader2 className="h-5 w-5 animate-spin text-zinc-400" />
         </div>
       ) : null}
-    </main>
+    </StudioPage>
   );
 }
 
@@ -698,25 +707,25 @@ function HealthDots({ health, sandbox, busy, run }: { health: Health; sandbox: b
     { label: "OBS", tone: obsOk ? "ok" : "bad" },
     { label: "Stock", tone: stockTone },
   ];
-  const color = { ok: "bg-emerald-500", bad: "bg-rose-500", warn: "bg-amber-400", off: "bg-slate-300" };
+  const color = { ok: "bg-emerald-500", bad: "bg-rose-500", warn: "bg-amber-400", off: "bg-zinc-300" };
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-9 items-center gap-3 rounded-xl bg-white px-3 text-xs font-bold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+        className="flex h-8 items-center gap-3 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50"
         title="Salud del live: toca para ver el detalle"
       >
         {dots.map((d) => (
           <span key={d.label} className="flex items-center gap-1.5">
-            <span className={`h-2.5 w-2.5 rounded-full ${color[d.tone]} ${d.tone === "bad" ? "animate-pulse" : ""}`} />
+            <span className={`h-2 w-2 rounded-full ${color[d.tone]} ${d.tone === "bad" ? "animate-pulse" : ""}`} />
             {d.label}
           </span>
         ))}
-        <ChevronDown className={`h-3.5 w-3.5 transition ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-3.5 w-3.5 text-zinc-400 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? (
-        <div className="absolute left-0 top-full z-40 mt-1 w-[min(92vw,26rem)] rounded-2xl bg-white p-3 shadow-xl ring-1 ring-slate-200 sm:left-auto sm:right-0">
+        <div className="absolute left-0 top-full z-40 mt-1.5 w-[min(92vw,26rem)] rounded-xl border border-zinc-200 bg-white p-3 shadow-lg sm:left-0">
           <HealthPanel health={health} sandbox={sandbox} busy={busy} run={run} />
         </div>
       ) : null}
@@ -753,23 +762,23 @@ function PoolSwitcher({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-slate-50 px-3 py-1.5 text-left ring-1 ring-slate-200 hover:bg-slate-100"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-left transition-colors hover:border-zinc-300 hover:bg-zinc-100/70"
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Pool · {pools?.length ?? 0}</span>
-          <span className="truncate text-base font-black text-slate-900 sm:text-lg">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Pool · {pools?.length ?? 0}</span>
+          <span className="truncate text-sm font-semibold text-zinc-950 sm:text-base">
             {current ? current.name : pools === null ? "Cargando…" : selectedId === null ? "Nuevo pool" : "Elige un pool"}
           </span>
         </span>
         {current ? (
-          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${STATUS_META[current.status].className}`}>
+          <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_META[current.status].className}`}>
             {STATUS_META[current.status].label}
           </span>
         ) : null}
-        <ChevronsUpDown className="h-4 w-4 shrink-0 text-slate-400" />
+        <ChevronsUpDown className="h-4 w-4 shrink-0 text-zinc-400" />
       </button>
       {open ? (
-        <ul className="absolute inset-x-0 top-full z-40 mt-1 flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto rounded-2xl bg-white p-1.5 shadow-xl ring-1 ring-slate-200">
+        <ul className="absolute inset-x-0 top-full z-40 mt-1.5 flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg">
           <li>
             <button
               type="button"
@@ -777,9 +786,9 @@ function PoolSwitcher({
                 onNew();
                 setOpen(false);
               }}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-black text-violet-700 hover:bg-violet-50"
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-zinc-950 hover:bg-zinc-100"
             >
-              <Plus className="h-4 w-4" /> Nuevo pool
+              <Plus className="h-3.5 w-3.5" /> Nuevo pool
             </button>
           </li>
           {sorted.map((pool) => (
@@ -790,20 +799,20 @@ function PoolSwitcher({
                   onSelect(pool.id);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${pool.id === selectedId ? "bg-violet-50" : "hover:bg-slate-50"}`}
+                className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left ${pool.id === selectedId ? "bg-zinc-100" : "hover:bg-zinc-50"}`}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-bold text-slate-900">{pool.name}</span>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="truncate text-sm font-medium text-zinc-950">{pool.name}</span>
+                  <span className="text-[11px] text-zinc-500">
                     Quedan {pool.available} de {total(pool)}
                     {pool.palmstreet ? ` · Palmstreet ${pool.palmstreet.quantity}` : ""}
                     {pool.activatedAt ? ` · ${timeOf(pool.activatedAt)}` : ""}
                   </span>
                 </span>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${STATUS_META[pool.status].className}`}>
+                <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_META[pool.status].className}`}>
                   {STATUS_META[pool.status].label}
                 </span>
-                {pool.id === selectedId ? <Check className="h-4 w-4 shrink-0 text-violet-600" /> : null}
+                {pool.id === selectedId ? <Check className="h-4 w-4 shrink-0 text-zinc-900" /> : null}
               </button>
             </li>
           ))}
@@ -836,17 +845,17 @@ function PoolHero({
   const active = pool.status === "ACTIVE";
   const closed = pool.status === "CLOSED";
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-3 ring-1 ring-slate-200 sm:p-4">
+    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
       <div className="flex items-stretch gap-2">
         {switcher}
         <button
           type="button"
           onClick={onSettings}
-          className="grid w-12 shrink-0 place-items-center rounded-2xl bg-slate-50 text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 sm:flex sm:w-auto sm:gap-1.5 sm:px-3 sm:text-sm sm:font-bold"
+          className="grid w-11 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 sm:flex sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-xs sm:font-medium"
           title="Ajustes: nombre, precio, overlay, videos"
           aria-label="Ajustes"
         >
-          <Settings2 className="h-5 w-5 sm:h-4 sm:w-4" /> <span className="hidden sm:inline">Ajustes</span>
+          <Settings2 className="h-4 w-4" /> <span className="hidden sm:inline">Ajustes</span>
         </button>
       </div>
 
@@ -855,45 +864,49 @@ function PoolHero({
         type="button"
         disabled={busy !== null || closed}
         onClick={() => run("status", { op: "status", poolId: pool.id, status: active ? "DRAFT" : "ACTIVE" })}
-        className={`group flex items-center gap-3 rounded-2xl p-3 text-left ring-1 transition disabled:opacity-60 ${
-          active ? "bg-emerald-50 ring-emerald-200" : closed ? "bg-slate-50 ring-slate-200" : "bg-slate-50 ring-slate-200 hover:bg-slate-100"
+        className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition-colors disabled:opacity-60 ${
+          active
+            ? "border-emerald-200 bg-emerald-50/70"
+            : closed
+              ? "border-zinc-200 bg-zinc-50"
+              : "border-zinc-200 bg-zinc-50 hover:border-zinc-300 hover:bg-zinc-100/70"
         }`}
       >
         <span
-          className={`relative h-8 w-14 shrink-0 rounded-full transition ${active ? "bg-emerald-500" : "bg-slate-300"}`}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${active ? "bg-emerald-600" : "bg-zinc-300"}`}
           aria-hidden
         >
-          <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${active ? "left-7" : "left-1"}`} />
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${active ? "left-6" : "left-1"}`} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`text-sm font-black ${active ? "text-emerald-800" : "text-slate-800"}`}>
+          <span className={`text-sm font-semibold ${active ? "text-emerald-900" : "text-zinc-900"}`}>
             {busy === "status" ? "Cambiando…" : active ? "Vendiendo" : closed ? "Pool cerrado" : "Pausado · toca para empezar a vender"}
           </span>
-          <span className="truncate text-xs text-slate-500">
+          <span className="truncate text-xs text-zinc-500">
             {active
               ? `Cada compra de «${pool.productMatch}» saca carta sola. Palmstreet debe tener ${stats.remaining}.`
               : `Producto «${pool.productMatch}» · ${money(pool.priceMxn)} MXN el sobre`}
           </span>
         </span>
-        {busy === "status" ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : null}
+        {busy === "status" ? <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> : null}
       </button>
 
       {/* Barra: salieron · quedan · por confirmar */}
       <div className="flex flex-col gap-1.5">
-        <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-          <span className="bg-violet-500" style={{ width: pctOf(stats.drawn) }} />
+        <div className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+          <span className="bg-zinc-900" style={{ width: pctOf(stats.drawn) }} />
           <span className="bg-emerald-500" style={{ width: pctOf(stats.remaining) }} />
           <span className="bg-amber-400" style={{ width: pctOf(stats.pending) }} />
         </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-500">
-          <Legend color="bg-violet-500" label={`Salieron ${stats.drawn}`} />
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-medium text-zinc-500">
+          <Legend color="bg-zinc-900" label={`Salieron ${stats.drawn}`} />
           <Legend color="bg-emerald-500" label={`Quedan ${stats.remaining}`} />
           {stats.pending ? <Legend color="bg-amber-400" label={`Por confirmar ${stats.pending}`} /> : null}
-          <span className="ml-auto">{total} cartas</span>
+          <span className="ml-auto tabular-nums">{total} cartas</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-4 divide-x divide-slate-200 rounded-2xl bg-slate-50 py-2">
+      <div className="grid grid-cols-4 divide-x divide-zinc-200 rounded-lg border border-zinc-200/80 bg-zinc-50 py-2.5">
         <Kpi label="Quedan" value={`${stats.remaining}`} hint={`de ${total}`} />
         <Kpi label="Hits" value={`${stats.hits}`} hint={`${share(stats.hits)} · buenas ${stats.good}`} />
         <Kpi
@@ -1076,10 +1089,10 @@ function PoolSettings({
     <BaseDrawer isOpen={open} onClose={onClose} desktopModal desktopMaxWidth="max-w-2xl" maxHeight="90vh">
       <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col md:max-h-[calc(85vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
         <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-2">
-          <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
-            <Settings2 className="h-5 w-5 text-violet-600" /> Ajustes
+          <h2 className="flex items-center gap-2 text-base font-semibold text-zinc-950">
+            <Settings2 className="h-4 w-4 text-zinc-500" /> Ajustes
           </h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">
             ✕
           </button>
         </div>
@@ -1127,21 +1140,21 @@ function PoolSettings({
               }}
             >
               <div className="grid gap-3 sm:grid-cols-3">
-                <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">
+                <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
                   Nombre (se ve en el stream)
                   <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
                 </label>
-                <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">
+                <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
                   Producto en Palmstreet contiene…
                   <input value={productMatch} onChange={(e) => setProductMatch(e.target.value)} className={inputClass} />
                 </label>
-                <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">
+                <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
                   Precio del sobre (MXN)
                   <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="numeric" className={inputClass} />
                 </label>
               </div>
               {dirty ? (
-                <button type="submit" disabled={busy !== null} className={`${btn} self-start bg-violet-600 text-white`}>
+                <button type="submit" disabled={busy !== null} className={`${btn} self-start bg-zinc-900 text-white hover:bg-zinc-800`}>
                   {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Guardar cambios
                 </button>
               ) : null}
@@ -1152,10 +1165,10 @@ function PoolSettings({
             <button
               type="button"
               onClick={() => setShowVideos((v) => !v)}
-              className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-700 ring-1 ring-slate-200"
+              className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs font-semibold text-zinc-800 hover:border-zinc-300"
             >
               {showVideos ? "Ocultar videos" : "Subir o cambiar videos"}
-              <ChevronDown className={`h-4 w-4 transition ${showVideos ? "rotate-180" : ""}`} />
+              <ChevronDown className={`h-4 w-4 text-zinc-400 transition ${showVideos ? "rotate-180" : ""}`} />
             </button>
             {showVideos && settings ? <VideosSection settings={settings} busy={busy} run={run} /> : null}
           </SettingsGroup>
@@ -1208,9 +1221,9 @@ function PoolSettings({
 function SettingsGroup({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="flex items-baseline gap-2 text-xs font-black uppercase tracking-wider text-slate-400">
+      <h3 className="flex items-baseline gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
         {title}
-        {hint ? <span className="font-semibold normal-case tracking-normal text-slate-400">{hint}</span> : null}
+        {hint ? <span className="font-normal normal-case tracking-normal text-zinc-400">{hint}</span> : null}
       </h3>
       {children}
     </section>
@@ -1237,15 +1250,15 @@ function ToggleRow({
       type="button"
       disabled={disabled}
       onClick={() => onToggle(!on)}
-      className="flex items-center gap-3 rounded-2xl bg-white p-3 text-left ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-60"
+      className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-left transition-colors hover:border-zinc-300 hover:bg-zinc-50/70 disabled:opacity-60"
     >
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm font-bold text-slate-900">{label}</span>
-        <span className="text-xs text-slate-500">{hint}</span>
+        <span className="text-sm font-medium text-zinc-950">{label}</span>
+        <span className="text-xs text-zinc-500">{hint}</span>
       </span>
-      {busy ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : null}
-      <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-emerald-500" : "bg-slate-300"}`} aria-hidden>
-        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-6" : "left-1"}`} />
+      {busy ? <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> : null}
+      <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-emerald-600" : "bg-zinc-300"}`} aria-hidden>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-5" : "left-0.5"}`} />
       </span>
     </button>
   );
@@ -1273,14 +1286,14 @@ function DangerRow({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`flex items-center gap-3 rounded-2xl bg-white p-3 text-left ring-1 hover:bg-slate-50 disabled:opacity-60 ${
-        danger ? "text-rose-700 ring-rose-200" : "text-slate-800 ring-slate-200"
+      className={`flex items-center gap-3 rounded-xl border bg-white p-3 text-left transition-colors hover:bg-zinc-50 disabled:opacity-60 ${
+        danger ? "border-rose-200 text-rose-700 hover:bg-rose-50/50" : "border-zinc-200 text-zinc-800 hover:border-zinc-300"
       }`}
     >
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm font-bold">{label}</span>
-        <span className="text-xs text-slate-500">{hint}</span>
+        <span className="text-sm font-medium">{label}</span>
+        <span className="text-xs text-zinc-500">{hint}</span>
       </span>
     </button>
   );
@@ -1289,9 +1302,9 @@ function DangerRow({
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="flex min-w-0 flex-col items-center px-1 text-center sm:items-start sm:px-4 sm:text-left">
-      <span className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</span>
-      <span className="truncate text-base font-black tabular-nums text-slate-900 sm:text-xl">{value}</span>
-      {hint ? <span className="hidden truncate text-[11px] text-slate-500 sm:block">{hint}</span> : null}
+      <span className="text-[11px] font-medium text-zinc-500">{label}</span>
+      <span className="truncate text-base font-semibold tabular-nums text-zinc-950 sm:text-lg">{value}</span>
+      {hint ? <span className="hidden truncate text-[11px] text-zinc-500 sm:block">{hint}</span> : null}
     </div>
   );
 }
@@ -1306,10 +1319,10 @@ function Legend({ color, label }: { color: string; label: string }) {
 
 function Empty({ icon, title, body, action }: { icon: React.ReactNode; title: string; body: string; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-3xl bg-white px-6 py-12 text-center ring-1 ring-slate-200">
-      <span className="text-slate-300">{icon}</span>
-      <p className="text-sm font-black text-slate-800">{title}</p>
-      <p className="max-w-sm text-xs text-slate-500">{body}</p>
+    <div className="flex flex-col items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-6 py-12 text-center">
+      <span className="text-zinc-300">{icon}</span>
+      <p className="block text-sm font-semibold text-zinc-900">{title}</p>
+      <p className="block max-w-sm text-xs text-zinc-500">{body}</p>
       {action}
     </div>
   );
@@ -1319,23 +1332,23 @@ function Empty({ icon, title, body, action }: { icon: React.ReactNode; title: st
 function LoadTab({ detail, busy, run }: { detail: PoolDetail; busy: string | null; run: Run }) {
   const [mode, setMode] = useState<"folder" | "search">("folder");
   if (detail.pool.status === "CLOSED") {
-    return <Empty icon={<PackagePlus className="h-8 w-8" />} title="Este pool está cerrado" body="Crea un pool nuevo para agregar cartas." />;
+    return <Empty icon={<PackagePlus className="h-7 w-7" />} title="Este pool está cerrado" body="Crea un pool nuevo para agregar cartas." />;
   }
   return (
     <>
-      <div className="flex w-full gap-1 rounded-2xl bg-white p-1 ring-1 ring-slate-200 sm:w-fit">
+      <div className="flex w-full gap-1 rounded-lg border border-zinc-200 bg-white p-1 sm:w-fit">
         {(
           [
-            ["folder", "Desde una carpeta", <FolderOpen key="f" className="h-4 w-4" />],
-            ["search", "Buscar en el catálogo", <Search key="s" className="h-4 w-4" />],
+            ["folder", "Desde una carpeta", <FolderOpen key="f" className="h-3.5 w-3.5" />],
+            ["search", "Buscar en el catálogo", <Search key="s" className="h-3.5 w-3.5" />],
           ] as const
         ).map(([key, label, icon]) => (
           <button
             key={key}
             type="button"
             onClick={() => setMode(key)}
-            className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-bold sm:flex-none ${
-              mode === key ? "bg-violet-600 text-white" : "text-slate-500 hover:bg-slate-100"
+            className={`flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors sm:flex-none ${
+              mode === key ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
             }`}
           >
             {icon} {label}
@@ -1379,8 +1392,8 @@ function CardsTab({
         body="Agrégalas desde tu carpeta (inventario físico) o búscalas en el catálogo."
         action={
           pool.status !== "CLOSED" ? (
-            <button type="button" onClick={() => goTo("agregar")} className={`${btn} mt-2 bg-violet-600 text-white`}>
-              <PackagePlus className="h-4 w-4" /> Agregar cartas
+            <button type="button" onClick={() => goTo("agregar")} className={`${btn} mt-2 bg-zinc-900 text-white hover:bg-zinc-800`}>
+              <PackagePlus className="h-3.5 w-3.5" /> Agregar cartas
             </button>
           ) : null
         }
@@ -1403,24 +1416,24 @@ function CardsTab({
     ["normal", `Normales (${cards.filter((c) => c.tier === "normal").length})`],
   ];
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-3 ring-1 ring-slate-200 sm:p-4">
+    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nombre o código" className={`${inputClass} pl-9`} />
         </div>
-        <div className="-mx-3 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:px-0">
+        <div className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
           {chips.map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setFilter(key)}
-              className={`h-8 shrink-0 rounded-full px-3 text-xs font-bold ring-1 ${
+              className={`h-8 shrink-0 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                 filter === key
                   ? key === "pending"
-                    ? "bg-amber-400 text-amber-950 ring-amber-400"
-                    : "bg-violet-600 text-white ring-violet-600"
-                  : "bg-white text-slate-600 ring-slate-200"
+                    ? "border-amber-300 bg-amber-100 text-amber-900"
+                    : "border-zinc-900 bg-zinc-900 text-white"
+                  : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950"
               }`}
             >
               {label}
@@ -1429,13 +1442,13 @@ function CardsTab({
         </div>
       </div>
       {filter === "pending" ? (
-        <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+        <StudioBanner tone="warning">
           Estas cartas están en más de un lugar de la carpeta (o las agregaste sin carpeta). Revisa que tengas cada copia en la mano y toca
           «La tengo». Si una no está, quítala con «−1».
-        </p>
+        </StudioBanner>
       ) : null}
-      {!shown.length ? <p className="py-6 text-center text-sm text-slate-400">Nada con ese filtro.</p> : null}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      {!shown.length ? <p className="block py-6 text-center text-sm text-zinc-400">Nada con ese filtro.</p> : null}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
         {shown.map((card) => (
           <CardTile key={card.key} card={card} poolId={pool.id} run={run} busy={busy} />
         ))}
@@ -1465,34 +1478,34 @@ function SalesTab({ draws, busy, run }: { draws: DrawRow[]; busy: string | null;
   const value = delivered.reduce((sum, d) => sum + (d.valueMxn ?? 0), 0);
   const refunds = base.filter(needsRefund).length;
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-3 ring-1 ring-slate-200 sm:p-4">
-      <div className="grid grid-cols-3 divide-x divide-slate-200 rounded-2xl bg-slate-50 py-2">
+    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
+      <div className="grid grid-cols-3 divide-x divide-zinc-200 rounded-lg border border-zinc-200/80 bg-zinc-50 py-2.5">
         <Kpi label="Sobres" value={`${delivered.length}`} hint={refunds ? `${refunds} sin carta` : undefined} />
         <Kpi label="Compradores" value={`${buyers}`} />
         <Kpi label="Valor" value={money(value)} hint="entregado" />
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Usuario, carta, código u orden" className={`${inputClass} pl-9`} />
         </div>
         <div className="flex flex-wrap gap-3">
           {refunds ? (
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-rose-700">
+            <label className="flex items-center gap-1.5 text-xs font-medium text-rose-700">
               <input type="checkbox" checked={onlyRefund} onChange={(e) => setOnlyRefund(e.target.checked)} className="accent-rose-600" />
               Solo por reembolsar ({refunds})
             </label>
           ) : null}
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-            <input type="checkbox" checked={hideTests} onChange={(e) => setHideTests(e.target.checked)} className="accent-violet-600" />
+          <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-600">
+            <input type="checkbox" checked={hideTests} onChange={(e) => setHideTests(e.target.checked)} className="accent-zinc-900" />
             Ocultar pruebas
           </label>
         </div>
       </div>
       {!shown.length ? (
-        <p className="py-6 text-center text-sm text-slate-400">{base.length ? "Nada con esa búsqueda." : "Todavía no sale ninguna carta."}</p>
+        <p className="block py-6 text-center text-sm text-zinc-400">{base.length ? "Nada con esa búsqueda." : "Todavía no sale ninguna carta."}</p>
       ) : null}
-      <ol className="flex flex-col gap-1">
+      <ol className="flex flex-col gap-1.5">
         {shown.map((draw) => (
           <DrawItem key={draw.id} draw={draw} busy={busy} run={run} />
         ))}
@@ -1530,36 +1543,36 @@ function PackingTab({ draws, busy, run }: { draws: DrawRow[]; busy: string | nul
   const toggle = (d: DrawRow) => run(`pack${d.id}`, { op: "pack", drawId: d.id, packed: !d.packedAt });
 
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-3 ring-1 ring-slate-200 sm:p-4">
+    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
       {/* Avance */}
       <div className="flex items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-sm font-black text-slate-900">
+            <span className="text-sm font-semibold text-zinc-950">
               {packed === all.length ? "¡Todo empacado! 🎉" : `${packed} de ${all.length} empacadas`}
             </span>
-            <span className="text-xs font-bold text-slate-500">{new Set(all.map((d) => d.username)).size} compradores</span>
+            <span className="text-xs font-medium text-zinc-500">{new Set(all.map((d) => d.username)).size} compradores</span>
           </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${pct}%` }} />
+          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+            <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
           </div>
         </div>
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="flex gap-1 rounded-2xl bg-slate-100 p-1">
+        <div className="flex gap-1 rounded-lg bg-zinc-100 p-0.5">
           {(
             [
-              ["route", "1 · Sacar de la carpeta", <FolderOpen key="r" className="h-4 w-4" />],
-              ["buyer", "2 · Por comprador", <Package key="b" className="h-4 w-4" />],
+              ["route", "1 · Sacar de la carpeta", <FolderOpen key="r" className="h-3.5 w-3.5" />],
+              ["buyer", "2 · Por comprador", <Package key="b" className="h-3.5 w-3.5" />],
             ] as const
           ).map(([key, label, icon]) => (
             <button
               key={key}
               type="button"
               onClick={() => setMode(key)}
-              className={`flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold sm:flex-none ${
-                mode === key ? "bg-white text-violet-700 shadow-sm" : "text-slate-500"
+              className={`flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors sm:flex-none ${
+                mode === key ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600 hover:text-zinc-950"
               }`}
             >
               {icon} {label}
@@ -1567,17 +1580,17 @@ function PackingTab({ draws, busy, run }: { draws: DrawRow[]; busy: string | nul
           ))}
         </div>
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Usuario o código" className={`${inputClass} pl-9`} />
         </div>
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-          <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} className="accent-violet-600" />
+        <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-600">
+          <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} className="accent-zinc-900" />
           Solo pendientes
         </label>
       </div>
 
       {!visible.length ? (
-        <p className="py-8 text-center text-sm font-semibold text-emerald-700">{q ? "Nada con esa búsqueda." : "Nada pendiente aquí. ✓"}</p>
+        <p className="block py-8 text-center text-sm font-medium text-emerald-700">{q ? "Nada con esa búsqueda." : "Nada pendiente aquí. ✓"}</p>
       ) : mode === "route" ? (
         <PackRoute draws={visible} busy={busy} onToggle={toggle} />
       ) : (
@@ -1615,8 +1628,8 @@ function PackRoute({ draws, busy, onToggle }: { draws: DrawRow[]; busy: string |
     <div className="flex flex-col gap-3">
       {groups.map(([page, list]) => (
         <div key={page} className="flex flex-col gap-1.5">
-          <h4 className="text-xs font-black uppercase tracking-wide text-violet-700">
-            📖 {page} <span className="font-semibold text-slate-400">· {list.length}</span>
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-zinc-700">
+            📖 {page} <span className="font-medium text-zinc-400">· {list.length}</span>
           </h4>
           <div className="grid grid-cols-1 gap-1.5 lg:grid-cols-2">
             {list.map((d) => (
@@ -1658,19 +1671,19 @@ function PackByBuyer({
         const key = `packall:${user}`;
         const avatar = mine.find((d) => d.avatarUrl)?.avatarUrl;
         return (
-          <div key={user} className={`flex min-w-0 flex-col gap-2 rounded-2xl p-2.5 ring-1 ${done === mine.length ? "bg-emerald-50 ring-emerald-200" : "bg-slate-50 ring-slate-200"}`}>
+          <div key={user} className={`flex min-w-0 flex-col gap-2 rounded-xl border p-3 ${done === mine.length ? "border-emerald-200 bg-emerald-50/50" : "border-zinc-200 bg-zinc-50/70"}`}>
             <div className="flex items-center gap-2">
               {avatar ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={avatar} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
               ) : (
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-100 text-sm font-black text-violet-700">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-700">
                   {user.slice(0, 1).toUpperCase()}
                 </span>
               )}
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-black text-slate-900">@{user}</span>
-                <span className="text-[11px] font-semibold text-slate-500">
+                <span className="truncate text-sm font-semibold text-zinc-950">@{user}</span>
+                <span className="text-[11px] font-medium text-zinc-500">
                   {done}/{mine.length} empacadas · {money(value)}
                 </span>
               </span>
@@ -1679,12 +1692,12 @@ function PackByBuyer({
                   type="button"
                   disabled={busy !== null}
                   onClick={() => run(key, { op: "pack", drawIds: pending.map((d) => d.id), packed: true })}
-                  className={`${btn} h-9 bg-emerald-600 text-xs text-white`}
+                  className={`${btn} h-8 bg-zinc-900 text-xs text-white hover:bg-zinc-800`}
                 >
-                  {busy === key ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Empacar todo
+                  {busy === key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Empacar todo
                 </button>
               ) : (
-                <span className="flex items-center gap-1 text-xs font-black text-emerald-700">
+                <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700">
                   <CheckCircle2 className="h-4 w-4" /> Listo
                 </span>
               )}
@@ -1721,16 +1734,16 @@ function PackRow({
       type="button"
       disabled={disabled}
       onClick={onToggle}
-      className={`flex w-full items-center gap-2.5 rounded-xl bg-white p-2 text-left ring-1 transition active:scale-[0.99] ${
-        d.packedAt ? "opacity-60 ring-emerald-300" : "ring-slate-200 hover:ring-violet-300"
+      className={`flex w-full items-center gap-2.5 rounded-lg border bg-white p-2 text-left transition-colors active:scale-[0.99] ${
+        d.packedAt ? "border-emerald-300 opacity-60" : "border-zinc-200 hover:border-zinc-400"
       }`}
     >
       <span
-        className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ring-2 ${
-          d.packedAt ? "bg-emerald-500 text-white ring-emerald-500" : "bg-white text-transparent ring-slate-300"
+        className={`grid h-7 w-7 shrink-0 place-items-center rounded-md border ${
+          d.packedAt ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-300 bg-white text-transparent"
         }`}
       >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : <Check className="h-4 w-4" />}
+        {busy ? <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> : <Check className="h-4 w-4" />}
       </span>
       {d.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -1738,28 +1751,28 @@ function PackRow({
       ) : null}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-md bg-slate-900 px-2 py-0.5 text-sm font-black tracking-wide text-white">{d.cardCode}</span>
+          <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono text-xs font-semibold tracking-wide text-white">{d.cardCode}</span>
           {d.tier !== "normal" ? (
-            <span className={`rounded px-1.5 py-0.5 text-[10px] font-black ${TIER_META[d.tier].className}`}>{TIER_META[d.tier].label}</span>
+            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${TIER_META[d.tier].className}`}>{TIER_META[d.tier].label}</span>
           ) : null}
         </span>
-        <span className="truncate text-xs font-bold text-slate-800">
+        <span className="truncate text-xs font-medium text-zinc-900">
           {d.cardName}
           {d.alternateArt ? ` · ${d.alternateArt}` : ""}
         </span>
-        {showBuyer ? <span className="truncate text-[11px] font-black text-violet-700">→ @{d.username}</span> : null}
+        {showBuyer ? <span className="truncate text-[11px] font-medium text-zinc-600">→ @{d.username}</span> : null}
       </span>
       {/* El lugar, grande: es lo que buscas con la carpeta en la mano. */}
       {s ? (
-        <span className="flex shrink-0 flex-col items-center rounded-lg bg-violet-50 px-2 py-1 text-violet-800 ring-1 ring-violet-200">
-          <span className="text-[9px] font-black uppercase tracking-wide">Pág</span>
-          <span className="text-lg font-black leading-none tabular-nums">{s.page ?? "?"}</span>
-          <span className="text-[10px] font-bold tabular-nums">
+        <span className="flex shrink-0 flex-col items-center rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-zinc-900">
+          <span className="text-[9px] font-medium uppercase tracking-wide text-zinc-500">Pág</span>
+          <span className="text-base font-semibold leading-none tabular-nums">{s.page ?? "?"}</span>
+          <span className="text-[10px] font-medium tabular-nums text-zinc-600">
             F{s.row ?? "?"} · C{s.column ?? "?"}
           </span>
         </span>
       ) : (
-        <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-500">Sin carpeta</span>
+        <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-1 text-[10px] font-medium text-zinc-500">Sin carpeta</span>
       )}
     </button>
   );
@@ -1783,45 +1796,45 @@ function PoolForm({
   const [showShowcase, setShowShowcase] = useState(pool?.showShowcase ?? true);
   return (
     <form
-      className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200"
+      className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4"
       onSubmit={(e) => {
         e.preventDefault();
         onSave({ id: pool?.id, name, productMatch, priceMxn: Number(price), showBoard, showShowcase });
       }}
     >
-      <h2 className="text-base font-black text-slate-900">{pool ? "Ajustes del pool" : "Nuevo pool"}</h2>
+      <h2 className="text-sm font-semibold text-zinc-950">{pool ? "Ajustes del pool" : "Nuevo pool"}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">
+        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
           Nombre (se ve en el stream)
           <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">
+        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
           El producto en Palmstreet contiene…
           <input value={productMatch} onChange={(e) => setProductMatch(e.target.value)} className={inputClass} placeholder="Mystery Pack" />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-bold text-slate-600">
+        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
           Precio del sobre (MXN)
           <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="numeric" className={inputClass} />
         </label>
       </div>
-      <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-        <input type="checkbox" checked={showBoard} onChange={(e) => setShowBoard(e.target.checked)} className="h-4 w-4 accent-violet-600" />
+      <label className="flex items-center gap-2 text-xs font-medium text-zinc-700">
+        <input type="checkbox" checked={showBoard} onChange={(e) => setShowBoard(e.target.checked)} className="h-4 w-4 accent-zinc-900" />
         Mostrar «quedan N» en el overlay (para el live 24/7)
       </label>
-      <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-        <input type="checkbox" checked={showShowcase} onChange={(e) => setShowShowcase(e.target.checked)} className="h-4 w-4 accent-violet-600" />
+      <label className="flex items-center gap-2 text-xs font-medium text-zinc-700">
+        <input type="checkbox" checked={showShowcase} onChange={(e) => setShowShowcase(e.target.checked)} className="h-4 w-4 accent-zinc-900" />
         Carrusel «Puedes ganar» en el overlay (las cartas que quedan, girando entre compras)
       </label>
-      <p className="text-xs text-slate-500">
+      <p className="block text-xs text-zinc-500">
         Cuenta toda orden cuyo producto contenga ese texto (sin importar mayúsculas ni acentos), hecha después de activar el pool. Cada
         sobre de la orden = 1 carta.
       </p>
       <div className="flex gap-2">
-        <button type="submit" disabled={busy} className={`${btn} bg-violet-600 text-white`}>
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {pool ? "Guardar" : "Crear pool"}
+        <button type="submit" disabled={busy} className={`${btn} bg-zinc-900 text-white hover:bg-zinc-800`}>
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} {pool ? "Guardar" : "Crear pool"}
         </button>
         {onCancel ? (
-          <button type="button" onClick={onCancel} className={`${btn} bg-white text-slate-600 ring-1 ring-slate-200`}>
+          <button type="button" onClick={onCancel} className={`${btn} border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50`}>
             Cancelar
           </button>
         ) : null}
@@ -1861,28 +1874,28 @@ function DrawItem({
     }
   };
   return (
-    <li className={`flex flex-col rounded-xl bg-slate-50 ${draw.returnedAt ? "opacity-60" : ""}`}>
-      <div className="flex items-center gap-2 px-2.5 py-1.5">
+    <li className={`flex flex-col rounded-xl border border-zinc-200/80 bg-zinc-50/70 ${draw.returnedAt ? "opacity-60" : ""}`}>
+      <div className="flex items-center gap-2.5 px-3 py-2">
         {draw.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={draw.imageUrl} alt="" className="h-12 w-[34px] shrink-0 rounded object-cover" loading="lazy" />
         ) : (
-          <span className="flex h-12 w-[34px] shrink-0 items-center justify-center rounded bg-slate-200 text-xs">?</span>
+          <span className="flex h-12 w-[34px] shrink-0 items-center justify-center rounded bg-zinc-200 text-xs text-zinc-500">?</span>
         )}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-bold text-slate-800">
+          <span className="truncate text-sm font-semibold text-zinc-900">
             @{draw.username}
-            {draw.liveId === "sandbox-local" ? <span className="ml-1 text-[10px] font-black text-amber-600">PRUEBA</span> : null}
+            {draw.liveId === "sandbox-local" ? <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-800">PRUEBA</span> : null}
           </span>
-          <span className="truncate text-[11px] text-slate-500">
+          <span className="truncate text-xs text-zinc-600">
             {draw.cardName
-            ? `${draw.cardCode} · ${draw.cardName}`
-            : draw.returnReason === "ignorada"
-              ? "Compra sin sorteo (pool pausado): resuelta a mano"
-              : "⚠️ Sin carta: el pool estaba vacío"}
+              ? `${draw.cardCode} · ${draw.cardName}`
+              : draw.returnReason === "ignorada"
+                ? "Compra sin sorteo (pool pausado): resuelta a mano"
+                : "⚠️ Sin carta: el pool estaba vacío"}
             {draw.valueMxn != null ? ` · ${money(draw.valueMxn)}` : ""}
           </span>
-          <span className="truncate text-[11px] text-slate-400">
+          <span className="truncate text-[11px] text-zinc-400">
             {timeOf(draw.createdAt)}
             {draw.orderNumber ? ` · orden ${draw.orderNumber}` : ` · orden #${draw.orderId}`}
             {draw.packIndex ? ` · sobre ${draw.packIndex + 1}` : ""}
@@ -1893,17 +1906,17 @@ function DrawItem({
               ? draw.returnReason === "ignorada"
                 ? " · ignorada"
                 : draw.returnReason === "reembolsada"
-                ? " · reembolsada"
-                : draw.returnReason === "cancelada"
-                  ? " · orden cancelada: regresó sola al pool"
-                  : " · devuelta al pool"
+                  ? " · reembolsada"
+                  : draw.returnReason === "cancelada"
+                    ? " · orden cancelada: regresó sola al pool"
+                    : " · devuelta al pool"
               : ""}
           </span>
         </span>
         {draw.voided && !draw.returnedAt ? (
-          <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black text-rose-700">CANCELADA</span>
+          <span className="shrink-0 rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">CANCELADA</span>
         ) : null}
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${TIER_META[draw.tier].className}`}>
+        <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${TIER_META[draw.tier].className}`}>
           {TIER_META[draw.tier].label}
         </span>
         {!draw.returnedAt && draw.cardName ? (
@@ -1916,7 +1929,7 @@ function DrawItem({
                 run(`return${draw.id}`, { op: "return_draw", drawId: draw.id });
               }
             }}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-100"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
           >
             {busy === `return${draw.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
           </button>
@@ -1928,7 +1941,7 @@ function DrawItem({
             onClick={() => {
               if (window.confirm(`¿Ya le reembolsaste a @${draw.username}?`)) run(`return${draw.id}`, { op: "return_draw", drawId: draw.id });
             }}
-            className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-50"
+            className="shrink-0 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50"
           >
             {busy === `return${draw.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Reembolsado"}
           </button>
@@ -1937,25 +1950,25 @@ function DrawItem({
           type="button"
           onClick={() => setOpen((v) => !v)}
           title={open ? "Ocultar detalles" : "Ver todos los datos de la compra"}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200 hover:bg-slate-100"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
         >
           <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
         </button>
       </div>
       {open ? (
-        <div className="grid grid-cols-1 gap-2 border-t border-slate-200 px-3 py-2.5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 border-t border-zinc-200/80 px-3 py-2.5 sm:grid-cols-2">
           <Detail label="Comprador">
             @{draw.username}
-            {o?.firstPurchase ? <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-black text-sky-700">1ª COMPRA</span> : null}
-            {o?.buyerId ? <span className="block text-[11px] font-normal text-slate-400">id Palmstreet {o.buyerId}</span> : null}
+            {o?.firstPurchase ? <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700">1ª COMPRA</span> : null}
+            {o?.buyerId ? <span className="block text-[11px] font-normal text-zinc-400">id Palmstreet {o.buyerId}</span> : null}
           </Detail>
           <Detail label="Orden">
-            {draw.orderNumber ?? "sin número"} <span className="font-normal text-slate-400">(#{draw.orderId})</span>
-            {o?.externalOrderId ? <span className="block text-[11px] font-normal text-slate-400">id {o.externalOrderId}</span> : null}
+            {draw.orderNumber ?? "sin número"} <span className="font-normal text-zinc-400">(#{draw.orderId})</span>
+            {o?.externalOrderId ? <span className="block text-[11px] font-normal text-zinc-400">id {o.externalOrderId}</span> : null}
           </Detail>
           <Detail label="Compró">
             {o ? `${o.quantity}× «${o.productName}»` : "—"}
-            <span className="block text-[11px] font-normal text-slate-500">
+            <span className="block text-[11px] font-normal text-zinc-500">
               Pagó {o?.price ?? "—"} · este es el sobre {draw.packIndex + 1}
               {o ? ` de ${o.quantity}` : ""}
             </span>
@@ -1964,15 +1977,15 @@ function DrawItem({
             {o?.paymentStatus ? (PAYMENT_LABEL[o.paymentStatus] ?? o.paymentStatus) : "—"}
             {" · "}
             {o?.platformStatus ? (PLATFORM_LABEL[o.platformStatus] ?? o.platformStatus) : "—"}
-            {draw.voided ? <span className="ml-1 font-black text-rose-600">CANCELADA</span> : null}
-            <span className="block text-[11px] font-normal text-slate-500">
+            {draw.voided ? <span className="ml-1 font-semibold text-rose-600">CANCELADA</span> : null}
+            <span className="block text-[11px] font-normal text-zinc-500">
               Fila: {o ? (QUEUE_LABEL[o.queueStatus] ?? o.queueStatus) : "—"}
               {o?.origin === "backfill" ? " · recuperada de la lista de órdenes" : ""}
             </span>
           </Detail>
           <Detail label="Le salió">
             {draw.cardName ? `${draw.cardCode} · ${draw.cardName}` : "Sin carta (reembolso)"}
-            <span className="block text-[11px] font-normal text-slate-500">
+            <span className="block text-[11px] font-normal text-zinc-500">
               {[draw.rarity, draw.alternateArt].filter(Boolean).join(" · ") || "—"}
               {draw.valueMxn != null ? ` · vale ${money(draw.valueMxn)} MXN` : ""}
               {` · ${TIER_META[draw.tier].label}`}
@@ -1986,15 +1999,15 @@ function DrawItem({
                 </span>
               ))
             ) : (
-              <span className="font-normal text-slate-400">No está reservada en una carpeta</span>
+              <span className="font-normal text-zinc-400">No está reservada en una carpeta</span>
             )}
             {draw.spots.length > 1 ? (
-              <span className="block text-[11px] font-normal text-slate-400">Hay varias copias: cualquiera sirve.</span>
+              <span className="block text-[11px] font-normal text-zinc-400">Hay varias copias: cualquiera sirve.</span>
             ) : null}
           </Detail>
           <Detail label="Horas">
             Compra: {timeFull(o?.createdAt ?? draw.createdAt)}
-            <span className="block text-[11px] font-normal text-slate-500">
+            <span className="block text-[11px] font-normal text-zinc-500">
               Revelado: {timeFull(draw.revealAt)}
               {" · "}
               {draw.shownAt ? `OBS lo mostró ${timeFull(draw.shownAt)}` : "OBS no ha confirmado que se vio"}
@@ -2007,7 +2020,7 @@ function DrawItem({
           <button
             type="button"
             onClick={copy}
-            className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-white text-xs font-bold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100 sm:col-span-2"
+            className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700 hover:bg-zinc-100 sm:col-span-2"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
             {copied ? "Copiado" : "Copiar datos de la compra"}
@@ -2020,9 +2033,9 @@ function DrawItem({
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-lg bg-white px-2.5 py-1.5 ring-1 ring-slate-200">
-      <span className="text-[10px] font-black uppercase tracking-wide text-slate-400">{label}</span>
-      <span className="text-sm font-semibold text-slate-800">{children}</span>
+    <div className="flex min-w-0 flex-col rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5">
+      <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-400">{label}</span>
+      <span className="text-xs font-medium text-zinc-900">{children}</span>
     </div>
   );
 }
@@ -2213,18 +2226,18 @@ function FolderAdd({
   };
 
   const tierChip: Record<Tier, { label: string; on: string }> = {
-    hit: { label: "🔥 Hits", on: "bg-rose-600 text-white" },
-    good: { label: "✨ Buenas", on: "bg-violet-600 text-white" },
-    normal: { label: "Normales", on: "bg-slate-800 text-white" },
+    hit: { label: "🔥 Hits", on: "border-amber-300 bg-amber-100 text-amber-950" },
+    good: { label: "✨ Buenas", on: "border-sky-200 bg-sky-50 text-sky-900" },
+    normal: { label: "Normales", on: "border-zinc-900 bg-zinc-900 text-white" },
   };
 
   return (
-    <section ref={sectionRef} id="armar" className="flex scroll-mt-20 flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
-      <h3 className="flex flex-col">
-        <span className="flex items-center gap-1.5 text-sm font-black text-slate-900">
-          <FolderOpen className="h-4 w-4" /> Armar desde la carpeta
+    <section ref={sectionRef} id="armar" className="flex scroll-mt-20 flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
+      <h3 className="flex flex-col gap-0.5">
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-zinc-950">
+          <FolderOpen className="h-4 w-4 text-zinc-400" /> Armar desde la carpeta
         </span>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-zinc-500">
           Tu carpeta es el inventario: cada fila es una carta física en su lugar. Al agregarla se aparta ahí y queda lista para salir (si la
           misma carta queda repetida en el pool, te pide confirmarla). Cuando sale en un sobre, la carpeta la marca vendida sola.
         </span>
@@ -2260,47 +2273,47 @@ function FolderAdd({
           aria-label="Id de la carpeta"
         />
         {data ? (
-          <a href={`/lists/${data.list.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-bold text-violet-700">
+          <a href={`/lists/${data.list.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-medium text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-950">
             Abrir «{data.list.name}» <ExternalLink className="h-3 w-3" />
           </a>
         ) : null}
-        {loading ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" /> : null}
+        {loading ? <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> : null}
       </div>
-      {error ? <p className="text-xs font-semibold text-rose-600">{error}</p> : null}
+      {error ? <p className="block text-xs font-medium text-rose-600">{error}</p> : null}
 
       {data ? (
         <>
           {/* Armar automático */}
-          <div className="rounded-2xl bg-gradient-to-br from-violet-50 to-amber-50 p-3 ring-1 ring-violet-200">
+          <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3.5">
             <button type="button" onClick={() => setAutoOpen((v) => !v)} className="flex w-full items-center justify-between gap-2 text-left">
               <span className="flex flex-col">
-                <span className="flex items-center gap-1.5 text-sm font-black text-violet-900">
-                  <Sparkles className="h-4 w-4" /> Armar automático
+                <span className="flex items-center gap-1.5 text-sm font-semibold text-zinc-950">
+                  <Sparkles className="h-4 w-4 text-zinc-500" /> Armar automático
                 </span>
-                <span className="text-[11px] text-violet-800/80">
+                <span className="text-xs text-zinc-500">
                   Dices cuántos sobres, cuánto quieres repartir y cuántos hits; te propone las cartas (de las libres que pasan los filtros).
                 </span>
               </span>
-              <ChevronDown className={`h-4 w-4 shrink-0 text-violet-700 transition ${autoOpen ? "rotate-180" : ""}`} />
+              <ChevronDown className={`h-4 w-4 shrink-0 text-zinc-400 transition ${autoOpen ? "rotate-180" : ""}`} />
             </button>
             {autoOpen ? (
-              <div className="mt-3 flex flex-col gap-2">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="mt-3 flex flex-col gap-2.5 border-t border-zinc-200/80 pt-3">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   <NumField label="Sobres" value={autoCount} onChange={setAutoCount} />
                   <NumField label="Valor total (MXN)" value={autoTarget} onChange={setAutoTarget} hint={`entra ${money((Number(autoCount) || 0) * priceMxn)}`} />
                   <NumField label="Hits" value={autoHits} onChange={setAutoHits} hint={`≥ ${money(priceMxn * 3)} c/u`} />
                   <NumField label="Premio mayor hasta" value={autoTop} onChange={setAutoTop} hint="vacío = 12 % del total" />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={suggest} className={`${btn} bg-violet-600 text-white`}>
-                    <Sparkles className="h-4 w-4" /> Proponer cartas
+                  <button type="button" onClick={suggest} className={`${btn} bg-zinc-900 text-white hover:bg-zinc-800`}>
+                    <Sparkles className="h-3.5 w-3.5" /> Proponer cartas
                   </button>
-                  <span className="text-[11px] font-semibold text-violet-900/70">
+                  <span className="text-xs text-zinc-500">
                     Usa {freeFiltered.length} libres de {freeTotal}. Para limitarlo (p. ej. páginas 1–10), ajusta los filtros de abajo.
                   </span>
                 </div>
                 {autoNotes.map((n) => (
-                  <p key={n} className="text-xs font-bold text-amber-800">
+                  <p key={n} className="block text-xs font-medium text-amber-800">
                     ⚠️ {n}
                   </p>
                 ))}
@@ -2312,7 +2325,7 @@ function FolderAdd({
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap gap-2">
               <div className="relative min-w-[180px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
                 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Código o nombre" className={`${inputClass} pl-9`} />
               </div>
               <RangeField label="Pág." from={pageFrom} to={pageTo} setFrom={setPageFrom} setTo={setPageTo} />
@@ -2329,32 +2342,32 @@ function FolderAdd({
                   key={t}
                   type="button"
                   onClick={() => toggleTier(t)}
-                  className={`rounded-full px-2.5 py-1 text-xs font-black ${tiers.has(t) ? tierChip[t].on : "bg-slate-100 text-slate-400"}`}
+                  className={`h-7 rounded-lg border px-2.5 text-xs font-medium transition-colors ${tiers.has(t) ? tierChip[t].on : "border-zinc-200 bg-white text-zinc-400"}`}
                 >
                   {tierChip[t].label}
                 </button>
               ))}
-              <label className="ml-1 flex items-center gap-1 text-xs font-bold text-slate-600">
-                <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} className="accent-violet-600" /> Solo libres
+              <label className="ml-1 flex items-center gap-1.5 text-xs font-medium text-zinc-600">
+                <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} className="accent-zinc-900" /> Solo libres
               </label>
-              <label className="flex items-center gap-1 text-xs font-bold text-slate-600">
-                <input type="checkbox" checked={onlyPicked} onChange={(e) => setOnlyPicked(e.target.checked)} className="accent-violet-600" /> Solo elegidas
+              <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-600">
+                <input type="checkbox" checked={onlyPicked} onChange={(e) => setOnlyPicked(e.target.checked)} className="accent-zinc-900" /> Solo elegidas
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-semibold text-slate-500">
+              <span className="text-zinc-500">
                 {filtered.length} en la vista · {freeFiltered.length} libres
               </span>
               <button
                 type="button"
                 disabled={!freeFiltered.length}
                 onClick={() => setPicked((prev) => new Set([...Array.from(prev), ...freeFiltered.map((c) => c.listCardId)]))}
-                className="rounded-full bg-violet-100 px-2.5 py-1 font-black text-violet-700 disabled:opacity-40"
+                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-800 hover:border-zinc-300 hover:bg-zinc-50 disabled:opacity-40"
               >
                 + Elegir las {freeFiltered.length} libres de la vista
               </button>
               {picked.size ? (
-                <button type="button" onClick={() => setPicked(new Set())} className="rounded-full bg-slate-100 px-2.5 py-1 font-black text-slate-600">
+                <button type="button" onClick={() => setPicked(new Set())} className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-medium text-zinc-600 hover:text-zinc-900">
                   Quitar selección
                 </button>
               ) : null}
@@ -2363,7 +2376,7 @@ function FolderAdd({
 
           {/* Cartas */}
           {filtered.length ? (
-            <ul className="grid max-h-[520px] grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid max-h-[520px] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
               {filtered.slice(0, shown).map((c) => {
                 const free = c.state === "libre";
                 const many = (copiesOf.get(c.cardId) ?? 0) > 1;
@@ -2372,8 +2385,8 @@ function FolderAdd({
                 return (
                   <li key={c.listCardId}>
                     <label
-                      className={`flex items-center gap-2 rounded-xl p-1.5 ring-1 ${on ? "bg-violet-50 ring-violet-400" : "bg-slate-50 ring-slate-200"} ${
-                        free ? "cursor-pointer" : "opacity-55"
+                      className={`flex items-center gap-2 rounded-lg border p-2 transition-colors ${on ? "border-zinc-900 bg-zinc-50" : "border-zinc-200 bg-white"} ${
+                        free ? "cursor-pointer hover:border-zinc-300" : "opacity-55"
                       }`}
                     >
                       <input
@@ -2381,36 +2394,36 @@ function FolderAdd({
                         disabled={!free}
                         checked={on}
                         onChange={() => toggle(c.listCardId)}
-                        className="h-4 w-4 shrink-0 accent-violet-600"
+                        className="h-4 w-4 shrink-0 accent-zinc-900"
                       />
                       {c.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={c.imageUrl} alt="" className="h-14 w-10 shrink-0 rounded object-cover" loading="lazy" />
                       ) : null}
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-xs font-black text-slate-900">
+                        <span className="truncate text-xs font-semibold text-zinc-950">
                           {c.code} · {c.name}
                         </span>
-                        <span className="truncate text-[11px] text-slate-500">{[c.rarity, c.alternateArt, c.region].filter(Boolean).join(" · ")}</span>
-                        <span className="text-[11px] font-bold text-violet-700">
+                        <span className="truncate text-[11px] text-zinc-500">{[c.rarity, c.alternateArt, c.region].filter(Boolean).join(" · ")}</span>
+                        <span className="text-[11px] font-medium text-zinc-600">
                           pág. {c.page ?? "?"} · fila {c.row ?? "?"} · col. {c.column ?? "?"}
                         </span>
                         {many && free ? (
-                          <span className="text-[10px] font-black text-rose-600">
+                          <span className="text-[10px] font-semibold text-rose-600">
                             ⚠️ {copiesOf.get(c.cardId)} lugares con esta carta: ¿de verdad tienes {copiesOf.get(c.cardId)}?
                           </span>
                         ) : null}
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="text-sm font-black text-slate-900">{money(c.valueMxn)}</span>
+                        <span className="text-xs font-semibold tabular-nums text-zinc-950">{money(c.valueMxn)}</span>
                         {free ? (
                           tier !== "normal" ? (
-                            <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${tier === "hit" ? "bg-rose-100 text-rose-700" : "bg-violet-100 text-violet-700"}`}>
+                            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${tier === "hit" ? "bg-amber-100 text-amber-900" : "bg-sky-50 text-sky-800"}`}>
                               {tier === "hit" ? "HIT" : "Buena"}
                             </span>
                           ) : null
                         ) : (
-                          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-black ${FOLDER_STATE[c.state].className}`}>
+                          <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${FOLDER_STATE[c.state].className}`}>
                             {FOLDER_STATE[c.state].label}
                           </span>
                         )}
@@ -2424,7 +2437,7 @@ function FolderAdd({
                   <button
                     type="button"
                     onClick={() => setShown((n) => n + SHOW_STEP)}
-                    className="w-full rounded-xl bg-slate-100 py-2 text-xs font-black text-slate-600"
+                    className="w-full rounded-lg border border-zinc-200 bg-zinc-50 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
                   >
                     Ver {Math.min(SHOW_STEP, filtered.length - shown)} más ({filtered.length - shown} restantes)
                   </button>
@@ -2432,12 +2445,12 @@ function FolderAdd({
               ) : null}
             </ul>
           ) : (
-            <p className="text-sm text-slate-400">Nada con estos filtros.</p>
+            <p className="block text-sm text-zinc-400">Nada con estos filtros.</p>
           )}
 
           {/* La cuenta de lo elegido */}
           {picked.size ? (
-            <div className="sticky bottom-2 z-10 flex flex-col gap-1.5 rounded-2xl bg-slate-900 p-2.5 text-white shadow-xl sm:flex-row sm:items-center sm:gap-2 sm:p-3">
+            <div className="sticky bottom-2 z-10 flex flex-col gap-2 rounded-xl bg-zinc-950 p-3 text-white shadow-lg sm:flex-row sm:items-center sm:gap-3">
               <div className="grid flex-1 grid-cols-4 gap-2 sm:grid-cols-6">
                 <MiniStat label="Cartas" value={String(sum.count)} />
                 <MiniStat label="Valor" value={money(sum.total)} />
@@ -2445,7 +2458,7 @@ function FolderAdd({
                 <MiniStat
                   label={sum.margin >= 0 ? "Ganas" : "Pierdes"}
                   value={money(Math.abs(sum.margin))}
-                  tone={sum.margin >= 0 ? "text-lime-300" : "text-rose-300"}
+                  tone={sum.margin >= 0 ? "text-emerald-400" : "text-rose-400"}
                 />
                 <MiniStat
                   label="Promedio"
@@ -2457,14 +2470,14 @@ function FolderAdd({
               </div>
               <div className="flex flex-col gap-1 sm:items-end">
                 {pickedDupes || sum.unpriced ? (
-                  <span className="hidden text-[10px] font-bold text-amber-300 sm:block">
+                  <span className="hidden text-[10px] font-medium text-amber-300 sm:block">
                     {pickedDupes ? `${pickedDupes} carta(s) repetidas en la selección` : ""}
                     {pickedDupes && sum.unpriced ? " · " : ""}
                     {sum.unpriced ? `${sum.unpriced} sin precio` : ""}
                   </span>
                 ) : null}
-                <button type="button" disabled={busy !== null} onClick={add} className={`${btn} h-9 bg-lime-300 text-slate-900 sm:h-10`}>
-                  {busy === "folder-add" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />} Agregar {picked.size} al pool
+                <button type="button" disabled={busy !== null} onClick={add} className={`${btn} h-9 bg-white text-zinc-950 hover:bg-zinc-100`}>
+                  {busy === "folder-add" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Agregar {picked.size} al pool
                 </button>
               </div>
             </div>
@@ -2477,10 +2490,10 @@ function FolderAdd({
 
 function NumField({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
   return (
-    <label className="flex flex-col gap-0.5">
-      <span className="text-[10px] font-black uppercase tracking-wide text-violet-900/70">{label}</span>
+    <label className="flex flex-col gap-1">
+      <span className="text-[11px] font-medium text-zinc-600">{label}</span>
       <input value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" className={inputClass} />
-      {hint ? <span className="text-[10px] font-semibold text-violet-900/60">{hint}</span> : null}
+      {hint ? <span className="text-[11px] text-zinc-500">{hint}</span> : null}
     </label>
   );
 }
@@ -2488,11 +2501,11 @@ function NumField({ label, value, onChange, hint }: { label: string; value: stri
 function RangeField({ label, from, to, setFrom, setTo }: { label: string; from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }) {
   const clean = (v: string) => v.replace(/[^\d]/g, "");
   return (
-    <div className="flex h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 text-sm">
-      <span className="text-xs font-black text-slate-500">{label}</span>
-      <input value={from} onChange={(e) => setFrom(clean(e.target.value))} placeholder="desde" inputMode="numeric" className="w-14 bg-transparent outline-none" />
-      <span className="text-slate-300">–</span>
-      <input value={to} onChange={(e) => setTo(clean(e.target.value))} placeholder="hasta" inputMode="numeric" className="w-14 bg-transparent outline-none" />
+    <div className="flex h-9 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs">
+      <span className="font-medium text-zinc-500">{label}</span>
+      <input value={from} onChange={(e) => setFrom(clean(e.target.value))} placeholder="desde" inputMode="numeric" className="w-12 bg-transparent text-zinc-950 outline-none placeholder:text-zinc-400" />
+      <span className="text-zinc-300">–</span>
+      <input value={to} onChange={(e) => setTo(clean(e.target.value))} placeholder="hasta" inputMode="numeric" className="w-12 bg-transparent text-zinc-950 outline-none placeholder:text-zinc-400" />
     </div>
   );
 }
@@ -2500,9 +2513,9 @@ function RangeField({ label, from, to, setFrom, setTo }: { label: string; from: 
 function MiniStat({ label, value, hint, tone, className }: { label: string; value: string; hint?: string; tone?: string; className?: string }) {
   return (
     <div className={`${className ?? "flex"} min-w-0 flex-col`}>
-      <span className="text-[10px] font-black uppercase tracking-wide text-white/50">{label}</span>
-      <span className={`truncate text-sm font-black ${tone ?? "text-white"}`}>{value}</span>
-      {hint ? <span className="truncate text-[10px] text-white/50">{hint}</span> : null}
+      <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-400">{label}</span>
+      <span className={`truncate text-sm font-semibold tabular-nums ${tone ?? "text-white"}`}>{value}</span>
+      {hint ? <span className="truncate text-[10px] text-zinc-400">{hint}</span> : null}
     </div>
   );
 }
@@ -2513,10 +2526,10 @@ function MiniStat({ label, value, hint, tone, className }: { label: string; valu
  */
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="flex flex-col rounded-2xl bg-slate-50 px-3 py-2">
-      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</span>
-      <span className="text-xl font-black text-slate-900">{value}</span>
-      {hint ? <span className="text-[11px] text-slate-500">{hint}</span> : null}
+    <div className="flex flex-col rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
+      <span className="text-[11px] font-medium text-zinc-500">{label}</span>
+      <span className="text-lg font-semibold tabular-nums text-zinc-950">{value}</span>
+      {hint ? <span className="text-[11px] text-zinc-500">{hint}</span> : null}
     </div>
   );
 }
@@ -2537,22 +2550,22 @@ function CardTile({
   const ids = [...card.pending, ...card.available];
   const empty = !ids.length;
   return (
-    <div className={`flex flex-col gap-1.5 rounded-2xl p-2 ring-1 ring-slate-200 ${empty ? "opacity-50" : ""}`}>
+    <div className={`flex flex-col gap-1.5 rounded-xl border border-zinc-200 bg-white p-2 ${empty ? "opacity-50" : ""}`}>
       <div className="relative">
         {card.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={card.imageUrl} alt={card.name} className="aspect-[5/7] w-full rounded-lg object-cover" loading="lazy" />
         ) : (
-          <div className="aspect-[5/7] w-full rounded-lg bg-slate-100" />
+          <div className="aspect-[5/7] w-full rounded-lg bg-zinc-100" />
         )}
-        <span className={`absolute left-1 top-1 rounded-full px-2 py-0.5 text-[10px] font-black ${TIER_META[card.tier].className}`}>
+        <span className={`absolute left-1 top-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${TIER_META[card.tier].className}`}>
           {TIER_META[card.tier].label}
         </span>
-        <span className="absolute bottom-1 right-1 rounded-full bg-slate-900/85 px-2 py-0.5 text-[11px] font-black text-white">
+        <span className="absolute bottom-1 right-1 rounded-md bg-zinc-950/85 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">
           {card.available.length}/{ids.length + card.drawn}
         </span>
         {card.pending.length ? (
-          <span className="absolute bottom-1 left-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black text-slate-900">
+          <span className="absolute bottom-1 left-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
             {card.pending.length} por confirmar
           </span>
         ) : null}
@@ -2562,7 +2575,7 @@ function CardTile({
           type="button"
           disabled={busy !== null}
           onClick={() => run(`verify${card.key}`, { op: "verify", poolId, ids: card.pending, verified: true })}
-          className="flex h-9 items-center justify-center gap-1 rounded-lg bg-amber-400 text-xs font-black text-amber-950 disabled:opacity-50"
+          className="flex h-8 items-center justify-center gap-1 rounded-lg bg-zinc-900 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
           title="Ya la tengo en la mano: queda lista para salir"
         >
           {busy === `verify${card.key}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
@@ -2570,17 +2583,17 @@ function CardTile({
         </button>
       ) : null}
       <span className="flex flex-col">
-        <span className="truncate text-xs font-bold text-slate-800">{card.name}</span>
-        <span className="truncate text-[11px] text-slate-500">
+        <span className="truncate text-xs font-semibold text-zinc-900">{card.name}</span>
+        <span className="truncate text-[11px] text-zinc-500">
           {card.code}
           {card.rarity ? ` · ${card.rarity}` : ""}
           {card.alternateArt ? " · alterna" : ""}
         </span>
-        <span className="text-[11px] font-semibold text-slate-700">
+        <span className="text-[11px] font-medium tabular-nums text-zinc-700">
           {money(card.valueMxn)} {card.manualValue ? "(a mano)" : card.valueMxn != null ? "(Market)" : ""}
         </span>
         {card.winners.map((w, i) => (
-          <span key={i} className="truncate rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700" title={timeOf(w.at)}>
+          <span key={i} className="mt-0.5 truncate rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700" title={timeOf(w.at)}>
             🎁 @{w.username}
           </span>
         ))}
@@ -2598,9 +2611,9 @@ function CardTile({
           onChange={(e) => setValue(e.target.value)}
           placeholder="Valor MXN"
           inputMode="numeric"
-          className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 px-2 text-xs"
+          className="h-7 min-w-0 flex-1 rounded-md border border-zinc-200 px-2 text-xs text-zinc-900 outline-none focus:border-zinc-400"
         />
-        <button type="submit" disabled={busy !== null || empty} className="h-8 rounded-lg bg-slate-100 px-2 text-[11px] font-bold text-slate-700">
+        <button type="submit" disabled={busy !== null || empty} className="h-7 rounded-md border border-zinc-200 bg-zinc-50 px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100">
           OK
         </button>
       </form>
@@ -2609,10 +2622,10 @@ function CardTile({
           type="button"
           disabled={busy !== null || empty}
           onClick={() => run(`rm${card.key}`, { op: "remove_cards", poolId, ids, count: 1 })}
-          className="flex h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-white text-[11px] font-bold text-slate-600 ring-1 ring-slate-200"
+          className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-zinc-200 bg-white text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
           title="Quitar una copia"
         >
-          <Minus className="h-3.5 w-3.5" /> 1
+          <Minus className="h-3 w-3" /> 1
         </button>
         {card.cardId ? (
           <button
@@ -2627,10 +2640,10 @@ function CardTile({
                 valueMxn: card.manualValue ? card.valueMxn : null,
               })
             }
-            className="flex h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-white text-[11px] font-bold text-slate-600 ring-1 ring-slate-200"
+            className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-zinc-200 bg-white text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
             title="Agregar una copia"
           >
-            <Plus className="h-3.5 w-3.5" /> 1
+            <Plus className="h-3 w-3" /> 1
           </button>
         ) : null}
       </div>
@@ -2676,59 +2689,59 @@ function AddCards({
   }, [query, region]);
 
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
-      <h3 className="flex items-center gap-2 text-sm font-black text-slate-900">
-        <Sparkles className="h-4 w-4 text-violet-600" /> Cargar cartas
+    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
+        <Sparkles className="h-4 w-4 text-zinc-400" /> Cargar cartas
       </h3>
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Código (OP05-119) o nombre" className={`${inputClass} pl-9`} />
         </div>
-        <select value={region} onChange={(e) => setRegion(e.target.value)} className="h-10 rounded-xl border border-slate-200 bg-white px-2 text-sm">
+        <select value={region} onChange={(e) => setRegion(e.target.value)} className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-sm text-zinc-900">
           <option value="US">Inglés</option>
           <option value="JP">Japonés</option>
           <option value="ALL">Todas</option>
         </select>
       </div>
-      {searching ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : null}
-      {results && !results.length && !searching ? <p className="text-sm text-slate-400">Sin resultados.</p> : null}
+      {searching ? <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> : null}
+      {results && !results.length && !searching ? <p className="block text-sm text-zinc-400">Sin resultados.</p> : null}
       {results?.length ? (
         <div className="grid max-h-[460px] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-4 lg:grid-cols-6">
           {results.map((card) => {
             const mxn = card.marketPriceUsd != null && rate ? Math.round(card.marketPriceUsd * rate) : null;
             const key = `pick${card.id}`;
             return (
-              <div key={card.id} className="flex flex-col gap-1 rounded-2xl p-1.5 ring-1 ring-slate-200">
+              <div key={card.id} className="flex flex-col gap-1 rounded-xl border border-zinc-200 bg-white p-1.5">
                 {card.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={card.imageUrl} alt={card.name} className="aspect-[5/7] w-full rounded-lg object-cover" loading="lazy" />
                 ) : (
-                  <div className="aspect-[5/7] w-full rounded-lg bg-slate-100" />
+                  <div className="aspect-[5/7] w-full rounded-lg bg-zinc-100" />
                 )}
-                <span className="truncate text-[11px] font-bold text-slate-800">{card.name}</span>
-                <span className="truncate text-[10px] text-slate-500">
+                <span className="truncate text-[11px] font-semibold text-zinc-900">{card.name}</span>
+                <span className="truncate text-[10px] text-zinc-500">
                   {card.code}
                   {card.rarity ? ` · ${card.rarity}` : ""}
                   {card.alternateArt ? ` · ${card.alternateArt}` : ""}
                 </span>
-                <span className="truncate text-[10px] text-slate-500">{card.setTitle ?? card.region ?? ""}</span>
-                <span className="text-[11px] font-semibold text-slate-700">{mxn != null ? `${money(mxn)} MXN` : "sin precio"}</span>
+                <span className="truncate text-[10px] text-zinc-500">{card.setTitle ?? card.region ?? ""}</span>
+                <span className="text-[11px] font-medium tabular-nums text-zinc-700">{mxn != null ? `${money(mxn)} MXN` : "sin precio"}</span>
                 <div className="flex items-center gap-1">
                   <input
                     value={qty[card.id] ?? "1"}
                     onChange={(e) => setQty((q) => ({ ...q, [card.id]: e.target.value }))}
                     inputMode="numeric"
-                    className="h-8 w-10 rounded-lg border border-slate-200 px-1 text-center text-xs"
+                    className="h-7 w-10 rounded-md border border-zinc-200 px-1 text-center text-xs text-zinc-900"
                     aria-label="Copias"
                   />
                   <button
                     type="button"
                     disabled={busy !== null}
                     onClick={() => run(key, { op: "add_cards", poolId, cardId: card.id, quantity: Number(qty[card.id] ?? 1) })}
-                    className="flex h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-violet-600 text-[11px] font-bold text-white"
+                    className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-zinc-900 text-[11px] font-medium text-white hover:bg-zinc-800"
                   >
-                    {busy === key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Agregar
+                    {busy === key ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />} Agregar
                   </button>
                 </div>
               </div>
@@ -2792,11 +2805,11 @@ function VideosSection({
   const first = mysteryTiming(settings.videos, { firstPack: true, tier: "normal", hasCard: true });
   const next = mysteryTiming(settings.videos, { firstPack: false, tier: "normal", hasCard: true });
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-white p-4 ring-1 ring-slate-200">
+    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto flex flex-col">
-          <span className="text-base font-black text-slate-900">Videos de Ohara chan</span>
-          <span className="text-xs text-slate-500">
+          <span className="text-sm font-semibold text-zinc-950">Videos de Ohara chan</span>
+          <span className="text-xs text-zinc-500">
             Capa a pantalla completa (vertical 1080×1920) detrás de todo el overlay. MP4 en H.264 (no HEVC/H.265: OBS puede no
             reproducirlo), sin audio. Cada video empieza en el cuadro en que termina el anterior.
           </span>
@@ -2805,30 +2818,30 @@ function VideosSection({
           type="button"
           disabled={busy !== null || (!settings.videosEnabled && !count)}
           onClick={() => run("videos_enabled", { op: "videos_enabled", enabled: !settings.videosEnabled })}
-          className={`${btn} ${settings.videosEnabled ? "bg-emerald-600 text-white" : "bg-slate-900 text-white"}`}
+          className={`${btn} ${settings.videosEnabled ? "bg-emerald-600 text-white hover:bg-emerald-700" : "bg-zinc-900 text-white hover:bg-zinc-800"}`}
         >
-          {busy === "videos_enabled" ? <Loader2 className="h-4 w-4 animate-spin" /> : settings.videosEnabled ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          {busy === "videos_enabled" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : settings.videosEnabled ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
           {settings.videosEnabled ? "Prendidos · apagar" : "Prender en el overlay"}
         </button>
       </div>
       {settings.videosEnabled ? (
-        <p className="rounded-2xl bg-amber-50 p-3 text-xs font-semibold text-amber-900 ring-1 ring-amber-200">
+        <StudioBanner tone="warning">
           Prendidos: el overlay muestra los videos encima de lo que haya detrás (tu cámara). Apágalos para tu live normal.
-        </p>
+        </StudioBanner>
       ) : null}
       {count ? (
-        <p className="flex flex-col rounded-2xl bg-violet-50 p-3 text-xs text-violet-900 ring-1 ring-violet-200">
-          <span className="font-black">
-            Cada compra: la carta sale a los {secs(first.cardMs)} y el sobre dura {secs(first.durationMs)}
+        <StudioBanner tone="info">
+          <span className="font-semibold">
+            Cada compra: la carta sale a los {secs(first.cardMs)} y el sobre dura {secs(first.durationMs)}.{" "}
           </span>
           <span>
             {first.introMs ? `venta ${secs(first.introMs)} → ` : ""}apertura → carta y reacción (mín. 12 s para leerla y tomar captura).
             {first.introMs ? ` Los demás sobres de la misma orden no repiten la venta: ${secs(next.durationMs)} cada uno.` : ""} Los
             cambios cuentan para los sobres que se sorteen después.
           </span>
-        </p>
+        </StudioBanner>
       ) : null}
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
         {VIDEO_SLOTS.map((item) => (
           <VideoSlotCard key={item.slot} item={item} video={settings.videos[item.slot] ?? null} busy={busy} run={run} />
         ))}
@@ -2899,28 +2912,28 @@ function VideoSlotCard({
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-2xl p-3 ring-1 ring-slate-200">
+    <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3">
       <div className="flex flex-col">
-        <span className="text-sm font-black text-slate-800">
+        <span className="text-xs font-semibold text-zinc-900">
           {item.label}
-          {video?.durationMs ? <span className="ml-1 font-semibold text-slate-400">· {secs(video.durationMs)}</span> : null}
+          {video?.durationMs ? <span className="ml-1 font-normal text-zinc-400">· {secs(video.durationMs)}</span> : null}
         </span>
-        <span className="text-[11px] text-slate-500">{item.hint}</span>
+        <span className="text-[11px] text-zinc-500">{item.hint}</span>
       </div>
       {url && image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" className="aspect-[9/16] max-h-56 w-full rounded-xl bg-black object-contain" />
+        <img src={url} alt="" className="aspect-[9/16] max-h-56 w-full rounded-lg bg-black object-contain" />
       ) : url ? (
-        <video src={url} className="aspect-[9/16] max-h-56 w-full rounded-xl bg-black object-contain" muted loop playsInline controls preload="metadata" />
+        <video src={url} className="aspect-[9/16] max-h-56 w-full rounded-lg bg-black object-contain" muted loop playsInline controls preload="metadata" />
       ) : (
-        <div className="flex aspect-[9/16] max-h-56 w-full items-center justify-center rounded-xl bg-slate-100 text-xs font-semibold text-slate-400">
+        <div className="flex aspect-[9/16] max-h-56 w-full items-center justify-center rounded-lg bg-zinc-100 text-xs font-medium text-zinc-400">
           Sin video
         </div>
       )}
       {item.slot === "opening" && url ? <TearInput video={video!} busy={busy} onSave={(tearAtMs) => run(key, { op: "video", slot: "opening", tearAtMs })} /> : null}
       <div className="flex items-center gap-1.5">
-        <label className={`${btn} h-9 flex-1 cursor-pointer bg-violet-600 text-white`}>
-          {uploading || busy === key ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+        <label className={`${btn} h-8 flex-1 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800`}>
+          {uploading || busy === key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           {url ? "Cambiar" : "Subir"}
           <input
             type="file"
@@ -2939,10 +2952,10 @@ function VideoSlotCard({
             type="button"
             disabled={busy !== null}
             onClick={() => run(key, { op: "video", slot: item.slot, url: null })}
-            className={`${btn} h-9 bg-white text-rose-600 ring-1 ring-rose-200`}
+            className={`${btn} h-8 border border-rose-200 bg-white text-rose-600 hover:bg-rose-50`}
             aria-label="Quitar video"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-3.5 w-3.5" />
           </button>
         ) : null}
       </div>

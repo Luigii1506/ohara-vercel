@@ -2,9 +2,20 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Ban, ChevronDown, ChevronRight, Crown, Link2, FolderOpen, MapPin, Radio, RefreshCw, Search, Sparkles, StickyNote, X } from "lucide-react";
+import { Ban, ChevronDown, ChevronRight, Crown, Link2, FolderOpen, MapPin, Radio, RefreshCw, Sparkles, StickyNote, Users, X } from "lucide-react";
 import { Avatar } from "@/components/live-stream/ui";
 import VipDrawer from "@/components/customers/VipDrawer";
+import {
+  StudioBadge,
+  StudioBanner,
+  StudioButton,
+  StudioEmpty,
+  StudioIconButton,
+  StudioPage,
+  StudioSearchInput,
+  StudioSelect,
+  StudioToolbar,
+} from "@/components/studio/ui";
 import type { CustomerListItem, CustomerVip } from "@/lib/customers/profile";
 
 /**
@@ -63,12 +74,7 @@ const ago = (iso: string | null) => {
   if (days < 365) return `hace ${Math.floor(days / 30)} m`;
   return `hace ${Math.floor(days / 365)} a`;
 };
-/**
- * Posibles repetidos: clientes distintos con el mismo nombre (la cuenta web o el
- * invitado de la carpeta casi siempre usan su usuario de Palmstreet). Se agrupan
- * por nombre; el principal es el de Palmstreet con más compras y chat. Nada se
- * une solo: el dueño toca «Unir» o «No son la misma» (se recuerda en este navegador).
- */
+
 type DupGroup = { key: string; main: CustomerListItem; others: CustomerListItem[] };
 const NOT_SAME_KEY = "ohara-studio-not-same";
 const nameKeys = (c: CustomerListItem) =>
@@ -217,115 +223,114 @@ export default function CustomersClient() {
           ? b.stats.totalMxn - a.stats.totalMxn
           : sort === "chat"
             ? b.messages - a.messages
-            : lastActivity(b) - lastActivity(a)
+            : sort === "lives"
+              ? b.lives - a.lives
+              : lastActivity(b) - lastActivity(a)
       );
   }, [items, query, filter, sort]);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-3 pb-24 pt-4 sm:px-4 [&>*]:shrink-0">
-      <header className="flex items-center justify-between gap-3">
-        <span className="text-sm text-slate-500">{items ? `${counts.all} personas` : "Cargando…"}</span>
-        <div className="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setShowVips(true)}
-          aria-label="VIPs"
-          className="flex h-10 items-center gap-1.5 rounded-full bg-amber-400 px-3.5 text-xs font-bold text-amber-950 shadow-sm hover:bg-amber-300"
-        >
-          <Crown className="h-4 w-4" />
-          <span className="hidden sm:inline">VIPs</span>
-          <span className="tabular-nums text-amber-900/60">{vips.filter((v) => v.active).length}</span>
-        </button>
-        <select
-          value={sort}
-          onChange={(event) => setSort(event.target.value as Sort)}
-          aria-label="Ordenar"
-          className="h-10 rounded-full bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm ring-1 ring-slate-900/5"
-        >
-          {SORTS.map((s) => (
-            <option key={s.key} value={s.key}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          onClick={load}
-          aria-label="Actualizar"
-          className="grid h-10 w-10 place-items-center rounded-full bg-white text-slate-500 shadow-sm ring-1 ring-slate-900/5 hover:text-slate-900"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-        </button>
-        </div>
-      </header>
-
+    <StudioPage size="default">
       <VipDrawer open={showVips} onClose={() => setShowVips(false)} vips={vips} act={vipAct} busy={vipBusy} />
 
       {error && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl bg-red-50 px-4 py-2.5 text-sm text-red-700 ring-1 ring-red-100">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Cerrar">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <StudioBanner
+          tone="danger"
+          action={
+            <StudioIconButton size="sm" variant="ghost" onClick={() => setError(null)} aria-label="Cerrar">
+              <X className="h-3.5 w-3.5" />
+            </StudioIconButton>
+          }
+        >
+          {error}
+        </StudioBanner>
       )}
 
       {groups.length > 0 && <DuplicatesCard groups={groups} merging={merging} onMerge={mergeGroup} onDismiss={dismissGroup} />}
 
-      <div className="sticky top-0 z-10 -mx-3 flex flex-col gap-2 bg-slate-50/90 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4">
-        <label className="flex h-11 items-center gap-2 rounded-2xl bg-white px-4 shadow-sm ring-1 ring-slate-900/5">
-          <Search className="h-4 w-4 shrink-0 text-slate-400" />
-          <input
+      {/* Barra sticky de búsqueda, filtros y acciones */}
+      <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2.5 border-b border-zinc-200/80 bg-zinc-50/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6">
+        <StudioToolbar>
+          <StudioSearchInput
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
+            onClear={() => setQuery("")}
             placeholder="Buscar por nombre o @usuario…"
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
+            containerClassName="min-w-[200px] flex-1"
           />
-          {query && (
-            <button type="button" onClick={() => setQuery("")} aria-label="Borrar búsqueda" className="text-slate-400">
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </label>
-        <div className="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0">
-          <div className="flex gap-1">
-            {FILTERS.map((f) => (
-              <button
-                key={f.key}
-                type="button"
-                onClick={() => setFilter(f.key)}
-                className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition ${
-                  filter === f.key ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"
-                }`}
-              >
-                {f.label}
-                <span className={filter === f.key ? "text-white/60" : "text-slate-400"}>{counts[f.key]}</span>
-              </button>
+          <StudioButton variant="secondary" onClick={() => setShowVips(true)} aria-label="VIPs">
+            <Crown className="h-3.5 w-3.5 text-amber-500" />
+            <span>VIPs</span>
+            <StudioBadge tone="warning">{vips.filter((v) => v.active).length}</StudioBadge>
+          </StudioButton>
+          <StudioSelect
+            value={sort}
+            onChange={(event) => setSort(event.target.value as Sort)}
+            aria-label="Ordenar"
+            className="w-36"
+          >
+            {SORTS.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
             ))}
+          </StudioSelect>
+          <StudioIconButton variant="secondary" onClick={load} aria-label="Actualizar" title="Actualizar">
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          </StudioIconButton>
+        </StudioToolbar>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1">
+            {FILTERS.map((f) => {
+              const active = filter === f.key;
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setFilter(f.key)}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+                    active
+                      ? "border-zinc-900 bg-zinc-900 text-white"
+                      : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950"
+                  }`}
+                >
+                  {f.label}
+                  <span className={`tabular-nums ${active ? "text-zinc-300" : "text-zinc-400"}`}>{counts[f.key]}</span>
+                </button>
+              );
+            })}
           </div>
+          {items ? (
+            <span className="text-xs tabular-nums text-zinc-500">
+              {visible.length === counts.all ? `${counts.all} personas` : `${visible.length} de ${counts.all}`}
+            </span>
+          ) : null}
         </div>
       </div>
 
       {!items && loading ? (
-        <div className="flex flex-col gap-2">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="h-[68px] animate-pulse rounded-2xl bg-white/70" />
+        <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="h-[76px] animate-pulse rounded-xl border border-zinc-200 bg-white" />
           ))}
         </div>
       ) : visible.length === 0 ? (
-        <p className="rounded-3xl bg-white px-4 py-12 text-center text-sm text-slate-500 ring-1 ring-slate-900/5">
-          {query ? `Nadie con “${query}”.` : "Nadie por aquí todavía."}
-        </p>
+        <StudioEmpty
+          icon={Users}
+          title={query ? `Nadie con “${query}”` : "Sin resultados"}
+          description={query ? "Prueba buscando por otro nombre o usuario." : "Todavía no hay personas en esta categoría."}
+        />
       ) : (
-        <ul className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-900/5">
+        <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
           {visible.slice(0, 400).map((c) => (
-            <li key={c.id} className="border-b border-slate-100 last:border-0">
+            <li key={c.id}>
               <CustomerRow customer={c} />
             </li>
           ))}
         </ul>
       )}
-    </div>
+    </StudioPage>
   );
 }
 
@@ -344,24 +349,24 @@ function DuplicatesCard({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="overflow-hidden rounded-3xl bg-sky-50/70 ring-1 ring-sky-100">
-      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-4 py-3 text-left">
+    <section className="overflow-hidden rounded-xl border border-sky-200 bg-sky-50/50">
+      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2.5 px-4 py-3 text-left">
         <Link2 className="h-4 w-4 shrink-0 text-sky-600" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <b className="text-sm text-sky-950">¿Son la misma persona? · {groups.length}</b>
-          <span className="text-xs text-sky-800/70">Mismo nombre en Palmstreet y en la carpeta. Al unir, todo queda en una ficha.</span>
+          <b className="text-sm font-semibold text-sky-950">¿Son la misma persona? · {groups.length}</b>
+          <span className="text-xs text-sky-800/80">Mismo nombre en Palmstreet y en la carpeta. Al unir, todo queda en una ficha.</span>
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-sky-700 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <ul className="divide-y divide-sky-100 border-t border-sky-100 bg-white/60">
+        <ul className="divide-y divide-sky-100 border-t border-sky-200/70 bg-white">
           {groups.map((group) => (
             <li key={group.key} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
-              <span className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="flex min-w-0 flex-1 items-center gap-2.5">
                 <Avatar name={group.main.name} url={group.main.avatarUrl} size={32} />
                 <span className="flex min-w-0 flex-col">
-                  <b className="truncate text-sm text-slate-900">{group.main.name}</b>
-                  <span className="truncate text-xs text-slate-500">
+                  <b className="truncate text-sm font-semibold text-zinc-950">{group.main.name}</b>
+                  <span className="truncate text-xs text-zinc-500">
                     {[group.main, ...group.others]
                       .map((c) => {
                         const kinds = Array.from(new Set(c.identities.map((i) => KIND_LABEL[i.kind]))).join(" + ");
@@ -372,23 +377,13 @@ function DuplicatesCard({
                 </span>
               </span>
               <span className="flex shrink-0 gap-2">
-                <button
-                  type="button"
-                  disabled={merging !== null}
-                  onClick={() => onDismiss(group.key)}
-                  className="h-8 rounded-full px-3 text-xs font-semibold text-slate-500 ring-1 ring-slate-200 hover:bg-white disabled:opacity-40"
-                >
+                <StudioButton size="sm" variant="secondary" disabled={merging !== null} onClick={() => onDismiss(group.key)}>
                   No son la misma
-                </button>
-                <button
-                  type="button"
-                  disabled={merging !== null}
-                  onClick={() => onMerge(group)}
-                  className="flex h-8 items-center gap-1.5 rounded-full bg-sky-600 px-3 text-xs font-bold text-white disabled:opacity-40"
-                >
+                </StudioButton>
+                <StudioButton size="sm" variant="primary" disabled={merging !== null} onClick={() => onMerge(group)}>
                   {merging === group.key ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
                   Unir{group.others.length > 1 ? ` ${group.others.length + 1}` : ""}
-                </button>
+                </StudioButton>
               </span>
             </li>
           ))}
@@ -403,8 +398,11 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
   const onFolder = c.identities.some((i) => i.kind !== "ps");
   const seen = ago(c.stats.lastSaleAt ?? c.lastSeenAt);
   return (
-    <Link href={`/studio/clientes/${c.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-slate-50">
-      <span className="relative">
+    <Link
+      href={`/studio/clientes/${c.id}`}
+      className="flex h-full items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 transition-colors hover:border-zinc-300 hover:bg-zinc-50/50"
+    >
+      <span className="relative shrink-0">
         <Avatar name={c.name} url={c.avatarUrl} size={40} />
         {c.vip && (
           <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-amber-400 ring-2 ring-white">
@@ -414,39 +412,39 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
-          <b className="truncate text-sm text-slate-900">{c.name}</b>
-          {onPalmstreet && <Radio className="h-3 w-3 shrink-0 text-rose-400" aria-label="Palmstreet" />}
-          {onFolder && <FolderOpen className="h-3 w-3 shrink-0 text-sky-400" aria-label="Carpeta" />}
+          <b className="truncate text-sm font-semibold text-zinc-950">{c.name}</b>
+          {onPalmstreet && <Radio className="h-3 w-3 shrink-0 text-rose-500" aria-label="Palmstreet" />}
+          {onFolder && <FolderOpen className="h-3 w-3 shrink-0 text-sky-500" aria-label="Carpeta" />}
         </span>
         {c.optOut ? (
-          <span className="flex min-w-0 items-center gap-1 text-xs text-rose-500">
+          <span className="flex min-w-0 items-center gap-1 text-xs text-rose-600">
             <Ban className="h-3 w-3 shrink-0" /> Pidió !olvidame
           </span>
         ) : c.museSummary ? (
-          <span className="line-clamp-1 text-xs text-slate-500">{c.museSummary}</span>
+          <span className="line-clamp-1 text-xs text-zinc-500">{c.museSummary}</span>
         ) : null}
-        <span className="flex min-w-0 items-center gap-2 text-xs text-slate-400">
+        <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-zinc-400">
           {seen && <span className="shrink-0">{seen}</span>}
-          {c.messages > 0 && <span className="shrink-0">{c.messages.toLocaleString("es-MX")} msgs</span>}
-          {c.lives > 1 && <span className="shrink-0">{c.lives} lives</span>}
-          {c.hasMuse && <Sparkles className="h-3 w-3 shrink-0 text-violet-400" aria-label="Perfil de Muse" />}
+          {c.messages > 0 && <span className="shrink-0 tabular-nums">{c.messages.toLocaleString("es-MX")} msgs</span>}
+          {c.lives > 1 && <span className="shrink-0 tabular-nums">{c.lives} lives</span>}
+          {c.hasMuse && <Sparkles className="h-3 w-3 shrink-0 text-zinc-400" aria-label="Perfil de Muse" />}
           {c.hasAddress && <MapPin className="h-3 w-3 shrink-0 text-emerald-500" aria-label="Tiene dirección" />}
           {(c.hasNotes || c.museNotes) && <StickyNote className="h-3 w-3 shrink-0 text-amber-500" aria-label="Tiene notas" />}
         </span>
       </span>
       {c.stats.salesCount > 0 && (
         <span className="flex shrink-0 flex-col items-end">
-          <b className="text-sm tabular-nums text-slate-900">{mxn(c.stats.totalMxn)}</b>
+          <b className="text-sm font-semibold tabular-nums text-zinc-950">{mxn(c.stats.totalMxn)}</b>
           {c.stats.toShip > 0 ? (
-            <span className="text-xs font-semibold text-amber-600">{c.stats.toShip} por enviar</span>
+            <span className="text-xs font-medium text-amber-700">{c.stats.toShip} por enviar</span>
           ) : (
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-zinc-400">
               {c.stats.salesCount} compra{c.stats.salesCount === 1 ? "" : "s"}
             </span>
           )}
         </span>
       )}
-      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300" />
     </Link>
   );
 }

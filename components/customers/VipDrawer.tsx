@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight, Crown, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
+import { StudioButton, StudioIconButton, StudioInput, StudioSearchInput } from "@/components/studio/ui";
 import { customerHref, customerHrefForViewer } from "@/lib/customers/links";
 
 /**
@@ -59,15 +60,15 @@ export default function VipDrawer({
       <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col md:max-h-[calc(85vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
         <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-2">
           <div className="flex flex-col">
-            <h2 className="flex items-center gap-2 text-lg font-black text-slate-900">
-              <Crown className="h-5 w-5 fill-amber-400 text-amber-500" /> VIPs
-              <span className="text-sm font-semibold tabular-nums text-slate-400">{active}</span>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-zinc-950">
+              <Crown className="h-4 w-4 fill-amber-400 text-amber-500" /> VIPs
+              <span className="text-xs font-medium tabular-nums text-zinc-400">{active}</span>
             </h2>
-            <span className="text-xs text-slate-500">Sus compras se saltan la fila. Quien se suscribe en el live entra solo.</span>
+            <span className="text-xs text-zinc-500">Sus compras se saltan la fila. Quien se suscribe en el live entra solo.</span>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
-            <X className="h-5 w-5" />
-          </button>
+          <StudioIconButton size="sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
+            <X className="h-4 w-4" />
+          </StudioIconButton>
         </div>
 
         <form
@@ -81,43 +82,41 @@ export default function VipDrawer({
           }}
         >
           <div className="flex gap-2">
-            <input
+            <StudioInput
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               placeholder="Usuario de Palmstreet"
-              className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm"
+              className="min-w-0 flex-1"
             />
-            <button
-              type="submit"
-              disabled={!username.trim() || busy === "vip-add"}
-              className="h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-30"
-            >
+            <StudioButton type="submit" variant="primary" disabled={!username.trim() || busy === "vip-add"}>
               Agregar
-            </button>
+            </StudioButton>
           </div>
-          <label className="flex items-center gap-2 text-xs text-slate-500">
+          <label className="flex items-center gap-2 text-xs text-zinc-500">
             Solo si canceló, tiene acceso hasta
-            <input
+            <StudioInput
               type="date"
+              controlSize="sm"
               value={until}
               onChange={(event) => setUntil(event.target.value)}
-              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800"
+              className="w-auto"
             />
           </label>
         </form>
 
         {vips.length > 8 && (
           <div className="shrink-0 px-5 pb-2">
-            <input
+            <StudioSearchInput
+              controlSize="sm"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={setQuery}
+              onClear={() => setQuery("")}
               placeholder="Buscar…"
-              className="h-9 w-full rounded-xl bg-slate-100 px-3 text-sm outline-none placeholder:text-slate-400"
             />
           </div>
         )}
 
-        <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto px-5">
+        <ul className="min-h-0 flex-1 divide-y divide-zinc-100 overflow-y-auto px-5">
           {sorted.map((vip) => (
             <li
               key={vip.id}
@@ -128,10 +127,10 @@ export default function VipDrawer({
                 href={vip.customerId ? customerHref(vip.customerId) : customerHrefForViewer(vip)}
                 className="group flex min-w-0 flex-1 items-center gap-2 py-2.5"
               >
-                <span className={`min-w-0 flex-1 truncate text-sm font-semibold group-hover:underline ${vip.active ? "text-slate-900" : "text-slate-400 line-through"}`}>
+                <span className={`min-w-0 flex-1 truncate text-sm font-medium group-hover:underline ${vip.active ? "text-zinc-950" : "text-zinc-400 line-through"}`}>
                   {vip.username}
                 </span>
-                <span className="shrink-0 text-xs text-slate-400">
+                <span className="shrink-0 text-xs text-zinc-400">
                   {[
                     vip.until ? `hasta ${untilLabel(vip.until)}` : null,
                     vip.createdBy?.startsWith("Palmstreet") ? "auto" : null,
@@ -140,24 +139,25 @@ export default function VipDrawer({
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-300" />
               </Link>
-              <button
-                type="button"
+              <StudioIconButton
+                size="sm"
+                variant="ghost"
                 aria-label={`Quitar a ${vip.username} de VIPs`}
                 disabled={busy === `vip-del-${vip.id}`}
                 onClick={() => act({ action: "vip_remove", id: vip.id }, `vip-del-${vip.id}`)}
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-slate-300 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                className="text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
               >
-                <X className="h-4 w-4" />
-              </button>
+                <X className="h-3.5 w-3.5" />
+              </StudioIconButton>
             </li>
           ))}
-          {!vips.length && <li className="py-6 text-center text-sm text-slate-400">Nadie todavía.</li>}
+          {!vips.length && <li className="py-6 text-center text-sm text-zinc-400">Nadie todavía.</li>}
         </ul>
 
         {footer ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 px-5 py-3 text-xs text-slate-400">
+          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-zinc-100 px-5 py-3 text-xs text-zinc-400">
             {footer}
           </div>
         ) : null}

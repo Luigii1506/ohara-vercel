@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowLeftRight, Crown, Loader2, Repeat, RefreshCw, RotateCcw, SkipForward, Swords, Undo2, UserX, X } from "lucide-react";
+import { ArrowLeftRight, Crown, Loader2, Repeat, RefreshCw, RotateCcw, SkipForward, Swords, Undo2, UserX } from "lucide-react";
 import {
   DUEL_SIDE_META,
   createEmptyDuel,
@@ -12,15 +12,21 @@ import {
 } from "@/lib/live-overlay/duel";
 import type { LiveOverlayOrderQueue } from "@/lib/live-overlay/types";
 import type { CounterActionResult } from "@/components/live-overlay/LiveCountersManager";
+import {
+  StudioBadge,
+  StudioBanner,
+  StudioButton,
+  StudioCard,
+  StudioIconButton,
+  StudioInput,
+  StudioSelect,
+} from "@/components/studio/ui";
 
 /**
- * Duelo 1vs1 en el Live Desk (pestaña Contadores).
- *   Lobby → los dos primeros de la fila; cada uno escribe su número en el chat
- *           (o lo pones aquí). Puedes cambiar a cualquiera por otra orden de la fila.
- *   Batalla → un botón por carta (poder en miles) a cada lado; "Pasar turno"
- *           cuando termina su sobre.
- *   Resultado → "Siguiente duelo" carga a los dos siguientes, o "Revancha" repite con los mismos.
- * Lo mismo está en el teclado (página "Ohara · Duelo").
+ * Duelo 1vs1 (Juegos → Duelo 1vs1):
+ *   1. Cargar a los 2 primeros de la fila (o elegir a mano).
+ *   2. Cada jugador pone su número objetivo (desde el chat o a mano).
+ *   3. Iniciar batalla → sumar puntos por carta → pasar turno → finalizar.
  */
 
 type RunAction = (payload: Record<string, unknown>, loadingKey: string) => Promise<CounterActionResult>;
@@ -59,194 +65,228 @@ export default function DuelPanel({
 
   const phaseLabel =
     duel.phase === "idle"
-      ? "Sin duelo"
+      ? "Listo para empezar"
       : duel.phase === "lobby"
         ? status.ready
           ? `Duelo #${duel.number} · listos para pelear`
           : `Duelo #${duel.number} · esperando números`
         : duel.phase === "fight"
-          ? `Duelo #${duel.number} · ¡peleando!${status.turn ? ` Turno de ${DUEL_SIDE_META[status.turn].label}` : " · todos los sobres abiertos"}`
+          ? `Duelo #${duel.number} · en combate${status.turn ? ` · turno de ${DUEL_SIDE_META[status.turn].label}` : " · sobres abiertos"}`
           : `Duelo #${duel.number} · terminado`;
 
   const missing = [duel.a, duel.b].filter((f): f is DuelFighter => Boolean(f) && f!.target === null);
 
   return (
-    <section className="flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm md:p-5">
-      {/* Encabezado */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="mr-auto flex flex-col">
-          <h2 className="flex items-center gap-2 text-base font-black text-slate-900">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[linear-gradient(135deg,#FF3B3B_50%,#2F7BFF_50%)] text-sm">
-              ⚔️
-            </span>
-            Duelo 1vs1
-          </h2>
-          <span className="text-xs font-semibold text-slate-500">{phaseLabel}</span>
+    <StudioCard className="w-full">
+      {/* Encabezado estándar de juego */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[linear-gradient(135deg,#FF3B3B_50%,#2F7BFF_50%)] text-sm">
+            ⚔️
+          </span>
+          <div className="flex min-w-0 flex-col">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-zinc-950">Duelo 1vs1</h2>
+              <StudioBadge tone={duel.active ? "success" : "neutral"} dot>
+                {duel.active ? "En pantalla" : "Oculto"}
+              </StudioBadge>
+            </div>
+            <span className="truncate text-xs text-zinc-500">{phaseLabel}</span>
+          </div>
         </div>
+
         <button
           type="button"
           role="switch"
           aria-checked={duel.active}
           disabled={busy("duel-active")}
           onClick={() => act({ action: "duel_active", active: !duel.active }, "duel-active")}
-          className={`flex items-center gap-3 rounded-2xl border px-3 py-2 text-left transition disabled:opacity-60 ${
-            duel.active ? "border-rose-300 bg-rose-50" : "border-slate-200 bg-slate-50"
+          className={`flex items-center gap-3 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:opacity-50 ${
+            duel.active ? "border-emerald-200 bg-emerald-50/70" : "border-zinc-200 bg-zinc-50 hover:border-zinc-300"
           }`}
         >
-          <span className="flex flex-col">
-            <span className="text-sm font-bold text-slate-900">{duel.active ? "En el stream" : "Oculto"}</span>
-            <span className="text-[11px] text-slate-500">
-              {duel.active ? "Barra compacta, no tapa nada" : "Al prenderlo carga a los 2 primeros"}
-            </span>
+          <span className="text-xs font-medium text-zinc-700">
+            {duel.active ? "Visible en OBS" : "Mostrar en OBS"}
           </span>
-          <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition ${duel.active ? "bg-rose-500" : "bg-slate-300"}`}>
-            <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${duel.active ? "left-[22px]" : "left-0.5"}`} />
+          <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${duel.active ? "bg-emerald-600" : "bg-zinc-300"}`}>
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${duel.active ? "left-[18px]" : "left-0.5"}`} />
           </span>
         </button>
       </div>
 
-      {duel.phase === "idle" ? (
-        <button
-          type="button"
-          disabled={busy("duel-next")}
-          onClick={() => act({ action: "duel_next" }, "duel-next")}
-          className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-slate-900 text-sm font-black text-white disabled:opacity-60"
-        >
-          {busy("duel-next") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Swords className="h-4 w-4" />}
-          Cargar duelo con los 2 primeros de la fila
-        </button>
-      ) : (
-        <>
-          {/* Peleadores */}
-          <div className={`grid gap-3 ${variant === "desktop" ? "grid-cols-2" : "grid-cols-1"}`}>
-            {(["a", "b"] as const).map((side) => (
-              <FighterCard
-                key={side}
-                side={side}
-                duel={duel}
-                status={status}
-                candidates={candidates.filter((c) => !seatedIds.has(c.orderId) || duel[side]?.orderId === c.orderId)}
-                busy={busy}
-                act={act}
-              />
-            ))}
-          </div>
+      {/* Guía rápida paso a paso */}
+      <div className="border-b border-zinc-100 bg-zinc-50/80 px-4 py-2 text-xs text-zinc-500">
+        <b className="font-medium text-zinc-700">Cómo funciona:</b> 1) Carga a los 2 primeros de la fila · 2) Cada quien dice su número objetivo (lo detecta del chat o escríbelo) · 3) Inicia batalla, suma puntos por carta y finaliza para anunciar al ganador y despachar sus órdenes.
+      </div>
 
-          {/* Acciones por fase */}
-          {duel.phase === "lobby" ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={!status.ready || busy("duel-start")}
-                onClick={() => act({ action: "duel_start" }, "duel-start")}
-                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-rose-500 to-blue-600 px-4 text-base font-black text-white shadow disabled:opacity-40"
-              >
-                {busy("duel-start") ? <Loader2 className="h-5 w-5 animate-spin" /> : <Swords className="h-5 w-5" />}
-                ¡Iniciar batalla!
-              </button>
-              <SmallButton icon={<ArrowLeftRight className="h-4 w-4" />} label="Voltear" loading={busy("duel-swap")} onClick={() => act({ action: "duel_swap" }, "duel-swap")} />
-              <SmallButton icon={<RefreshCw className="h-4 w-4" />} label="Recargar fila" loading={busy("duel-reload")} onClick={() => act({ action: "duel_reload" }, "duel-reload")} />
-              {!status.ready ? (
-                <p className="w-full text-xs font-semibold text-amber-600">
-                  {!duel.a || !duel.b
-                    ? "Falta un peleador: entra solo con la siguiente compra, o elígelo de la fila."
-                    : `Falta el número de ${missing.map((f) => `@${f.username}`).join(" y ")} (que lo escriba en el chat, solo el número).`}
-                </p>
-              ) : null}
+      {/* Cuerpo */}
+      <div className="flex flex-col gap-4 p-4">
+        {duel.phase === "idle" ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 px-4 py-8 text-center">
+            <p className="max-w-md text-xs text-zinc-500">
+              Al cargar el duelo se toman automáticamente los dos primeros compradores pendientes en tu fila (o puedes cambiarlos antes de iniciar).
+            </p>
+            <StudioButton
+              variant="primary"
+              size="lg"
+              disabled={busy("duel-next")}
+              onClick={() => act({ action: "duel_next" }, "duel-next")}
+            >
+              {busy("duel-next") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Swords className="h-4 w-4" />}
+              Cargar duelo con los 2 primeros de la fila
+            </StudioButton>
+          </div>
+        ) : (
+          <>
+            {/* Peleadores */}
+            <div className={`grid gap-3 ${variant === "desktop" ? "grid-cols-2" : "grid-cols-1"}`}>
+              {(["a", "b"] as const).map((side) => (
+                <FighterCard
+                  key={side}
+                  side={side}
+                  duel={duel}
+                  status={status}
+                  candidates={candidates.filter((c) => !seatedIds.has(c.orderId) || duel[side]?.orderId === c.orderId)}
+                  busy={busy}
+                  act={act}
+                />
+              ))}
             </div>
-          ) : duel.phase === "fight" ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={!status.turn || busy("duel-pack")}
-                onClick={() => act({ action: "duel_pack" }, "duel-pack")}
-                className="flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 text-sm font-black text-white disabled:opacity-40"
-              >
-                {busy("duel-pack") ? <Loader2 className="h-4 w-4 animate-spin" /> : <SkipForward className="h-4 w-4" />}
-                {status.turn ? `Pasar turno (terminó ${DUEL_SIDE_META[status.turn].label})` : "Sobres abiertos"}
-              </button>
-              <SmallButton icon={<Undo2 className="h-4 w-4" />} label="Deshacer" loading={busy("duel-undo")} disabled={!duel.log.length} onClick={() => act({ action: "duel_undo" }, "duel-undo")} />
-              <button
-                type="button"
-                disabled={busy("duel-finish")}
-                onClick={() => act({ action: "duel_finish" }, "duel-finish")}
-                className={`flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-black transition disabled:opacity-60 ${
-                  status.allOpened ? "animate-pulse bg-amber-400 text-slate-900" : "bg-amber-100 text-amber-900"
-                }`}
-              >
-                {busy("duel-finish") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crown className="h-4 w-4" />}
-                Finalizar batalla
-              </button>
-              {confirm === "cancel" ? (
+
+            {/* Acciones por fase */}
+            {duel.phase === "lobby" ? (
+              <div className="flex flex-col gap-2.5">
+                {!status.ready ? (
+                  <StudioBanner tone="warning">
+                    {!duel.a || !duel.b
+                      ? "Falta un peleador: entra solo con la siguiente compra, o elígelo desde la lista de arriba."
+                      : `Falta el número objetivo de ${missing.map((f) => `@${f.username}`).join(" y ")} (pídeles que escriban solo el número en el chat, o captúralo arriba).`}
+                  </StudioBanner>
+                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  <StudioButton
+                    variant="primary"
+                    size="lg"
+                    disabled={!status.ready || busy("duel-start")}
+                    onClick={() => act({ action: "duel_start" }, "duel-start")}
+                    className="flex-1"
+                  >
+                    {busy("duel-start") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Swords className="h-4 w-4" />}
+                    Iniciar batalla
+                  </StudioButton>
+                  <StudioButton variant="secondary" size="lg" disabled={busy("duel-swap")} onClick={() => act({ action: "duel_swap" }, "duel-swap")}>
+                    {busy("duel-swap") ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowLeftRight className="h-4 w-4" />}
+                    Voltear lados
+                  </StudioButton>
+                  <StudioButton variant="secondary" size="lg" disabled={busy("duel-reload")} onClick={() => act({ action: "duel_reload" }, "duel-reload")}>
+                    {busy("duel-reload") ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                    Recargar fila
+                  </StudioButton>
+                </div>
+              </div>
+            ) : duel.phase === "fight" ? (
+              <div className="flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StudioButton
+                    variant="primary"
+                    size="lg"
+                    disabled={!status.turn || busy("duel-pack")}
+                    onClick={() => act({ action: "duel_pack" }, "duel-pack")}
+                    className="flex-1"
+                  >
+                    {busy("duel-pack") ? <Loader2 className="h-4 w-4 animate-spin" /> : <SkipForward className="h-4 w-4" />}
+                    {status.turn ? `Pasar turno (terminó ${DUEL_SIDE_META[status.turn].label})` : "Todos los sobres abiertos"}
+                  </StudioButton>
+                  <StudioButton
+                    variant="secondary"
+                    size="lg"
+                    disabled={!duel.log.length || busy("duel-undo")}
+                    onClick={() => act({ action: "duel_undo" }, "duel-undo")}
+                  >
+                    {busy("duel-undo") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Undo2 className="h-4 w-4" />}
+                    Deshacer
+                  </StudioButton>
+                  <StudioButton
+                    variant={status.allOpened ? "primary" : "secondary"}
+                    size="lg"
+                    disabled={busy("duel-finish")}
+                    onClick={() => act({ action: "duel_finish" }, "duel-finish")}
+                  >
+                    {busy("duel-finish") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crown className="h-4 w-4" />}
+                    Finalizar batalla
+                  </StudioButton>
+                </div>
+                {confirm === "cancel" ? (
+                  <ConfirmRow
+                    text="¿Reiniciar la batalla? Se borran los puntos y vuelven al lobby los mismos dos con sus números (no se despacha nada)."
+                    onYes={() => act({ action: "duel_cancel" }, "duel-cancel")}
+                    onNo={() => setConfirm(null)}
+                  />
+                ) : (
+                  <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+                    <span>“Finalizar batalla” anuncia al ganador en pantalla y despacha ambas órdenes.</span>
+                    <button type="button" onClick={() => setConfirm("cancel")} className="shrink-0 font-medium text-zinc-500 underline hover:text-zinc-900">
+                      Reiniciar batalla
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                <ResultRow duel={duel} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <StudioButton
+                    variant="secondary"
+                    size="lg"
+                    disabled={busy("duel-rematch")}
+                    onClick={() => act({ action: "duel_rematch" }, "duel-rematch")}
+                    className="flex-1"
+                  >
+                    {busy("duel-rematch") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Repeat className="h-4 w-4" />}
+                    Revancha (mismos peleadores)
+                  </StudioButton>
+                </div>
+              </div>
+            )}
+
+            {/* Pie de acciones */}
+            <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
+              {duel.phase === "fight" && confirm === "next" ? (
                 <ConfirmRow
-                  text="¿Reiniciar la batalla? Se borran los puntos y vuelven al lobby los mismos dos con sus números (no se despacha nada)."
-                  onYes={() => act({ action: "duel_cancel" }, "duel-cancel")}
+                  text="Hay una batalla en curso. ¿Saltar al siguiente duelo sin despachar a estos dos?"
+                  onYes={() => act({ action: "duel_next", force: true }, "duel-next")}
                   onNo={() => setConfirm(null)}
                 />
               ) : (
-                <button type="button" onClick={() => setConfirm("cancel")} className="text-xs font-semibold text-slate-400 underline">
-                  Reiniciar batalla
-                </button>
+                <StudioButton
+                  variant={duel.phase === "result" ? "primary" : "secondary"}
+                  size="md"
+                  disabled={busy("duel-next")}
+                  onClick={() => (duel.phase === "fight" ? setConfirm("next") : act({ action: "duel_next" }, "duel-next"))}
+                  className="flex-1"
+                >
+                  {busy("duel-next") ? <Loader2 className="h-4 w-4 animate-spin" /> : <SkipForward className="h-4 w-4" />}
+                  Siguiente duelo
+                </StudioButton>
               )}
-              <p className="w-full text-xs text-slate-500">
-                &quot;Finalizar&quot; anuncia al ganador y despacha las órdenes de los dos.
-              </p>
+              {confirm === "reset" ? (
+                <ConfirmRow text="¿Quitar el duelo? (no toca la fila)" onYes={() => act({ action: "duel_reset" }, "duel-reset")} onNo={() => setConfirm(null)} />
+              ) : (
+                <StudioButton variant="ghost" size="md" disabled={busy("duel-reset")} onClick={() => setConfirm("reset")}>
+                  <RotateCcw className="h-3.5 w-3.5" /> Quitar duelo
+                </StudioButton>
+              )}
             </div>
-          ) : (
-            <div className="flex flex-col gap-2">
-              <ResultRow duel={duel} />
-              <button
-                type="button"
-                disabled={busy("duel-rematch")}
-                onClick={() => act({ action: "duel_rematch" }, "duel-rematch")}
-                className="flex h-11 items-center justify-center gap-2 rounded-2xl bg-amber-400 px-4 text-sm font-black text-slate-900 transition disabled:opacity-60"
-              >
-                {busy("duel-rematch") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Repeat className="h-4 w-4" />}
-                Revancha (mismos peleadores)
-              </button>
-              <p className="text-xs text-slate-500">
-                Vuelven al lobby con sus números (los pueden cambiar en el chat) y los puntos en cero. Sus órdenes ya salieron de la fila.
-              </p>
-            </div>
-          )}
+          </>
+        )}
 
-          {/* Siguiente duelo / reiniciar */}
-          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
-            {duel.phase === "fight" && confirm === "next" ? (
-              <ConfirmRow
-                text="Hay una batalla en curso. ¿Saltar al siguiente duelo sin despachar a estos dos?"
-                onYes={() => act({ action: "duel_next", force: true }, "duel-next")}
-                onNo={() => setConfirm(null)}
-              />
-            ) : (
-              <button
-                type="button"
-                disabled={busy("duel-next")}
-                onClick={() => (duel.phase === "fight" ? setConfirm("next") : act({ action: "duel_next" }, "duel-next"))}
-                className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-4 text-sm font-black transition disabled:opacity-60 ${
-                  duel.phase === "result" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"
-                }`}
-              >
-                {busy("duel-next") ? <Loader2 className="h-4 w-4 animate-spin" /> : <SkipForward className="h-4 w-4" />}
-                Siguiente duelo
-              </button>
-            )}
-            {confirm === "reset" ? (
-              <ConfirmRow text="¿Quitar el duelo? (no toca la fila)" onYes={() => act({ action: "duel_reset" }, "duel-reset")} onNo={() => setConfirm(null)} />
-            ) : (
-              <SmallButton icon={<RotateCcw className="h-4 w-4" />} label="Quitar" loading={busy("duel-reset")} onClick={() => setConfirm("reset")} />
-            )}
-          </div>
-        </>
-      )}
-
-      {error ? (
-        <p className="flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">
-          <X className="h-4 w-4 shrink-0" />
-          {error}
-        </p>
-      ) : null}
-    </section>
+        {error ? (
+          <StudioBanner tone="danger" onDismiss={() => setError(null)}>
+            {error}
+          </StudioBanner>
+        ) : null}
+      </div>
+    </StudioCard>
   );
 }
 
@@ -276,118 +316,124 @@ function FighterCard({
 
   return (
     <div
-      className={`flex flex-col gap-3 rounded-2xl border-2 p-3 transition ${myTurn ? "shadow-lg" : ""}`}
-      style={{ borderColor: myTurn || won ? meta.hex : `${meta.hex}55`, background: `${meta.hex}0D` }}
+      className="flex flex-col overflow-hidden rounded-xl border bg-white transition-colors"
+      style={{ borderColor: myTurn || won ? meta.hex : "#E4E4E7" }}
     >
-      <div className="flex items-center gap-3">
-        {fighter?.avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={fighter.avatarUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" style={{ boxShadow: `0 0 0 3px ${meta.hex}` }} />
-        ) : (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-lg font-black text-white" style={{ background: meta.hex }}>
-            {fighter ? fighter.username.slice(0, 1).toUpperCase() : "?"}
-          </span>
-        )}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[11px] font-black uppercase tracking-wide" style={{ color: meta.hex }}>
-            {meta.label}
-            {myTurn ? " · su turno" : ""}
-            {won ? " · ¡ganó!" : ""}
-          </span>
-          <span className="truncate text-sm font-black text-slate-900">{fighter ? `@${fighter.username}` : "Lugar vacío"}</span>
-          {fighter ? <span className="truncate text-[11px] text-slate-500">{fighter.detail}</span> : null}
-        </div>
+      {/* Banda de equipo */}
+      <div
+        className="flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide"
+        style={{ background: `${meta.hex}14`, color: meta.hex }}
+      >
+        <span className="flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full" style={{ background: meta.hex }} />
+          {meta.label}
+          {myTurn ? " · su turno" : ""}
+          {won ? " · ganador" : ""}
+        </span>
         {!lobby && fighter ? (
-          <div className="flex flex-col items-end">
-            <span className="text-3xl font-black tabular-nums leading-none text-slate-900">{status.score[side]}</span>
-            <span className="text-[11px] font-semibold text-slate-500">
-              🎯 {fighter.target ?? "?"}
-              {status.dist[side] !== null ? ` · a ${status.dist[side]}` : ""}
-            </span>
-          </div>
+          <span className="tabular-nums text-zinc-600">
+            Meta: <b className="text-zinc-950">{fighter.target ?? "?"}</b>
+            {status.dist[side] !== null ? ` (a ${status.dist[side]})` : ""}
+          </span>
         ) : null}
       </div>
 
-      {lobby ? (
-        <>
-          {fighter ? (
-            <form
-              className="flex items-center gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const n = target.trim() === "" ? null : Number(target);
-                act({ action: "duel_target", side, target: n }, `duel-target-${side}`);
-              }}
-            >
-              <span className="text-lg">🎯</span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={999}
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-                placeholder="Número"
-                className="h-10 w-24 rounded-xl border border-slate-200 px-3 text-base font-black tabular-nums"
-              />
-              <button
-                type="submit"
-                disabled={busy(`duel-target-${side}`)}
-                className="h-10 rounded-xl px-3 text-sm font-bold text-white disabled:opacity-60"
-                style={{ background: meta.hex }}
-              >
-                {busy(`duel-target-${side}`) ? <Loader2 className="h-4 w-4 animate-spin" /> : "Guardar"}
-              </button>
-              <span className="text-[11px] text-slate-500">
-                {fighter.target === null ? "o que lo escriba en el chat" : fighter.targetFrom === "chat" ? "💬 del chat" : "✋ a mano"}
-              </span>
-            </form>
-          ) : null}
-          <div className="flex items-center gap-2">
-            <select
-              value=""
-              onChange={(e) => e.target.value && act({ action: "duel_seat", side, orderId: Number(e.target.value) }, `duel-seat-${side}`)}
-              className="h-9 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-2 text-sm"
-            >
-              <option value="">{fighter ? "Cambiar por otra orden de la fila…" : "Elegir de la fila…"}</option>
-              {candidates.map((c) => (
-                <option key={c.orderId} value={c.orderId}>
-                  {c.vip ? "👑 " : ""}@{c.username} · {c.quantity > 1 ? `${c.quantity}× ` : ""}
-                  {c.productName}
-                </option>
-              ))}
-            </select>
-            {fighter ? (
-              <button
-                type="button"
-                title="Vaciar lugar"
-                disabled={busy(`duel-seat-${side}`)}
-                onClick={() => act({ action: "duel_seat", side, orderId: null }, `duel-seat-${side}`)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-500"
-              >
-                <UserX className="h-4 w-4" />
-              </button>
-            ) : null}
+      <div className="flex flex-col gap-3 p-3.5">
+        <div className="flex items-center gap-3">
+          {fighter?.avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={fighter.avatarUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover ring-2" style={{ ["--tw-ring-color" as string]: meta.hex }} />
+          ) : (
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white" style={{ background: meta.hex }}>
+              {fighter ? fighter.username.slice(0, 1).toUpperCase() : "?"}
+            </span>
+          )}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-semibold text-zinc-950">
+              {fighter ? `@${fighter.username}` : "Lugar vacío"}
+            </span>
+            {fighter ? <span className="truncate text-xs text-zinc-500">{fighter.detail}</span> : null}
           </div>
-        </>
-      ) : null}
-
-      {fight && fighter ? (
-        <div className="grid grid-cols-6 gap-1.5">
-          {POINTS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              disabled={busy(`duel-pts-${side}-${p}`)}
-              onClick={() => act({ action: "duel_points", side, points: p }, `duel-pts-${side}-${p}`)}
-              className="h-11 rounded-xl text-base font-black tabular-nums text-white transition active:scale-95 disabled:opacity-60"
-              style={{ background: myTurn ? meta.hex : `${meta.hex}88` }}
-            >
-              +{p}
-            </button>
-          ))}
+          {!lobby && fighter ? (
+            <span className="text-3xl font-semibold tabular-nums leading-none text-zinc-950">{status.score[side]}</span>
+          ) : null}
         </div>
-      ) : null}
+
+        {lobby ? (
+          <>
+            {fighter ? (
+              <form
+                className="flex flex-wrap items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const n = target.trim() === "" ? null : Number(target);
+                  act({ action: "duel_target", side, target: n }, `duel-target-${side}`);
+                }}
+              >
+                <StudioInput
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={999}
+                  value={target}
+                  onChange={(e) => setTarget(e.target.value)}
+                  placeholder="Objetivo"
+                  className="w-24 font-semibold tabular-nums"
+                />
+                <StudioButton type="submit" variant="primary" size="md" disabled={busy(`duel-target-${side}`)}>
+                  {busy(`duel-target-${side}`) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Guardar"}
+                </StudioButton>
+                <span className="text-[11px] text-zinc-400">
+                  {fighter.target === null ? "o desde el chat" : fighter.targetFrom === "chat" ? "del chat" : "manual"}
+                </span>
+              </form>
+            ) : null}
+            <div className="flex items-center gap-1.5">
+              <StudioSelect
+                value=""
+                onChange={(e) => e.target.value && act({ action: "duel_seat", side, orderId: Number(e.target.value) }, `duel-seat-${side}`)}
+                className="min-w-0 flex-1 text-xs"
+              >
+                <option value="">{fighter ? "Cambiar por otra orden de la fila…" : "Elegir de la fila…"}</option>
+                {candidates.map((c) => (
+                  <option key={c.orderId} value={c.orderId}>
+                    {c.vip ? "👑 " : ""}@{c.username} · {c.quantity > 1 ? `${c.quantity}× ` : ""}
+                    {c.productName}
+                  </option>
+                ))}
+              </StudioSelect>
+              {fighter ? (
+                <StudioIconButton
+                  label="Vaciar lugar"
+                  variant="secondary"
+                  size="icon"
+                  disabled={busy(`duel-seat-${side}`)}
+                  onClick={() => act({ action: "duel_seat", side, orderId: null }, `duel-seat-${side}`)}
+                >
+                  <UserX className="h-4 w-4" />
+                </StudioIconButton>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+
+        {fight && fighter ? (
+          <div className="grid grid-cols-6 gap-1.5">
+            {POINTS.map((p) => (
+              <button
+                key={p}
+                type="button"
+                disabled={busy(`duel-pts-${side}-${p}`)}
+                onClick={() => act({ action: "duel_points", side, points: p }, `duel-pts-${side}-${p}`)}
+                className="h-10 rounded-lg text-sm font-semibold tabular-nums text-white transition active:scale-95 disabled:opacity-50"
+                style={{ background: myTurn ? meta.hex : `${meta.hex}85` }}
+              >
+                +{p}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -397,13 +443,13 @@ function ResultRow({ duel }: { duel: LiveOverlayDuel }) {
   if (!r) return null;
   const winner = r.winner ? duel[r.winner] : null;
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3">
-      <Crown className="h-6 w-6 text-amber-500" />
+    <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3">
+      <Crown className="h-5 w-5 shrink-0 text-amber-600" />
       <div className="flex flex-col">
-        <span className="text-base font-black text-slate-900">
-          {r.winner && winner ? `Ganó @${winner.username} (${DUEL_SIDE_META[r.winner].label})` : "¡Empate!"}
+        <span className="text-sm font-semibold text-zinc-950">
+          {r.winner && winner ? `Ganó @${winner.username} (${DUEL_SIDE_META[r.winner].label})` : "Empate"}
         </span>
-        <span className="text-xs text-slate-600">
+        <span className="text-xs tabular-nums text-zinc-600">
           Rojo {r.score.a} (a {r.distance.a}) · Azul {r.score.b} (a {r.distance.b}) · órdenes despachadas
         </span>
       </div>
@@ -411,42 +457,16 @@ function ResultRow({ duel }: { duel: LiveOverlayDuel }) {
   );
 }
 
-function SmallButton({
-  icon,
-  label,
-  onClick,
-  loading,
-  disabled,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  onClick: () => void;
-  loading?: boolean;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      disabled={loading || disabled}
-      onClick={onClick}
-      className="flex h-12 items-center gap-1.5 rounded-2xl bg-slate-100 px-3 text-sm font-bold text-slate-700 disabled:opacity-40"
-    >
-      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
-      {label}
-    </button>
-  );
-}
-
 function ConfirmRow({ text, onYes, onNo }: { text: string; onYes: () => void; onNo: () => void }) {
   return (
-    <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-rose-50 px-3 py-2">
-      <span className="mr-auto text-xs font-semibold text-rose-800">{text}</span>
-      <button type="button" onClick={onYes} className="h-8 rounded-lg bg-rose-600 px-3 text-xs font-bold text-white">
+    <div className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2">
+      <span className="mr-auto text-xs font-medium text-rose-900">{text}</span>
+      <StudioButton variant="danger" size="xs" onClick={onYes}>
         Sí
-      </button>
-      <button type="button" onClick={onNo} className="h-8 rounded-lg bg-white px-3 text-xs font-bold text-slate-700">
+      </StudioButton>
+      <StudioButton variant="secondary" size="xs" onClick={onNo}>
         No
-      </button>
+      </StudioButton>
     </div>
   );
 }

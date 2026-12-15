@@ -1,8 +1,9 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
+import { StudioEmpty, StudioIconButton } from "@/components/studio/ui";
 
-/** Piezas de UI compartidas del panel del stream (/studio/en-vivo/stream y Live Desk). */
+/** Piezas de UI compartidas del panel del stream (/studio/en-vivo y /studio/en-vivo/stream). */
 
 export const money = (cents: number, currency?: string | null) =>
   `$${(cents / 100).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ""}`;
@@ -13,11 +14,20 @@ export const timeOf = (iso: string) =>
 export function Avatar({ name, url, size = 32 }: { name: string | null; url: string | null; size?: number }) {
   if (url) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" width={size} height={size} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />;
+    return (
+      <img
+        src={url}
+        alt=""
+        width={size}
+        height={size}
+        className="shrink-0 rounded-full border border-zinc-200/80 object-cover"
+        style={{ width: size, height: size }}
+      />
+    );
   }
   return (
     <span
-      className="grid shrink-0 place-items-center rounded-full bg-slate-900 text-xs font-black uppercase text-white"
+      className="grid shrink-0 place-items-center rounded-full bg-zinc-900 text-xs font-semibold uppercase text-white"
       style={{ width: size, height: size }}
     >
       {(name ?? "?").slice(0, 1)}
@@ -37,25 +47,12 @@ export function IconButton({
   disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
-      disabled={disabled}
-      onClick={onClick}
-      className="grid h-9 w-9 place-items-center rounded-xl text-slate-600 ring-1 ring-slate-200 active:bg-slate-100 disabled:opacity-40"
-    >
+    <StudioIconButton label={title} variant="secondary" size="icon-sm" onClick={onClick} disabled={disabled}>
       {children}
-    </button>
+    </StudioIconButton>
   );
 }
 
-export function EmptyState({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
-  return (
-    <div className="flex flex-col items-center gap-1 py-10 text-center">
-      <Icon className="h-8 w-8 text-slate-300" />
-      <b className="text-slate-700">{title}</b>
-      <span className="max-w-sm text-sm text-slate-500">{text}</span>
-    </div>
-  );
+export function EmptyState({ icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
+  return <StudioEmpty icon={icon} title={title} description={text} />;
 }

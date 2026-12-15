@@ -93,9 +93,9 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
             Actualizar perfiles
           </Button>
         </div>
-        {busy ? <p className="text-xs text-slate-500">Puede tardar hasta un minuto…</p> : null}
+        {busy ? <p className="block text-xs text-zinc-500">Puede tardar hasta un minuto…</p> : null}
         {report ? (
-          <ul className="flex flex-col gap-1 rounded-2xl bg-slate-50 p-3 text-sm text-slate-700">
+          <ul className="flex flex-col gap-1 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-700">
             {report.map((line, i) => (
               <li key={i}>{line}</li>
             ))}
@@ -133,37 +133,37 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
   const d = live.digest;
   const tiny = !live.online && live.chats < 30;
   const status = live.online ? (
-    <Chip tone="bg-rose-100 text-rose-700">
+    <Chip tone="border-rose-200 bg-rose-50 text-rose-700">
       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" /> En vivo
     </Chip>
   ) : d?.consolidatedAt ? (
-    <Chip tone="bg-emerald-100 text-emerald-700">Procesado</Chip>
+    <Chip tone="border-emerald-200 bg-emerald-50 text-emerald-700">Procesado</Chip>
   ) : (
-    <Chip tone="bg-amber-100 text-amber-800">{live.backlog ? `${number(live.backlog)} por resumir` : "Falta el lore"}</Chip>
+    <Chip tone="border-amber-200 bg-amber-50 text-amber-800">{live.backlog ? `${number(live.backlog)} por resumir` : "Falta el lore"}</Chip>
   );
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-start gap-3 p-4 text-left transition hover:bg-slate-50 sm:p-5">
+    <section className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white">
+      <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-start gap-3 p-4 text-left transition-colors hover:bg-zinc-50/60">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-base font-black text-slate-900">{formatLongDay(live.startedAt)}</h3>
+            <h3 className="text-sm font-semibold text-zinc-950">{formatLongDay(live.startedAt)}</h3>
             {status}
-            {tiny ? <Chip tone="bg-slate-100 text-slate-500">De prueba</Chip> : null}
+            {tiny ? <Chip tone="border-zinc-200 bg-zinc-100 text-zinc-500">De prueba</Chip> : null}
           </div>
-          <span className="text-xs font-semibold text-slate-500">
+          <span className="text-xs text-zinc-500">
             {tiny
               ? `${formatTime(live.startedAt)} · ${number(live.chats)} mensajes`
               : `${formatTime(live.startedAt)} – ${live.online ? "ahora" : formatTime(live.endedAt)} · ${duration(live.startedAt, live.endedAt)}`}
           </span>
-          {!open && d?.summary ? <p className="line-clamp-2 text-sm text-slate-600">{d.summary}</p> : null}
+          {!open && d?.summary ? <p className="line-clamp-2 block text-xs text-zinc-600">{d.summary}</p> : null}
         </div>
-        <ChevronDown className={`mt-1 h-5 w-5 shrink-0 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`mt-0.5 h-4 w-4 shrink-0 text-zinc-400 transition ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open ? (
-        <div className="flex flex-col gap-4 border-t border-slate-100 p-4 sm:p-5">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="flex flex-col gap-4 border-t border-zinc-100 p-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <Stat label="Mensajes" value={number(live.chats)} />
             <Stat label="Personas" value={number(live.chatters)} hint="escribieron" />
             <Stat label="Compras" value={number(live.orders)} hint={live.units !== live.orders ? `${number(live.units)} artículos` : undefined} />
@@ -171,24 +171,24 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button icon={MessagesSquare} onClick={() => setTalk(true)}>
+            <Button size="sm" icon={MessagesSquare} onClick={() => setTalk(true)}>
               Ver conversación
             </Button>
-            <Button icon={Film} onClick={() => setVideo(true)}>
+            <Button size="sm" variant="soft" icon={Film} onClick={() => setVideo(true)}>
               Repetición
             </Button>
-            <span className="text-xs text-slate-500">Voz + chat en orden · el video con el sobre de cada orden.</span>
+            <span className="text-xs text-zinc-500">Voz + chat en orden · el video con el sobre de cada orden.</span>
           </div>
           <ConversationDrawer live={live} isOpen={talk} onClose={() => setTalk(false)} />
           {video ? <RecordingDrawer live={live} isOpen={video} onClose={() => setVideo(false)} /> : null}
 
           {d?.summary ? (
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Qué pasó</span>
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">{d.summary}</p>
+              <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Qué pasó</span>
+              <p className="block whitespace-pre-wrap text-sm leading-relaxed text-zinc-700">{d.summary}</p>
             </div>
           ) : (
-            <p className="text-sm text-slate-400">Sin resumen todavía.</p>
+            <p className="block text-sm text-zinc-400">Sin resumen todavía.</p>
           )}
 
           {d?.data.topics.length ? (
@@ -202,10 +202,10 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
           <div className="grid gap-4 md:grid-cols-2">
             {d?.data.moments.length ? (
               <div className="flex flex-col gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Momentos</span>
+                <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Momentos</span>
                 <ul className="flex flex-col gap-1.5">
                   {d.data.moments.slice(-8).map((m, i) => (
-                    <li key={i} className="flex gap-2 rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">
+                    <li key={i} className="flex gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-xs text-zinc-800">
                       <span>⭐</span>
                       <span className="min-w-0">{m.text}</span>
                     </li>
@@ -217,10 +217,10 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
             <div className="flex flex-col gap-4">
               {live.topChatters.length ? (
                 <div className="flex flex-col gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Los que más hablaron</span>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Los que más hablaron</span>
                   <div className="flex flex-wrap gap-1.5">
                     {live.topChatters.map((t, i) => (
-                      <Chip key={t.username} tone={i === 0 ? "bg-amber-100 text-amber-800" : undefined}>
+                      <Chip key={t.username} tone={i === 0 ? "border-amber-200 bg-amber-50 text-amber-800" : undefined}>
                         {i === 0 ? "👑 " : ""}@{t.username} · {t.n}
                       </Chip>
                     ))}
@@ -230,13 +230,13 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
 
               {d?.data.openQuestions.length ? (
                 <div className="flex flex-col gap-2">
-                  <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                  <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
                     <HelpCircle className="h-3.5 w-3.5" /> Preguntas sin responder
                   </span>
                   <ul className="flex flex-col gap-1.5">
                     {d.data.openQuestions.map((q, i) => (
-                      <li key={i} className="flex flex-col rounded-xl bg-sky-50 px-3 py-2 text-sm">
-                        <span className="text-xs font-bold text-sky-800">@{q.username}</span>
+                      <li key={i} className="flex flex-col rounded-lg border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-xs">
+                        <span className="font-semibold text-sky-900">@{q.username}</span>
                         <span className="text-sky-950">{q.question}</span>
                       </li>
                     ))}
@@ -247,11 +247,11 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
           </div>
 
           {!live.online && !d?.consolidatedAt ? (
-            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+            <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
               <Button size="sm" variant="soft" icon={Play} busy={busy === `finish:${live.liveId}`} disabled={busy !== null} onClick={onFinish}>
                 Terminar de procesar
               </Button>
-              <span className="text-xs text-slate-500">Resumen completo, perfiles y lore de este live.</span>
+              <span className="text-xs text-zinc-500">Resumen completo, perfiles y lore de este live.</span>
             </div>
           ) : null}
         </div>

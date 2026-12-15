@@ -23,6 +23,18 @@ import { customerHrefForViewer } from "@/lib/customers/links";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Avatar, EmptyState, money } from "@/components/live-stream/ui";
 import {
+  StudioBadge,
+  StudioBanner,
+  StudioButton,
+  StudioCard,
+  StudioIconButton,
+  StudioInput,
+  StudioSegmented,
+  StudioSelect,
+  StudioStat,
+  studioControlClass,
+} from "@/components/studio/ui";
+import {
   addressText,
   J_T_ITEM_TYPES,
   type AddressFieldErrors,
@@ -146,82 +158,77 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
     filter === "missing" ? !b.address : filter === "ready" ? b.address && b.shipment?.status !== "created" : filter === "done" ? b.shipment?.status === "created" : true
   );
 
-  if (error && !data) return <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>;
-  if (!data) return <p className="py-10 text-center text-sm text-slate-400">Cargando…</p>;
+  if (error && !data) return <StudioBanner tone="danger">{error}</StudioBanner>;
+  if (!data) {
+    return (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="h-44 animate-pulse rounded-xl border border-zinc-200 bg-white" />
+        <div className="h-44 animate-pulse rounded-xl border border-zinc-200 bg-white" />
+      </div>
+    );
+  }
 
   return (
-    <section className="flex flex-col gap-3">
+    <section className="flex flex-col gap-4">
       <ExtensionBanner version={ext} />
 
       {mode === "live" ? (
-      <div className="grid grid-cols-3 gap-2">
-        {[
-          ["Compradores", counts.all],
-          ["Con dirección", buyers.length - counts.missing],
-          ["Guías hechas", counts.done],
-        ].map(([label, value]) => (
-          <div key={label} className="flex flex-col rounded-2xl border border-slate-200 bg-white px-3 py-2">
-            <span className="text-xs text-slate-500">{label}</span>
-            <span className="text-lg font-black tabular-nums text-slate-900">{value}</span>
-          </div>
-        ))}
-      </div>
+        <div className="grid grid-cols-3 gap-3">
+          <StudioStat label="Compradores" value={counts.all} />
+          <StudioStat label="Con dirección" value={buyers.length - counts.missing} />
+          <StudioStat label="Guías hechas" value={counts.done} />
+        </div>
       ) : (
-        <p className="rounded-xl bg-white px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-200">
+        <StudioBanner tone="neutral">
           Las guías se hacen en <b>Ventas</b>: cada comprador trae su dirección, «Generar guía» con todo lo que tiene sin enviar y
           el número de guía, que lo marca enviado. Aquí llegan las direcciones.
-        </p>
+        </StudioBanner>
       )}
-
-      <FormSubmissionsCard flash={flash} />
-      <ConfirmQueueCard ext={ext} flash={flash} />
 
       <OpenFormCard />
 
       {data.drafts.length ? <DraftsCard drafts={data.drafts} buyers={buyers} onDone={load} flash={flash} /> : null}
 
-      {mode === "live" ? (
-      <>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {FILTERS.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setFilter(key)}
-            className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
-              filter === key ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"
-            }`}
-          >
-            {label}
-            <span className="opacity-60">{counts[key]}</span>
-          </button>
-        ))}
-        <button type="button" onClick={load} className="ml-auto rounded-full p-1.5 text-slate-500 ring-1 ring-slate-200 hover:bg-white" title="Actualizar">
-          <RefreshCw className="h-3.5 w-3.5" />
-        </button>
+      <div className={mode === "addresses" ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-2" : "flex flex-col gap-4"}>
+        <FormSubmissionsCard flash={flash} />
+        <ConfirmQueueCard ext={ext} flash={flash} />
       </div>
 
-      {!data.liveId ? (
-        <EmptyState icon={Truck} title="Sin live" text="Cuando haya compras en un live, aquí aparece cada comprador para su guía." />
-      ) : visible.length === 0 ? (
-        <EmptyState icon={Truck} title="Nadie aquí" text={buyers.length ? "Cambia el filtro para ver a los demás." : "Todavía no hay compras en este live."} />
-      ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
-          {visible.map((buyer) => (
-            <BuyerCard
-              key={buyer.buyerKey}
-              buyer={buyer}
-              liveId={data.liveId!}
-              presets={data.settings.presets}
-              extOk={extensionReady(ext)}
-              onEdit={() => setEditing(buyer)}
-              onChanged={load}
-              flash={flash}
+      {mode === "live" ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <StudioSegmented
+              size="sm"
+              value={filter}
+              onChange={setFilter}
+              options={FILTERS.map(([key, label]) => ({ value: key, label, count: counts[key] }))}
             />
-          ))}
-        </div>
-      )}
-      </>
+            <StudioIconButton size="sm" variant="secondary" onClick={load} title="Actualizar" aria-label="Actualizar">
+              <RefreshCw className="h-3.5 w-3.5" />
+            </StudioIconButton>
+          </div>
+
+          {!data.liveId ? (
+            <EmptyState icon={Truck} title="Sin live" text="Cuando haya compras en un live, aquí aparece cada comprador para su guía." />
+          ) : visible.length === 0 ? (
+            <EmptyState icon={Truck} title="Nadie aquí" text={buyers.length ? "Cambia el filtro para ver a los demás." : "Todavía no hay compras en este live."} />
+          ) : (
+            <div className="grid gap-3 lg:grid-cols-2">
+              {visible.map((buyer) => (
+                <BuyerCard
+                  key={buyer.buyerKey}
+                  buyer={buyer}
+                  liveId={data.liveId!}
+                  presets={data.settings.presets}
+                  extOk={extensionReady(ext)}
+                  onEdit={() => setEditing(buyer)}
+                  onChanged={load}
+                  flash={flash}
+                />
+              ))}
+            </div>
+          )}
+        </>
       ) : null}
 
       <SettingsCard settings={data.settings} onSaved={load} flash={flash} />
@@ -237,7 +244,7 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
       />
 
       {toast ? (
-        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-lg">{toast}</div>
+        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-semibold text-white shadow-lg">{toast}</div>
       ) : null}
     </section>
   );
@@ -315,58 +322,54 @@ function BuyerCard({
   };
 
   const status = done
-    ? { label: "Guía hecha", tone: "bg-sky-100 text-sky-800" }
+    ? { label: "Guía hecha", tone: "info" as const }
     : buyer.address
-      ? { label: shipment ? "J&T abierto" : "Lista para guía", tone: "bg-emerald-100 text-emerald-800" }
-      : { label: "Falta dirección", tone: "bg-amber-100 text-amber-800" };
+      ? { label: shipment ? "J&T abierto" : "Lista para guía", tone: "success" as const }
+      : { label: "Falta dirección", tone: "warning" as const };
 
   return (
-    <article className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3">
-      <header className="flex items-start gap-2">
+    <StudioCard className="flex flex-col gap-3 p-3.5">
+      <header className="flex items-start gap-2.5">
         <Avatar name={buyer.username} url={buyer.avatarUrl} size={36} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <Link href={customerHrefForViewer(buyer)} title="Ver ficha del cliente" className="truncate font-bold text-slate-900 hover:underline">
+          <Link href={customerHrefForViewer(buyer)} title="Ver ficha del cliente" className="truncate text-sm font-semibold text-zinc-950 hover:underline">
             @{buyer.username}
           </Link>
-          <span className="line-clamp-2 text-xs text-slate-500">{buyer.summary}</span>
+          <span className="line-clamp-2 text-xs text-zinc-500">{buyer.summary}</span>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${status.tone}`}>{status.label}</span>
-          <span className="text-xs font-semibold text-slate-600">{money(buyer.totalCents, buyer.currency)}</span>
+          <StudioBadge tone={status.tone}>{status.label}</StudioBadge>
+          <span className="text-xs font-medium tabular-nums text-zinc-600">{money(buyer.totalCents, buyer.currency)}</span>
         </div>
       </header>
 
       {buyer.address ? (
-        <div className="flex items-start gap-2 rounded-xl bg-slate-50 p-2.5">
-          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+        <div className="flex items-start gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50 p-2.5">
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <AddressSummary address={toDraft(buyer.address)} className="text-xs" />
-            <span className="text-[11px] text-slate-400">Dirección {VERIFIED_LABEL[buyer.address.verifiedBy] ?? ""}</span>
+            <span className="text-[11px] text-zinc-400">Dirección {VERIFIED_LABEL[buyer.address.verifiedBy] ?? ""}</span>
             {buyer.address.pendingReview ? (
-              <span className="rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800">
+              <span className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800">
                 Cambió su dirección por el link: revísala en «Por confirmar» antes de la guía.
               </span>
             ) : null}
           </div>
-          <button type="button" onClick={onEdit} title="Editar dirección" className="rounded-lg p-1.5 text-slate-400 hover:bg-white hover:text-slate-700">
-            <Pencil className="h-4 w-4" />
-          </button>
+          <StudioIconButton size="sm" variant="ghost" onClick={onEdit} title="Editar dirección" aria-label="Editar dirección">
+            <Pencil className="h-3.5 w-3.5" />
+          </StudioIconButton>
         </div>
       ) : (
-        <div className="flex flex-col gap-2 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900">
+        <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-900">
           <span>Mándale su link para que llene su dirección (o escríbela tú si ya te la pasó).</span>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy === "link"}
-              onClick={copyLink}
-              className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 font-bold text-white hover:bg-amber-600 disabled:opacity-60"
-            >
-              {busy === "link" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />} Copiar link para pedirla
-            </button>
-            <button type="button" onClick={onEdit} className="rounded-lg bg-white px-3 py-1.5 font-bold text-amber-900 ring-1 ring-amber-200">
+            <StudioButton size="sm" variant="primary" disabled={busy === "link"} onClick={copyLink}>
+              {busy === "link" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+              Copiar link para pedirla
+            </StudioButton>
+            <StudioButton size="sm" variant="secondary" onClick={onEdit}>
               Escribirla yo
-            </button>
+            </StudioButton>
           </div>
         </div>
       )}
@@ -374,10 +377,11 @@ function BuyerCard({
       {buyer.address ? (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <StudioSelect
+              controlSize="sm"
               value={presetKey}
               onChange={(e) => setPresetKey(e.target.value)}
-              className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-xs"
+              className="min-w-0 flex-1"
               title="Tamaño del paquete"
             >
               {presets.map((p) => (
@@ -385,60 +389,52 @@ function BuyerCard({
                   {p.label} · {p.weightKg} kg · {p.lengthCm}×{p.widthCm}×{p.heightCm}
                 </option>
               ))}
-            </select>
-            <button
-              type="button"
-              disabled={busy === "guide"}
-              onClick={guide}
-              className="flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-black text-white hover:bg-slate-700 disabled:opacity-60"
-            >
+            </StudioSelect>
+            <StudioButton size="sm" variant="primary" disabled={busy === "guide"} onClick={guide}>
               {busy === "guide" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
               {shipment ? "Abrir J&T otra vez" : "Generar guía"}
-            </button>
+            </StudioButton>
           </div>
-          <div className="flex flex-wrap gap-3 text-[11px] font-semibold text-slate-500">
+          <div className="flex flex-wrap gap-3 text-[11px] font-medium text-zinc-500">
             <button
               type="button"
               onClick={() => navigator.clipboard.writeText(addressText(buyer.address!)).then(() => flash("Dirección copiada"))}
-              className="flex items-center gap-1 hover:text-slate-800"
+              className="flex items-center gap-1 hover:text-zinc-900"
             >
               <ClipboardCopy className="h-3.5 w-3.5" /> Copiar dirección
             </button>
-            <button type="button" onClick={copyLink} className="flex items-center gap-1 hover:text-slate-800">
+            <button type="button" onClick={copyLink} className="flex items-center gap-1 hover:text-zinc-900">
               <Link2 className="h-3.5 w-3.5" /> Link para que la cambie
             </button>
           </div>
         </div>
       ) : null}
 
-      {notice ? (
-        <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-900">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {notice}
-        </p>
-      ) : null}
+      {notice ? <StudioBanner tone="warning">{notice}</StudioBanner> : null}
 
       {shipment ? (
-        <div className={`flex flex-col gap-1.5 rounded-xl p-2.5 ${done ? "bg-sky-50" : "bg-slate-50"}`}>
-          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Número de guía de J&T</span>
+        <div className={`flex flex-col gap-1.5 rounded-lg border p-2.5 ${done ? "border-sky-200 bg-sky-50/50" : "border-zinc-200 bg-zinc-50"}`}>
+          <span className="text-[11px] font-medium text-zinc-500">Número de guía de J&T</span>
           <div className="flex gap-2">
-            <input
+            <StudioInput
+              controlSize="sm"
               value={tracking}
               onChange={(e) => setTracking(e.target.value)}
               placeholder="Pégalo cuando J&T te lo dé"
-              className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 font-mono text-xs"
+              className="min-w-0 flex-1 font-mono"
             />
-            <button
-              type="button"
+            <StudioButton
+              size="sm"
+              variant="secondary"
               disabled={busy === "tracking" || tracking.trim() === (shipment.trackingNumber ?? "")}
               onClick={saveTracking}
-              className="flex h-9 items-center gap-1 rounded-lg bg-white px-3 text-xs font-bold text-slate-800 ring-1 ring-slate-200 disabled:opacity-40"
             >
               {done ? <PackageCheck className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />} Guardar
-            </button>
+            </StudioButton>
           </div>
         </div>
       ) : null}
-    </article>
+    </StudioCard>
   );
 }
 
@@ -447,20 +443,25 @@ function BuyerCard({
 function ExtensionBanner({ version }: { version: string | null }) {
   if (extensionReady(version) && extensionCanMessage(version)) {
     return (
-      <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-        <Check className="h-4 w-4" /> Extensión lista (v{version}): «Generar guía» llena J&T sola y «Mandar link» deja el mensaje escrito en Palmstreet.
-      </p>
+      <StudioBanner tone="success">
+        <span className="inline-flex items-center gap-1.5">
+          <Check className="h-3.5 w-3.5 shrink-0" />
+          Extensión lista (v{version}): «Generar guía» llena J&T sola y «Mandar link» deja el mensaje escrito en Palmstreet.
+        </span>
+      </StudioBanner>
     );
   }
   return (
-    <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-      <span>
-        {version ? `Tienes la extensión v${version}.` : "No veo la extensión Ohara Live en este navegador."} Instala la{" "}
-        <b>v{EXT_LATEST_VERSION}</b> (integrations/chrome-extension) y recarga: llena J&T sola y deja escrito el mensaje del link en
-        Palmstreet. Mientras, «Generar guía» copia la dirección para el «Relleno inteligente» de J&T y «Mandar link» copia el mensaje.
+    <StudioBanner tone="warning">
+      <span className="inline-flex items-start gap-2">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <span>
+          {version ? `Tienes la extensión v${version}.` : "No veo la extensión Ohara Live en este navegador."} Instala la{" "}
+          <b>v{EXT_LATEST_VERSION}</b> (integrations/chrome-extension) y recarga: llena J&T sola y deja escrito el mensaje del link en
+          Palmstreet. Mientras, «Generar guía» copia la dirección para el «Relleno inteligente» de J&T y «Mandar link» copia el mensaje.
+        </span>
       </span>
-    </p>
+    </StudioBanner>
   );
 }
 
@@ -470,35 +471,39 @@ function OpenFormCard() {
   const [copied, setCopied] = useState(false);
   const url = typeof window === "undefined" ? "/envio" : `${window.location.origin}/envio`;
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950 sm:flex-row sm:items-center">
-      <span className="flex-1">
-        <b>Link para todos:</b> {url} — ponen su usuario, teléfono y colonia y se junta con la dirección de su pedido. Otra
-        dirección o un teléfono distinto te llegan a revisar.
-      </span>
-      <button
-        type="button"
-        onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true))}
-        className="flex shrink-0 items-center gap-1.5 self-start rounded-lg bg-white px-3 py-1.5 font-bold ring-1 ring-sky-200"
-      >
-        {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <ClipboardCopy className="h-3.5 w-3.5" />} Copiar
-      </button>
-    </div>
+    <StudioBanner
+      tone="info"
+      action={
+        <StudioButton
+          size="sm"
+          variant="secondary"
+          onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true))}
+        >
+          {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <ClipboardCopy className="h-3.5 w-3.5" />}
+          {copied ? "Copiado" : "Copiar link"}
+        </StudioButton>
+      }
+    >
+      <b>Link para todos:</b> <span className="font-mono text-xs">{url}</span> — ponen su usuario, teléfono y colonia y se junta con la dirección de su pedido. Otra dirección o un teléfono distinto te llegan a revisar.
+    </StudioBanner>
   );
 }
 
 function DraftsCard({ drafts, buyers, onDone, flash }: { drafts: Draft[]; buyers: Buyer[]; onDone: () => void; flash: (t: string) => void }) {
   return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-violet-200 bg-violet-50 p-3">
-      <span className="text-sm font-black text-violet-950">Por confirmar ({drafts.length})</span>
-      <span className="text-xs text-violet-900">
-        Llenaron el link para todos pero aún no escriben su código en el chat. Si te lo mandaron por mensaje, confírmala tú.
-      </span>
-      <ul className="flex flex-col gap-2">
+    <StudioCard className="border-amber-200 bg-amber-50/40 p-4">
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-semibold text-zinc-950">Por confirmar ({drafts.length})</span>
+        <span className="text-xs text-zinc-600">
+          Llenaron el link para todos pero aún no escriben su código en el chat. Si te lo mandaron por mensaje, confírmala tú.
+        </span>
+      </div>
+      <ul className="mt-3 flex flex-col gap-2">
         {drafts.map((draft) => (
           <DraftRow key={draft.id} draft={draft} buyers={buyers} onDone={onDone} flash={flash} />
         ))}
       </ul>
-    </div>
+    </StudioCard>
   );
 }
 
@@ -525,36 +530,36 @@ function DraftRow({ draft, buyers, onDone, flash }: { draft: Draft; buyers: Buye
   };
 
   return (
-    <li className="flex flex-col gap-2 rounded-xl bg-white p-2.5 sm:flex-row sm:items-center">
+    <li className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-2.5 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 flex-col text-xs">
-        <span className="font-bold text-slate-900">
-          @{draft.claimedUsername} · código <code>{draft.code}</code>
+        <span className="font-semibold text-zinc-900">
+          @{draft.claimedUsername} · código <code className="rounded bg-zinc-100 px-1 py-0.5 font-mono">{draft.code}</code>
         </span>
         {draft.address ? (
-          <span className="truncate text-slate-500">
+          <span className="truncate text-zinc-500">
             {draft.address.recipientName} · {draft.address.colonia}, {draft.address.city} · C.P. {draft.address.postalCode}
           </span>
         ) : draft.extras ? (
-          <span className="truncate text-slate-500">
+          <span className="truncate text-zinc-500">
             Solo teléfono y colonia ({draft.extras.colonia}) · usa su dirección de Palmstreet
           </span>
         ) : null}
       </div>
-      <select value={target} onChange={(e) => setTarget(e.target.value)} className="h-8 rounded-lg border border-slate-200 px-2 text-xs">
+      <StudioSelect controlSize="sm" value={target} onChange={(e) => setTarget(e.target.value)} className="sm:w-52">
         <option value="">{draft.claimedUsername ? `@${draft.claimedUsername} (como lo escribió)` : "Elige comprador"}</option>
         {buyers.map((b) => (
           <option key={b.buyerKey} value={b.buyerKey}>
             @{b.username}
           </option>
         ))}
-      </select>
+      </StudioSelect>
       <div className="flex gap-1.5">
-        <button type="button" disabled={busy} onClick={confirm} className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-60">
+        <StudioButton size="sm" variant="primary" disabled={busy} onClick={confirm}>
           Confirmar
-        </button>
-        <button type="button" onClick={discard} title="Descartar" className="rounded-lg p-1.5 text-slate-400 ring-1 ring-slate-200 hover:text-rose-600">
-          <X className="h-4 w-4" />
-        </button>
+        </StudioButton>
+        <StudioIconButton size="sm" variant="secondary" onClick={discard} title="Descartar" aria-label="Descartar">
+          <X className="h-3.5 w-3.5" />
+        </StudioIconButton>
       </div>
     </li>
   );
@@ -599,22 +604,17 @@ export function EditAddressDialog({
 
   return (
     <Dialog open={buyer !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogTitle>Dirección de @{buyer?.username}</DialogTitle>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-xl border-zinc-200">
+        <DialogTitle className="text-base font-semibold text-zinc-950">Dirección de @{buyer?.username}</DialogTitle>
         <AddressFields value={draft} onChange={setDraft} errors={errors} compact />
-        {error ? <p className="rounded-xl bg-rose-50 p-2 text-sm text-rose-700">{error}</p> : null}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-600 ring-1 ring-slate-200">
+        {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
+        <div className="flex justify-end gap-2 pt-2">
+          <StudioButton variant="secondary" onClick={onClose}>
             Cancelar
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={save}
-            className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
-          >
+          </StudioButton>
+          <StudioButton variant="primary" disabled={busy} onClick={save}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Guardar
-          </button>
+          </StudioButton>
         </div>
       </DialogContent>
     </Dialog>
@@ -649,22 +649,22 @@ function SettingsCard({
     if (res.ok) onSaved();
   };
   const setPreset = (i: number, patch: Partial<ParcelPreset>) => setPresets((list) => list.map((p, j) => (j === i ? { ...p, ...patch } : p)));
-  const input = "h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs";
+  const input = `${studioControlClass} h-8 px-2.5 text-xs`;
 
   return (
-    <details className="group rounded-2xl border border-slate-200 bg-white">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-3">
+    <details className="group rounded-xl border border-zinc-200 bg-white">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3">
         <span className="flex flex-col">
-          <span className="text-sm font-black text-slate-900">Ajustes de la guía</span>
-          <span className="text-xs text-slate-500">
+          <span className="text-sm font-semibold text-zinc-950">Ajustes de la guía J&amp;T</span>
+          <span className="text-xs text-zinc-500">
             {defaults.itemType} · «{defaults.content}» · {defaults.payment} · {defaults.service} · seguro {defaults.insured}
           </span>
         </span>
-        <ChevronDown className="h-5 w-5 text-slate-400 transition group-open:rotate-180" />
+        <ChevronDown className="h-4 w-4 text-zinc-400 transition group-open:rotate-180" />
       </summary>
-      <div className="flex flex-col gap-4 border-t border-slate-100 p-3">
+      <div className="flex flex-col gap-4 border-t border-zinc-100 p-4">
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
             Tipo de artículo
             <select value={defaults.itemType} onChange={(e) => setDefaults({ ...defaults, itemType: e.target.value })} className={input}>
               {J_T_ITEM_TYPES.map((t) => (
@@ -672,36 +672,36 @@ function SettingsCard({
               ))}
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
             Contenido (máx. 20)
             <input value={defaults.content} maxLength={20} onChange={(e) => setDefaults({ ...defaults, content: e.target.value })} className={input} />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
             Tipo de cobro
             <select value={defaults.payment} onChange={(e) => setDefaults({ ...defaults, payment: e.target.value })} className={input}>
               <option>PP_PM</option>
               <option>PP_CASH</option>
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
             Tipo de servicio
             <input value={defaults.service} onChange={(e) => setDefaults({ ...defaults, service: e.target.value })} className={input} />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
             Seguro
             <select value={defaults.insured} onChange={(e) => setDefaults({ ...defaults, insured: e.target.value === "Sí" ? "Sí" : "No" })} className={input}>
               <option>No</option>
               <option>Sí</option>
             </select>
           </label>
-          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-600">
+          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
             Observaciones
             <input value={defaults.remarks} maxLength={256} onChange={(e) => setDefaults({ ...defaults, remarks: e.target.value })} className={input} />
           </label>
         </div>
 
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-bold uppercase tracking-wide text-slate-400">Tamaños de paquete</span>
+          <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Tamaños de paquete</span>
           {presets.map((p, i) => (
             <div key={i} className="grid grid-cols-[1.6fr_repeat(4,1fr)_auto] items-center gap-1.5">
               <input value={p.label} onChange={(e) => setPreset(i, { label: e.target.value })} className={input} placeholder="Nombre" />
@@ -709,33 +709,28 @@ function SettingsCard({
               <input type="number" value={p.lengthCm} onChange={(e) => setPreset(i, { lengthCm: Number(e.target.value) })} className={input} title="Largo (cm)" />
               <input type="number" value={p.widthCm} onChange={(e) => setPreset(i, { widthCm: Number(e.target.value) })} className={input} title="Ancho (cm)" />
               <input type="number" value={p.heightCm} onChange={(e) => setPreset(i, { heightCm: Number(e.target.value) })} className={input} title="Alto (cm)" />
-              <button type="button" onClick={() => setPresets((list) => list.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-slate-400 hover:text-rose-600" title="Quitar">
-                <X className="h-4 w-4" />
-              </button>
+              <StudioIconButton size="sm" variant="ghost" onClick={() => setPresets((list) => list.filter((_, j) => j !== i))} title="Quitar" aria-label="Quitar">
+                <X className="h-3.5 w-3.5" />
+              </StudioIconButton>
             </div>
           ))}
-          <span className="text-[11px] text-slate-400">Nombre · peso (kg) · largo · ancho · alto (cm)</span>
+          <span className="text-[11px] text-zinc-400">Nombre · peso (kg) · largo · ancho · alto (cm)</span>
           <button
             type="button"
             onClick={() => setPresets((list) => [...list, { key: `tam-${Date.now()}`, label: "Nuevo tamaño", weightKg: 1, lengthCm: 20, widthCm: 15, heightCm: 5 }])}
-            className="self-start text-xs font-bold text-sky-700 hover:underline"
+            className="self-start text-xs font-medium text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-950"
           >
             + Agregar tamaño
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          <a href={JT_ORDER_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800">
-            <ExternalLink className="h-3.5 w-3.5" /> Abrir J&T
+        <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+          <a href={JT_ORDER_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900">
+            <ExternalLink className="h-3.5 w-3.5" /> Abrir J&amp;T
           </a>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={save}
-            className="flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
-          >
+          <StudioButton variant="primary" disabled={busy} onClick={save}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Guardar ajustes
-          </button>
+          </StudioButton>
         </div>
       </div>
     </details>

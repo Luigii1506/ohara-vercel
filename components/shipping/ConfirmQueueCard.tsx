@@ -6,6 +6,13 @@ import { AlertTriangle, Check, ChevronDown, Copy, Eye, Loader2, MessageCircle, R
 import type { ConfirmRow } from "@/lib/shipping/confirmQueue";
 import type { AddressInput } from "@/lib/shipping/address";
 import { customerHref } from "@/lib/customers/links";
+import {
+  StudioBadge,
+  StudioBanner,
+  StudioButton,
+  StudioCard,
+  StudioIconButton,
+} from "@/components/studio/ui";
 import { extensionCanMessage, sendPalmstreetMessage } from "./extensionBridge";
 
 /**
@@ -75,52 +82,52 @@ export default function ConfirmQueueCard({ ext, flash }: { ext: string | null; f
   const visible = showAll ? list : list.slice(0, 8);
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+    <StudioCard className="flex flex-col gap-3 p-4">
       <div className="flex items-start gap-2">
         <button type="button" onClick={() => setOpen((v) => !v)} className="flex min-w-0 flex-1 flex-col text-left">
-          <span className="flex items-center gap-1.5 text-sm font-black text-slate-900">
+          <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-zinc-950">
             Por confirmar dirección
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold tabular-nums text-slate-600">{rows ? list.length : "…"}</span>
-            {reviews ? (
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">{reviews} por revisar</span>
-            ) : null}
-            <ChevronDown className={`h-4 w-4 text-slate-400 transition ${open ? "rotate-180" : ""}`} />
+            <StudioBadge tone="neutral">{rows ? list.length : "…"}</StudioBadge>
+            {reviews ? <StudioBadge tone="warning">{reviews} por revisar</StudioBadge> : null}
+            <ChevronDown className={`h-4 w-4 text-zinc-400 transition ${open ? "rotate-180" : ""}`} />
           </span>
-          <span className="text-xs text-slate-500">
+          <span className="mt-0.5 text-xs text-zinc-500">
             Mándales su link: ven sus datos tapados, los confirman y agregan su teléfono.
           </span>
         </button>
-        <button type="button" onClick={load} title="Actualizar" className="rounded-full p-1.5 text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50">
+        <StudioIconButton size="sm" variant="secondary" onClick={load} title="Actualizar" aria-label="Actualizar">
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-        </button>
+        </StudioIconButton>
       </div>
 
       {open ? (
         <>
-          {error ? <p className="rounded-xl bg-rose-50 p-2 text-xs text-rose-700">{error}</p> : null}
+          {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
           {rows && !list.length ? (
-            <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">
-              <Check className="h-4 w-4" /> Todos los que esperan envío ya tienen su dirección.
-            </p>
+            <StudioBanner tone="success">
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-4 w-4" /> Todos los que esperan envío ya tienen su dirección.
+              </span>
+            </StudioBanner>
           ) : null}
           {!extensionCanMessage(ext) && list.some((r) => r.userId) ? (
-            <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+            <StudioBanner tone="neutral">
               Con la extensión 0.8.0, «Mandar link» abre su chat de Palmstreet con el mensaje ya escrito. Mientras, usa «Copiar».
-            </p>
+            </StudioBanner>
           ) : null}
-          <ul className="flex flex-col divide-y divide-slate-100">
+          <ul className="flex flex-col divide-y divide-zinc-100">
             {visible.map((row) => (
               <ConfirmItem key={row.buyerKey} row={row} canMessage={extensionCanMessage(ext)} flash={flash} onChanged={load} />
             ))}
           </ul>
           {list.length > visible.length ? (
-            <button type="button" onClick={() => setShowAll(true)} className="self-center text-xs font-bold text-sky-700 hover:underline">
+            <StudioButton size="sm" variant="ghost" onClick={() => setShowAll(true)} className="self-center">
               Ver los {list.length}
-            </button>
+            </StudioButton>
           ) : null}
         </>
       ) : null}
-    </div>
+    </StudioCard>
   );
 }
 
@@ -191,9 +198,9 @@ function ConfirmItem({
     : [];
 
   return (
-    <li className="flex flex-col gap-2 py-2.5">
+    <li className="flex flex-col gap-2 py-3">
       <div className="flex items-start gap-2.5">
-        <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-sm font-black text-slate-500">
+        <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-zinc-100 text-xs font-semibold text-zinc-600">
           {row.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={row.avatarUrl} alt="" className="h-full w-full object-cover" />
@@ -203,54 +210,54 @@ function ConfirmItem({
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-1.5">
-            <b className="truncate text-sm text-slate-900">{row.name}</b>
+            <b className="truncate text-sm font-semibold text-zinc-950">{row.name}</b>
             {row.customerId ? (
-              <Link href={customerHref(row.customerId)} title="Ficha del cliente" className="shrink-0 text-slate-400 hover:text-slate-700">
+              <Link href={customerHref(row.customerId)} title="Ficha del cliente" className="shrink-0 text-zinc-400 hover:text-zinc-800">
                 <UserRound className="h-3.5 w-3.5" />
               </Link>
             ) : null}
           </span>
-          <span className="truncate text-xs text-slate-500">
+          <span className="truncate text-xs text-zinc-500">
             @{row.username}
             {row.toShip ? ` · ${row.toShip} por enviar` : row.palmstreet ? ` · ${row.palmstreet.pendingOrders} en Ready to ship` : ""}
           </span>
           <span className="flex flex-wrap gap-1 pt-0.5">
             {row.status === "review" ? (
-              <Chip tone="amber">
+              <StudioBadge tone="warning">
                 <AlertTriangle className="h-3 w-3" /> Cambió su dirección {ago(row.review?.changedAt ?? null)}
-              </Chip>
+              </StudioBadge>
             ) : row.status === "palmstreet" ? (
-              <Chip tone="sky">
+              <StudioBadge tone="info">
                 Palmstreet: {row.palmstreet?.city}, {row.palmstreet?.state} · falta{" "}
                 {row.palmstreet?.missing.map((m) => (m === "phone" ? "teléfono" : "colonia")).join(" y ")}
-              </Chip>
+              </StudioBadge>
             ) : (
-              <Chip tone="slate">Sin dirección</Chip>
+              <StudioBadge tone="neutral">Sin dirección</StudioBadge>
             )}
             {row.extrasAt ? (
-              <Chip tone="emerald">
+              <StudioBadge tone="success">
                 <Check className="h-3 w-3" /> Dio su teléfono {ago(row.extrasAt)} · falta su dirección de Palmstreet
-              </Chip>
+              </StudioBadge>
             ) : null}
             {row.link ? (
-              <Chip tone={row.link.alive ? "slate" : "muted"}>
+              <StudioBadge tone="neutral">
                 <Eye className="h-3 w-3" />
                 {row.link.used ? "Link usado" : row.link.alive ? "Link" : "Link vencido"} {ago(row.link.createdAt)} ·{" "}
                 {row.link.openCount ? `abierto ${row.link.openCount}×` : "sin abrir"}
-              </Chip>
+              </StudioBadge>
             ) : null}
           </span>
         </div>
       </div>
 
       {row.status === "review" && row.review ? (
-        <div className="ml-11 flex flex-col gap-2 rounded-xl bg-amber-50 p-2.5 text-xs text-amber-950 ring-1 ring-amber-200">
-          <span className="font-bold">Antes de hacer otra guía, revisa que el cambio sea suyo:</span>
+        <div className="ml-11 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-950">
+          <span className="font-semibold">Antes de hacer otra guía, revisa que el cambio sea suyo:</span>
           {changed.length ? (
             <ul className="flex flex-col gap-1">
               {changed.map((key) => (
                 <li key={key} className="flex flex-col">
-                  <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">{FIELD_LABEL[key]}</span>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-amber-700">{FIELD_LABEL[key]}</span>
                   <span className="text-amber-900/60 line-through">{String(row.review!.previous![key] ?? "—") || "—"}</span>
                   <span className="font-semibold">{String(row.review!.current[key] ?? "—") || "—"}</span>
                 </li>
@@ -259,49 +266,25 @@ function ConfirmItem({
           ) : (
             <span>No hay dirección anterior para comparar.</span>
           )}
-          <button
-            type="button"
-            onClick={reviewed}
-            disabled={busy !== null}
-            className="flex h-8 items-center justify-center gap-1.5 self-start rounded-full bg-amber-900 px-3 font-bold text-white disabled:opacity-60"
-          >
-            {busy === "review" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Está bien, usarla
-          </button>
+          <StudioButton size="sm" variant="primary" onClick={reviewed} disabled={busy !== null} className="self-start">
+            {busy === "review" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+            Está bien, usarla
+          </StudioButton>
         </div>
       ) : (
-        <div className="ml-11 flex gap-1.5">
+        <div className="ml-11 flex flex-wrap gap-1.5">
           {row.userId ? (
-            <button
-              type="button"
-              onClick={canMessage ? send : copy}
-              disabled={busy !== null}
-              className="flex h-8 items-center gap-1.5 rounded-full bg-slate-900 px-3 text-xs font-bold text-white disabled:opacity-60"
-            >
+            <StudioButton size="sm" variant="primary" onClick={canMessage ? send : copy} disabled={busy !== null}>
               {busy === "send" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageCircle className="h-3.5 w-3.5" />}
               {row.link?.alive ? "Mandar otro link" : "Mandar link"}
-            </button>
+            </StudioButton>
           ) : null}
-          <button
-            type="button"
-            onClick={copy}
-            disabled={busy !== null}
-            className="flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-bold text-slate-700 ring-1 ring-slate-200 disabled:opacity-60"
-          >
-            {busy === "copy" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />} Copiar mensaje
-          </button>
+          <StudioButton size="sm" variant="secondary" onClick={copy} disabled={busy !== null}>
+            {busy === "copy" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />}
+            Copiar mensaje
+          </StudioButton>
         </div>
       )}
     </li>
   );
-}
-
-function Chip({ tone, children }: { tone: "amber" | "sky" | "slate" | "muted" | "emerald"; children: React.ReactNode }) {
-  const cls = {
-    amber: "bg-amber-100 text-amber-900",
-    sky: "bg-sky-50 text-sky-800",
-    slate: "bg-slate-100 text-slate-600",
-    muted: "bg-slate-50 text-slate-400",
-    emerald: "bg-emerald-50 text-emerald-800",
-  }[tone];
-  return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{children}</span>;
 }

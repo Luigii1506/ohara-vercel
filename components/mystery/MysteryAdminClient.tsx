@@ -466,33 +466,65 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}`);
   }, []);
 
+  const poolsInFlight = useRef(false);
+  const detailInFlight = useRef(false);
+
   const loadPools = useCallback(async () => {
-    const data = await api<{ pools: PoolRow[]; sandbox: boolean; settings: Settings; health: Health }>();
-    setPools(data.pools);
-    setSandbox(data.sandbox);
-    setSettings(data.settings);
-    setHealth(data.health);
-    setSelectedId((current) => current ?? data.pools.find((p) => p.status === "ACTIVE")?.id ?? data.pools[0]?.id ?? null);
+    if (poolsInFlight.current) return;
+    poolsInFlight.current = true;
+    try {
+      const data = await api<{ pools: PoolRow[]; sandbox: boolean; settings: Settings; health: Health }>();
+      setPools(data.pools);
+      setSandbox(data.sandbox);
+      setSettings(data.settings);
+      setHealth(data.health);
+      setSelectedId((current) => current ?? data.pools.find((p) => p.status === "ACTIVE")?.id ?? data.pools[0]?.id ?? null);
+    } finally {
+      poolsInFlight.current = false;
+    }
   }, []);
 
   const loadDetail = useCallback(async (id: number) => {
-    setDetail(await api<PoolDetail>(undefined, `poolId=${id}`));
+    if (detailInFlight.current) return;
+    detailInFlight.current = true;
+    try {
+      setDetail(await api<PoolDetail>(undefined, `poolId=${id}`));
+    } finally {
+      detailInFlight.current = false;
+    }
   }, []);
 
   useEffect(() => {
     loadPools().catch((e) => setError((e as Error).message));
-    // Salud y pools al día aunque nadie le pique (la pantalla se queda abierta).
-    const t = window.setInterval(() => loadPools().catch(() => {}), 30_000);
-    return () => window.clearInterval(t);
+    // Salud y pools al día solo cuando la pestaña está visible.
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") loadPools().catch(() => {});
+    }, 30_000);
+    const onVisible = () => document.visibilityState === "visible" && loadPools().catch(() => {});
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [loadPools]);
 
+  const selectedPoolStatus = pools?.find((p) => p.id === selectedId)?.status ?? null;
   useEffect(() => {
     if (!selectedId) return setDetail(null);
     loadDetail(selectedId).catch((e) => setError((e as Error).message));
-    // El registro se mueve solo con cada compra: refresco suave.
-    const t = window.setInterval(() => loadDetail(selectedId).catch(() => {}), 15_000);
-    return () => window.clearInterval(t);
-  }, [selectedId, loadDetail]);
+    // Un pool CLOSED ya no cambia; DRAFT rara vez cambia (60 s); ACTIVE refresca cada 15 s si la pestaña está visible.
+    if (selectedPoolStatus === "CLOSED") return;
+    const ms = selectedPoolStatus === "ACTIVE" ? 15_000 : 60_000;
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") loadDetail(selectedId).catch(() => {});
+    }, ms);
+    const onVisible = () => document.visibilityState === "visible" && loadDetail(selectedId).catch(() => {});
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [selectedId, selectedPoolStatus, loadDetail]);
 
   const current = detail && detail.pool.id === selectedId ? detail : null;
 
@@ -510,14 +542,18 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
     setError(null);
     try {
       const out = await api<{ poolId?: number }>(body);
-      await loadPools();
       if (out.poolId) setSelectedId(out.poolId);
       const id = out.poolId ?? selectedId;
       if (body.op === "delete_pool") {
+        await loadPools();
         setSelectedId(null);
         setDetail(null);
         setSettingsOpen(false);
-      } else if (id) await loadDetail(id);
+      } else if (id) {
+        await Promise.all([loadPools(), loadDetail(id)]);
+      } else {
+        await loadPools();
+      }
       return out;
     } catch (e) {
       setError((e as Error).message);

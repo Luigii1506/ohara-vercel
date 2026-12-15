@@ -125,15 +125,36 @@ const LiveVoiceClient = forwardRef<
       return next;
     });
 
+  const statusInFlight = useRef(false);
   const loadStatus = useCallback(async () => {
-    const res = await fetch("/api/admin/live-voice", { cache: "no-store" });
-    if (res.ok) setStatus(await res.json());
+    if (statusInFlight.current) return;
+    statusInFlight.current = true;
+    try {
+      const res = await fetch("/api/admin/live-voice", { cache: "no-store" });
+      if (res.ok) setStatus(await res.json());
+    } finally {
+      statusInFlight.current = false;
+    }
   }, []);
   useEffect(() => {
     loadStatus();
-    const t = window.setInterval(loadStatus, 10_000);
-    return () => window.clearInterval(t);
-  }, [loadStatus]);
+    const t = window.setInterval(() => {
+      // Solo consulta cada 10s si la pestaña está visible y (el micro está activo o estamos en /ajustes/voz).
+      if (document.visibilityState !== "visible") return;
+      if (!running && !window.location.pathname.includes("/voz")) return;
+      loadStatus();
+    }, 10_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && (running || window.location.pathname.includes("/voz"))) {
+        loadStatus();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [loadStatus, running]);
 
   useEffect(() => {
     if (!running) return;

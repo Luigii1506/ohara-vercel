@@ -48,6 +48,9 @@ export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("view") === "confirm") {
     return NextResponse.json({ rows: await confirmQueue() }, { headers: { "Cache-Control": "no-store" } });
   }
+  if (request.nextUrl.searchParams.get("mode") === "addresses") {
+    return NextResponse.json(await shippingOverview(null, { addressesOnly: true }), { headers: { "Cache-Control": "no-store" } });
+  }
   const requested = request.nextUrl.searchParams.get("liveId");
   const liveId = requested && requested !== "all" ? requested : await getCurrentLiveId();
   return NextResponse.json(await shippingOverview(liveId), { headers: { "Cache-Control": "no-store" } });

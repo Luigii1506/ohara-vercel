@@ -41,8 +41,8 @@ export default function MergeDrawer({
   useEffect(() => {
     if (!open) return;
     setQuery("");
-    // Siempre fresco: entre una unión y otra la lista cambia.
-    fetch("/api/admin/customers", { cache: "no-store" })
+    // Siempre fresco: entre una unión y otra la lista cambia. mode=search evita cargar todo el historial de ventas.
+    fetch("/api/admin/customers?mode=search", { cache: "no-store" })
       .then((res) => res.json())
       .then((json) => setAll(json.customers ?? []))
       .catch(() => setAll([]));

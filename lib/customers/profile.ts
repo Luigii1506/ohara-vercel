@@ -91,13 +91,66 @@ export type CustomerVip = {
 };
 
 /**
+ * Versión ligera para buscadores rápidos (ej. MergeDrawer: «¿Quién más es…?»)
+ * sin cargar todo el historial de ventas ni perfiles de Muse.
+ */
+export async function searchCustomersList(): Promise<{ customers: CustomerListItem[] }> {
+  const [customers, viewers] = await Promise.all([
+    prisma.customer.findMany({
+      where: { mergedIntoId: null },
+      select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } },
+    }),
+    prisma.liveViewer.findMany({
+      where: { platform: PALMSTREET },
+      select: { viewerKey: true, avatarUrl: true, messageCount: true, lastSeenAt: true },
+    }),
+  ]);
+  const viewerBy = new Map(viewers.map((v) => [v.viewerKey, v]));
+  const emptyStats: CustomerStats = { salesCount: 0, totalMxn: 0, toPack: 0, toShip: 0, lastSaleAt: null };
+  return {
+    customers: customers.map((customer) => {
+      const ps = palmstreetOf(customer.identities);
+      let messages = 0;
+      let avatarUrl = customer.avatarUrl;
+      let lastSeen = 0;
+      for (const key of ps.viewerKeys) {
+        const v = viewerBy.get(key);
+        if (!v) continue;
+        messages += v.messageCount;
+        if (!avatarUrl && v.avatarUrl) avatarUrl = v.avatarUrl;
+        const ts = v.lastSeenAt.getTime();
+        if (ts > lastSeen) lastSeen = ts;
+      }
+      return {
+        id: customer.id,
+        name: customer.name,
+        avatarUrl,
+        identities: customer.identities.map((i) => ({ ...i, kind: kindOf(i.key) })),
+        stats: emptyStats,
+        vip: false,
+        hasAddress: false,
+        hasMuse: false,
+        messages,
+        lastSeenAt: lastSeen ? new Date(lastSeen).toISOString() : null,
+        hasNotes: false,
+        museSummary: null,
+        museNotes: false,
+        lives: 0,
+        firstSeenAt: null,
+        optOut: false,
+      };
+    }),
+  };
+}
+
+/**
  * Todos los clientes con sus números. Ventas crea al cliente de cada comprador;
  * aquí también se crea el de cada espectador del chat (la Comunidad de Muse vive
  * en Clientes), así que una persona que solo platica también tiene ficha.
  */
 export async function listCustomers(): Promise<{ customers: CustomerListItem[]; vips: CustomerVip[] }> {
-  const { sales } = await loadSales(null);
-  const [vips, addresses, viewers] = await Promise.all([
+  const [{ sales }, vips, addresses, viewers] = await Promise.all([
+    loadSales(null, { includeShipping: false }),
     listVips(),
     prisma.shippingAddress.findMany({ where: { platform: PALMSTREET }, select: { buyerKey: true } }),
     prisma.liveViewer.findMany({
@@ -122,16 +175,51 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
     select: { id: true, name: true, avatarUrl: true, ownerNotes: true, identities: { select: { key: true, label: true } } },
   });
   const salesBy = new Map<string, Sale[]>();
-  for (const sale of sales) salesBy.set(sale.buyerKey, [...(salesBy.get(sale.buyerKey) ?? []), sale]);
+  for (const sale of sales) {
+    const list = salesBy.get(sale.buyerKey);
+    if (list) list.push(sale);
+    else salesBy.set(sale.buyerKey, [sale]);
+  }
   const withAddress = new Set(addresses.map((row) => row.buyerKey));
   const viewerBy = new Map(viewers.map((row) => [row.viewerKey, row]));
-  const activeVips = vips.filter((vip) => isVipActive(vip));
+
+  // Índices O(1) para cruzar VIPs contra clientes sin bucles cuadráticos.
+  const vipsByUserId = new Map<string, LiveStreamVipRow[]>();
+  const vipsByName = new Map<string, LiveStreamVipRow[]>();
+  const activeVipIds = new Set<number>();
+  for (const vip of vips) {
+    if (isVipActive(vip)) activeVipIds.add(vip.id);
+    if (vip.userId) {
+      const list = vipsByUserId.get(vip.userId);
+      if (list) list.push(vip);
+      else vipsByUserId.set(vip.userId, [vip]);
+    } else {
+      const name = normalizeVipName(vip.username);
+      if (name) {
+        const list = vipsByName.get(name);
+        if (list) list.push(vip);
+        else vipsByName.set(name, [vip]);
+      }
+    }
+  }
   const customerOfVip = new Map<number, number>();
 
   const list = customers
     .map((customer) => {
       const ps = palmstreetOf(customer.identities);
-      for (const vip of vipsOf(vips, ps)) customerOfVip.set(vip.id, customer.id);
+      let isVip = false;
+      for (const uid of ps.userIds) {
+        for (const vip of vipsByUserId.get(uid) ?? []) {
+          customerOfVip.set(vip.id, customer.id);
+          if (activeVipIds.has(vip.id)) isVip = true;
+        }
+      }
+      for (const name of ps.names) {
+        for (const vip of vipsByName.get(name) ?? []) {
+          customerOfVip.set(vip.id, customer.id);
+          if (activeVipIds.has(vip.id)) isVip = true;
+        }
+      }
       const seen = ps.viewerKeys
         .map((key) => viewerBy.get(key))
         .filter((row): row is NonNullable<typeof row> => Boolean(row))
@@ -146,7 +234,7 @@ export async function listCustomers(): Promise<{ customers: CustomerListItem[]; 
         avatarUrl: customer.avatarUrl ?? seen.find((row) => row.avatarUrl)?.avatarUrl ?? null,
         identities: customer.identities.map((i) => ({ ...i, kind: kindOf(i.key) })),
         stats: statsOf(salesBy.get(`c:${customer.id}`) ?? []),
-        vip: vipsOf(activeVips, ps).length > 0,
+        vip: isVip,
         hasAddress: ps.viewerKeys.some((key) => withAddress.has(key)),
         hasMuse: Boolean(summary),
         messages: seen.reduce((sum, row) => sum + row.messageCount, 0),
@@ -215,8 +303,8 @@ export async function customerProfile(id: number) {
   };
   const hasPs = ps.userIds.length > 0 || ps.names.length > 0;
 
-  const [{ sales }, vips, viewers, addresses, shipments, chat, chatCount, users] = await Promise.all([
-    loadSales(null),
+  const [{ sales: mine }, vips, viewers, addresses, shipments, chat, chatCount, users] = await Promise.all([
+    loadSales(null, { customerId: customer.id, includeShipping: false }),
     listVips(),
     ps.viewerKeys.length
       ? prisma.liveViewer.findMany({ where: { platform: PALMSTREET, viewerKey: { in: ps.viewerKeys } } })
@@ -246,11 +334,10 @@ export async function customerProfile(id: number) {
       : Promise.resolve([]),
   ]);
 
-  const mine = sales.filter((sale) => sale.buyerKey === `c:${customer.id}`);
   const myVips = vipsOf(vips, ps);
   const liveIds = Array.from(new Set(chat.map((row) => row.liveId).filter((v): v is string => Boolean(v))));
   const lives = liveIds.length
-    ? await prisma.liveStreamLive.findMany({ where: { liveId: { in: liveIds } }, select: { liveId: true, firstSeenAt: true } })
+    ? await prisma.liveStreamLive.findMany({ where: { platform: PALMSTREET, liveId: { in: liveIds } }, select: { liveId: true, firstSeenAt: true } })
     : [];
   const liveStart = new Map(lives.map((row) => [row.liveId, row.firstSeenAt.toISOString()]));
 

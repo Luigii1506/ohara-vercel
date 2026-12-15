@@ -8,12 +8,10 @@ import {
   compactRevealQueue,
   deleteMysteryPool,
   dismissMysteryOrder,
-  getMysteryHealth,
+  getMysteryDashboard,
   getMysteryPool,
-  getMysterySettings,
   listFolderCardsForMystery,
   listFoldersForMystery,
-  listMysteryPools,
   packMysteryDraw,
   packMysteryDraws,
   releaseMysteryLeftovers,
@@ -89,7 +87,7 @@ export async function GET(request: NextRequest) {
     if (folder !== null) return NextResponse.json(await listFolderCardsForMystery(idOf(folder), params.get("q") ?? ""));
     const poolId = params.get("poolId");
     if (poolId) return NextResponse.json(await getMysteryPool(idOf(poolId)));
-    const [pools, settings, health] = await Promise.all([listMysteryPools(), getMysterySettings(), getMysteryHealth(getLiveOverlayToken())]);
+    const { pools, settings, health } = await getMysteryDashboard(getLiveOverlayToken());
     return NextResponse.json({ pools, settings, health, sandbox: isLiveSandbox() });
   } catch (error) {
     return fail(error);

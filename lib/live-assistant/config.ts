@@ -18,15 +18,22 @@ export const DEFAULT_PERSONA = [
 export const isAssistantReadOnly = () => process.env.LIVE_ASSISTANT_READONLY === "1";
 
 export async function getAssistantConfig(platform = ASSISTANT_PLATFORM) {
-  if (isAssistantReadOnly()) {
-    const row = await prisma.liveAssistantConfig.findUnique({ where: { platform } });
-    return row ?? { platform, persona: "", connectorKeyHash: null, connectorKeyHint: null, connectorKeyAt: null, lastCallAt: null, lastTool: null, callCount: 0, lastRejectAt: null, lastReject: null, updatedAt: new Date() };
-  }
-  return prisma.liveAssistantConfig.upsert({
-    where: { platform },
-    create: { platform },
-    update: {},
-  });
+  const row = await prisma.liveAssistantConfig.findUnique({ where: { platform } });
+  return (
+    row ?? {
+      platform,
+      persona: "",
+      connectorKeyHash: null,
+      connectorKeyHint: null,
+      connectorKeyAt: null,
+      lastCallAt: null,
+      lastTool: null,
+      callCount: 0,
+      lastRejectAt: null,
+      lastReject: null,
+      updatedAt: new Date(),
+    }
+  );
 }
 
 export const personaOf = (config: { persona: string }) => config.persona.trim() || DEFAULT_PERSONA;

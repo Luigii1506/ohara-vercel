@@ -46,7 +46,8 @@ export default function LiveAssistantClient({
   const shown = tabs.map((key) => TABS.find((t) => t.key === key)).filter((t): t is (typeof TABS)[number] => Boolean(t));
   const isTab = useCallback((value: string | null): value is Tab => shown.some((t) => t.key === value), [shown]);
   const [tab, setTabState] = useState<Tab>(shown[0]?.key ?? "lives");
-  const overview = useApi<Overview>("view=overview");
+  // Solo pedimos overview cuando se muestran las tarjetas de estado o la pestaña Muse (en /studio/historial no se usa).
+  const overview = useApi<Overview>(status || tabs.includes("muse") ? "view=overview" : null);
 
   // La pestaña vive en la URL (?tab=…) para recargar o compartir sin perderla.
   useEffect(() => {

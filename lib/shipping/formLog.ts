@@ -46,21 +46,23 @@ export async function formSubmissions(days = 30): Promise<Submission[]> {
   });
   const keys = Array.from(new Set(links.map((l) => l.buyerKey).filter((k): k is string => Boolean(k))));
   const names = keys.filter((k) => k.startsWith("name:")).map((k) => k.slice(5));
-  const [addresses, snaps, orderNames, identities] = await Promise.all([
-    prisma.shippingAddress.findMany({ where: { platform: PLATFORM, buyerKey: { in: keys } } }),
-    prisma.platformShippingSnapshot.findMany({ where: { platform: PLATFORM, buyerKey: { in: keys } }, select: { buyerKey: true } }),
-    names.length
-      ? prisma.liveStreamOrder.findMany({
-          where: { platform: PLATFORM, username: { in: names, mode: "insensitive" } },
-          select: { username: true },
-          distinct: ["username"],
-        })
-      : Promise.resolve([]),
-    prisma.customerIdentity.findMany({
-      where: { key: { in: keys.map((k) => `ps:${k}`) } },
-      select: { key: true, customer: { select: { id: true, name: true, avatarUrl: true, mergedIntoId: true } } },
-    }),
-  ]);
+  const [addresses, snaps, orderNames, identities] = keys.length
+    ? await Promise.all([
+        prisma.shippingAddress.findMany({ where: { platform: PLATFORM, buyerKey: { in: keys } } }),
+        prisma.platformShippingSnapshot.findMany({ where: { platform: PLATFORM, buyerKey: { in: keys } }, select: { buyerKey: true } }),
+        names.length
+          ? prisma.liveStreamOrder.findMany({
+              where: { platform: PLATFORM, username: { in: names, mode: "insensitive" } },
+              select: { username: true },
+              distinct: ["username"],
+            })
+          : Promise.resolve([]),
+        prisma.customerIdentity.findMany({
+          where: { key: { in: keys.map((k) => `ps:${k}`) } },
+          select: { key: true, customer: { select: { id: true, name: true, avatarUrl: true, mergedIntoId: true } } },
+        }),
+      ])
+    : [[], [], [], []];
   const addressBy = new Map(addresses.map((a) => [a.buyerKey, a]));
   const snapKeys = new Set(snaps.map((s) => s.buyerKey));
   const orderSet = new Set(orderNames.map((o) => (o.username ?? "").toLowerCase()));

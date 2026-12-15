@@ -97,11 +97,16 @@ export const summaryOf = (orders: Pick<OrderRow, "quantity" | "productName">[]) 
   orders.map((o) => `${o.quantity > 1 ? `${o.quantity}× ` : ""}${o.productName}`).join(" · ");
 
 /** Direcciones de estos compradores (por llave, o por nombre si la llave cambió). */
-export async function addressesFor(buyers: { buyerKey: string; username: string }[]) {
+export async function addressesFor(
+  buyers: { buyerKey: string; username: string }[],
+  options?: { skipSiblings?: boolean }
+) {
   type Row = Awaited<ReturnType<typeof prisma.shippingAddress.findMany>>[number];
   if (!buyers.length) return new Map<string, Row>();
   // Otras cuentas de Palmstreet de la misma persona (lib/customers): su dirección también vale.
-  const siblings = await siblingKeys(buyers.map((b) => `ps:${b.buyerKey}`)).catch(() => new Map<string, string[]>());
+  const siblings = options?.skipSiblings
+    ? new Map<string, string[]>()
+    : await siblingKeys(buyers.map((b) => `ps:${b.buyerKey}`)).catch(() => new Map<string, string[]>());
   const otherKeys = (buyerKey: string) =>
     (siblings.get(`ps:${buyerKey}`) ?? []).filter((key) => key.startsWith("ps:")).map((key) => key.slice(3));
   const rows = await prisma.shippingAddress.findMany({
@@ -113,20 +118,35 @@ export async function addressesFor(buyers: { buyerKey: string; username: string 
       ],
     },
   });
+  const byKey = new Map<string, Row>();
+  const byName = new Map<string, Row>();
+  for (const r of rows) {
+    if (!byKey.has(r.buyerKey)) byKey.set(r.buyerKey, r);
+    const lower = r.username.toLowerCase();
+    if (!byName.has(lower)) byName.set(lower, r);
+  }
   const map = new Map<string, Row>();
   for (const buyer of buyers) {
-    const row =
-      rows.find((r) => r.buyerKey === buyer.buyerKey) ??
-      rows.find((r) => r.username.toLowerCase() === buyer.username.toLowerCase()) ??
-      otherKeys(buyer.buyerKey)
-        .map((key) => rows.find((r) => r.buyerKey === key))
-        .find(Boolean);
+    let row = byKey.get(buyer.buyerKey) ?? byName.get(buyer.username.toLowerCase());
+    if (!row && !options?.skipSiblings) {
+      for (const key of otherKeys(buyer.buyerKey)) {
+        const hit = byKey.get(key);
+        if (hit) {
+          row = hit;
+          break;
+        }
+      }
+    }
     if (row) map.set(buyer.buyerKey, row);
   }
   return map;
 }
 
-export async function shippingOverview(liveId: string | null) {
+export async function shippingOverview(liveId: string | null, options?: { addressesOnly?: boolean }) {
+  if (options?.addressesOnly) {
+    const [settings, drafts] = await Promise.all([getShippingSettings(), pendingDrafts()]);
+    return { liveId: null, settings, drafts, buyers: [] };
+  }
   const [orders, settings, drafts] = await Promise.all([
     liveId ? liveOrders(liveId) : Promise.resolve([] as OrderRow[]),
     getShippingSettings(),
@@ -135,18 +155,24 @@ export async function shippingOverview(liveId: string | null) {
   const groups = new Map<string, OrderRow[]>();
   for (const order of orders) {
     const key = buyerKeyOf({ userId: order.userId, username: order.username });
-    groups.set(key, [...(groups.get(key) ?? []), order]);
+    const list = groups.get(key);
+    if (list) list.push(order);
+    else groups.set(key, [order]);
   }
   const buyers = Array.from(groups.entries()).map(([buyerKey, rows]) => ({ buyerKey, username: rows[0].username }));
   const [addresses, shipments] = await Promise.all([
     addressesFor(buyers),
-    liveId
+    liveId && buyers.length
       ? prisma.shipment.findMany({
           where: { platform: PLATFORM, liveId, buyerKey: { in: buyers.map((b) => b.buyerKey) }, status: { not: "cancelled" } },
           orderBy: { id: "desc" },
         })
       : Promise.resolve([]),
   ]);
+  const shipmentByKey = new Map<string, (typeof shipments)[number]>();
+  for (const s of shipments) {
+    if (!shipmentByKey.has(s.buyerKey)) shipmentByKey.set(s.buyerKey, s);
+  }
 
   return {
     liveId,
@@ -154,7 +180,7 @@ export async function shippingOverview(liveId: string | null) {
     drafts,
     buyers: Array.from(groups.entries()).map(([buyerKey, rows]) => {
       const address = addresses.get(buyerKey) ?? null;
-      const shipment = shipments.find((s) => s.buyerKey === buyerKey) ?? null;
+      const shipment = shipmentByKey.get(buyerKey) ?? null;
       return {
         buyerKey,
         username: rows[0].username,

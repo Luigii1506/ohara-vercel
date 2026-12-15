@@ -36,7 +36,9 @@ export default function SandboxPanel({
 
   useEffect(() => {
     load();
-    const t = window.setInterval(load, 4000);
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 4000);
     return () => window.clearInterval(t);
   }, [load]);
 

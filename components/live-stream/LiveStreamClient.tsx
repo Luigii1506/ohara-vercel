@@ -94,17 +94,24 @@ const ago = (iso: string) => {
 };
 
 /** Datos del panel (una sola consulta cada 2 s): la usan la página completa y /studio/en-vivo. */
-export function useStreamData() {
+export function useStreamData(options?: { includeRaw?: boolean }) {
+  const includeRaw = options?.includeRaw ?? false;
   const [liveFilter, setLiveFilter] = useState<string>(""); // "" = live actual
   const [data, setData] = useState<Snapshot | null>(null);
   const [rawEvents, setRawEvents] = useState<LiveEvent[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(false);
+  const soundOnRef = useRef(false);
+  soundOnRef.current = soundOn;
   const knownOrderIds = useRef<Set<number> | null>(null);
+  const inFlight = useRef(false);
 
-  const load = useCallback(async () => {
-    const params = new URLSearchParams({ platform: PLATFORM });
+  const load = useCallback(async (force = false) => {
+    if (inFlight.current && !force) return;
+    inFlight.current = true;
+    const params = new URLSearchParams({ platform: PLATFORM, includeTemplates: "0" });
+    if (!includeRaw) params.set("includeRaw", "0");
     if (liveFilter) params.set("liveId", liveFilter);
     try {
       const res = await fetch(`/api/admin/live-stream?${params}`, { cache: "no-store" });
@@ -117,16 +124,24 @@ export function useStreamData() {
       const ids = new Set(json.orders.map((order) => order.id));
       if (knownOrderIds.current) {
         const fresh = json.orders.filter((order) => !knownOrderIds.current!.has(order.id));
-        if (fresh.length && soundOn) playOverlaySfx("coin");
+        if (fresh.length && soundOnRef.current) playOverlaySfx("coin");
       }
       knownOrderIds.current = ids;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al cargar");
+    } finally {
+      inFlight.current = false;
     }
-  }, [liveFilter, soundOn]);
+  }, [liveFilter, includeRaw]);
 
   const loadRaw = useCallback(async () => {
-    const params = new URLSearchParams({ platform: PLATFORM, kinds: "raw", liveId: liveFilter || "all" });
+    const params = new URLSearchParams({
+      platform: PLATFORM,
+      kinds: "raw",
+      liveId: liveFilter || "all",
+      includePolls: "0",
+      includeTemplates: "0",
+    });
     const res = await fetch(`/api/admin/live-stream?${params}`, { cache: "no-store" });
     if (res.ok) setRawEvents(((await res.json()) as Snapshot).events);
   }, [liveFilter]);
@@ -136,11 +151,18 @@ export function useStreamData() {
   }, [liveFilter]);
 
   useEffect(() => {
-    load();
+    load(true);
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") load();
     }, POLL_MS);
-    return () => clearInterval(timer);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [load]);
 
   const act = useCallback(
@@ -157,7 +179,7 @@ export function useStreamData() {
           setError(json?.error ?? `HTTP ${res.status}`);
           return false;
         }
-        await load();
+        await load(true);
         return true;
       } finally {
         setBusy(null);
@@ -198,7 +220,7 @@ export default function LiveStreamClient() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
   const { liveFilter, setLiveFilter, data, rawEvents, loadRaw, error, setError, busy, soundOn, setSoundOn, act, counts, activePoll } =
-    useStreamData();
+    useStreamData({ includeRaw: true });
 
   useEffect(() => {
     if (tab === "debug") loadRaw();
@@ -332,11 +354,18 @@ export default function LiveStreamClient() {
       <OrderDetailDialog
         orderId={detailOrderId}
         onClose={() => setDetailOrderId(null)}
-        refreshKey={data?.orders}
+        refreshKey={orderRefreshKey(data?.orders, detailOrderId)}
         onOpenOrder={setDetailOrderId}
       />
     </StudioPage>
   );
+}
+
+/** Firma estable de la orden abierta para no recargar el modal cada 2 s. */
+function orderRefreshKey(orders: Order[] | undefined, orderId: number | null) {
+  if (!orderId || !orders) return null;
+  const o = orders.find((row) => row.id === orderId);
+  return o ? `${o.id}:${o.status}:${o.openedCount}:${o.note ?? ""}:${o.platformStatus ?? ""}:${o.paymentStatus ?? ""}` : null;
 }
 
 // ─── Riel de Fila de Compras (Ohara Studio → En vivo) ─────────────────────
@@ -461,7 +490,7 @@ export function LiveQueueRail({
       <OrderDetailDialog
         orderId={detailOrderId}
         onClose={() => setDetailOrderId(null)}
-        refreshKey={data?.orders}
+        refreshKey={orderRefreshKey(data?.orders, detailOrderId)}
         onOpenOrder={setDetailOrderId}
       />
     </div>

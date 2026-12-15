@@ -2,7 +2,7 @@
 
 import ConfirmQueueCard from "./ConfirmQueueCard";
 import FormSubmissionsCard from "./FormSubmissionsCard";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -105,24 +105,44 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
   const [toast, setToast] = useState<string | null>(null);
   const [editing, setEditing] = useState<Buyer | null>(null);
   const [ext, setExt] = useState<string | null>(null);
+  const inFlight = useRef(false);
 
   const load = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     try {
-      const res = await fetch(`/api/admin/shipping${liveId ? `?liveId=${encodeURIComponent(liveId)}` : ""}`, { cache: "no-store" });
+      const qs =
+        mode === "addresses"
+          ? "?mode=addresses"
+          : liveId
+            ? `?liveId=${encodeURIComponent(liveId)}`
+            : "";
+      const res = await fetch(`/api/admin/shipping${qs}`, { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? `HTTP ${res.status}`);
       setData(json);
       setError(null);
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      inFlight.current = false;
     }
-  }, [liveId]);
+  }, [liveId, mode]);
 
   useEffect(() => {
     load();
-    const t = window.setInterval(load, 15_000);
-    return () => window.clearInterval(t);
-  }, [load]);
+    // En mode="addresses" no hace falta polling cada 15 s (las tarjetas tienen su propio botón de refrescar).
+    if (mode === "addresses") return;
+    const t = window.setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 15_000);
+    const onVisible = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [load, mode]);
 
   // ¿Está la extensión? (marca <html data-ohara-ext>).
   useEffect(() => {
@@ -159,14 +179,6 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
   );
 
   if (error && !data) return <StudioBanner tone="danger">{error}</StudioBanner>;
-  if (!data) {
-    return (
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="h-44 animate-pulse rounded-xl border border-zinc-200 bg-white" />
-        <div className="h-44 animate-pulse rounded-xl border border-zinc-200 bg-white" />
-      </div>
-    );
-  }
 
   return (
     <section className="flex flex-col gap-4">
@@ -174,9 +186,9 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
 
       {mode === "live" ? (
         <div className="grid grid-cols-3 gap-3">
-          <StudioStat label="Compradores" value={counts.all} />
-          <StudioStat label="Con dirección" value={buyers.length - counts.missing} />
-          <StudioStat label="Guías hechas" value={counts.done} />
+          <StudioStat label="Compradores" value={data ? counts.all : "—"} />
+          <StudioStat label="Con dirección" value={data ? buyers.length - counts.missing : "—"} />
+          <StudioStat label="Guías hechas" value={data ? counts.done : "—"} />
         </div>
       ) : (
         <StudioBanner tone="neutral">
@@ -187,7 +199,7 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
 
       <OpenFormCard />
 
-      {data.drafts.length ? <DraftsCard drafts={data.drafts} buyers={buyers} onDone={load} flash={flash} /> : null}
+      {data?.drafts.length ? <DraftsCard drafts={data.drafts} buyers={buyers} onDone={load} flash={flash} /> : null}
 
       <div className={mode === "addresses" ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-2" : "flex flex-col gap-4"}>
         <FormSubmissionsCard flash={flash} />
@@ -195,43 +207,50 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
       </div>
 
       {mode === "live" ? (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <StudioSegmented
-              size="sm"
-              value={filter}
-              onChange={setFilter}
-              options={FILTERS.map(([key, label]) => ({ value: key, label, count: counts[key] }))}
-            />
-            <StudioIconButton size="sm" variant="secondary" onClick={load} title="Actualizar" aria-label="Actualizar">
-              <RefreshCw className="h-3.5 w-3.5" />
-            </StudioIconButton>
+        !data ? (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="h-44 animate-pulse rounded-xl border border-zinc-200 bg-white" />
+            <div className="h-44 animate-pulse rounded-xl border border-zinc-200 bg-white" />
           </div>
-
-          {!data.liveId ? (
-            <EmptyState icon={Truck} title="Sin live" text="Cuando haya compras en un live, aquí aparece cada comprador para su guía." />
-          ) : visible.length === 0 ? (
-            <EmptyState icon={Truck} title="Nadie aquí" text={buyers.length ? "Cambia el filtro para ver a los demás." : "Todavía no hay compras en este live."} />
-          ) : (
-            <div className="grid gap-3 lg:grid-cols-2">
-              {visible.map((buyer) => (
-                <BuyerCard
-                  key={buyer.buyerKey}
-                  buyer={buyer}
-                  liveId={data.liveId!}
-                  presets={data.settings.presets}
-                  extOk={extensionReady(ext)}
-                  onEdit={() => setEditing(buyer)}
-                  onChanged={load}
-                  flash={flash}
-                />
-              ))}
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <StudioSegmented
+                size="sm"
+                value={filter}
+                onChange={setFilter}
+                options={FILTERS.map(([key, label]) => ({ value: key, label, count: counts[key] }))}
+              />
+              <StudioIconButton size="sm" variant="secondary" onClick={load} title="Actualizar" aria-label="Actualizar">
+                <RefreshCw className="h-3.5 w-3.5" />
+              </StudioIconButton>
             </div>
-          )}
-        </>
+
+            {!data.liveId ? (
+              <EmptyState icon={Truck} title="Sin live" text="Cuando haya compras en un live, aquí aparece cada comprador para su guía." />
+            ) : visible.length === 0 ? (
+              <EmptyState icon={Truck} title="Nadie aquí" text={buyers.length ? "Cambia el filtro para ver a los demás." : "Todavía no hay compras en este live."} />
+            ) : (
+              <div className="grid gap-3 lg:grid-cols-2">
+                {visible.map((buyer) => (
+                  <BuyerCard
+                    key={buyer.buyerKey}
+                    buyer={buyer}
+                    liveId={data.liveId!}
+                    presets={data.settings.presets}
+                    extOk={extensionReady(ext)}
+                    onEdit={() => setEditing(buyer)}
+                    onChanged={load}
+                    flash={flash}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )
       ) : null}
 
-      <SettingsCard settings={data.settings} onSaved={load} flash={flash} />
+      {data ? <SettingsCard settings={data.settings} onSaved={load} flash={flash} /> : null}
 
       <EditAddressDialog
         buyer={editing}

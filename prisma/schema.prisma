@@ -831,6 +831,7 @@ model UserListCheckout {
 
   @@index([listId, status])
   @@index([listId, buyerKey])
+  @@index([status])
 }
 
 model UserListClaim {
@@ -871,6 +872,7 @@ model UserListClaim {
   @@index([userId])
   @@index([guestKey])
   @@index([status, expiresAt])
+  @@index([status, closedAt])
 }
 
 // 📸 Snapshot congelado del estado de una carpeta de venta en un momento dado.
@@ -1550,6 +1552,9 @@ model LiveStreamEvent {
 
   @@unique([platform, externalId])
   @@index([platform, liveId, id])
+  @@index([platform, liveId, kind, id])
+  @@index([platform, kind, userId, id])
+  @@index([platform, kind, createdAt])
   @@index([kind, id])
 }
 
@@ -1614,6 +1619,10 @@ model LiveStreamOrder {
   @@unique([eventId])
   @@unique([platform, externalOrderId])
   @@index([platform, liveId, status])
+  @@index([platform, createdAt])
+  @@index([platform, userId, createdAt])
+  @@index([platform, liveId, createdAt])
+  @@index([platform, liveId, lastOpenedAt])
 }
 
 /// Cliente VIP del stream (suscriptor): sus órdenes se saltan la fila.
@@ -1668,6 +1677,8 @@ model LiveStreamPoll {
   votes LiveStreamPollVote[]
 
   @@index([platform, status])
+  @@index([status, endsAt])
+  @@index([platform, createdAt])
   @@index([showOnOverlay, updatedAt])
 }
 
@@ -1702,6 +1713,7 @@ model LiveStreamPollVote {
 
   @@unique([pollId, voter])
   @@index([pollId, optionKey])
+  @@index([pollId, updatedAt])
 }
 
 /// Un live que la extensión está (o estuvo) leyendo: salud y conciliación.
@@ -2017,6 +2029,7 @@ model LiveViewer {
   @@unique([platform, viewerKey])
   @@index([platform, lastSeenAt])
   @@index([platform, username])
+  @@index([platform, optOut, messageCount])
 }
 
 /// Resumen vivo de un live (se actualiza cada ~1–2 min mientras hay chat).
@@ -2037,6 +2050,7 @@ model LiveStreamDigest {
   updatedAt      DateTime  @updatedAt
 
   @@id([platform, liveId])
+  @@index([platform, updatedAt])
 }
 
 /// Chistes recurrentes, apodos y momentos memorables de la comunidad.
@@ -2146,6 +2160,7 @@ model PlatformShippingSnapshot {
   updatedAt     DateTime  @updatedAt
 
   @@unique([platform, buyerKey])
+  @@index([platform, seenAt])
 }
 
 /// Link para que un comprador llene su dirección (/envio/<token>; se guarda el sha256).
@@ -2174,6 +2189,8 @@ model ShippingLink {
 
   @@index([code])
   @@index([platform, buyerKey])
+  @@index([platform, buyerKey, createdAt])
+  @@index([platform, submittedAt])
 }
 
 /// Una guía: las compras de un comprador en un live, con la dirección y el paquete
@@ -2199,6 +2216,7 @@ model Shipment {
   updatedAt      DateTime  @updatedAt
 
   @@index([platform, buyerKey])
+  @@index([platform, buyerKey, status])
   @@index([liveId])
 }
 
@@ -2239,6 +2257,7 @@ model MysteryPool {
   draws        MysteryDraw[]
 
   @@index([status])
+  @@index([status, activatedAt])
 }
 
 /// Una copia física dentro del pool (2 copias = 2 filas).
@@ -2318,6 +2337,7 @@ model MysteryDraw {
   @@unique([orderId, packIndex])
   @@index([poolCardId])
   @@index([revealAt])
+  @@index([returnedAt, revealAt])
   @@index([poolId, createdAt])
 }
 

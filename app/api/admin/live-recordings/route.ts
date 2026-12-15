@@ -21,19 +21,35 @@ export async function GET(request: NextRequest) {
       where: { platform: PLATFORM },
       orderBy: [{ startedAt: "desc" }, { createdAt: "desc" }],
       take: 100,
+      select: {
+        liveId: true,
+        url: true,
+        title: true,
+        startedAt: true,
+        endedAt: true,
+        videoStartAt: true,
+        durationSec: true,
+        expiresAt: true,
+        goneAt: true,
+        archivedAt: true,
+        archivedSegments: true,
+        archiveTotal: true,
+        archiveError: true,
+      },
     });
-    return NextResponse.json({ recordings: rows.map(recordingView) });
+    return NextResponse.json({ recordings: rows.map((r) => recordingView({ ...r, anchors: null })) });
   }
   if (!/^[A-Za-z0-9_-]{1,120}$/.test(liveId)) return NextResponse.json({ error: "liveId inválido" }, { status: 400 });
 
-  const recording = await getRecording(PLATFORM, liveId);
+  const [recording, orders] = await Promise.all([
+    getRecording(PLATFORM, liveId),
+    prisma.liveStreamOrder.findMany({
+      where: { platform: PLATFORM, liveId, status: { not: "REJECTED" } },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, username: true, avatarUrl: true, productName: true, quantity: true, orderNumber: true, createdAt: true, lastOpenedAt: true },
+    }),
+  ]);
   if (!recording) return NextResponse.json({ recording: null, orders: [] });
-
-  const orders = await prisma.liveStreamOrder.findMany({
-    where: { platform: PLATFORM, liveId, status: { not: "REJECTED" } },
-    orderBy: { createdAt: "asc" },
-    select: { id: true, username: true, avatarUrl: true, productName: true, quantity: true, orderNumber: true, createdAt: true, lastOpenedAt: true },
-  });
   // Despachos en orden: la apertura de cada sobre va desde el despacho anterior.
   const dispatches = orders
     .map((o) => o.lastOpenedAt?.getTime() ?? 0)

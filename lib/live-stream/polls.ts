@@ -27,27 +27,18 @@ export const POLL_MAX_DURATION_SEC = 30 * 60;
 export const pollOptionsOf = (raw: unknown) =>
   (Array.isArray(raw) ? raw : []) as LiveStreamPollOption[];
 
-/** Cierra las encuestas cuyo temporizador ya venció. Devuelve cuántas. */
+/** Cierra las encuestas cuyo temporizador ya venció en una sola consulta atómica. */
 export async function settleExpiredPolls(now = new Date()): Promise<number> {
-  const expired = await prisma.liveStreamPoll.findMany({
+  const { count } = await prisma.liveStreamPoll.updateMany({
     where: { status: "ACTIVE", endsAt: { lte: now } },
-    select: { id: true },
+    data: {
+      status: "CLOSED",
+      closedAt: now,
+      overlayUntil: new Date(now.getTime() + POLL_REVEAL_MS),
+      version: { increment: 1 },
+    },
   });
-  let closed = 0;
-  for (const poll of expired) {
-    // Condicional: si dos lecturas llegan juntas, solo una la cierra.
-    const { count } = await prisma.liveStreamPoll.updateMany({
-      where: { id: poll.id, status: "ACTIVE" },
-      data: {
-        status: "CLOSED",
-        closedAt: now,
-        overlayUntil: new Date(now.getTime() + POLL_REVEAL_MS),
-        version: { increment: 1 },
-      },
-    });
-    closed += count;
-  }
-  return closed;
+  return count;
 }
 
 /** Marca encuestas como cambiadas (votos nuevos) para el overlay. */

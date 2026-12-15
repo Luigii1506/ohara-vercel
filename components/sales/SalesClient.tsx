@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Film,
@@ -112,7 +112,9 @@ function useUnshipped(sales: Sale[] | undefined) {
     const map = new Map<string, Sale[]>();
     for (const sale of sales ?? []) {
       if (sale.shippedAt || !packable(sale)) continue;
-      map.set(sale.buyerKey, [...(map.get(sale.buyerKey) ?? []), sale]);
+      const list = map.get(sale.buyerKey);
+      if (list) list.push(sale);
+      else map.set(sale.buyerKey, [sale]);
     }
     return map;
   }, [sales]);
@@ -124,8 +126,13 @@ function useSales(url: string) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const lastLoadedAt = useRef(0);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = true) => {
+    if (inFlight.current) return;
+    if (!force && Date.now() - lastLoadedAt.current < 15_000) return;
+    inFlight.current = true;
     setLoading(true);
     try {
       const res = await fetch(url, { cache: "no-store" });
@@ -133,16 +140,18 @@ function useSales(url: string) {
       if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
       setData(json);
       setError(null);
+      lastLoadedAt.current = Date.now();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo cargar");
     } finally {
+      inFlight.current = false;
       setLoading(false);
     }
   }, [url]);
 
   useEffect(() => {
-    load();
-    const onFocus = () => document.visibilityState === "visible" && load();
+    load(true);
+    const onFocus = () => document.visibilityState === "visible" && load(false);
     document.addEventListener("visibilitychange", onFocus);
     return () => document.removeEventListener("visibilitychange", onFocus);
   }, [load]);
@@ -276,7 +285,11 @@ export default function SalesClient() {
 
   const buyerGroups = useMemo(() => {
     const map = new Map<string, Sale[]>();
-    for (const sale of visible) map.set(sale.buyerKey, [...(map.get(sale.buyerKey) ?? []), sale]);
+    for (const sale of visible) {
+      const list = map.get(sale.buyerKey);
+      if (list) list.push(sale);
+      else map.set(sale.buyerKey, [sale]);
+    }
     return Array.from(map.entries()).map(([key, sales]) => ({ buyer: buyersByKey.get(key), key, sales }));
   }, [visible, buyersByKey]);
 

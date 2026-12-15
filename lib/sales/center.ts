@@ -11,7 +11,6 @@ import {
   kindOf,
   mergeCustomers,
   splitIdentity,
-  viewerKeyOfIdentity,
 } from "@/lib/customers";
 
 /**
@@ -130,36 +129,110 @@ const num = (value: unknown) => {
 };
 
 /** Todo lo vendido desde `days` días atrás (null = todo). */
-export async function loadSales(days: number | null) {
+export async function loadSales(
+  days: number | null,
+  options?: { customerId?: number; includeShipping?: boolean }
+) {
   const since = days ? new Date(Date.now() - days * MS_DAY) : undefined;
+  const includeShipping = options?.includeShipping !== false;
+  const scopedCustomerId = options?.customerId;
+
+  // Si solo queremos un cliente (ficha o ?customer=), acotamos los queries en SQL a sus identidades.
+  let orderScope: Record<string, unknown> | null = null;
+  let claimScope: Record<string, unknown> | null = null;
+  let skipOrders = false;
+  let skipClaims = false;
+  if (scopedCustomerId) {
+    const identities = await prisma.customerIdentity.findMany({
+      where: { customerId: scopedCustomerId },
+      select: { key: true, label: true },
+    });
+    const psUserIds: string[] = [];
+    const psNames = new Set<string>();
+    const webUserIds: number[] = [];
+    const guestKeys: string[] = [];
+    for (const identity of identities) {
+      if (identity.key.startsWith("ps:")) {
+        const vk = identity.key.slice(3);
+        if (vk.startsWith("name:")) psNames.add(vk.slice(5));
+        else psUserIds.push(vk);
+        const cleanLabel = identity.label.trim().replace(/^@+/, "");
+        if (cleanLabel) psNames.add(cleanLabel);
+      } else if (identity.key.startsWith("u:")) {
+        const uid = Number(identity.key.slice(2));
+        if (Number.isInteger(uid) && uid > 0) webUserIds.push(uid);
+      } else if (identity.key.startsWith("g:")) {
+        guestKeys.push(identity.key.slice(2));
+      }
+    }
+    const orderOr = [
+      ...(psUserIds.length ? [{ userId: { in: psUserIds } }] : []),
+      ...(psNames.size ? [{ username: { in: Array.from(psNames), mode: "insensitive" as const } }] : []),
+    ];
+    if (orderOr.length) orderScope = { OR: orderOr };
+    else skipOrders = true;
+
+    const claimOr = [
+      ...(webUserIds.length ? [{ userId: { in: webUserIds } }] : []),
+      ...(guestKeys.length ? [{ guestKey: { in: guestKeys } }] : []),
+    ];
+    if (claimOr.length) claimScope = { OR: claimOr };
+    else skipClaims = true;
+  }
 
   const [orders, claims] = await Promise.all([
-    prisma.liveStreamOrder.findMany({
-      where: {
-        platform: PALMSTREET,
-        NOT: { liveId: LIVE_SANDBOX_LIVE_ID },
-        status: { not: "REJECTED" },
-        ...(since ? { createdAt: { gte: since } } : {}),
-      },
-      orderBy: { createdAt: "desc" },
-      take: 3000,
-    }),
-    prisma.userListClaim.findMany({
-      where: {
-        status: "PAID",
-        NOT: { guestKey: { startsWith: RESERVED_KEY_PREFIX } },
-        ...(since ? { closedAt: { gte: since } } : {}),
-      },
-      include: {
-        list: { select: { id: true, name: true } },
-        listCard: {
-          select: { page: true, row: true, column: true, condition: true, card: { select: { name: true, code: true, src: true } } },
-        },
-        user: { select: { name: true, image: true } },
-      },
-      orderBy: { closedAt: "desc" },
-      take: 3000,
-    }),
+    skipOrders
+      ? Promise.resolve([])
+      : prisma.liveStreamOrder.findMany({
+          where: {
+            platform: PALMSTREET,
+            NOT: { liveId: LIVE_SANDBOX_LIVE_ID },
+            status: { not: "REJECTED" },
+            ...(since ? { createdAt: { gte: since } } : {}),
+            ...(orderScope ?? {}),
+          },
+          select: {
+            id: true,
+            liveId: true,
+            userId: true,
+            username: true,
+            avatarUrl: true,
+            productName: true,
+            quantity: true,
+            priceCents: true,
+            currency: true,
+            status: true,
+            orderNumber: true,
+            statusHistory: true,
+            note: true,
+            origin: true,
+            saleType: true,
+            platformStatus: true,
+            paymentStatus: true,
+            createdAt: true,
+          },
+          orderBy: { createdAt: "desc" },
+          take: 3000,
+        }),
+    skipClaims
+      ? Promise.resolve([])
+      : prisma.userListClaim.findMany({
+          where: {
+            status: "PAID",
+            NOT: { guestKey: { startsWith: RESERVED_KEY_PREFIX } },
+            ...(since ? { closedAt: { gte: since } } : {}),
+            ...(claimScope ?? {}),
+          },
+          include: {
+            list: { select: { id: true, name: true } },
+            listCard: {
+              select: { page: true, row: true, column: true, condition: true, card: { select: { name: true, code: true, src: true } } },
+            },
+            user: { select: { name: true, image: true } },
+          },
+          orderBy: { closedAt: "desc" },
+          take: 3000,
+        }),
   ]);
 
   const liveOrders = orders.filter((order) => !isPlatformVoided(order));
@@ -168,7 +241,22 @@ export async function loadSales(days: number | null) {
 
   const [draws, lives, checkouts, recordings] = await Promise.all([
     orderIds.length
-      ? prisma.mysteryDraw.findMany({ where: { orderId: { in: orderIds } }, orderBy: [{ orderId: "asc" }, { packIndex: "asc" }] })
+      ? prisma.mysteryDraw.findMany({
+          where: { orderId: { in: orderIds } },
+          select: {
+            id: true,
+            orderId: true,
+            poolCardId: true,
+            cardName: true,
+            cardCode: true,
+            imageUrl: true,
+            valueMxn: true,
+            tier: true,
+            packedAt: true,
+            returnedAt: true,
+          },
+          orderBy: [{ orderId: "asc" }, { packIndex: "asc" }],
+        })
       : Promise.resolve([]),
     liveIds.length
       ? prisma.liveStreamLive.findMany({ where: { platform: PALMSTREET, liveId: { in: liveIds } }, select: { liveId: true, firstSeenAt: true } })
@@ -188,17 +276,6 @@ export async function loadSales(days: number | null) {
       : Promise.resolve([]),
   ]);
   const withVideo = new Set(recordings.map((row) => row.liveId));
-  // Lugar en la carpeta de cada carta de Mystery.
-  const poolCardIds = draws.map((draw) => draw.poolCardId).filter((id): id is number => id !== null);
-  const poolSpots = new Map(
-    (poolCardIds.length
-      ? await prisma.mysteryPoolCard.findMany({
-          where: { id: { in: poolCardIds } },
-          select: { id: true, listCard: { select: { page: true, row: true, column: true } } },
-        })
-      : []
-    ).map((row) => [row.id, spotOf(row.listCard)])
-  );
 
   // Mismo usuario de Palmstreet con y sin userId (órdenes viejas): una sola llave.
   const userIdByName = new Map<string, string>();
@@ -208,17 +285,38 @@ export async function loadSales(days: number | null) {
   const sourceKeyOf = (row: { userId: string | null; username: string }) =>
     psKey({ userId: row.userId ?? userIdByName.get(row.username.toLowerCase()) ?? null, username: row.username });
 
-  const drawsByOrder = new Map<number, typeof draws>();
-  for (const draw of draws) drawsByOrder.set(draw.orderId, [...(drawsByOrder.get(draw.orderId) ?? []), draw]);
+  const drawsByOrder = new Map<number, (typeof draws)[number][]>();
+  for (const draw of draws) {
+    const list = drawsByOrder.get(draw.orderId);
+    if (list) list.push(draw);
+    else drawsByOrder.set(draw.orderId, [draw]);
+  }
   const liveStart = new Map(lives.map((live) => [live.liveId, live.firstSeenAt]));
+  const checkoutByClaim = new Map<number, (typeof checkouts)[number]>();
+  for (const row of checkouts) {
+    for (const cid of row.claimIds) {
+      if (!checkoutByClaim.has(cid)) checkoutByClaim.set(cid, row);
+    }
+  }
 
+  // Lugar en la carpeta de cada carta de Mystery + estados de empaque/envío en paralelo.
+  const poolCardIds = Array.from(new Set(draws.map((draw) => draw.poolCardId).filter((id): id is number => id !== null)));
   const saleKeys = [
     ...liveOrders.map((order) => `${drawsByOrder.has(order.id) ? "mystery" : "stream"}:${order.id}`),
     ...claims.map((claim) => `folder:${claim.id}`),
   ];
-  const fulfillments = saleKeys.length
-    ? await prisma.saleFulfillment.findMany({ where: { saleKey: { in: saleKeys } } })
-    : [];
+  const [poolCardRows, fulfillments] = await Promise.all([
+    poolCardIds.length
+      ? prisma.mysteryPoolCard.findMany({
+          where: { id: { in: poolCardIds } },
+          select: { id: true, listCard: { select: { page: true, row: true, column: true } } },
+        })
+      : Promise.resolve([]),
+    saleKeys.length
+      ? prisma.saleFulfillment.findMany({ where: { saleKey: { in: saleKeys } } })
+      : Promise.resolve([]),
+  ]);
+  const poolSpots = new Map(poolCardRows.map((row) => [row.id, spotOf(row.listCard)]));
   const fulfillment = new Map(fulfillments.map((row) => [row.saleKey, row]));
 
   const sales: Sale[] = [];
@@ -309,7 +407,7 @@ export async function loadSales(days: number | null) {
     const key = `folder:${claim.id}`;
     const f = fulfillment.get(key);
     // Lo que pagó en pesos (foto del link de Mercado Pago), si pagó por link.
-    const checkout = checkouts.find((row) => row.claimIds.includes(claim.id));
+    const checkout = checkoutByClaim.get(claim.id);
     const paidItem = Array.isArray(checkout?.items)
       ? (checkout!.items as { claimId?: number; mxn?: unknown }[]).find((item) => item.claimId === claim.id)
       : undefined;
@@ -363,39 +461,43 @@ export async function loadSales(days: number | null) {
       })
     : [];
 
-  // Dirección de envío de cualquiera de sus cuentas de Palmstreet.
-  const viewerKeys = customers.flatMap((c) =>
-    c.identities.map((i) => viewerKeyOfIdentity(i.key)).filter((k): k is string => Boolean(k))
-  );
-  const addresses = viewerKeys.length
-    ? await prisma.shippingAddress.findMany({
-        where: { platform: PALMSTREET, buyerKey: { in: viewerKeys } },
-        select: { buyerKey: true, city: true, state: true },
-      })
-    : [];
-  const addressOf = new Map(addresses.map((row) => [`ps:${row.buyerKey}`, `${row.city}, ${row.state}`]));
-  const shippingOf = await shippingForCustomers(
-    customers.map((c) => ({ customerId: c.id, identities: c.identities }))
-  ).catch((error) => {
-    console.error("[sales] shipping:", error);
-    return new Map<number, BuyerShipping>();
-  });
+  // Dirección y guía de cada cliente (se omite cuando el llamador no usa shipping).
+  const shippingOf =
+    includeShipping && customers.length
+      ? await shippingForCustomers(
+          customers.map((c) => ({ customerId: c.id, identities: c.identities }))
+        ).catch((error) => {
+          console.error("[sales] shipping:", error);
+          return new Map<number, BuyerShipping>();
+        })
+      : new Map<number, BuyerShipping>();
 
   const buyers: SaleBuyer[] = customers.map((customer) => {
     const infos = customer.identities
       .map((i) => buyerInfo.get(i.key))
       .filter((info): info is NonNullable<typeof info> => Boolean(info));
+    const ship = shippingOf.get(customer.id) ?? null;
+    const addr = ship?.address;
     return {
       key: `c:${customer.id}`,
       customerId: customer.id,
       name: customer.name,
       avatarUrl: customer.avatarUrl ?? infos.find((info) => info.avatarUrl)?.avatarUrl ?? null,
       contact: infos.find((info) => info.contact)?.contact ?? null,
-      address: customer.identities.map((i) => addressOf.get(i.key)).find(Boolean) ?? null,
+      address: addr ? `${addr.city}, ${addr.state}` : null,
       identities: customer.identities.map((i) => ({ key: i.key, label: i.label, kind: kindOf(i.key) })),
-      shipping: shippingOf.get(customer.id) ?? null,
+      shipping: ship,
     };
   });
+
+  if (scopedCustomerId) {
+    const targetKey = `c:${scopedCustomerId}`;
+    return {
+      sales: sales.filter((s) => s.buyerKey === targetKey),
+      buyers: buyers.filter((b) => b.key === targetKey),
+      days,
+    };
+  }
 
   return { sales, buyers, days };
 }
@@ -424,17 +526,25 @@ export async function setPacked(rawKeys: unknown, packed: boolean) {
     });
     if (draws.length) count += await packMysteryDraws(draws.map((draw) => draw.id), packed);
   }
-  for (const saleKey of others) {
-    await prisma.saleFulfillment.upsert({
-      where: { saleKey },
-      create: { saleKey, packedAt: packed ? new Date() : null },
-      // Si ya estaba empacada no se mueve la hora.
-      update: packed ? {} : { packedAt: null },
-    });
+  if (others.length) {
+    const now = new Date();
     if (packed) {
-      await prisma.saleFulfillment.updateMany({ where: { saleKey, packedAt: null }, data: { packedAt: new Date() } });
+      // Crea las faltantes con packedAt = now y solo rellena las que aún estaban null (sin pisar horas previas).
+      await prisma.saleFulfillment.createMany({
+        data: others.map((saleKey) => ({ saleKey, packedAt: now })),
+        skipDuplicates: true,
+      });
+      await prisma.saleFulfillment.updateMany({
+        where: { saleKey: { in: others }, packedAt: null },
+        data: { packedAt: now },
+      });
+    } else {
+      await prisma.saleFulfillment.updateMany({
+        where: { saleKey: { in: others } },
+        data: { packedAt: null },
+      });
     }
-    count += 1;
+    count += others.length;
   }
   return count;
 }
@@ -445,15 +555,21 @@ export async function setShipped(rawKeys: unknown, shipped: boolean, trackingNum
   const tracking =
     typeof trackingNumber === "string" && trackingNumber.trim() ? trackingNumber.trim().slice(0, 80) : null;
   const now = new Date();
-  await prisma.$transaction(
-    keys.map((saleKey) =>
-      prisma.saleFulfillment.upsert({
-        where: { saleKey },
-        create: { saleKey, shippedAt: shipped ? now : null, trackingNumber: shipped ? tracking : null },
-        update: shipped ? { shippedAt: now, ...(tracking ? { trackingNumber: tracking } : {}) } : { shippedAt: null, trackingNumber: null },
-      })
-    )
-  );
+  if (shipped) {
+    await prisma.saleFulfillment.createMany({
+      data: keys.map((saleKey) => ({ saleKey, shippedAt: now, trackingNumber: tracking })),
+      skipDuplicates: true,
+    });
+    await prisma.saleFulfillment.updateMany({
+      where: { saleKey: { in: keys } },
+      data: { shippedAt: now, ...(tracking ? { trackingNumber: tracking } : {}) },
+    });
+  } else {
+    await prisma.saleFulfillment.updateMany({
+      where: { saleKey: { in: keys } },
+      data: { shippedAt: null, trackingNumber: null },
+    });
+  }
   return keys.length;
 }
 

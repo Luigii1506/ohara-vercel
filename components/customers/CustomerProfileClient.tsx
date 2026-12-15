@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -78,6 +78,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<Tab>("sales");
   const [merging, setMerging] = useState(false);
+  const loadedIdRef = useRef<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -91,6 +92,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
       if (res.status === 404) return setNotFound(true);
       if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
       const next = json.profile as Profile;
+      loadedIdRef.current = next.id;
       setProfile(next);
       setError(null);
       // Llegó por una cuenta ("ps:…") o un cliente ya unido: la URL queda con el id vigente.
@@ -101,8 +103,10 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
   }, [refParam, router]);
 
   useEffect(() => {
+    // Evita doble carga cuando router.replace cambia /ps:… → /<id> del perfil recién cargado.
+    if (loadedIdRef.current !== null && String(loadedIdRef.current) === refParam) return;
     load();
-  }, [load]);
+  }, [load, refParam]);
 
   const act = async (payload: Record<string, unknown>) => {
     if (!profile) return false;

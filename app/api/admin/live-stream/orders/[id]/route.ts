@@ -48,7 +48,7 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
     ? { platform: order.platform, userId: order.userId }
     : { platform: order.platform, username: { equals: order.username, mode: "insensitive" as const } };
 
-  const [buyerOrders, chat] = await Promise.all([
+  const [buyerOrders, chat, video] = await Promise.all([
     prisma.liveStreamOrder.findMany({
       where: buyerWhere,
       orderBy: { createdAt: "desc" },
@@ -70,12 +70,11 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
       take: 50,
       select: { id: true, text: true, createdAt: true },
     }),
+    orderVideo(order).catch((error) => {
+      console.error("[live-stream] order video failed:", error);
+      return null;
+    }),
   ]);
-
-  const video = await orderVideo(order).catch((error) => {
-    console.error("[live-stream] order video failed:", error);
-    return null;
-  });
 
   const paid = buyerOrders.filter((row) => row.status !== "REJECTED");
   const sameLive = paid.filter((row) => row.liveId === order.liveId);
@@ -113,15 +112,17 @@ export async function GET(_request: NextRequest, { params }: { params: { id: str
  */
 async function orderVideo(order: { platform: string; liveId: string | null; createdAt: Date; lastOpenedAt: Date | null; quantity: number }) {
   if (!order.liveId) return null;
-  const recording = await getRecording(order.platform, order.liveId);
+  const [recording, previous] = await Promise.all([
+    getRecording(order.platform, order.liveId),
+    order.lastOpenedAt
+      ? prisma.liveStreamOrder.findFirst({
+          where: { platform: order.platform, liveId: order.liveId, lastOpenedAt: { lt: order.lastOpenedAt } },
+          orderBy: { lastOpenedAt: "desc" },
+          select: { lastOpenedAt: true },
+        })
+      : Promise.resolve(null),
+  ]);
   if (!recording) return { recording: null };
-  const previous = order.lastOpenedAt
-    ? await prisma.liveStreamOrder.findFirst({
-        where: { platform: order.platform, liveId: order.liveId, lastOpenedAt: { lt: order.lastOpenedAt } },
-        orderBy: { lastOpenedAt: "desc" },
-        select: { lastOpenedAt: true },
-      })
-    : null;
   const span = orderWindow(order, previous?.lastOpenedAt ?? null);
   const second = (at: Date | null) => (at && recording.durationSec ? videoSecondAt(recording.anchors, recording.durationSec, at) : null);
   return {

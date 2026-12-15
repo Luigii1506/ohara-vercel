@@ -38,8 +38,14 @@ export const CLAIM_NAME_MAX = 40;
 
 /** Un apartado dura esto sin pagarse (y lo mismo al subir desde la espera). */
 export const CLAIM_TTL_MS = 72 * 60 * 60 * 1000;
-/** Lo que el carrito bloquea sus cartas mientras se paga. */
+/** Tope del link de pago del carrito (y de lo que puede seguir bloqueado mientras se paga). */
 export const CART_HOLD_MS = 30 * 60 * 1000;
+/**
+ * Lo que el carrito bloquea sus cartas de entrada: la página de pago lo va
+ * renovando mientras el comprador sigue ahí (checkout.ts → touchCartPresence).
+ * Si se va sin pagar, se sueltan solas en unos minutos.
+ */
+export const CART_PRESENCE_MS = 5 * 60 * 1000;
 export const CART_MAX_ITEMS = 60;
 export type ClaimKind = "claim" | "cart";
 /** Pago en proceso en Mercado Pago: lo suyo no vence mientras tanto. */
@@ -693,7 +699,7 @@ export async function cartLines(listId: number, viewer: ClaimViewer, rawIds: unk
 
 /**
  * «Pagar» del carrito: bloquea sus cartas (ACTIVE, `kind: "cart"`) por
- * CART_HOLD_MS mientras paga. Todo o nada: si alguna ya no está libre, no
+ * CART_PRESENCE_MS (lo renueva la página de pago mientras sigue ahí). Todo o nada: si alguna ya no está libre, no
  * bloquea ninguna y dice cuáles. Lo que el comprador ya tiene apartado entra
  * tal cual. Un carrito nuevo suelta el anterior que no se pagó.
  */
@@ -707,6 +713,8 @@ export async function holdCart(
   if (viewer.userId === null && !viewer.guestKey) throw new ClaimError("Falta la llave del navegador: recarga la página", 400);
   const ids = cleanIds(rawIds).sort((a, b) => a - b); // siempre el mismo orden de candados
   if (!ids.length) throw new ClaimError("Tu carrito está vacío", 400);
+  // Lo vencido (otro carrito que se fue sin pagar) se suelta antes de revisar.
+  await expireClaims(list.id).catch((error) => console.error("[list-cart] expire", error));
   const name = clean(input.name, CLAIM_NAME_MAX);
   if (!name) throw new ClaimError("Escribe tu nombre o usuario del stream", 400);
   const contact = clean(input.contact, CLAIM_CONTACT_MAX) || null;
@@ -763,7 +771,7 @@ export async function holdCart(
             price: line.price === null ? null : new Prisma.Decimal(line.price),
             currency: line.currency,
             activatedAt: new Date(now),
-            expiresAt: new Date(now + CART_HOLD_MS),
+            expiresAt: new Date(now + CART_PRESENCE_MS),
           },
           select: { id: true },
         });

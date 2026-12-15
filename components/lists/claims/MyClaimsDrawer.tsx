@@ -314,31 +314,36 @@ function Section({
         {items.map((item) => {
           const price = priceOf(item);
           return (
-            <li key={item.id} className="flex items-center gap-3 rounded-xl bg-white p-2 ring-1 ring-slate-200">
+            <li key={item.id} className="flex items-start gap-3 rounded-xl bg-white p-2 ring-1 ring-slate-200">
               <button type="button" onClick={() => onOpenCard?.(item)} className="shrink-0" title="Ver carta">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={item.card.src} alt="" className="h-14 w-10 rounded object-cover" />
               </button>
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-semibold text-slate-900">{item.card.name}</span>
-                <span className="font-mono text-[11px] text-slate-500">
-                  {item.card.code}
-                  {item.card.page ? ` · pág. ${item.card.page}` : ""}
-                </span>
-                {item.status === "WAITING" ? (
-                  <span className="flex items-center gap-1 text-[11px] font-semibold text-sky-600">
-                    <Clock className="h-3 w-3" /> #{item.position ?? "?"} en espera
+              {/* Nombre a lo ancho (hasta 2 líneas); abajo código y estado a la izquierda, precio a la derecha. */}
+              <div className="flex min-w-0 flex-1 flex-col gap-1 py-0.5">
+                <span className="line-clamp-2 break-words text-sm font-semibold leading-snug text-slate-900">{item.card.name}</span>
+                <div className="flex items-end justify-between gap-2">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="whitespace-nowrap font-mono text-[11px] text-slate-500">
+                      {item.card.code}
+                      {item.card.page ? ` · pág. ${item.card.page}` : ""}
+                    </span>
+                    {item.status === "WAITING" ? (
+                      <span className="flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-sky-600">
+                        <Clock className="h-3 w-3 shrink-0" /> #{item.position ?? "?"} en espera
+                      </span>
+                    ) : item.status === "ACTIVE" && item.expiresAt ? (
+                      <span className="flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-amber-600">
+                        <Clock className="h-3 w-3 shrink-0" /> Se libera en {timeLeft(item.expiresAt)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <span className={`flex shrink-0 flex-col items-end whitespace-nowrap ${item.status === "ACTIVE" ? "" : "opacity-60"}`}>
+                    <span className="text-sm font-bold tabular-nums text-slate-900">{price.main}</span>
+                    {price.sub ? <span className="text-[11px] tabular-nums text-slate-500">{price.sub}</span> : null}
                   </span>
-                ) : item.status === "ACTIVE" && item.expiresAt ? (
-                  <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-600">
-                    <Clock className="h-3 w-3" /> Se libera en {timeLeft(item.expiresAt)}
-                  </span>
-                ) : null}
+                </div>
               </div>
-              <span className={`flex shrink-0 flex-col items-end ${item.status === "ACTIVE" ? "" : "opacity-60"}`}>
-                <span className="text-sm font-bold tabular-nums text-slate-900">{price.main}</span>
-                {price.sub ? <span className="text-[11px] tabular-nums text-slate-500">{price.sub}</span> : null}
-              </span>
               {item.status !== "PAID" ? (
                 <button
                   type="button"

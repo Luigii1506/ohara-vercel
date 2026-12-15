@@ -7,38 +7,14 @@ import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-config";
 
-// GET: Obtener todos los backcards de una lista
+// GET: backcards de una lista. Públicos si la carpeta es pública (la carpeta
+// los muestra a todos); privada, solo para su dueño.
 export async function GET(
   request: Request,
   { params }: { params: { id: string } }
 ) {
   try {
-    console.log("🎴 GET Backcards - Iniciando...");
-    const session = await getServerSession(authOptions);
-    console.log("🎴 GET Session user id:", session?.user?.id);
-
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-    }
-
-    // Buscar el usuario REAL en la base de datos por email
-    let realUserId = null;
-    if (session?.user?.email) {
-      const userByEmail = await prisma.user.findUnique({
-        where: { email: session.user.email },
-        select: { id: true, email: true, name: true },
-      });
-      console.log("🎴 GET Usuario encontrado por email:", userByEmail);
-      realUserId = userByEmail?.id;
-    }
-
-    if (!realUserId) {
-      console.log("🎴 GET Error: No se encontró usuario real");
-      return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-    }
-
     const listId = parseInt(params.id);
-    console.log("🎴 GET List ID:", params.id, "→", listId);
     if (isNaN(listId)) {
       return NextResponse.json(
         { error: "ID de lista inválido" },
@@ -46,32 +22,30 @@ export async function GET(
       );
     }
 
-    // Verificar que la lista pertenezca al usuario REAL
-    const list = await prisma.userList.findFirst({
-      where: {
-        id: listId,
-        userId: realUserId,
-      },
+    const list = await prisma.userList.findUnique({
+      where: { id: listId },
+      select: { id: true, userId: true, isPublic: true },
     });
-
-    console.log("🎴 GET Lista encontrada:", list ? `Sí (${list.name})` : "No");
     if (!list) {
-      return NextResponse.json(
-        { error: "Lista no encontrada" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Lista no encontrada" }, { status: 404 });
     }
 
-    // Obtener todos los backcards de la lista
+    if (!list.isPublic) {
+      // Privada: solo el dueño (se busca su usuario real por email, como en POST).
+      const session = await getServerSession(authOptions);
+      const email = session?.user?.email;
+      const owner = email
+        ? await prisma.user.findUnique({ where: { email }, select: { id: true } })
+        : null;
+      if (!owner || owner.id !== list.userId) {
+        return NextResponse.json({ error: "Lista no encontrada" }, { status: 404 });
+      }
+    }
+
     const backcards = await prisma.userListBackcard.findMany({
-      where: {
-        listId: listId,
-      },
+      where: { listId },
       orderBy: [{ page: "asc" }, { row: "asc" }, { column: "asc" }],
     });
-
-    console.log("🎴 GET Backcards encontrados:", backcards.length);
-    console.log("🎴 GET Backcards data:", backcards);
     return NextResponse.json(backcards);
   } catch (error) {
     console.error("Error obteniendo backcards:", error);

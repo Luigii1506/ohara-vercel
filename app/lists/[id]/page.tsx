@@ -154,6 +154,10 @@ const ListDetailPage = () => {
   const [showMyClaims, setShowMyClaims] = useState(false);
   const [showOwnerClaims, setShowOwnerClaims] = useState(false);
   const [showCart, setShowCart] = useState(false);
+  // Regresó del pago sin pagar: sus cartas volvieron al carrito, se lo abrimos.
+  useEffect(() => {
+    if (claims.cartRestored > 0) setShowCart(true);
+  }, [claims.cartRestored]);
   const claimsView = claimsOn ? claims.view : null;
   // Con un panel de apartados abierto, los botones flotantes se esconden (en
   // el celular quedarían encima de la hoja).

@@ -125,6 +125,58 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
     return () => window.clearInterval(tick);
   }, [waiting, load]);
 
+  // Carrito: las cartas se guardan solo mientras sigue aquí (o en Mercado Pago).
+  // Cada minuto avisa que sigue; al irse (cerrar, atrás, otra página) avisa que se
+  // fue y, si no vuelve en unos segundos, se sueltan y regresan a su carrito.
+  const goingToMp = useRef(false);
+  const holding = checkout.kind === "cart" && checkout.status === "PENDING" && !checkout.expired && !checkout.stale && !inProgress;
+  useEffect(() => {
+    if (!holding) return;
+    const url = `/api/pago/${checkout.token}/presence`;
+    const here = () => {
+      if (document.visibilityState !== "visible") return;
+      void fetch(url, { method: "POST", body: JSON.stringify({ state: "here" }), keepalive: true, cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (json && json.held === false) void load(false); // ya se soltaron: mostrarlo
+        })
+        .catch(() => {});
+    };
+    const leave = () => {
+      if (goingToMp.current) return;
+      const body = JSON.stringify({ state: "left" });
+      if (!navigator.sendBeacon?.(url, body)) void fetch(url, { method: "POST", body, keepalive: true }).catch(() => {});
+    };
+    here();
+    const tick = window.setInterval(here, 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        goingToMp.current = false; // regresó (p. ej. desde Mercado Pago con "atrás")
+        here();
+        void load(false);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pagehide", leave);
+    };
+  }, [holding, checkout.token, load]);
+
+  // Al volver con "atrás" desde Mercado Pago la página puede salir de la caché: retomar.
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      goingToMp.current = false;
+      setPaying(false);
+      void load(false);
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [load]);
+
   const pay = async () => {
     setPaying(true);
     setError(null);
@@ -132,8 +184,10 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
       const res = await fetch(`/api/pago/${checkout.token}/mercadopago`, { method: "POST" });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.url) throw new Error(json?.error || "No pude abrir Mercado Pago");
+      goingToMp.current = true;
       window.location.href = json.url;
     } catch (e) {
+      goingToMp.current = false;
       setError(e instanceof Error ? e.message : "No pude abrir Mercado Pago");
       setPaying(false);
       void load(false);
@@ -207,16 +261,16 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
           {dead ? (
             <Notice tone="bad" icon={<AlertTriangle className="h-5 w-5" />} title="Este link ya no es válido">
               <span>
-                {checkout.expired
-                  ? checkout.kind === "cart"
-                    ? "Se acabó el tiempo para pagar y las cartas se liberaron."
-                    : "Venció (los links duran 72 horas)."
+                {checkout.kind === "cart"
+                  ? "Saliste del pago o se acabó el tiempo, así que las cartas se liberaron."
+                  : checkout.expired
+                    ? "Venció (los links duran 72 horas)."
                   : checkout.stale
                     ? "Tu pedido cambió: una de las cartas ya no está apartada."
                     : "Se reemplazó por un link más nuevo o el vendedor lo canceló."}{" "}
                 {checkout.kind === "cart" ? (
                   <>
-                    Abre la carpeta, agrégalas otra vez al <b>carrito</b> (si siguen libres) y toca <b>Pagar ahora</b>.
+                    En la carpeta las tienes otra vez en tu <b>carrito</b>: si siguen libres, toca <b>Pagar ahora</b>.
                   </>
                 ) : (
                   <>
@@ -228,7 +282,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
                 href={folderHref}
                 className="mt-2 inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl bg-white px-4 text-sm font-bold text-red-900 ring-1 ring-red-200"
               >
-                <ArrowLeft className="h-4 w-4" /> Ir a la carpeta
+                <ArrowLeft className="h-4 w-4" /> {checkout.kind === "cart" ? "Volver a mi carrito" : "Ir a la carpeta"}
               </a>
             </Notice>
           ) : !paid && waiting ? (
@@ -309,7 +363,8 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
           ) : null}
 
           <a href={folderHref} className="flex items-center gap-1.5 self-start text-sm font-semibold text-slate-500 hover:text-slate-800">
-            <ArrowLeft className="h-4 w-4" /> Volver a la carpeta
+            <ArrowLeft className="h-4 w-4" />
+            {checkout.kind === "cart" && !paid ? "Volver a mi carrito (cancela este pago)" : "Volver a la carpeta"}
           </a>
         </div>
 
@@ -332,7 +387,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
               <span className="flex items-center gap-1.5 text-xs text-slate-500">
                 <Clock className="h-3.5 w-3.5" />
                 {checkout.kind === "cart"
-                  ? `Te guardamos las cartas ${timeLeft} más mientras pagas`
+                  ? "Te guardamos las cartas mientras pagas. Si te sales sin pagar, regresan a tu carrito."
                   : `El link vence en ${timeLeft} (${dateTime(checkout.expiresAt)})`}
               </span>
             ) : null}

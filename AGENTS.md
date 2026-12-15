@@ -409,7 +409,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   peleador escribe en el chat SOLO un número (`parseDuelTarget`, por userId; `applyDuelChatTargets` en
   `ingest.ts`) o el dueño lo pone; sin los dos no inicia. Desde el lobby quedan fijos (un VIP no les
   quita el lugar); lugares vacíos se llenan con compras nuevas (`fillDuelSeats`). Batalla: sobres
-  alternados (`duel_pack` pasa el turno), cada carta suma su poder EN MILES (`duel_points`, 1–20) a
+  alternados (`duel_pack` pasa el turno), cada carta suma su poder EN MILES (`duel_points`, 1–300: botones +1…+12 por carta o el dueño escribe la suma del sobre y Enter) a
   quien tiene el turno; todo sale de `log` (marcador, turno, deshacer). Gana el más cercano a su número
   (distancia absoluta, pasarse no pierde; igual = empate). `duel_finish` anuncia y despacha las dos
   órdenes (`dispatchOrderById`); `duel_next` carga a los siguientes; `duel_rematch` ("Revancha") repite con los

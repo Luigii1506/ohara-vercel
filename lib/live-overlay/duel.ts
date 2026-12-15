@@ -27,8 +27,8 @@ export type DuelPhase = "idle" | "lobby" | "fight" | "result";
 /** Números que se pueden elegir (puntos en miles). */
 export const DUEL_TARGET_MIN = 1;
 export const DUEL_TARGET_MAX = 999;
-/** Puntos de una carta (en miles): de 1 a 20. */
-export const DUEL_POINTS_MAX = 20;
+/** Puntos de un golpe (en miles): una carta (botones +1…+12) o la suma de un sobre que el dueño escribe. */
+export const DUEL_POINTS_MAX = 300;
 
 /** Colores de cada lado (lejos del verde/magenta del chroma). */
 export const DUEL_SIDE_META: Record<DuelSide, { label: string; hex: string; deep: string; glow: string }> = {

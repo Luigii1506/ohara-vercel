@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, Crown, Loader2, Repeat, RefreshCw, RotateCcw, SkipForward, Swords, Undo2, UserX } from "lucide-react";
 import {
+  DUEL_POINTS_MAX,
   DUEL_SIDE_META,
   createEmptyDuel,
   duelStatus,
@@ -26,7 +27,8 @@ import {
  * Duelo 1vs1 (Juegos → Duelo 1vs1):
  *   1. Cargar a los 2 primeros de la fila (o elegir a mano).
  *   2. Cada jugador pone su número objetivo (desde el chat o a mano).
- *   3. Iniciar batalla → sumar puntos por carta → pasar turno → finalizar.
+ *   3. Iniciar batalla → sumar puntos (carta por carta con +1…+12, o escribir la
+ *      suma que ya hiciste y Enter) → pasar turno → finalizar.
  */
 
 type RunAction = (payload: Record<string, unknown>, loadingKey: string) => Promise<CounterActionResult>;
@@ -310,6 +312,14 @@ function FighterCard({
   const lobby = duel.phase === "lobby";
   const fight = duel.phase === "fight";
   const myTurn = fight && status.turn === side;
+  // Escribir la suma directo (más rápido que tocar carta por carta).
+  const [typed, setTyped] = useState("");
+  const typedPoints = Number(typed);
+  const typedOk = Number.isInteger(typedPoints) && typedPoints >= 1 && typedPoints <= DUEL_POINTS_MAX;
+  const addTyped = async () => {
+    if (!typedOk) return;
+    if (await act({ action: "duel_points", side, points: typedPoints }, `duel-pts-${side}-typed`)) setTyped("");
+  };
   const [target, setTarget] = useState(fighter?.target?.toString() ?? "");
   useEffect(() => setTarget(fighter?.target?.toString() ?? ""), [fighter?.target, fighter?.orderId]);
   const won = duel.phase === "result" && duel.result?.winner === side;
@@ -415,6 +425,36 @@ function FighterCard({
               ) : null}
             </div>
           </>
+        ) : null}
+
+        {fight && fighter ? (
+          <form
+            className="flex items-center gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void addTyped();
+            }}
+          >
+            <StudioInput
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={DUEL_POINTS_MAX}
+              value={typed}
+              onChange={(e) => setTyped(e.target.value.replace(/\D/g, "").slice(0, 3))}
+              placeholder="Escribe la suma"
+              aria-label={`Sumar puntos a ${meta.label}`}
+              className="min-w-0 flex-1 font-semibold tabular-nums"
+            />
+            <button
+              type="submit"
+              disabled={!typedOk || busy(`duel-pts-${side}-typed`)}
+              className="h-10 shrink-0 rounded-lg px-4 text-sm font-semibold tabular-nums text-white transition active:scale-95 disabled:opacity-40"
+              style={{ background: meta.hex }}
+            >
+              {busy(`duel-pts-${side}-typed`) ? <Loader2 className="h-4 w-4 animate-spin" /> : typedOk ? `+${typedPoints}` : "Sumar"}
+            </button>
+          </form>
         ) : null}
 
         {fight && fighter ? (

@@ -250,7 +250,7 @@ export async function startDuel(token: string) {
 /** Suma el poder (en miles) de una carta a quien tiene el turno (o al lado indicado). */
 export async function addDuelPoints(token: string, points: number, sideRef?: DuelSide | null) {
   if (!Number.isInteger(points) || points < 1 || points > DUEL_POINTS_MAX) {
-    throw new DuelError(`Los puntos van de 1 a ${DUEL_POINTS_MAX} (poder en miles)`);
+    throw new DuelError(`Los puntos van de 1 a ${DUEL_POINTS_MAX} (poder en miles, una carta o la suma del sobre)`);
   }
   return updateDuel(token, (duel) => {
     if (duel.phase !== "fight") throw new DuelError("No hay batalla en curso", 409);

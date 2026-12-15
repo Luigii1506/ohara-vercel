@@ -38,12 +38,14 @@ import {
   StudioSearchInput,
   StudioSegmented,
   StudioSelect,
+  StudioStat,
   StudioToolbar,
   studioButtonClass,
 } from "@/components/studio/ui";
 import type { Sale, SaleBuyer, SaleChannel, SaleKind } from "@/lib/sales/center";
-import type { ParcelPreset } from "@/lib/shipping/address";
+import type { AddressInput, ParcelPreset } from "@/lib/shipping/address";
 import { useExtensionVersion } from "@/components/shipping/extensionBridge";
+import { EditAddressDialog } from "@/components/shipping/ShippingTab";
 import BuyerShipping from "./BuyerShipping";
 
 /**
@@ -217,9 +219,16 @@ export default function SalesClient() {
   const [query, setQuery] = useState("");
   const [mergeFrom, setMergeFrom] = useState<SaleBuyer | null>(null);
   const [showBefore, setShowBefore] = useState(false);
+  const [editingAddress, setEditingAddress] = useState<{ username: string; userId: string | null; address: AddressInput | null } | null>(null);
   const { detailOrderId, setDetailOrderId, folderSale, setFolderSale, openSale } = useSaleDetail();
   const ext = useExtensionVersion();
   const unshippedByBuyer = useUnshipped(data?.sales);
+
+  // Permite enlazar directo desde Mystery (?channel=mystery) o cualquier canal.
+  useEffect(() => {
+    const ch = new URLSearchParams(window.location.search).get("channel");
+    if (ch === "stream" || ch === "mystery" || ch === "folder") setChannel(ch);
+  }, []);
 
   const buyersByKey = useMemo(() => new Map((data?.buyers ?? []).map((buyer) => [buyer.key, buyer])), [data?.buyers]);
 
@@ -296,36 +305,29 @@ export default function SalesClient() {
   return (
     <OpenSaleContext.Provider value={openSale}>
       <StudioPage size="default">
-        {/* KPIs (tocar filtra) + acciones de periodo */}
+        {/* Resumen KPI + periodo */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
           <div className="grid flex-1 grid-cols-3 gap-2.5">
-            {(
-              [
-                ["todo", "Por empacar", counts.todo, Package],
-                ["packed", "Por enviar", counts.packed, PackageCheck],
-                ["all", "Vendido", mxn(totalMxn), null],
-              ] as const
-            ).map(([key, label, value, Icon]) => {
-              const active = stage === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setStage(key)}
-                  className={`flex min-w-0 flex-col items-start rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
-                    active
-                      ? "border-zinc-900 bg-zinc-900 text-white"
-                      : "border-zinc-200 bg-white text-zinc-950 hover:border-zinc-300"
-                  }`}
-                >
-                  <span className={`flex items-center gap-1.5 text-xs font-medium ${active ? "text-zinc-300" : "text-zinc-500"}`}>
-                    {Icon ? <Icon className="h-3.5 w-3.5" /> : null}
-                    {label}
-                  </span>
-                  <span className="mt-1 w-full truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{value}</span>
-                </button>
-              );
-            })}
+            <StudioStat
+              label="Por empacar"
+              value={counts.todo}
+              icon={Package}
+              active={stage === "todo"}
+              onClick={() => setStage("todo")}
+            />
+            <StudioStat
+              label="Por enviar"
+              value={counts.packed}
+              icon={PackageCheck}
+              active={stage === "packed"}
+              onClick={() => setStage("packed")}
+            />
+            <StudioStat
+              label="Vendido"
+              value={mxn(totalMxn)}
+              active={stage === "all"}
+              onClick={() => setStage("all")}
+            />
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-1.5 self-end sm:self-center">
@@ -364,14 +366,7 @@ export default function SalesClient() {
         </div>
 
         {error && (
-          <StudioBanner
-            tone="danger"
-            action={
-              <StudioIconButton size="sm" variant="ghost" onClick={() => setError(null)} aria-label="Cerrar">
-                <X className="h-3.5 w-3.5" />
-              </StudioIconButton>
-            }
-          >
+          <StudioBanner tone="danger" onDismiss={() => setError(null)}>
             {error}
           </StudioBanner>
         )}
@@ -412,28 +407,17 @@ export default function SalesClient() {
                 count: counts[key],
               }))}
             />
-            <div className="flex flex-wrap items-center gap-1">
-              {(["all", "stream", "mystery", "folder"] as const).map((key) => {
-                const meta = key === "all" ? null : CHANNEL[key];
-                const active = channel === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setChannel(key)}
-                    className={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-                      active
-                        ? "border-zinc-900 bg-zinc-900 text-white"
-                        : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950"
-                    }`}
-                  >
-                    {meta ? <span className={`h-1.5 w-1.5 rounded-full ${meta.dot}`} /> : null}
-                    {meta ? meta.label : "Todo"}
-                    {meta ? <span className="tabular-nums opacity-60">{channelCounts[key] ?? 0}</span> : null}
-                  </button>
-                );
-              })}
-            </div>
+            <StudioSegmented
+              size="sm"
+              value={channel}
+              onChange={setChannel}
+              options={[
+                { value: "all", label: "Todo" },
+                { value: "stream", label: "Stream", dot: CHANNEL.stream.dot, count: channelCounts.stream ?? 0 },
+                { value: "mystery", label: "Mystery", dot: CHANNEL.mystery.dot, count: channelCounts.mystery ?? 0 },
+                { value: "folder", label: "Carpeta", dot: CHANNEL.folder.dot, count: channelCounts.folder ?? 0 },
+              ]}
+            />
           </div>
         </div>
 
@@ -471,6 +455,7 @@ export default function SalesClient() {
                       presets={data.presets ?? []}
                       ext={ext}
                       onChanged={load}
+                      onEditAddress={(target) => setEditingAddress(target)}
                     />
                   ) : null
                 }
@@ -535,6 +520,14 @@ export default function SalesClient() {
           buyer={folderSale ? buyersByKey.get(folderSale.buyerKey) : undefined}
           onClose={() => setFolderSale(null)}
         />
+        <EditAddressDialog
+          buyer={editingAddress}
+          onClose={() => setEditingAddress(null)}
+          onSaved={() => {
+            setEditingAddress(null);
+            load();
+          }}
+        />
       </StudioPage>
     </OpenSaleContext.Provider>
   );
@@ -577,6 +570,15 @@ function BuyerCard({
   const total = sales.reduce((sum, sale) => sum + (sale.amountMxn ?? 0), 0);
   const channels = Array.from(new Set(sales.map((sale) => sale.channel)));
   const name = buyer?.name ?? "Comprador";
+  const shippingInfo = buyer?.shipping ?? null;
+  const showsShippingBox = Boolean(
+    shippingSlot &&
+      shippingInfo &&
+      shippingInfo.state !== "web" &&
+      (toShip.length > 0 || shippingInfo.shipment || shippingInfo.state === "review")
+  );
+  const hasOpenShipment = Boolean(showsShippingBox && shippingInfo?.shipment);
+  const shippingOwnsPrimary = Boolean(showsShippingBox && toPack.length === 0);
 
   return (
     <article className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
@@ -606,7 +608,7 @@ function BuyerCard({
                   <span className="truncate">{buyer.contact}</span>
                 </span>
               )}
-              {buyer?.address && (
+              {buyer?.address && !showsShippingBox && (
                 <span className="flex min-w-0 items-center gap-1">
                   <MapPin className="h-3 w-3 shrink-0" />
                   <span className="truncate">{buyer.address}</span>
@@ -727,7 +729,7 @@ function BuyerCard({
             <div className="flex flex-wrap items-center gap-2">
               {toPack.length > 0 && (
                 <StudioButton
-                  variant="secondary"
+                  variant="primary"
                   disabled={busy}
                   onClick={() => onPack(toPack.map((sale) => sale.key), true)}
                 >
@@ -736,11 +738,13 @@ function BuyerCard({
               )}
               {toShip.length > 0 && (
                 <StudioButton
-                  variant="primary"
+                  variant={hasOpenShipment ? "ghost" : shippingOwnsPrimary || toPack.length > 0 ? "secondary" : "primary"}
+                  size={hasOpenShipment ? "sm" : "md"}
                   disabled={busy}
                   onClick={() => setShipping(true)}
                 >
-                  <Send className="h-4 w-4" /> Marcar enviado
+                  <Send className="h-3.5 w-3.5" />
+                  {hasOpenShipment ? "Marcar enviado sin guía" : "Marcar enviado"}
                 </StudioButton>
               )}
               {shipped.length > 0 && (
@@ -1132,15 +1136,7 @@ export function CustomerSales({ customerId, onChange }: { customerId: number; on
   return (
     <OpenSaleContext.Provider value={openSale}>
       {error && (
-        <StudioBanner
-          tone="danger"
-          className="mb-3"
-          action={
-            <StudioIconButton size="sm" variant="ghost" onClick={() => setError(null)} aria-label="Cerrar">
-              <X className="h-3.5 w-3.5" />
-            </StudioIconButton>
-          }
-        >
+        <StudioBanner tone="danger" className="mb-3" onDismiss={() => setError(null)}>
           {error}
         </StudioBanner>
       )}

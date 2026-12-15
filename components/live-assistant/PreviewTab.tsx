@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 import { Eye, Play } from "lucide-react";
-import { api, Button, Card, CopyButton, ErrorNote, inputClass, number } from "./shared";
+import { StudioInput, StudioSegmented } from "@/components/studio/ui";
+import { api, Button, Card, CopyButton, ErrorNote, number } from "./shared";
 
 const TOOLS = [
-  { key: "live_ahora", label: "live_ahora", help: "Todo el contexto del live en una llamada: estado, fila, duelo, resumen, preguntas y chat reciente.", arg: null },
-  { key: "quien_es", label: "quien_es", help: "Una persona: perfil, compras, lore y lo último que escribió.", arg: "Nombre como lo dirías (ej. no soy yo)" },
-  { key: "buscar_chat", label: "buscar_chat", help: "Busca palabras en el chat de todos los lives.", arg: "Qué buscar (ej. manga luffy)" },
-  { key: "que_dije", label: "que_dije", help: "Lo que dijiste en voz (página Voz del live), con la reacción del chat.", arg: "Palabras a buscar (opcional)" },
-  { key: "comunidad", label: "comunidad", help: "Toda la comunidad, paginada (escribe 'lista' para solo usuarios).", arg: "perfiles o lista (opcional)" },
-  { key: "chisme", label: "chisme", help: "Lore y lo que ha pasado en otros lives.", arg: "Tema (opcional)" },
-  { key: "precio_carta", label: "precio_carta", help: "Precio de mercado de una carta (US$ y MXN).", arg: "Carta o código (ej. OP01-120)" },
+  { key: "live_ahora", label: "Live actual", help: "Todo el contexto del live en una llamada: estado, fila, duelo, resumen, preguntas y chat reciente.", arg: null },
+  { key: "quien_es", label: "Quién es", help: "Una persona: perfil, compras, lore y lo último que escribió.", arg: "Nombre como lo dirías (ej. no soy yo)" },
+  { key: "buscar_chat", label: "Buscar en chat", help: "Busca palabras en el chat de todos los lives.", arg: "Qué buscar (ej. manga luffy)" },
+  { key: "que_dije", label: "Lo que dije", help: "Lo que dijiste en voz, con la reacción del chat.", arg: "Palabras a buscar (opcional)" },
+  { key: "comunidad", label: "Comunidad", help: "Toda la comunidad, paginada (escribe 'lista' para solo usuarios).", arg: "perfiles o lista (opcional)" },
+  { key: "chisme", label: "Lore y chisme", help: "Lore y lo que ha pasado en otros lives.", arg: "Tema (opcional)" },
+  { key: "precio_carta", label: "Precio de carta", help: "Precio de mercado de una carta (US$ y MXN).", arg: "Carta o código (ej. OP01-120)" },
 ] as const;
 type ToolKey = (typeof TOOLS)[number]["key"];
 
@@ -40,28 +41,17 @@ export default function PreviewTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card title="Lo que ve Muse" icon={Eye} description="Prueba cada herramienta del conector y ve exactamente el texto que le llega a Muse.">
-        <div className="flex flex-wrap gap-1.5">
-          {TOOLS.map((t) => {
-            const active = tool === t.key;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => {
-                  setTool(t.key);
-                  setResult(null);
-                }}
-                className={`inline-flex h-7 items-center rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors ${
-                  active
-                    ? "border-zinc-900 bg-zinc-900 text-white"
-                    : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950"
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
+      <Card title="Probar lo que ve Muse" icon={Eye} description="Simula una consulta del conector y revisa exactamente qué texto recibe Muse.">
+        <div className="overflow-x-auto">
+          <StudioSegmented
+            size="sm"
+            value={tool}
+            onChange={(next) => {
+              setTool(next);
+              setResult(null);
+            }}
+            options={TOOLS.map((t) => ({ value: t.key, label: t.label }))}
+          />
         </div>
         <p className="block text-xs text-zinc-600">{current.help}</p>
         <form
@@ -71,9 +61,11 @@ export default function PreviewTab() {
             if (!needsArg || arg.trim()) run();
           }}
         >
-          {current.arg ? <input value={arg} onChange={(e) => setArg(e.target.value)} placeholder={current.arg} className={inputClass} /> : null}
+          {current.arg ? (
+            <StudioInput value={arg} onChange={(e) => setArg(e.target.value)} placeholder={current.arg} className="flex-1" />
+          ) : null}
           <Button type="submit" icon={Play} busy={loading} disabled={needsArg && !arg.trim()}>
-            Ver
+            Probar
           </Button>
         </form>
       </Card>
@@ -81,7 +73,7 @@ export default function PreviewTab() {
       {error ? <ErrorNote>{error}</ErrorNote> : null}
       {result ? (
         <Card
-          title={<span className="font-mono text-sm">{tool}</span>}
+          title={current.label}
           description={`${number(result.chars)} caracteres · ${(result.ms / 1000).toFixed(1)} s`}
           action={<CopyButton text={result.text} />}
         >

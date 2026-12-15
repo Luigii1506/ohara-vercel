@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Check, ChevronDown, Copy, Eye, Loader2, MessageCircle, RefreshCw, UserRound } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Copy, Eye, Loader2, MessageCircle, Pencil, RefreshCw, UserRound } from "lucide-react";
 import type { ConfirmRow } from "@/lib/shipping/confirmQueue";
 import type { AddressInput } from "@/lib/shipping/address";
 import { customerHref } from "@/lib/customers/links";
+import { Avatar } from "@/components/live-stream/ui";
 import {
   StudioBadge,
   StudioBanner,
   StudioButton,
   StudioCard,
   StudioIconButton,
+  StudioSearchInput,
 } from "@/components/studio/ui";
 import { extensionCanMessage, sendPalmstreetMessage } from "./extensionBridge";
 
@@ -51,11 +53,24 @@ async function post(body: Record<string, unknown>) {
   return json;
 }
 
-export default function ConfirmQueueCard({ ext, flash }: { ext: string | null; flash: (text: string) => void }) {
+export default function ConfirmQueueCard({
+  ext,
+  flash,
+  refreshKey = 0,
+  onSynced,
+  onEditAddress,
+}: {
+  ext: string | null;
+  flash: (text: string) => void;
+  refreshKey?: number;
+  onSynced?: () => void;
+  onEditAddress?: (row: ConfirmRow) => void;
+}) {
   const [rows, setRows] = useState<ConfirmRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(true);
+  const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
 
   const load = useCallback(async () => {
@@ -75,11 +90,20 @@ export default function ConfirmQueueCard({ ext, flash }: { ext: string | null; f
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
+
+  const handleChanged = () => {
+    load();
+    onSynced?.();
+  };
 
   const list = rows ?? [];
   const reviews = list.filter((r) => r.status === "review").length;
-  const visible = showAll ? list : list.slice(0, 8);
+  const q = query.trim().replace(/^@+/, "").toLowerCase();
+  const filtered = q
+    ? list.filter((r) => r.name.toLowerCase().includes(q) || r.username.toLowerCase().includes(q))
+    : list;
+  const visible = showAll ? filtered : filtered.slice(0, 8);
 
   return (
     <StudioCard className="flex flex-col gap-3 p-4">
@@ -92,7 +116,7 @@ export default function ConfirmQueueCard({ ext, flash }: { ext: string | null; f
             <ChevronDown className={`h-4 w-4 text-zinc-400 transition ${open ? "rotate-180" : ""}`} />
           </span>
           <span className="mt-0.5 text-xs text-zinc-500">
-            Mándales su link: ven sus datos tapados, los confirman y agregan su teléfono.
+            Mándales su link para confirmar datos o escribe su dirección directo.
           </span>
         </button>
         <StudioIconButton size="sm" variant="secondary" onClick={load} title="Actualizar" aria-label="Actualizar">
@@ -104,25 +128,32 @@ export default function ConfirmQueueCard({ ext, flash }: { ext: string | null; f
         <>
           {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
           {rows && !list.length ? (
-            <StudioBanner tone="success">
-              <span className="inline-flex items-center gap-1.5">
-                <Check className="h-4 w-4" /> Todos los que esperan envío ya tienen su dirección.
-              </span>
-            </StudioBanner>
+            <StudioBanner tone="success">Todos los que esperan envío ya tienen su dirección.</StudioBanner>
           ) : null}
-          {!extensionCanMessage(ext) && list.some((r) => r.userId) ? (
-            <StudioBanner tone="neutral">
-              Con la extensión 0.8.0, «Mandar link» abre su chat de Palmstreet con el mensaje ya escrito. Mientras, usa «Copiar».
-            </StudioBanner>
+          {list.length > 5 ? (
+            <StudioSearchInput
+              controlSize="sm"
+              value={query}
+              onChange={setQuery}
+              onClear={() => setQuery("")}
+              placeholder="Buscar comprador o @usuario…"
+            />
           ) : null}
           <ul className="flex flex-col divide-y divide-zinc-100">
             {visible.map((row) => (
-              <ConfirmItem key={row.buyerKey} row={row} canMessage={extensionCanMessage(ext)} flash={flash} onChanged={load} />
+              <ConfirmItem
+                key={row.buyerKey}
+                row={row}
+                canMessage={extensionCanMessage(ext)}
+                flash={flash}
+                onChanged={handleChanged}
+                onEditAddress={onEditAddress}
+              />
             ))}
           </ul>
-          {list.length > visible.length ? (
+          {filtered.length > visible.length ? (
             <StudioButton size="sm" variant="ghost" onClick={() => setShowAll(true)} className="self-center">
-              Ver los {list.length}
+              Ver los {filtered.length}
             </StudioButton>
           ) : null}
         </>
@@ -136,11 +167,13 @@ function ConfirmItem({
   canMessage,
   flash,
   onChanged,
+  onEditAddress,
 }: {
   row: ConfirmRow;
   canMessage: boolean;
   flash: (text: string) => void;
   onChanged: () => void;
+  onEditAddress?: (row: ConfirmRow) => void;
 }) {
   const [busy, setBusy] = useState<"send" | "copy" | "review" | null>(null);
 
@@ -200,14 +233,7 @@ function ConfirmItem({
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex items-start gap-2.5">
-        <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-zinc-100 text-xs font-semibold text-zinc-600">
-          {row.avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={row.avatarUrl} alt="" className="h-full w-full object-cover" />
-          ) : (
-            row.name.charAt(0).toUpperCase()
-          )}
-        </span>
+        <Avatar name={row.name} url={row.avatarUrl} size={36} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-1.5">
             <b className="truncate text-sm font-semibold text-zinc-950">{row.name}</b>
@@ -266,10 +292,17 @@ function ConfirmItem({
           ) : (
             <span>No hay dirección anterior para comparar.</span>
           )}
-          <StudioButton size="sm" variant="primary" onClick={reviewed} disabled={busy !== null} className="self-start">
-            {busy === "review" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-            Está bien, usarla
-          </StudioButton>
+          <div className="flex flex-wrap gap-1.5">
+            <StudioButton size="sm" variant="primary" onClick={reviewed} disabled={busy !== null}>
+              {busy === "review" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+              Está bien, usarla
+            </StudioButton>
+            {onEditAddress ? (
+              <StudioButton size="sm" variant="secondary" onClick={() => onEditAddress(row)}>
+                <Pencil className="h-3.5 w-3.5" /> Corregir
+              </StudioButton>
+            ) : null}
+          </div>
         </div>
       ) : (
         <div className="ml-11 flex flex-wrap gap-1.5">
@@ -283,6 +316,11 @@ function ConfirmItem({
             {busy === "copy" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />}
             Copiar mensaje
           </StudioButton>
+          {onEditAddress ? (
+            <StudioButton size="sm" variant="ghost" onClick={() => onEditAddress(row)}>
+              <Pencil className="h-3.5 w-3.5" /> Escribirla yo
+            </StudioButton>
+          ) : null}
         </div>
       )}
     </li>

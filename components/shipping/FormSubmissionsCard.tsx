@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Check, ChevronDown, Clock, Link2, Loader2, RefreshCw, UserRound } from "lucide-react";
 import type { Submission, SubmissionStatus } from "@/lib/shipping/formLog";
 import { customerHref } from "@/lib/customers/links";
+import { Avatar } from "@/components/live-stream/ui";
 import {
   StudioBadge,
   StudioBanner,
@@ -13,6 +14,7 @@ import {
   StudioIconButton,
   StudioInput,
   StudioSearchInput,
+  StudioSegmented,
 } from "@/components/studio/ui";
 
 /**
@@ -52,7 +54,15 @@ async function post(body: Record<string, unknown>) {
   return json;
 }
 
-export default function FormSubmissionsCard({ flash }: { flash: (text: string) => void }) {
+export default function FormSubmissionsCard({
+  flash,
+  refreshKey = 0,
+  onSynced,
+}: {
+  flash: (text: string) => void;
+  refreshKey?: number;
+  onSynced?: () => void;
+}) {
   const [rows, setRows] = useState<Submission[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -78,7 +88,12 @@ export default function FormSubmissionsCard({ flash }: { flash: (text: string) =
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
+
+  const handleChanged = () => {
+    load();
+    onSynced?.();
+  };
 
   const list = rows ?? [];
   const count = (key: SubmissionStatus) => list.filter((r) => r.status === key).length;
@@ -128,32 +143,21 @@ export default function FormSubmissionsCard({ flash }: { flash: (text: string) =
                 onClear={() => setQuery("")}
                 placeholder="Buscar usuario o nombre"
               />
-              <div className="flex flex-wrap gap-1">
-                {FILTERS.map((f) => {
-                  const n = f.key === "all" ? list.length : count(f.key);
-                  if (f.key !== "all" && !n) return null;
-                  const active = filter === f.key;
-                  return (
-                    <button
-                      key={f.key}
-                      type="button"
-                      onClick={() => setFilter(f.key)}
-                      className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-                        active
-                          ? "border-zinc-900 bg-zinc-900 text-white"
-                          : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950"
-                      }`}
-                    >
-                      {f.label} <span className="tabular-nums opacity-60">{n}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <StudioSegmented
+                size="xs"
+                value={filter}
+                onChange={setFilter}
+                options={FILTERS.filter((f) => f.key === "all" || count(f.key) > 0).map((f) => ({
+                  value: f.key,
+                  label: f.label,
+                  count: f.key === "all" ? list.length : count(f.key),
+                }))}
+              />
             </div>
           ) : null}
           <ul className="flex flex-col divide-y divide-zinc-100">
             {visible.map((row) => (
-              <SubmissionItem key={row.id} row={row} flash={flash} onChanged={load} />
+              <SubmissionItem key={row.id} row={row} flash={flash} onChanged={handleChanged} />
             ))}
           </ul>
           {filtered.length > visible.length ? (
@@ -190,14 +194,7 @@ function SubmissionItem({ row, flash, onChanged }: { row: Submission; flash: (te
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex items-start gap-2.5">
-        {row.buyer?.avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={row.buyer.avatarUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
-        ) : (
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-600">
-            {(row.buyer?.username || row.typed || "?").slice(0, 1).toUpperCase()}
-          </span>
-        )}
+        <Avatar name={row.buyer?.username || row.typed || "?"} url={row.buyer?.avatarUrl ?? null} size={36} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-x-1.5 text-sm">
             {row.buyer ? (

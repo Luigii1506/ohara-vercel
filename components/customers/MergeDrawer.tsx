@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Link2, X } from "lucide-react";
+import { Check, Link2, Loader2, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Avatar } from "@/components/live-stream/ui";
-import { StudioBadge, StudioIconButton, StudioSearchInput } from "@/components/studio/ui";
+import { StudioBadge, StudioButton, StudioIconButton, StudioSearchInput } from "@/components/studio/ui";
 import type { CustomerListItem } from "@/lib/customers/profile";
 
 /**
@@ -32,21 +32,34 @@ export default function MergeDrawer({
 }: {
   from: MergeFrom | null;
   onClose: () => void;
-  onPick: (into: CustomerListItem) => void;
+  onPick: (into: CustomerListItem) => void | Promise<void>;
 }) {
   const [all, setAll] = useState<CustomerListItem[] | null>(null);
   const [query, setQuery] = useState("");
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
   const open = Boolean(from);
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
+    setConfirmId(null);
+    setBusy(false);
     // Siempre fresco: entre una unión y otra la lista cambia. mode=search evita cargar todo el historial de ventas.
     fetch("/api/admin/customers?mode=search", { cache: "no-store" })
       .then((res) => res.json())
       .then((json) => setAll(json.customers ?? []))
       .catch(() => setAll([]));
   }, [open, from?.id]);
+
+  const confirmMerge = async (target: CustomerListItem) => {
+    setBusy(true);
+    try {
+      await onPick(target);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const needle = norm(query);
   const mine = new Set([from?.name ?? "", ...(from?.names ?? [])].map(norm).filter(Boolean));
@@ -83,9 +96,10 @@ export default function MergeDrawer({
         <ul className="min-h-0 flex-1 divide-y divide-zinc-100 overflow-y-auto px-3 pb-3">
           {!all && <li className="px-2 py-6 text-center text-sm text-zinc-400">Cargando…</li>}
           {all && !options.length && <li className="px-2 py-6 text-center text-sm text-zinc-400">Nadie con “{query}”.</li>}
-          {options.map((c) => (
-            <li key={c.id}>
-              <button type="button" onClick={() => onPick(c)} className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left hover:bg-zinc-50">
+          {options.map((c) => {
+            const confirming = confirmId === c.id;
+            return (
+              <li key={c.id} className="flex items-center gap-3 rounded-lg px-2.5 py-2.5 hover:bg-zinc-50">
                 <Avatar name={c.name} url={c.avatarUrl} size={32} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex min-w-0 items-center gap-1.5">
@@ -98,10 +112,24 @@ export default function MergeDrawer({
                     {c.messages ? ` · ${c.messages.toLocaleString("es-MX")} msgs` : ""}
                   </span>
                 </span>
-                <Link2 className="h-4 w-4 shrink-0 text-zinc-300" />
-              </button>
-            </li>
-          ))}
+                {confirming ? (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <StudioButton size="xs" variant="ghost" disabled={busy} onClick={() => setConfirmId(null)}>
+                      Cancelar
+                    </StudioButton>
+                    <StudioButton size="xs" variant="primary" disabled={busy} onClick={() => confirmMerge(c)}>
+                      {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                      Confirmar
+                    </StudioButton>
+                  </div>
+                ) : (
+                  <StudioButton size="xs" variant="secondary" disabled={busy} onClick={() => setConfirmId(c.id)}>
+                    <Link2 className="h-3 w-3" /> Unir
+                  </StudioButton>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
     </BaseDrawer>

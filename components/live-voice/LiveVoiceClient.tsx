@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { Cpu, Headphones, Loader2, Mic, Pause, Radio, Sparkles, Trash2 } from "lucide-react";
+import { Cpu, Headphones, Loader2, Mic, Pause, Sparkles, Trash2 } from "lucide-react";
 import { encodeWav, VoiceCapture, type LevelInfo, type VoiceSegment } from "./audio";
 import { detectWhisperDevice, WhisperEngine, WHISPER_MODELS, type WhisperDevice, type WhisperModel } from "./whisper";
 import {
@@ -11,6 +11,7 @@ import {
   StudioCard,
   StudioCardBody,
   StudioCardHeader,
+  StudioIconButton,
   StudioPage,
   StudioSelect,
   StudioStat,
@@ -365,9 +366,9 @@ const LiveVoiceClient = forwardRef<
       ? { tone: "slate", title: "En pausa", text: "No se está escuchando. Dale Reanudar para seguir." }
       : { tone: "slate", title: "Apagado", text: "Dale Empezar antes del live y déjalo prendido todo el live." }
     : !settings.save
-      ? { tone: "amber", title: "Modo prueba", text: "Escuchando, pero no se guarda nada (activaste el modo prueba en Ajustes)." }
+      ? { tone: "amber", title: "Modo prueba", text: "Escuchando, pero no se guarda nada (activaste el modo prueba a la derecha)." }
       : live
-        ? { tone: "emerald", title: target?.sandbox ? "Guardando en el sandbox" : "Guardando en el live", text: "Todo lo que digas queda con su hora junto al chat. No tienes que hacer nada más." }
+        ? { tone: "emerald", title: target?.sandbox ? "Guardando en el sandbox" : "Guardando en el live", text: "Todo lo que digas queda con su hora junto al chat. Puedes cambiar de sección en Studio sin apagar el micrófono." }
         : { tone: "sky", title: "Escuchando · esperando el live", text: "Todavía no hay live al aire, así que esto no se guarda. En cuanto empiece el live se guarda solo." };
   const heroTone: Record<string, string> = {
     slate: "border-zinc-200 bg-zinc-50 text-zinc-800",
@@ -404,10 +405,6 @@ const LiveVoiceClient = forwardRef<
                     <span className={`h-2 w-2 shrink-0 rounded-full ${live && settings.save ? "animate-pulse bg-emerald-500" : "bg-sky-500"}`} />
                   ) : null}
                   <span className="text-sm font-semibold">{hero.title}</span>
-                  <StudioBadge tone={target?.online ? "live" : "neutral"} dot className="ml-auto">
-                    <Radio className="h-3 w-3" />
-                    {!status ? "Revisando…" : target?.online ? (target.sandbox ? "Sandbox local" : "Live al aire") : "Sin live al aire"}
-                  </StudioBadge>
                 </div>
                 <p className="text-xs">{hero.text}</p>
               </div>
@@ -419,7 +416,7 @@ const LiveVoiceClient = forwardRef<
                   size="lg"
                   disabled={starting}
                   onClick={running ? stop : start}
-                  className="h-11 w-full sm:w-56"
+                  className="w-full sm:w-56"
                 >
                   {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : running ? <Pause className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
                   {starting ? "Preparando…" : running ? "Pausar" : session ? "Reanudar" : "Empezar a escuchar"}
@@ -473,7 +470,7 @@ const LiveVoiceClient = forwardRef<
                         if (wasRunning) await stop();
                         update({ engine: "whisper" });
                         setGeminiDown(null);
-                        if (wasRunning) window.setTimeout(() => document.getElementById("voice-toggle")?.click(), 50);
+                        if (wasRunning) window.setTimeout(() => start(), 50);
                       }}
                     >
                       Cambiar a Whisper (gratis)
@@ -484,7 +481,7 @@ const LiveVoiceClient = forwardRef<
 
               <p className="flex items-start gap-2 text-xs text-zinc-500">
                 <Headphones className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                Usa audífonos para Ohara chan (si su voz sale por bocinas se transcribe como si fueras tú) y deja esta pestaña abierta.
+                Usa audífonos para Ohara chan (si su voz sale por bocinas se transcribe como si fueras tú). Puedes cambiar de sección dentro de Studio sin apagar la voz.
               </p>
             </StudioCardBody>
           </StudioCard>
@@ -515,9 +512,15 @@ const LiveVoiceClient = forwardRef<
                           </div>
                           <StateBadge state={item.state} live={live} />
                           {item.eventId ? (
-                            <button type="button" title="Borrar del live" onClick={() => remove(item)} className="grid h-7 w-7 place-items-center rounded-md text-zinc-400 hover:bg-rose-50 hover:text-rose-600">
+                            <StudioIconButton
+                              size="sm"
+                              variant="danger-ghost"
+                              title="Borrar del live"
+                              aria-label="Borrar del live"
+                              onClick={() => remove(item)}
+                            >
                               <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            </StudioIconButton>
                           ) : null}
                         </li>
                       ))
@@ -663,22 +666,12 @@ function formatElapsed(ms: number) {
   return `${sec} s`;
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub: string }) {
-  return (
-    <div className="flex flex-col gap-0.5 rounded-2xl bg-slate-50 p-3">
-      <span className="text-[11px] font-bold uppercase tracking-wide text-slate-400">{label}</span>
-      <span className="text-lg font-black text-slate-900">{value}</span>
-      <span className="text-[11px] text-slate-500">{sub}</span>
-    </div>
-  );
-}
-
 /** Hora en que lo dijo y hora en que el chat lo escuchó (la que se guarda). */
 function TimePair({ spoken, chat }: { spoken: number; chat: number }) {
   return (
     <span className="flex w-[72px] shrink-0 flex-col pt-0.5 font-mono text-[11px] leading-tight">
-      <span className="text-slate-600">{timeFmt.format(new Date(spoken))}</span>
-      <span className="text-slate-400">→ {timeFmt.format(new Date(chat))}</span>
+      <span className="text-zinc-600">{timeFmt.format(new Date(spoken))}</span>
+      <span className="text-zinc-400">→ {timeFmt.format(new Date(chat))}</span>
     </span>
   );
 }

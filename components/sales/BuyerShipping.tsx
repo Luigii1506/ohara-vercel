@@ -43,6 +43,7 @@ export default function BuyerShipping({
   presets,
   ext,
   onChanged,
+  onEditAddress,
 }: {
   buyer: SaleBuyer;
   /** Todas sus ventas sin enviar (sin importar el filtro de la lista). */
@@ -50,6 +51,8 @@ export default function BuyerShipping({
   presets: ParcelPreset[];
   ext: string | null;
   onChanged: () => void;
+  /** Si el padre provee un diálogo compartido, evita montar uno por tarjeta. */
+  onEditAddress?: (target: { username: string; userId: string | null; address: NonNullable<SaleBuyer["shipping"]>["address"] }) => void;
 }) {
   const info = buyer.shipping;
   const [busy, setBusy] = useState<string | null>(null);
@@ -58,12 +61,19 @@ export default function BuyerShipping({
   const [tracking, setTracking] = useState("");
   const [editing, setEditing] = useState(false);
 
-  if (!info) return null;
+  if (!info || info.state === "web") return null;
   const shipment = info.shipment;
   if (!unshipped.length && !shipment && info.state !== "review") return null;
 
   const ps = info.palmstreet;
   const unpacked = unshipped.filter((sale) => !sale.packedAt).length;
+  // Jerarquía de acción única: mientras falte empacar, el botón primario es "Empacar" en el footer.
+  const actionVariant = unpacked === 0 ? "primary" : "secondary";
+  const openEdit = () => {
+    if (!ps) return;
+    if (onEditAddress) onEditAddress({ username: ps.username, userId: ps.userId, address: info.address });
+    else setEditing(true);
+  };
   const say = (tone: "ok" | "warn", text: string) => setNotice({ tone, text });
 
   const run = async (key: string, fn: () => Promise<void>) => {
@@ -132,9 +142,7 @@ export default function BuyerShipping({
   const tone =
     info.state === "ready"
       ? "border-emerald-200/80 bg-emerald-50/50"
-      : info.state === "web"
-        ? "border-zinc-200 bg-zinc-50/70"
-        : "border-amber-200 bg-amber-50/60";
+      : "border-amber-200 bg-amber-50/60";
 
   return (
     <div className={`mx-4 mb-3 flex flex-col gap-2.5 rounded-xl border p-3 text-sm ${tone}`}>
@@ -142,7 +150,7 @@ export default function BuyerShipping({
       <div className="flex items-start gap-2">
         <MapPin
           className={`mt-0.5 h-4 w-4 shrink-0 ${
-            info.state === "ready" ? "text-emerald-600" : info.state === "web" ? "text-zinc-400" : "text-amber-600"
+            info.state === "ready" ? "text-emerald-600" : "text-amber-600"
           }`}
         />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -177,20 +185,18 @@ export default function BuyerShipping({
                 Tenemos la dirección de su pedido en Palmstreet{info.base ? ` (${info.base.city}, ${info.base.state})` : ""}: mándale su link.
               </span>
             </>
-          ) : info.state === "missing" ? (
+          ) : (
             <>
               <span className="font-semibold text-amber-950">Sin dirección</span>
               <span className="text-xs text-amber-900/90">Mándale su link o escríbela tú si ya te la pasó.</span>
             </>
-          ) : (
-            <span className="text-xs text-zinc-500">Compró por la carpeta: escribe su dirección en J&T y marca enviado.</span>
           )}
         </div>
-        {ps && info.state !== "web" ? (
+        {ps ? (
           <StudioIconButton
             size="sm"
             variant="ghost"
-            onClick={() => setEditing(true)}
+            onClick={openEdit}
             title={a ? "Editar dirección" : "Escribirla yo"}
             aria-label={a ? "Editar dirección" : "Escribirla yo"}
           >
@@ -206,17 +212,17 @@ export default function BuyerShipping({
             {busy === "review" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
             Está bien, usarla
           </StudioButton>
-          <StudioButton size="sm" variant="secondary" onClick={() => setEditing(true)}>
+          <StudioButton size="sm" variant="secondary" onClick={openEdit}>
             Corregirla yo
           </StudioButton>
         </div>
       ) : info.state === "extras" || info.state === "missing" ? (
         <div className="flex flex-wrap gap-2">
-          <StudioButton size="sm" variant="primary" disabled={busy === "link"} onClick={sendLink}>
+          <StudioButton size="sm" variant={actionVariant} disabled={busy === "link"} onClick={sendLink}>
             {busy === "link" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
             {ps?.userId && extensionCanMessage(ext) ? "Mandar link" : "Copiar mensaje con su link"}
           </StudioButton>
-          <StudioButton size="sm" variant="secondary" onClick={() => setEditing(true)}>
+          <StudioButton size="sm" variant="secondary" onClick={openEdit}>
             Escribirla yo
           </StudioButton>
         </div>
@@ -236,7 +242,7 @@ export default function BuyerShipping({
                 </option>
               ))}
             </StudioSelect>
-            <StudioButton size="sm" variant="primary" disabled={busy === "guide"} onClick={guide}>
+            <StudioButton size="sm" variant={shipment ? "secondary" : actionVariant} disabled={busy === "guide"} onClick={guide}>
               {busy === "guide" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
               {shipment ? "Abrir J&T otra vez" : "Generar guía"} · {unshipped.length}
             </StudioButton>
@@ -290,18 +296,22 @@ export default function BuyerShipping({
       ) : null}
 
       {notice ? (
-        <StudioBanner tone={notice.tone === "ok" ? "success" : "warning"}>{notice.text}</StudioBanner>
+        <StudioBanner tone={notice.tone === "ok" ? "success" : "warning"} onDismiss={() => setNotice(null)}>
+          {notice.text}
+        </StudioBanner>
       ) : null}
 
-      <EditAddressDialog
-        buyer={editing && ps ? { username: ps.username, userId: ps.userId, address: a } : null}
-        onClose={() => setEditing(false)}
-        onSaved={() => {
-          setEditing(false);
-          say("ok", "Dirección guardada");
-          onChanged();
-        }}
-      />
+      {!onEditAddress ? (
+        <EditAddressDialog
+          buyer={editing && ps ? { username: ps.username, userId: ps.userId, address: a } : null}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            say("ok", "Dirección guardada");
+            onChanged();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

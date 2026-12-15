@@ -1,9 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Mic, MessageSquare, Search, ShoppingBag, X } from "lucide-react";
+import { Loader2, Mic, MessageSquare, ShoppingBag, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
-import { api, formatLongDay, formatTime, inputClass, number, Segmented, type LiveItem } from "./shared";
+import { Avatar } from "@/components/live-stream/ui";
+import {
+  StudioBanner,
+  StudioIconButton,
+  StudioSearchInput,
+  StudioSegmented,
+  StudioSelect,
+} from "@/components/studio/ui";
+import { api, formatLongDay, formatTime, number, type LiveItem } from "./shared";
 
 /**
  * Conversación de un live: lo que Ohara dijo en voz (🎙️) junto al chat y las
@@ -117,29 +125,36 @@ export default function ConversationDrawer({ live, isOpen, onClose }: { live: Li
     <BaseDrawer isOpen={isOpen} onClose={onClose} desktopModal desktopMaxWidth="max-w-3xl" maxHeight="92vh" fullScreenMobile>
       {/* BaseDrawer arrastra con el puntero: sin esto los botones no responden. */}
       <div className="flex max-h-[calc(92dvh-2rem)] min-h-[60vh] flex-col md:max-h-[calc(88vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
-        <header className="flex flex-col gap-3 border-b border-slate-100 px-4 pb-3 pt-1 sm:px-5">
+        <header className="flex flex-col gap-3 border-b border-zinc-100 px-4 pb-3 pt-1 sm:px-5">
           <div className="flex items-start gap-3">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <h2 className="text-lg font-black text-slate-900">Conversación del live</h2>
-              <span className="text-xs font-semibold text-slate-500">
+              <h2 className="text-base font-semibold text-zinc-950">Conversación del live</h2>
+              <span className="text-xs text-zinc-500">
                 {formatLongDay(live.startedAt)} · {formatTime(live.startedAt)} – {formatTime(live.endedAt)}
               </span>
             </div>
-            <button type="button" onClick={onClose} className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Cerrar">
-              <X className="h-5 w-5" />
-            </button>
+            <StudioIconButton size="sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
+              <X className="h-4 w-4" />
+            </StudioIconButton>
           </div>
 
           {totals ? (
-            <div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-500">
-              <span className="flex items-center gap-1"><Mic className="h-3.5 w-3.5 text-violet-600" /> {number(totals.speech)} frases tuyas</span>
-              <span className="flex items-center gap-1"><MessageSquare className="h-3.5 w-3.5 text-sky-600" /> {number(totals.chat)} mensajes</span>
-              <span className="flex items-center gap-1"><ShoppingBag className="h-3.5 w-3.5 text-emerald-600" /> {number(totals.purchase)} compras</span>
+            <div className="flex flex-wrap gap-3 text-xs font-medium text-zinc-500">
+              <span className="flex items-center gap-1 tabular-nums">
+                <Mic className="h-3.5 w-3.5 text-zinc-700" /> {number(totals.speech)} frases tuyas
+              </span>
+              <span className="flex items-center gap-1 tabular-nums">
+                <MessageSquare className="h-3.5 w-3.5 text-sky-600" /> {number(totals.chat)} mensajes
+              </span>
+              <span className="flex items-center gap-1 tabular-nums">
+                <ShoppingBag className="h-3.5 w-3.5 text-emerald-600" /> {number(totals.purchase)} compras
+              </span>
             </div>
           ) : null}
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Segmented<Mode>
+            <StudioSegmented<Mode>
+              size="sm"
               value={mode}
               onChange={(m) => {
                 setMode(m);
@@ -147,17 +162,22 @@ export default function ConversationDrawer({ live, isOpen, onClose }: { live: Li
               }}
               options={[
                 { value: "all", label: "Voz + chat" },
-                { value: "voice", label: "🎙️ Solo mi voz" },
+                { value: "voice", label: "Solo mi voz" },
               ]}
             />
-            <label className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar palabra o @usuario" className={`${inputClass} pl-9`} />
-            </label>
-            <select
+            <StudioSearchInput
+              controlSize="sm"
+              value={query}
+              onChange={setQuery}
+              onClear={() => setQuery("")}
+              placeholder="Buscar palabra o @usuario"
+              containerClassName="flex-1"
+            />
+            <StudioSelect
+              controlSize="sm"
               value={from ?? ""}
               onChange={(e) => setFrom(e.target.value || null)}
-              className="h-10 rounded-xl border border-slate-200 bg-white px-2 text-sm text-slate-700"
+              className="sm:w-44"
               aria-label="Ir a la hora"
             >
               <option value="">Desde el inicio</option>
@@ -166,14 +186,14 @@ export default function ConversationDrawer({ live, isOpen, onClose }: { live: Li
                   Desde las {formatTime(iso)}
                 </option>
               ))}
-            </select>
+            </StudioSelect>
           </div>
         </header>
 
         <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5">
-          {error ? <p className="rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p> : null}
+          {error ? <StudioBanner tone="danger" className="mb-3">{error}</StudioBanner> : null}
           {!loading && !items.length && !error ? (
-            <p className="py-12 text-center text-sm text-slate-400">
+            <p className="py-12 text-center text-sm text-zinc-400">
               {q ? "Nada con esa búsqueda." : mode === "voice" ? "En este live no se grabó tu voz." : "Sin mensajes."}
             </p>
           ) : null}
@@ -185,12 +205,12 @@ export default function ConversationDrawer({ live, isOpen, onClose }: { live: Li
           </ol>
 
           <div ref={sentinelRef} className="flex justify-center py-4">
-            {loading ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : cursor ? (
-              <button type="button" onClick={() => fetchPage(cursor)} className="text-sm font-bold text-sky-700 hover:underline">
+            {loading ? <Loader2 className="h-5 w-5 animate-spin text-zinc-400" /> : cursor ? (
+              <button type="button" onClick={() => fetchPage(cursor)} className="text-xs font-semibold text-zinc-700 hover:text-zinc-950 hover:underline">
                 Cargar más
               </button>
             ) : items.length ? (
-              <span className="text-xs text-slate-400">Fin del live</span>
+              <span className="text-xs text-zinc-400">Fin del live</span>
             ) : null}
           </div>
         </div>
@@ -209,23 +229,25 @@ function Row({ item, prev, voiceMode, onShowChat }: { item: Item; prev?: Item; v
     <>
       {showClock ? (
         <li className="sticky top-0 z-10 flex justify-center py-1">
-          <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-slate-400 shadow-sm ring-1 ring-slate-100">{time}</span>
+          <span className="rounded-md border border-zinc-200 bg-white/95 px-2 py-0.5 text-[11px] font-medium tabular-nums text-zinc-400 shadow-sm">
+            {time}
+          </span>
         </li>
       ) : null}
 
       {item.kind === "speech" ? (
         <li className="flex justify-end">
           <div
-            className={`flex max-w-[88%] flex-col gap-1 rounded-2xl rounded-br-md px-3.5 py-2.5 text-white shadow-sm ${
-              item.assistant ? "bg-teal-600" : "bg-violet-600"
+            className={`flex max-w-[88%] flex-col gap-1 rounded-xl rounded-br-sm px-3.5 py-2.5 text-white shadow-sm ${
+              item.assistant ? "bg-sky-700" : "bg-zinc-900"
             }`}
           >
-            <span className={`flex items-center gap-1.5 text-[11px] font-bold ${item.assistant ? "text-teal-100" : "text-violet-200"}`}>
+            <span className={`flex items-center gap-1.5 text-[11px] font-medium ${item.assistant ? "text-sky-100" : "text-zinc-300"}`}>
               {item.assistant ? <>🤖 Ohara chan (leído por ti) · {time}</> : <><Mic className="h-3 w-3" /> Tú en voz · {time}</>}
             </span>
             <p className="whitespace-pre-wrap text-sm leading-relaxed">{item.text}</p>
             {voiceMode ? (
-              <button type="button" onClick={onShowChat} className="self-start text-xs font-bold text-violet-100 underline-offset-2 hover:underline">
+              <button type="button" onClick={onShowChat} className="self-start text-xs font-medium text-zinc-200 underline-offset-2 hover:underline">
                 Ver qué decía el chat →
               </button>
             ) : null}
@@ -233,38 +255,26 @@ function Row({ item, prev, voiceMode, onShowChat }: { item: Item; prev?: Item; v
         </li>
       ) : item.kind === "purchase" ? (
         <li className="flex justify-center">
-          <span className="flex max-w-[92%] items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
+          <span className="flex max-w-[92%] items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">
             <ShoppingBag className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{item.text}</span>
           </span>
         </li>
       ) : item.mine ? (
         <li className="flex justify-end">
-          <div className="flex max-w-[80%] flex-col gap-0.5 rounded-2xl rounded-br-md bg-violet-50 px-3 py-2 text-sm text-violet-950 ring-1 ring-violet-100">
-            <span className="text-[11px] font-bold text-violet-500">Tú en el chat · {time}</span>
+          <div className="flex max-w-[80%] flex-col gap-0.5 rounded-xl rounded-br-sm border border-zinc-200 bg-zinc-100 px-3 py-2 text-sm text-zinc-900">
+            <span className="text-[11px] font-medium text-zinc-500">Tú en el chat · {time}</span>
             <span className="whitespace-pre-wrap">{item.text}</span>
           </div>
         </li>
       ) : (
         <li className="flex items-start gap-2">
-          <Initial url={item.avatarUrl} name={item.username ?? "?"} />
-          <div className="flex min-w-0 max-w-[80%] flex-col rounded-2xl rounded-tl-md bg-slate-100 px-3 py-1.5 text-sm text-slate-800">
-            <span className="text-[11px] font-bold text-sky-700">@{item.username ?? "alguien"}</span>
+          <Avatar name={item.username ?? "?"} url={item.avatarUrl} size={28} />
+          <div className="flex min-w-0 max-w-[80%] flex-col rounded-xl rounded-tl-sm border border-zinc-200/80 bg-zinc-50 px-3 py-1.5 text-sm text-zinc-800">
+            <span className="text-[11px] font-semibold text-zinc-600">@{item.username ?? "alguien"}</span>
             <span className="whitespace-pre-wrap break-words">{item.text}</span>
           </div>
         </li>
       )}
     </>
-  );
-}
-
-function Initial({ url, name }: { url: string | null; name: string }) {
-  if (url) {
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" className="mt-0.5 h-7 w-7 shrink-0 rounded-full object-cover" loading="lazy" />;
-  }
-  return (
-    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-[11px] font-black uppercase text-slate-600">
-      {name.slice(0, 1)}
-    </span>
   );
 }

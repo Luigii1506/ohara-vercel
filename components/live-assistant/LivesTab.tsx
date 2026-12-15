@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Film, HelpCircle, MessagesSquare, Play, Sparkles, Tv, Users } from "lucide-react";
+import { ChevronDown, Film, HelpCircle, Loader2, MessagesSquare, MoreHorizontal, Play, RefreshCw, Tv, Users } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { StudioBanner, StudioIconButton, StudioToolbar } from "@/components/studio/ui";
 import ConversationDrawer from "./ConversationDrawer";
 import RecordingDrawer from "./RecordingDrawer";
 import {
@@ -66,6 +68,8 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
   const lives = useApi<{ lives: LiveItem[] }>("view=lives");
   const { busy, run } = useBusy();
   const [report, setReport] = useState<string[] | null>(null);
+  const [hideTests, setHideTests] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const runOp = (key: string, body: Record<string, unknown>) =>
     run(key, async () => {
@@ -77,35 +81,90 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
     });
 
   const list = lives.data?.lives ?? [];
+  const isTiny = (l: LiveItem) => !l.online && l.chats < 30;
+  const testCount = list.filter(isTiny).length;
+  const visible = hideTests && testCount < list.length ? list.filter((l) => !isTiny(l)) : list;
 
   return (
     <div className="flex flex-col gap-4">
-      <Card
-        title="Procesamiento"
-        icon={Sparkles}
-        description="Corre solo cada minuto. En vivo: resumen y perfiles de quien escribe. Al terminar un live: su resumen completo, todos los perfiles y el lore."
-      >
-        <div className="flex flex-wrap gap-2">
-          <Button icon={Play} busy={busy === "now"} disabled={busy !== null} onClick={() => runOp("now", { what: "now" })}>
-            Procesar ahora
-          </Button>
-          <Button variant="soft" icon={Users} busy={busy === "profiles"} disabled={busy !== null} onClick={() => runOp("profiles", { what: "profiles" })}>
-            Actualizar perfiles
-          </Button>
-        </div>
-        {busy ? <p className="block text-xs text-zinc-500">Puede tardar hasta un minuto…</p> : null}
-        {report ? (
-          <ul className="flex flex-col gap-1 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-700">
+      <StudioToolbar
+        left={
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-xs font-medium tabular-nums text-zinc-500">
+              {lives.data ? `${visible.length} live${visible.length === 1 ? "" : "s"}` : "Cargando…"}
+            </span>
+            {testCount > 0 && testCount < list.length ? (
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-zinc-600">
+                <input
+                  type="checkbox"
+                  checked={hideTests}
+                  onChange={(e) => setHideTests(e.target.checked)}
+                  className="accent-zinc-900"
+                />
+                Ocultar de prueba ({testCount})
+              </label>
+            ) : null}
+            {busy ? (
+              <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Procesando…
+              </span>
+            ) : null}
+          </div>
+        }
+        right={
+          <>
+            <StudioIconButton variant="secondary" onClick={lives.reload} aria-label="Actualizar" title="Actualizar">
+              <RefreshCw className={`h-4 w-4 ${lives.loading ? "animate-spin" : ""}`} />
+            </StudioIconButton>
+            <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+              <PopoverTrigger asChild>
+                <StudioIconButton variant="secondary" aria-label="Mantenimiento de resúmenes" title="Mantenimiento de resúmenes">
+                  <MoreHorizontal className="h-4 w-4" />
+                </StudioIconButton>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-60 rounded-xl border-zinc-200 p-1.5 shadow-lg">
+                <p className="px-2.5 pb-1.5 pt-1 text-[11px] text-zinc-400">El resumen corre solo cada minuto.</p>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    runOp("now", { what: "now" });
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-45"
+                >
+                  <Play className="h-3.5 w-3.5 text-zinc-400" /> Procesar ahora
+                </button>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    runOp("profiles", { what: "profiles" });
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-45"
+                >
+                  <Users className="h-3.5 w-3.5 text-zinc-400" /> Actualizar perfiles
+                </button>
+              </PopoverContent>
+            </Popover>
+          </>
+        }
+      />
+
+      {report ? (
+        <StudioBanner tone="info" onDismiss={() => setReport(null)}>
+          <ul className="flex flex-col gap-0.5 text-xs">
             {report.map((line, i) => (
               <li key={i}>{line}</li>
             ))}
           </ul>
-        ) : null}
-      </Card>
+        </StudioBanner>
+      ) : null}
 
       {lives.error ? <ErrorNote onRetry={lives.reload}>{lives.error}</ErrorNote> : null}
       {lives.loading && !lives.data ? <Spinner /> : null}
-      {lives.data && !list.length ? (
+      {lives.data && !visible.length ? (
         <Card>
           <Empty icon={Tv} title="Todavía no hay lives">
             Cuando la extensión lea tu primer live, aquí aparece con su resumen.
@@ -113,7 +172,7 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
         </Card>
       ) : null}
 
-      {list.map((live, i) => (
+      {visible.map((live, i) => (
         <LiveCard
           key={live.liveId}
           live={live}
@@ -137,9 +196,11 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" /> En vivo
     </Chip>
   ) : d?.consolidatedAt ? (
-    <Chip tone="border-emerald-200 bg-emerald-50 text-emerald-700">Procesado</Chip>
+    <Chip tone="border-emerald-200 bg-emerald-50 text-emerald-700">Resumido</Chip>
   ) : (
-    <Chip tone="border-amber-200 bg-amber-50 text-amber-800">{live.backlog ? `${number(live.backlog)} por resumir` : "Falta el lore"}</Chip>
+    <Chip tone="border-amber-200 bg-amber-50 text-amber-800">
+      {live.backlog ? `${number(live.backlog)} pendientes` : "Pendiente de resumir"}
+    </Chip>
   );
 
   return (
@@ -249,9 +310,9 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
           {!live.online && !d?.consolidatedAt ? (
             <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
               <Button size="sm" variant="soft" icon={Play} busy={busy === `finish:${live.liveId}`} disabled={busy !== null} onClick={onFinish}>
-                Terminar de procesar
+                Generar resumen completo
               </Button>
-              <span className="text-xs text-zinc-500">Resumen completo, perfiles y lore de este live.</span>
+              <span className="text-xs text-zinc-500">Resumen final, perfiles y lore de este live.</span>
             </div>
           ) : null}
         </div>

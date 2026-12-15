@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Bot, Brain, Eye, Radio, RefreshCw, Tv, Users } from "lucide-react";
+import { ArrowUpRight, BookOpen, Bot, Brain, Eye, RefreshCw, Tv, Users } from "lucide-react";
 import { StudioIconButton, StudioPage, StudioTabs } from "@/components/studio/ui";
 import LivesTab from "./LivesTab";
 import LoreTab from "./LoreTab";
@@ -21,7 +21,7 @@ const TABS = [
   { key: "lives", label: "Lives", icon: Tv },
   { key: "lore", label: "Lore", icon: BookOpen },
   { key: "muse", label: "Muse", icon: Bot },
-  { key: "preview", label: "Vista previa", icon: Eye },
+  { key: "preview", label: "Probar", icon: Eye },
 ] as const;
 export type AssistantTab = (typeof TABS)[number]["key"];
 type Tab = AssistantTab;
@@ -104,7 +104,7 @@ export default function LiveAssistantClient({
   );
 }
 
-/** Cuatro tarjetas: live, Muse, memoria y comunidad. */
+/** Tres tarjetas propias de Muse: conexión, memoria y comunidad (el estado Live ya está en el header de Studio). */
 function StatusStrip({
   overview: o,
   onOpen,
@@ -115,11 +115,11 @@ function StatusStrip({
   onCommunity: () => void;
 }) {
   const tile = "flex min-w-0 flex-col gap-0.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-3 text-left transition-colors hover:border-zinc-300";
-  const label = "flex items-center gap-1.5 text-[11px] font-medium text-zinc-500";
+  const label = "flex items-center justify-between gap-1.5 text-[11px] font-medium text-zinc-500";
   if (!o) {
     return (
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
           <div key={i} className="h-[78px] animate-pulse rounded-xl border border-zinc-200 bg-white" />
         ))}
       </div>
@@ -133,32 +133,12 @@ function StatusStrip({
   );
 
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-      <button type="button" onClick={() => onOpen("lives")} className={tile}>
-        <span className={label}>
-          <Radio className="h-3.5 w-3.5" /> Live
-        </span>
-        {o.live?.online ? (
-          <>
-            <span className="flex items-center gap-1.5 text-base font-semibold text-rose-600">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" /> En vivo
-            </span>
-            <span className="truncate text-xs text-zinc-500">
-              desde {formatTime(o.live.startedAt)}
-              {o.live.viewerCount != null ? ` · ${o.live.viewerCount} viendo` : ""}
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="text-base font-semibold text-zinc-950">Apagado</span>
-            <span className="truncate text-xs text-zinc-500">{o.live ? `último: ${formatDay(o.live.lastSeenAt)}` : "sin lives"}</span>
-          </>
-        )}
-      </button>
-
+    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
       <button type="button" onClick={() => onOpen("muse")} className={tile}>
         <span className={label}>
-          <Bot className="h-3.5 w-3.5" /> Muse
+          <span className="flex items-center gap-1.5">
+            <Bot className="h-3.5 w-3.5" /> Muse
+          </span>
         </span>
         <span
           className={`text-base font-semibold ${rejected ? "text-rose-600" : connected ? "text-emerald-600" : hasKey ? "text-amber-600" : "text-zinc-950"}`}
@@ -169,16 +149,19 @@ function StatusStrip({
           {rejected
             ? `intento ${ago(o.config.lastRejectAt)} · ver por qué`
             : connected
-              ? `usado ${ago(o.config.lastCallAt)}`
+              ? `usado ${ago(o.config.lastCallAt)} · ${number(o.config.callCount)} llamadas`
               : hasKey
                 ? "agrega el conector en Muse"
                 : "crea la llave"}
         </span>
       </button>
 
-      <button type="button" onClick={() => onOpen("lives")} className={tile}>
+      <button type="button" onClick={() => onOpen("lives")} className={tile} title="Ir a Historial de lives">
         <span className={label}>
-          <Brain className="h-3.5 w-3.5" /> Memoria
+          <span className="flex items-center gap-1.5">
+            <Brain className="h-3.5 w-3.5" /> Memoria
+          </span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-zinc-400" />
         </span>
         <span className="text-base font-semibold tabular-nums text-zinc-950">{o.stats.digests} lives</span>
         <span className="truncate text-xs text-zinc-500">
@@ -187,9 +170,12 @@ function StatusStrip({
         </span>
       </button>
 
-      <button type="button" onClick={onCommunity} className={tile} title="Cada persona está en Clientes">
+      <button type="button" onClick={onCommunity} className={tile} title="Ver comunidad en Clientes">
         <span className={label}>
-          <Users className="h-3.5 w-3.5" /> Comunidad
+          <span className="flex items-center gap-1.5">
+            <Users className="h-3.5 w-3.5" /> Comunidad
+          </span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-zinc-400" />
         </span>
         <span className="text-base font-semibold tabular-nums text-zinc-950">{number(o.stats.viewers)} personas</span>
         <span className="truncate text-xs text-zinc-500">

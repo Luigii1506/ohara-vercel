@@ -2,17 +2,19 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Ban, ChevronDown, ChevronRight, Crown, Link2, FolderOpen, MapPin, Radio, RefreshCw, Sparkles, StickyNote, Users, X } from "lucide-react";
+import { Ban, ChevronDown, ChevronRight, Crown, Link2, FolderOpen, MapPin, Radio, RefreshCw, Sparkles, StickyNote, Users } from "lucide-react";
 import { Avatar } from "@/components/live-stream/ui";
 import VipDrawer from "@/components/customers/VipDrawer";
 import {
   StudioBadge,
   StudioBanner,
   StudioButton,
+  StudioCard,
   StudioEmpty,
   StudioIconButton,
   StudioPage,
   StudioSearchInput,
+  StudioSegmented,
   StudioSelect,
   StudioToolbar,
 } from "@/components/studio/ui";
@@ -161,6 +163,11 @@ export default function CustomersClient() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("recent");
+  const [limit, setLimit] = useState(200);
+
+  useEffect(() => {
+    setLimit(200);
+  }, [query, filter, sort]);
 
   const load = async () => {
     setLoading(true);
@@ -225,7 +232,10 @@ export default function CustomersClient() {
             ? b.messages - a.messages
             : sort === "lives"
               ? b.lives - a.lives
-              : lastActivity(b) - lastActivity(a)
+              : sort === "new"
+                ? (b.firstSeenAt ? Date.parse(b.firstSeenAt) : lastActivity(b)) -
+                  (a.firstSeenAt ? Date.parse(a.firstSeenAt) : lastActivity(a))
+                : lastActivity(b) - lastActivity(a)
       );
   }, [items, query, filter, sort]);
 
@@ -234,14 +244,7 @@ export default function CustomersClient() {
       <VipDrawer open={showVips} onClose={() => setShowVips(false)} vips={vips} act={vipAct} busy={vipBusy} />
 
       {error && (
-        <StudioBanner
-          tone="danger"
-          action={
-            <StudioIconButton size="sm" variant="ghost" onClick={() => setError(null)} aria-label="Cerrar">
-              <X className="h-3.5 w-3.5" />
-            </StudioIconButton>
-          }
-        >
+        <StudioBanner tone="danger" onDismiss={() => setError(null)}>
           {error}
         </StudioBanner>
       )}
@@ -258,9 +261,9 @@ export default function CustomersClient() {
             placeholder="Buscar por nombre o @usuario…"
             containerClassName="min-w-[200px] flex-1"
           />
-          <StudioButton variant="secondary" onClick={() => setShowVips(true)} aria-label="VIPs">
+          <StudioButton variant="secondary" onClick={() => setShowVips(true)} aria-label="Gestionar VIPs">
             <Crown className="h-3.5 w-3.5 text-amber-500" />
-            <span>VIPs</span>
+            <span>Gestionar VIPs</span>
             <StudioBadge tone="warning">{vips.filter((v) => v.active).length}</StudioBadge>
           </StudioButton>
           <StudioSelect
@@ -281,26 +284,16 @@ export default function CustomersClient() {
         </StudioToolbar>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1">
-            {FILTERS.map((f) => {
-              const active = filter === f.key;
-              return (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => setFilter(f.key)}
-                  className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-                    active
-                      ? "border-zinc-900 bg-zinc-900 text-white"
-                      : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950"
-                  }`}
-                >
-                  {f.label}
-                  <span className={`tabular-nums ${active ? "text-zinc-300" : "text-zinc-400"}`}>{counts[f.key]}</span>
-                </button>
-              );
-            })}
-          </div>
+          <StudioSegmented
+            size="sm"
+            value={filter}
+            onChange={setFilter}
+            options={FILTERS.filter((f) => f.key !== "optout" || counts.optout > 0 || filter === "optout").map((f) => ({
+              value: f.key,
+              label: f.label,
+              count: counts[f.key],
+            }))}
+          />
           {items ? (
             <span className="text-xs tabular-nums text-zinc-500">
               {visible.length === counts.all ? `${counts.all} personas` : `${visible.length} de ${counts.all}`}
@@ -316,19 +309,30 @@ export default function CustomersClient() {
           ))}
         </div>
       ) : visible.length === 0 ? (
-        <StudioEmpty
-          icon={Users}
-          title={query ? `Nadie con “${query}”` : "Sin resultados"}
-          description={query ? "Prueba buscando por otro nombre o usuario." : "Todavía no hay personas en esta categoría."}
-        />
+        <StudioCard>
+          <StudioEmpty
+            icon={Users}
+            title={query ? `Nadie con “${query}”` : "Sin resultados"}
+            description={query ? "Prueba buscando por otro nombre o usuario." : "Todavía no hay personas en esta categoría."}
+          />
+        </StudioCard>
       ) : (
-        <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-          {visible.slice(0, 400).map((c) => (
-            <li key={c.id}>
-              <CustomerRow customer={c} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+            {visible.slice(0, limit).map((c) => (
+              <li key={c.id}>
+                <CustomerRow customer={c} />
+              </li>
+            ))}
+          </ul>
+          {visible.length > limit ? (
+            <div className="flex justify-center pt-1">
+              <StudioButton variant="secondary" size="sm" onClick={() => setLimit((n) => n + 200)}>
+                Mostrar más ({visible.length - limit} restantes)
+              </StudioButton>
+            </div>
+          ) : null}
+        </>
       )}
     </StudioPage>
   );
@@ -413,8 +417,16 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
           <b className="truncate text-sm font-semibold text-zinc-950">{c.name}</b>
-          {onPalmstreet && <Radio className="h-3 w-3 shrink-0 text-rose-500" aria-label="Palmstreet" />}
-          {onFolder && <FolderOpen className="h-3 w-3 shrink-0 text-sky-500" aria-label="Carpeta" />}
+          {onPalmstreet && (
+            <span title="Palmstreet" className="shrink-0">
+              <Radio className="h-3 w-3 text-rose-500" aria-label="Palmstreet" />
+            </span>
+          )}
+          {onFolder && (
+            <span title="Carpeta" className="shrink-0">
+              <FolderOpen className="h-3 w-3 text-sky-500" aria-label="Carpeta" />
+            </span>
+          )}
         </span>
         {c.optOut ? (
           <span className="flex min-w-0 items-center gap-1 text-xs text-rose-600">
@@ -427,9 +439,21 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
           {seen && <span className="shrink-0">{seen}</span>}
           {c.messages > 0 && <span className="shrink-0 tabular-nums">{c.messages.toLocaleString("es-MX")} msgs</span>}
           {c.lives > 1 && <span className="shrink-0 tabular-nums">{c.lives} lives</span>}
-          {c.hasMuse && <Sparkles className="h-3 w-3 shrink-0 text-zinc-400" aria-label="Perfil de Muse" />}
-          {c.hasAddress && <MapPin className="h-3 w-3 shrink-0 text-emerald-500" aria-label="Tiene dirección" />}
-          {(c.hasNotes || c.museNotes) && <StickyNote className="h-3 w-3 shrink-0 text-amber-500" aria-label="Tiene notas" />}
+          {c.hasMuse && (
+            <span title="Tiene perfil de Muse" className="shrink-0">
+              <Sparkles className="h-3 w-3 text-zinc-400" aria-label="Perfil de Muse" />
+            </span>
+          )}
+          {c.hasAddress && (
+            <span title="Tiene dirección guardada" className="shrink-0">
+              <MapPin className="h-3 w-3 text-emerald-500" aria-label="Tiene dirección" />
+            </span>
+          )}
+          {(c.hasNotes || c.museNotes) && (
+            <span title="Tiene notas" className="shrink-0">
+              <StickyNote className="h-3 w-3 text-amber-500" aria-label="Tiene notas" />
+            </span>
+          )}
         </span>
       </span>
       {c.stats.salesCount > 0 && (

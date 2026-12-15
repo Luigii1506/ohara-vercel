@@ -4,9 +4,7 @@ import ConfirmQueueCard from "./ConfirmQueueCard";
 import FormSubmissionsCard from "./FormSubmissionsCard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
   Check,
-  ChevronDown,
   ClipboardCopy,
   ExternalLink,
   Link2,
@@ -15,24 +13,27 @@ import {
   PackageCheck,
   Pencil,
   RefreshCw,
+  SlidersHorizontal,
   Truck,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { customerHrefForViewer } from "@/lib/customers/links";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { Avatar, EmptyState, money } from "@/components/live-stream/ui";
+import { Avatar, money } from "@/components/live-stream/ui";
 import {
   StudioBadge,
   StudioBanner,
   StudioButton,
   StudioCard,
+  StudioEmpty,
+  StudioField,
   StudioIconButton,
   StudioInput,
   StudioSegmented,
   StudioSelect,
   StudioStat,
-  studioControlClass,
+  StudioToolbar,
 } from "@/components/studio/ui";
 import {
   addressText,
@@ -44,7 +45,15 @@ import {
   type ParcelPreset,
 } from "@/lib/shipping/address";
 import { AddressFields, AddressSummary, toDraft, type AddressDraft } from "./AddressFields";
-import { extensionCanMessage, extensionReady, extensionVersion, EXT_LATEST_VERSION, EXT_MIN_VERSION, JT_ORDER_URL, sendGuideToExtension } from "./extensionBridge";
+import {
+  extensionCanMessage,
+  extensionReady,
+  EXT_LATEST_VERSION,
+  EXT_MIN_VERSION,
+  JT_ORDER_URL,
+  sendGuideToExtension,
+  useExtensionVersion,
+} from "./extensionBridge";
 
 /**
  * Envíos del live (/studio/en-vivo/stream → Envíos): quién compró, si ya tenemos
@@ -103,8 +112,10 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [toast, setToast] = useState<string | null>(null);
-  const [editing, setEditing] = useState<Buyer | null>(null);
-  const [ext, setExt] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ username: string; userId: string | null; address: AddressInput | null } | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [syncKey, setSyncKey] = useState(0);
+  const ext = useExtensionVersion();
   const inFlight = useRef(false);
 
   const load = useCallback(async () => {
@@ -144,25 +155,11 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
     };
   }, [load, mode]);
 
-  // ¿Está la extensión? (marca <html data-ohara-ext>).
-  useEffect(() => {
-    const read = () => setExt(extensionVersion());
-    read();
-    const onMessage = (event: MessageEvent) => {
-      if (event.source === window && (event.data as { source?: string })?.source === "ohara-ext") read();
-    };
-    window.addEventListener("message", onMessage);
-    const t = window.setTimeout(read, 1500);
-    return () => {
-      window.removeEventListener("message", onMessage);
-      window.clearTimeout(t);
-    };
-  }, []);
-
   const flash = (text: string) => {
     setToast(text);
     window.setTimeout(() => setToast((current) => (current === text ? null : current)), 2600);
   };
+  const bumpSync = () => setSyncKey((k) => k + 1);
 
   const buyers = data?.buyers ?? [];
   const counts = useMemo(
@@ -182,7 +179,8 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
 
   return (
     <section className="flex flex-col gap-4">
-      <ExtensionBanner version={ext} />
+      {/* Solo avisamos si falta la extensión o está desactualizada (si está bien, el header de Studio ya lo indica). */}
+      {!extensionReady(ext) || !extensionCanMessage(ext) ? <ExtensionWarning version={ext} /> : null}
 
       {mode === "live" ? (
         <div className="grid grid-cols-3 gap-3">
@@ -190,20 +188,31 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
           <StudioStat label="Con dirección" value={data ? buyers.length - counts.missing : "—"} />
           <StudioStat label="Guías hechas" value={data ? counts.done : "—"} />
         </div>
-      ) : (
-        <StudioBanner tone="neutral">
-          Las guías se hacen en <b>Ventas</b>: cada comprador trae su dirección, «Generar guía» con todo lo que tiene sin enviar y
-          el número de guía, que lo marca enviado. Aquí llegan las direcciones.
-        </StudioBanner>
-      )}
+      ) : null}
 
-      <OpenFormCard />
+      {/* Barra compacta superior: link público /envio + ajustes J&T en modal */}
+      <OpenFormToolbar
+        onOpenSettings={data ? () => setSettingsOpen(true) : undefined}
+        settingsSummary={data ? `${data.settings.presets.length} tamaños · ${data.settings.defaults.service}` : undefined}
+      />
 
       {data?.drafts.length ? <DraftsCard drafts={data.drafts} buyers={buyers} onDone={load} flash={flash} /> : null}
 
       <div className={mode === "addresses" ? "grid grid-cols-1 items-start gap-4 lg:grid-cols-2" : "flex flex-col gap-4"}>
-        <FormSubmissionsCard flash={flash} />
-        <ConfirmQueueCard ext={ext} flash={flash} />
+        <ConfirmQueueCard
+          ext={ext}
+          flash={flash}
+          refreshKey={syncKey}
+          onSynced={bumpSync}
+          onEditAddress={(row) =>
+            setEditing({
+              username: row.username,
+              userId: row.userId,
+              address: row.review?.current ?? null,
+            })
+          }
+        />
+        <FormSubmissionsCard flash={flash} refreshKey={syncKey} onSynced={bumpSync} />
       </div>
 
       {mode === "live" ? (
@@ -227,9 +236,17 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
             </div>
 
             {!data.liveId ? (
-              <EmptyState icon={Truck} title="Sin live" text="Cuando haya compras en un live, aquí aparece cada comprador para su guía." />
+              <StudioCard>
+                <StudioEmpty icon={Truck} title="Sin live" description="Cuando haya compras en un live, aquí aparece cada comprador para su guía." />
+              </StudioCard>
             ) : visible.length === 0 ? (
-              <EmptyState icon={Truck} title="Nadie aquí" text={buyers.length ? "Cambia el filtro para ver a los demás." : "Todavía no hay compras en este live."} />
+              <StudioCard>
+                <StudioEmpty
+                  icon={Truck}
+                  title="Nadie aquí"
+                  description={buyers.length ? "Cambia el filtro para ver a los demás." : "Todavía no hay compras en este live."}
+                />
+              </StudioCard>
             ) : (
               <div className="grid gap-3 lg:grid-cols-2">
                 {visible.map((buyer) => (
@@ -250,7 +267,18 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
         )
       ) : null}
 
-      {data ? <SettingsCard settings={data.settings} onSaved={load} flash={flash} /> : null}
+      {data ? (
+        <SettingsDialog
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          settings={data.settings}
+          onSaved={() => {
+            setSettingsOpen(false);
+            load();
+          }}
+          flash={flash}
+        />
+      ) : null}
 
       <EditAddressDialog
         buyer={editing}
@@ -258,6 +286,7 @@ export default function ShippingTab({ liveId, mode = "live" }: { liveId: string 
         onSaved={() => {
           setEditing(null);
           load();
+          bumpSync();
           flash("Dirección guardada");
         }}
       />
@@ -459,52 +488,53 @@ function BuyerCard({
 
 // ─── Extensión ─────────────────────────────────────────────────────────────
 
-function ExtensionBanner({ version }: { version: string | null }) {
-  if (extensionReady(version) && extensionCanMessage(version)) {
-    return (
-      <StudioBanner tone="success">
-        <span className="inline-flex items-center gap-1.5">
-          <Check className="h-3.5 w-3.5 shrink-0" />
-          Extensión lista (v{version}): «Generar guía» llena J&T sola y «Mandar link» deja el mensaje escrito en Palmstreet.
-        </span>
-      </StudioBanner>
-    );
-  }
+function ExtensionWarning({ version }: { version: string | null }) {
   return (
     <StudioBanner tone="warning">
-      <span className="inline-flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        <span>
-          {version ? `Tienes la extensión v${version}.` : "No veo la extensión Ohara Live en este navegador."} Instala la{" "}
-          <b>v{EXT_LATEST_VERSION}</b> (integrations/chrome-extension) y recarga: llena J&T sola y deja escrito el mensaje del link en
-          Palmstreet. Mientras, «Generar guía» copia la dirección para el «Relleno inteligente» de J&T y «Mandar link» copia el mensaje.
-        </span>
-      </span>
+      {version ? `Extensión v${version} desactualizada.` : "Extensión Ohara Live no detectada."} Actualiza a{" "}
+      <b>v{EXT_LATEST_VERSION}</b> para llenar J&amp;T y abrir el chat de Palmstreet automático (mientras, los botones copian el texto).
     </StudioBanner>
   );
 }
 
 // ─── Formulario abierto + pendientes ───────────────────────────────────────
 
-function OpenFormCard() {
+function OpenFormToolbar({
+  onOpenSettings,
+  settingsSummary,
+}: {
+  onOpenSettings?: () => void;
+  settingsSummary?: string;
+}) {
   const [copied, setCopied] = useState(false);
   const url = typeof window === "undefined" ? "/envio" : `${window.location.origin}/envio`;
   return (
-    <StudioBanner
-      tone="info"
-      action={
-        <StudioButton
-          size="sm"
-          variant="secondary"
-          onClick={() => navigator.clipboard.writeText(url).then(() => setCopied(true))}
-        >
-          {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <ClipboardCopy className="h-3.5 w-3.5" />}
-          {copied ? "Copiado" : "Copiar link"}
-        </StudioButton>
-      }
-    >
-      <b>Link para todos:</b> <span className="font-mono text-xs">{url}</span> — ponen su usuario, teléfono y colonia y se junta con la dirección de su pedido. Otra dirección o un teléfono distinto te llegan a revisar.
-    </StudioBanner>
+    <StudioCard className="px-4 py-3">
+      <StudioToolbar>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-zinc-900">Link para todos</span>
+          <code className="truncate rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 font-mono text-xs text-zinc-700">{url}</code>
+          <StudioButton
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              navigator.clipboard.writeText(url).then(() => {
+                setCopied(true);
+                window.setTimeout(() => setCopied(false), 2000);
+              });
+            }}
+          >
+            {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <ClipboardCopy className="h-3.5 w-3.5" />}
+            {copied ? "Copiado" : "Copiar link"}
+          </StudioButton>
+        </div>
+        {onOpenSettings ? (
+          <StudioButton size="sm" variant="secondary" onClick={onOpenSettings} title={settingsSummary}>
+            <SlidersHorizontal className="h-3.5 w-3.5" /> Ajustes J&amp;T
+          </StudioButton>
+        ) : null}
+      </StudioToolbar>
+    </StudioCard>
   );
 }
 
@@ -512,9 +542,9 @@ function DraftsCard({ drafts, buyers, onDone, flash }: { drafts: Draft[]; buyers
   return (
     <StudioCard className="border-amber-200 bg-amber-50/40 p-4">
       <div className="flex flex-col gap-1">
-        <span className="text-sm font-semibold text-zinc-950">Por confirmar ({drafts.length})</span>
+        <span className="text-sm font-semibold text-zinc-950">Códigos pendientes (!envio) ({drafts.length})</span>
         <span className="text-xs text-zinc-600">
-          Llenaron el link para todos pero aún no escriben su código en el chat. Si te lo mandaron por mensaje, confírmala tú.
+          Llenaron el formulario con código viejo sin confirmar en el chat. Si te lo pasaron por mensaje, confírmalo aquí.
         </span>
       </div>
       <ul className="mt-3 flex flex-col gap-2">
@@ -642,11 +672,15 @@ export function EditAddressDialog({
 
 // ─── Ajustes de la guía ────────────────────────────────────────────────────
 
-function SettingsCard({
+function SettingsDialog({
+  open,
+  onClose,
   settings,
   onSaved,
   flash,
 }: {
+  open: boolean;
+  onClose: () => void;
   settings: Overview["settings"];
   onSaved: () => void;
   flash: (t: string) => void;
@@ -658,7 +692,7 @@ function SettingsCard({
   useEffect(() => {
     setDefaults(settings.defaults);
     setPresets(settings.presets);
-  }, [settings]);
+  }, [settings, open]);
 
   const save = async () => {
     setBusy(true);
@@ -668,90 +702,89 @@ function SettingsCard({
     if (res.ok) onSaved();
   };
   const setPreset = (i: number, patch: Partial<ParcelPreset>) => setPresets((list) => list.map((p, j) => (j === i ? { ...p, ...patch } : p)));
-  const input = `${studioControlClass} h-8 px-2.5 text-xs`;
 
   return (
-    <details className="group rounded-xl border border-zinc-200 bg-white">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3">
-        <span className="flex flex-col">
-          <span className="text-sm font-semibold text-zinc-950">Ajustes de la guía J&amp;T</span>
-          <span className="text-xs text-zinc-500">
-            {defaults.itemType} · «{defaults.content}» · {defaults.payment} · {defaults.service} · seguro {defaults.insured}
-          </span>
-        </span>
-        <ChevronDown className="h-4 w-4 text-zinc-400 transition group-open:rotate-180" />
-      </summary>
-      <div className="flex flex-col gap-4 border-t border-zinc-100 p-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
-            Tipo de artículo
-            <select value={defaults.itemType} onChange={(e) => setDefaults({ ...defaults, itemType: e.target.value })} className={input}>
-              {J_T_ITEM_TYPES.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
-            Contenido (máx. 20)
-            <input value={defaults.content} maxLength={20} onChange={(e) => setDefaults({ ...defaults, content: e.target.value })} className={input} />
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
-            Tipo de cobro
-            <select value={defaults.payment} onChange={(e) => setDefaults({ ...defaults, payment: e.target.value })} className={input}>
-              <option>PP_PM</option>
-              <option>PP_CASH</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
-            Tipo de servicio
-            <input value={defaults.service} onChange={(e) => setDefaults({ ...defaults, service: e.target.value })} className={input} />
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
-            Seguro
-            <select value={defaults.insured} onChange={(e) => setDefaults({ ...defaults, insured: e.target.value === "Sí" ? "Sí" : "No" })} className={input}>
-              <option>No</option>
-              <option>Sí</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
-            Observaciones
-            <input value={defaults.remarks} maxLength={256} onChange={(e) => setDefaults({ ...defaults, remarks: e.target.value })} className={input} />
-          </label>
-        </div>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-xl border-zinc-200">
+        <DialogTitle className="text-base font-semibold text-zinc-950">Ajustes de la guía J&amp;T</DialogTitle>
+        <div className="flex flex-col gap-4 pt-1">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <StudioField label="Tipo de artículo">
+              <StudioSelect controlSize="sm" value={defaults.itemType} onChange={(e) => setDefaults({ ...defaults, itemType: e.target.value })}>
+                {J_T_ITEM_TYPES.map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </StudioSelect>
+            </StudioField>
+            <StudioField label="Contenido (máx. 20)">
+              <StudioInput controlSize="sm" value={defaults.content} maxLength={20} onChange={(e) => setDefaults({ ...defaults, content: e.target.value })} />
+            </StudioField>
+            <StudioField label="Tipo de cobro">
+              <StudioSelect controlSize="sm" value={defaults.payment} onChange={(e) => setDefaults({ ...defaults, payment: e.target.value === "PP_CASH" ? "PP_CASH" : "PP_PM" })}>
+                <option value="PP_PM">PP_PM</option>
+                <option value="PP_CASH">PP_CASH</option>
+              </StudioSelect>
+            </StudioField>
+            <StudioField label="Tipo de servicio">
+              <StudioInput controlSize="sm" value={defaults.service} onChange={(e) => setDefaults({ ...defaults, service: e.target.value })} />
+            </StudioField>
+            <StudioField label="Seguro">
+              <StudioSelect controlSize="sm" value={defaults.insured} onChange={(e) => setDefaults({ ...defaults, insured: e.target.value === "Sí" ? "Sí" : "No" })}>
+                <option value="No">No</option>
+                <option value="Sí">Sí</option>
+              </StudioSelect>
+            </StudioField>
+            <StudioField label="Observaciones">
+              <StudioInput controlSize="sm" value={defaults.remarks} maxLength={256} onChange={(e) => setDefaults({ ...defaults, remarks: e.target.value })} />
+            </StudioField>
+          </div>
 
-        <div className="flex flex-col gap-2">
-          <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Tamaños de paquete</span>
-          {presets.map((p, i) => (
-            <div key={i} className="grid grid-cols-[1.6fr_repeat(4,1fr)_auto] items-center gap-1.5">
-              <input value={p.label} onChange={(e) => setPreset(i, { label: e.target.value })} className={input} placeholder="Nombre" />
-              <input type="number" step="0.1" value={p.weightKg} onChange={(e) => setPreset(i, { weightKg: Number(e.target.value) })} className={input} title="Peso (kg)" />
-              <input type="number" value={p.lengthCm} onChange={(e) => setPreset(i, { lengthCm: Number(e.target.value) })} className={input} title="Largo (cm)" />
-              <input type="number" value={p.widthCm} onChange={(e) => setPreset(i, { widthCm: Number(e.target.value) })} className={input} title="Ancho (cm)" />
-              <input type="number" value={p.heightCm} onChange={(e) => setPreset(i, { heightCm: Number(e.target.value) })} className={input} title="Alto (cm)" />
-              <StudioIconButton size="sm" variant="ghost" onClick={() => setPresets((list) => list.filter((_, j) => j !== i))} title="Quitar" aria-label="Quitar">
-                <X className="h-3.5 w-3.5" />
-              </StudioIconButton>
+          <div className="flex flex-col gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Tamaños de paquete</span>
+            <div className="grid grid-cols-[1.6fr_repeat(4,1fr)_32px] gap-1.5 px-0.5 text-[11px] font-medium text-zinc-400">
+              <span>Nombre</span>
+              <span>Peso (kg)</span>
+              <span>Largo</span>
+              <span>Ancho</span>
+              <span>Alto</span>
+              <span />
             </div>
-          ))}
-          <span className="text-[11px] text-zinc-400">Nombre · peso (kg) · largo · ancho · alto (cm)</span>
-          <button
-            type="button"
-            onClick={() => setPresets((list) => [...list, { key: `tam-${Date.now()}`, label: "Nuevo tamaño", weightKg: 1, lengthCm: 20, widthCm: 15, heightCm: 5 }])}
-            className="self-start text-xs font-medium text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-950"
-          >
-            + Agregar tamaño
-          </button>
-        </div>
+            {presets.map((p, i) => (
+              <div key={i} className="grid grid-cols-[1.6fr_repeat(4,1fr)_auto] items-center gap-1.5">
+                <StudioInput controlSize="sm" value={p.label} onChange={(e) => setPreset(i, { label: e.target.value })} placeholder="Nombre" />
+                <StudioInput controlSize="sm" type="number" step="0.1" value={p.weightKg} onChange={(e) => setPreset(i, { weightKg: Number(e.target.value) })} title="Peso (kg)" />
+                <StudioInput controlSize="sm" type="number" value={p.lengthCm} onChange={(e) => setPreset(i, { lengthCm: Number(e.target.value) })} title="Largo (cm)" />
+                <StudioInput controlSize="sm" type="number" value={p.widthCm} onChange={(e) => setPreset(i, { widthCm: Number(e.target.value) })} title="Ancho (cm)" />
+                <StudioInput controlSize="sm" type="number" value={p.heightCm} onChange={(e) => setPreset(i, { heightCm: Number(e.target.value) })} title="Alto (cm)" />
+                <StudioIconButton size="sm" variant="ghost" onClick={() => setPresets((list) => list.filter((_, j) => j !== i))} title="Quitar" aria-label="Quitar">
+                  <X className="h-3.5 w-3.5" />
+                </StudioIconButton>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => setPresets((list) => [...list, { key: `tam-${Date.now()}`, label: "Nuevo tamaño", weightKg: 1, lengthCm: 20, widthCm: 15, heightCm: 5 }])}
+              className="self-start text-xs font-medium text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-950"
+            >
+              + Agregar tamaño
+            </button>
+          </div>
 
-        <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
-          <a href={JT_ORDER_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900">
-            <ExternalLink className="h-3.5 w-3.5" /> Abrir J&amp;T
-          </a>
-          <StudioButton variant="primary" disabled={busy} onClick={save}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Guardar ajustes
-          </StudioButton>
+          <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+            <a href={JT_ORDER_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900">
+              <ExternalLink className="h-3.5 w-3.5" /> Abrir J&amp;T
+            </a>
+            <div className="flex gap-2">
+              <StudioButton variant="secondary" onClick={onClose}>
+                Cancelar
+              </StudioButton>
+              <StudioButton variant="primary" disabled={busy} onClick={save}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Guardar ajustes
+              </StudioButton>
+            </div>
+          </div>
         </div>
-      </div>
-    </details>
+      </DialogContent>
+    </Dialog>
   );
 }

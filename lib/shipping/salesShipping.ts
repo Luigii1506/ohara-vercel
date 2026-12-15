@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { jtPayload, type AddressInput } from "./address";
+import { jtPayload, LIMITS, type AddressInput } from "./address";
 import { PLATFORM, pickAddress } from "./links";
 import { addressesFor, buildParcel } from "./shipments";
 
@@ -134,9 +134,20 @@ export async function prepareSalesGuide(input: {
   const info = (await shippingForCustomers([{ customerId: customer.id, identities: customer.identities }])).get(customer.id)!;
   if (!info.palmstreet) return { ok: false as const, error: "No tiene cuenta de Palmstreet: escribe su dirección en J&T a mano." };
   if (info.state === "review") return { ok: false as const, error: "Cambió su dirección por el link: acéptala antes de la guía." };
-  if (!info.address) return { ok: false as const, error: "Falta su dirección completa (teléfono y colonia)." };
 
-  const address = pickAddress(info.address) as AddressInput;
+  // Sin dirección confirmada: la de su pedido en Palmstreet (sin teléfono: el dueño lo escribe en J&T).
+  let address: AddressInput;
+  const notes: string[] = [];
+  if (info.address) {
+    address = pickAddress(info.address) as AddressInput;
+  } else {
+    const fromPlatform = await platformAddressOf(customer.identities);
+    if (!fromPlatform) return { ok: false as const, error: "Falta su dirección: mándale su link o escríbela tú." };
+    address = fromPlatform;
+    notes.push("Dirección de su pedido en Palmstreet (no la ha confirmado).");
+    notes.push("Teléfono: Palmstreet no lo da, escríbelo tú.");
+    if (!address.colonia) notes.push("Colonia: elígela tú (Palmstreet no la trae).");
+  }
   const orderIds = keys.filter((k) => !k.startsWith("folder:")).map((k) => Number(k.split(":")[1]));
   const [parcel, orders] = await Promise.all([
     buildParcel(input.presetKey),
@@ -171,7 +182,37 @@ export async function prepareSalesGuide(input: {
       address,
       parcel,
       orderRef: numbers.length ? numbers.join(",") : `OHARA-${shipment.id}`,
+      notes,
     }),
+  };
+}
+
+/**
+ * La dirección que Palmstreet tiene del cliente (la más reciente de sus cuentas),
+ * en forma de guía: sin teléfono (Palmstreet no lo da). Colonia = la adivinada por
+ * el C.P. o lo que escribió en la línea 2 (J&T la busca en su lista).
+ */
+async function platformAddressOf(identities: { key: string; label: string }[]): Promise<AddressInput | null> {
+  const buyerKeys = identities.filter((identity) => identity.key.startsWith("ps:")).map((identity) => identity.key.slice(3));
+  if (!buyerKeys.length) return null;
+  const snap = await prisma.platformShippingSnapshot.findFirst({
+    where: { platform: PLATFORM, buyerKey: { in: buyerKeys } },
+    orderBy: { seenAt: "desc" },
+  });
+  if (!snap) return null;
+  const line2 = snap.line2?.replace(/\s+/g, " ").trim() || null;
+  const colonia = snap.coloniaGuess || line2 || "";
+  return {
+    recipientName: snap.recipientName.replace(/\s+/g, " ").trim().slice(0, LIMITS.recipientName),
+    phone: "",
+    email: null,
+    postalCode: snap.postalCode,
+    state: snap.state,
+    city: snap.city,
+    colonia,
+    street: snap.street,
+    interior: null,
+    references: line2 && line2 !== colonia ? line2.slice(0, LIMITS.references) : null,
   };
 }
 

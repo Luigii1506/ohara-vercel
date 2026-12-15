@@ -327,6 +327,9 @@ las 10 páginas sueltas en /admin eran confusas.
     `web` (solo carpeta, sin link).
   - «Generar guía» = `op: guide` de `/api/admin/sales`. Lleva TODO lo que tiene sin enviar, sin importar el filtro: una
     caja, `Shipment.saleKeys`, `liveId` null.
+  - En `extras` también sale la guía (decisión del dueño 2026-12-15): `platformAddressOf` usa la dirección de Palmstreet
+    (`PlatformShippingSnapshot`; colonia = `coloniaGuess` o la línea 2) con el teléfono VACÍO. La extensión 0.8.1 lo marca
+    en amarillo, deja el cursor ahí y muestra `payload.notes` («no la ha confirmado»). El dueño escribe el teléfono.
   - Pegar el número de guía = `op: tracking`: esas ventas quedan enviadas con esa guía.
   - «Mandar link», «Está bien, usarla» y editar usan `/api/admin/shipping`.
   - La pestaña Direcciones (`ShippingTab mode="addresses"`) queda con el formulario, Por confirmar, el link para todos,

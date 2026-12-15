@@ -119,13 +119,25 @@ export default function BuyerShipping({
       })) as { payload: Parameters<typeof sendGuideToExtension>[0] };
       const sent = extensionReady(ext) ? await sendGuideToExtension(res.payload) : false;
       onChanged();
-      if (sent) say("ok", "Abriendo J&T con todo escrito: revisa y da «Realizar pedido». Luego pega aquí el número de guía.");
+      if (sent)
+        say(
+          "ok",
+          info.address
+            ? "Abriendo J&T con todo escrito: revisa y da «Realizar pedido». Luego pega aquí el número de guía."
+            : "Abriendo J&T con la dirección de Palmstreet: escribe su teléfono, revisa y da «Realizar pedido»."
+        );
       else {
-        if (info.address) await navigator.clipboard.writeText(addressText(info.address)).catch(() => null);
+        const r = res.payload.receiver;
+        const text = info.address
+          ? addressText(info.address)
+          : [r.receiverName, r.receiverDetailedAddress, r.receiverAreaName ? `Col. ${r.receiverAreaName}` : "", `${r.city}, ${r.state}`, `C.P. ${r.receiverPostalCode}`, r.receiverAlternateAddress]
+              .filter(Boolean)
+              .join("\n");
+        await navigator.clipboard.writeText(text).catch(() => null);
         window.open(JT_ORDER_URL, "_blank", "noopener");
         say(
           "warn",
-          "La extensión no respondió (¿tienes la 0.8.0?). Copié la dirección: en J&T usa «Relleno inteligente de direcciones» y pégala."
+          "La extensión no respondió (¿tienes la 0.8.1?). Copié la dirección: en J&T usa «Relleno inteligente de direcciones» y pégala."
         );
       }
     });
@@ -180,9 +192,11 @@ export default function BuyerShipping({
             </>
           ) : info.state === "extras" ? (
             <>
-              <span className="font-semibold text-amber-950">Falta su teléfono y colonia</span>
+              <span className="font-semibold text-amber-950">
+                Dirección de Palmstreet{info.base ? ` · ${info.base.city}, ${info.base.state}` : ""}
+              </span>
               <span className="text-xs text-amber-900/90">
-                Tenemos la dirección de su pedido en Palmstreet{info.base ? ` (${info.base.city}, ${info.base.state})` : ""}: mándale su link.
+                Sin teléfono: la guía sale con esta dirección y el teléfono lo escribes tú en J&T. O mándale su link para que lo dé.
               </span>
             </>
           ) : (
@@ -216,7 +230,7 @@ export default function BuyerShipping({
             Corregirla yo
           </StudioButton>
         </div>
-      ) : info.state === "extras" || info.state === "missing" ? (
+      ) : info.state === "missing" || (info.state === "extras" && !unshipped.length) ? (
         <div className="flex flex-wrap gap-2">
           <StudioButton size="sm" variant={actionVariant} disabled={busy === "link"} onClick={sendLink}>
             {busy === "link" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
@@ -226,7 +240,7 @@ export default function BuyerShipping({
             Escribirla yo
           </StudioButton>
         </div>
-      ) : info.state === "ready" && unshipped.length ? (
+      ) : (info.state === "ready" || info.state === "extras") && unshipped.length ? (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <StudioSelect
@@ -260,7 +274,7 @@ export default function BuyerShipping({
             ) : null}
             {ps ? (
               <button type="button" onClick={sendLink} className="flex items-center gap-1 hover:text-zinc-900">
-                <Link2 className="h-3.5 w-3.5" /> Link para que la cambie
+                <Link2 className="h-3.5 w-3.5" /> {a ? "Link para que la cambie" : "Mandar link para su teléfono"}
               </button>
             ) : null}
           </div>

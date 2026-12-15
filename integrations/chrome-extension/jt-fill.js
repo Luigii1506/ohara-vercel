@@ -236,9 +236,14 @@
       return ok;
     };
     try {
+      // Avisos del panel (p. ej. "dirección de Palmstreet sin confirmar").
+      for (const text of payload.notes || []) lines.push({ warn: true, text });
       showBanner(payload, lines, "working");
       const r = payload.receiver;
-      for (const key of ["receiverName", "receiverMobilePhone"]) note(key, await type(key, r[key]), r[key]);
+      note("receiverName", await type("receiverName", r.receiverName), r.receiverName);
+      // Sin teléfono (dirección de Palmstreet): se deja vacío y en amarillo para que el dueño lo escriba.
+      if (r.receiverMobilePhone) note("receiverMobilePhone", await type("receiverMobilePhone", r.receiverMobilePhone), r.receiverMobilePhone);
+      else mark("receiverMobilePhone", false);
       if (r.receiverEmail) note("receiverEmail", await type("receiverEmail", r.receiverEmail));
 
       // C.P. → J&T llena estado y ciudad, y carga las colonias.
@@ -250,7 +255,9 @@
       } else if (r.state && !norm(stateField.value).includes(norm(r.state).split(" ")[0])) {
         lines.push({ warn: true, text: `Estado: J&T puso «${stateField.value}» y el cliente escribió «${r.state}»` });
       }
-      note("receiverAreaName", await pick("receiverAreaName", r.receiverAreaName, { fuzzy: true, timeout: 6000 }), r.receiverAreaName);
+      if (r.receiverAreaName) {
+        note("receiverAreaName", await pick("receiverAreaName", r.receiverAreaName, { fuzzy: true, timeout: 6000 }), r.receiverAreaName);
+      } else mark("receiverAreaName", false);
       note("receiverDetailedAddress", await type("receiverDetailedAddress", r.receiverDetailedAddress));
       if (r.receiverAlternateAddress) note("receiverAlternateAddress", await type("receiverAlternateAddress", r.receiverAlternateAddress));
 
@@ -272,6 +279,11 @@
       showBanner(payload, lines, lines.some((l) => l.warn) ? "warn" : "ok");
       const first = document.querySelector('[style*="outline: 3px solid"]');
       if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+      // Sin teléfono: el cursor queda ahí para escribirlo de una vez.
+      if (!r.receiverMobilePhone) {
+        const phone = fieldOf("receiverMobilePhone");
+        if (phone) phone.focus();
+      }
     } catch (error) {
       lines.push({ warn: true, text: `Se detuvo: ${error && error.message ? error.message : error}` });
       showBanner(payload, lines, "warn");

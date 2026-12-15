@@ -54,7 +54,7 @@ export const EXT_MESSAGE_MIN_VERSION = "0.7.0";
 export const extensionCanMessage = (version: string | null) => Boolean(version && newer(version, EXT_MESSAGE_MIN_VERSION));
 
 /** La que hay que instalar: desde la 0.8.0 el puente también corre en Ohara Studio (/studio). */
-export const EXT_LATEST_VERSION = "0.8.0";
+export const EXT_LATEST_VERSION = "0.8.1";
 
 /**
  * Abre el chat de Palmstreet del comprador con el mensaje ESCRITO (no enviado).

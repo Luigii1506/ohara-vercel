@@ -44,6 +44,7 @@ function renderStatus(status = {}, note) {
   );
   if (status.lastStockAt) line("", `Stock de productos: ${status.stockCount ?? 0} · enviado ${fmt(status.lastStockAt)}`);
   if (status.lastShippingAt) line("", `Direcciones (Ready to ship): ${status.shippingCount ?? 0} · enviadas ${fmt(status.lastShippingAt)}`);
+  if (status.lastJtSyncAt) line("", `Guías de J&T (OHARA-…): ${status.jtSyncCount ?? 0} · leídas ${fmt(status.lastJtSyncAt)}`);
   if (status.queue) line("warn", `Pendientes por enviar: ${status.queue}`);
   line("", `Compras: ${status.ordersFound || 0} · Votos: ${status.votesFound || 0} · v${status.version || "?"}`);
 }

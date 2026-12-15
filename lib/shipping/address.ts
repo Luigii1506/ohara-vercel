@@ -78,7 +78,26 @@ export function validateAddress(raw: Partial<Record<keyof AddressInput, unknown>
 
 // ─── Paquete y guía ────────────────────────────────────────────────────────
 
-export type ParcelPreset = { key: string; label: string; weightKg: number; lengthCm: number; widthCm: number; heightCm: number };
+/**
+ * Paquete guardado (Pedidos → Paquetes, como «Mis paquetes» de Skydropx): alias,
+ * empaque, medidas y peso CON el empaque, contenido para J&T y uno principal.
+ */
+export type ParcelPreset = {
+  key: string;
+  label: string;
+  weightKg: number;
+  lengthCm: number;
+  widthCm: number;
+  heightCm: number;
+  /** "Caja de cartón" | "Bolsa" | "Sobre"… (solo para reconocerlo). */
+  packaging?: string;
+  /** Contenido que va en J&T (máx. 20); vacío = el de Ajustes. */
+  content?: string;
+  /** El que se elige solo al preparar un envío. */
+  isDefault?: boolean;
+};
+
+export const PACKAGING_TYPES = ["Caja de cartón", "Bolsa", "Sobre", "Otro"] as const;
 
 export type GuideDefaults = {
   /** Tipo de artículo de J&T (lista: Otros, Accesorios, Objetos frágiles…). */
@@ -102,11 +121,18 @@ export const DEFAULT_GUIDE: GuideDefaults = {
   remarks: "",
 };
 
+/** Los paquetes que el dueño usaba en Skydropx (2026-12-15); se editan en Pedidos → Paquetes. */
 export const DEFAULT_PRESETS: ParcelPreset[] = [
-  { key: "sobre", label: "Sobre burbuja", weightKg: 1, lengthCm: 25, widthCm: 18, heightCm: 3 },
-  { key: "caja-chica", label: "Caja chica", weightKg: 1, lengthCm: 20, widthCm: 15, heightCm: 10 },
-  { key: "caja-mediana", label: "Caja mediana", weightKg: 2, lengthCm: 30, widthCm: 25, heightCm: 15 },
+  { key: "bolsa-tcg", label: "Bolsa TCG", packaging: "Bolsa", weightKg: 1, lengthCm: 23, widthCm: 30, heightCm: 2 },
+  { key: "caja-chica-tcg", label: "Caja Chica TCG", packaging: "Caja de cartón", weightKg: 1, lengthCm: 18, widthCm: 13, heightCm: 3 },
+  { key: "caja-mediana-tcg", label: "Caja Mediana TCG", packaging: "Caja de cartón", weightKg: 1, lengthCm: 20, widthCm: 13, heightCm: 5 },
+  { key: "caja-grande-tcg", label: "Caja Grande TCG", packaging: "Caja de cartón", weightKg: 2, lengthCm: 21, widthCm: 16, heightCm: 11, isDefault: true },
+  { key: "caja-xl-tcg", label: "Caja XL TCG", packaging: "Caja de cartón", weightKg: 5, lengthCm: 20, widthCm: 20, heightCm: 20 },
+  { key: "caja-revistera", label: "Caja Revistera", packaging: "Caja de cartón", weightKg: 1, lengthCm: 30, widthCm: 23, heightCm: 5 },
 ];
+
+/** El principal (o el primero). */
+export const defaultPreset = (presets: ParcelPreset[]) => presets.find((p) => p.isDefault) ?? presets[0] ?? DEFAULT_PRESETS[0];
 
 export const J_T_ITEM_TYPES = [
   "Otros",

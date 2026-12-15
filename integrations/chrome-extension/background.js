@@ -268,9 +268,19 @@ async function reinjectOpenTabs() {
   }
 }
 
+async function injectJtScript(tabId) {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["jt-fill.js"] });
+    return true;
+  } catch (_) {
+    return false; // pestaña dormida o en otra página: se engancha al recargarla
+  }
+}
+
 chrome.runtime.onInstalled.addListener(async () => {
   await ensureAlarm();
   await reinjectOpenTabs();
+  for (const tab of await chrome.tabs.query({ url: "https://vip.jtjms-mx.com/*" })) await injectJtScript(tab.id);
   heartbeat();
 });
 chrome.runtime.onStartup.addListener(ensureAlarm);
@@ -309,6 +319,71 @@ async function takePendingGuide() {
   if (!jtPending || Date.now() - jtPending.at > JT_PENDING_TTL_MS) return null;
   await chrome.storage.session.remove("jtPending");
   return jtPending.payload;
+}
+
+// ── Pedido múltiple (0.9.0): Excel de Ohara → /batchOrder ─────────────────
+// El .xls viaja en memoria (storage.session) y jt-fill.js lo sube a «Importar Excel».
+const JT_BATCH_URL = `${JT_ORIGIN}/batchOrder`;
+
+async function openJtWithBatch(batch) {
+  await chrome.storage.session.set({ jtBatch: { ...batch, at: Date.now() } });
+  const tabs = await chrome.tabs.query({ url: `${JT_ORIGIN}/*` });
+  const reuse = tabs.find((tab) => tab.url && tab.url.includes("batchOrder")) || tabs[0];
+  if (reuse && reuse.id) {
+    await chrome.tabs.update(reuse.id, { url: JT_BATCH_URL, active: true });
+    if (reuse.windowId) await chrome.windows.update(reuse.windowId, { focused: true }).catch(() => {});
+  } else {
+    await chrome.tabs.create({ url: JT_BATCH_URL, active: true });
+  }
+}
+
+async function takePendingBatch() {
+  const { jtBatch } = await chrome.storage.session.get("jtBatch");
+  if (!jtBatch || Date.now() - jtBatch.at > JT_PENDING_TTL_MS) return null;
+  await chrome.storage.session.remove("jtBatch");
+  return jtBatch;
+}
+
+// ── Guías hechas en J&T → Ohara (0.9.0) ─────────────────────────────────────
+// jt-fill.js lee «Pedidos en línea» y manda solo los OHARA-<id> (pedido, guía,
+// horas, costo). Se manda si cambió algo o cada 30 min.
+const JT_RESEND_MS = 30 * 60_000;
+
+async function sendJtOrders(records, force) {
+  const sig = JSON.stringify(records);
+  const { jtOrdersSent } = await chrome.storage.session.get("jtOrdersSent");
+  if (!force && jtOrdersSent && jtOrdersSent.sig === sig && Date.now() - jtOrdersSent.at < JT_RESEND_MS) {
+    return { ok: true, unchanged: true, count: records.length };
+  }
+  const result = await post({ jtOrders: { records } });
+  if (result.ok) {
+    await chrome.storage.session.set({ jtOrdersSent: { sig, at: Date.now() } });
+    await setStatus({ lastJtSyncAt: Date.now(), jtSyncCount: records.length }).catch(() => {});
+    return { ok: true, count: records.length, ...(result.json && result.json.jtOrders ? result.json.jtOrders : {}) };
+  }
+  return { ok: false, error: result.error || "No se pudo mandar a Ohara" };
+}
+
+/** «Revisar J&T ahora» desde Ohara: le pide a una pestaña de J&T abierta que lea sus pedidos. */
+async function syncJtNow() {
+  const tabs = await chrome.tabs.query({ url: `${JT_ORIGIN}/*` });
+  if (!tabs.length) return { ok: false, error: "Abre J&T (vip.jtjms-mx.com) con tu sesión y vuelve a intentar." };
+  await chrome.storage.session.remove("jtOrdersSent");
+  let lastError = null;
+  for (const tab of tabs) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await chrome.tabs.sendMessage(tab.id, { type: "jt_sync_now" });
+        if (res && res.ok) return res;
+        if (res && res.error) lastError = res.error;
+        break;
+      } catch (_) {
+        // Pestaña abierta antes de actualizar la extensión (script huérfano): inyectarlo y reintentar.
+        if (attempt || !(await injectJtScript(tab.id))) break;
+      }
+    }
+  }
+  return { ok: false, error: lastError || "No pude leer J&T: recarga su pestaña y revisa que la sesión siga iniciada." };
 }
 
 // ── Repeticiones: pendientes en storage hasta que Ohara las recibe ─────────
@@ -475,6 +550,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   if (message.type === "jt_pending" && sender.url && sender.url.startsWith(JT_ORIGIN)) {
     takePendingGuide().then(sendResponse);
+    return true;
+  }
+  if (message.type === "jt_batch" && typeof message.b64 === "string" && isOharaAdmin(sender)) {
+    const name = typeof message.name === "string" && /^[\w.-]{1,80}\.xlsx?$/.test(message.name) ? message.name : "ohara-jt.xls";
+    openJtWithBatch({ name, b64: message.b64, count: Number(message.count) || null })
+      .then(() => sendResponse({ ok: true }))
+      .catch((error) => sendResponse({ ok: false, error: String(error && error.message ? error.message : error) }));
+    return true;
+  }
+  if (message.type === "jt_batch_pending" && sender.url && sender.url.startsWith(JT_ORIGIN)) {
+    takePendingBatch().then(sendResponse);
+    return true;
+  }
+  if (message.type === "jt_orders" && Array.isArray(message.records) && sender.url && sender.url.startsWith(JT_ORIGIN)) {
+    const records = message.records.slice(0, 2000);
+    getConfig().then((cfg) => {
+      if (!cfg.enabled) return sendResponse({ ok: false, error: "Extensión apagada" });
+      sendJtOrders(records, false).then(sendResponse);
+    });
+    return true;
+  }
+  if (message.type === "jt_sync" && isOharaAdmin(sender)) {
+    syncJtNow().then(sendResponse);
     return true;
   }
   if (message.type === "hello") {

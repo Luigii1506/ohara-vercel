@@ -659,6 +659,25 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
   (`ohara-page.js` → `background.js` → `jt-fill.js` en `vip.jtjms-mx.com/singleOrder`). Llena con el setter
   nativo + `input/change`; los selects de Element UI se eligen abriendo SOLO el menú que se abrió ahora.
   **Nunca** aprieta «Realizar pedido» (genera cobro). Sin extensión: copia el texto para el relleno inteligente.
+- **Envíos J&T** (`/studio/pedidos/guias`, `lib/shipping/board.ts`, `components/shipping/board/`; decisión del dueño
+  2026-12-15: «Preparar órdenes» de Skydropx pero SOLO con J&T, sin DHL ni API de Skydropx):
+  - Etapas: **Por preparar** (compradores con ventas sin enviar fuera de un envío; sin `no_card`/`in_queue`) →
+    **Preparadas** (`Shipment.status = "prepared"`, `customerId`, paquete + `saleKeys`; una caja por comprador) →
+    **En J&T** (`opened`: ya se llenó/subió con «Número de pedido del cliente» = `OHARA-<shipment.id>`) →
+    **Enviadas** (`created`: la extensión trajo la guía → `setShipped` de esas ventas).
+  - Destino al momento: guardada > la de Palmstreet (sin teléfono) > escrita para el envío (`source`); `missing` dice qué falta.
+    Corregir en el panel guarda la dirección del comprador (`upsertAddress`).
+  - Mandar a J&T: varios = Excel de «Pedido múltiple» (`lib/shipping/jtExcel.ts`, plantilla «sin remitente», .xls BIFF8;
+    solo los completos, con teléfono y colonia) que la extensión 0.9.0 sube sola en `/batchOrder` (sin extensión se descarga);
+    uno = «Llenar en J&T» (Pedido individual, como antes). **«Realizar pedido» SIEMPRE lo aprieta el dueño.**
+  - Guías de regreso: `jt-fill.js` (0.9.0) lee «Pedidos en línea» (`POST vipgw…/vip/order/list` con el `YL_TOKEN` de la
+    página; el token no sale de J&T) al cargar, cada 2 min y tras «Realizar pedido», y manda SOLO los `OHARA-…`
+    (pedido, guía, horas, costo) → ingest `{ jtOrders }` → `applyJtOrders`: guía → Enviadas; cancelada en J&T → Preparadas
+    (y las ventas vuelven a sin enviar); `carrierStatus` wait_print | printed | picked | cancelled. «Revisar J&T» en el panel
+    = `jt_sync`. Las etiquetas se imprimen en J&T.
+  - **Paquetes** (`/studio/pedidos/paquetes`): `ShippingSettings.presets` (nombre, empaque, medidas, peso, contenido, principal).
+  - API `app/api/admin/shipping/board` (GET tablero / `?view=packages`; POST `op: prepare | update | remove | fill | batch |
+    tracking | reopen | ship_without_guide | packages`).
 - Datos de envío: solo ADMIN, nunca en URLs ni para el asistente.
 
 ---

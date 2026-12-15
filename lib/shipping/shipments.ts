@@ -5,6 +5,7 @@ import { isPlatformVoided } from "@/lib/live-stream/types";
 import {
   DEFAULT_GUIDE,
   DEFAULT_PRESETS,
+  defaultPreset,
   jtPayload,
   type AddressInput,
   type GuideDefaults,
@@ -35,6 +36,34 @@ const clampNum = (value: unknown, min: number, max: number, fallback: number) =>
   return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : fallback;
 };
 
+/** Limpia los paquetes guardados: claves únicas, medidas en rango y UN solo principal. */
+export function cleanPresets(raw: unknown[]): ParcelPreset[] {
+  const used = new Set<string>();
+  const list = (raw as Partial<ParcelPreset>[])
+    .filter((p) => p && typeof p === "object")
+    .slice(0, 20)
+    .map((p, i) => {
+      let key = String(p.key || "").replace(/[^a-z0-9-]/gi, "").toLowerCase().slice(0, 30) || `paquete-${i + 1}`;
+      while (used.has(key)) key = `${key}-${i + 1}`.slice(0, 30);
+      used.add(key);
+      const content = String(p.content ?? "").replace(/\s+/g, " ").trim().slice(0, 20);
+      return {
+        key,
+        label: String(p.label || `Paquete ${i + 1}`).replace(/\s+/g, " ").trim().slice(0, 40),
+        weightKg: Math.round(clampNum(p.weightKg, 0.1, 30, 1) * 100) / 100,
+        lengthCm: Math.round(clampNum(p.lengthCm, 1, 200, 20)),
+        widthCm: Math.round(clampNum(p.widthCm, 1, 200, 15)),
+        heightCm: Math.round(clampNum(p.heightCm, 1, 200, 5)),
+        packaging: String(p.packaging || "Caja de cartón").slice(0, 30),
+        ...(content ? { content } : {}),
+        isDefault: Boolean(p.isDefault),
+      };
+    });
+  if (!list.length) return DEFAULT_PRESETS;
+  const firstDefault = list.findIndex((p) => p.isDefault);
+  return list.map((p, i) => ({ ...p, isDefault: i === (firstDefault >= 0 ? firstDefault : 0) }));
+}
+
 export async function saveShippingSettings(input: { defaults?: Partial<GuideDefaults>; presets?: unknown }) {
   const current = await getShippingSettings();
   const d = { ...current.defaults, ...(input.defaults ?? {}) };
@@ -46,18 +75,7 @@ export async function saveShippingSettings(input: { defaults?: Partial<GuideDefa
     insured: d.insured === "Sí" ? "Sí" : "No",
     remarks: String(d.remarks ?? "").slice(0, 256),
   };
-  const presets = Array.isArray(input.presets)
-    ? (input.presets as Partial<ParcelPreset>[])
-        .map((p, i) => ({
-          key: String(p.key || `tam-${i + 1}`).slice(0, 30),
-          label: String(p.label || `Tamaño ${i + 1}`).slice(0, 40),
-          weightKg: clampNum(p.weightKg, 0.1, 30, 1),
-          lengthCm: clampNum(p.lengthCm, 1, 200, 20),
-          widthCm: clampNum(p.widthCm, 1, 200, 15),
-          heightCm: clampNum(p.heightCm, 1, 200, 5),
-        }))
-        .slice(0, 12)
-    : current.presets;
+  const presets = Array.isArray(input.presets) ? cleanPresets(input.presets) : current.presets;
   await prisma.shippingSettings.upsert({
     where: { id: 1 },
     create: { id: 1, defaults: defaults as Prisma.InputJsonValue, presets: presets as Prisma.InputJsonValue },
@@ -228,10 +246,11 @@ export async function shippingOverview(liveId: string | null, options?: { addres
 /** El paquete: tamaño elegido (o el primero) + lo que se cambió a mano + valores por defecto de J&T. */
 export async function buildParcel(presetKey?: string | null, override?: Partial<Parcel>): Promise<Parcel> {
   const settings = await getShippingSettings();
-  const preset = settings.presets.find((p) => p.key === presetKey) ?? settings.presets[0] ?? DEFAULT_PRESETS[0];
+  const preset = settings.presets.find((p) => p.key === presetKey) ?? defaultPreset(settings.presets);
   const o = override ?? {};
   return {
     ...settings.defaults,
+    ...(preset.content ? { content: preset.content } : {}),
     presetKey: preset.key,
     weightKg: clampNum(o.weightKg ?? preset.weightKg, 0.1, 30, preset.weightKg),
     lengthCm: o.lengthCm === undefined ? preset.lengthCm : o.lengthCm,

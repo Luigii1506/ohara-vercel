@@ -4,6 +4,7 @@ import { ingestLiveStreamBatch } from "@/lib/live-stream/ingest";
 import { saveProductStock } from "@/lib/live-stream/productStock";
 import { saveRecordings } from "@/lib/live-stream/recordings";
 import { savePlatformAddresses } from "@/lib/shipping/platformImport";
+import { applyJtOrders } from "@/lib/shipping/board";
 import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types";
 
 /**
@@ -15,6 +16,7 @@ import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types"
  *                                  o { platform, recordings: [{ url, … }] }
  *                                  o { platform, stock: { complete, products } }
  *                                  o { platform, shippingAddresses: { complete, buyers } }
+ *                                  o { platform, jtOrders: { records } } (guías OHARA-… de J&T, lib/shipping/board)
  *
  * Auth: `Authorization: Bearer <LIVE_STREAM_INGEST_KEY | LIVE_DEVICE_KEY>`.
  */
@@ -86,6 +88,17 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       console.error("[live-stream] shipping addresses failed:", error);
       return NextResponse.json({ error: "No se pudieron guardar las direcciones" }, { status: 500 });
+    }
+  }
+
+  // Guías de J&T («Pedidos en línea», extensión 0.9.0): número de guía y estado de cada OHARA-<id>.
+  const jtOrders = (body as { jtOrders?: { records?: unknown } }).jtOrders;
+  if (jtOrders && typeof jtOrders === "object") {
+    try {
+      return NextResponse.json({ ok: true, jtOrders: await applyJtOrders(jtOrders.records) });
+    } catch (error) {
+      console.error("[live-stream] jt orders failed:", error);
+      return NextResponse.json({ error: "No se pudieron guardar las guías de J&T" }, { status: 500 });
     }
   }
 

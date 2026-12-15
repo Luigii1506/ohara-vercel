@@ -161,9 +161,13 @@ function toSnapshot(control: BreakControl): LiveOverlayColorBreak {
 
 /** El break tal como lo pinta el overlay (+ firma para el polling), o null si nunca se usó. */
 export async function getOverlayColorBreak(
-  token: string
+  token: string,
+  preloadedRaw?: unknown
 ): Promise<{ colorBreak: LiveOverlayColorBreak; signature: string } | null> {
-  const { control, exists } = await readControl(token);
+  const { control, exists } =
+    preloadedRaw !== undefined
+      ? { control: normalizeControl(preloadedRaw), exists: Boolean(preloadedRaw) }
+      : await readControl(token);
   if (!exists) return null;
   const colorBreak = toSnapshot(control);
   const signature = createHash("sha1").update(JSON.stringify(colorBreak)).digest("hex").slice(0, 10);

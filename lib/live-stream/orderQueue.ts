@@ -126,9 +126,24 @@ const QUEUE_SELECT = {
 
 type QueueRow = Prisma.LiveStreamOrderGetPayload<{ select: typeof QUEUE_SELECT }> & { vip: boolean };
 
+export type QueueOrderInput = Prisma.LiveStreamOrderGetPayload<{ select: typeof QUEUE_SELECT }> & {
+  status?: string;
+};
+
+/** Arma y ordena la fila en memoria a partir de órdenes ya leídas (evita consultar 2 veces). */
+export function buildOrderQueueFromRows(
+  rows: QueueOrderInput[],
+  isVip: (buyer: { userId?: string | null; username?: string | null }) => boolean
+): QueueRow[] {
+  return rows
+    .filter((row) => (row.status === undefined || row.status === "PENDING") && !isPlatformVoided(row) && !parseColorBreakProduct(row.productName))
+    .map((row) => ({ ...row, vip: isVip(row) }))
+    .sort(compareQueue);
+}
+
 /** La fila completa del live actual, ya ordenada. */
-export async function loadOrderQueue(platform = PLATFORM): Promise<{ liveId: string | null; rows: QueueRow[] }> {
-  const liveId = await getCurrentLiveId(platform);
+export async function loadOrderQueue(platform = PLATFORM, knownLiveId?: string | null): Promise<{ liveId: string | null; rows: QueueRow[] }> {
+  const liveId = knownLiveId !== undefined ? knownLiveId : await getCurrentLiveId(platform);
   if (!liveId) return { liveId: null, rows: [] };
   const [rows, isVip] = await Promise.all([
     prisma.liveStreamOrder.findMany({
@@ -141,10 +156,7 @@ export async function loadOrderQueue(platform = PLATFORM): Promise<{ liveId: str
   ]);
   return {
     liveId,
-    rows: rows
-      .filter((row) => !isPlatformVoided(row) && !parseColorBreakProduct(row.productName))
-      .map((row) => ({ ...row, vip: isVip(row) }))
-      .sort(compareQueue),
+    rows: buildOrderQueueFromRows(rows, isVip),
   };
 }
 
@@ -308,9 +320,13 @@ const makeAnnounce = (
  * `updatedAt` del estado para que el polling condicional note cualquier cambio).
  */
 export async function getOverlayOrderQueue(
-  token: string
+  token: string,
+  preloadedControlRaw?: unknown
 ): Promise<{ queue: LiveOverlayOrderQueue; signature: string }> {
-  const [control, { rows }] = await Promise.all([readControl(token), loadOrderQueue()]);
+  const [control, { rows }] = await Promise.all([
+    preloadedControlRaw !== undefined ? Promise.resolve(normalizeQueueControl(preloadedControlRaw)) : readControl(token),
+    loadOrderQueue(),
+  ]);
   const queue: LiveOverlayOrderQueue = {
     view: control.view,
     side: control.side,

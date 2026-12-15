@@ -82,9 +82,18 @@ export const activeMysteryPool = () => prisma.mysteryPool.findFirst({ where: { s
  * así hasta que el dueño le mueva (activar otro, pausar o cerrar a mano).
  */
 export async function receivingMysteryPool() {
-  const active = await activeMysteryPool();
+  const candidates = await prisma.mysteryPool.findMany({
+    where: { OR: [{ status: "ACTIVE" }, { status: "DRAFT", soldOutAt: { not: null } }] },
+    orderBy: [{ activatedAt: "desc" }, { soldOutAt: "desc" }],
+    take: 10,
+  });
+  const active = candidates.find((p) => p.status === "ACTIVE");
   if (active) return active;
-  return prisma.mysteryPool.findFirst({ where: { status: "DRAFT", soldOutAt: { not: null } }, orderBy: { soldOutAt: "desc" } });
+  return (
+    candidates
+      .filter((p) => p.status === "DRAFT" && p.soldOutAt != null)
+      .sort((a, b) => (b.soldOutAt?.getTime() ?? 0) - (a.soldOutAt?.getTime() ?? 0))[0] ?? null
+  );
 }
 
 /** Siguiente hora libre de la fila de revelados (dentro del candado). */
@@ -504,19 +513,33 @@ export async function getOverlayMystery(
 
   let board: LiveOverlayMystery["board"] = null;
   let showcase: LiveOverlayMystery["showcase"] = null;
+  const orderIds = draws.length ? Array.from(new Set(draws.map((d) => d.orderId))) : [];
+  const [all, rate, orders] = await Promise.all([
+    pool && showPool
+      ? prisma.mysteryPoolCard.findMany({
+          // Las que faltan por revisar no se anuncian (todavía no pueden salir).
+          where: { poolId: pool.id, status: { in: ["AVAILABLE", "DRAWN"] } },
+          select: { cardId: true, name: true, code: true, imageUrl: true, valueMxn: true, rarity: true, alternateArt: true, status: true },
+          orderBy: { id: "asc" },
+        })
+      : Promise.resolve([]),
+    pool && showPool
+      ? getUsdMxnRate()
+          .then((r) => r.rate)
+          .catch(() => null)
+      : Promise.resolve(null),
+    orderIds.length
+      ? prisma.liveStreamOrder.findMany({
+          where: { id: { in: orderIds } },
+          select: { id: true, quantity: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
   if (pool && showPool) {
-    const all = await prisma.mysteryPoolCard.findMany({
-      // Las que faltan por revisar no se anuncian (todavía no pueden salir).
-      where: { poolId: pool.id, status: { in: ["AVAILABLE", "DRAWN"] } },
-      select: { cardId: true, name: true, code: true, imageUrl: true, valueMxn: true, rarity: true, alternateArt: true, status: true },
-      orderBy: { id: "asc" },
-    });
     const available = all.filter((c) => c.status === "AVAILABLE");
     const total = all.length;
     const remaining = available.length;
-    const rate = await getUsdMxnRate()
-      .then((r) => r.rate)
-      .catch(() => null);
     const prices = await priceMap(all.map((c) => c.cardId));
     const tierOf = (c: (typeof all)[number]) => {
       const usd = c.cardId ? prices.get(c.cardId) : null;
@@ -550,13 +573,7 @@ export async function getOverlayMystery(
   }
 
   const packsByOrder = new Map<number, number>();
-  if (draws.length) {
-    const orders = await prisma.liveStreamOrder.findMany({
-      where: { id: { in: Array.from(new Set(draws.map((d) => d.orderId))) } },
-      select: { id: true, quantity: true },
-    });
-    for (const o of orders) packsByOrder.set(o.id, Math.min(MAX_PACKS_PER_ORDER, Math.max(1, o.quantity)));
-  }
+  for (const o of orders) packsByOrder.set(o.id, Math.min(MAX_PACKS_PER_ORDER, Math.max(1, o.quantity)));
   const reveals: MysteryReveal[] = draws.map((d) => ({
     id: d.id,
     revealAt: d.revealAt.toISOString(),
@@ -589,11 +606,14 @@ async function priceMap(cardIds: (number | null)[]) {
 // ─── Admin ──────────────────────────────────────────────────────────────────
 
 export async function listMysteryPools() {
-  const pools = await prisma.mysteryPool.findMany({ orderBy: [{ status: "asc" }, { createdAt: "desc" }] });
-  const counts = await prisma.mysteryPoolCard.groupBy({ by: ["poolId", "status"], _count: { _all: true } });
-  const stock = await listProductStock(PLATFORM);
+  const [pools, counts, stock] = await Promise.all([
+    prisma.mysteryPool.findMany({ orderBy: [{ status: "asc" }, { createdAt: "desc" }] }),
+    prisma.mysteryPoolCard.groupBy({ by: ["poolId", "status"], _count: { _all: true } }),
+    listProductStock(PLATFORM),
+  ]);
+  const countMap = new Map<string, number>(counts.map((c) => [`${c.poolId}:${c.status}`, c._count._all]));
   return pools.map((pool) => {
-    const of = (status: string) => counts.find((c) => c.poolId === pool.id && c.status === status)?._count._all ?? 0;
+    const of = (status: string) => countMap.get(`${pool.id}:${status}`) ?? 0;
     // Productos de Palmstreet cuyo nombre contiene el texto del pool (null = aún no hay lectura).
     const matched = stock.filter((p) => matchesMysteryProduct(p.title, pool.productMatch));
     const palmstreet = stock.length
@@ -603,6 +623,27 @@ export async function listMysteryPools() {
   });
 }
 
+/** Carga inicial de /studio/mystery compartiendo pools, conteos y stock con health (evita 4 queries duplicados). */
+export async function getMysteryDashboard(overlayToken: string | null) {
+  const [poolsRaw, counts, stock, settings] = await Promise.all([
+    prisma.mysteryPool.findMany({ orderBy: [{ status: "asc" }, { createdAt: "desc" }] }),
+    prisma.mysteryPoolCard.groupBy({ by: ["poolId", "status"], _count: { _all: true } }),
+    listProductStock(PLATFORM),
+    getMysterySettings(),
+  ]);
+  const countMap = new Map<string, number>(counts.map((c) => [`${c.poolId}:${c.status}`, c._count._all]));
+  const pools = poolsRaw.map((pool) => {
+    const of = (status: string) => countMap.get(`${pool.id}:${status}`) ?? 0;
+    const matched = stock.filter((p) => matchesMysteryProduct(p.title, pool.productMatch));
+    const palmstreet = stock.length
+      ? { quantity: matched.reduce((sum, p) => sum + p.quantity, 0), products: matched.map((p) => ({ title: p.title, quantity: p.quantity })) }
+      : null;
+    return { ...pool, available: of("AVAILABLE"), unverified: of("UNVERIFIED"), drawn: of("DRAWN"), palmstreet };
+  });
+  const health = await getMysteryHealth(overlayToken, { pools: poolsRaw, countMap, stock });
+  return { pools, settings, health };
+}
+
 const SPOT_SELECT = { id: true, page: true, row: true, column: true, list: { select: { id: true, name: true } } } as const;
 type SpotRow = { id: number; page: number | null; row: number | null; column: number | null; list: { id: number; name: string } };
 const spotOf = (lc: SpotRow | null | undefined) =>
@@ -610,9 +651,8 @@ const spotOf = (lc: SpotRow | null | undefined) =>
 
 /** El pool con sus cartas (agrupadas por carta) y el registro de lo que salió. */
 export async function getMysteryPool(poolId: number) {
-  const pool = await prisma.mysteryPool.findUnique({ where: { id: poolId } });
-  if (!pool) throw new MysteryError("Ese pool no existe", 404);
-  const [cards, draws, rate] = await Promise.all([
+  const [pool, cards, draws, rate, reserved] = await Promise.all([
+    prisma.mysteryPool.findUnique({ where: { id: poolId } }),
     prisma.mysteryPoolCard.findMany({ where: { poolId }, orderBy: { id: "asc" }, include: { listCard: { select: SPOT_SELECT } } }),
     prisma.mysteryDraw.findMany({
       where: { poolId },
@@ -623,39 +663,44 @@ export async function getMysteryPool(poolId: number) {
     getUsdMxnRate()
       .then((r) => r.rate)
       .catch(() => null),
+    // Dónde está cada carta en la carpeta: reservas del dueño para este pool
+    // (`reserved:mystery-<poolId>`, ver lib/lists/claims.ts).
+    prisma.userListClaim.findMany({
+      where: { guestKey: `${RESERVED_KEY_PREFIX}mystery-${poolId}` },
+      select: {
+        status: true,
+        listCard: { select: { cardId: true, page: true, row: true, column: true, list: { select: { id: true, name: true } } } },
+      },
+    }),
   ]);
-  const prices = await priceMap(cards.map((c) => c.cardId));
-  const orders = await prisma.liveStreamOrder.findMany({
-    where: { id: { in: Array.from(new Set(draws.map((d) => d.orderId))) } },
-    select: {
-      id: true,
-      orderNumber: true,
-      externalOrderId: true,
-      platformStatus: true,
-      paymentStatus: true,
-      saleType: true,
-      productName: true,
-      quantity: true,
-      priceCents: true,
-      currency: true,
-      firstPurchase: true,
-      origin: true,
-      status: true,
-      userId: true,
-      createdAt: true,
-    },
-  });
+  if (!pool) throw new MysteryError("Ese pool no existe", 404);
+  const drawOrderIds = draws.length ? Array.from(new Set(draws.map((d) => d.orderId))) : [];
+  const [prices, orders] = await Promise.all([
+    priceMap(cards.map((c) => c.cardId)),
+    drawOrderIds.length
+      ? prisma.liveStreamOrder.findMany({
+          where: { id: { in: drawOrderIds } },
+          select: {
+            id: true,
+            orderNumber: true,
+            externalOrderId: true,
+            platformStatus: true,
+            paymentStatus: true,
+            saleType: true,
+            productName: true,
+            quantity: true,
+            priceCents: true,
+            currency: true,
+            firstPurchase: true,
+            origin: true,
+            status: true,
+            userId: true,
+            createdAt: true,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
   const orderOf = new Map(orders.map((o) => [o.id, o]));
-
-  // Dónde está cada carta en la carpeta: reservas del dueño para este pool
-  // (`reserved:mystery-<poolId>`, ver lib/lists/claims.ts).
-  const reserved = await prisma.userListClaim.findMany({
-    where: { guestKey: `${RESERVED_KEY_PREFIX}mystery-${poolId}` },
-    select: {
-      status: true,
-      listCard: { select: { cardId: true, page: true, row: true, column: true, list: { select: { id: true, name: true } } } },
-    },
-  });
   const spotsOf = new Map<number, { listId: number; listName: string; page: number | null; row: number | null; column: number | null }[]>();
   for (const r of reserved) {
     const lc = r.listCard;
@@ -1027,41 +1072,42 @@ export async function listFoldersForMystery(userId: number | null) {
  * `state`: libre | apartada (alguien la apartó) | vendida | falta | en_pool | varias (fila con cantidad > 1).
  */
 export async function listFolderCardsForMystery(listId: number, query: string) {
-  const list = await prisma.userList.findUnique({ where: { id: listId }, select: { id: true, name: true } });
-  if (!list) throw new MysteryError("Esa carpeta no existe", 404);
   const q = query.trim();
   const code = q.toUpperCase().replace(/\s+/g, "");
-  const rows = await prisma.userListCard.findMany({
-    where: {
-      listId,
-      ...(q
-        ? { card: { OR: [{ code: { contains: code, mode: "insensitive" } }, { name: { contains: q, mode: "insensitive" } }] } }
-        : {}),
-    },
-    orderBy: [{ page: "asc" }, { row: "asc" }, { column: "asc" }, { id: "asc" }],
-    // Toda la carpeta (el armador filtra y suma en el navegador).
-    take: q ? 300 : 3000,
-    select: {
-      id: true,
-      page: true,
-      row: true,
-      column: true,
-      quantity: true,
-      isSold: true,
-      isMissing: true,
-      card: { select: { id: true, name: true, code: true, src: true, rarity: true, alternateArt: true, region: true } },
-      claims: { where: { status: { in: ["ACTIVE", "WAITING", "PAID"] } }, select: { guestKey: true, name: true } },
-      mysteryCard: { select: { poolId: true, status: true } },
-    },
-  });
-  const rate = await getUsdMxnRate()
-    .then((r) => r.rate)
-    .catch(() => null);
-  const prices = await priceMap(rows.map((r) => r.card.id));
+  const [list, rows, rate] = await Promise.all([
+    prisma.userList.findUnique({ where: { id: listId }, select: { id: true, name: true } }),
+    prisma.userListCard.findMany({
+      where: {
+        listId,
+        ...(q
+          ? { card: { OR: [{ code: { contains: code, mode: "insensitive" } }, { name: { contains: q, mode: "insensitive" } }] } }
+          : {}),
+      },
+      orderBy: [{ page: "asc" }, { row: "asc" }, { column: "asc" }, { id: "asc" }],
+      // Toda la carpeta (el armador filtra y suma en el navegador).
+      take: q ? 300 : 3000,
+      select: {
+        id: true,
+        page: true,
+        row: true,
+        column: true,
+        quantity: true,
+        isSold: true,
+        isMissing: true,
+        card: { select: { id: true, name: true, code: true, src: true, rarity: true, alternateArt: true, region: true, marketPrice: true } },
+        claims: { where: { status: { in: ["ACTIVE", "WAITING", "PAID"] } }, select: { guestKey: true, name: true } },
+        mysteryCard: { select: { poolId: true, status: true } },
+      },
+    }),
+    getUsdMxnRate()
+      .then((r) => r.rate)
+      .catch(() => null),
+  ]);
+  if (!list) throw new MysteryError("Esa carpeta no existe", 404);
   return {
     list,
     cards: rows.map((r) => {
-      const usd = prices.get(r.card.id);
+      const usd = r.card.marketPrice != null ? Number(r.card.marketPrice) : null;
       const state = r.isSold
         ? "vendida"
         : r.mysteryCard
@@ -1150,10 +1196,12 @@ export async function addMysteryCardsFromList(poolId: number, listCardIds: numbe
       });
       const copies = new Map<number, number>(already.map((g) => [g.cardId as number, g._count._all]));
       for (const id of cardIds) copies.set(id, (copies.get(id) ?? 0) + 1);
-      for (const r of rows) {
-        const repeated = (copies.get(r.card.id) ?? 0) > 1;
-        await tx.mysteryPoolCard.create({
-          data: {
+      const poolName = pool.name.slice(0, 40);
+      const reservedKey = reservedKeyOf(poolId);
+      await tx.mysteryPoolCard.createMany({
+        data: rows.map((r) => {
+          const repeated = (copies.get(r.card.id) ?? 0) > 1;
+          return {
             poolId,
             cardId: r.card.id,
             name: r.card.name,
@@ -1164,24 +1212,26 @@ export async function addMysteryCardsFromList(poolId: number, listCardIds: numbe
             listCardId: r.id,
             status: repeated ? "UNVERIFIED" : "AVAILABLE",
             verifiedAt: repeated ? null : now,
-          },
-        });
-        const { price, currency } = priceOf(r);
-        await tx.userListClaim.create({
-          data: {
+          };
+        }),
+      });
+      await tx.userListClaim.createMany({
+        data: rows.map((r) => {
+          const { price, currency } = priceOf(r);
+          return {
             listId: r.listId,
             listCardId: r.id,
             userId: null,
-            guestKey: reservedKeyOf(poolId),
-            name: pool.name.slice(0, 40),
+            guestKey: reservedKey,
+            name: poolName,
             contact: RESERVED_CONTACT,
             status: "ACTIVE",
             activatedAt: now,
             price: price === null ? null : new Prisma.Decimal(price),
             currency,
-          },
-        });
-      }
+          };
+        }),
+      });
       return rows.length;
     },
     { maxWait: 20_000, timeout: 20_000 }
@@ -1328,12 +1378,26 @@ export type MysteryStockCheck = {
   products: { title: string; quantity: number; availability: string | null; visibility: string | null }[];
 };
 
-export async function getMysteryStockCheck(): Promise<MysteryStockCheck | null> {
-  const pool = await receivingMysteryPool();
+type PreloadedStockContext = {
+  pools?: Awaited<ReturnType<typeof prisma.mysteryPool.findMany>>;
+  countMap?: Map<string, number>;
+  stock?: Awaited<ReturnType<typeof listProductStock>>;
+};
+
+export async function getMysteryStockCheck(preloaded?: PreloadedStockContext): Promise<MysteryStockCheck | null> {
+  const pool = preloaded?.pools
+    ? preloaded.pools.find((p) => p.status === "ACTIVE") ??
+      preloaded.pools
+        .filter((p) => p.status === "DRAFT" && p.soldOutAt != null)
+        .sort((a, b) => (b.soldOutAt?.getTime() ?? 0) - (a.soldOutAt?.getTime() ?? 0))[0] ??
+      null
+    : await receivingMysteryPool();
   if (!pool) return null;
   const [stock, available] = await Promise.all([
-    listProductStock(PLATFORM),
-    prisma.mysteryPoolCard.count({ where: { poolId: pool.id, status: "AVAILABLE" } }),
+    preloaded?.stock ? Promise.resolve(preloaded.stock) : listProductStock(PLATFORM),
+    preloaded?.countMap
+      ? Promise.resolve(preloaded.countMap.get(`${pool.id}:AVAILABLE`) ?? 0)
+      : prisma.mysteryPoolCard.count({ where: { poolId: pool.id, status: "AVAILABLE" } }),
   ]);
   const base = { poolId: pool.id, poolName: pool.name, productMatch: pool.productMatch, pool: available };
   if (!stock.length) return { ...base, state: "no_data", stale: true, seenAt: null, palmstreet: 0, diff: 0, products: [] };
@@ -1360,14 +1424,15 @@ export type MysteryUnhandledOrder = { id: number; username: string; productName:
  *  - revelados que el overlay nunca mostró ni en sus repeticiones,
  *  - si la extensión (lector del chat) y el overlay de OBS siguen vivos.
  */
-export async function getMysteryHealth(overlayToken: string | null) {
+export async function getMysteryHealth(overlayToken: string | null, preloaded?: PreloadedStockContext) {
   // (overlayToken = getLiveOverlayToken(): en el sandbox ya trae "-sandbox")
   const sandbox = isLiveSandbox();
   const since = new Date(Date.now() - LOOKBACK_MS);
-  const pools = await prisma.mysteryPool.findMany({ select: { productMatch: true } });
+  const pools = preloaded?.pools ?? (await prisma.mysteryPool.findMany({ select: { productMatch: true } }));
   const needles = Array.from(new Set(pools.map((p) => p.productMatch.trim()).filter(Boolean)));
-  let unhandled: MysteryUnhandledOrder[] = [];
-  if (needles.length) {
+
+  const loadUnhandled = async (): Promise<MysteryUnhandledOrder[]> => {
+    if (!needles.length) return [];
     const orders = await prisma.liveStreamOrder.findMany({
       where: {
         platform: PLATFORM,
@@ -1380,6 +1445,7 @@ export async function getMysteryHealth(overlayToken: string | null) {
       take: 300,
     });
     const candidates = orders.filter((o) => !isPlatformVoided(o) && needles.some((n) => matchesMysteryProduct(o.productName, n)));
+    if (!candidates.length) return [];
     const withDraws = new Set(
       (
         await prisma.mysteryDraw.findMany({
@@ -1389,34 +1455,38 @@ export async function getMysteryHealth(overlayToken: string | null) {
         })
       ).map((d) => d.orderId)
     );
-    unhandled = candidates
+    return candidates
       .filter((o) => !withDraws.has(o.id))
       .slice(0, 50)
       .map((o) => ({ id: o.id, username: o.username, productName: o.productName, quantity: o.quantity, createdAt: o.createdAt.toISOString() }));
-  }
-  const missedReveals = await prisma.mysteryDraw.count({
-    where: {
-      returnedAt: null,
-      shownAt: null,
-      revealAt: { lt: new Date(Date.now() - MYSTERY_MAX_REVEAL_MS) },
-      createdAt: { gte: new Date(Date.now() - 7 * 24 * 3600_000) },
-      ...liveScope(sandbox),
-    },
-  });
-  const live = sandbox
-    ? null
-    : await prisma.liveStreamLive.findFirst({
-        where: { liveId: { not: LIVE_SANDBOX_LIVE_ID } },
-        orderBy: { lastSeenAt: "desc" },
-        select: { liveId: true, lastSeenAt: true, endedAt: true },
-      });
-  const overlay = overlayToken
-    ? await prisma.liveOverlayState.findUnique({
-        where: { token: overlayToken },
-        select: { mainSeenAt: true },
-      })
-    : null;
-  const stock = await getMysteryStockCheck().catch(() => null);
+  };
+
+  const [unhandled, missedReveals, live, overlay, stock] = await Promise.all([
+    loadUnhandled(),
+    prisma.mysteryDraw.count({
+      where: {
+        returnedAt: null,
+        shownAt: null,
+        revealAt: { lt: new Date(Date.now() - MYSTERY_MAX_REVEAL_MS) },
+        createdAt: { gte: new Date(Date.now() - 7 * 24 * 3600_000) },
+        ...liveScope(sandbox),
+      },
+    }),
+    sandbox
+      ? Promise.resolve(null)
+      : prisma.liveStreamLive.findFirst({
+          where: { liveId: { not: LIVE_SANDBOX_LIVE_ID } },
+          orderBy: { lastSeenAt: "desc" },
+          select: { liveId: true, lastSeenAt: true, endedAt: true },
+        }),
+    overlayToken
+      ? prisma.liveOverlayState.findUnique({
+          where: { token: overlayToken },
+          select: { mainSeenAt: true },
+        })
+      : Promise.resolve(null),
+    getMysteryStockCheck(preloaded).catch(() => null),
+  ]);
   return {
     unhandled,
     missedReveals,

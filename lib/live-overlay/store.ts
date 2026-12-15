@@ -403,21 +403,31 @@ const normalizeScenes = (raw: unknown): LiveOverlayScene[] => {
  * nueva la cambian y el polling condicional del overlay lo recoge. Si algo
  * falla, el overlay sigue sin esa pieza.
  */
-const withExtras = async (token: string, state: LiveOverlayState): Promise<LiveOverlayState> => {
+type PreloadedOverlayExtras = {
+  orderQueue?: unknown;
+  colorBreak?: unknown;
+  duel?: unknown;
+};
+
+const withExtras = async (
+  token: string,
+  state: LiveOverlayState,
+  preloaded?: PreloadedOverlayExtras
+): Promise<LiveOverlayState> => {
   const [poll, queue, colorBreak, duel, mystery] = await Promise.all([
     getOverlayPoll().catch((error) => {
       console.error("[live-overlay] poll snapshot failed:", error);
       return null;
     }),
-    getOverlayOrderQueue(token).catch((error) => {
+    getOverlayOrderQueue(token, preloaded ? preloaded.orderQueue ?? null : undefined).catch((error) => {
       console.error("[live-overlay] order queue snapshot failed:", error);
       return null;
     }),
-    getOverlayColorBreak(token).catch((error) => {
+    getOverlayColorBreak(token, preloaded ? preloaded.colorBreak ?? null : undefined).catch((error) => {
       console.error("[live-overlay] color break snapshot failed:", error);
       return null;
     }),
-    getOverlayDuel(token).catch((error) => {
+    getOverlayDuel(token, preloaded ? preloaded.duel ?? null : undefined).catch((error) => {
       console.error("[live-overlay] duel snapshot failed:", error);
       return null;
     }),
@@ -447,45 +457,52 @@ const withExtras = async (token: string, state: LiveOverlayState): Promise<LiveO
 
 export const getLiveOverlayState = async (
   token: string
-): Promise<LiveOverlayState> => withExtras(token, await readLiveOverlayState(token));
+): Promise<LiveOverlayState> => {
+  const { state, extras } = await readLiveOverlayRow(token);
+  return withExtras(token, state, extras);
+};
+
+const readLiveOverlayRow = async (
+  token: string
+): Promise<{ state: LiveOverlayState; extras: PreloadedOverlayExtras }> => {
+  const row = await prisma.liveOverlayState.findUnique({ where: { token } });
+  if (!row) return { state: createDefaultState(), extras: { orderQueue: null, colorBreak: null, duel: null } };
+  const rec = row as Record<string, unknown>;
+  return {
+    extras: {
+      orderQueue: rec.orderQueue ?? null,
+      colorBreak: rec.colorBreak ?? null,
+      duel: rec.duel ?? null,
+    },
+    state: {
+      currentCard: (row.currentCard as LiveOverlayCard | null) ?? null,
+      counters: normalizeLiveOverlayCounters(row.counters),
+      countersEnabled: row.countersEnabled !== false,
+      scenes: normalizeScenes(rec.scenes),
+      bracket: normalizeBracket(rec.bracket),
+      videoClips: normalizeVideoClips(rec.videoClips),
+      chatFeed: normalizeChatFeed(rec.chatFeed),
+      likeCount: typeof rec.likeCount === "number" ? Math.max(0, rec.likeCount) : 0,
+      topLikers: topFromTally(normalizeTally(rec.likerTallies)),
+      topGifters: topFromTally(normalizeTally(rec.gifterTallies)),
+      viewerCount: typeof rec.viewerCount === "number" ? Math.max(0, rec.viewerCount) : 0,
+      battle: normalizeBattleConfig(rec.battle),
+      // Proyección de solo-lectura: aplica el daño de burn pendiente para que
+      // la barra de HP se vea viva entre eventos, sin escribir nada.
+      battleRoster: applyPendingBattleDot(normalizeBattleRoster(rec.battleRoster)),
+      poll: null,
+      orderQueue: null,
+      colorBreak: null,
+      duel: null,
+      mystery: null,
+      updatedAt: row.updatedAt.toISOString(),
+    },
+  };
+};
 
 const readLiveOverlayState = async (
   token: string
-): Promise<LiveOverlayState> => {
-  const row = await prisma.liveOverlayState.findUnique({ where: { token } });
-  if (!row) return createDefaultState();
-  return {
-    currentCard: (row.currentCard as LiveOverlayCard | null) ?? null,
-    counters: normalizeLiveOverlayCounters(row.counters),
-    countersEnabled: row.countersEnabled !== false,
-    scenes: normalizeScenes((row as { scenes?: unknown }).scenes),
-    bracket: normalizeBracket((row as { bracket?: unknown }).bracket),
-    videoClips: normalizeVideoClips((row as { videoClips?: unknown }).videoClips),
-    chatFeed: normalizeChatFeed((row as { chatFeed?: unknown }).chatFeed),
-    likeCount:
-      typeof (row as { likeCount?: unknown }).likeCount === "number"
-        ? Math.max(0, (row as { likeCount: number }).likeCount)
-        : 0,
-    topLikers: topFromTally(normalizeTally((row as { likerTallies?: unknown }).likerTallies)),
-    topGifters: topFromTally(normalizeTally((row as { gifterTallies?: unknown }).gifterTallies)),
-    viewerCount:
-      typeof (row as { viewerCount?: unknown }).viewerCount === "number"
-        ? Math.max(0, (row as { viewerCount: number }).viewerCount)
-        : 0,
-    battle: normalizeBattleConfig((row as { battle?: unknown }).battle),
-    // Proyección de solo-lectura: aplica el daño de burn pendiente para que
-    // la barra de HP se vea viva entre eventos, sin escribir nada.
-    battleRoster: applyPendingBattleDot(
-      normalizeBattleRoster((row as { battleRoster?: unknown }).battleRoster)
-    ),
-    poll: null,
-    orderQueue: null,
-    colorBreak: null,
-    duel: null,
-    mystery: null,
-    updatedAt: row.updatedAt.toISOString(),
-  };
-};
+): Promise<LiveOverlayState> => (await readLiveOverlayRow(token)).state;
 
 type PersistPayload = {
   currentCard: LiveOverlayCard | null;
@@ -548,31 +565,36 @@ const persist = async (
       battle: battleJson,
     },
   });
-  return withExtras(token, {
-    currentCard: (saved.currentCard as LiveOverlayCard | null) ?? null,
-    counters: normalizeLiveOverlayCounters(saved.counters),
-    countersEnabled: saved.countersEnabled !== false,
-    scenes: normalizeScenes((saved as { scenes?: unknown }).scenes),
-    bracket: normalizeBracket((saved as { bracket?: unknown }).bracket),
-    videoClips: normalizeVideoClips(
-      (saved as { videoClips?: unknown }).videoClips
-    ),
-    chatFeed: normalizeChatFeed((saved as { chatFeed?: unknown }).chatFeed),
-    likeCount: Math.max(0, (saved as { likeCount: number }).likeCount ?? 0),
-    topLikers: topFromTally(normalizeTally((saved as { likerTallies?: unknown }).likerTallies)),
-    topGifters: topFromTally(normalizeTally((saved as { gifterTallies?: unknown }).gifterTallies)),
-    viewerCount: Math.max(0, (saved as { viewerCount: number }).viewerCount ?? 0),
-    battle: normalizeBattleConfig((saved as { battle?: unknown }).battle),
-    battleRoster: applyPendingBattleDot(
-      normalizeBattleRoster((saved as { battleRoster?: unknown }).battleRoster)
-    ),
-    poll: null,
-    orderQueue: null,
-    colorBreak: null,
-    duel: null,
-    mystery: null,
-    updatedAt: saved.updatedAt.toISOString(),
-  });
+  const savedRec = saved as Record<string, unknown>;
+  return withExtras(
+    token,
+    {
+      currentCard: (saved.currentCard as LiveOverlayCard | null) ?? null,
+      counters: normalizeLiveOverlayCounters(saved.counters),
+      countersEnabled: saved.countersEnabled !== false,
+      scenes: normalizeScenes(savedRec.scenes),
+      bracket: normalizeBracket(savedRec.bracket),
+      videoClips: normalizeVideoClips(savedRec.videoClips),
+      chatFeed: normalizeChatFeed(savedRec.chatFeed),
+      likeCount: Math.max(0, (savedRec.likeCount as number) ?? 0),
+      topLikers: topFromTally(normalizeTally(savedRec.likerTallies)),
+      topGifters: topFromTally(normalizeTally(savedRec.gifterTallies)),
+      viewerCount: Math.max(0, (savedRec.viewerCount as number) ?? 0),
+      battle: normalizeBattleConfig(savedRec.battle),
+      battleRoster: applyPendingBattleDot(normalizeBattleRoster(savedRec.battleRoster)),
+      poll: null,
+      orderQueue: null,
+      colorBreak: null,
+      duel: null,
+      mystery: null,
+      updatedAt: saved.updatedAt.toISOString(),
+    },
+    {
+      orderQueue: savedRec.orderQueue ?? null,
+      colorBreak: savedRec.colorBreak ?? null,
+      duel: savedRec.duel ?? null,
+    }
+  );
 };
 
 // El updater devuelve un PARCIAL; lo mezclamos con el estado actual, así los

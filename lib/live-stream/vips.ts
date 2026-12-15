@@ -62,12 +62,31 @@ export function parseVipUntil(value: unknown): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-export function listVips(platform = PLATFORM): Promise<LiveStreamVipRow[]> {
-  return prisma.liveStreamVip.findMany({
-    where: { platform },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, userId: true, username: true, until: true, note: true, createdBy: true, createdAt: true },
-  });
+const vipListCache = new Map<string, { at: number; rows: LiveStreamVipRow[] }>();
+const vipListInFlight = new Map<string, Promise<LiveStreamVipRow[]>>();
+
+export async function listVips(platform = PLATFORM, opts?: { fresh?: boolean }): Promise<LiveStreamVipRow[]> {
+  if (!opts?.fresh) {
+    const cached = vipListCache.get(platform);
+    if (cached && Date.now() - cached.at <= CACHE_MS) return cached.rows;
+    const pending = vipListInFlight.get(platform);
+    if (pending) return pending;
+  }
+  const req = prisma.liveStreamVip
+    .findMany({
+      where: { platform },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, userId: true, username: true, until: true, note: true, createdBy: true, createdAt: true },
+    })
+    .then((rows) => {
+      vipListCache.set(platform, { at: Date.now(), rows });
+      return rows;
+    })
+    .finally(() => {
+      vipListInFlight.delete(platform);
+    });
+  vipListInFlight.set(platform, req);
+  return req;
 }
 
 /**
@@ -87,14 +106,24 @@ export function makeVipMatcher(rows: LiveStreamVipRow[], now = Date.now()): VipM
 }
 
 let cache: { at: number; rows: LiveStreamVipRow[] } | null = null;
+let matcherInFlight: Promise<LiveStreamVipRow[]> | null = null;
 
-/** Comparador con la lista actual (en caché ~10 s). */
+/** Comparador con la lista actual (en caché ~10 s, con deduplicación en vuelo). */
 export async function getVipMatcher(): Promise<VipMatcher> {
-  if (!cache || Date.now() - cache.at > CACHE_MS) {
-    const rows = await listVips();
-    cache = { at: Date.now(), rows: [...rows, ...(await customerSiblingVips(rows))] };
+  if (cache && Date.now() - cache.at <= CACHE_MS) {
+    return makeVipMatcher(cache.rows);
   }
-  return makeVipMatcher(cache.rows);
+  if (!matcherInFlight) {
+    matcherInFlight = (async () => {
+      const rows = await listVips();
+      const merged = [...rows, ...(await customerSiblingVips(rows))];
+      cache = { at: Date.now(), rows: merged };
+      return merged;
+    })().finally(() => {
+      matcherInFlight = null;
+    });
+  }
+  return makeVipMatcher(await matcherInFlight);
 }
 
 /**
@@ -102,6 +131,7 @@ export async function getVipMatcher(): Promise<VipMatcher> {
  * Palmstreet, también cuentan como VIP (mismo `until`). Si falla, solo la lista.
  */
 async function customerSiblingVips(rows: LiveStreamVipRow[]): Promise<LiveStreamVipRow[]> {
+  if (!rows.length) return [];
   try {
     const keyOf = (vip: LiveStreamVipRow) =>
       `ps:${vip.userId ? vip.userId : `name:${normalizeVipName(vip.username)}`}`;
@@ -128,6 +158,9 @@ async function customerSiblingVips(rows: LiveStreamVipRow[]): Promise<LiveStream
 /** Tras agregar/quitar un VIP: que este servidor relea la lista ya. */
 export function invalidateVipCache() {
   cache = null;
+  matcherInFlight = null;
+  vipListCache.clear();
+  vipListInFlight.clear();
 }
 
 // ─── Suscripciones automáticas ────────────────────────────────────────────

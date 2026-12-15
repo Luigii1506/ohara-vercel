@@ -28,6 +28,7 @@ import { LIVE_OVERLAY_QUEUE_POSITIONS } from "@/lib/live-overlay/types";
 import {
   OrderQueueError,
   announceQueue,
+  buildOrderQueueFromRows,
   getQueueLayout,
   loadOrderQueue,
   dispatchCurrentOrder,
@@ -61,84 +62,153 @@ const platformOf = (value: string | null) =>
   value && (LIVE_STREAM_PLATFORMS as readonly string[]).includes(value) ? value : "palmstreet";
 
 
+const LIVE_SELECT = {
+  platform: true,
+  liveId: true,
+  firstSeenAt: true,
+  lastSeenAt: true,
+  lastFrameAt: true,
+  endedAt: true,
+  viewerCount: true,
+  tabCount: true,
+  tabsDiscarded: true,
+  extVersion: true,
+  platformOrderCount: true,
+  platformGmvCents: true,
+  platformOrdersAt: true,
+  platformSummary: true,
+  platformSummaryAt: true,
+} satisfies Prisma.LiveStreamLiveSelect;
+
+const ORDER_LIST_SELECT = {
+  id: true,
+  platform: true,
+  liveId: true,
+  eventId: true,
+  username: true,
+  userId: true,
+  avatarUrl: true,
+  productName: true,
+  quantity: true,
+  externalOrderId: true,
+  productId: true,
+  priceCents: true,
+  currency: true,
+  firstPurchase: true,
+  origin: true,
+  orderNumber: true,
+  platformStatus: true,
+  paymentStatus: true,
+  saleType: true,
+  platformSyncedAt: true,
+  status: true,
+  note: true,
+  position: true,
+  openedCount: true,
+  lastOpenedAt: true,
+  queueKey: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.LiveStreamOrderSelect;
+
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const platform = platformOf(params.get("platform"));
   const afterEventId = Number(params.get("afterEventId") ?? 0) || 0;
   // Solo compras + fila: sin chat, encuestas ni depuración (se pide cada 2 s).
   const ordersOnly = params.get("view") === "orders";
+  const includeEvents = !ordersOnly && params.get("includeEvents") !== "0";
+  const includePolls = !ordersOnly && params.get("includePolls") !== "0";
+  const includeRaw = !ordersOnly && params.get("includeRaw") !== "0";
+  const includeTemplates = !ordersOnly && params.get("includeTemplates") !== "0";
   const kinds = (params.get("kinds") ?? "")
     .split(",")
     .map((kind) => kind.trim())
     .filter(Boolean);
 
-  // Temporizadores vencidos: cerrarlas ya (y avisar al overlay).
-  if (await settleExpiredPolls()) await pushOverlayState();
+  const overlayToken = getLiveOverlayToken();
 
-  // Lives vistos por la extensión (uno por live: dos abiertos no se pisan).
-  const liveRows = await prisma.liveStreamLive.findMany({
-    where: { platform },
-    orderBy: { lastSeenAt: "desc" },
-    take: 15,
-  });
+  // Ronda 1 (en paralelo): cerrar encuestas vencidas, leer lives, layout de fila, VIPs y matcher.
+  const [closedPolls, liveRows, queueLayout, vips, isVip] = await Promise.all([
+    includePolls ? settleExpiredPolls() : Promise.resolve(0),
+    prisma.liveStreamLive.findMany({
+      where: { platform },
+      orderBy: { lastSeenAt: "desc" },
+      take: 15,
+      select: LIVE_SELECT,
+    }),
+    overlayToken ? getQueueLayout(overlayToken) : Promise.resolve(null),
+    listVips(platform),
+    getVipMatcher(),
+  ]);
+  if (closedPolls > 0) await pushOverlayState();
+
   const lives = liveRows.map((row) => ({ ...row, online: isLiveOnline(row) }));
   const onlineLives = lives.filter((row) => row.online);
   // "Live actual": el que está recibiendo chat ahora (último frame real); si
   // ninguno está en línea, el último que se vio. Es el live de la fila.
   const current = pickCurrentLive(lives);
+  const currentQueueLiveId = sandboxLiveId() || current?.liveId || null;
 
   const requestedLive = params.get("liveId");
-  const liveId = requestedLive === "all" ? null : requestedLive || sandboxLiveId() || current?.liveId || null;
+  const liveId = requestedLive === "all" ? null : requestedLive || currentQueueLiveId;
   const liveWhere = liveId ? { liveId } : {};
   const selected = liveId ? lives.find((row) => row.liveId === liveId) ?? null : null;
+  const reuseOrdersForQueue = Boolean(liveId && currentQueueLiveId && liveId === currentQueueLiveId);
 
-  const overlayToken = getLiveOverlayToken();
-  const [orders, events, polls, rawCount, templates, queue, queueLayout, vips, isVip] = await Promise.all([
+  // Ronda 2 (en paralelo): órdenes (sin platformData/statusHistory), eventos, encuestas, conteo raw y cola si es otro live.
+  const [orders, events, polls, rawCount, templates, separateQueue] = await Promise.all([
     prisma.liveStreamOrder.findMany({
       where: { platform, ...liveWhere },
       orderBy: [{ createdAt: "asc" }],
       take: 500,
+      select: ORDER_LIST_SELECT,
     }),
-    ordersOnly ? Promise.resolve([]) : prisma.liveStreamEvent.findMany({
-      where: {
-        platform,
-        ...liveWhere,
-        ...(afterEventId ? { id: { gt: afterEventId } } : {}),
-        ...(kinds.length ? { kind: { in: kinds } } : {}),
-      },
-      orderBy: { id: "desc" },
-      take: EVENT_PAGE,
-      select: {
-        id: true,
-        kind: true,
-        source: true,
-        username: true,
-        userId: true,
-        avatarUrl: true,
-        text: true,
-        createdAt: true,
-        // El payload completo solo para raw (depurar el parser).
-        payload: kinds.length === 1 && kinds[0] === "raw",
-      },
-    }),
-    ordersOnly ? Promise.resolve([]) : prisma.liveStreamPoll.findMany({
-      where: { platform },
-      orderBy: { createdAt: "desc" },
-      take: 30,
-      include: {
-        votes: {
-          orderBy: { updatedAt: "desc" },
-          select: { username: true, avatarUrl: true, optionKey: true, text: true, updatedAt: true },
-        },
-      },
-    }),
-    ordersOnly ? Promise.resolve(0) : prisma.liveStreamEvent.count({ where: { platform, kind: "raw", ...liveWhere } }),
-    ordersOnly ? Promise.resolve([]) : listTemplates(),
-    loadOrderQueue(platform),
-    overlayToken ? getQueueLayout(overlayToken) : Promise.resolve(null),
-    listVips(platform),
-    getVipMatcher(),
+    !includeEvents
+      ? Promise.resolve([])
+      : prisma.liveStreamEvent.findMany({
+          where: {
+            platform,
+            ...liveWhere,
+            ...(afterEventId ? { id: { gt: afterEventId } } : {}),
+            ...(kinds.length ? { kind: { in: kinds } } : {}),
+          },
+          orderBy: { id: "desc" },
+          take: EVENT_PAGE,
+          select: {
+            id: true,
+            kind: true,
+            source: true,
+            username: true,
+            userId: true,
+            avatarUrl: true,
+            text: true,
+            createdAt: true,
+            // El payload completo solo para raw (depurar el parser).
+            payload: kinds.length === 1 && kinds[0] === "raw",
+          },
+        }),
+    !includePolls
+      ? Promise.resolve([])
+      : prisma.liveStreamPoll.findMany({
+          where: { platform },
+          orderBy: { createdAt: "desc" },
+          take: 30,
+          include: {
+            votes: {
+              orderBy: { updatedAt: "desc" },
+              select: { username: true, avatarUrl: true, optionKey: true, text: true, updatedAt: true },
+            },
+          },
+        }),
+    !includeRaw ? Promise.resolve(0) : prisma.liveStreamEvent.count({ where: { platform, kind: "raw", ...liveWhere } }),
+    !includeTemplates ? Promise.resolve([]) : listTemplates(),
+    reuseOrdersForQueue ? Promise.resolve(null) : loadOrderQueue(platform, currentQueueLiveId),
   ]);
+
+  const queue = reuseOrdersForQueue
+    ? { liveId: currentQueueLiveId, rows: buildOrderQueueFromRows(orders, isVip) }
+    : (separateQueue ?? { liveId: currentQueueLiveId, rows: [] });
   // Posición en la fila (1 = la que se abre ahora). Solo órdenes del live actual.
   const queuePosition = new Map(queue.rows.map((row, index) => [row.id, index + 1]));
 
@@ -187,9 +257,9 @@ export async function GET(request: NextRequest) {
     platform,
     liveId,
     extLatest: LIVE_STREAM_EXT_LATEST,
-    live: selected,
+    live: selected ? (({ platformSummary: _ps, ...rest }) => rest)(selected) : null,
     currentLiveId: current?.liveId ?? null,
-    lives: lives.map(({ stats, platformSummary, ...row }) => row),
+    lives: lives.map(({ platformSummary: _ps, ...row }) => row),
     onlineLiveIds: onlineLives.map((row) => row.liveId),
     reconciliation,
     orders: orders.map((order) => ({
@@ -218,10 +288,19 @@ export async function GET(request: NextRequest) {
     serverNow: new Date().toISOString(),
     polls: polls.map((poll) => {
       const options = (Array.isArray(poll.options) ? poll.options : []) as LiveStreamPollOption[];
+      const votesByOption = new Map<string, typeof poll.votes>();
+      for (const vote of poll.votes) {
+        let bucket = votesByOption.get(vote.optionKey);
+        if (!bucket) {
+          bucket = [];
+          votesByOption.set(vote.optionKey, bucket);
+        }
+        bucket.push(vote);
+      }
       return {
         ...poll,
         options: options.map((option) => {
-          const voters = poll.votes.filter((vote) => vote.optionKey === option.key);
+          const voters = votesByOption.get(option.key) ?? [];
           return { ...option, count: voters.length, voters };
         }),
         totalVotes: poll.votes.length,

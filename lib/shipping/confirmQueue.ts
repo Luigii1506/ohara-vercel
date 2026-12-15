@@ -1,6 +1,6 @@
 import prisma from "@/lib/prisma";
 import { loadSales } from "@/lib/sales/center";
-import { pickAddress, PLATFORM, waitingExtras } from "./links";
+import { isExtrasDraft, pickAddress, PLATFORM } from "./links";
 import type { AddressInput } from "./address";
 
 /**
@@ -43,7 +43,7 @@ export type ConfirmRow = {
 
 export async function confirmQueue(): Promise<ConfirmRow[]> {
   const [{ sales, buyers }, snapshots] = await Promise.all([
-    loadSales(90),
+    loadSales(90, { includeShipping: false }),
     prisma.platformShippingSnapshot.findMany({
       where: { platform: PLATFORM, seenAt: { gte: new Date(Date.now() - SNAPSHOT_FRESH_MS) } },
     }),
@@ -107,36 +107,88 @@ export async function confirmQueue(): Promise<ConfirmRow[]> {
 
   const allKeys = Array.from(new Set(Array.from(candidates.values()).flatMap((c) => c.psKeys)));
   if (!allKeys.length) return [];
-  const [addresses, snaps, links, orderIds, extras] = await Promise.all([
+  const nameKeys = allKeys.filter((k) => k.startsWith("name:")).map((k) => k.slice(5));
+  const [addresses, snaps, allLinks, orderIds] = await Promise.all([
     prisma.shippingAddress.findMany({ where: { platform: PLATFORM, buyerKey: { in: allKeys } } }),
     prisma.platformShippingSnapshot.findMany({ where: { platform: PLATFORM, buyerKey: { in: allKeys } } }),
+    // Un solo query de ShippingLink cubre tanto los links personales (code: null) como extras confirmados.
     prisma.shippingLink.findMany({
-      where: { platform: PLATFORM, buyerKey: { in: allKeys }, code: null },
+      where: {
+        platform: PLATFORM,
+        buyerKey: { in: allKeys },
+        OR: [{ code: null }, { code: { not: null }, confirmedAt: { not: null } }],
+      },
       orderBy: { createdAt: "desc" },
+      select: {
+        buyerKey: true,
+        code: true,
+        createdAt: true,
+        expiresAt: true,
+        openCount: true,
+        lastOpenedAt: true,
+        revokedAt: true,
+        confirmedAt: true,
+        draft: true,
+      },
     }),
     // userId de Palmstreet (para abrir su chat) desde sus compras, si la llave es por nombre.
-    prisma.liveStreamOrder.findMany({
-      where: { platform: PLATFORM, userId: { not: null }, username: { in: allKeys.filter((k) => k.startsWith("name:")).map((k) => k.slice(5)), mode: "insensitive" } },
-      select: { username: true, userId: true },
-      distinct: ["username"],
-    }),
-    waitingExtras(allKeys),
+    nameKeys.length
+      ? prisma.liveStreamOrder.findMany({
+          where: { platform: PLATFORM, userId: { not: null }, username: { in: nameKeys, mode: "insensitive" } },
+          select: { username: true, userId: true },
+          distinct: ["username"],
+        })
+      : Promise.resolve([]),
   ]);
+
+  const addressByKey = new Map<string, (typeof addresses)[number]>();
+  for (const a of addresses) {
+    const prev = addressByKey.get(a.buyerKey);
+    if (!prev || +a.updatedAt > +prev.updatedAt) addressByKey.set(a.buyerKey, a);
+  }
+  const snapByKey = new Map<string, (typeof snaps)[number]>();
+  for (const s of snaps) {
+    const prev = snapByKey.get(s.buyerKey);
+    if (!prev || +s.seenAt > +prev.seenAt) snapByKey.set(s.buyerKey, s);
+  }
+  const personalLinkByKey = new Map<string, (typeof allLinks)[number]>();
+  const extrasByKey = new Map<string, Date>();
+  for (const l of allLinks) {
+    if (!l.buyerKey) continue;
+    if (l.code === null) {
+      if (!personalLinkByKey.has(l.buyerKey)) personalLinkByKey.set(l.buyerKey, l);
+    } else if (l.confirmedAt && isExtrasDraft(l.draft)) {
+      const prev = extrasByKey.get(l.buyerKey);
+      if (!prev || +l.confirmedAt > +prev) extrasByKey.set(l.buyerKey, l.confirmedAt);
+    }
+  }
+  const orderUserIdByName = new Map<string, string>();
+  for (const o of orderIds) {
+    if (o.userId && o.username) orderUserIdByName.set(o.username.toLowerCase(), o.userId);
+  }
 
   const now = Date.now();
   const rows: ConfirmRow[] = [];
   for (const candidate of Array.from(candidates.values())) {
     const keys = candidate.psKeys;
-    const saved = addresses.filter((a) => keys.includes(a.buyerKey)).sort((a, b) => +b.updatedAt - +a.updatedAt)[0] ?? null;
+    let saved: (typeof addresses)[number] | null = null;
+    let snap: (typeof snaps)[number] | null = null;
+    let link: (typeof allLinks)[number] | null = null;
+    for (const k of keys) {
+      const a = addressByKey.get(k);
+      if (a && (!saved || +a.updatedAt > +saved.updatedAt)) saved = a;
+      const s = snapByKey.get(k);
+      if (s && (!snap || +s.seenAt > +snap.seenAt)) snap = s;
+      const l = personalLinkByKey.get(k);
+      if (l && (!link || +l.createdAt > +link.createdAt)) link = l;
+    }
     if (saved && !saved.pendingReview) continue; // ya está
-    const snap = snaps.filter((s) => keys.includes(s.buyerKey)).sort((a, b) => +b.seenAt - +a.seenAt)[0] ?? null;
-    const link = links.find((l) => keys.includes(l.buyerKey ?? "")) ?? null;
     // Llave del link: la que tiene id de Palmstreet (si hay).
     const buyerKey = keys.find((k) => !k.startsWith("name:")) ?? saved?.buyerKey ?? snap?.buyerKey ?? keys[0];
     const nameKey = buyerKey.startsWith("name:") ? buyerKey.slice(5) : null;
     const userId = !buyerKey.startsWith("name:")
       ? buyerKey
-      : snap?.userId ?? orderIds.find((o) => o.username.toLowerCase() === nameKey)?.userId ?? null;
+      : snap?.userId ?? (nameKey ? orderUserIdByName.get(nameKey) ?? null : null);
     rows.push({
       customerId: candidate.customerId,
       name: candidate.name,
@@ -164,7 +216,7 @@ export async function confirmQueue(): Promise<ConfirmRow[]> {
           }
         : null,
       extrasAt: (() => {
-        const at = keys.map((k) => extras.get(k)).find(Boolean);
+        const at = keys.map((k) => extrasByKey.get(k)).find(Boolean);
         return at ? at.toISOString() : null;
       })(),
       link: link

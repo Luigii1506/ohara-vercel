@@ -795,10 +795,15 @@ export default function LiveOrdersPanel() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(false);
+  const soundOnRef = useRef(false);
+  soundOnRef.current = soundOn;
   const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
   const knownOrderIds = useRef<Set<number> | null>(null);
+  const inFlight = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
+    if (inFlight.current && !force) return;
+    inFlight.current = true;
     try {
       const res = await fetch(`/api/admin/live-stream?platform=${PLATFORM}&view=orders`, { cache: "no-store" });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? `HTTP ${res.status}`);
@@ -807,17 +812,19 @@ export default function LiveOrdersPanel() {
       setError(null);
       // Compra nueva → sonido (no en la primera carga).
       const ids = new Set(json.orders.map((order) => order.id));
-      if (knownOrderIds.current && soundOn && json.orders.some((order) => !knownOrderIds.current!.has(order.id))) {
+      if (knownOrderIds.current && soundOnRef.current && json.orders.some((order) => !knownOrderIds.current!.has(order.id))) {
         playOverlaySfx("coin");
       }
       knownOrderIds.current = ids;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al cargar");
+    } finally {
+      inFlight.current = false;
     }
-  }, [soundOn]);
+  }, []);
 
   useEffect(() => {
-    load();
+    load(true);
     const timer = setInterval(() => {
       if (document.visibilityState === "visible") load();
     }, POLL_MS);
@@ -839,7 +846,7 @@ export default function LiveOrdersPanel() {
           return false;
         }
         setError(null);
-        await load();
+        await load(true);
         return true;
       } finally {
         setBusy(null);
@@ -892,7 +899,10 @@ export default function LiveOrdersPanel() {
       <OrderDetailDialog
         orderId={detailOrderId}
         onClose={() => setDetailOrderId(null)}
-        refreshKey={data?.orders}
+        refreshKey={(() => {
+          const o = detailOrderId ? data?.orders.find((row) => row.id === detailOrderId) : null;
+          return o ? `${o.id}:${o.status}:${o.openedCount}:${o.note ?? ""}:${o.platformStatus ?? ""}:${o.paymentStatus ?? ""}` : null;
+        })()}
         onOpenOrder={setDetailOrderId}
       />
     </div>

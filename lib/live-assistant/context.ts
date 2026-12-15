@@ -250,18 +250,30 @@ function similarity(a: string, b: string) {
 export async function matchViewers(name: string, limit = 3) {
   const q = squash(name);
   if (!q) return [];
-  const viewers = await prisma.liveViewer.findMany({ where: { platform: P }, orderBy: { lastSeenAt: "desc" }, take: 3000 });
-  return viewers
+  // Solo columnas livianas para el matching (sin traer 3000 blobs JSON de profile); luego jala las top N filas completas.
+  const candidates = await prisma.liveViewer.findMany({
+    where: { platform: P },
+    orderBy: { lastSeenAt: "desc" },
+    take: 3000,
+    select: { id: true, username: true, aliases: true, messageCount: true },
+  });
+  const top = candidates
     .map((v) => {
       const names = [v.username, ...v.aliases].map(squash);
       const score = Math.max(
         ...names.map((n) => (n === q ? 1 : n.startsWith(q) || q.startsWith(n) ? 0.9 : n.includes(q) ? 0.8 : similarity(n, q)))
       );
-      return { viewer: v, score: score + Math.min(v.messageCount, 500) / 50000 };
+      return { id: v.id, score: score + Math.min(v.messageCount, 500) / 50000 };
     })
     .filter((m) => m.score >= 0.6)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
+  if (!top.length) return [];
+  const full = await prisma.liveViewer.findMany({ where: { id: { in: top.map((m) => m.id) } } });
+  const byId = new Map(full.map((v) => [v.id, v]));
+  return top
+    .map((m) => ({ viewer: byId.get(m.id)!, score: m.score }))
+    .filter((m) => Boolean(m.viewer));
 }
 
 export async function whoIs(name: string): Promise<string> {
@@ -356,7 +368,14 @@ export async function gossip(args: { tema?: string }): Promise<string> {
       { usernames: { has: name } },
     ];
   }
-  const lore = await prisma.liveCommunityLore.findMany({ where, orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }], take: 30 });
+  const [lore, digests] = await Promise.all([
+    prisma.liveCommunityLore.findMany({ where, orderBy: [{ pinned: "desc" }, { updatedAt: "desc" }], take: 30 }),
+    prisma.liveStreamDigest.findMany({
+      where: { platform: P, summary: { not: "" }, ...(tema ? { summary: { contains: tema, mode: "insensitive" } } : {}) },
+      orderBy: { createdAt: "desc" },
+      take: tema ? 4 : 3,
+    }),
+  ]);
   const out: string[] = [];
   if (lore.length) {
     out.push(`# Lore de la comunidad${tema ? ` sobre "${tema}"` : ""}`);
@@ -364,11 +383,6 @@ export async function gossip(args: { tema?: string }): Promise<string> {
   } else out.push(`No hay lore${tema ? ` sobre "${tema}"` : " todavía"}.`);
 
   // Resúmenes de lives pasados (lo más reciente primero).
-  const digests = await prisma.liveStreamDigest.findMany({
-    where: { platform: P, summary: { not: "" }, ...(tema ? { summary: { contains: tema, mode: "insensitive" } } : {}) },
-    orderBy: { createdAt: "desc" },
-    take: tema ? 4 : 3,
-  });
   if (digests.length) {
     out.push("", "## Lives anteriores");
     for (const d of digests) out.push(`- ${dayLabel(d.createdAt)}: ${d.summary.slice(0, 700)}`);
@@ -383,22 +397,26 @@ export async function cardPrice(args: { nombre: string }): Promise<string> {
   if (q.length < 2) return "Dime el nombre o el código de la carta.";
   const code = q.toUpperCase().replace(/\s+/g, "");
   const words = q.split(/\s+/).filter((w) => w.length >= 2).slice(0, 4);
-  const cards = await prisma.card.findMany({
-    where: {
-      region: "US",
-      marketPrice: { not: null },
-      OR: [
-        { code: { equals: code, mode: "insensitive" } },
-        { AND: words.map((w) => ({ name: { contains: w, mode: "insensitive" as const } })) },
-        { alias: { contains: q, mode: "insensitive" } },
-      ],
-    },
-    orderBy: { marketPrice: "desc" },
-    take: 8,
-    select: { name: true, code: true, rarity: true, alternateArt: true, marketPrice: true, isFirstEdition: true },
-  });
+  const [cards, rate] = await Promise.all([
+    prisma.card.findMany({
+      where: {
+        region: "US",
+        marketPrice: { not: null },
+        OR: [
+          { code: { equals: code, mode: "insensitive" } },
+          { AND: words.map((w) => ({ name: { contains: w, mode: "insensitive" as const } })) },
+          { alias: { contains: q, mode: "insensitive" } },
+        ],
+      },
+      orderBy: { marketPrice: "desc" },
+      take: 8,
+      select: { name: true, code: true, rarity: true, alternateArt: true, marketPrice: true, isFirstEdition: true },
+    }),
+    getUsdMxnRate()
+      .then((r) => r.rate)
+      .catch(() => null),
+  ]);
   if (!cards.length) return `No encontré precio para "${q}" (solo tengo precios de cartas en inglés de TCGplayer).`;
-  const rate = await getUsdMxnRate().then((r) => r.rate).catch(() => null);
   const money = (usd: number) => `US$${usd.toFixed(2)}${rate ? ` (~$${Math.round(usd * rate).toLocaleString("es-MX")} MXN)` : ""}`;
   return [
     `# Precios de mercado (TCGplayer, inglés) para "${q}"`,

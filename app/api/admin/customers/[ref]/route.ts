@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
+import prisma from "@/lib/prisma";
 import {
   CustomerError,
   mergeCustomers,
@@ -61,24 +62,32 @@ export async function POST(request: NextRequest, { params }: { params: { ref: st
       case "split":
         return NextResponse.json({ ok: true, id, newId: await splitIdentity(String(body.key ?? "")) });
       case "vip": {
-        const profile = await customerProfile(id);
-        if (!profile?.palmstreet) return bad("No tiene cuenta de Palmstreet");
+        const psIdentities = await prisma.customerIdentity.findMany({
+          where: { customerId: id, key: { startsWith: "ps:" } },
+          select: { key: true, label: true },
+          orderBy: { createdAt: "asc" },
+        });
+        if (!psIdentities.length) return bad("No tiene cuenta de Palmstreet");
+        const primary = psIdentities.find((i) => !i.key.startsWith("ps:name:")) ?? psIdentities[0];
         if (body.on === false) {
-          // Quita el VIP de todas sus cuentas de Palmstreet.
-          let removed = 0;
-          for (const identity of profile.identities.filter((i) => i.kind === "ps")) {
-            const viewerKey = identity.key.slice(3);
-            const userId = viewerKey.startsWith("name:") ? null : viewerKey;
-            removed += await removeVip({ userId, username: identity.label })
-              .then((r) => r.removed)
-              .catch(() => 0);
-          }
+          // Quita el VIP de todas sus cuentas de Palmstreet en paralelo.
+          const counts = await Promise.all(
+            psIdentities.map((identity) => {
+              const viewerKey = identity.key.slice(3);
+              const userId = viewerKey.startsWith("name:") ? null : viewerKey;
+              return removeVip({ userId, username: identity.label })
+                .then((r) => r.removed)
+                .catch(() => 0);
+            })
+          );
+          const removed = counts.reduce((sum, n) => sum + n, 0);
           if (!removed) return bad("No estaba en la lista de VIPs", 404);
         } else {
           const session = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+          const viewerKey = primary.key.slice(3);
           await addVip({
-            username: profile.palmstreet.username,
-            userId: profile.palmstreet.userId,
+            username: primary.label,
+            userId: viewerKey.startsWith("name:") ? null : viewerKey,
             until: body.until,
             by: `Clientes${session?.name ? ` (${session.name})` : ""}`,
           });

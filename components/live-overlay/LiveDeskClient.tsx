@@ -623,11 +623,9 @@ export default function LiveDeskClient({
     setOrigin(window.location.origin);
   }, []);
 
-  // Catálogo real de regalos de TikTok, para autocompletar el mapeo de
-  // regalo→poder de la Batalla en vez de tipear el nombre exacto a ciegas.
-  // Si todavía no está configurada EULERSTREAM_API_KEY en el servidor, esto
-  // falla en silencio y el input de abajo sigue funcionando como texto libre.
+  // Catálogo real de regalos de TikTok: solo se pide si el usuario abre el cajón legacy de Batalla.
   useEffect(() => {
+    if (tabletDrawer !== "battle" || giftCatalog.length > 0) return;
     let cancelled = false;
     fetch("/api/admin/live-overlay/gift-catalog")
       .then((r) => (r.ok ? r.json() : null))
@@ -638,7 +636,7 @@ export default function LiveDeskClient({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [tabletDrawer, giftCatalog.length]);
 
   const loadState = useCallback(async () => {
     if (!overlayToken) return;
@@ -899,75 +897,7 @@ export default function LiveDeskClient({
     [overlayToken]
   );
 
-  // TikTok LIVE: consulta el estado de la conexión (y su salud) cada 5s.
-  useEffect(() => {
-    if (!overlayToken) return;
-    let cancelled = false;
-    const poll = async () => {
-      try {
-        const response = await fetch(
-          `/api/admin/live-overlay/tiktok-control?token=${encodeURIComponent(overlayToken)}`
-        );
-        const data = await response.json();
-        if (cancelled) return;
-        setTiktokConnected(!!data.connected);
-        setTiktokConnectedUser(data.username ?? null);
-        setTiktokHealth(
-          data.connected
-            ? {
-                connectedSince: data.connectedSince ?? null,
-                lastMessageAt: data.lastMessageAt ?? null,
-                reconnectCount: data.reconnectCount ?? 0,
-              }
-            : null
-        );
-      } catch {
-        // silencioso: el panel simplemente muestra "desconectado"
-      }
-    };
-    poll();
-    const interval = window.setInterval(poll, 5000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
-  }, [overlayToken]);
-
-  // Repinta cada 1s mientras hay conexión, para que "hace Xs" se vea en vivo.
-  useEffect(() => {
-    if (!tiktokConnected) return;
-    const interval = window.setInterval(() => forceTick((t) => t + 1), 1000);
-    return () => window.clearInterval(interval);
-  }, [tiktokConnected]);
-
-  // Debug: mientras haya un usuario a seguir, reconsulta su conteo cada 1.5s.
-  useEffect(() => {
-    const user = watchUsername.trim().replace(/^@/, "");
-    if (!overlayToken || !user) {
-      setWatchCounts(null);
-      return;
-    }
-    let cancelled = false;
-    const poll = async () => {
-      try {
-        const response = await fetch(
-          `/api/admin/live-overlay/tiktok-control?token=${encodeURIComponent(
-            overlayToken
-          )}&watchUser=${encodeURIComponent(user)}`
-        );
-        const data = await response.json();
-        if (!cancelled && data.watch) setWatchCounts(data.watch);
-      } catch {
-        // silencioso: reintenta en el próximo tick
-      }
-    };
-    poll();
-    const interval = window.setInterval(poll, 1500);
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
-  }, [overlayToken, watchUsername]);
+  // TikTok LIVE fue retirado de la UI de /studio/en-vivo: no hacer polling en segundo plano.
 
   const connectTikTokLive = useCallback(async () => {
     if (!overlayToken || !tiktokUsername.trim()) return;

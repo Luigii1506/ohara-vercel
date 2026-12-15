@@ -52,22 +52,33 @@ const psIdentities = (customer: CustomerIdentities) =>
 /** Estado de envío de cada cliente (Map customerId → BuyerShipping). */
 export async function shippingForCustomers(customers: CustomerIdentities[]) {
   const accounts = customers.flatMap((customer) => psIdentities(customer).map((ps) => ({ ...ps, customerId: customer.customerId })));
+  const buyerKeys = accounts.map((a) => a.buyerKey);
   const [addresses, snapshots, shipments] = await Promise.all([
-    addressesFor(accounts.map(({ buyerKey, username }) => ({ buyerKey, username }))),
-    accounts.length
+    // Ya tenemos todas las identidades de cada cliente en `customers`, no hace falta re-consultar siblingKeys.
+    addressesFor(
+      accounts.map(({ buyerKey, username }) => ({ buyerKey, username })),
+      { skipSiblings: true }
+    ),
+    buyerKeys.length
       ? prisma.platformShippingSnapshot.findMany({
-          where: { platform: PLATFORM, buyerKey: { in: accounts.map((a) => a.buyerKey) } },
+          where: { platform: PLATFORM, buyerKey: { in: buyerKeys } },
           select: { buyerKey: true, city: true, state: true },
         })
       : Promise.resolve([]),
-    accounts.length
+    buyerKeys.length
       ? prisma.shipment.findMany({
-          where: { platform: PLATFORM, buyerKey: { in: accounts.map((a) => a.buyerKey) }, status: "opened", NOT: { saleKeys: { isEmpty: true } } },
+          where: { platform: PLATFORM, buyerKey: { in: buyerKeys }, status: "opened", NOT: { saleKeys: { isEmpty: true } } },
           orderBy: { id: "desc" },
           select: { id: true, buyerKey: true, saleKeys: true, createdAt: true },
         })
       : Promise.resolve([]),
   ]);
+
+  const snapByKey = new Map(snapshots.map((s) => [s.buyerKey, s]));
+  const shipmentByKey = new Map<string, (typeof shipments)[number]>();
+  for (const s of shipments) {
+    if (!shipmentByKey.has(s.buyerKey)) shipmentByKey.set(s.buyerKey, s);
+  }
 
   const result = new Map<number, BuyerShipping>();
   for (const customer of customers) {
@@ -79,8 +90,12 @@ export async function shippingForCustomers(customers: CustomerIdentities[]) {
     const withAddress = mine.find((ps) => addresses.get(ps.buyerKey));
     const account = withAddress ?? mine[0];
     const row = withAddress ? addresses.get(withAddress.buyerKey)! : null;
-    const snap = mine.map((ps) => snapshots.find((s) => s.buyerKey === ps.buyerKey)).find(Boolean) ?? null;
-    const shipment = shipments.find((s) => mine.some((ps) => ps.buyerKey === s.buyerKey)) ?? null;
+    const snap = mine.map((ps) => snapByKey.get(ps.buyerKey)).find(Boolean) ?? null;
+    let shipment: (typeof shipments)[number] | null = null;
+    for (const ps of mine) {
+      const hit = shipmentByKey.get(ps.buyerKey);
+      if (hit && (!shipment || hit.id > shipment.id)) shipment = hit;
+    }
     result.set(customer.customerId, {
       state: row ? (row.pendingReview ? "review" : "ready") : snap ? "extras" : "missing",
       palmstreet: account,
@@ -121,12 +136,14 @@ export async function prepareSalesGuide(input: {
   if (info.state === "review") return { ok: false as const, error: "Cambió su dirección por el link: acéptala antes de la guía." };
   if (!info.address) return { ok: false as const, error: "Falta su dirección completa (teléfono y colonia)." };
 
-  const parcel = await buildParcel(input.presetKey);
   const address = pickAddress(info.address) as AddressInput;
   const orderIds = keys.filter((k) => !k.startsWith("folder:")).map((k) => Number(k.split(":")[1]));
-  const orders = orderIds.length
-    ? await prisma.liveStreamOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, orderNumber: true } })
-    : [];
+  const [parcel, orders] = await Promise.all([
+    buildParcel(input.presetKey),
+    orderIds.length
+      ? prisma.liveStreamOrder.findMany({ where: { id: { in: orderIds } }, select: { id: true, orderNumber: true } })
+      : Promise.resolve([]),
+  ]);
   const summary = (typeof input.summary === "string" ? input.summary : "").replace(/\s+/g, " ").trim().slice(0, 300) || "Pedido de Ohara TCG";
   const { buyerKey, username } = info.palmstreet;
 

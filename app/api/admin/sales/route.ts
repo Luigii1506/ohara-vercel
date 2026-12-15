@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { liveCustomerId } from "@/lib/customers";
 import { MysteryError } from "@/lib/live-stream/mystery";
 import { loadSales, mergeBuyers, SalesError, setPacked, setShipped, unmergeBuyer } from "@/lib/sales/center";
-import { prepareSalesGuide, saleKeysOfShipment } from "@/lib/shipping/salesShipping";
+import { prepareSalesGuide } from "@/lib/shipping/salesShipping";
 import { getShippingSettings, setTracking } from "@/lib/shipping/shipments";
 
 /**
@@ -24,21 +24,12 @@ const DAY_OPTIONS = new Set([30, 90, 365]);
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("days");
   const days = raw === "all" ? null : DAY_OPTIONS.has(Number(raw)) ? Number(raw) : 90;
-  const [data, settings] = await Promise.all([loadSales(days), getShippingSettings()]);
-  const presets = settings.presets;
-  // ?customer=<id>: solo las de ese cliente (ficha en /studio/clientes).
+  // ?customer=<id>: solo las de ese cliente (ficha en /studio/clientes), acotado en SQL.
   const customer = Number(request.nextUrl.searchParams.get("customer"));
-  if (Number.isInteger(customer) && customer > 0) {
-    const live = (await liveCustomerId(customer)) ?? customer;
-    const key = `c:${live}`;
-    return NextResponse.json({
-      ...data,
-      presets,
-      sales: data.sales.filter((sale) => sale.buyerKey === key),
-      buyers: data.buyers.filter((buyer) => buyer.key === key),
-    });
-  }
-  return NextResponse.json({ ...data, presets });
+  const customerId =
+    Number.isInteger(customer) && customer > 0 ? (await liveCustomerId(customer)) ?? customer : undefined;
+  const [data, settings] = await Promise.all([loadSales(days, { customerId }), getShippingSettings()]);
+  return NextResponse.json({ ...data, presets: settings.presets });
 }
 
 export async function POST(request: NextRequest) {
@@ -73,7 +64,7 @@ export async function POST(request: NextRequest) {
         if (!Number.isInteger(shipmentId) || shipmentId <= 0) return NextResponse.json({ error: "Guía inválida" }, { status: 400 });
         const tracking = typeof body.tracking === "string" ? body.tracking : "";
         const shipment = await setTracking(shipmentId, tracking);
-        const keys = await saleKeysOfShipment(shipmentId);
+        const keys = shipment.saleKeys ?? [];
         // Con número = enviadas (con esa guía); sin número = vuelven a «por enviar».
         if (keys.length) await setShipped(keys, Boolean(shipment.trackingNumber), shipment.trackingNumber ?? undefined);
         return NextResponse.json({ ok: true, trackingNumber: shipment.trackingNumber });

@@ -70,8 +70,12 @@ export async function ensureCustomers(inputs: IdentityInput[]): Promise<Map<stri
     }
   }
 
-  for (const { id, url } of needAvatar.slice(0, 50)) {
-    await prisma.customer.updateMany({ where: { id, avatarUrl: null }, data: { avatarUrl: url } });
+  if (needAvatar.length) {
+    await Promise.all(
+      needAvatar
+        .slice(0, 50)
+        .map(({ id, url }) => prisma.customer.updateMany({ where: { id, avatarUrl: null }, data: { avatarUrl: url } }))
+    );
   }
   return result;
 }
@@ -111,7 +115,11 @@ export async function siblingKeys(keys: string[]): Promise<Map<string, string[]>
     select: { key: true, customerId: true },
   });
   const byCustomer = new Map<number, string[]>();
-  for (const row of all) byCustomer.set(row.customerId, [...(byCustomer.get(row.customerId) ?? []), row.key]);
+  for (const row of all) {
+    const list = byCustomer.get(row.customerId);
+    if (list) list.push(row.key);
+    else byCustomer.set(row.customerId, [row.key]);
+  }
   for (const row of own) result.set(row.key, byCustomer.get(row.customerId) ?? [row.key]);
   return result;
 }

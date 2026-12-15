@@ -129,8 +129,12 @@ function expiryFor(startedAt: Date | null, day: string) {
 }
 
 /** Lee el playlist y guarda los tramos (una vez completo ya no cambia). */
-export async function refreshTimeline(platform: string, liveId: string) {
-  const row = await prisma.liveStreamRecording.findUnique({ where: { platform_liveId: { platform, liveId } } });
+export async function refreshTimeline(
+  platform: string,
+  liveId: string,
+  preloaded?: { url: string; goneAt: Date | null } | null
+) {
+  const row = preloaded ?? (await prisma.liveStreamRecording.findUnique({ where: { platform_liveId: { platform, liveId } } }));
   if (!row) return null;
   const timeline = await readTimeline(row.url);
   if (!timeline) {
@@ -203,7 +207,7 @@ export async function getRecording(platform: string, liveId: string): Promise<Re
   const growing = videoEnd > 0 && checked - videoEnd < 20 * 60_000;
   const expired = Boolean(row.expiresAt && row.expiresAt.getTime() < now);
   if (!row.goneAt && (!row.anchors || (stale && (growing || expired)))) {
-    row = (await refreshTimeline(platform, liveId).catch(() => null)) ?? row;
+    row = (await refreshTimeline(platform, liveId, row).catch(() => null)) ?? row;
   }
   return recordingView(row);
 }

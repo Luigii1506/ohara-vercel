@@ -79,10 +79,16 @@ async function updateDuel(token: string, mutate: (duel: LiveOverlayDuel) => void
 }
 
 /** El duelo tal como lo pinta el overlay (+ firma para el polling), o null si nunca se usó. */
-export async function getOverlayDuel(token: string): Promise<{ duel: LiveOverlayDuel; signature: string } | null> {
-  const row = await prisma.liveOverlayState.findUnique({ where: { token }, select: { duel: true } });
-  if (!row?.duel) return null;
-  const duel = readDuel(row.duel);
+export async function getOverlayDuel(
+  token: string,
+  preloadedRaw?: unknown
+): Promise<{ duel: LiveOverlayDuel; signature: string } | null> {
+  const raw =
+    preloadedRaw !== undefined
+      ? preloadedRaw
+      : (await prisma.liveOverlayState.findUnique({ where: { token }, select: { duel: true } }))?.duel;
+  if (!raw) return null;
+  const duel = readDuel(raw);
   const signature = createHash("sha1").update(JSON.stringify(duel)).digest("hex").slice(0, 10);
   return { duel, signature };
 }
@@ -148,7 +154,7 @@ function freshLobby(duel: LiveOverlayDuel, rows: QueueRow[]) {
 
 /** En pantalla on/off. Al prender sin duelo, sienta a los dos primeros de la fila. */
 export async function setDuelActive(token: string, active: boolean | "toggle") {
-  const { rows } = await loadOrderQueue();
+  const rows = active === false ? [] : (await loadOrderQueue()).rows;
   return updateDuel(token, (duel) => {
     duel.active = active === "toggle" ? !duel.active : active;
     if (duel.active && duel.phase === "idle") freshLobby(duel, rows);

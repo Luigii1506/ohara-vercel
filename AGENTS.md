@@ -550,8 +550,15 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   `{ url, durationMs, tearAtMs }`): **reposos al azar** `idles[]` (hasta 40 clips cortos de la misma pose base; `IdleRotation`
   en `scenes/MysteryExtras.tsx`: 2 `<video>` que se pasan la estafeta con fundido de 160 ms, bolsa barajada sin repetir el
   último, vigilante = duración + 2 s; tapado por venta/apertura se pausa y al volver arranca uno nuevo desde el cuadro 0;
-  admin: «Subir reposos», varios a la vez, `op: idle_clip`); `idle` único = respaldo (video o imagen fija), `sale` al llegar la compra (va al estante; 1 vez por
+  admin: «Subir reposos», varios a la vez, `op: idle_clip`; **ritmo** (dueño 2026-12-15): al acabar una acción se congela
+  en la pose neutral 0.12 s antes del final —hay clips de IA que terminan en negro— y descansa 3–7 s; NUNCA empieza una acción
+  que no alcance a terminar antes de la siguiente compra (`nextRevealAt`): espera neutral; el servidor agenda cada compra con
+  `mysteryLeadMs` = acción más larga + 2 s (~7 s) para que la que iba a la mitad termine: la venta entra siempre desde neutral;
+  después de cada apertura descansa en neutral antes de seguir); `idle` único = respaldo (video o imagen fija), `sale` al llegar la compra (va al estante; 1 vez por
   orden), `opening` cada sobre (`tearAtMs` = segundo en que se rompe), `hit|good|normal` cuando sale la carta, `soldOut`.
+  **Con fila** (decisión del dueño 2026-12-15; `mysteryPace` + `queueState`): si el sobre esperaría ≥30 s para empezar va
+  DIRECTO a la apertura (sin venta) y la carta se queda 8 s (~13.6 s por sobre en vez de ~24); cada 10 sobres directos
+  seguidos, uno sale completo con la venta (respiro). Sin fila: completo como siempre. Sin videos no cambia nada.
   **Tiempos por sobre** (`mysteryTiming`, fijados al sortear en `MysteryDraw.introMs/cardMs/durationMs`): venta hasta
   `introMs` → apertura → la carta sale 1.1 s después de romperse (`cardMs`) → reacción (mín. 12 s, máx. 60 s el sobre). La fila
   (`nextRevealSlot`, repeticiones, `compactRevealQueue`) usa la duración de cada sobre. Sin videos = los 11 s de siempre.

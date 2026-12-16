@@ -23,6 +23,32 @@ export const MYSTERY_CARD_MS = 3_800;
 export const MYSTERY_TEAR_TO_CARD_MS = 1_100;
 /** Lo mínimo que la carta se queda en pantalla (leer nombre y valor, y que el comprador tome captura). */
 export const MYSTERY_MIN_AFTER_MS = 12_000;
+/**
+ * Con fila (decisión del dueño 2026-12-15): si un sobre esperaría más de
+ * MYSTERY_RUSH_WAIT_MS para empezar, va directo a la apertura (sin «venta») y la
+ * carta se queda MYSTERY_RUSH_AFTER_MS. Cada MYSTERY_RUSH_BREATHER_EVERY sobres
+ * directos seguidos, uno sale completo (venta + 12 s): el respiro del stream.
+ */
+export const MYSTERY_RUSH_WAIT_MS = 30_000;
+export const MYSTERY_RUSH_AFTER_MS = 8_000;
+export const MYSTERY_RUSH_BREATHER_EVERY = 10;
+/**
+ * Un reposo (acción de Ohara chan) nunca se corta: el overlay no empieza una
+ * acción si la siguiente compra llega antes de que termine (+ este margen), y
+ * el servidor anuncia cada compra con aviso suficiente para que la acción que
+ * ya iba a la mitad termine y vuelva a la pose neutral (mysteryLeadMs).
+ */
+export const MYSTERY_IDLE_SAFE_MS = 600;
+const BASE_LEAD_MS = 4_000;
+
+/** Con cuánta anticipación se agenda una compra: la acción más larga + 2 s (con reposos). */
+export function mysteryLeadMs(videos: MysteryVideos | null): number {
+  const idles = idleClipsOf(videos);
+  if (!idles.length) return BASE_LEAD_MS;
+  const longest = Math.max(...idles.map((c) => (typeof c.durationMs === "number" && c.durationMs > 0 ? c.durationMs : 8_000)));
+  return Math.min(15_000, Math.max(BASE_LEAD_MS, longest + 2_000));
+}
+
 /** Ningún sobre dura más que esto (un video larguísimo no congela la fila). */
 export const MYSTERY_MAX_REVEAL_MS = 60_000;
 /** Respiro entre una revelación y la siguiente: la anterior sale completa (0.7 s) y Ohara chan vuelve a reposo antes del siguiente sobre. */
@@ -139,16 +165,32 @@ const videoMs = (videos: MysteryVideos, slot: MysteryVideoSlot) => {
   return clampMs(ms, 0, 20_000);
 };
 
+export type MysteryPace = "normal" | "rush" | "breather";
+
+/**
+ * Ritmo de un sobre según la fila: `waitMs` = cuánto esperaría para empezar;
+ * `directInARow` = sobres seguidos sin «venta» justo antes de él.
+ */
+export function mysteryPace({ waitMs, directInARow, hasSale }: { waitMs: number; directInARow: number; hasSale: boolean }): MysteryPace {
+  if (waitMs < MYSTERY_RUSH_WAIT_MS) return "normal";
+  if (hasSale && directInARow >= MYSTERY_RUSH_BREATHER_EVERY) return "breather";
+  return "rush";
+}
+
 /**
  * Tiempos de un sobre según los videos que haya (null = sin videos: el sobre
  * animado de siempre). `firstPack` = primer sobre de la orden (lleva «venta»).
+ * `pace`: rush = sin «venta» y la carta 8 s; breather = completo (con «venta»)
+ * aunque no sea el primer sobre de su orden.
  */
 export function mysteryTiming(
   videos: MysteryVideos | null,
-  { firstPack, tier, hasCard }: { firstPack: boolean; tier: MysteryTier; hasCard: boolean }
+  { firstPack, tier, hasCard, pace = "normal" }: { firstPack: boolean; tier: MysteryTier; hasCard: boolean; pace?: MysteryPace }
 ): MysteryTiming {
   if (!videos) return MYSTERY_DEFAULT_TIMING;
-  const introMs = firstPack ? videoMs(videos, "sale") : 0;
+  const withSale = pace === "breather" || (pace === "normal" && firstPack);
+  const introMs = withSale ? videoMs(videos, "sale") : 0;
+  const hold = pace === "rush" ? MYSTERY_RUSH_AFTER_MS : MYSTERY_MIN_AFTER_MS;
   let openMs = MYSTERY_CARD_MS; // sin video de apertura: el sobre animado
   if (videos.opening) {
     const length = videoMs(videos, "opening");
@@ -157,8 +199,8 @@ export function mysteryTiming(
   }
   const cardMs = introMs + openMs;
   const reaction = videoMs(videos, hasCard ? tier : "soldOut");
-  const durationMs = Math.min(MYSTERY_MAX_REVEAL_MS, cardMs + Math.max(MYSTERY_MIN_AFTER_MS, reaction));
-  return { introMs, cardMs: Math.min(cardMs, durationMs - MYSTERY_MIN_AFTER_MS), durationMs };
+  const durationMs = Math.min(MYSTERY_MAX_REVEAL_MS, cardMs + Math.max(hold, reaction));
+  return { introMs, cardMs: Math.min(cardMs, durationMs - hold), durationMs };
 }
 
 /** Tiempos de un revelado (los viejos sin tiempos = los de siempre). */

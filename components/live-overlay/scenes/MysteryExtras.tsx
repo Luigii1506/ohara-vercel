@@ -7,6 +7,7 @@ import {
   isMysteryImage,
   mysteryVideoAt,
   shuffleIdleBag,
+  MYSTERY_IDLE_SAFE_MS,
   type LiveOverlayMystery,
   type MysteryVideo,
   type MysteryShowcaseCard,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/live-overlay/mystery";
 import { PALM, outlinedText, stickerShadow } from "@/components/live-overlay/overlayTheme";
 import { useRevealClock } from "@/components/live-overlay/scenes/MysteryReveal";
+import { overlayNow } from "@/lib/live-overlay/clock";
 
 // ─── Carrusel "puedes ganar" ────────────────────────────────────────────────
 
@@ -206,11 +208,17 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
 
   if (!videos) return null;
   const idleClips = idleClipsOf(videos).filter((clip) => !failed.has(clip.url));
+  // La siguiente compra que aún no empieza (los reposos no arrancan una acción que no alcance a terminar).
+  const nextRevealAt =
+    (mystery?.reveals ?? [])
+      .map((r) => Date.parse(r.revealAt))
+      .filter((t) => Number.isFinite(t) && t > now)
+      .sort((a, b) => a - b)[0] ?? null;
   return (
     <div className="pointer-events-none absolute inset-0 z-[-1] overflow-hidden">
       {idleClips.length ? (
         <div className="absolute inset-0 isolate">
-          <IdleRotation clips={idleClips} covered={Boolean(active)} onFail={markFailed} />
+          <IdleRotation clips={idleClips} covered={Boolean(active)} nextRevealAt={nextRevealAt} onFail={markFailed} />
         </div>
       ) : usable("idle") ? (
         isMysteryImage(videos.idle!.url) ? (
@@ -259,18 +267,47 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
 }
 
 /**
- * Reposos al azar sin hueco: dos <video> que se turnan. Mientras uno se ve, el otro ya tiene cargado el
- * siguiente clip (bolsa barajada: no repite hasta pasar todos, nunca el mismo dos veces seguidas). Al
- * terminar uno, el otro arranca desde su cuadro 0 y entra con un fundido cortísimo (todos empiezan y
- * terminan en la misma pose). Tapado por la venta/apertura se pausa; al destaparse arranca un clip NUEVO
- * desde el inicio (pose de reposo), no a la mitad de un gesto. Sin audio. Un clip que no carga se salta;
- * si `ended` no llega (OBS atorado), un vigilante avanza solo.
+ * Reposos al azar sin cortes: dos <video> que se turnan. Mientras uno se ve, el otro ya tiene cargado el
+ * siguiente clip (bolsa barajada: no repite hasta pasar todos, nunca el mismo dos veces seguidas). Todos
+ * empiezan y terminan en la pose neutral; el que entra lo hace con un fundido cortísimo.
+ *
+ * Ritmo (decisiones del dueño 2026-12-15, «hace muchas cosas rápido» / «que no choquen con las aperturas»):
+ * - Al acabar una acción se congela en la pose neutral (un poco ANTES del último cuadro: hay clips de IA
+ *   que terminan en negro) y descansa 3–7 s antes de la siguiente.
+ * - NUNCA empieza una acción que no alcance a terminar antes de la siguiente compra (`nextRevealAt`,
+ *   hora del servidor): se queda neutral esperando. El servidor agenda cada compra con aviso suficiente
+ *   (mysteryLeadMs) para que la acción que ya iba a la mitad termine; así la venta siempre entra desde
+ *   la pose neutral.
+ * - Tapado por la venta/apertura se pausa; al destaparse descansa en neutral y luego sigue con un clip nuevo.
+ * Sin audio. Un clip que no carga se salta; si un video se atora, un vigilante avanza solo.
  */
 const IDLE_FADE_MS = 160;
-function IdleRotation({ clips, covered, onFail }: { clips: MysteryVideo[]; covered: boolean; onFail: (url: string) => void }) {
+const IDLE_REST_MIN_MS = 3_000;
+const IDLE_REST_MAX_MS = 7_000;
+/** Se congela este tanto antes del final (clips que terminan en un cuadro negro: el 6 y el 9 de Ohara chan). */
+const IDLE_TAIL_S = 0.12;
+const restMs = () => IDLE_REST_MIN_MS + Math.random() * (IDLE_REST_MAX_MS - IDLE_REST_MIN_MS);
+const clipMs = (clip: MysteryVideo | null | undefined) => (clip?.durationMs && clip.durationMs > 0 ? clip.durationMs : 8_000);
+
+function IdleRotation({
+  clips,
+  covered,
+  nextRevealAt,
+  onFail,
+}: {
+  clips: MysteryVideo[];
+  covered: boolean;
+  /** Cuándo empieza la siguiente compra (hora del servidor), o null. */
+  nextRevealAt: number | null;
+  onFail: (url: string) => void;
+}) {
   const refs = useRef<[HTMLVideoElement | null, HTMLVideoElement | null]>([null, null]);
   const bag = useRef<number[]>([]);
   const lastIndex = useRef<number | null>(null);
+  const nextReveal = useRef(nextRevealAt);
+  nextReveal.current = nextRevealAt;
+  /** Descanso antes de que arranque el clip de enfrente (después de una compra). */
+  const startDelay = useRef(0);
   const clipKey = clips.map((c) => c.url).join("|");
   const draw = useCallback(() => {
     if (!bag.current.length) bag.current = shuffleIdleBag(clips.length, lastIndex.current);
@@ -314,7 +351,7 @@ function IdleRotation({ clips, covered, onFail }: { clips: MysteryVideo[]; cover
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.front, clipKey]);
 
-  // El de enfrente: desde el cuadro 0 y a reproducir (el de atrás queda en pausa, precargado).
+  // El de enfrente: en su cuadro 0 (pose neutral) y arranca solo si alcanza a terminar antes de la siguiente compra.
   const frontSrc = state.src[state.front]?.url;
   useEffect(() => {
     const front = refs.current[state.front];
@@ -326,29 +363,73 @@ function IdleRotation({ clips, covered, onFail }: { clips: MysteryVideo[]; cover
       } catch {}
     }
     if (!front || covered) return;
+    front.pause();
     try {
       front.currentTime = 0;
     } catch {}
-    front.play().catch(() => {});
+    const need = clipMs(state.src[state.front]) + MYSTERY_IDLE_SAFE_MS;
+    let timer = 0;
+    const tryStart = () => {
+      const next = nextReveal.current;
+      if (next != null && next - overlayNow() < need) {
+        timer = window.setTimeout(tryStart, 400); // neutral hasta que pase la compra
+        return;
+      }
+      front.play().catch(() => {});
+    };
+    const delay = startDelay.current;
+    startDelay.current = 0;
+    timer = window.setTimeout(tryStart, delay);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.front, frontSrc]);
+  }, [state.front, frontSrc, covered]);
 
-  // Tapado por un video de la compra: pausa. Al destaparse: clip nuevo desde el inicio.
+  // Tapado por un video de la compra: pausa. Al destaparse: descansa en neutral y sigue con un clip nuevo.
   const wasCovered = useRef(covered);
   useEffect(() => {
     if (covered) refs.current[state.front]?.pause();
-    else if (wasCovered.current) advance();
+    else if (wasCovered.current) {
+      startDelay.current = restMs();
+      advance();
+    }
     wasCovered.current = covered;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [covered]);
 
-  // Vigilante: si `ended` no llega, avanza al pasar su duración (+2 s).
+  // Cerca del final: se congela en la pose neutral (sin llegar al último cuadro) y descansa antes del siguiente.
+  useEffect(() => {
+    const video = refs.current[state.front];
+    if (covered || !video) return;
+    let raf = 0;
+    let rest = 0;
+    const check = () => {
+      const length = video.duration;
+      if (Number.isFinite(length) && length > IDLE_TAIL_S * 2 && video.currentTime >= length - IDLE_TAIL_S) {
+        video.pause();
+        rest = window.setTimeout(advance, clips.length > 1 ? restMs() : 0);
+        return;
+      }
+      raf = window.requestAnimationFrame(check);
+    };
+    raf = window.requestAnimationFrame(check);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(rest);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.front, frontSrc, covered, advance]);
+
+  // Vigilante: un video que se quedó reproduciendo sin avanzar (OBS atorado) pasa al siguiente.
+  // Si está quieto a propósito (descanso o esperando una compra) no hace nada.
   useEffect(() => {
     if (covered) return;
-    const clip = state.src[state.front];
-    const ms = (clip?.durationMs ?? 8_000) + 2_000;
-    const timer = window.setTimeout(advance, ms);
-    return () => window.clearTimeout(timer);
+    const video = refs.current[state.front];
+    const timer = window.setInterval(() => {
+      if (!video || video.paused) return;
+      const stuck = video.ended || (Number.isFinite(video.duration) && video.currentTime >= video.duration);
+      if (stuck) advance();
+    }, clipMs(state.src[state.front]) + 3_000);
+    return () => window.clearInterval(timer);
   }, [state.front, frontSrc, covered, advance, state.src]);
 
   return (
@@ -374,7 +455,12 @@ function IdleRotation({ clips, covered, onFail }: { clips: MysteryVideo[]; cover
             muted
             playsInline
             preload="auto"
-            onEnded={() => shown && advance()}
+            // Respaldo si el congelado no alcanzó (pestaña en segundo plano): pasa al siguiente sin quedarse en el último cuadro.
+            onEnded={() => {
+              if (!shown) return;
+              startDelay.current = restMs();
+              advance();
+            }}
             onError={() => {
               onFail(clip.url);
               if (shown) advance();

@@ -14,7 +14,7 @@ import { Shell } from "./EnvioShell";
  * nuevo (si ya había una, Ohara revisa el cambio antes del siguiente envío).
  */
 
-type Missing = "recipientName" | "phone" | "colonia";
+type Missing = "recipientName" | "phone" | "colonia" | "email";
 type Info = {
   kind: "personal";
   username: string | null;
@@ -29,7 +29,8 @@ type Info = {
 type Step = "summary" | "confirm" | "form" | "review" | "done";
 
 const OTHER = "__otra__";
-const MISSING_LABEL: Record<Missing, string> = { recipientName: "quién recibe", phone: "tu teléfono", colonia: "tu colonia" };
+const MISSING_LABEL: Record<Missing, string> = { recipientName: "quién recibe", phone: "tu teléfono", colonia: "tu colonia", email: "tu correo" };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phoneDigits = (value: string) => value.replace(/\D/g, "").replace(/^52(1)?(?=\d{10}$)/, "");
 
 export default function PersonalEnvio({ token }: { token: string }) {
@@ -37,7 +38,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [fatal, setFatal] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("summary");
-  const [extra, setExtra] = useState({ recipientName: "", phone: "", colonia: "", coloniaOther: "", interior: "", references: "" });
+  const [extra, setExtra] = useState({ recipientName: "", phone: "", email: "", colonia: "", coloniaOther: "", interior: "", references: "" });
   const [address, setAddress] = useState<AddressDraft>(EMPTY_ADDRESS);
   const [errors, setErrors] = useState<AddressFieldErrors>({});
   const [error, setError] = useState<string | null>(null);
@@ -105,12 +106,17 @@ export default function PersonalEnvio({ token }: { token: string }) {
     if (info?.missing.includes("recipientName") && extra.recipientName.trim().length < 3) local.recipientName = "Escribe el nombre completo de quien recibe.";
     if (info?.missing.includes("phone") && phoneDigits(extra.phone).length !== 10) local.phone = "El teléfono debe tener 10 dígitos.";
     if (info?.missing.includes("colonia") && !colonia) local.colonia = "Elige o escribe tu colonia.";
+    if (info?.missing.includes("email")) {
+      if (!extra.email.trim()) local.email = "Escribe tu correo.";
+      else if (!EMAIL_RE.test(extra.email.trim())) local.email = "Revisa el correo.";
+    }
     setErrors(local);
     if (Object.keys(local).length) return setError("Revisa los campos marcados.");
     submit({
       mode: "confirm",
       recipientName: extra.recipientName,
       phone: extra.phone,
+      email: extra.email,
       colonia,
       interior: extra.interior,
       references: extra.references,
@@ -122,6 +128,8 @@ export default function PersonalEnvio({ token }: { token: string }) {
     const a = address;
     if (a.recipientName.trim().length < 3) local.recipientName = "Escribe el nombre completo de quien recibe.";
     if (phoneDigits(a.phone).length !== 10) local.phone = "El teléfono debe tener 10 dígitos.";
+    if (!a.email.trim()) local.email = "Escribe tu correo.";
+    else if (!EMAIL_RE.test(a.email.trim())) local.email = "Revisa el correo.";
     if (a.postalCode.length !== 5) local.postalCode = "El código postal tiene 5 dígitos.";
     if (!a.state.trim()) local.state = "Falta el estado.";
     if (!a.city.trim()) local.city = "Falta la ciudad o municipio.";
@@ -253,6 +261,19 @@ export default function PersonalEnvio({ token }: { token: string }) {
               />
             </Field>
           ) : null}
+          {info.missing.includes("email") ? (
+            <Field label="Tu correo" hint="Para avisarte de tu envío." error={errors.email}>
+              <input
+                value={extra.email}
+                onChange={(e) => setExtra({ ...extra, email: e.target.value })}
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                placeholder="tucorreo@gmail.com"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-slate-900 sm:text-sm"
+              />
+            </Field>
+          ) : null}
           {info.missing.includes("colonia") ? (
             <Field label="Tu colonia" error={errors.colonia}>
               {info.colonias.length ? (
@@ -322,7 +343,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
               Escribe tu dirección completa. Por seguridad, Ohara revisa los cambios antes de tu siguiente envío.
             </p>
           ) : null}
-          <AddressFields value={address} onChange={setAddress} errors={errors} />
+          <AddressFields value={address} onChange={setAddress} errors={errors} emailRequired />
           <div className="grid grid-cols-2 gap-2">
             {m ? (
               <button type="button" onClick={() => setStep("summary")} className="h-12 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-700">
@@ -376,12 +397,12 @@ function MaskedRows({ masked: m, missing }: { masked: MaskedAddress; missing: Mi
     ["Ciudad", m.city && m.state ? `${m.city}, ${m.state}` : m.city ?? m.state],
     ["C.P.", m.postalCode],
     ["Teléfono", missing.includes("phone") ? null : m.phone],
-    ["Correo", m.email],
+    ["Correo", missing.includes("email") ? null : m.email],
   ];
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
       {rows
-        .filter(([label, value]) => value || label === "Teléfono" || label === "Colonia" || label === "Recibe")
+        .filter(([label, value]) => value || label === "Teléfono" || label === "Colonia" || label === "Recibe" || label === "Correo")
         .map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-slate-500">{label}</dt>

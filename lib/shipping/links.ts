@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
-import { LIMITS, normalizePhone, validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
+import { EMAIL_RE, LIMITS, normalizePhone, validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
 import { maskAddress } from "./mask";
 import { lookupPostalCode } from "./postal";
 
@@ -114,13 +114,14 @@ async function baseFor(buyerKey: string) {
   return { source: "palmstreet" as const, address, savedAt: null, coloniaKnown: false };
 }
 
-/** Campos que faltan para la guía (lo que el link pide en "confirmar"). */
+/** Campos que el link pide en "confirmar": los que faltan para la guía + el correo (lo pedimos siempre). */
 function missingOf(address: AddressInput, coloniaKnown: boolean) {
-  const missing: ("recipientName" | "phone" | "colonia")[] = [];
+  const missing: ("recipientName" | "phone" | "colonia" | "email")[] = [];
   if (String(address.recipientName ?? "").trim().length < 3) missing.push("recipientName");
   if (String(address.phone ?? "").replace(/\D/g, "").length !== 10) missing.push("phone");
   // La colonia adivinada de Palmstreet siempre se confirma.
   if (!coloniaKnown || !String(address.colonia ?? "").trim()) missing.push("colonia");
+  if (!String(address.email ?? "").trim()) missing.push("email");
   return missing;
 }
 
@@ -266,11 +267,11 @@ export async function submitPersonal(token: string, raw: Record<string, unknown>
       const current = String(base.address[key] ?? "").trim();
       if (value && fillable.has(key) && (!current || (key === "colonia" && !base.coloniaKnown))) merged[key] = value;
     }
-    const valid = validateAddress(merged);
+    const valid = validateAddress(merged, { requireEmail: true });
     if (!valid.ok) return { ok: false, errors: valid.errors };
     await upsertAddress(buyer, valid.address, "link");
   } else {
-    const valid = validateAddress(raw);
+    const valid = validateAddress(raw, { requireEmail: true });
     if (!valid.ok) return { ok: false, errors: valid.errors };
     const changed = base?.source === "saved" && !sameAddress(base.address, valid.address);
     await upsertAddress(buyer, valid.address, "link", changed ? { previous: base.address } : null);
@@ -296,7 +297,15 @@ async function freeCode() {
 // ─── Formulario abierto: solo lo que falta ("extras") ───────────────────────
 
 /** Lo que Palmstreet no da. Se guarda como `draft` del link con `_extras: true`. */
-export type ShippingExtras = { _extras: true; phone: string; colonia: string; interior: string | null; references: string | null };
+export type ShippingExtras = {
+  _extras: true;
+  phone: string;
+  colonia: string;
+  interior: string | null;
+  references: string | null;
+  /** Obligatorio desde 2026-12-15 (los registros de antes no lo traen). */
+  email?: string | null;
+};
 
 export const isExtrasDraft = (draft: unknown): draft is ShippingExtras =>
   Boolean(draft && typeof draft === "object" && (draft as { _extras?: unknown })._extras === true);
@@ -312,10 +321,13 @@ export function validateExtras(raw: Record<string, unknown>):
     colonia: squishTo(raw.colonia, LIMITS.colonia),
     interior: squishTo(raw.interior, LIMITS.interior) || null,
     references: squishTo(raw.references, LIMITS.references) || null,
+    email: squishTo(raw.email, LIMITS.email).toLowerCase() || null,
   };
   const errors: AddressFieldErrors = {};
   if (extras.phone.length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
   if (!extras.colonia) errors.colonia = "Escribe tu colonia.";
+  if (!extras.email) errors.email = "Escribe tu correo.";
+  else if (!EMAIL_RE.test(extras.email)) errors.email = "Revisa el correo.";
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, extras };
 }
 
@@ -335,6 +347,7 @@ async function applyExtras(buyer: Buyer, extras: ShippingExtras, verifiedBy: "ch
     colonia: base.source === "saved" && a.colonia ? a.colonia : extras.colonia || a.colonia,
     interior: extras.interior || a.interior,
     references: extras.references || a.references,
+    email: extras.email || a.email,
   });
   if (!valid.ok) return false;
   // Sin código nadie comprobó quién lo escribió: cambiar un teléfono ya guardado lo revisa el dueño.
@@ -412,7 +425,7 @@ export async function waitingExtras(buyerKeys: string[]) {
  * La respuesta es la misma en todos los casos: no dice si tenemos algo de esa cuenta.
  */
 export async function submitOpen(raw: Record<string, unknown>): Promise<SubmitResult> {
-  const parsed = raw.mode === "extras" ? validateExtras(raw) : validateAddress(raw);
+  const parsed = raw.mode === "extras" ? validateExtras(raw) : validateAddress(raw, { requireEmail: true });
   if (!parsed.ok) return { ok: false, errors: parsed.errors };
   const claimedUsername = String(raw.username ?? "").replace(/^@+/, "").trim().slice(0, 80);
   if (claimedUsername.length < 2) return { ok: false, errors: {}, error: "Escribe tu usuario de Palmstreet." };

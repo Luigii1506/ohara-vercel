@@ -102,7 +102,8 @@ export function missingOf(address: AddressInput | null): MissingField[] {
   if (!/^\d{10}$/.test(address.phone ?? "")) missing.push("phone");
   if (!/^\d{5}$/.test(address.postalCode ?? "")) missing.push("postalCode");
   if (!(address.colonia ?? "").trim()) missing.push("colonia");
-  if ((address.street ?? "").trim().length < 4) missing.push("street");
+  // Calle con letras (no solo un número o el C.P.: «72777», «19»).
+  if ((address.street ?? "").trim().length < 4 || !/[a-záéíóúñü]/i.test(address.street ?? "")) missing.push("street");
   return missing;
 }
 

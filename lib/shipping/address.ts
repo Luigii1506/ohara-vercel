@@ -266,16 +266,16 @@ const money = (n: number) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 /**
- * Observaciones de la guía: contenido y valor (lo que piden en aduana), paquetitos adentro,
- * lo que escribió el dueño y @usuario. Si no cabe en 256, el contenido va con el total por línea.
+ * Observaciones de la guía: contenido y valor (lo que piden en aduana), paquetitos adentro y lo que
+ * escribió el dueño. Sin @usuario (decisión del dueño 2026-12-15: ahí solo va lo de aduana).
+ * Si no cabe en 256, el contenido va con el total por línea.
  */
-export function guideRemarks(input: { declared: DeclaredLine[]; innerPackets?: number | null; extra?: string; username: string }) {
+export function guideRemarks(input: { declared: DeclaredLine[]; innerPackets?: number | null; extra?: string }) {
   const lines = input.declared;
   const total = declaredTotal(lines);
   const tail = [
     input.innerPackets && input.innerPackets > 0 ? `${input.innerPackets} paquete${input.innerPackets === 1 ? "" : "s"} adentro` : "",
     (input.extra ?? "").trim(),
-    `@${input.username}`,
   ].filter(Boolean);
   const build = (perUnit: boolean) => {
     const contents = lines.length

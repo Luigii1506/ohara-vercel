@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -1004,7 +1004,66 @@ function ShipmentPanel({
   const ps = shipment.palmstreet;
   const { destination } = shipment;
 
-  const parcelDirty = JSON.stringify(parcel) !== JSON.stringify(parcelDraft(shipment.parcel));
+  // «Qué lleva» y el paquete se guardan SOLOS (decisión del dueño 2026-12-15: nada de «Guardar paquete»):
+  // 0.8 s después de dejar de escribir, al cerrar el panel y antes de «Llenar en J&T».
+  const serverParcel = JSON.stringify(parcelDraft(shipment.parcel));
+  const savedRef = useRef(serverParcel);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const parcelJson = JSON.stringify(parcel);
+  const parcelDirty = parcelJson !== savedRef.current;
+  // El servidor cambió el paquete (otra caja, recarga): se toma su versión.
+  useEffect(() => {
+    if (serverParcel === savedRef.current) return;
+    savedRef.current = serverParcel;
+    setParcel(JSON.parse(serverParcel) as ParcelDraft);
+  }, [serverParcel]);
+  const persistParcel = useCallback(
+    async (draft: ParcelDraft) => {
+      const json = JSON.stringify(draft);
+      if (json === savedRef.current) return true;
+      const num = (v: string) => (v.trim() === "" ? null : Number(v));
+      setSaveState("saving");
+      try {
+        await call({
+          op: "update",
+          id: shipment.id,
+          parcel: {
+            lengthCm: num(draft.lengthCm),
+            widthCm: num(draft.widthCm),
+            heightCm: num(draft.heightCm),
+            weightKg: num(draft.weightKg) ?? undefined,
+            pieces: num(draft.pieces) ?? undefined,
+            content: draft.content,
+            remarks: draft.remarks,
+            insured: draft.insured,
+            innerPackets: num(draft.innerPackets) ?? 0,
+            declared: linesOf(draft.declared),
+          },
+        });
+        savedRef.current = json;
+        setSaveState("saved");
+        return true;
+      } catch {
+        setSaveState("error");
+        return false;
+      }
+    },
+    [shipment.id]
+  );
+  useEffect(() => {
+    if (!editable || parcelJson === savedRef.current) return;
+    const timer = setTimeout(() => void persistParcel(JSON.parse(parcelJson) as ParcelDraft), 800);
+    return () => clearTimeout(timer);
+  }, [editable, parcelJson, persistParcel]);
+  const latestParcel = useRef(parcel);
+  latestParcel.current = parcel;
+  useEffect(
+    () => () => {
+      if (editable) void persistParcel(latestParcel.current);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
   // Elegir de «Mis productos»: entra con SU precio (el que puso el dueño), editable aquí.
   const addProduct = (key: string) => {
     if (key === "__other__") {
@@ -1024,7 +1083,6 @@ function ShipmentPanel({
     declared: linesOf(parcel.declared),
     innerPackets: Number(parcel.innerPackets) || null,
     extra: parcel.remarks,
-    username: shipment.palmstreet?.username ?? shipment.name,
   });
   const setLine = (i: number, patch: Partial<LineDraft>) =>
     setParcel({ ...parcel, declared: parcel.declared.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
@@ -1048,29 +1106,6 @@ function ShipmentPanel({
     run("parcel", async () => {
       await call({ op: "update", id: shipment.id, presetKey });
       await reload();
-    });
-
-  const saveParcel = () =>
-    run("parcel", async () => {
-      const num = (v: string) => (v.trim() === "" ? null : Number(v));
-      await call({
-        op: "update",
-        id: shipment.id,
-        parcel: {
-          lengthCm: num(parcel.lengthCm),
-          widthCm: num(parcel.widthCm),
-          heightCm: num(parcel.heightCm),
-          weightKg: num(parcel.weightKg) ?? undefined,
-          pieces: num(parcel.pieces) ?? undefined,
-          content: parcel.content,
-          remarks: parcel.remarks,
-          insured: parcel.insured,
-          innerPackets: num(parcel.innerPackets) ?? 0,
-          declared: linesOf(parcel.declared),
-        },
-      });
-      await reload();
-      onFlash({ tone: "success", text: "Paquete guardado." });
     });
 
   const saveKeys = () =>
@@ -1363,11 +1398,15 @@ function ShipmentPanel({
               <span className="break-words text-xs text-zinc-800">{remarksPreview.text}</span>
               {remarksPreview.truncated ? <span className="text-[11px] text-rose-600">No cabe todo: junta productos o acorta nombres.</span> : null}
             </div>
-            {parcelDirty ? (
-              <StudioButton size="sm" className="self-start" variant="primary" disabled={busy === "parcel"} onClick={saveParcel}>
-                Guardar paquete
-              </StudioButton>
-            ) : null}
+            <span className={cn("text-[11px]", saveState === "error" ? "text-rose-600" : "text-zinc-400")}>
+              {saveState === "error"
+                ? "No se pudo guardar: revisa tu conexión (se vuelve a intentar al escribir)."
+                : parcelDirty || saveState === "saving"
+                  ? "Guardando…"
+                  : saveState === "saved"
+                    ? "Guardado ✓"
+                    : "Se guarda solo."}
+            </span>
           </div>
         ) : (
           <span className="text-sm text-zinc-700">{parcelText(shipment.parcel, presets)}</span>
@@ -1416,7 +1455,15 @@ function ShipmentPanel({
       <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2 border-t border-zinc-100 bg-zinc-50 px-4 py-3">
         {editable ? (
           <>
-            <StudioButton variant="primary" disabled={busy === `fill-${shipment.id}` || destination.review || !destination.address} onClick={onFill}>
+            <StudioButton
+              variant="primary"
+              disabled={busy === `fill-${shipment.id}` || saveState === "saving" || destination.review || !destination.address}
+              onClick={async () => {
+                // Lo que acaba de escribir va en la guía: se guarda antes de llenar.
+                if (await persistParcel(parcel)) onFill();
+                else onFlash({ tone: "warning", text: "No se pudo guardar el paquete: inténtalo otra vez." });
+              }}
+            >
               {busy === `fill-${shipment.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
               {shipment.status === "opened" ? "Volver a llenar en J&T" : "Llenar en J&T"}
             </StudioButton>

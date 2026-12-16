@@ -1319,7 +1319,7 @@ function Empty({ icon, title, body, action }: { icon: React.ReactNode; title: st
 
 /** Agregar cartas: desde una carpeta (inventario físico) o buscando en el catálogo. */
 function LoadTab({ detail, busy, run }: { detail: PoolDetail; busy: string | null; run: Run }) {
-  const [mode, setMode] = useState<"folder" | "search">("folder");
+  const [mode, setMode] = useState<"folder" | "search" | "product">("folder");
   if (detail.pool.status === "CLOSED") {
     return <Empty icon={<PackagePlus className="h-7 w-7" />} title="Este pool está cerrado" body="Crea un pool nuevo para agregar cartas." />;
   }
@@ -1330,6 +1330,7 @@ function LoadTab({ detail, busy, run }: { detail: PoolDetail; busy: string | nul
           [
             ["folder", "Desde una carpeta", <FolderOpen key="f" className="h-3.5 w-3.5" />],
             ["search", "Buscar en el catálogo", <Search key="s" className="h-3.5 w-3.5" />],
+            ["product", "Sobres y productos", <Package key="p" className="h-3.5 w-3.5" />],
           ] as const
         ).map(([key, label, icon]) => (
           <button
@@ -1346,10 +1347,114 @@ function LoadTab({ detail, busy, run }: { detail: PoolDetail; busy: string | nul
       </div>
       {mode === "folder" ? (
         <FolderAdd poolId={detail.pool.id} priceMxn={detail.pool.priceMxn} run={run} busy={busy} />
+      ) : mode === "product" ? (
+        <ProductAdd poolId={detail.pool.id} priceMxn={detail.pool.priceMxn} run={run} busy={busy} />
       ) : (
         <AddCards poolId={detail.pool.id} rate={detail.rate} run={run} busy={busy} />
       )}
     </>
+  );
+}
+
+/**
+ * Premios que no son cartas (sobres sellados de OP13, EB05…): imagen por link,
+ * valor en MXN y cuántos hay. Entran listos para salir en los sorteos.
+ */
+function ProductAdd({ poolId, priceMxn, run, busy }: { poolId: number; priceMxn: number; run: Run; busy: string | null }) {
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [value, setValue] = useState("");
+  const [quantity, setQuantity] = useState("1");
+  const [broken, setBroken] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const qty = Math.trunc(Number(quantity));
+  const mxn = Math.round(Number(value));
+  const okUrl = /^https:\/\/\S+$/i.test(imageUrl.trim());
+  const ready = name.trim().length >= 2 && code.trim() && okUrl && !broken && mxn > 0 && qty >= 1 && qty <= 200;
+  const tier = mxn > 0 ? tierOfCard({ valueMxn: mxn, rarity: null, alternateArt: null }, priceMxn) : null;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ready) return;
+    const out = await run("add-product", { op: "add_product", poolId, name: name.trim(), code: code.trim(), imageUrl: imageUrl.trim(), valueMxn: mxn, quantity: qty });
+    if (out) {
+      setDone(`Listo: ${qty} × ${name.trim()} en el pool.`);
+      setName("");
+      setCode("");
+      setImageUrl("");
+      setValue("");
+      setQuantity("1");
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row">
+      {/* Vista previa como sale en el overlay (el sobre completo, sin recortar). */}
+      <div className="mx-auto grid aspect-[5/7] w-32 shrink-0 place-items-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-900 sm:mx-0 sm:w-40">
+        {okUrl && !broken ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={imageUrl.trim()} alt="" onError={() => setBroken(true)} className="h-full w-full object-contain" />
+        ) : (
+          <span className="px-3 text-center text-[11px] text-zinc-400">{broken ? "No carga esa imagen" : "Pega el link de la imagen"}</span>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex flex-col gap-0.5">
+          <h3 className="text-sm font-semibold text-zinc-950">Sobre u otro premio</h3>
+          <p className="text-xs text-zinc-500">
+            Un sobre sellado (OP-13, EB-05…) o lo que quieras regalar. Sale en el overlay con su imagen completa, su código
+            grande y su valor. Entra listo para salir; cada uno es un sobre del Mystery.
+          </p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
+          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+            Nombre
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Sobre OP-13 Los Tres Hermanos" className={inputClass} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+            Código (grande)
+            <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="OP13" className={inputClass} />
+          </label>
+        </div>
+        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+          Imagen (link https)
+          <input
+            value={imageUrl}
+            onChange={(e) => {
+              setImageUrl(e.target.value);
+              setBroken(false);
+            }}
+            placeholder="https://…/op13-booster.png"
+            inputMode="url"
+            className={inputClass}
+          />
+        </label>
+        <div className="grid grid-cols-2 gap-3 sm:w-80">
+          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+            Valor de cada uno (MXN)
+            <input value={value} onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder="120" className={inputClass} />
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+            Cuántos
+            <input value={quantity} onChange={(e) => setQuantity(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" className={inputClass} />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="submit" disabled={!ready || busy !== null} className={`${btn} bg-zinc-900 text-white hover:bg-zinc-800`}>
+            {busy === "add-product" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            Agregar {qty >= 1 ? qty : ""} al pool
+          </button>
+          {tier ? (
+            <span className="text-xs text-zinc-500">
+              {money(mxn)} c/u · {tier === "hit" ? "cuenta como hit" : tier === "good" ? "vale más que el sobre" : "normal"}
+              {qty > 1 ? ` · total ${money(mxn * qty)}` : ""}
+            </span>
+          ) : null}
+          {done ? <span className="text-xs font-medium text-emerald-700">{done}</span> : null}
+        </div>
+      </div>
+    </form>
   );
 }
 

@@ -5,6 +5,7 @@ import {
   MysteryError,
   addMysteryCards,
   addMysteryCardsFromList,
+  addMysteryProduct,
   clearMysteryTests,
   createMysteryTestPurchases,
   listMysteryTests,
@@ -45,6 +46,7 @@ import { getLiveOverlayToken } from "@/lib/live-overlay/token";
  *   POST { op: "status", poolId, status: ACTIVE|DRAFT|CLOSED }
  *   POST { op: "delete_pool", poolId }
  *   POST { op: "add_cards", poolId, cardId, quantity, valueMxn? }   (sin carpeta)
+ *   POST { op: "add_product", poolId, name, code, imageUrl, valueMxn, quantity }   sobre sellado u otro premio (sin carta)
  *   POST { op: "add_from_list", poolId, listCardIds }   desde su lugar en la carpeta (la aparta ahí)
  *   POST { op: "verify", poolId, ids, verified }   revisión física (sin revisar no sale en sorteos)
  *   POST { op: "pack", drawId | drawIds, packed }   lista de empaque (drawIds = «Empacar todo»)
@@ -134,6 +136,11 @@ export async function POST(request: NextRequest) {
         break;
       case "add_cards":
         await addMysteryCards(idOf(body.poolId), idOf(body.cardId), Number(body.quantity ?? 1), valueOf(body.valueMxn));
+        overlay = true;
+        break;
+      case "add_product":
+        // Premio que no es carta (sobre sellado…): { poolId, name, code, imageUrl, valueMxn, quantity }
+        result = { added: await addMysteryProduct(idOf(body.poolId), body) };
         overlay = true;
         break;
       case "add_from_list":

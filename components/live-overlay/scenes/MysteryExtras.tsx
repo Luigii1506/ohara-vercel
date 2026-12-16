@@ -94,7 +94,13 @@ function ShowcaseCard({ card, delay }: { card: MysteryShowcaseCard; delay: numbe
         >
           {card.imageUrl && !broken ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={card.imageUrl} alt="" onError={() => setBroken(true)} className="h-full w-full object-cover" loading="eager" />
+            <img
+              src={card.imageUrl}
+              alt=""
+              onError={() => setBroken(true)}
+              className={`h-full w-full ${card.product ? "object-contain p-1" : "object-cover"}`}
+              loading="eager"
+            />
           ) : (
             <div className="flex h-full w-full items-center justify-center p-2 text-center text-[16px]" style={{ background: "#2E1065", color: PALM.white }}>
               {card.name}

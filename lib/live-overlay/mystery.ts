@@ -59,6 +59,14 @@ export const MYSTERY_DEFAULT_TIMING: MysteryTiming = { introMs: 0, cardMs: MYSTE
 
 export type MysteryTier = "normal" | "good" | "hit";
 
+/**
+ * Premio que no es carta (un sobre sellado de OP13, EB05…): se carga a mano con
+ * imagen, valor y cantidad. Se marca con esta «rareza» (no cuenta como rareza
+ * alta) y su imagen se pinta completa (`object-contain`), sin recortar el sobre.
+ */
+export const MYSTERY_PRODUCT_RARITY = "Sellado";
+export const isMysteryProduct = (card: { rarity?: string | null } | null | undefined) => card?.rarity === MYSTERY_PRODUCT_RARITY;
+
 export type MysteryRevealCard = {
   name: string;
   code: string;
@@ -104,6 +112,8 @@ export type MysteryShowcaseCard = {
   tier: MysteryTier;
   /** Copias que quedan de esa carta (0 = ya salió; sigue en el carrusel, marcada). */
   left: number;
+  /** Sobre sellado u otro premio (imagen completa, sin recortar). */
+  product?: boolean;
 };
 
 /**

@@ -7,6 +7,7 @@ import {
   MYSTERY_MAX_REVEAL_MS,
   matchesMysteryProduct,
   mysteryLeadMs,
+  MYSTERY_PRODUCT_RARITY,
   mysteryPace,
   mysteryTier,
   mysteryTiming,
@@ -636,7 +637,16 @@ export async function getOverlayMystery(
         if (group) group.left += inPool;
         else {
           const { tier, valueMxn } = tierOf(c);
-          groups.set(key, { key, name: c.name, code: c.code, imageUrl: c.imageUrl, tier, left: inPool, value: valueMxn ?? 0 });
+          groups.set(key, {
+            key,
+            name: c.name,
+            code: c.code,
+            imageUrl: c.imageUrl,
+            tier,
+            left: inPool,
+            value: valueMxn ?? 0,
+            ...(c.rarity === MYSTERY_PRODUCT_RARITY ? { product: true } : {}),
+          });
         }
       }
       const rank = { hit: 0, good: 1, normal: 2 } as const;
@@ -870,9 +880,12 @@ export async function getMysteryPool(poolId: number) {
     .map((c) => {
       const tier = groups.get(`${c.cardId ?? `${c.code}|${c.name}`}|${c.valueMxn ?? ""}`)?.tier ?? "normal";
       const flags: ("same_card" | "same_code" | "same_name")[] = [];
-      if ((sameCard.get(`${c.cardId ?? `${c.code}|${c.name}`}`)?.size ?? 0) > 1) flags.push("same_card");
-      if ((versionsOf.get(c.code)?.size ?? 0) > 1) flags.push("same_code");
-      if ((codesOfName.get(c.name)?.size ?? 0) > 1) flags.push("same_name");
+      // Varios sobres sellados iguales es lo normal: sin avisos de repetidas.
+      if (c.rarity !== MYSTERY_PRODUCT_RARITY) {
+        if ((sameCard.get(`${c.cardId ?? `${c.code}|${c.name}`}`)?.size ?? 0) > 1) flags.push("same_card");
+        if ((versionsOf.get(c.code)?.size ?? 0) > 1) flags.push("same_code");
+        if ((codesOfName.get(c.name)?.size ?? 0) > 1) flags.push("same_name");
+      }
       return {
         id: c.id,
         status: c.status,
@@ -1058,6 +1071,47 @@ export async function addMysteryCards(poolId: number, cardId: number, quantity: 
       status: "UNVERIFIED",
     })),
   });
+}
+
+/**
+ * Premios que no son cartas (sobres sellados de una expansión, etc.): nombre,
+ * código corto (sale grande en el overlay), imagen por link, valor en MXN y
+ * cuántos hay. Entran listos para salir (el dueño escribió la cantidad que
+ * tiene en la mano); no tienen lugar en una carpeta.
+ */
+export async function addMysteryProduct(
+  poolId: number,
+  input: { name?: unknown; code?: unknown; imageUrl?: unknown; valueMxn?: unknown; quantity?: unknown }
+) {
+  const name = clean(input.name, 80);
+  const code = clean(input.code, 24).toUpperCase();
+  const imageUrl = clean(input.imageUrl, 600);
+  const valueMxn = Math.round(Number(input.valueMxn));
+  const qty = Math.trunc(Number(input.quantity));
+  if (name.length < 2) throw new MysteryError("Escribe el nombre (p. ej. «Sobre OP-13»)");
+  if (!code) throw new MysteryError("Escribe el código corto (p. ej. OP13)");
+  if (!/^https:\/\/\S+$/i.test(imageUrl)) throw new MysteryError("La imagen debe ser un link https");
+  if (!(valueMxn > 0 && valueMxn <= 100_000)) throw new MysteryError("Pon el valor en pesos");
+  if (!(qty >= 1 && qty <= 200)) throw new MysteryError("Cantidad entre 1 y 200");
+  const pool = await prisma.mysteryPool.findUnique({ where: { id: poolId }, select: { status: true } });
+  if (!pool) throw new MysteryError("Ese pool no existe", 404);
+  if (pool.status === "CLOSED") throw new MysteryError("Este pool está cerrado", 409);
+  const now = new Date();
+  await prisma.mysteryPoolCard.createMany({
+    data: Array.from({ length: qty }, () => ({
+      poolId,
+      cardId: null,
+      name,
+      code,
+      imageUrl,
+      rarity: MYSTERY_PRODUCT_RARITY,
+      alternateArt: null,
+      valueMxn,
+      status: "AVAILABLE",
+      verifiedAt: now,
+    })),
+  });
+  return qty;
 }
 
 /** Quita copias que aún no salen (las que salieron se quedan en el registro). */

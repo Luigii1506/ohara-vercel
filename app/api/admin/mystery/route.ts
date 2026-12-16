@@ -5,6 +5,9 @@ import {
   MysteryError,
   addMysteryCards,
   addMysteryCardsFromList,
+  clearMysteryTests,
+  createMysteryTestPurchases,
+  listMysteryTests,
   compactRevealQueue,
   deleteMysteryPool,
   dismissMysteryOrder,
@@ -52,6 +55,10 @@ import { getLiveOverlayToken } from "@/lib/live-overlay/token";
  *   POST { op: "dismiss_order", orderId } compra sin sorteo ya resuelta a mano
  *   POST { op: "video", slot, url | null }   video de Ohara chan de un momento
  *   POST { op: "videos_enabled", enabled }
+ *   GET ?tests=1               → fila de compras de prueba (pestaña Overlay)
+ *   POST { op: "test_buy", poolId, buyers, packs, tier: random|normal|good|hit|empty, obs }
+ *        compras falsas: vista previa (y OBS con obs: true); no tocan pool, ventas ni Palmstreet
+ *   POST { op: "test_clear" }  borra las pruebas
  */
 
 export const dynamic = "force-dynamic";
@@ -86,6 +93,7 @@ export async function GET(request: NextRequest) {
     }
     const folder = params.get("folder");
     if (folder !== null) return NextResponse.json(await listFolderCardsForMystery(idOf(folder), params.get("q") ?? ""));
+    if (params.get("tests") !== null) return NextResponse.json({ tests: await listMysteryTests() });
     const poolId = params.get("poolId");
     if (poolId) return NextResponse.json(await getMysteryPool(idOf(poolId)));
     const { pools, settings, health } = await getMysteryDashboard(getLiveOverlayToken());
@@ -178,6 +186,24 @@ export async function POST(request: NextRequest) {
         await setMysteryVideosEnabled(body.enabled === true);
         overlay = true;
         break;
+      case "test_buy": {
+        const out = await createMysteryTestPurchases({
+          poolId: idOf(body.poolId),
+          buyers: body.buyers,
+          packs: body.packs,
+          tier: body.tier,
+          obs: body.obs === true,
+        });
+        result = out;
+        overlay = out.obs; // la vista previa se entera sola (sondeo); OBS de inmediato
+        break;
+      }
+      case "test_clear": {
+        const out = await clearMysteryTests();
+        result = out;
+        overlay = out.obs;
+        break;
+      }
       default:
         throw new MysteryError("op desconocida");
     }

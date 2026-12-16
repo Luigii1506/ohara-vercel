@@ -71,6 +71,21 @@ export class MysteryError extends Error {
 const liveScope = (sandbox: boolean): Prisma.MysteryDrawWhereInput =>
   sandbox ? { liveId: LIVE_SANDBOX_LIVE_ID } : { OR: [{ liveId: null }, { liveId: { not: LIVE_SANDBOX_LIVE_ID } }] };
 
+/**
+ * Compras de prueba de /studio/mystery → Overlay: viven en el mundo sandbox
+ * (ventas, resultados, salud, empaque y la carpeta nunca las ven), sin orden
+ * real (orderId negativo) y sin carta del pool (poolCardId null). `platform`
+ * dice a dónde van: "test" = solo la vista previa; "test-obs" = también OBS.
+ */
+export const MYSTERY_TEST_PLATFORMS = ["test", "test-obs"];
+const testScope: Prisma.MysteryDrawWhereInput = { liveId: LIVE_SANDBOX_LIVE_ID, platform: { in: MYSTERY_TEST_PLATFORMS } };
+
+/** Lo que pinta un overlay: el de OBS también ve las pruebas mandadas a OBS. */
+const overlayScope = (sandbox: boolean): Prisma.MysteryDrawWhereInput =>
+  sandbox
+    ? liveScope(true)
+    : { OR: [{ liveId: null }, { liveId: { not: LIVE_SANDBOX_LIVE_ID } }, { liveId: LIVE_SANDBOX_LIVE_ID, platform: "test-obs" }] };
+
 const orderScope = (sandbox: boolean): Prisma.LiveStreamOrderWhereInput =>
   sandbox ? { liveId: LIVE_SANDBOX_LIVE_ID } : { OR: [{ liveId: null }, { liveId: { not: LIVE_SANDBOX_LIVE_ID } }] };
 
@@ -100,7 +115,7 @@ export async function receivingMysteryPool() {
 /** Siguiente hora libre de la fila de revelados (dentro del candado). */
 async function nextRevealSlot(tx: Prisma.TransactionClient, sandbox: boolean, now: number) {
   const last = await tx.mysteryDraw.findFirst({
-    where: { returnedAt: null, ...liveScope(sandbox) },
+    where: { returnedAt: null, ...overlayScope(sandbox) },
     orderBy: { revealAt: "desc" },
     select: { revealAt: true, durationMs: true },
   });
@@ -339,7 +354,8 @@ export async function drawMysteryForOrders({ sandbox = isLiveSandbox() }: { sand
     .catch(() => null);
   // Los tiempos de cada sobre salen de los videos que haya al sortearlo.
   const settings = await getMysterySettings();
-  const videos = settings.videosEnabled && Object.keys(settings.videos).length ? settings.videos : null;
+  // El sandbox local se pinta en la vista previa, que siempre enseña los videos que haya.
+  const videos = (sandbox || settings.videosEnabled) && Object.keys(settings.videos).length ? settings.videos : null;
   let total = 0;
   for (const order of todo) {
     const packs = Math.min(MAX_PACKS_PER_ORDER, Math.max(1, order.quantity));
@@ -534,13 +550,14 @@ export async function getOverlayMystery(
   const [pool, draws, settings] = await Promise.all([
     receivingMysteryPool(),
     prisma.mysteryDraw.findMany({
-      where: { returnedAt: null, revealAt: { gte: new Date(now - MYSTERY_MAX_REVEAL_MS - 1000) }, ...liveScope(sandbox) },
+      where: { returnedAt: null, revealAt: { gte: new Date(now - MYSTERY_MAX_REVEAL_MS - 1000) }, ...overlayScope(sandbox) },
       orderBy: { revealAt: "asc" },
       take: 40,
     }),
     getMysterySettings(),
   ]);
-  const videos = settings.videosEnabled && Object.keys(settings.videos).length ? settings.videos : null;
+  // La vista previa (sandbox) siempre enseña los videos que haya; OBS solo con la capa prendida.
+  const videos = (sandbox || settings.videosEnabled) && Object.keys(settings.videos).length ? settings.videos : null;
   const showPool = pool && (pool.showBoard || pool.showShowcase);
   if (!showPool && !draws.length && !videos) return null;
 
@@ -607,6 +624,10 @@ export async function getOverlayMystery(
 
   const packsByOrder = new Map<number, number>();
   for (const o of orders) packsByOrder.set(o.id, Math.min(MAX_PACKS_PER_ORDER, Math.max(1, o.quantity)));
+  // Compras de prueba (sin orden): cuántos sobres trae por sus propios sorteos.
+  for (const d of draws) {
+    if (d.orderId < 0) packsByOrder.set(d.orderId, Math.max(packsByOrder.get(d.orderId) ?? 1, d.packIndex + 1));
+  }
   const reveals: MysteryReveal[] = draws.map((d) => ({
     id: d.id,
     revealAt: d.revealAt.toISOString(),
@@ -688,7 +709,7 @@ export async function getMysteryPool(poolId: number) {
     prisma.mysteryPool.findUnique({ where: { id: poolId } }),
     prisma.mysteryPoolCard.findMany({ where: { poolId }, orderBy: { id: "asc" }, include: { listCard: { select: SPOT_SELECT } } }),
     prisma.mysteryDraw.findMany({
-      where: { poolId },
+      where: { poolId, NOT: testScope },
       orderBy: { createdAt: "desc" },
       take: 500,
       include: { poolCard: { select: { cardId: true, listCard: { select: SPOT_SELECT } } } },
@@ -982,6 +1003,7 @@ export async function setMysteryPoolStatus(poolId: number, status: "ACTIVE" | "D
 }
 
 export async function deleteMysteryPool(poolId: number) {
+  await prisma.mysteryDraw.deleteMany({ where: { poolId, ...testScope } });
   const draws = await prisma.mysteryDraw.count({ where: { poolId } });
   if (draws) throw new MysteryError("Ya tiene sorteos: ciérralo en vez de borrarlo (el registro se queda)", 409);
   await prisma.mysteryPool.delete({ where: { id: poolId } });
@@ -1503,6 +1525,7 @@ export async function getMysteryHealth(overlayToken: string | null, preloaded?: 
         revealAt: { lt: new Date(Date.now() - MYSTERY_MAX_REVEAL_MS) },
         createdAt: { gte: new Date(Date.now() - 7 * 24 * 3600_000) },
         ...liveScope(sandbox),
+        NOT: testScope, // las pruebas se ven en un iframe: nunca se confirman
       },
     }),
     sandbox
@@ -1527,4 +1550,191 @@ export async function getMysteryHealth(overlayToken: string | null, preloaded?: 
     extension: live ? { liveId: live.liveId, lastSeenAt: live.lastSeenAt.toISOString(), endedAt: live.endedAt?.toISOString() ?? null } : null,
     overlaySeenAt: overlay?.mainSeenAt?.toISOString() ?? null,
   };
+}
+
+// ─── Compras de prueba (/studio/mystery → Overlay) ─────────────────────────
+
+export type MysteryTestTier = "random" | MysteryTier | "empty";
+const TEST_TIERS: MysteryTestTier[] = ["random", "normal", "good", "hit", "empty"];
+/** Las pruebas viejas se borran solas (no estorban en la fila de la vista previa). */
+const TEST_KEEP_MS = 10 * 60_000;
+const TEST_NAMES = [
+  "luffy_fan", "zoro_sensei", "nami_money", "sanji_cook", "usopp_king", "chopper_md", "robin_reads", "franky_super",
+  "brook_yohoho", "jinbe_wave", "law_room", "ace_fire", "shanks_red", "hancock_love", "yamato_oni", "kid_magnet",
+];
+
+type TestCard = {
+  name: string;
+  code: string;
+  imageUrl: string | null;
+  rarity: string | null;
+  alternateArt: string | null;
+  valueMxn: number | null;
+  tier: MysteryTier;
+};
+
+/** Cartas para las pruebas: las del pool (sin tocarlas) o, si está vacío, unas del catálogo. */
+async function testCardsFor(pool: { id: number; priceMxn: number }): Promise<TestCard[]> {
+  const rate = await getUsdMxnRate()
+    .then((r) => r.rate)
+    .catch(() => null);
+  const inPool = await prisma.mysteryPoolCard.findMany({
+    where: { poolId: pool.id },
+    select: { cardId: true, name: true, code: true, imageUrl: true, rarity: true, alternateArt: true, valueMxn: true },
+    take: 400,
+  });
+  type Row = Omit<TestCard, "tier" | "valueMxn"> & { cardId: number | null; manual: number | null };
+  let rows: Row[] = [];
+  let prices = new Map<number, number>();
+  if (inPool.length) {
+    prices = await priceMap(inPool.map((c) => c.cardId));
+    rows = inPool.map(({ valueMxn, ...c }) => ({ ...c, manual: valueMxn }));
+  } else {
+    const where: Prisma.CardWhereInput = { marketPrice: { gt: 0 }, src: { not: "" } };
+    const total = await prisma.card.count({ where });
+    const cards = await prisma.card.findMany({
+      where,
+      select: { id: true, name: true, code: true, src: true, rarity: true, alternateArt: true, marketPrice: true },
+      skip: total > 80 ? randomInt(total - 80) : 0,
+      take: 80,
+    });
+    for (const c of cards) if (c.marketPrice != null) prices.set(c.id, Number(c.marketPrice));
+    rows = cards.map((c) => ({ cardId: c.id, name: c.name, code: c.code, imageUrl: c.src, rarity: c.rarity, alternateArt: c.alternateArt, manual: null }));
+  }
+  return rows.map((c) => {
+    const usd = c.cardId ? prices.get(c.cardId) : null;
+    const valueMxn = c.manual != null && c.manual > 0 ? c.manual : usd && rate ? Math.round(usd * rate) : null;
+    return {
+      name: c.name,
+      code: c.code,
+      imageUrl: c.imageUrl,
+      rarity: c.rarity,
+      alternateArt: c.alternateArt,
+      valueMxn,
+      tier: mysteryTier({ valueMxn, priceMxn: pool.priceMxn, rarity: c.rarity, alternateArt: c.alternateArt }),
+    };
+  });
+}
+
+async function pruneMysteryTests() {
+  await prisma.mysteryDraw.deleteMany({ where: { ...testScope, revealAt: { lt: new Date(Date.now() - TEST_KEEP_MS) } } });
+}
+
+/**
+ * Compras falsas para ver las animaciones: `buyers` compras seguidas de `packs`
+ * sobres cada una. Van a la fila de la vista previa (y, con `obs`, también al
+ * overlay de OBS, detrás de lo real). No sacan cartas del pool, no crean
+ * órdenes, no salen en Ventas, Resultados, Empaque ni salud.
+ */
+export async function createMysteryTestPurchases(input: { poolId: number; buyers?: unknown; packs?: unknown; tier?: unknown; obs?: unknown }) {
+  const clamp = (v: unknown, max: number) => Math.min(max, Math.max(1, Math.trunc(Number(v ?? 1)) || 1));
+  const buyers = clamp(input.buyers, 10);
+  const packs = clamp(input.packs, 10);
+  if (buyers * packs > 30) throw new MysteryError("Máximo 30 sobres por prueba");
+  const tier = TEST_TIERS.includes(input.tier as MysteryTestTier) ? (input.tier as MysteryTestTier) : "random";
+  const obs = input.obs === true;
+  const pool = await prisma.mysteryPool.findUnique({ where: { id: input.poolId }, select: { id: true, priceMxn: true } });
+  if (!pool) throw new MysteryError("Ese pool no existe", 404);
+  if (obs) {
+    const pending = await prisma.mysteryDraw.count({ where: { returnedAt: null, revealAt: { gt: new Date() }, ...liveScope(false) } });
+    if (pending) throw new MysteryError("Hay sobres reales en la fila de OBS: espera a que salgan para probar ahí", 409);
+  }
+  await pruneMysteryTests();
+
+  const [settings, cards] = await Promise.all([getMysterySettings(), tier === "empty" ? Promise.resolve([]) : testCardsFor(pool)]);
+  if (tier !== "empty" && !cards.length) throw new MysteryError("No encontré cartas para la prueba", 409);
+  const configured = Object.keys(settings.videos).length ? settings.videos : null;
+  // Mismos tiempos que pintará el overlay: la vista previa siempre con videos; OBS solo si están prendidos.
+  const videos = obs && !settings.videosEnabled ? null : configured;
+  const pick = (): TestCard | null => {
+    if (tier === "empty") return null;
+    const matching = tier === "random" ? cards : cards.filter((c) => c.tier === tier);
+    const from = matching.length ? matching : cards; // sin una de ese nivel: cualquiera con ese efecto
+    const card = from[randomInt(from.length)];
+    return tier === "random" ? card : { ...card, tier };
+  };
+
+  const created = await prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${QUEUE_LOCK})`;
+      const now = Date.now();
+      let at = Math.max(await nextRevealSlot(tx, true, now), obs ? await nextRevealSlot(tx, false, now) : 0);
+      let count = 0;
+      const offset = randomInt(TEST_NAMES.length);
+      for (let b = 0; b < buyers; b += 1) {
+        const orderId = -(randomInt(1, 2_000_000_000));
+        const username = TEST_NAMES[(offset + b) % TEST_NAMES.length];
+        for (let packIndex = 0; packIndex < packs; packIndex += 1) {
+          const card = pick();
+          const cardTier: MysteryTier = card?.tier ?? "normal";
+          const timing = mysteryTiming(videos, { firstPack: packIndex === 0, tier: cardTier, hasCard: Boolean(card) });
+          await tx.mysteryDraw.create({
+            data: {
+              poolId: pool.id,
+              poolCardId: null,
+              cardName: card?.name ?? null,
+              cardCode: card?.code ?? null,
+              imageUrl: card?.imageUrl ?? null,
+              rarity: card?.rarity ?? null,
+              alternateArt: card?.alternateArt ?? null,
+              orderId,
+              packIndex,
+              platform: obs ? "test-obs" : "test",
+              liveId: LIVE_SANDBOX_LIVE_ID,
+              username,
+              valueMxn: card?.valueMxn ?? null,
+              tier: cardTier,
+              revealAt: new Date(at),
+              introMs: timing.introMs,
+              cardMs: timing.cardMs,
+              durationMs: timing.durationMs,
+            },
+          });
+          at += timing.durationMs + MYSTERY_GAP_MS;
+          count += 1;
+        }
+      }
+      return count;
+    },
+    { timeout: 15_000 }
+  );
+  return { created, obs };
+}
+
+/** La fila de pruebas (lo que va saliendo o falta) para la pestaña Overlay. */
+export async function listMysteryTests() {
+  await pruneMysteryTests();
+  const draws = await prisma.mysteryDraw.findMany({
+    where: { ...testScope, revealAt: { gte: new Date(Date.now() - MYSTERY_MAX_REVEAL_MS - 1000) } },
+    orderBy: [{ revealAt: "asc" }, { id: "asc" }],
+    take: 60,
+    select: {
+      id: true,
+      orderId: true,
+      packIndex: true,
+      platform: true,
+      username: true,
+      cardName: true,
+      cardCode: true,
+      imageUrl: true,
+      tier: true,
+      valueMxn: true,
+      revealAt: true,
+      introMs: true,
+      cardMs: true,
+      durationMs: true,
+    },
+  });
+  const packs = new Map<number, number>();
+  for (const d of draws) packs.set(d.orderId, Math.max(packs.get(d.orderId) ?? 1, d.packIndex + 1));
+  return draws
+    .filter((d) => d.revealAt.getTime() + d.durationMs > Date.now())
+    .map((d) => ({ ...d, obs: d.platform === "test-obs", packs: packs.get(d.orderId) ?? 1, revealAt: d.revealAt.toISOString() }));
+}
+
+/** Borra todas las pruebas (también las que iban a OBS). Dice si había alguna en OBS. */
+export async function clearMysteryTests() {
+  const obs = await prisma.mysteryDraw.count({ where: { ...testScope, platform: "test-obs" } });
+  const r = await prisma.mysteryDraw.deleteMany({ where: testScope });
+  return { deleted: r.count, obs: obs > 0 };
 }

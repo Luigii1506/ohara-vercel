@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MYSTERY_MAX_IDLES, isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot, type MysteryVideos } from "@/lib/live-overlay/mystery";
 import { suggestMysteryPool, summarize, tierOfCard } from "@/lib/mystery/builder";
 import BaseDrawer from "@/components/ui/BaseDrawer";
+import { MysteryTestLab } from "@/components/mystery/MysteryTestLab";
 import { StudioBanner, StudioPage, studioButtonClass, studioControlClass } from "@/components/studio/ui";
 import {
   AlertTriangle,
@@ -38,9 +39,11 @@ import {
  * registro de lo que le salió a cada quien. Ver lib/live-stream/mystery.ts.
  *
  * Arriba siempre: pool elegido (selector), el interruptor «Vendiendo / Pausado»,
- * Ajustes (panel: overlay, videos, datos, cerrar/borrar), cómo va y los avisos
+ * Ajustes (panel: datos del pool, cerrar/borrar), cómo va y los avisos
  * (con su acción ahí mismo). Pestañas en el orden de trabajo (?tab=):
- * Agregar · Cartas · Ventas · Empaque; al abrir se elige sola la que sirve.
+ * Agregar · Cartas · Overlay · Ventas · Empaque; al abrir se elige sola la que sirve.
+ * Overlay = TODO lo de pantalla en un lugar: vista previa + compras de prueba,
+ * interruptores (videos, «quedan N», carrusel) y los videos de Ohara chan.
  */
 
 type Tier = "normal" | "good" | "hit";
@@ -307,10 +310,10 @@ const agoOf = (iso: string | null) => {
   return s < 90 ? `hace ${s} s` : s < 5400 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`;
 };
 
-type TabKey = "agregar" | "cartas" | "ventas" | "empaque";
-const TAB_KEYS: TabKey[] = ["agregar", "cartas", "ventas", "empaque"];
+type TabKey = "agregar" | "cartas" | "overlay" | "ventas" | "empaque";
+const TAB_KEYS: TabKey[] = ["agregar", "cartas", "overlay", "ventas", "empaque"];
 /** Links viejos (?tab=cargar|revision|resumen|videos) → la pestaña nueva. */
-const OLD_TABS: Record<string, TabKey | "ajustes"> = { cargar: "agregar", revision: "cartas", resumen: "cartas", videos: "ajustes" };
+const OLD_TABS: Record<string, TabKey | "ajustes"> = { cargar: "agregar", revision: "cartas", resumen: "cartas", videos: "overlay", probar: "overlay" };
 type Run = (key: string, body: Record<string, unknown>) => Promise<unknown>;
 
 /** Cuántas quedan, hits, valor… del pool (sobre lo que sigue disponible). */
@@ -352,7 +355,7 @@ function smartTab(detail: PoolDetail): TabKey {
   return "cartas";
 }
 
-export default function MysteryAdminClient({ overlayToken }: { overlayToken: string | null }) {
+export default function MysteryAdminClient({ overlayToken, previewToken }: { overlayToken: string | null; previewToken: string | null }) {
   const [pools, setPools] = useState<PoolRow[] | null>(null);
   const [sandbox, setSandbox] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -497,6 +500,7 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
   const tabs: { key: TabKey; label: string; icon: React.ReactNode; badge?: number; warn?: boolean }[] = [
     { key: "agregar", label: "Agregar", icon: <PackagePlus className="h-4 w-4" /> },
     { key: "cartas", label: "Cartas", icon: <LayoutGrid className="h-4 w-4" />, badge: stats.pending || stats.remaining, warn: stats.pending > 0 },
+    { key: "overlay", label: "Overlay", icon: <MonitorPlay className="h-4 w-4" /> },
     { key: "ventas", label: "Ventas", icon: <Receipt className="h-4 w-4" />, badge: refunds || realDraws.length, warn: refunds > 0 },
     { key: "empaque", label: "Empaque", icon: <Package className="h-4 w-4" />, badge: toPack, warn: toPack > 0 },
   ];
@@ -546,7 +550,7 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
 
       {sandbox ? (
         <StudioBanner tone="warning">
-          Sandbox local: prueba con «Mystery» en En vivo → Fila de prueba («Borrar todas» regresa las cartas).
+          Sandbox local: el overlay de arriba es el de prueba. Para ver animaciones usa la pestaña Overlay → Compras de prueba.
         </StudioBanner>
       ) : null}
       {error ? (
@@ -586,7 +590,7 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
 
           {/* Pestañas: en el orden en que se trabaja (cargar → vender → empacar). Fijas arriba al bajar. */}
           <nav ref={navRef} className="sticky top-0 z-30 -mx-4 border-b border-zinc-200/80 bg-zinc-50/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
-            <div className="grid grid-cols-4 gap-1 rounded-xl border border-zinc-200 bg-white p-1">
+            <div className="grid grid-cols-5 gap-1 rounded-xl border border-zinc-200 bg-white p-1">
               {tabs.map((t) => {
                 const on = activeTab === t.key;
                 return (
@@ -620,6 +624,8 @@ export default function MysteryAdminClient({ overlayToken }: { overlayToken: str
               <LoadTab detail={current} busy={busy} run={run} />
             ) : activeTab === "cartas" ? (
               <CardsTab detail={current} stats={stats} busy={busy} run={run} goTo={setTab} />
+            ) : activeTab === "overlay" ? (
+              <OverlayTab detail={current} settings={settings} previewToken={previewToken} busy={busy} run={run} />
             ) : activeTab === "ventas" ? (
               <SalesTab draws={draws} busy={busy} run={run} />
             ) : (
@@ -812,7 +818,7 @@ function PoolHero({
           type="button"
           onClick={onSettings}
           className="grid w-11 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 sm:flex sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-xs sm:font-medium"
-          title="Ajustes: nombre, precio, overlay, videos"
+          title="Ajustes: nombre, producto, precio y terminar el pool"
           aria-label="Ajustes"
         >
           <Settings2 className="h-4 w-4" /> <span className="hidden sm:inline">Ajustes</span>
@@ -1013,7 +1019,7 @@ function Alerts({
   );
 }
 
-/** Ajustes del pool: datos, interruptores del overlay (se guardan al tocarlos), videos y lo delicado. */
+/** Ajustes del pool: datos y lo delicado (lo de pantalla vive en la pestaña Overlay). */
 function PoolSettings({
   open,
   onClose,
@@ -1033,7 +1039,6 @@ function PoolSettings({
   const [name, setName] = useState(pool.name);
   const [productMatch, setProductMatch] = useState(pool.productMatch);
   const [price, setPrice] = useState(String(pool.priceMxn));
-  const [showVideos, setShowVideos] = useState(false);
   useEffect(() => {
     if (!open) return;
     setName(pool.name);
@@ -1042,7 +1047,6 @@ function PoolSettings({
   }, [open, pool.id, pool.name, pool.productMatch, pool.priceMxn]);
   const base = { op: "save_pool", id: pool.id, name: pool.name, productMatch: pool.productMatch, priceMxn: pool.priceMxn, showBoard: pool.showBoard, showShowcase: pool.showShowcase };
   const dirty = name !== pool.name || productMatch !== pool.productMatch || Number(price) !== pool.priceMxn;
-  const videoCount = settings ? Object.keys(settings.videos).length : 0;
   const left = review.length; // lo que no ha salido (apartado en la carpeta)
 
   return (
@@ -1057,40 +1061,6 @@ function PoolSettings({
           </button>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-5 pb-6">
-          {/* En el overlay: un toque y queda */}
-          <SettingsGroup title="En el overlay" hint="Se guarda al tocarlo.">
-            <ToggleRow
-              label="Videos de Ohara chan"
-              hint={
-                videoCount
-                  ? settings?.videosEnabled
-                    ? "Prendidos: tapan la cámara. Apágalos en un live normal."
-                    : `${videoCount} video(s) listos. Para el live 24/7.`
-                  : "Primero sube los videos (abajo)."
-              }
-              on={Boolean(settings?.videosEnabled)}
-              busy={busy === "videos_enabled"}
-              disabled={busy !== null || (!settings?.videosEnabled && !videoCount)}
-              onToggle={(on) => run("videos_enabled", { op: "videos_enabled", enabled: on })}
-            />
-            <ToggleRow
-              label="«Quedan N» en pantalla"
-              hint="Cuántos sobres quedan y cuántos hits hay dentro."
-              on={pool.showBoard}
-              busy={busy === "toggle-board"}
-              disabled={busy !== null}
-              onToggle={(on) => run("toggle-board", { ...base, showBoard: on })}
-            />
-            <ToggleRow
-              label="Carrusel «Puedes ganar»"
-              hint="Las cartas del pool girando entre compras."
-              on={pool.showShowcase}
-              busy={busy === "toggle-showcase"}
-              disabled={busy !== null}
-              onToggle={(on) => run("toggle-showcase", { ...base, showShowcase: on })}
-            />
-          </SettingsGroup>
-
           <SettingsGroup title="Pool">
             <form
               className="flex flex-col gap-3"
@@ -1119,18 +1089,6 @@ function PoolSettings({
                 </button>
               ) : null}
             </form>
-          </SettingsGroup>
-
-          <SettingsGroup title={`Videos de Ohara chan${videoCount ? ` · ${videoCount}` : ""}`}>
-            <button
-              type="button"
-              onClick={() => setShowVideos((v) => !v)}
-              className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-xs font-semibold text-zinc-800 hover:border-zinc-300"
-            >
-              {showVideos ? "Ocultar videos" : "Subir o cambiar videos"}
-              <ChevronDown className={`h-4 w-4 text-zinc-400 transition ${showVideos ? "rotate-180" : ""}`} />
-            </button>
-            {showVideos && settings ? <VideosSection settings={settings} busy={busy} run={run} /> : null}
           </SettingsGroup>
 
           <SettingsGroup title="Terminar con este pool">
@@ -1175,6 +1133,77 @@ function PoolSettings({
         </div>
       </div>
     </BaseDrawer>
+  );
+}
+
+/**
+ * Pestaña Overlay: todo lo que sale en pantalla, en un solo lugar. Vista previa +
+ * compras de prueba, los interruptores (se guardan al tocarlos) y los videos.
+ */
+function OverlayTab({
+  detail,
+  settings,
+  previewToken,
+  busy,
+  run,
+}: {
+  detail: PoolDetail;
+  settings: Settings | null;
+  previewToken: string | null;
+  busy: string | null;
+  run: Run;
+}) {
+  const { pool } = detail;
+  const base = { op: "save_pool", id: pool.id, name: pool.name, productMatch: pool.productMatch, priceMxn: pool.priceMxn, showBoard: pool.showBoard, showShowcase: pool.showShowcase };
+  const videoCount = settings ? Object.keys(settings.videos).length : 0;
+  return (
+    <div className="flex flex-col gap-5">
+      <MysteryTestLab
+        poolId={pool.id}
+        previewToken={previewToken}
+        videosEnabled={Boolean(settings?.videosEnabled)}
+        hasVideos={videoCount > 0}
+      />
+
+      <SettingsGroup title="En OBS" hint="Se guarda al tocarlo.">
+        <div className="grid gap-2 lg:grid-cols-3">
+          <ToggleRow
+            label="Videos de Ohara chan"
+            hint={
+              videoCount
+                ? settings?.videosEnabled
+                  ? "Prendidos: tapan la cámara. Apágalos en un live normal."
+                  : "Listos. Préndelos para el live 24/7."
+                : "Primero sube los videos (abajo)."
+            }
+            on={Boolean(settings?.videosEnabled)}
+            busy={busy === "videos_enabled"}
+            disabled={busy !== null || (!settings?.videosEnabled && !videoCount)}
+            onToggle={(on) => run("videos_enabled", { op: "videos_enabled", enabled: on })}
+          />
+          <ToggleRow
+            label="«Quedan N» en pantalla"
+            hint="Cuántos sobres quedan y cuántos hits hay dentro."
+            on={pool.showBoard}
+            busy={busy === "toggle-board"}
+            disabled={busy !== null}
+            onToggle={(on) => run("toggle-board", { ...base, showBoard: on })}
+          />
+          <ToggleRow
+            label="Carrusel «Puedes ganar»"
+            hint="Las cartas del pool girando entre compras."
+            on={pool.showShowcase}
+            busy={busy === "toggle-showcase"}
+            disabled={busy !== null}
+            onToggle={(on) => run("toggle-showcase", { ...base, showShowcase: on })}
+          />
+        </div>
+      </SettingsGroup>
+
+      <SettingsGroup title={`Videos de Ohara chan${videoCount ? ` · ${videoCount}` : ""}`}>
+        {settings ? <VideosSection settings={settings} busy={busy} run={run} /> : null}
+      </SettingsGroup>
+    </div>
   );
 }
 
@@ -2776,7 +2805,7 @@ function VideosSection({
     <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
       <p className="block text-xs text-zinc-500">
         Vertical 1080×1920, MP4 (H.264). Venta y apertura pueden traer audio: en OBS activa «Controlar audio vía OBS» en la
-        fuente del overlay para que suene en el live. Los reposos van sin audio. Se prende y apaga arriba en <b>En el overlay</b>.
+        fuente del overlay para que suene en el live. Los reposos van sin audio. Se prenden y apagan arriba en <b>En OBS</b>.
       </p>
       {count ? (
         <StudioBanner tone="info">

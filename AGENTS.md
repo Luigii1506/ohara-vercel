@@ -482,14 +482,22 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   1.4 s después: la carta se queda mín. 12 s, `MYSTERY_MIN_AFTER_MS`). Entre sobres hay 2.5 s de respiro (`MYSTERY_GAP_MS`). Un solo
   reloj con retraso negativo fijado al montar: recargar retoma en el mismo punto. Mientras revela, el HUD de la zona
   segura se oculta. Cada sobre sale UNA sola vez (el dueño no quiere repeticiones: parecen otra venta). `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
-- Sandbox: Live Desk → Fila de prueba → «Mystery» (usa el `productMatch` del pool activo; saca cartas de verdad y
+- **Compras de prueba (también en producción)**: `/studio/mystery` → pestaña **Overlay** (`MysteryTestLab.tsx`): vista previa
+  del overlay en iframe (`getLiveOverlayPreviewToken()` = `<LIVE_OVERLAY_TOKEN>-sandbox`, válido siempre; lienzo 710×1265) +
+  «1 sobre» / «3 sobres» / «Ráfaga» (5 compras) eligiendo qué sale (al azar, normal, buena, hit, agotado). `op: test_buy |
+  test_clear`, `GET ?tests=1` (`createMysteryTestPurchases`): sorteos con `liveId: sandbox-local`, `platform: "test"`,
+  `orderId` NEGATIVO (sin orden) y `poolCardId` null (cartas del pool copiadas, o del catálogo si está vacío): no tocan
+  pool, carpeta, Ventas, Resultados, Empaque ni salud; se borran solas a los 10 min. «También en OBS» = `platform:
+  "test-obs"`: el overlay de OBS también la pinta (`overlayScope`), detrás de lo real (rechaza si hay sobres reales en
+  fila). La vista previa enseña los videos aunque la capa esté apagada en OBS.
+- Sandbox local: Live Desk → Fila de prueba → «Mystery» (usa el `productMatch` del pool activo; saca cartas de verdad y
   «Borrar todas» las regresa). Las órdenes `sandbox-local` solo se sortean en local y solo las ve el overlay de prueba.
 - Admin (`components/mystery/MysteryAdminClient.tsx`): arriba siempre el pool elegido (selector), el interruptor
-  «Vendiendo / Pausado», ⚙️ Ajustes (panel: interruptores del overlay que se guardan al tocarlos —videos, «quedan N»,
-  carrusel—, datos del pool, subir videos, regresar a la carpeta / cerrar / borrar), barra de progreso, números clave y
+  «Vendiendo / Pausado», ⚙️ Ajustes (panel: datos del pool, regresar a la carpeta / cerrar / borrar), barra de progreso, números clave y
   avisos de una línea que se resuelven ahí (p. ej. «Sí las tengo»). Salud = puntos del encabezado (tocar = detalle).
   Pestañas en el orden de trabajo (`?tab=`, al abrir se elige sola): Agregar (carpeta | catálogo; `?folder=…#armar`) ·
-  Cartas (filtros, «La tengo») · Ventas (buscador) · Empaque (1 · Sacar de la carpeta en orden pág/fila/col, 2 · Por
+  Cartas (filtros, «La tengo») · **Overlay** (TODO lo de pantalla, decisión del dueño 2026-12-15: vista previa + compras de
+  prueba, interruptores En OBS —videos, «quedan N», carrusel— y los videos de Ohara chan; `?tab=videos|probar` llegan aquí) · Ventas (buscador) · Empaque (1 · Sacar de la carpeta en orden pág/fila/col, 2 · Por
   comprador con «Empacar todo» = `pack` con `drawIds`). Crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
   con «Devolver al pool» (cancelaciones). Un pool con sorteos no se borra (se cierra). Cada carta dice a quién le salió;
   cada fila del registro se abre con TODO de la compra (comprador e id, orden, pago/estado en Palmstreet, horas, si OBS

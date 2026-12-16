@@ -21,6 +21,7 @@ import {
   searchCardsForMystery,
   setMysteryCardValue,
   setMysteryPoolStatus,
+  setMysteryIdle,
   setMysteryVideo,
   setMysteryVideosEnabled,
   verifyMysteryCards,
@@ -166,6 +167,11 @@ export async function POST(request: NextRequest) {
           typeof body.url === "string" && body.url ? body.url : body.url === undefined ? undefined : null,
           { durationMs: body.durationMs, tearAtMs: body.tearAtMs }
         );
+        overlay = true;
+        break;
+      case "idle_clip":
+        // Reposos al azar: { url, durationMs } agrega (o ajusta la duración) · { url, remove: true } quita · { clear: true }.
+        await setMysteryIdle({ url: body.url, durationMs: body.durationMs, remove: body.remove, clear: body.clear });
         overlay = true;
         break;
       case "videos_enabled":

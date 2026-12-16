@@ -539,7 +539,10 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   con TODAS las cartas distintas del pool (hits primero), cada una gira de vez en cuando; resta su alto al escenario.
   El dueño no quiere que se quiten: las que ya salieron (`left` 0) siguen, en gris con «Ya salió».
 - **Videos de Ohara chan** (sin voz, sin modelo en vivo; `MysterySettings` id=1, `videosEnabled` + `videos` JSON
-  `{ url, durationMs, tearAtMs }`): `idle` en bucle (video o imagen fija), `sale` al llegar la compra (va al estante; 1 vez por
+  `{ url, durationMs, tearAtMs }`): **reposos al azar** `idles[]` (hasta 40 clips cortos de la misma pose base; `IdleRotation`
+  en `scenes/MysteryExtras.tsx`: 2 `<video>` que se pasan la estafeta con fundido de 160 ms, bolsa barajada sin repetir el
+  último, vigilante = duración + 2 s; tapado por venta/apertura se pausa y al volver arranca uno nuevo desde el cuadro 0;
+  admin: «Subir reposos», varios a la vez, `op: idle_clip`); `idle` único = respaldo (video o imagen fija), `sale` al llegar la compra (va al estante; 1 vez por
   orden), `opening` cada sobre (`tearAtMs` = segundo en que se rompe), `hit|good|normal` cuando sale la carta, `soldOut`.
   **Tiempos por sobre** (`mysteryTiming`, fijados al sortear en `MysteryDraw.introMs/cardMs/durationMs`): venta hasta
   `introMs` → apertura → la carta sale 1.1 s después de romperse (`cardMs`) → reacción (mín. 12 s, máx. 60 s el sobre). La fila
@@ -547,7 +550,7 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   `mysteryVideoAt` decide (puro); `MysteryVideoLayer` los pinta a pantalla completa DETRÁS del HUD (`isolate` + `z-[-1]`),
   precargados, con fundido de 350 ms entre videos (un video que termina antes se queda en su último cuadro). Con video de
   apertura la escena no dibuja el sobre animado. El admin mide la duración en el navegador al subir/pegar (y la de los viejos
-  sola). Formato: MP4 H.264 8 bits 1080×1920 sin audio (HEVC puede no reproducirse en OBS). Se suben en Admin → Videos (R2;
+  sola). Formato: MP4 H.264 8 bits 1080×1920 (HEVC puede no reproducirse en OBS); SOLO venta y apertura llevan audio (decisión del dueño 2026-12-15; en OBS «Controlar audio vía OBS»), los reposos van sin pista de audio. Se suben en Admin → Videos (R2;
   en localhost no sube por CORS: pegar link). Taparían la cámara: apagarlos en un live normal.
 - **Live 24/7 sin nadie (robustez)**:
   - Reloj: el overlay usa la hora del servidor (`serverNow` en `/api/live-overlay/state`, `lib/live-overlay/clock.ts`);

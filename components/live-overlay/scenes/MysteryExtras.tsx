@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   MYSTERY_VIDEO_SLOTS,
+  idleClipsOf,
   isMysteryImage,
   mysteryVideoAt,
+  shuffleIdleBag,
   type LiveOverlayMystery,
+  type MysteryVideo,
   type MysteryShowcaseCard,
   type MysteryVideoSlot,
 } from "@/lib/live-overlay/mystery";
@@ -202,9 +205,14 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
   }, [active?.key]);
 
   if (!videos) return null;
+  const idleClips = idleClipsOf(videos).filter((clip) => !failed.has(clip.url));
   return (
     <div className="pointer-events-none absolute inset-0 z-[-1] overflow-hidden">
-      {usable("idle") ? (
+      {idleClips.length ? (
+        <div className="absolute inset-0 isolate">
+          <IdleRotation clips={idleClips} covered={Boolean(active)} onFail={markFailed} />
+        </div>
+      ) : usable("idle") ? (
         isMysteryImage(videos.idle!.url) ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -247,5 +255,133 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Reposos al azar sin hueco: dos <video> que se turnan. Mientras uno se ve, el otro ya tiene cargado el
+ * siguiente clip (bolsa barajada: no repite hasta pasar todos, nunca el mismo dos veces seguidas). Al
+ * terminar uno, el otro arranca desde su cuadro 0 y entra con un fundido cortísimo (todos empiezan y
+ * terminan en la misma pose). Tapado por la venta/apertura se pausa; al destaparse arranca un clip NUEVO
+ * desde el inicio (pose de reposo), no a la mitad de un gesto. Sin audio. Un clip que no carga se salta;
+ * si `ended` no llega (OBS atorado), un vigilante avanza solo.
+ */
+const IDLE_FADE_MS = 160;
+function IdleRotation({ clips, covered, onFail }: { clips: MysteryVideo[]; covered: boolean; onFail: (url: string) => void }) {
+  const refs = useRef<[HTMLVideoElement | null, HTMLVideoElement | null]>([null, null]);
+  const bag = useRef<number[]>([]);
+  const lastIndex = useRef<number | null>(null);
+  const clipKey = clips.map((c) => c.url).join("|");
+  const draw = useCallback(() => {
+    if (!bag.current.length) bag.current = shuffleIdleBag(clips.length, lastIndex.current);
+    const index = bag.current.shift()!;
+    lastIndex.current = index;
+    return clips[index];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clipKey]);
+  const [state, setState] = useState<{ front: 0 | 1; src: [MysteryVideo | null, MysteryVideo | null] }>(() => ({ front: 0, src: [null, null] }));
+
+  // Lista nueva (o al montar): empieza con dos clips al azar.
+  useEffect(() => {
+    bag.current = [];
+    lastIndex.current = null;
+    setState({ front: 0, src: [draw(), clips.length > 1 ? draw() : null] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clipKey]);
+
+  const advance = useCallback(() => {
+    setState((prev) => {
+      const back = (prev.front === 0 ? 1 : 0) as 0 | 1;
+      const nextSrc: [MysteryVideo | null, MysteryVideo | null] = [...prev.src];
+      if (!nextSrc[back]) nextSrc[back] = nextSrc[prev.front];
+      return { front: back, src: nextSrc };
+    });
+  }, []);
+
+  // Cuando el que salió terminó de desvanecerse, se le carga el clip que sigue (queda precargado atrás).
+  useEffect(() => {
+    if (clips.length < 2) return;
+    const back = (state.front === 0 ? 1 : 0) as 0 | 1;
+    const timer = window.setTimeout(() => {
+      setState((prev) => {
+        if (prev.front !== state.front) return prev;
+        const nextSrc: [MysteryVideo | null, MysteryVideo | null] = [...prev.src];
+        nextSrc[back] = draw();
+        return { ...prev, src: nextSrc };
+      });
+    }, IDLE_FADE_MS + 80);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.front, clipKey]);
+
+  // El de enfrente: desde el cuadro 0 y a reproducir (el de atrás queda en pausa, precargado).
+  const frontSrc = state.src[state.front]?.url;
+  useEffect(() => {
+    const front = refs.current[state.front];
+    const back = refs.current[state.front === 0 ? 1 : 0];
+    if (back && back !== front) {
+      back.pause();
+      try {
+        back.currentTime = 0;
+      } catch {}
+    }
+    if (!front || covered) return;
+    try {
+      front.currentTime = 0;
+    } catch {}
+    front.play().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.front, frontSrc]);
+
+  // Tapado por un video de la compra: pausa. Al destaparse: clip nuevo desde el inicio.
+  const wasCovered = useRef(covered);
+  useEffect(() => {
+    if (covered) refs.current[state.front]?.pause();
+    else if (wasCovered.current) advance();
+    wasCovered.current = covered;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [covered]);
+
+  // Vigilante: si `ended` no llega, avanza al pasar su duración (+2 s).
+  useEffect(() => {
+    if (covered) return;
+    const clip = state.src[state.front];
+    const ms = (clip?.durationMs ?? 8_000) + 2_000;
+    const timer = window.setTimeout(advance, ms);
+    return () => window.clearTimeout(timer);
+  }, [state.front, frontSrc, covered, advance, state.src]);
+
+  return (
+    <>
+      {[0, 1].map((i) => {
+        const clip = state.src[i];
+        if (!clip) return null;
+        const shown = state.front === i;
+        return (
+          <video
+            key={i}
+            ref={(el) => {
+              refs.current[i as 0 | 1] = el;
+            }}
+            src={clip.url}
+            className="absolute inset-0 h-full w-full object-cover"
+            // El nuevo entra ENCIMA con fundido; el de atrás se apaga ya que el nuevo lo cubre (sin transparencias).
+            style={
+              shown
+                ? { opacity: 1, zIndex: 1, transition: `opacity ${IDLE_FADE_MS}ms linear` }
+                : { opacity: 0, zIndex: 0, transition: `opacity 0ms linear ${IDLE_FADE_MS}ms` }
+            }
+            muted
+            playsInline
+            preload="auto"
+            onEnded={() => shown && advance()}
+            onError={() => {
+              onFail(clip.url);
+              if (shown) advance();
+            }}
+          />
+        );
+      })}
+    </>
   );
 }

@@ -83,6 +83,8 @@ export type MysteryShowcaseCard = {
 /**
  * Videos de Ohara chan (capa a pantalla completa, detrás de todo):
  *   idle     en bucle cuando no pasa nada (o una imagen fija)
+ *   idles    (lista) varios reposos que se encadenan al azar, sin audio; si hay, mandan sobre `idle`
+ *            (todos empiezan y terminan en la misma pose: se pegan sin brinco)
  *   sale     al llegar una compra: va al estante y agarra el sobre (1 vez por orden)
  *   opening  abre el sobre (cada sobre); `tearAtMs` = cuándo se rompe
  *   hit / good / normal  cuando sale la carta (según el nivel)
@@ -99,10 +101,33 @@ export type MysteryVideo = {
   /** Solo «opening»: en qué momento del video se rompe el sobre. */
   tearAtMs?: number;
 };
-export type MysteryVideos = Partial<Record<MysteryVideoSlot, MysteryVideo>>;
+export type MysteryVideos = Partial<Record<MysteryVideoSlot, MysteryVideo>> & { idles?: MysteryVideo[] };
 
-/** El reposo puede ser una imagen fija (fondo + Ohara chan) en vez de video. */
-export const isMysteryImage = (url: string) => /\.(png|jpe?g|webp)(\?|$)/i.test(url);
+/** Máximo de reposos al azar (cada uno se precarga en OBS). */
+export const MYSTERY_MAX_IDLES = 40;
+
+/** Los reposos que se van a reproducir: la lista al azar o, si no hay, el reposo único (si es video). */
+export function idleClipsOf(videos: MysteryVideos | null | undefined): MysteryVideo[] {
+  if (!videos) return [];
+  if (videos.idles?.length) return videos.idles;
+  return videos.idle && !isMysteryImage(videos.idle.url) ? [videos.idle] : [];
+}
+
+/**
+ * Bolsa barajada de reposos: salen todos antes de repetir uno, y el primero de la bolsa nueva nunca es
+ * el último que se vio (no se ve el mismo dos veces seguidas). Puro: `random` se inyecta.
+ */
+export function shuffleIdleBag(count: number, last: number | null, random: () => number = Math.random): number[] {
+  const bag = Array.from({ length: count }, (_, i) => i);
+  for (let i = bag.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  if (count > 1 && bag[0] === last) [bag[0], bag[1]] = [bag[1], bag[0]];
+  return bag;
+}
+
+
 
 /** Duraciones de respaldo si un video no trae la suya (no debería pasar). */
 const FALLBACK_MS: Partial<Record<MysteryVideoSlot, number>> = { sale: 6_000, opening: 5_000 };
@@ -253,6 +278,11 @@ export function normalizeMysterySnapshot(raw: unknown): LiveOverlayMystery | nul
   };
 }
 
+/** El reposo puede ser una imagen fija (fondo + Ohara chan) en vez de video. */
+export function isMysteryImage(url: string) {
+  return /\.(png|jpe?g|webp)(\?|$)/i.test(url);
+}
+
 /** Videos guardados (JSON) → solo lo válido. */
 export function normalizeMysteryVideos(raw: unknown): MysteryVideos {
   const videos: MysteryVideos = {};
@@ -264,6 +294,16 @@ export function normalizeMysteryVideos(raw: unknown): MysteryVideos {
     if (typeof v.durationMs === "number" && Number.isFinite(v.durationMs) && v.durationMs > 0) video.durationMs = Math.round(v.durationMs);
     if (slot === "opening" && typeof v.tearAtMs === "number" && Number.isFinite(v.tearAtMs) && v.tearAtMs >= 0) video.tearAtMs = Math.round(v.tearAtMs);
     videos[slot] = video;
+  }
+  const idles = (raw as { idles?: unknown }).idles;
+  if (Array.isArray(idles)) {
+    const list: MysteryVideo[] = [];
+    for (const v of idles) {
+      if (!v || typeof v !== "object" || typeof (v as MysteryVideo).url !== "string" || isMysteryImage((v as MysteryVideo).url)) continue;
+      const d = (v as MysteryVideo).durationMs;
+      list.push({ url: (v as MysteryVideo).url, ...(typeof d === "number" && Number.isFinite(d) && d > 0 ? { durationMs: Math.round(d) } : {}) });
+    }
+    if (list.length) videos.idles = list.slice(0, MYSTERY_MAX_IDLES);
   }
   return videos;
 }

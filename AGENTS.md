@@ -556,12 +556,13 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   admin: «Subir reposos», varios a la vez, `op: idle_clip`; **ritmo** (dueño 2026-12-15): al acabar una acción se congela
   en la pose neutral 0.12 s antes del final —hay clips de IA que terminan en negro— y descansa 2 s; NUNCA empieza una acción
   que no alcance a terminar antes de la siguiente compra (`nextRevealAt`): espera neutral; el servidor agenda cada compra con
-  `mysteryLeadMs` = acción más larga + 2 s (~7 s) para que la que iba a la mitad termine: la venta entra siempre desde neutral;
+  `mysteryLeadMs` = acción más larga + 1.2 s (~6.3 s) para que la que iba a la mitad termine: la venta entra siempre desde neutral;
   después de cada apertura descansa en neutral antes de seguir); `idle` único = respaldo (video o imagen fija), `sale` al llegar la compra (va al estante; 1 vez por
   orden), `opening` cada sobre (`tearAtMs` = segundo en que se rompe; NINGÚN reposo puede mostrar un sobre: el 14 y el 17 de Ohara chan se quitaron por eso), `hit|good|normal` cuando sale la carta, `soldOut`.
-  **Con fila** (decisión del dueño 2026-12-15; `mysteryPace` + `queueState`): si el sobre esperaría ≥30 s para empezar va
-  DIRECTO a la apertura (sin venta) y la carta se queda 8 s (~13.6 s por sobre en vez de ~24); cada 10 sobres directos
-  seguidos, uno sale completo con la venta (respiro). Sin fila: completo como siempre. Sin videos no cambia nada.
+  **Con fila** (decisión del dueño 2026-12-15; `mysteryPace` + `queueState`): si el sobre esperaría ≥30 s para empezar la carta
+  se queda 8 s. La venta sale SIEMPRE en el primer sobre de cada compra (cada comprador la ve al menos una vez); solo los
+  sobres extra de la misma compra van DIRECTO a la apertura (~13.6 s c/u en vez de ~24) y cada 10 directos seguidos uno
+  vuelve a llevar la venta (respiro). Sin fila: completo como siempre. Sin videos no cambia nada.
   **Tiempos por sobre** (`mysteryTiming`, fijados al sortear en `MysteryDraw.introMs/cardMs/durationMs`): venta hasta
   `introMs` → apertura → la carta sale 1.1 s después de romperse (`cardMs`) → reacción (mín. 12 s, máx. 60 s el sobre). La fila
   (`nextRevealSlot`, repeticiones, `compactRevealQueue`) usa la duración de cada sobre. Sin videos = los 11 s de siempre.

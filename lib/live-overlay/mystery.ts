@@ -25,9 +25,11 @@ export const MYSTERY_TEAR_TO_CARD_MS = 1_100;
 export const MYSTERY_MIN_AFTER_MS = 12_000;
 /**
  * Con fila (decisión del dueño 2026-12-15): si un sobre esperaría más de
- * MYSTERY_RUSH_WAIT_MS para empezar, va directo a la apertura (sin «venta») y la
- * carta se queda MYSTERY_RUSH_AFTER_MS. Cada MYSTERY_RUSH_BREATHER_EVERY sobres
- * directos seguidos, uno sale completo (venta + 12 s): el respiro del stream.
+ * MYSTERY_RUSH_WAIT_MS para empezar, la carta se queda MYSTERY_RUSH_AFTER_MS.
+ * La «venta» sale SIEMPRE en el primer sobre de cada compra; solo los sobres
+ * extra de una misma compra van directo a la apertura. Cada
+ * MYSTERY_RUSH_BREATHER_EVERY sobres directos seguidos, uno vuelve a llevar la
+ * venta (respiro en una compra de muchos sobres).
  */
 export const MYSTERY_RUSH_WAIT_MS = 30_000;
 export const MYSTERY_RUSH_AFTER_MS = 8_000;
@@ -41,12 +43,12 @@ export const MYSTERY_RUSH_BREATHER_EVERY = 10;
 export const MYSTERY_IDLE_SAFE_MS = 600;
 const BASE_LEAD_MS = 4_000;
 
-/** Con cuánta anticipación se agenda una compra: la acción más larga + 2 s (con reposos). */
+/** Con cuánta anticipación se agenda una compra: la acción más larga + 1.2 s (que la que va a la mitad termine). */
 export function mysteryLeadMs(videos: MysteryVideos | null): number {
   const idles = idleClipsOf(videos);
   if (!idles.length) return BASE_LEAD_MS;
   const longest = Math.max(...idles.map((c) => (typeof c.durationMs === "number" && c.durationMs > 0 ? c.durationMs : 8_000)));
-  return Math.min(15_000, Math.max(BASE_LEAD_MS, longest + 2_000));
+  return Math.min(15_000, Math.max(BASE_LEAD_MS, longest + 1_200));
 }
 
 /** Ningún sobre dura más que esto (un video larguísimo no congela la fila). */
@@ -189,16 +191,16 @@ export function mysteryPace({ waitMs, directInARow, hasSale }: { waitMs: number;
 
 /**
  * Tiempos de un sobre según los videos que haya (null = sin videos: el sobre
- * animado de siempre). `firstPack` = primer sobre de la orden (lleva «venta»).
- * `pace`: rush = sin «venta» y la carta 8 s; breather = completo (con «venta»)
- * aunque no sea el primer sobre de su orden.
+ * animado de siempre). `firstPack` = primer sobre de la orden: SIEMPRE lleva
+ * «venta». `pace`: rush = la carta 8 s y los sobres extra sin «venta»;
+ * breather = con «venta» aunque no sea el primer sobre de su orden.
  */
 export function mysteryTiming(
   videos: MysteryVideos | null,
   { firstPack, tier, hasCard, pace = "normal" }: { firstPack: boolean; tier: MysteryTier; hasCard: boolean; pace?: MysteryPace }
 ): MysteryTiming {
   if (!videos) return MYSTERY_DEFAULT_TIMING;
-  const withSale = pace === "breather" || (pace === "normal" && firstPack);
+  const withSale = firstPack || pace === "breather";
   const introMs = withSale ? videoMs(videos, "sale") : 0;
   const hold = pace === "rush" ? MYSTERY_RUSH_AFTER_MS : MYSTERY_MIN_AFTER_MS;
   let openMs = MYSTERY_CARD_MS; // sin video de apertura: el sobre animado

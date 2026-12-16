@@ -607,7 +607,10 @@ de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
   (`ohara-studio-not-same`). Nunca se une solo.
 - **Ficha** `lib/customers/profile.ts` + `app/api/admin/customers/[ref]` (GET; POST `op: notes | rename | merge | split | vip
   | muse`). `/studio/clientes/<id o cuenta>`: con una cuenta (`ps:…`, `?name=`) crea el cliente y salta a su id. Pestañas
-  Compras (`CustomerSales`: empacar, enviar y guía igual que Pedidos), Chat, Muse y Envío (dirección, link `/envio`, guías).
+  Compras, Chat, Muse y Envío. **La ficha es SOLO informativa** (decisión del dueño 2026-12-15): Compras = `CustomerSales`
+  `readOnly` (estado empacada/enviada, sin botones) y Envío = la dirección con la que sale la guía (`guideAddress`, Palmstreet
+  manda) + sus guías (sin las canceladas). Empacar, enviar, links y direcciones se hacen en Pedidos: links «Ver en Envíos
+  J&T» / «Ver en Direcciones» con `?q=<usuario>` (el tablero abre en la etapa donde está).
   - Muse (antes Muse → Comunidad): perfil, **tus notas para Muse** (`LiveViewer.ownerNotes` de su cuenta con más mensajes),
     lore, lo que recibe Muse, «Rehacer perfil» y «Olvidar» (= `!olvidame` en TODAS sus cuentas). `op: muse`
     (`updateCustomerMuse`). Las **notas privadas** (`Customer.ownerNotes`) NUNCA le llegan a Muse.

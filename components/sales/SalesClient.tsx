@@ -547,8 +547,11 @@ function BuyerCard({
   onUnmerge,
   compact = false,
   shippingSlot = null,
+  readOnly = false,
 }: {
   compact?: boolean;
+  /** Solo ver (ficha del cliente): sin empacar/enviar; lo de paquetes se hace en Pedidos. */
+  readOnly?: boolean;
   /** Dirección y guía del comprador (BuyerShipping), arriba de las acciones del paquete. */
   shippingSlot?: React.ReactNode;
   buyer: SaleBuyer | undefined;
@@ -688,14 +691,31 @@ function BuyerCard({
 
       <ul className="divide-y divide-zinc-100">
         {sales.map((sale) => (
-          <SaleRow key={sale.key} sale={sale} busy={busy} onPack={onPack} />
+          <SaleRow key={sale.key} sale={sale} busy={busy} onPack={onPack} readOnly={readOnly} />
         ))}
       </ul>
 
       {shippingSlot ? <div className="pt-3">{shippingSlot}</div> : null}
 
+      {readOnly && sales.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-zinc-100 bg-zinc-50/70 px-4 py-3 text-xs text-zinc-600">
+          <span>
+            <b className="font-semibold tabular-nums text-zinc-900">{toPack.length}</b> por empacar
+          </span>
+          <span>
+            <b className="font-semibold tabular-nums text-zinc-900">{toShip.length}</b> por enviar
+          </span>
+          <span>
+            <b className="font-semibold tabular-nums text-zinc-900">{shipped.length}</b> enviadas
+            {shipped.find((sale) => sale.trackingNumber)?.trackingNumber
+              ? ` · última guía ${shipped.find((sale) => sale.trackingNumber)!.trackingNumber}`
+              : ""}
+          </span>
+        </div>
+      )}
+
       {/* Acciones del paquete completo */}
-      {(toPack.length > 0 || toShip.length > 0 || shipped.length > 0) && (
+      {!readOnly && (toPack.length > 0 || toShip.length > 0 || shipped.length > 0) && (
         <div className="flex flex-col gap-2 border-t border-zinc-100 bg-zinc-50/70 px-4 py-3">
           {shipping ? (
             <form
@@ -806,7 +826,7 @@ const clock = (iso: string) =>
 const OpenSaleContext = createContext<(sale: Sale) => void>(() => {});
 
 /** Una venta: imagen, qué es, cómo se vendió, de dónde, precio y la palomita de empacado. */
-function SaleRow({ sale, busy, onPack }: { sale: Sale; busy: boolean; onPack: (keys: string[], packed: boolean) => void }) {
+function SaleRow({ sale, busy, onPack, readOnly = false }: { sale: Sale; busy: boolean; onPack: (keys: string[], packed: boolean) => void; readOnly?: boolean }) {
   const openSale = useContext(OpenSaleContext);
   const meta = CHANNEL[sale.channel];
   const packed = Boolean(sale.packedAt);
@@ -871,6 +891,13 @@ function SaleRow({ sale, busy, onPack }: { sale: Sale; busy: boolean; onPack: (k
               className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-600"
             >
               <Truck className="h-4 w-4" />
+            </span>
+          ) : readOnly ? (
+            <span
+              title={packed ? "Empacada" : "Por empacar"}
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${packed ? "bg-emerald-50 text-emerald-600" : "bg-zinc-50 text-zinc-300"}`}
+            >
+              {packed ? <Check className="h-4 w-4" strokeWidth={2.5} /> : <Package className="h-4 w-4" />}
             </span>
           ) : (
             <button
@@ -1119,19 +1146,14 @@ function ShipBeforeDrawer({
 // ─── Ficha del cliente: sus compras ────────────────────────────────────────
 
 /** Compras de un cliente con las mismas acciones que /studio/pedidos (empacar, enviar, ver la orden). */
-export function CustomerSales({ customerId, onChange }: { customerId: number; onChange?: () => void }) {
-  const { data, error, setError, loading, busy, load, pack, ship } = useSales(`/api/admin/sales?days=all&customer=${customerId}`);
+export function CustomerSales({ customerId }: { customerId: number; onChange?: () => void }) {
+  // Ficha del cliente = solo ver (decisión del dueño 2026-12-15): empacar, enviar, guías y direcciones se hacen
+  // en Pedidos (Envíos J&T / Direcciones), para no tener dos lugares que hacen lo mismo.
+  const { data, error, setError, loading, busy, pack, ship } = useSales(`/api/admin/sales?days=all&customer=${customerId}`);
   const { detailOrderId, setDetailOrderId, folderSale, setFolderSale, openSale } = useSaleDetail();
-  const ext = useExtensionVersion();
-  const unshippedByBuyer = useUnshipped(data?.sales);
   const buyer = data?.buyers[0];
   const sales = (data?.sales ?? []).filter(packable);
-  const after =
-    (fn: (keys: string[], value: boolean, extra?: string) => Promise<boolean>) =>
-    async (keys: string[], value: boolean, extra?: string) => {
-      await fn(keys, value, extra);
-      onChange?.();
-    };
+  const q = encodeURIComponent(buyer?.shipping?.palmstreet?.username ?? buyer?.name ?? "");
 
   return (
     <OpenSaleContext.Provider value={openSale}>
@@ -1145,32 +1167,27 @@ export function CustomerSales({ customerId, onChange }: { customerId: number; on
       ) : sales.length === 0 ? (
         <StudioEmpty icon={Package} title="Sin compras" description="Todavía no tiene compras registradas." />
       ) : (
-        <BuyerCard
-          compact
-          buyer={buyer}
-          sales={sales}
-          busy={busy}
-          onPack={after(pack)}
-          onShip={after(ship)}
-          twin={null}
-          onMerge={() => {}}
-          onMergeWith={() => {}}
-          onUnmerge={() => {}}
-          shippingSlot={
-            buyer ? (
-              <BuyerShipping
-                buyer={buyer}
-                unshipped={unshippedByBuyer.get(buyer.key) ?? []}
-                presets={data?.presets ?? []}
-                ext={ext}
-                onChanged={() => {
-                  load();
-                  onChange?.();
-                }}
-              />
-            ) : null
-          }
-        />
+        <div className="flex flex-col gap-3">
+          <BuyerCard
+            compact
+            readOnly
+            buyer={buyer}
+            sales={sales}
+            busy={busy}
+            onPack={pack}
+            onShip={ship}
+            twin={null}
+            onMerge={() => {}}
+            onMergeWith={() => {}}
+            onUnmerge={() => {}}
+          />
+          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+            <span>Empacar, enviar y guías:</span>
+            <Link href={`/studio/pedidos/guias${q ? `?q=${q}` : ""}`} className="inline-flex items-center gap-1 font-medium text-zinc-900 hover:underline">
+              <Truck className="h-3.5 w-3.5" /> Ir a Envíos J&amp;T
+            </Link>
+          </div>
+        </div>
       )}
       <OrderDetailDialog
         orderId={detailOrderId}

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Check,
   ExternalLink,
@@ -172,14 +173,16 @@ export default function ShippingBoardClient() {
   const [board, setBoard] = useState<ShippingBoard | null>(null);
   const [loading, setLoading] = useState(true);
   const [stage, setStage] = useState<Stage>("todo");
-  const [query, setQuery] = useState("");
+  // ?q= = abrir filtrado en un comprador (desde su ficha de cliente).
+  const initialQuery = useSearchParams()?.get("q") ?? "";
+  const [query, setQuery] = useState(initialQuery);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [panel, setPanel] = useState<Panel>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<Flash>(null);
   const [bulkPreset, setBulkPreset] = useState("");
   // Por preparar / Preparadas: la guía solo sale con la dirección completa → se separan los listos de los que les falta.
-  const [addr, setAddr] = useState<AddrFilter>("ready");
+  const [addr, setAddr] = useState<AddrFilter>(initialQuery ? "all" : "ready");
   const ext = useExtensionVersion();
 
   const load = useCallback(async (quiet = false) => {
@@ -245,6 +248,16 @@ export default function ShippingBoardClient() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [board, q]);
+
+  // Llegó con ?q= (desde la ficha del cliente): abrir en la etapa donde está, una sola vez.
+  const [jumped, setJumped] = useState(false);
+  useEffect(() => {
+    if (jumped || !initialQuery || !board) return;
+    setJumped(true);
+    if (byStage[stage].length) return;
+    const found = (["todo", "prepared", "opened", "created"] as Stage[]).find((key) => byStage[key].length);
+    if (found) setStage(found);
+  }, [jumped, initialQuery, board, byStage, stage]);
 
   const counts = {
     todo: board?.todo.length ?? 0,

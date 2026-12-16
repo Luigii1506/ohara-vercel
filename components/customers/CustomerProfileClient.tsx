@@ -16,7 +16,6 @@ import {
   Package,
   Pencil,
   Radio,
-  Send,
   Sparkles,
   RefreshCw,
   Truck,
@@ -30,8 +29,6 @@ import { LORE_KIND } from "@/components/live-assistant/shared";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Avatar } from "@/components/live-stream/ui";
 import { CustomerSales } from "@/components/sales/SalesClient";
-import { EditAddressDialog } from "@/components/shipping/ShippingTab";
-import { extensionCanMessage, sendPalmstreetMessage, useExtensionVersion } from "@/components/shipping/extensionBridge";
 import {
   StudioBadge,
   StudioBanner,
@@ -188,10 +185,10 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
               ]}
             />
 
-            {tab === "sales" && <CustomerSales customerId={profile.id} onChange={load} />}
+            {tab === "sales" && <CustomerSales customerId={profile.id} />}
             {tab === "chat" && <ChatTab profile={profile} />}
             {tab === "muse" && <MuseTab profile={profile} busy={busy} act={act} />}
-            {tab === "shipping" && <ShippingTab profile={profile} onError={setError} onSaved={load} />}
+            {tab === "shipping" && <ShippingTab profile={profile} />}
           </div>
 
           <MergeDrawer
@@ -691,64 +688,29 @@ function List({ label, items }: { label: string; items: string[] }) {
 
 // ─── Envío ────────────────────────────────────────────────────────────────
 
-const SHIPMENT_STATUS: Record<string, string> = { opened: "En J&T (sin confirmar)", created: "Guía creada", cancelled: "Cancelada" };
+const SHIPMENT_STATUS: Record<string, string> = { prepared: "Preparada", opened: "En J&T (sin confirmar)", created: "Guía creada", cancelled: "Cancelada" };
 
-function ShippingTab({
-  profile,
-  onError,
-  onSaved,
-}: {
-  profile: Profile;
-  onError: (message: string) => void;
-  onSaved: () => void;
-}) {
-  const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const ext = useExtensionVersion();
-  const a = profile.address;
+function ShippingTab({ profile }: { profile: Profile }) {
+  // Solo informativo (decisión del dueño 2026-12-15): links, direcciones y guías se manejan en Pedidos.
+  const a = profile.guideAddress;
   const ps = profile.palmstreet;
-
-  const sendLink = async () => {
-    if (!ps) return;
-    setBusy(true);
-    setNotice(null);
-    try {
-      const res = await fetch("/api/admin/shipping", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ op: "link", userId: ps.userId, username: ps.username }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
-      const message = String(json.message ?? json.url ?? "");
-      const sent = ps.userId && extensionCanMessage(ext) ? await sendPalmstreetMessage({ userId: ps.userId, username: ps.username, text: message }) : false;
-      if (sent) {
-        setNotice("Se abrió su chat de Palmstreet con el mensaje escrito: revísalo y presiona Enter.");
-      } else {
-        await navigator.clipboard?.writeText(message).catch(() => {});
-        setNotice("Mensaje con su link copiado (el link anterior ya no sirve): pégalo en su chat de Palmstreet.");
-      }
-    } catch (err) {
-      onError(err instanceof Error ? err.message : "No se pudo crear el link");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const q = encodeURIComponent(ps?.username ?? profile.name);
+  const live = profile.shipments.filter((s) => s.status !== "cancelled");
+  const cancelled = profile.shipments.length - live.length;
+  const missing = a
+    ? [
+        !/^\d{10}$/.test(a.phone ?? "") && "teléfono",
+        (!a.colonia || a.coloniaOfficial === false) && "colonia",
+        (a.street ?? "").trim().length < 4 && "calle",
+      ].filter(Boolean)
+    : [];
 
   return (
     <div className="flex flex-col gap-3">
       <StudioCard className="flex flex-col gap-3 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-600">
-            <MapPin className="h-3.5 w-3.5 text-zinc-400" /> Dirección para la guía
-          </span>
-          {ps ? (
-            <StudioButton size="xs" variant="secondary" onClick={() => setEditing(true)}>
-              <Pencil className="h-3 w-3" /> {a ? "Editar" : "Escribirla yo"}
-            </StudioButton>
-          ) : null}
-        </div>
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-600">
+          <MapPin className="h-3.5 w-3.5 text-zinc-400" /> Dirección con la que sale su guía
+        </span>
         {a ? (
           <div className="flex flex-col gap-0.5 text-sm text-zinc-800">
             <b className="font-semibold text-zinc-950">{a.recipientName}</b>
@@ -757,55 +719,48 @@ function ShippingTab({
               {a.interior ? `, int. ${a.interior}` : ""}
             </span>
             <span>
-              {a.colonia}, {a.city}, {a.state} · CP {a.postalCode}
+              {a.colonia || "—"}, {a.city}, {a.state} · CP {a.postalCode}
             </span>
             {a.references && <span className="text-zinc-500">{a.references}</span>}
             <span className="mt-1 flex flex-wrap gap-x-3 text-xs text-zinc-500">
-              <span>Tel. {a.phone}</span>
+              <span>Tel. {a.phone || "—"}</span>
               {a.email && <span>{a.email}</span>}
               <span>
-                {a.verifiedBy === "owner" ? "La escribiste tú" : a.verifiedBy === "chat" ? "Confirmada por chat" : "Por su link"} ·{" "}
-                {dateLabel(a.updatedAt)}
+                {a.source === "saved" ? "La que dejó por su link" : a.source === "palmstreet" ? "De su pedido en Palmstreet" : "Palmstreet + su teléfono y correo"}
               </span>
             </span>
           </div>
         ) : (
-          <p className="block text-sm text-zinc-500">Todavía no deja su dirección.</p>
+          <p className="block text-sm text-zinc-500">Todavía no tenemos su dirección.</p>
         )}
-        {ps ? (
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap gap-2">
-              <StudioButton size="sm" variant="primary" disabled={busy} onClick={sendLink}>
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                {ps.userId && extensionCanMessage(ext)
-                  ? a
-                    ? "Mandar link para cambiarla"
-                    : "Mandar link para pedirla"
-                  : a
-                    ? "Copiar mensaje con link"
-                    : "Copiar mensaje para pedirla"}
-              </StudioButton>
-            </div>
-            {notice ? (
-              <StudioBanner tone="success" onDismiss={() => setNotice(null)}>
-                {notice}
-              </StudioBanner>
-            ) : null}
-          </div>
-        ) : (
-          <p className="block text-xs text-zinc-400">Los envíos con link son para compradores de Palmstreet.</p>
-        )}
+        {missing.length ? (
+          <StudioBanner tone="warning">Le falta {missing.join(", ")} para la guía.</StudioBanner>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/studio/pedidos/envios?q=${q}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-50"
+          >
+            <MapPin className="h-3.5 w-3.5" /> Ver en Direcciones
+          </Link>
+          <Link
+            href={`/studio/pedidos/guias?q=${q}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-50"
+          >
+            <Truck className="h-3.5 w-3.5" /> Ver en Envíos J&amp;T
+          </Link>
+        </div>
       </StudioCard>
 
       <StudioCard className="overflow-hidden">
         <header className="flex items-center gap-1.5 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2.5 text-xs font-semibold text-zinc-600">
           <Truck className="h-3.5 w-3.5 text-zinc-400" /> Guías
         </header>
-        {profile.shipments.length === 0 ? (
-          <StudioEmpty icon={Truck} title="Sin guías todavía" description="Se arman en la pestaña Compras con «Generar guía»." />
+        {live.length === 0 ? (
+          <StudioEmpty icon={Truck} title="Sin guías todavía" description="Se arman en Pedidos → Envíos J&T." />
         ) : (
           <ul className="divide-y divide-zinc-100">
-            {profile.shipments.map((s) => (
+            {live.map((s) => (
               <li key={s.id} className="flex items-center gap-3 px-4 py-3">
                 <Package className="h-4 w-4 shrink-0 text-zinc-400" />
                 <span className="flex min-w-0 flex-1 flex-col">
@@ -819,17 +774,12 @@ function ShippingTab({
             ))}
           </ul>
         )}
+        {cancelled ? (
+          <p className="border-t border-zinc-100 px-4 py-2 text-[11px] text-zinc-400">
+            {cancelled} cancelada{cancelled === 1 ? "" : "s"} sin mostrar.
+          </p>
+        ) : null}
       </StudioCard>
-
-      <EditAddressDialog
-        buyer={editing && ps ? { username: ps.username, userId: ps.userId, address: a } : null}
-        onClose={() => setEditing(false)}
-        onSaved={() => {
-          setEditing(false);
-          setNotice("Dirección guardada");
-          onSaved();
-        }}
-      />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Check, Copy, Link2, Loader2, MapPin, MessageCircle, RefreshCw, RotateCcw, Truck, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -97,7 +98,8 @@ export default function AddressBookClient({ children }: { children?: React.React
   const [rows, setRows] = useState<AddressBookRow[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
+  // ?q= = abrir filtrado en un comprador (desde su ficha de cliente).
+  const [query, setQuery] = useState(useSearchParams()?.get("q") ?? "");
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [panel, setPanel] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);

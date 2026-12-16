@@ -31,12 +31,16 @@ export type JsonCall = {
 
 export type JsonCallResult<T> = { data: T; provider: "claude" | "deepseek"; inputTokens: number; outputTokens: number };
 
-async function callClaude<T>(call: JsonCall): Promise<JsonCallResult<T>> {
+/** Tope al reintentar una respuesta que se cortó (sin streaming el SDK rechaza topes muy altos: ~21k). */
+const MAX_RETRY_TOKENS = 16_000;
+
+async function callClaude<T>(call: JsonCall, retried = false): Promise<JsonCallResult<T>> {
   const claude = getClaude();
   if (!claude) throw new Error("Falta ANTHROPIC_API_KEY / CLAUDE_API_KEY");
+  const maxTokens = call.maxTokens ?? 4096;
   const response = await claude.messages.create({
     model: LIVE_ASSISTANT_MODEL,
-    max_tokens: call.maxTokens ?? 4096,
+    max_tokens: maxTokens,
     thinking: { type: "disabled" },
     system: call.system,
     messages: [{ role: "user", content: call.prompt }],
@@ -44,6 +48,11 @@ async function callClaude<T>(call: JsonCall): Promise<JsonCallResult<T>> {
     tool_choice: { type: "tool", name: call.name },
   });
   if (response.stop_reason === "refusal") throw new Error("Claude se negó a procesar este lote");
+  // Se cortó (un live largo o perfiles con mucha historia): una vez más con el doble de espacio.
+  if (response.stop_reason === "max_tokens" && !retried && maxTokens < MAX_RETRY_TOKENS) {
+    console.warn(`[live-assistant] ${call.name} se cortó en ${maxTokens} tokens; reintento con ${Math.min(maxTokens * 2, MAX_RETRY_TOKENS)}`);
+    return callClaude<T>({ ...call, maxTokens: Math.min(maxTokens * 2, MAX_RETRY_TOKENS) }, true);
+  }
   const block = response.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use" && b.name === call.name);
   if (!block) throw new Error(`Claude no devolvió ${call.name} (stop: ${response.stop_reason})`);
   if (response.stop_reason === "max_tokens") throw new Error("La respuesta de Claude se cortó (max_tokens)");

@@ -102,7 +102,7 @@ export async function consolidateLiveLore(platform: string, liveId: string) {
     schema: SCHEMA,
     system: SYSTEM,
     prompt,
-    maxTokens: 2500,
+    maxTokens: 5000,
   });
 
   const editable = new Set(lore.filter((l) => !l.pinned).map((l) => l.id));

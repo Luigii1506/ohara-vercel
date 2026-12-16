@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import sharp from "sharp";
 import fs from "node:fs/promises";
 import path from "node:path";
+import os from "node:os";
 
 type SeriesEntry = {
   series: string;
@@ -243,6 +244,22 @@ const missingImages: Array<{ id: string; url: string }> = [];
 const missingImagesLookup = new Set<string>();
 const networkErrors: Array<{ id: string; url: string; code?: string }> = [];
 const missingImagesPath = "scripts/missing-images-kr.json";
+
+/**
+ * Guarda un reporte de seguimiento en scripts/ (corrida local). En Vercel el
+ * disco es de solo lectura: va a /tmp (solo dura esa corrida; el conteo queda en
+ * los logs). Nunca lanza: un reporte que no se pudo escribir no tumba el cron.
+ */
+async function writeKrReport(file: string, data: unknown, label: string, count: number) {
+  const name = path.basename(file);
+  const outPath = process.env.VERCEL ? path.join(os.tmpdir(), name) : path.join(process.cwd(), "scripts", name);
+  try {
+    await fs.writeFile(outPath, JSON.stringify(data, null, 2));
+    console.log(`[summary] Saved ${label} to ${outPath} (${count})`);
+  } catch (error) {
+    console.warn(`[summary] ${label}: ${count} (no se pudo guardar el reporte: ${(error as Error).message})`);
+  }
+}
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const withPrismaRetry = async <T>(
@@ -1728,49 +1745,26 @@ const main = async (overrideOptions?: Partial<ScriptOptions>) => {
     await cleanupDuplicateSources("KR", options.region, options.dryRun);
   }
 
-  if (changedSourceImages.length) {
-    const outPath = path.join(process.cwd(), "scripts", "changed-source-images-kr.json");
-    await fs.writeFile(outPath, JSON.stringify({ changedSourceImages }, null, 2));
-    console.log(
-      `[summary] Saved changed source images to ${outPath} (${changedSourceImages.length})`
-    );
-  }
-
   // Reportes de seguimiento — se escriben acá (no en el entry point CLI) para
   // que también se generen cuando esto se llama desde el cron (runKrSync),
-  // no solo al correr el script a mano.
-  if (missingUsBaseCards.length) {
-    await fs.writeFile(
-      missingUsBasePath,
-      JSON.stringify({ missingUsBaseCards }, null, 2)
-    );
-    console.log(
-      `[summary] Saved missing US base cards to ${missingUsBasePath} (${missingUsBaseCards.length})`
-    );
+  // no solo al correr el script a mano. En Vercel el disco es de solo lectura
+  // (EROFS): ahí van a /tmp y nunca tumban la corrida.
+  if (changedSourceImages.length) {
+    await writeKrReport("changed-source-images-kr.json", { changedSourceImages }, "changed source images", changedSourceImages.length);
   }
-  if (missingImages.length) {
-    await fs.writeFile(
+  if (missingUsBaseCards.length) {
+    await writeKrReport(missingUsBasePath, { missingUsBaseCards }, "missing US base cards", missingUsBaseCards.length);
+  }
+  if (missingImages.length || networkErrors.length) {
+    await writeKrReport(
       missingImagesPath,
-      JSON.stringify({ missingImages, networkErrors }, null, 2)
-    );
-    console.log(
-      `[summary] Saved missing images to ${missingImagesPath} (${missingImages.length})`
-    );
-  } else if (networkErrors.length) {
-    await fs.writeFile(
-      missingImagesPath,
-      JSON.stringify({ missingImages, networkErrors }, null, 2)
-    );
-    console.log(
-      `[summary] Saved network errors to ${missingImagesPath} (${networkErrors.length})`
+      { missingImages, networkErrors },
+      missingImages.length ? "missing images" : "network errors",
+      missingImages.length || networkErrors.length
     );
   }
   if (unresolvedAlternates.length) {
-    const outPath = path.join(process.cwd(), "scripts", "missing-kr-alternates.json");
-    await fs.writeFile(outPath, JSON.stringify({ unresolvedAlternates }, null, 2));
-    console.log(
-      `[summary] Saved unresolved alternates to ${outPath} (${unresolvedAlternates.length})`
-    );
+    await writeKrReport("missing-kr-alternates.json", { unresolvedAlternates }, "unresolved alternates", unresolvedAlternates.length);
   }
 
   return buildSummary();

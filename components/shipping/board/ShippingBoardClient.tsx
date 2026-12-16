@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Send,
   Truck,
+  Undo2,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -90,6 +91,11 @@ const MISSING_LABEL: Record<MissingField, string> = {
   colonia: "colonia",
   street: "calle",
 };
+
+type AddrFilter = "ready" | "missing" | "all";
+
+/** Con esto sale la guía de J&T: dirección completa (con teléfono y colonia) y sin cambio por revisar. */
+const readyForGuide = (d: BoardDestination) => Boolean(d.address) && !d.missing.length && !d.review;
 
 export function destinationBadge(d: BoardDestination): { tone: StudioTone; text: string; title?: string } {
   if (d.review) return { tone: "warning", text: "Cambió su dirección", title: "La cambió por el link: acéptala antes de la guía" };
@@ -170,6 +176,8 @@ export default function ShippingBoardClient() {
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<Flash>(null);
   const [bulkPreset, setBulkPreset] = useState("");
+  // Por preparar / Preparadas: la guía solo sale con la dirección completa → se separan los listos de los que les falta.
+  const [addr, setAddr] = useState<AddrFilter>("ready");
   const ext = useExtensionVersion();
 
   const load = useCallback(async (quiet = false) => {
@@ -242,7 +250,16 @@ export default function ShippingBoardClient() {
     created: board?.shipments.filter((s) => s.status === "created").length ?? 0,
   };
 
-  const rows: (BoardBuyer | BoardShipment)[] = byStage[stage];
+  const splitByAddress = stage === "todo" || stage === "prepared";
+  const stageRows: (BoardBuyer | BoardShipment)[] = byStage[stage];
+  const addrCounts = {
+    all: stageRows.length,
+    ready: stageRows.filter((r) => readyForGuide(r.destination)).length,
+    missing: stageRows.filter((r) => !readyForGuide(r.destination)).length,
+  };
+  const rows = splitByAddress
+    ? stageRows.filter((r) => addr === "all" || (addr === "ready") === readyForGuide(r.destination))
+    : stageRows;
   const idOf = (row: BoardBuyer | BoardShipment) => ("id" in row ? row.id : row.customerId);
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(idOf(r)));
   const toggle = (id: number, on: boolean) =>
@@ -394,6 +411,38 @@ export default function ShippingBoardClient() {
       ) : null}
 
       <StudioCard>
+        {splitByAddress && addrCounts.all ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-100 px-4 py-2.5">
+            <StudioSegmented
+              size="sm"
+              value={addr}
+              onChange={(value) => {
+                setAddr(value);
+                setSelected(new Set());
+              }}
+              options={[
+                { value: "ready", label: "Listos para guía", count: addrCounts.ready },
+                { value: "missing", label: "Les falta dirección", count: addrCounts.missing },
+                { value: "all", label: "Todos", count: addrCounts.all },
+              ]}
+            />
+            <span className="min-w-0 flex-1 text-xs text-zinc-500">
+              {addr === "missing" ? (
+                <>
+                  Puedes {stage === "todo" ? "prepararlos (armar la caja)" : "dejarlos aquí"} sin dirección, pero la guía de J&T no sale hasta
+                  que esté completa.{" "}
+                  <Link href="/studio/pedidos/envios" className="font-medium text-zinc-900 underline underline-offset-2">
+                    Mandarles su link en Direcciones
+                  </Link>
+                </>
+              ) : addr === "ready" ? (
+                "Dirección completa: de aquí puede salir la guía."
+              ) : (
+                "Los que no tienen dirección completa se quedan fuera del Excel de J&T."
+              )}
+            </span>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center gap-3 border-b border-zinc-100 px-4 py-2.5">
           {stage !== "created" && rows.length ? (
             <Checkbox
@@ -462,8 +511,18 @@ export default function ShippingBoardClient() {
         ) : !rows.length ? (
           <StudioEmpty
             icon={stage === "created" ? Truck : Package}
-            title={q ? "Nada con esa búsqueda" : stage === "todo" ? "Todo está preparado" : "Nada aquí"}
-            description={q ? undefined : HINT[stage]}
+            title={
+              q
+                ? "Nada con esa búsqueda"
+                : stageRows.length
+                  ? addr === "ready"
+                    ? "Nadie tiene la dirección completa todavía"
+                    : "A todos les tienes la dirección completa"
+                  : stage === "todo"
+                    ? "Todo está preparado"
+                    : "Nada aquí"
+            }
+            description={q ? undefined : stageRows.length ? "Cambia el filtro de arriba para ver a los demás." : HINT[stage]}
           />
         ) : (
           <ul className="divide-y divide-zinc-100">
@@ -1139,18 +1198,39 @@ function ShipmentPanel({
               {busy === `fill-${shipment.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <ExternalLink className="h-4 w-4" />}
               {shipment.status === "opened" ? "Volver a llenar en J&T" : "Llenar en J&T"}
             </StudioButton>
-            {shipment.status === "opened" ? (
-              <StudioButton variant="ghost" onClick={() => op("reopen", "¿Regresarlo a Preparadas? (si ya hiciste el pedido en J&T, cancélalo allá)", "De vuelta en Preparadas.")}>
-                Regresar
+            {/* Dos maneras de regresar, con el nombre de a dónde va (antes «Regresar» y «Quitar envío» confundían). */}
+            <div className="ml-auto flex flex-wrap items-center gap-1.5">
+              {shipment.status === "opened" ? (
+                <StudioButton
+                  variant="ghost"
+                  title="Conserva la caja y su contenido; solo deja de estar «En J&T» (para volver a mandarlo)"
+                  onClick={() =>
+                    op(
+                      "reopen",
+                      "¿Regresarlo a «Preparadas»? Se queda armado (caja y contenido). Si ya hiciste el pedido en J&T, cancélalo allá.",
+                      "De vuelta en Preparadas."
+                    )
+                  }
+                >
+                  <Undo2 className="h-3.5 w-3.5" /> A Preparadas
+                </StudioButton>
+              ) : null}
+              <StudioButton
+                variant="danger-ghost"
+                title="Deshace el envío: sus ventas regresan sueltas a «Por preparar»"
+                onClick={() =>
+                  op(
+                    "remove",
+                    shipment.status === "opened"
+                      ? "¿Deshacer el envío? Sus ventas regresan sueltas a «Por preparar». Si ya hiciste el pedido en J&T, cancélalo allá."
+                      : "¿Deshacer el envío? Sus ventas regresan sueltas a «Por preparar».",
+                    "Envío deshecho: sus ventas regresaron a «Por preparar»."
+                  )
+                }
+              >
+                <Undo2 className="h-3.5 w-3.5" /> A Por preparar
               </StudioButton>
-            ) : null}
-            <StudioButton
-              variant="danger-ghost"
-              className="ml-auto"
-              onClick={() => op("remove", "¿Quitar este envío? Sus ventas regresan a «Por preparar».", "Envío quitado: sus ventas regresan a «Por preparar».")}
-            >
-              Quitar envío
-            </StudioButton>
+            </div>
           </>
         ) : (
           <StudioButton

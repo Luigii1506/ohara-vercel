@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Ban, ChevronDown, ChevronRight, Crown, Link2, FolderOpen, MapPin, Radio, RefreshCw, Sparkles, StickyNote, Users } from "lucide-react";
 import { Avatar } from "@/components/live-stream/ui";
 import VipDrawer from "@/components/customers/VipDrawer";
+import MergeCompareDrawer, { type MergeCandidates } from "@/components/customers/MergeCompareDrawer";
 import {
   StudioBadge,
   StudioBanner,
@@ -123,7 +124,7 @@ export default function CustomersClient() {
   const [showVips, setShowVips] = useState(false);
   const [vipBusy, setVipBusy] = useState<string | null>(null);
   const [notSame, setNotSame] = useState<Set<string>>(new Set());
-  const [merging, setMerging] = useState<string | null>(null);
+  const [review, setReview] = useState<MergeCandidates | null>(null);
   useEffect(() => {
     try {
       setNotSame(new Set(JSON.parse(localStorage.getItem(NOT_SAME_KEY) ?? "[]")));
@@ -138,24 +139,24 @@ export default function CustomersClient() {
     setNotSame(next);
     localStorage.setItem(NOT_SAME_KEY, JSON.stringify(Array.from(next)));
   };
-  // «Es la misma persona»: los demás pasan al principal (se puede separar en la ficha).
-  const mergeGroup = async (group: DupGroup) => {
-    setMerging(group.key);
+  // «Es la misma persona»: SOLO desde la comparación (MergeCompareDrawer); se puede separar en la ficha.
+  const mergeInto = async (mainId: number, ids: number[]) => {
     try {
-      for (const other of group.others) {
-        const res = await fetch(`/api/admin/customers/${other.id}`, {
+      for (const id of ids) {
+        const res = await fetch(`/api/admin/customers/${id}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ op: "merge", into: String(group.main.id) }),
+          body: JSON.stringify({ op: "merge", into: String(mainId) }),
         });
         const json = await res.json().catch(() => null);
         if (!res.ok) throw new Error(json?.error ?? `HTTP ${res.status}`);
       }
       await load();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo unir");
-    } finally {
-      setMerging(null);
+      await load();
+      return false;
     }
   };
   const [error, setError] = useState<string | null>(null);
@@ -249,7 +250,14 @@ export default function CustomersClient() {
         </StudioBanner>
       )}
 
-      {groups.length > 0 && <DuplicatesCard groups={groups} merging={merging} onMerge={mergeGroup} onDismiss={dismissGroup} />}
+      {groups.length > 0 && (
+        <DuplicatesCard
+          groups={groups}
+          onReview={(group) => setReview({ key: group.key, customers: [group.main, ...group.others], mainId: group.main.id })}
+          onDismiss={dismissGroup}
+        />
+      )}
+      <MergeCompareDrawer group={review} onClose={() => setReview(null)} onMerge={mergeInto} />
 
       {/* Barra sticky de búsqueda, filtros y acciones */}
       <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2.5 border-b border-zinc-200/80 bg-zinc-50/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6">
@@ -342,13 +350,11 @@ const KIND_LABEL = { ps: "Palmstreet", u: "cuenta web", g: "invitado" } as const
 
 function DuplicatesCard({
   groups,
-  merging,
-  onMerge,
+  onReview,
   onDismiss,
 }: {
   groups: DupGroup[];
-  merging: string | null;
-  onMerge: (group: DupGroup) => void;
+  onReview: (group: DupGroup) => void;
   onDismiss: (key: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -358,39 +364,48 @@ function DuplicatesCard({
         <Link2 className="h-4 w-4 shrink-0 text-sky-600" />
         <span className="flex min-w-0 flex-1 flex-col">
           <b className="text-sm font-semibold text-sky-950">¿Son la misma persona? · {groups.length}</b>
-          <span className="text-xs text-sky-800/80">Mismo nombre en Palmstreet y en la carpeta. Al unir, todo queda en una ficha.</span>
+          <span className="text-xs text-sky-800/80">
+            Fichas distintas con el mismo nombre. «Comparar» te enseña cada una antes de unir; nada se une solo.
+          </span>
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-sky-700 transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <ul className="divide-y divide-sky-100 border-t border-sky-200/70 bg-white">
-          {groups.map((group) => (
-            <li key={group.key} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
-              <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                <Avatar name={group.main.name} url={group.main.avatarUrl} size={32} />
-                <span className="flex min-w-0 flex-col">
-                  <b className="truncate text-sm font-semibold text-zinc-950">{group.main.name}</b>
-                  <span className="truncate text-xs text-zinc-500">
-                    {[group.main, ...group.others]
-                      .map((c) => {
-                        const kinds = Array.from(new Set(c.identities.map((i) => KIND_LABEL[i.kind]))).join(" + ");
-                        return `${kinds}${c.stats.salesCount ? ` (${c.stats.salesCount} compras)` : ""}`;
-                      })
-                      .join(" · ")}
+          {groups.map((group) => {
+            const all = [group.main, ...group.others];
+            return (
+              <li key={group.key} className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center">
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <b className="truncate text-sm font-semibold text-zinc-950">
+                    {group.main.name} <span className="font-normal text-zinc-400">· {all.length} fichas</span>
+                  </b>
+                  <span className="flex flex-wrap gap-1.5">
+                    {all.map((c) => (
+                      <span
+                        key={c.id}
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 py-0.5 pl-0.5 pr-2 text-[11px] text-zinc-600"
+                      >
+                        <Avatar name={c.name} url={c.avatarUrl} size={18} />
+                        <span className="truncate">
+                          {Array.from(new Set(c.identities.map((i) => KIND_LABEL[i.kind]))).join(" + ")}
+                          {c.stats.salesCount ? ` · ${c.stats.salesCount} compra${c.stats.salesCount === 1 ? "" : "s"}` : " · sin compras"}
+                        </span>
+                      </span>
+                    ))}
                   </span>
                 </span>
-              </span>
-              <span className="flex shrink-0 gap-2">
-                <StudioButton size="sm" variant="secondary" disabled={merging !== null} onClick={() => onDismiss(group.key)}>
-                  No son la misma
-                </StudioButton>
-                <StudioButton size="sm" variant="primary" disabled={merging !== null} onClick={() => onMerge(group)}>
-                  {merging === group.key ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
-                  Unir{group.others.length > 1 ? ` ${group.others.length + 1}` : ""}
-                </StudioButton>
-              </span>
-            </li>
-          ))}
+                <span className="flex shrink-0 gap-2">
+                  <StudioButton size="sm" variant="secondary" onClick={() => onDismiss(group.key)}>
+                    No son la misma
+                  </StudioButton>
+                  <StudioButton size="sm" variant="primary" onClick={() => onReview(group)}>
+                    <Link2 className="h-3.5 w-3.5" /> Comparar y unir
+                  </StudioButton>
+                </span>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

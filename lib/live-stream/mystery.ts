@@ -25,7 +25,7 @@ import {
 } from "@/lib/live-overlay/mystery";
 import { listProductStock } from "./productStock";
 import { LIVE_SANDBOX_LIVE_ID, isLiveSandbox } from "./sandbox";
-import { isPlatformVoided } from "./types";
+import { LIVE_STREAM_ONLINE_MS, isPlatformVoided } from "./types";
 import { RESERVED_KEY_PREFIX, priceOf } from "@/lib/lists/claims";
 
 /**
@@ -1698,6 +1698,11 @@ export async function createMysteryTestPurchases(input: { poolId: number; buyers
   const pool = await prisma.mysteryPool.findUnique({ where: { id: input.poolId }, select: { id: true, priceMxn: true } });
   if (!pool) throw new MysteryError("Ese pool no existe", 404);
   if (obs) {
+    // Al aire, una prueba en OBS parecería que regalamos una carta/producto que no salió (decisión del dueño).
+    const onAir = await prisma.liveStreamLive.count({
+      where: { endedAt: null, lastSeenAt: { gte: new Date(Date.now() - LIVE_STREAM_ONLINE_MS) }, liveId: { not: LIVE_SANDBOX_LIVE_ID } },
+    });
+    if (onAir) throw new MysteryError("Estás al aire: prueba solo en la vista previa (en OBS parecería que esa carta salió de verdad)", 409);
     const pending = await prisma.mysteryDraw.count({ where: { returnedAt: null, revealAt: { gt: new Date() }, ...liveScope(false) } });
     if (pending) throw new MysteryError("Hay sobres reales en la fila de OBS: espera a que salgan para probar ahí", 409);
   }

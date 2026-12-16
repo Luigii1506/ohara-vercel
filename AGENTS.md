@@ -489,7 +489,7 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   `orderId` NEGATIVO (sin orden) y `poolCardId` null (cartas del pool copiadas, o del catálogo si está vacío): no tocan
   pool, carpeta, Ventas, Resultados, Empaque ni salud; se borran solas a los 10 min. «También en OBS» = `platform:
   "test-obs"`: el overlay de OBS también la pinta (`overlayScope`), detrás de lo real (rechaza si hay sobres reales en
-  fila). La vista previa enseña los videos aunque la capa esté apagada en OBS. Cada prueba le avisa a la vista previa por su
+  fila o si hay un live al aire: parecería que esa carta salió de verdad). La vista previa enseña los videos aunque la capa esté apagada en OBS. Cada prueba le avisa a la vista previa por su
   canal (`pushOverlayState(previewToken)`): con el WebSocket conectado el sondeo es cada 15 s y, sin aviso, el video de venta
   arrancaba a la mitad para alcanzar su hora.
 - Sandbox local: Live Desk → Fila de prueba → «Mystery» (usa el `productMatch` del pool activo; saca cartas de verdad y

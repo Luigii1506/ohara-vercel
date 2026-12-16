@@ -21,8 +21,11 @@ export const MYSTERY_REVEAL_MS = 15_800;
 export const MYSTERY_CARD_MS = 3_800;
 /** Del momento en que se rompe el sobre a la carta de frente (giro). */
 export const MYSTERY_TEAR_TO_CARD_MS = 1_100;
-/** Lo mínimo que la carta se queda en pantalla (leer nombre y valor, y que el comprador tome captura). */
-export const MYSTERY_MIN_AFTER_MS = 12_000;
+/**
+ * Lo que la carta se queda en pantalla con videos (decisión del dueño 2026-12-15: 4 s; la apertura se queda
+ * congelada en su último cuadro mientras tanto y luego Ohara chan vuelve a sus reposos).
+ */
+export const MYSTERY_MIN_AFTER_MS = 4_000;
 /**
  * Un reposo (acción de Ohara chan) nunca se corta: el overlay no empieza una
  * acción si la siguiente compra llega antes de que termine (+ este margen), y
@@ -169,8 +172,8 @@ const videoMs = (videos: MysteryVideos, slot: MysteryVideoSlot) => {
 /**
  * Tiempos de un sobre según los videos que haya (null = sin videos: el sobre
  * animado de siempre). Cada sobre lleva el ciclo COMPLETO, haya fila o no
- * (decisión del dueño 2026-12-15): venta → apertura → carta (mín. 12 s) y la
- * reacción entera. Nada se corta ni se salta.
+ * (decisión del dueño 2026-12-15): venta → apertura → carta 4 s (la apertura
+ * congelada en su último cuadro) o la reacción entera si hay video de reacción.
  */
 export function mysteryTiming(
   videos: MysteryVideos | null,
@@ -225,7 +228,8 @@ export function mysteryVideoAt(mystery: LiveOverlayMystery | null, now = Date.no
   if (elapsed < cardMs) return videos.opening ? at("opening", elapsed - introMs) : null;
   const slot: MysteryVideoSlot = reveal.card ? reveal.tier : "soldOut";
   if (videos[slot]) return at(slot, elapsed - cardMs);
-  if (videos.opening && elapsed - introMs < videoMs(videos, "opening")) return at("opening", elapsed - introMs);
+  // Sin video de reacción: la apertura termina y se queda congelada mientras se ve la carta.
+  if (videos.opening) return at("opening", elapsed - introMs);
   return null;
 }
 

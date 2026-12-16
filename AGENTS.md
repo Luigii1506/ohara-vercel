@@ -479,7 +479,7 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
 - Overlay: `getOverlayMystery` pega `state.mystery` al leer (`board` si `showBoard`, `reveals` en curso o por venir).
   `components/live-overlay/scenes/MysteryReveal.tsx`: escena (15.8 s sin videos) DENTRO de la zona segura (sobre que tiembla →
   estalla → la carta gira → sello/rayos/confeti según tier, nombre, CÓDIGO grande, "Vale ≈ $X MXN" SIEMPRE, y «📸 ¡Toma captura!»
-  1.4 s después: la carta se queda mín. 12 s, `MYSTERY_MIN_AFTER_MS`). Entre sobres hay 1 s de respiro (`MYSTERY_GAP_MS`, dueño 2026-12-15). Un solo
+  1.4 s después: con videos la carta se queda 4 s, `MYSTERY_MIN_AFTER_MS`, dueño 2026-12-15). Entre sobres hay 1 s de respiro (`MYSTERY_GAP_MS`, dueño 2026-12-15). Un solo
   reloj con retraso negativo fijado al montar: recargar retoma en el mismo punto. Mientras revela, el HUD de la zona
   segura se oculta. Cada sobre sale UNA sola vez (el dueño no quiere repeticiones: parecen otra venta). `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
 - **Compras de prueba (también en producción)**: `/studio/mystery` → pestaña **Overlay** (`MysteryTestLab.tsx`): vista previa
@@ -560,10 +560,10 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   que no alcance a terminar antes de la siguiente compra (`nextRevealAt`): espera neutral; el servidor agenda cada compra con
   `mysteryLeadMs` = acción más larga + 1.2 s (~6.3 s) para que la que iba a la mitad termine: la venta entra siempre desde neutral;
   después de cada apertura descansa en neutral antes de seguir); `idle` único = respaldo (video o imagen fija), `sale` en cada sobre (va al estante), `opening` cada sobre (`tearAtMs` = segundo en que se rompe; NINGÚN reposo puede mostrar un sobre: el 14 y el 17 de Ohara chan se quitaron por eso), `hit|good|normal` cuando sale la carta, `soldOut`.
-  **Ciclo completo por sobre** (decisión del dueño 2026-12-15): CADA sobre lleva venta → apertura → carta (mín. 12 s) y la
-  reacción entera, haya fila o no; nada se corta ni se salta (una compra de 3 sobres = 3 ciclos completos, uno por uno).
+  **Ciclo completo por sobre** (decisión del dueño 2026-12-15): CADA sobre lleva venta → apertura → carta 4 s (la apertura se queda
+  CONGELADA en su último cuadro mientras se ve la carta; luego vuelven los reposos) o la reacción entera si hay video de reacción, haya fila o no; nada se corta ni se salta (una compra de 3 sobres = 3 ciclos completos, uno por uno).
   **Tiempos por sobre** (`mysteryTiming`, fijados al sortear en `MysteryDraw.introMs/cardMs/durationMs`): venta hasta
-  `introMs` → apertura → la carta sale 1.1 s después de romperse (`cardMs`) → reacción (mín. 12 s, máx. 60 s el sobre). La fila
+  `introMs` → apertura → la carta sale 1.1 s después de romperse (`cardMs`) → carta 4 s / reacción (máx. 60 s el sobre). La fila
   (`nextRevealSlot`, repeticiones, `compactRevealQueue`) usa la duración de cada sobre. Sin videos = los 11 s de siempre.
   `mysteryVideoAt` decide (puro); `MysteryVideoLayer` los pinta a pantalla completa DETRÁS del HUD (`isolate` + `z-[-1]`),
   precargados, con fundido de 350 ms entre videos (un video que termina antes se queda en su último cuadro). Con video de

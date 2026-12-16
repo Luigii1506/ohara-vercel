@@ -28,7 +28,7 @@ import { overlayNow } from "@/lib/live-overlay/clock";
  *   3.8 s  efecto según el nivel: HIT (rayos dorados, sello, confeti),
  *          BUENA (aro violeta, sello) o normal (rebote)
  *          + nombre de la carta y su valor en pesos
- *   5.3 s  «📸 ¡Toma captura!» (la carta se queda 12 s como mínimo)
+ *   5.3 s  «📸 ¡Toma captura!» (con videos la carta se queda 4 s: MYSTERY_MIN_AFTER_MS)
  *   fin−0.7 s  sale todo
  * Con videos, cada sobre trae sus tiempos (lib/live-overlay/mystery.ts): el
  * letrero sale desde el video «venta»; si hay video de apertura, el sobre lo

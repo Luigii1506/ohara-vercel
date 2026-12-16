@@ -177,6 +177,8 @@ function ShowcaseKeyframes() {
  * Si el overlay se recarga a la mitad, arranca en el segundo que toca.
  */
 const VIDEO_FADE_MS = 350;
+const ACTION_TAIL_S = 0.12;
+
 export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | null }) {
   const videos = mystery?.videos ?? null;
   const now = useRevealClock(videos ? mystery : null, 150);
@@ -194,12 +196,19 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
 
   useEffect(() => {
     const target = active ? refs.current[active.slot] : null;
+    const hidden: HTMLVideoElement[] = [];
     for (const slot of MYSTERY_VIDEO_SLOTS) {
       const el = refs.current[slot];
       if (slot === "idle" || !el || el === target) continue;
       el.pause();
+      if (el.currentTime > 0) hidden.push(el);
     }
-    if (!active || !target) return;
+    // Ya oculto (después del fundido), se rebobina al cuadro 0: la próxima vez arranca al instante
+    // (desde el último cuadro tenía que volver a cargar ~0.3 s y se comía el final de la venta).
+    const rewind = window.setTimeout(() => {
+      for (const el of hidden) if (el.paused) el.currentTime = 0;
+    }, VIDEO_FADE_MS + 50);
+    if (!active || !target) return () => window.clearTimeout(rewind);
     const offset = active.offsetMs / 1000;
     target.currentTime = offset > 0.4 && Number.isFinite(target.duration) ? Math.min(offset, Math.max(0, target.duration - 0.1)) : 0;
     target.muted = false;
@@ -208,7 +217,27 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
       target.muted = true;
       target.play().catch(() => {});
     });
+    return () => window.clearTimeout(rewind);
     // Solo cuando cambia el video que toca.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active?.key]);
+
+  // Al llegar al final se congela un poco antes del último cuadro (clips de IA que terminan en negro):
+  // la apertura se queda quieta mientras se ve la carta.
+  useEffect(() => {
+    const target = active ? refs.current[active.slot] : null;
+    if (!target) return;
+    let raf = 0;
+    const check = () => {
+      const length = target.duration;
+      if (Number.isFinite(length) && length > ACTION_TAIL_S * 2 && target.currentTime >= length - ACTION_TAIL_S) {
+        target.pause();
+        return;
+      }
+      raf = window.requestAnimationFrame(check);
+    };
+    raf = window.requestAnimationFrame(check);
+    return () => window.cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.key]);
 

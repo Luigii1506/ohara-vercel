@@ -1,4 +1,4 @@
-import { interiorRepeatsStreet, LIMITS, type AddressInput } from "./address";
+import { LIMITS, trimInterior, type AddressInput } from "./address";
 import { matchColonia } from "./colonia";
 
 /**
@@ -20,7 +20,7 @@ export function palmstreetFirst(snapshot: AddressInput, saved: AddressInput | nu
     (catalog.length ? kept?.colonia || snapshot.colonia : snapshot.colonia || kept?.colonia) ??
     "";
   const interior =
-    snapshot.interior ?? (kept?.interior && !interiorRepeatsStreet(snapshot.street, kept.interior) ? kept.interior : null);
+    snapshot.interior ?? trimInterior(snapshot.street, kept?.interior);
   return {
     recipientName: snapshot.recipientName || saved?.recipientName || "",
     phone: saved?.phone ?? "",
@@ -31,15 +31,27 @@ export function palmstreetFirst(snapshot: AddressInput, saved: AddressInput | nu
     colonia: colonia || "",
     street: snapshot.street,
     interior,
-    references: dedupe(kept?.references || snapshot.references || null, colonia),
+    references: cleanReferences(kept?.references || snapshot.references || null, {
+      // Solo se quita si repite una colonia OFICIAL: si la colonia es lo de la línea 2 sin revisar,
+      // se conserva para cuando se elija la buena («Torre D departamento#8» no se pierde).
+      colonia: matchColonia(catalog, colonia) ? colonia : null,
+      street: snapshot.street,
+      interior,
+    }),
   };
 }
 
 const plainKey = (text: string | null | undefined) =>
   (text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-/** Referencias que solo repiten la colonia no se mandan. */
-const dedupe = (references: string | null, colonia: string | null | undefined) =>
-  references && plainKey(references) !== plainKey(colonia) ? references : null;
+/** Referencias que solo repiten la colonia (oficial), el interior o el número de la calle no se mandan. */
+function cleanReferences(references: string | null, ctx: { colonia: string | null; street: string; interior: string | null }) {
+  const key = plainKey(references);
+  if (!references || !key) return null;
+  if (ctx.colonia && key === plainKey(ctx.colonia)) return null;
+  if (ctx.interior && key === plainKey(ctx.interior)) return null;
+  if (/^\d+[a-z]?$/.test(key) && new RegExp(`(^|\\D)${key}(\\D|$)`, "i").test(ctx.street.toLowerCase())) return null;
+  return references;
+}
 
 type PlatformSnapshot = {
   recipientName: string;
@@ -74,7 +86,8 @@ export function palmstreetAddress(snap: PlatformSnapshot): AddressInput {
       // ya está
     } else if (isNumber) {
       const number = line2.replace(/^(#|no\.?|num\.?|n[uú]mero)\s*/i, "");
-      if (!/\d/.test(street)) street = `${street} #${number}`;
+      // Sin número en la calle, o calle de Yucatán «18B x 11 y 13» (los números son las calles que cruzan): es el exterior.
+      if (!/\d/.test(street) || /\bx\s*\d+\s*[a-z]?\s*y\s*\d+/i.test(street)) street = `${street} #${number}`;
       else if (!new RegExp(`(^|\\D)${digitsOf(number)}(\\D|$)`).test(street)) interior = number;
     } else {
       references = line2;

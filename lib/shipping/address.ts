@@ -75,6 +75,17 @@ export function interiorRepeatsStreet(street: string, interior: string | null | 
   return new RegExp(`(\\bint\\b|\\binterior\\b|\\bdepto\\b|\\bdpto\\b|\\bdepartamento\\b|#)\\.?\\s*${escaped}\\b`).test(plain(street));
 }
 
+/** «Héroes del Bajío 116» + interior «116 A» → «A» (el número exterior no se repite en el interior). */
+export function trimInterior(street: string, interior: string | null | undefined): string | null {
+  const text = (interior ?? "").replace(/\s+/g, " ").trim();
+  if (!text || interiorRepeatsStreet(street, text)) return null;
+  const m = text.match(/^#?\s*(\d+)\s*[-\s]\s*(.+)$/);
+  // Solo si es el número exterior (el último número de la calle), no el nombre («Calle 5 #20» + «5 B» se queda).
+  const exterior = street.match(/(\d+)\D*$/)?.[1];
+  if (m && exterior === m[1]) return m[2].trim() || null;
+  return text;
+}
+
 /** Valida y limpia. Devuelve la dirección lista o los errores por campo. */
 export function validateAddress(
   raw: Partial<Record<keyof AddressInput, unknown>>,
@@ -95,7 +106,7 @@ export function validateAddress(
     interior: squish(raw.interior, LIMITS.interior) || null,
     references: squish(raw.references, LIMITS.references) || null,
   };
-  if (address.interior && interiorRepeatsStreet(address.street, address.interior)) address.interior = null;
+  address.interior = trimInterior(address.street, address.interior);
   const errors: AddressFieldErrors = {};
   if (address.recipientName.length < 3) errors.recipientName = "Escribe el nombre completo de quien recibe.";
   if (address.phone.length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";

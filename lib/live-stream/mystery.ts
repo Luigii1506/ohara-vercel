@@ -8,6 +8,7 @@ import {
   matchesMysteryProduct,
   mysteryLeadMs,
   MYSTERY_PRODUCT_RARITY,
+  isMysteryProduct,
   mysteryPace,
   mysteryTier,
   mysteryTiming,
@@ -1633,8 +1634,8 @@ export async function getMysteryHealth(overlayToken: string | null, preloaded?: 
 
 // ─── Compras de prueba (/studio/mystery → Overlay) ─────────────────────────
 
-export type MysteryTestTier = "random" | MysteryTier | "empty";
-const TEST_TIERS: MysteryTestTier[] = ["random", "normal", "good", "hit", "empty"];
+export type MysteryTestTier = "random" | MysteryTier | "empty" | "product";
+const TEST_TIERS: MysteryTestTier[] = ["random", "normal", "good", "hit", "empty", "product"];
 /** Las pruebas viejas se borran solas (no estorban en la fila de la vista previa). */
 const TEST_KEEP_MS = 10 * 60_000;
 const TEST_NAMES = [
@@ -1722,11 +1723,16 @@ export async function createMysteryTestPurchases(input: { poolId: number; buyers
 
   const [settings, cards] = await Promise.all([getMysterySettings(), tier === "empty" ? Promise.resolve([]) : testCardsFor(pool)]);
   if (tier !== "empty" && !cards.length) throw new MysteryError("No encontré cartas para la prueba", 409);
+  const products = cards.filter((c) => isMysteryProduct(c));
+  if (tier === "product" && !products.length)
+    throw new MysteryError("Este pool no tiene productos: agrégalos en Agregar → Sobres y productos", 409);
   const configured = Object.keys(settings.videos).length ? settings.videos : null;
   // Mismos tiempos que pintará el overlay: la vista previa siempre con videos; OBS solo si están prendidos.
   const videos = obs && !settings.videosEnabled ? null : configured;
   const pick = (): TestCard | null => {
     if (tier === "empty") return null;
+    // Un producto al azar del pool, con su nivel real (según el valor que le pusiste).
+    if (tier === "product") return products[randomInt(products.length)];
     const matching = tier === "random" ? cards : cards.filter((c) => c.tier === tier);
     const from = matching.length ? matching : cards; // sin una de ese nivel: cualquiera con ese efecto
     const card = from[randomInt(from.length)];

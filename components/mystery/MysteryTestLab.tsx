@@ -11,7 +11,7 @@ import { StudioBanner, StudioSegmented, studioButtonClass } from "@/components/s
  * Resultados, ni Palmstreet (ver createMysteryTestPurchases).
  */
 
-type TestTier = "random" | "normal" | "good" | "hit" | "empty";
+type TestTier = "random" | "normal" | "good" | "hit" | "empty" | "product";
 type TestDraw = {
   id: number;
   orderId: number;
@@ -33,6 +33,7 @@ const TIER_OPTIONS: { value: TestTier; label: string }[] = [
   { value: "normal", label: "Normal" },
   { value: "good", label: "Buena" },
   { value: "hit", label: "Hit" },
+  { value: "product", label: "Producto" },
   { value: "empty", label: "Agotado" },
 ];
 
@@ -197,8 +198,8 @@ export function MysteryTestLab({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Qué carta sale</span>
-            <StudioSegmented value={tier} options={TIER_OPTIONS} onChange={setTier} fullWidth className="grid-cols-5" />
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Qué sale</span>
+            <StudioSegmented value={tier} options={TIER_OPTIONS} onChange={setTier} fullWidth className="grid-cols-3 sm:grid-cols-6" />
           </div>
 
           <div className="grid gap-2 sm:grid-cols-3">

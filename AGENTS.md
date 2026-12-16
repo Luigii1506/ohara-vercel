@@ -484,7 +484,7 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   segura se oculta. Cada sobre sale UNA sola vez (el dueño no quiere repeticiones: parecen otra venta). `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
 - **Compras de prueba (también en producción)**: `/studio/mystery` → pestaña **Overlay** (`MysteryTestLab.tsx`): vista previa
   del overlay en iframe (`getLiveOverlayPreviewToken()` = `<LIVE_OVERLAY_TOKEN>-sandbox`, válido siempre; lienzo 710×1265) +
-  «1 sobre» / «3 sobres» / «Ráfaga» (5 compras) eligiendo qué sale (al azar, normal, buena, hit, agotado). `op: test_buy |
+  «1 sobre» / «3 sobres» / «Ráfaga» (5 compras) eligiendo qué sale (al azar, normal, buena, hit, producto del pool, agotado). `op: test_buy |
   test_clear`, `GET ?tests=1` (`createMysteryTestPurchases`): sorteos con `liveId: sandbox-local`, `platform: "test"`,
   `orderId` NEGATIVO (sin orden) y `poolCardId` null (cartas del pool copiadas, o del catálogo si está vacío): no tocan
   pool, carpeta, Ventas, Resultados, Empaque ni salud; se borran solas a los 10 min. «También en OBS» = `platform:

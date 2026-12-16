@@ -488,7 +488,7 @@ function payloadFor(shipment: BoardShipment, address: AddressInput, notes: strin
   // Observaciones: qué lleva y su valor (lo pone el dueño; aduana), paquetitos adentro, nota y @usuario.
   // El número OHARA-… va en «Número de pedido del cliente».
   const declared = parcel.declared ?? [];
-  const remarks = guideRemarks({ declared, innerPackets: parcel.innerPackets, extra: parcel.remarks, username });
+  const remarks = guideRemarks({ declared, innerPackets: parcel.innerPackets, extra: parcel.remarks });
   if (remarks.truncated) notes.push("Observaciones: no cupo todo el contenido (J&T: 256 letras); revísalo.");
   parcel.remarks = remarks.text;
   return jtPayload({

@@ -692,7 +692,9 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     (paquetitos dentro de la caja). El valor lo pone el DUEÑO, nunca sale de lo vendido (decisión del dueño 2026-12-15):
     «Mis productos» (`/studio/pedidos/paquetes#productos`, `ContentProduct`, guardado en `ShippingSettings.defaults.contentProducts`)
     y en cada envío se eligen con su valor (editable) y cantidad; sin elegir = la guía va sin contenido declarado. `guideRemarks`
-    (`lib/shipping/address.ts`) lo pone en «Observaciones» (256 letras; si no cabe va con el total por línea). «Piezas»
+    (`lib/shipping/address.ts`) lo pone en «Observaciones» (256 letras; si no cabe va con el total por línea). Ahí SOLO va
+    lo de aduana + paquetitos + nota del dueño, sin @usuario. El paquete del panel se guarda SOLO (0.8 s después de
+    escribir, al cerrar y antes de «Llenar en J&T»): no hay botón «Guardar paquete». «Piezas»
     de J&T = bultos con etiqueta (siempre 1 por caja), NO cartas ni paquetitos. Correo de la guía: el de la dirección o,
     si no trae, el de su cuenta web (`guideEmails`); J&T acepta máx. 30 letras.
   - **Palmstreet manda** (decisión del dueño 2026-12-15: a todos se les ha enviado con la dirección de su pedido; lo que

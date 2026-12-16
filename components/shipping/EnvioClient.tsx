@@ -5,6 +5,7 @@ import { Check, Loader2, MapPin, PackageCheck, ShieldCheck } from "lucide-react"
 import type { AddressFieldErrors } from "@/lib/shipping/address";
 import { AddressFields, AddressSummary, EMPTY_ADDRESS, toDraft, type AddressDraft } from "./AddressFields";
 import PersonalEnvio from "./PersonalEnvio";
+import { ColoniaPicker } from "./ColoniaPicker";
 import { Shell } from "./EnvioShell";
 
 /**
@@ -16,7 +17,7 @@ import { Shell } from "./EnvioShell";
  *    muestra nada de lo que tenemos de nadie.
  */
 
-type Extras = { phone: string; email: string; colonia: string; interior: string; references: string };
+type Extras = { phone: string; email: string; postalCode: string; colonia: string; interior: string; references: string };
 type OpenInfo = {
   kind: "open";
   username: string | null;
@@ -30,7 +31,7 @@ type OpenInfo = {
 type Where = "palmstreet" | "other";
 
 const OPEN_TOKEN_KEY = "ohara-envio-token";
-const EMPTY_EXTRAS: Extras = { phone: "", email: "", colonia: "", interior: "", references: "" };
+const EMPTY_EXTRAS: Extras = { phone: "", email: "", postalCode: "", colonia: "", interior: "", references: "" };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const inputCls = "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-slate-900 sm:text-sm";
 
@@ -153,11 +154,14 @@ function OpenEnvio() {
             />
           </Field>
 
+          {/* Palmstreet manda (decisión del dueño 2026-12-15): ya no se ofrece «A otra dirección»; solo sale
+              para un registro viejo que la traía. Si se cambió de casa, la cambia en Palmstreet. */}
+          {where === "other" ? (
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-bold text-slate-600">¿A dónde te lo mandamos?</span>
             <div className="grid gap-2">
               <WhereOption
-                active={where === "palmstreet"}
+                active={(where as Where) === "palmstreet"}
                 onClick={() => setWhere("palmstreet")}
                 title="A la dirección de mi pedido en Palmstreet"
                 hint="Solo te pedimos teléfono, correo y colonia."
@@ -170,6 +174,11 @@ function OpenEnvio() {
               />
             </div>
           </div>
+          ) : (
+            <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
+              Te lo mandamos a la dirección de tu pedido en Palmstreet. ¿Te cambiaste de casa? Cámbiala en Palmstreet.
+            </p>
+          )}
 
           {where === "palmstreet" ? (
             <div className="flex flex-col gap-4">
@@ -194,15 +203,25 @@ function OpenEnvio() {
                   className={inputCls}
                 />
               </Field>
-              <Field label="Tu colonia" error={errors.colonia}>
+              <Field label="Tu código postal" hint="El mismo de tu dirección en Palmstreet." error={errors.postalCode}>
                 <input
-                  value={extras.colonia}
-                  onChange={(e) => setExtras({ ...extras, colonia: e.target.value })}
-                  placeholder="Ej. Del Valle Centro"
+                  value={extras.postalCode}
+                  onChange={(e) => setExtras({ ...extras, postalCode: e.target.value.replace(/\D/g, "").slice(0, 5) })}
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  placeholder="03100"
                   className={inputCls}
                 />
               </Field>
-              <Field label="Número interior (opcional)">
+              <Field label="Tu colonia" hint="Elígela de la lista: así la paquetería la encuentra." error={errors.colonia}>
+                <ColoniaPicker
+                  postalCode={extras.postalCode}
+                  value={extras.colonia}
+                  onChange={(colonia) => setExtras((prev) => ({ ...prev, colonia }))}
+                  error={errors.colonia}
+                />
+              </Field>
+              <Field label="Número interior (opcional)" hint="Solo el interior: «21», «Depto 4». No repitas tu calle.">
                 <input
                   value={extras.interior}
                   onChange={(e) => setExtras({ ...extras, interior: e.target.value })}
@@ -317,6 +336,7 @@ function ExtrasSummary({ extras }: { extras: Extras }) {
   const rows: [string, string][] = [
     ["Teléfono", extras.phone],
     ["Correo", extras.email],
+    ["C.P.", extras.postalCode],
     ["Colonia", extras.colonia],
     ["Interior", extras.interior],
     ["Referencias", extras.references],
@@ -354,7 +374,8 @@ function checkExtras(e: Extras) {
   if (digits(e.phone).length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
   if (!e.email.trim()) errors.email = "Escribe tu correo.";
   else if (!EMAIL_RE.test(e.email.trim())) errors.email = "Revisa el correo.";
-  if (!e.colonia.trim()) errors.colonia = "Escribe tu colonia.";
+  if (digits(e.postalCode).length !== 5) errors.postalCode = "El código postal tiene 5 dígitos.";
+  if (!e.colonia.trim()) errors.colonia = "Elige tu colonia.";
   return errors;
 }
 

@@ -30,15 +30,15 @@ import { loadAddressBook } from "@/lib/shipping/addressBook";
  *  POST op=tracking { id, tracking }                     número de guía a mano
  *  POST op=reopen   { id }                               → Preparadas (desde En J&T o deshace la guía)
  *  POST op=ship_without_guide { keys }                   ya se mandaron por fuera
- *  POST op=packages { presets }                          Mis paquetes
+ *  POST op=packages { presets?, products? }             Mis paquetes / Mis productos (contenido)
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("view") === "packages") {
-    const { presets } = await getShippingSettings();
-    return NextResponse.json({ presets }, { headers: { "Cache-Control": "no-store" } });
+    const { presets, products } = await getShippingSettings();
+    return NextResponse.json({ presets, products }, { headers: { "Cache-Control": "no-store" } });
   }
   if (request.nextUrl.searchParams.get("view") === "addresses") {
     return NextResponse.json({ rows: await loadAddressBook() }, { headers: { "Cache-Control": "no-store" } });
@@ -87,8 +87,9 @@ export async function POST(request: NextRequest) {
       case "ship_without_guide":
         return NextResponse.json({ ok: true, count: await shipWithoutGuide(body.keys) });
       case "packages": {
-        const saved = await saveShippingSettings({ presets: body.presets });
-        return NextResponse.json({ ok: true, presets: saved.presets });
+        // Solo cambia lo que viene: { presets } (Mis paquetes) y/o { products } (Mis productos del contenido).
+        const saved = await saveShippingSettings({ presets: body.presets, products: body.products });
+        return NextResponse.json({ ok: true, presets: saved.presets, products: saved.products });
       }
       default:
         return NextResponse.json({ error: "op: prepare | update | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });

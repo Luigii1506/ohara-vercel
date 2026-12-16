@@ -5,7 +5,8 @@ import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { EMAIL_RE, LIMITS, normalizePhone, validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
 import { maskAddress } from "./mask";
-import { lookupPostalCode } from "./postal";
+import { lookupPostalCode, matchColonia } from "./postal";
+import { palmstreetAddress, palmstreetFirst } from "./merge";
 
 /**
  * Cómo llega la dirección de cada comprador:
@@ -87,31 +88,40 @@ const ADDRESS_FIELDS = ["recipientName", "phone", "email", "postalCode", "state"
 const sameAddress = (a: AddressInput, b: AddressInput) =>
   ADDRESS_FIELDS.every((key) => String(a[key] ?? "").trim().toLowerCase() === String(b[key] ?? "").trim().toLowerCase());
 
-/** Lo que tenemos de un comprador para su link: la guardada o, si no hay, la de Palmstreet. */
+/**
+ * Lo que tenemos de un comprador. Palmstreet manda (lib/shipping/merge.ts): calle, C.P., ciudad y
+ * nombre de su pedido; de lo guardado solo teléfono, correo y respaldo de colonia/interior/referencias.
+ * Sin dirección de Palmstreet: la guardada. `coloniaKnown` = es una colonia oficial de su C.P.
+ */
 async function baseFor(buyerKey: string) {
-  const saved = await prisma.shippingAddress.findUnique({
-    where: { platform_buyerKey: { platform: PLATFORM, buyerKey } },
-  });
-  if (saved) return { source: "saved" as const, address: pickAddress(saved) as AddressInput, savedAt: saved.updatedAt, coloniaKnown: true };
-  const snap = await prisma.platformShippingSnapshot.findUnique({
-    where: { platform_buyerKey: { platform: PLATFORM, buyerKey } },
-  });
-  if (!snap) return null;
-  // line2 a veces es la colonia y a veces referencias: si no fue la colonia, va a referencias.
-  const line2IsColonia = Boolean(snap.coloniaGuess && snap.line2 && (snap.line2.toLowerCase().includes(snap.coloniaGuess.toLowerCase()) || snap.coloniaGuess.toLowerCase().startsWith(snap.line2.toLowerCase())));
-  const address: AddressInput = {
-    recipientName: snap.recipientName,
-    phone: "",
-    email: null,
-    postalCode: snap.postalCode,
-    state: snap.state,
-    city: snap.city,
-    colonia: snap.coloniaGuess ?? "",
-    street: snap.street,
-    interior: null,
-    references: line2IsColonia ? null : snap.line2,
+  const [saved, snap] = await Promise.all([
+    prisma.shippingAddress.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey } } }),
+    prisma.platformShippingSnapshot.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey } } }),
+  ]);
+  const savedAddress = saved ? (pickAddress(saved) as AddressInput) : null;
+  const postalCode = snap?.postalCode ?? savedAddress?.postalCode;
+  if (!postalCode) return null;
+  const catalog = (await lookupPostalCode(postalCode).catch(() => null))?.colonias ?? [];
+  let address: AddressInput;
+  if (snap) {
+    const fromPalmstreet = palmstreetAddress(snap);
+    address = palmstreetFirst(fromPalmstreet, savedAddress, catalog);
+  } else {
+    address = savedAddress!;
+    const official = matchColonia(catalog, address.colonia);
+    if (official) address = { ...address, colonia: official };
+  }
+  // Sin catálogo para ese C.P. no hay contra qué comparar: se confía en la guardada.
+  const coloniaKnown = catalog.length ? Boolean(matchColonia(catalog, address.colonia)) : Boolean(savedAddress && address.colonia && address.colonia === savedAddress.colonia);
+  return {
+    source: saved ? ("saved" as const) : ("palmstreet" as const),
+    /** Calle y C.P. salen de Palmstreet: para cambiarlos, el comprador los cambia allá. */
+    fromPalmstreet: Boolean(snap),
+    address,
+    savedAt: saved?.updatedAt ?? null,
+    coloniaKnown,
+    catalog,
   };
-  return { source: "palmstreet" as const, address, savedAt: null, coloniaKnown: false };
 }
 
 /** Campos que el link pide en "confirmar": los que faltan para la guía + el correo (lo pedimos siempre). */
@@ -199,11 +209,12 @@ export async function readLink(token: string, opened = false) {
     const base = await baseFor(link.buyerKey);
     const missing = base ? missingOf(base.address, base.coloniaKnown) : [];
     // Colonias del C.P. solo si hay que elegirla (no se dice cuál es el C.P.).
-    const colonias = base && missing.includes("colonia") ? (await lookupPostalCode(base.address.postalCode))?.colonias ?? [] : [];
+    const colonias = base && missing.includes("colonia") ? base.catalog : [];
     return {
       kind: "personal" as const,
       username: link.username,
       source: base?.source ?? null,
+      fromPalmstreet: base?.fromPalmstreet ?? false,
       masked: base ? maskAddress(base.address) : null,
       missing,
       colonias,
@@ -267,10 +278,14 @@ export async function submitPersonal(token: string, raw: Record<string, unknown>
       const current = String(base.address[key] ?? "").trim();
       if (value && fillable.has(key) && (!current || (key === "colonia" && !base.coloniaKnown))) merged[key] = value;
     }
+    // Colonia con su nombre oficial (la que acepta J&T); escrita a mano y fuera de la lista, el panel la marca.
+    merged.colonia = matchColonia(base.catalog, String(merged.colonia ?? "")) ?? merged.colonia;
     const valid = validateAddress(merged, { requireEmail: true });
     if (!valid.ok) return { ok: false, errors: valid.errors };
     await upsertAddress(buyer, valid.address, "link");
   } else {
+    // Palmstreet manda: la calle y el C.P. de su pedido no se cambian por aquí.
+    if (base?.fromPalmstreet) return { ok: false, error: "Tu dirección sale de tu pedido en Palmstreet: si te cambiaste, cámbiala allá y aquí se actualiza sola." };
     const valid = validateAddress(raw, { requireEmail: true });
     if (!valid.ok) return { ok: false, errors: valid.errors };
     const changed = base?.source === "saved" && !sameAddress(base.address, valid.address);
@@ -300,6 +315,8 @@ async function freeCode() {
 export type ShippingExtras = {
   _extras: true;
   phone: string;
+  /** C.P. que escribió (desde 2026-12-15) para elegir su colonia de la lista. Palmstreet manda: no cambia el C.P. */
+  postalCode?: string | null;
   colonia: string;
   interior: string | null;
   references: string | null;
@@ -318,6 +335,7 @@ export function validateExtras(raw: Record<string, unknown>):
   const extras: ShippingExtras = {
     _extras: true,
     phone: normalizePhone(raw.phone),
+    postalCode: String(raw.postalCode ?? "").replace(/\D/g, "").slice(0, 5) || null,
     colonia: squishTo(raw.colonia, LIMITS.colonia),
     interior: squishTo(raw.interior, LIMITS.interior) || null,
     references: squishTo(raw.references, LIMITS.references) || null,
@@ -325,7 +343,8 @@ export function validateExtras(raw: Record<string, unknown>):
   };
   const errors: AddressFieldErrors = {};
   if (extras.phone.length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
-  if (!extras.colonia) errors.colonia = "Escribe tu colonia.";
+  if (raw.postalCode !== undefined && extras.postalCode?.length !== 5) errors.postalCode = "El código postal tiene 5 dígitos.";
+  if (!extras.colonia) errors.colonia = "Elige tu colonia.";
   if (!extras.email) errors.email = "Escribe tu correo.";
   else if (!EMAIL_RE.test(extras.email)) errors.email = "Revisa el correo.";
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, extras };
@@ -340,13 +359,26 @@ async function applyExtras(buyer: Buyer, extras: ShippingExtras, verifiedBy: "ch
   const base = await baseFor(buyerKeyOf(buyer));
   if (!base) return false;
   const a = base.address;
+  // Palmstreet manda: la colonia de la base se queda si es oficial de su C.P. Si no, la que eligió de la
+  // lista (o escribió) con su nombre oficial; escrita fuera de la lista se guarda y el panel la marca.
+  let colonia = a.colonia;
+  let references = extras.references || a.references;
+  if (!base.coloniaKnown && extras.colonia) {
+    const sameCp = !extras.postalCode || extras.postalCode === a.postalCode;
+    const typed = sameCp ? matchColonia(base.catalog, extras.colonia) : null;
+    if (typed) colonia = typed;
+    else if (sameCp || !colonia) colonia = extras.colonia;
+    else references = [`Col. ${extras.colonia} (C.P. ${extras.postalCode})`, references].filter(Boolean).join(" · ").slice(0, LIMITS.references);
+  } else if (base.coloniaKnown && extras.colonia && !matchColonia([a.colonia], extras.colonia)) {
+    // Eligió otra colonia que la de su pedido: se respeta la de Palmstreet y lo suyo queda de referencia.
+    references = [`Col. ${extras.colonia}`, references].filter(Boolean).join(" · ").slice(0, LIMITS.references);
+  }
   const valid = validateAddress({
     ...a,
     phone: extras.phone,
-    // La que escribió el comprador gana a la adivinada; una ya guardada se respeta.
-    colonia: base.source === "saved" && a.colonia ? a.colonia : extras.colonia || a.colonia,
+    colonia,
     interior: extras.interior || a.interior,
-    references: extras.references || a.references,
+    references,
     email: extras.email || a.email,
   });
   if (!valid.ok) return false;

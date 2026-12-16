@@ -50,6 +50,31 @@ export function normalizePhone(value: unknown) {
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const squashAddr = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\b(calle|av|avenida|interior|int|depto|dpto|departamento|num|numero|no)\b\.?/g, " ")
+    .replace(/[^a-z0-9]/g, "");
+
+/**
+ * El comprador volvió a escribir su calle en «Número interior» (Ozen: calle «Villista 245 interior 21»,
+ * interior «Villista #245 interior #21» → la guía decía la dirección dos veces). Interiores cortos
+ * («4», «2B») nunca cuentan como repetidos.
+ */
+export function interiorRepeatsStreet(street: string, interior: string | null | undefined) {
+  const s = squashAddr(street);
+  const i = squashAddr(interior ?? "");
+  if (!s || !i) return false;
+  const meaningful = i.length >= 4 || (i.length >= 3 && /[a-z]/.test(i) && /\d/.test(i));
+  if (meaningful && (s.includes(i) || i.includes(s))) return true;
+  // La calle ya trae su interior («Villista 245 interior 21» + interior «21»).
+  const plain = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const escaped = i.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(\\bint\\b|\\binterior\\b|\\bdepto\\b|\\bdpto\\b|\\bdepartamento\\b|#)\\.?\\s*${escaped}\\b`).test(plain(street));
+}
+
 /** Valida y limpia. Devuelve la dirección lista o los errores por campo. */
 export function validateAddress(
   raw: Partial<Record<keyof AddressInput, unknown>>,
@@ -70,6 +95,7 @@ export function validateAddress(
     interior: squish(raw.interior, LIMITS.interior) || null,
     references: squish(raw.references, LIMITS.references) || null,
   };
+  if (address.interior && interiorRepeatsStreet(address.street, address.interior)) address.interior = null;
   const errors: AddressFieldErrors = {};
   if (address.recipientName.length < 3) errors.recipientName = "Escribe el nombre completo de quien recibe.";
   if (address.phone.length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
@@ -158,7 +184,101 @@ export type Parcel = {
   widthCm: number | null;
   heightCm: number | null;
   pieces: number;
+  /** Qué lleva y con qué valor (aduana: se manda desde Tijuana). Lo pone el dueño de «Mis productos»; vacío = sin declarar. */
+  declared?: DeclaredLine[];
+  /** Paquetitos dentro de la caja (no son «Piezas» de J&T: esas son los bultos con etiqueta). */
+  innerPackets?: number | null;
 } & GuideDefaults;
+
+// ─── Contenido declarado (va en «Observaciones» de la guía) ──────────────
+
+export type DeclaredLine = { name: string; qty: number; unitMxn: number };
+
+/** J&T: Observaciones = 256 letras. */
+export const REMARKS_MAX = 256;
+const DECLARED_MAX_LINES = 12;
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+export function cleanDeclared(raw: unknown): DeclaredLine[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, DECLARED_MAX_LINES)
+    .map((line) => {
+      const l = (line ?? {}) as Record<string, unknown>;
+      const qty = Math.round(Number(l.qty));
+      const unit = Number(l.unitMxn);
+      return {
+        name: String(l.name ?? "").replace(/\s+/g, " ").trim().slice(0, 40),
+        qty: Number.isFinite(qty) ? Math.min(Math.max(qty, 1), 9999) : 1,
+        unitMxn: Number.isFinite(unit) ? round2(Math.min(Math.max(unit, 0), 1_000_000)) : 0,
+      };
+    })
+    .filter((line) => line.name);
+}
+
+/**
+ * «Mis productos» para el contenido (Pedidos → Paquetes): nombre + precio por unidad que pone
+ * el DUEÑO (no sale de lo que se vendió). En cada envío se eligen, con cantidad y precio editables.
+ */
+export type ContentProduct = { key: string; name: string; unitMxn: number };
+
+export const DEFAULT_CONTENT_PRODUCTS: ContentProduct[] = [{ key: "cartas-sueltas-tcg", name: "Cartas Sueltas TCG", unitMxn: 0 }];
+
+export function cleanContentProducts(raw: unknown): ContentProduct[] {
+  if (!Array.isArray(raw)) return [];
+  const used = new Set<string>();
+  return raw
+    .slice(0, 40)
+    .map((item, i) => {
+      const p = (item ?? {}) as Record<string, unknown>;
+      const name = String(p.name ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+      let key =
+        String(p.key || name)
+          .normalize("NFD")
+          .replace(/[̀-ͯ]/g, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "")
+          .slice(0, 30) || `producto-${i + 1}`;
+      while (used.has(key)) key = `${key}-${i + 1}`.slice(0, 30);
+      used.add(key);
+      const unit = Number(p.unitMxn);
+      return { key, name, unitMxn: Number.isFinite(unit) ? round2(Math.min(Math.max(unit, 0), 1_000_000)) : 0 };
+    })
+    .filter((p) => p.name);
+}
+
+export const declaredTotal = (lines: DeclaredLine[]) => round2(lines.reduce((sum, l) => sum + l.qty * l.unitMxn, 0));
+
+const money = (n: number) =>
+  `$${n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * Observaciones de la guía: contenido y valor (lo que piden en aduana), paquetitos adentro,
+ * lo que escribió el dueño y @usuario. Si no cabe en 256, el contenido va con el total por línea.
+ */
+export function guideRemarks(input: { declared: DeclaredLine[]; innerPackets?: number | null; extra?: string; username: string }) {
+  const lines = input.declared;
+  const total = declaredTotal(lines);
+  const tail = [
+    input.innerPackets && input.innerPackets > 0 ? `${input.innerPackets} paquete${input.innerPackets === 1 ? "" : "s"} adentro` : "",
+    (input.extra ?? "").trim(),
+    `@${input.username}`,
+  ].filter(Boolean);
+  const build = (perUnit: boolean) => {
+    const contents = lines.length
+      ? `Contenido: ${lines
+          .map((l) => (perUnit ? `${l.qty} ${l.name} ${money(l.unitMxn)} c/u` : `${l.qty} ${l.name} ${money(round2(l.qty * l.unitMxn))}`))
+          .join(", ")}. Valor total ${money(total)} MXN`
+      : "";
+    return [contents, ...tail].filter(Boolean).join(" · ");
+  };
+  let text = build(true);
+  if (text.length > REMARKS_MAX) text = build(false);
+  const truncated = text.length > REMARKS_MAX;
+  return { text: truncated ? text.slice(0, REMARKS_MAX) : text, truncated, total };
+}
 
 /** Lo que la extensión escribe en J&T (nombres = `for` de cada campo del formulario). */
 export type JtGuidePayload = {
@@ -219,7 +339,10 @@ export function jtPayload(input: {
       receiverEmail: a.email && a.email.length <= LIMITS.emailForGuide ? a.email : "",
       receiverPostalCode: a.postalCode,
       receiverAreaName: a.colonia,
-      receiverDetailedAddress: [a.street, a.interior ? `Int. ${a.interior}` : ""].filter(Boolean).join(", ").slice(0, 256),
+      receiverDetailedAddress: [a.street, a.interior && !interiorRepeatsStreet(a.street, a.interior) ? `Int. ${a.interior}` : ""]
+        .filter(Boolean)
+        .join(", ")
+        .slice(0, 256),
       receiverAlternateAddress: (a.references ?? "").slice(0, 256),
       state: a.state,
       city: a.city,

@@ -153,6 +153,8 @@ export type ClaimItem = {
   kind: ClaimKind;
   /** Si no se paga para esta hora, se suelta (null = no vence). */
   expiresAt: string | null;
+  /** Cuándo se pagó / canceló / liberó. */
+  closedAt: string | null;
   card: { id: number; name: string; code: string; src: string; page: number | null; row: number | null; column: number | null };
 };
 
@@ -208,6 +210,7 @@ const toItem = (row: ClaimRow, position: number | null): ClaimItem => ({
   createdAt: row.createdAt.toISOString(),
   kind: row.kind === "cart" ? "cart" : "claim",
   expiresAt: row.expiresAt?.toISOString() ?? null,
+  closedAt: row.closedAt?.toISOString() ?? null,
   card: {
     id: row.listCard.card.id,
     name: row.listCard.card.name,

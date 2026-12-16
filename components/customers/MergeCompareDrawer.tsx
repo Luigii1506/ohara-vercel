@@ -1,0 +1,221 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Check, Crown, ExternalLink, FolderOpen, Link2, Loader2, MapPin, Radio, User, X } from "lucide-react";
+import BaseDrawer from "@/components/ui/BaseDrawer";
+import { Avatar } from "@/components/live-stream/ui";
+import { StudioBadge, StudioButton, StudioIconButton } from "@/components/studio/ui";
+import type { CustomerListItem } from "@/lib/customers/profile";
+
+/**
+ * «¿Son la misma persona?» → antes de unir se ve cada ficha lado a lado: sus cuentas
+ * (Palmstreet, cuenta web, invitado), compras, chat y dirección. El dueño elige cuáles
+ * entran y cuál queda como principal. Nada se une sin apretar «Unir».
+ */
+
+const KIND = {
+  ps: { label: "Palmstreet", icon: Radio, tone: "text-rose-500" },
+  u: { label: "Cuenta web", icon: FolderOpen, tone: "text-sky-500" },
+  g: { label: "Invitado de carpeta", icon: User, tone: "text-zinc-400" },
+} as const;
+
+const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
+const shortDate = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "2-digit" }) : null;
+
+export type MergeCandidates = { key: string; customers: CustomerListItem[]; mainId: number };
+
+export default function MergeCompareDrawer({
+  group,
+  onClose,
+  onMerge,
+}: {
+  group: MergeCandidates | null;
+  onClose: () => void;
+  /** Une `ids` dentro de `mainId`. */
+  onMerge: (mainId: number, ids: number[]) => Promise<boolean>;
+}) {
+  const [mainId, setMainId] = useState<number | null>(null);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!group) return;
+    setMainId(group.mainId);
+    setPicked(new Set(group.customers.map((c) => c.id)));
+    setBusy(false);
+  }, [group?.key]);
+
+  const customers = group?.customers ?? [];
+  const main = customers.find((c) => c.id === mainId) ?? customers[0];
+  const chosen = customers.filter((c) => picked.has(c.id));
+  const others = chosen.filter((c) => c.id !== main?.id).map((c) => c.id);
+  const total = {
+    accounts: chosen.reduce((n, c) => n + c.identities.length, 0),
+    sales: chosen.reduce((n, c) => n + c.stats.salesCount, 0),
+    spent: chosen.reduce((n, c) => n + c.stats.totalMxn, 0),
+  };
+
+  const toggle = (id: number) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const confirm = async () => {
+    if (!main || !others.length) return;
+    setBusy(true);
+    const ok = await onMerge(main.id, others);
+    setBusy(false);
+    if (ok) onClose();
+  };
+
+  return (
+    <BaseDrawer isOpen={Boolean(group)} onClose={onClose} desktopModal desktopMaxWidth="max-w-2xl" maxHeight="90vh">
+      <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col md:max-h-[calc(85vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-zinc-200 px-5 pb-3 pt-2">
+          <div className="flex min-w-0 flex-col">
+            <h2 className="text-base font-semibold text-zinc-950">¿Son la misma persona?</h2>
+            <span className="text-xs text-zinc-500">
+              Revisa cada ficha. Las marcadas se juntan en la <b className="font-semibold text-zinc-700">principal</b>; las demás
+              no se tocan.
+            </span>
+          </div>
+          <StudioIconButton size="sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
+            <X className="h-4 w-4" />
+          </StudioIconButton>
+        </div>
+
+        <ul className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto bg-zinc-50 p-4 sm:grid-cols-2">
+          {customers.map((c) => {
+            const isMain = c.id === main?.id;
+            const on = picked.has(c.id);
+            return (
+              <li
+                key={c.id}
+                className={`flex flex-col gap-3 rounded-xl border bg-white p-3.5 transition ${
+                  isMain ? "border-zinc-900 ring-1 ring-zinc-900" : on ? "border-zinc-300" : "border-zinc-200 opacity-55"
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  <button
+                    type="button"
+                    disabled={isMain}
+                    onClick={() => toggle(c.id)}
+                    aria-label={on ? "No unir esta ficha" : "Unir esta ficha"}
+                    className={`mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-md border transition ${
+                      on ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"
+                    } ${isMain ? "cursor-default" : ""}`}
+                  >
+                    {on && <Check className="h-3.5 w-3.5" />}
+                  </button>
+                  <Avatar name={c.name} url={c.avatarUrl} size={36} />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <b className="truncate text-sm font-semibold text-zinc-950">{c.name}</b>
+                      {c.vip && <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-label="VIP" />}
+                    </span>
+                    <span className="text-[11px] text-zinc-400">Ficha #{c.id}</span>
+                  </span>
+                  {isMain ? (
+                    <StudioBadge tone="neutral">Principal</StudioBadge>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMainId(c.id);
+                        setPicked((prev) => new Set(prev).add(c.id));
+                      }}
+                      className="shrink-0 text-[11px] font-medium text-zinc-500 underline-offset-2 hover:text-zinc-900 hover:underline"
+                    >
+                      Hacer principal
+                    </button>
+                  )}
+                </div>
+
+                <ul className="flex flex-col gap-1">
+                  {c.identities.map((identity) => {
+                    const kind = KIND[identity.kind];
+                    const Icon = kind.icon;
+                    return (
+                      <li key={identity.key} className="flex min-w-0 items-center gap-1.5 text-xs">
+                        <Icon className={`h-3.5 w-3.5 shrink-0 ${kind.tone}`} />
+                        <span className="shrink-0 text-zinc-500">{kind.label}</span>
+                        <b className="truncate font-medium text-zinc-900">
+                          {identity.kind === "ps" ? `@${identity.label.replace(/^@+/, "")}` : identity.label}
+                        </b>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                <dl className="grid grid-cols-3 gap-2 border-t border-zinc-100 pt-2.5 text-xs">
+                  <Stat label="Compras" value={c.stats.salesCount ? String(c.stats.salesCount) : "—"} />
+                  <Stat label="Gastado" value={c.stats.salesCount ? mxn(c.stats.totalMxn) : "—"} />
+                  <Stat label="Por enviar" value={c.stats.toShip ? String(c.stats.toShip) : "—"} />
+                  <Stat label="Mensajes" value={c.messages ? c.messages.toLocaleString("es-MX") : "—"} />
+                  <Stat label="Última vez" value={shortDate(c.stats.lastSaleAt ?? c.lastSeenAt) ?? "—"} />
+                  <Stat
+                    label="Dirección"
+                    value={
+                      c.hasAddress ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-700">
+                          <MapPin className="h-3 w-3" /> Sí
+                        </span>
+                      ) : (
+                        "—"
+                      )
+                    }
+                  />
+                </dl>
+
+                <a
+                  href={`/studio/clientes/${c.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 self-start text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
+                >
+                  Ver ficha completa <ExternalLink className="h-3 w-3" />
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="flex shrink-0 flex-col gap-2.5 border-t border-zinc-200 bg-white px-5 py-3 sm:flex-row sm:items-center">
+          <span className="min-w-0 flex-1 text-xs text-zinc-500">
+            {others.length ? (
+              <>
+                Queda <b className="font-semibold text-zinc-900">una ficha: {main?.name}</b> con {total.accounts} cuenta
+                {total.accounts === 1 ? "" : "s"} · {total.sales} compra{total.sales === 1 ? "" : "s"} · {mxn(total.spent)}. Se puede
+                separar después desde la ficha.
+              </>
+            ) : (
+              "Marca al menos otra ficha para unir."
+            )}
+          </span>
+          <span className="flex shrink-0 gap-2">
+            <StudioButton size="sm" variant="secondary" disabled={busy} onClick={onClose}>
+              Cancelar
+            </StudioButton>
+            <StudioButton size="sm" variant="primary" disabled={busy || !others.length} onClick={confirm}>
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+              Unir {others.length + 1} fichas
+            </StudioButton>
+          </span>
+        </div>
+      </div>
+    </BaseDrawer>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col">
+      <dt className="text-[10px] uppercase tracking-wide text-zinc-400">{label}</dt>
+      <dd className="truncate font-medium tabular-nums text-zinc-900">{value}</dd>
+    </div>
+  );
+}

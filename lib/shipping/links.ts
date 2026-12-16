@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
-import { EMAIL_RE, LIMITS, normalizePhone, validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
+import { EMAIL_RE, LIMITS, normalizePhone, streetIncomplete, validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
 import { maskAddress } from "./mask";
 import { lookupPostalCode, matchColonia } from "./postal";
 import { palmstreetAddress, palmstreetFirst } from "./merge";
@@ -17,9 +17,10 @@ import { palmstreetAddress, palmstreetFirst } from "./merge";
  *    la dirección completa de nuevo y, si ya había una, queda en revisión del dueño.
  *    Sin dirección guardada, parte de la que tiene Palmstreet (PlatformShippingSnapshot).
  *  - Formulario abierto (/envio), SIN código (decisión del dueño 2026-12-14): pide
- *    SOLO lo que Palmstreet no da (teléfono, colonia…: "extras") y se junta al
- *    instante con la dirección de su pedido (si aún no la tenemos, cuando la
- *    extensión la lea). Cambiar un teléfono ya guardado o «otra dirección»
+ *    teléfono, correo, C.P. + colonia, quién recibe y calle con número ("extras").
+ *    Se junta al instante con la dirección de su pedido (Palmstreet manda: su calle y
+ *    nombre solo se usan si allá faltan). Sin dirección de Palmstreet, con eso ya hay
+ *    dirección completa (queda para que el dueño la revise: nadie comprobó quién es). Cambiar un teléfono ya guardado o «otra dirección»
  *    (completa) = revisión del dueño antes de la guía: así nadie desvía un
  *    paquete ajeno. Nunca muestra nada de lo que tenemos.
  *    (Los códigos "!envio 1234" viejos siguen funcionando: confirmFromChat.)
@@ -125,9 +126,12 @@ async function baseFor(buyerKey: string) {
 }
 
 /** Campos que el link pide en "confirmar": los que faltan para la guía + el correo (lo pedimos siempre). */
+type LinkMissing = "recipientName" | "phone" | "colonia" | "email" | "street";
 function missingOf(address: AddressInput, coloniaKnown: boolean) {
-  const missing: ("recipientName" | "phone" | "colonia" | "email")[] = [];
+  const missing: LinkMissing[] = [];
   if (String(address.recipientName ?? "").trim().length < 3) missing.push("recipientName");
+  // La calle de Palmstreet sin número exterior: se le pide (solo eso; lo demás de la calle no se cambia aquí).
+  if (streetIncomplete(address.street)) missing.push("street");
   if (String(address.phone ?? "").replace(/\D/g, "").length !== 10) missing.push("phone");
   // La colonia adivinada de Palmstreet siempre se confirma.
   if (!coloniaKnown || !String(address.colonia ?? "").trim()) missing.push("colonia");
@@ -273,10 +277,15 @@ export async function submitPersonal(token: string, raw: Record<string, unknown>
     if (!base) return { ok: false, error: "No tenemos datos tuyos todavía: llénalos completos." };
     const merged: Record<string, unknown> = { ...base.address };
     const fillable = new Set<string>([...missingOf(base.address, base.coloniaKnown), "interior", "references", "email"]);
-    for (const key of ["recipientName", "phone", "colonia", "interior", "references", "email"] as const) {
+    for (const key of ["recipientName", "phone", "colonia", "interior", "references", "email", "street"] as const) {
       const value = typeof raw[key] === "string" ? (raw[key] as string).trim() : "";
       const current = String(base.address[key] ?? "").trim();
-      if (value && fillable.has(key) && (!current || (key === "colonia" && !base.coloniaKnown))) merged[key] = value;
+      const replaceable =
+        !current ||
+        (key === "colonia" && !base.coloniaKnown) ||
+        (key === "street" && streetIncomplete(current)) ||
+        (key === "recipientName" && current.length < 3);
+      if (value && fillable.has(key) && replaceable) merged[key] = value;
     }
     // Colonia con su nombre oficial (la que acepta J&T); escrita a mano y fuera de la lista, el panel la marca.
     merged.colonia = matchColonia(base.catalog, String(merged.colonia ?? "")) ?? merged.colonia;
@@ -315,6 +324,9 @@ async function freeCode() {
 export type ShippingExtras = {
   _extras: true;
   phone: string;
+  /** Desde 2026-12-15 (para quien no tiene dirección en Palmstreet o allá le falta): quién recibe y calle con número. */
+  recipientName?: string | null;
+  street?: string | null;
   /** C.P. que escribió (desde 2026-12-15) para elegir su colonia de la lista. Palmstreet manda: no cambia el C.P. */
   postalCode?: string | null;
   colonia: string;
@@ -335,6 +347,8 @@ export function validateExtras(raw: Record<string, unknown>):
   const extras: ShippingExtras = {
     _extras: true,
     phone: normalizePhone(raw.phone),
+    recipientName: squishTo(raw.recipientName, LIMITS.recipientName) || null,
+    street: squishTo(raw.street, LIMITS.street) || null,
     postalCode: String(raw.postalCode ?? "").replace(/\D/g, "").slice(0, 5) || null,
     colonia: squishTo(raw.colonia, LIMITS.colonia),
     interior: squishTo(raw.interior, LIMITS.interior) || null,
@@ -344,6 +358,9 @@ export function validateExtras(raw: Record<string, unknown>):
   const errors: AddressFieldErrors = {};
   if (extras.phone.length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
   if (raw.postalCode !== undefined && extras.postalCode?.length !== 5) errors.postalCode = "El código postal tiene 5 dígitos.";
+  // Formulario de hoy: los manda siempre (los registros viejos no los traen).
+  if (raw.recipientName !== undefined && (extras.recipientName ?? "").length < 3) errors.recipientName = "Escribe el nombre completo de quien recibe.";
+  if (raw.street !== undefined && streetIncomplete(extras.street)) errors.street = "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
   if (!extras.colonia) errors.colonia = "Elige tu colonia.";
   if (!extras.email) errors.email = "Escribe tu correo.";
   else if (!EMAIL_RE.test(extras.email)) errors.email = "Revisa el correo.";
@@ -357,14 +374,14 @@ export function validateExtras(raw: Record<string, unknown>):
  */
 async function applyExtras(buyer: Buyer, extras: ShippingExtras, verifiedBy: "chat" | "owner" | "link", reviewChanges = false) {
   const base = await baseFor(buyerKeyOf(buyer));
-  if (!base) return false;
+  if (!base) return saveExtrasAlone(buyer, extras, verifiedBy, reviewChanges);
   const a = base.address;
+  const sameCp = !extras.postalCode || extras.postalCode === a.postalCode;
   // Palmstreet manda: la colonia de la base se queda si es oficial de su C.P. Si no, la que eligió de la
   // lista (o escribió) con su nombre oficial; escrita fuera de la lista se guarda y el panel la marca.
   let colonia = a.colonia;
   let references = extras.references || a.references;
   if (!base.coloniaKnown && extras.colonia) {
-    const sameCp = !extras.postalCode || extras.postalCode === a.postalCode;
     const typed = sameCp ? matchColonia(base.catalog, extras.colonia) : null;
     if (typed) colonia = typed;
     else if (sameCp || !colonia) colonia = extras.colonia;
@@ -373,18 +390,56 @@ async function applyExtras(buyer: Buyer, extras: ShippingExtras, verifiedBy: "ch
     // Eligió otra colonia que la de su pedido: se respeta la de Palmstreet y lo suyo queda de referencia.
     references = [`Col. ${extras.colonia}`, references].filter(Boolean).join(" · ").slice(0, LIMITS.references);
   }
-  const valid = validateAddress({
-    ...a,
-    phone: extras.phone,
-    colonia,
-    interior: extras.interior || a.interior,
-    references,
-    email: extras.email || a.email,
-  });
+  // Calle y nombre: los de su pedido. Lo que escribió solo llena si allá faltan (calle sin número, nombre vacío).
+  const street = streetIncomplete(a.street) && sameCp && extras.street && !streetIncomplete(extras.street) ? extras.street : a.street;
+  const recipientName = a.recipientName.trim().length >= 3 ? a.recipientName : extras.recipientName || a.recipientName;
+  const valid = validateAddress(
+    {
+      ...a,
+      recipientName,
+      street,
+      phone: extras.phone,
+      colonia,
+      interior: extras.interior || a.interior,
+      references,
+      email: extras.email || a.email,
+    },
+    { baseStreet: street === a.street }
+  );
   if (!valid.ok) return false;
   // Sin código nadie comprobó quién lo escribió: cambiar un teléfono ya guardado lo revisa el dueño.
   const phoneChanged = base.source === "saved" && Boolean(a.phone) && a.phone !== valid.address.phone;
   await upsertAddress(buyer, valid.address, verifiedBy, reviewChanges && phoneChanged ? { previous: a } : null);
+  return true;
+}
+
+/**
+ * No tenemos nada suyo (ni Palmstreet ni guardada): con lo del formulario de hoy (C.P., colonia, calle,
+ * quién recibe, teléfono y correo) ya hay dirección completa; estado y ciudad salen del C.P. Del formulario
+ * abierto nadie comprobó quién es: el dueño la revisa antes de la guía. Registros viejos (sin calle) o un
+ * C.P. que no existe: false, y esperan a su dirección de Palmstreet como antes.
+ */
+async function saveExtrasAlone(buyer: Buyer, extras: ShippingExtras, verifiedBy: "chat" | "owner" | "link", reviewChanges: boolean) {
+  if (!extras.street || !extras.recipientName || !extras.postalCode) return false;
+  const info = await lookupPostalCode(extras.postalCode).catch(() => null);
+  if (!info?.state) return false;
+  const valid = validateAddress(
+    {
+      recipientName: extras.recipientName,
+      phone: extras.phone,
+      email: extras.email ?? null,
+      postalCode: extras.postalCode,
+      state: info.state,
+      city: info.city || info.municipality || "",
+      colonia: matchColonia(info.colonias, extras.colonia) ?? extras.colonia,
+      street: extras.street,
+      interior: extras.interior,
+      references: extras.references,
+    },
+    { requireEmail: true }
+  );
+  if (!valid.ok) return false;
+  await upsertAddress(buyer, valid.address, verifiedBy, reviewChanges ? { previous: null } : null);
   return true;
 }
 

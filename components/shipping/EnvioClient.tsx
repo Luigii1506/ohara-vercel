@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, MapPin, PackageCheck, ShieldCheck } from "lucide-react";
-import type { AddressFieldErrors } from "@/lib/shipping/address";
+import { normalizePhone, streetIncomplete, type AddressFieldErrors } from "@/lib/shipping/address";
 import { AddressFields, AddressSummary, EMPTY_ADDRESS, toDraft, type AddressDraft } from "./AddressFields";
 import PersonalEnvio from "./PersonalEnvio";
 import { ColoniaPicker } from "./ColoniaPicker";
@@ -17,7 +17,7 @@ import { Shell } from "./EnvioShell";
  *    muestra nada de lo que tenemos de nadie.
  */
 
-type Extras = { phone: string; email: string; postalCode: string; colonia: string; interior: string; references: string };
+type Extras = { recipientName: string; phone: string; email: string; postalCode: string; colonia: string; street: string; interior: string; references: string };
 type OpenInfo = {
   kind: "open";
   username: string | null;
@@ -31,7 +31,7 @@ type OpenInfo = {
 type Where = "palmstreet" | "other";
 
 const OPEN_TOKEN_KEY = "ohara-envio-token";
-const EMPTY_EXTRAS: Extras = { phone: "", email: "", postalCode: "", colonia: "", interior: "", references: "" };
+const EMPTY_EXTRAS: Extras = { recipientName: "", phone: "", email: "", postalCode: "", colonia: "", street: "", interior: "", references: "" };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const inputCls = "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-slate-900 sm:text-sm";
 
@@ -176,12 +176,22 @@ function OpenEnvio() {
           </div>
           ) : (
             <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
-              Te lo mandamos a la dirección de tu pedido en Palmstreet. ¿Te cambiaste de casa? Cámbiala en Palmstreet.
+              Te lo mandamos a la dirección de tu pedido en Palmstreet (si ya la tenemos, usamos esa). ¿Te cambiaste de casa? Cámbiala en
+              Palmstreet.
             </p>
           )}
 
           {where === "palmstreet" ? (
             <div className="flex flex-col gap-4">
+              <Field label="Nombre completo de quien recibe" hint="Como en su identificación." error={errors.recipientName}>
+                <input
+                  value={extras.recipientName}
+                  onChange={(e) => setExtras({ ...extras, recipientName: e.target.value })}
+                  maxLength={60}
+                  autoComplete="name"
+                  className={inputCls}
+                />
+              </Field>
               <Field label="Teléfono (10 dígitos)" hint="La paquetería te llama si no encuentra tu casa." error={errors.phone}>
                 <input
                   value={extras.phone}
@@ -219,6 +229,15 @@ function OpenEnvio() {
                   value={extras.colonia}
                   onChange={(colonia) => setExtras((prev) => ({ ...prev, colonia }))}
                   error={errors.colonia}
+                />
+              </Field>
+              <Field label="Calle y número exterior" hint="Si tu casa no tiene número, pon «S/N»." error={errors.street}>
+                <input
+                  value={extras.street}
+                  onChange={(e) => setExtras({ ...extras, street: e.target.value })}
+                  autoComplete="address-line1"
+                  placeholder="Av. Revolución 1234"
+                  className={inputCls}
                 />
               </Field>
               <Field label="Número interior (opcional)" hint="Solo el interior: «21», «Depto 4». No repitas tu calle.">
@@ -334,10 +353,12 @@ function WhereOption({ active, onClick, title, hint }: { active: boolean; onClic
 
 function ExtrasSummary({ extras }: { extras: Extras }) {
   const rows: [string, string][] = [
+    ["Recibe", extras.recipientName],
     ["Teléfono", extras.phone],
     ["Correo", extras.email],
     ["C.P.", extras.postalCode],
     ["Colonia", extras.colonia],
+    ["Calle", extras.street],
     ["Interior", extras.interior],
     ["Referencias", extras.references],
   ];
@@ -366,29 +387,31 @@ function Field({ label, hint, error, children }: { label: string; hint?: string;
   );
 }
 
-const digits = (value: string) => value.replace(/\D/g, "").replace(/^52(1)?(?=\d{10}$)/, "");
+const digits = (value: string) => value.replace(/\D/g, "");
 
 /** Revisión rápida en el navegador (el servidor vuelve a validar al guardar). */
 function checkExtras(e: Extras) {
   const errors: AddressFieldErrors = {};
-  if (digits(e.phone).length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
+  if (e.recipientName.trim().length < 3) errors.recipientName = "Escribe el nombre completo de quien recibe.";
+  if (normalizePhone(e.phone).length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
   if (!e.email.trim()) errors.email = "Escribe tu correo.";
   else if (!EMAIL_RE.test(e.email.trim())) errors.email = "Revisa el correo.";
   if (digits(e.postalCode).length !== 5) errors.postalCode = "El código postal tiene 5 dígitos.";
   if (!e.colonia.trim()) errors.colonia = "Elige tu colonia.";
+  if (streetIncomplete(e.street)) errors.street = "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
   return errors;
 }
 
 function checkAddress(a: AddressDraft) {
   const errors: AddressFieldErrors = {};
   if (a.recipientName.trim().length < 3) errors.recipientName = "Escribe el nombre completo de quien recibe.";
-  if (digits(a.phone).length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
+  if (normalizePhone(a.phone).length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
   if (!a.email.trim()) errors.email = "Escribe tu correo.";
   else if (!EMAIL_RE.test(a.email.trim())) errors.email = "Revisa el correo.";
   if (a.postalCode.length !== 5) errors.postalCode = "El código postal tiene 5 dígitos.";
   if (!a.state.trim()) errors.state = "Falta el estado.";
   if (!a.city.trim()) errors.city = "Falta la ciudad o municipio.";
   if (!a.colonia.trim()) errors.colonia = "Falta la colonia.";
-  if (a.street.trim().length < 4) errors.street = "Escribe la calle y el número.";
+  if (streetIncomplete(a.street)) errors.street = "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
   return errors;
 }

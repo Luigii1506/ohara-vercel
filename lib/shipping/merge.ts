@@ -1,4 +1,4 @@
-import { LIMITS, trimInterior, type AddressInput } from "./address";
+import { LIMITS, streetIncomplete, trimInterior, type AddressInput } from "./address";
 import { matchColonia } from "./colonia";
 
 /**
@@ -10,6 +10,8 @@ import { matchColonia } from "./colonia";
  *
  * Colonia: la de Palmstreet si es una oficial de su C.P. (catálogo de Correos); si no, la guardada si
  * lo es; si ninguna, se queda la mejor que hay y el panel la marca «falta colonia».
+ * Calle: la de Palmstreet, salvo que allá no traiga número («Calle secundaria Luis») y la guardada (mismo
+ * C.P.) sí: esa se la pidió su link o el formulario justo por eso. Igual el nombre si allá viene vacío.
  */
 export function palmstreetFirst(snapshot: AddressInput, saved: AddressInput | null, catalog: string[] = []): AddressInput {
   const sameCp = Boolean(saved && saved.postalCode === snapshot.postalCode);
@@ -19,23 +21,24 @@ export function palmstreetFirst(snapshot: AddressInput, saved: AddressInput | nu
     matchColonia(catalog, kept?.colonia) ??
     (catalog.length ? kept?.colonia || snapshot.colonia : snapshot.colonia || kept?.colonia) ??
     "";
+  const street = streetIncomplete(snapshot.street) && kept && !streetIncomplete(kept.street) ? kept.street : snapshot.street;
   const interior =
-    snapshot.interior ?? trimInterior(snapshot.street, kept?.interior);
+    snapshot.interior ?? trimInterior(street, kept?.interior);
   return {
-    recipientName: snapshot.recipientName || saved?.recipientName || "",
+    recipientName: (snapshot.recipientName ?? "").trim().length >= 3 ? snapshot.recipientName : saved?.recipientName || snapshot.recipientName || "",
     phone: saved?.phone ?? "",
     email: saved?.email ?? null,
     postalCode: snapshot.postalCode,
     state: snapshot.state,
     city: snapshot.city,
     colonia: colonia || "",
-    street: snapshot.street,
+    street,
     interior,
     references: cleanReferences(kept?.references || snapshot.references || null, {
       // Solo se quita si repite una colonia OFICIAL: si la colonia es lo de la línea 2 sin revisar,
       // se conserva para cuando se elija la buena («Torre D departamento#8» no se pierde).
       colonia: matchColonia(catalog, colonia) ? colonia : null,
-      street: snapshot.street,
+      street,
       interior,
     }),
   };
@@ -82,8 +85,12 @@ export function palmstreetAddress(snap: PlatformSnapshot): AddressInput {
   if (line2) {
     const isColonia = Boolean(colonia && matchColonia([colonia], line2));
     const isNumber = /^(#|no\.?|num\.?|n[uú]mero)?\s*\d{1,6}\s*[a-z]?$/i.test(line2);
+    const isNoNumber = /^(s\s*\/?\s*n|sin\s+n[uú]mero)\.?$/i.test(line2);
     if (isColonia) {
       // ya está
+    } else if (isNoNumber) {
+      // «SN»: la casa no tiene número (es parte de la calle, no la colonia).
+      if (!/\bs\s*\/?\s*n\b/i.test(street)) street = `${street} S/N`;
     } else if (isNumber) {
       const number = line2.replace(/^(#|no\.?|num\.?|n[uú]mero)\s*/i, "");
       // Sin número en la calle, o calle de Yucatán «18B x 11 y 13» (los números son las calles que cruzan): es el exterior.

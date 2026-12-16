@@ -40,11 +40,25 @@ const squish = (value: unknown, max: number) =>
     .trim()
     .slice(0, max);
 
-/** "+52 664 123 4567" → "6641234567". Acepta lada 52 o 521 al inicio. */
+/**
+ * Formato único de teléfono: los 10 dígitos de México, como TEXTO ("6641234567"). Es lo que va a J&T
+ * («*Teléfono receptor» del Excel y «Llenar en J&T»), al formulario y a la base.
+ * Quita lo que se le pega: +52, 52 1, 0052, 044/045 (celular viejo), 01 (larga distancia vieja), espacios,
+ * guiones, paréntesis y el «=» de una fórmula de Excel. Un número de celda de Excel (529614490654) se lee
+ * entero; si llega ya escrito como «5.29614E+11», Excel le quitó dígitos: no se adivina, sale vacío.
+ * Un número que no queda en 10 dígitos se regresa tal cual (el formulario lo marca).
+ */
 export function normalizePhone(value: unknown) {
-  let digits = String(value ?? "").replace(/\D/g, "");
-  if (digits.length === 13 && digits.startsWith("521")) digits = digits.slice(3);
+  if (typeof value === "number") value = Number.isFinite(value) ? Math.round(value).toString() : "";
+  const text = String(value ?? "").trim().replace(/\.0+$/, "");
+  if (/\d[.,]?\d*\s*e\s*\+?\s*\d+/i.test(text)) return "";
+  let digits = text.replace(/\D/g, "");
+  if (digits.length === 15 && digits.startsWith("00521")) digits = digits.slice(5);
+  else if (digits.length === 14 && digits.startsWith("0052")) digits = digits.slice(4);
+  else if (digits.length === 13 && digits.startsWith("521")) digits = digits.slice(3);
+  else if (digits.length === 13 && /^04[45]/.test(digits)) digits = digits.slice(3);
   else if (digits.length === 12 && digits.startsWith("52")) digits = digits.slice(2);
+  else if (digits.length === 12 && digits.startsWith("01")) digits = digits.slice(2);
   return digits;
 }
 
@@ -87,10 +101,24 @@ export function trimInterior(street: string, interior: string | null | undefined
 }
 
 /** Valida y limpia. Devuelve la dirección lista o los errores por campo. */
+/**
+ * La calle alcanza para la guía: con letras y con número exterior (o «S/N» si la casa no tiene).
+ * «72777», «19» o «Calle secundaria Luis» (sin número) no: J&T no encuentra la casa.
+ */
+export function streetIncomplete(street: string | null | undefined) {
+  const text = (street ?? "").trim();
+  if (text.length < 4 || !/[a-záéíóúñü]/i.test(text)) return true;
+  return !/\d/.test(text) && !/(^|[^a-z])s\s*\/?\s*n([^a-z]|$)|sin\s+n[uú]m/i.test(text);
+}
+
 export function validateAddress(
   raw: Partial<Record<keyof AddressInput, unknown>>,
-  /** Formularios del comprador (/envio): el correo es obligatorio. El dueño y la guía de J&T no lo piden. */
-  opts: { requireEmail?: boolean } = {}
+  /**
+   * requireEmail: formularios del comprador (/envio); el dueño y la guía de J&T no lo piden.
+   * baseStreet: la calle viene de lo que ya teníamos (Palmstreet) y no se le pidió: se guarda aunque
+   * le falte el número (el panel la marca) para no perder su teléfono.
+   */
+  opts: { requireEmail?: boolean; baseStreet?: boolean } = {}
 ):
   | { ok: true; address: AddressInput }
   | { ok: false; errors: AddressFieldErrors } {
@@ -116,7 +144,9 @@ export function validateAddress(
   if (!address.state) errors.state = "Falta el estado.";
   if (!address.city) errors.city = "Falta la ciudad o municipio.";
   if (!address.colonia) errors.colonia = "Falta la colonia.";
-  if (address.street.length < 4) errors.street = "Escribe la calle y el número.";
+  if (opts.baseStreet ? address.street.length < 4 : streetIncomplete(address.street)) {
+    errors.street = "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
+  }
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, address };
 }
 

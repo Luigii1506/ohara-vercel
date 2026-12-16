@@ -43,6 +43,7 @@ import {
   StudioTextarea,
 } from "@/components/studio/ui";
 import type { CustomerProfile } from "@/lib/customers/profile";
+import { streetIncomplete } from "@/lib/shipping/address";
 
 /**
  * Ficha del cliente (/studio/clientes/<ref>): todo de una persona en un lugar.
@@ -701,7 +702,7 @@ function ShippingTab({ profile }: { profile: Profile }) {
     ? [
         !/^\d{10}$/.test(a.phone ?? "") && "teléfono",
         (!a.colonia || a.coloniaOfficial === false) && "colonia",
-        (a.street ?? "").trim().length < 4 && "calle",
+        streetIncomplete(a.street) && "calle",
       ].filter(Boolean)
     : [];
 

@@ -495,7 +495,10 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
 - Admin (`components/mystery/MysteryAdminClient.tsx`): arriba siempre el pool elegido (selector), el interruptor
   «Vendiendo / Pausado», ⚙️ Ajustes (panel: datos del pool, regresar a la carpeta / cerrar / borrar), barra de progreso, números clave y
   avisos de una línea que se resuelven ahí (p. ej. «Sí las tengo»). Salud = puntos del encabezado (tocar = detalle).
-  Pestañas en el orden de trabajo (`?tab=`, al abrir se elige sola): Agregar (carpeta | catálogo; `?folder=…#armar`) ·
+  Pestañas en el orden de trabajo (`?tab=`, al abrir se elige sola): Agregar (carpeta | catálogo | **Sobres y productos**:
+  premio que no es carta —sobre sellado OP13, EB05…— con nombre, código, imagen por link, valor MXN y cantidad; `op: add_product`
+  → `addMysteryProduct`: filas sin `cardId` ni carpeta, `rarity = MYSTERY_PRODUCT_RARITY` ("Sellado"), entran `AVAILABLE`, sin
+  avisos de repetidas; overlay, carrusel y /mystery pintan su imagen completa (`object-contain`); `?folder=…#armar`) ·
   Cartas (filtros, «La tengo») · **Overlay** (TODO lo de pantalla, decisión del dueño 2026-12-15: vista previa + compras de
   prueba, interruptores En OBS —videos, «quedan N», carrusel— y los videos de Ohara chan; `?tab=videos|probar` llegan aquí) · Ventas (buscador) · Empaque (1 · Sacar de la carpeta en orden pág/fila/col, 2 · Por
   comprador con «Empacar todo» = `pack` con `drawIds`). Crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro

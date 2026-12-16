@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   MYSTERY_TEAR_TO_CARD_MS,
   currentReveal,
+  isMysteryProduct,
   timingOf,
   upcomingReveals,
   type LiveOverlayMystery,
@@ -314,7 +315,13 @@ function RevealScene({
             <div className="absolute inset-0 overflow-hidden rounded-[14px]" style={{ backfaceVisibility: "hidden", boxShadow: stickerShadow(7), background: PALM.ink }}>
               {reveal.card?.imageUrl && !cardBroken ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={reveal.card.imageUrl} alt="" onError={() => setCardBroken(true)} className="h-full w-full object-cover" />
+                <img
+                  src={reveal.card.imageUrl}
+                  alt=""
+                  onError={() => setCardBroken(true)}
+                  // Un sobre sellado se ve completo (no se recorta como carta).
+                  className={`h-full w-full ${isMysteryProduct(reveal.card) ? "object-contain p-2" : "object-cover"}`}
+                />
               ) : reveal.card ? (
                 <div className="flex h-full w-full items-center justify-center p-4 text-center text-[26px] leading-tight" style={{ color: PALM.white }}>
                   {reveal.card.name}

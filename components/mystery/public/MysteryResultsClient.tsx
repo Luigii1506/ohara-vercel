@@ -3,6 +3,7 @@
 import { Lilita_One, Nunito } from "next/font/google";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MysteryResultBuyer, MysteryResultCard, MysteryResults } from "@/lib/live-stream/mysteryResults";
+import { isMysteryProduct } from "@/lib/live-overlay/mystery";
 
 /**
  * /mystery — resultados públicos de los Mystery Packs del live.
@@ -479,7 +480,7 @@ function CardImage({ card, eager }: { card: MysteryResultCard; eager?: boolean }
     <img
       src={card.imageUrl}
       alt={`${card.name} ${card.code}`}
-      className="block aspect-[5/7] w-full bg-neutral-200 object-cover"
+      className={`block aspect-[5/7] w-full ${isMysteryProduct(card) ? "bg-neutral-900 object-contain p-1.5" : "bg-neutral-200 object-cover"}`}
       loading={eager ? "eager" : "lazy"}
       onError={() => setBroken(true)}
     />

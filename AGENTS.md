@@ -631,7 +631,7 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
 - Cómo llega la dirección: **link personal** `/envio/<token>` (`PersonalEnvio.tsx`, 7 días; uno nuevo anula
   los anteriores; se cuentan aperturas `openCount`) o **formulario abierto** `/envio` (el que se anuncia en el
   live / WhatsApp). **Sin código** (decisión del dueño 2026-12-14): pide SOLO lo que Palmstreet no da (`mode:
-  "extras"`: usuario, teléfono, colonia, interior/referencias opcionales) y `submitOpen` lo guarda al instante a
+  "extras"`: usuario, teléfono, **correo** (obligatorio desde 2026-12-15; J&T no lo pide, lo queremos nosotros), colonia, interior/referencias opcionales) y `submitOpen` lo guarda al instante a
   nombre de ese usuario (`resolveBuyer`: snapshot o sus órdenes) juntándolo con su `PlatformShippingSnapshot`
   (`applyExtras`). Sin dirección de Palmstreet todavía: espera en el registro y se junta cuando la extensión la
   lea (`applyPendingExtras`, también por usuario; «Dio su teléfono» en Por confirmar). Teléfono distinto al
@@ -641,7 +641,8 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
 - **Link personal = datos TAPADOS** (`lib/shipping/mask.ts`: «Juan P. P.», «Av. Ins••• #•••», CP «03•••»,
   tel «••••78»; ciudad y estado completos). Base: la dirección guardada o, si no hay, la de Palmstreet
   (`baseFor`). «Sí, son mis datos» (`mode: "confirm"`) SOLO llena lo que falta (`missingOf`: quién recibe,
-  teléfono, colonia; interior/referencias/correo si estaban vacíos): no se puede cambiar lo tapado así.
+  teléfono, colonia, correo; interior/referencias si estaban vacíos). El correo es obligatorio en los formularios
+  del comprador (`validateAddress(…, { requireEmail })`); el panel del dueño y la guía no lo exigen: no se puede cambiar lo tapado así.
   «Corregir» = dirección completa de nuevo; si ya había una guardada distinta queda `pendingReview` +
   `previous` y `prepareGuide` NO hace guía hasta que el dueño la acepte («Está bien, usarla» = `review_ok`).
   Nunca muestra Muse, notas, chat ni pagos.

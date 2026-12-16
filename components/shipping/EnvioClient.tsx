@@ -16,7 +16,7 @@ import { Shell } from "./EnvioShell";
  *    muestra nada de lo que tenemos de nadie.
  */
 
-type Extras = { phone: string; colonia: string; interior: string; references: string };
+type Extras = { phone: string; email: string; colonia: string; interior: string; references: string };
 type OpenInfo = {
   kind: "open";
   username: string | null;
@@ -30,7 +30,8 @@ type OpenInfo = {
 type Where = "palmstreet" | "other";
 
 const OPEN_TOKEN_KEY = "ohara-envio-token";
-const EMPTY_EXTRAS: Extras = { phone: "", colonia: "", interior: "", references: "" };
+const EMPTY_EXTRAS: Extras = { phone: "", email: "", colonia: "", interior: "", references: "" };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const inputCls = "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-slate-900 sm:text-sm";
 
 export default function EnvioClient({ token }: { token?: string }) {
@@ -159,7 +160,7 @@ function OpenEnvio() {
                 active={where === "palmstreet"}
                 onClick={() => setWhere("palmstreet")}
                 title="A la dirección de mi pedido en Palmstreet"
-                hint="Solo te pedimos teléfono y colonia."
+                hint="Solo te pedimos teléfono, correo y colonia."
               />
               <WhereOption
                 active={where === "other"}
@@ -179,6 +180,17 @@ function OpenEnvio() {
                   inputMode="tel"
                   autoComplete="tel-national"
                   placeholder="55 1234 5678"
+                  className={inputCls}
+                />
+              </Field>
+              <Field label="Tu correo" hint="Para avisarte de tu envío." error={errors.email}>
+                <input
+                  value={extras.email}
+                  onChange={(e) => setExtras({ ...extras, email: e.target.value })}
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  placeholder="tucorreo@gmail.com"
                   className={inputCls}
                 />
               </Field>
@@ -203,7 +215,7 @@ function OpenEnvio() {
               </Field>
             </div>
           ) : (
-            <AddressFields value={address} onChange={setAddress} errors={errors} />
+            <AddressFields value={address} onChange={setAddress} errors={errors} emailRequired />
           )}
 
           {error ? <p className="rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p> : null}
@@ -304,6 +316,7 @@ function WhereOption({ active, onClick, title, hint }: { active: boolean; onClic
 function ExtrasSummary({ extras }: { extras: Extras }) {
   const rows: [string, string][] = [
     ["Teléfono", extras.phone],
+    ["Correo", extras.email],
     ["Colonia", extras.colonia],
     ["Interior", extras.interior],
     ["Referencias", extras.references],
@@ -339,6 +352,8 @@ const digits = (value: string) => value.replace(/\D/g, "").replace(/^52(1)?(?=\d
 function checkExtras(e: Extras) {
   const errors: AddressFieldErrors = {};
   if (digits(e.phone).length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
+  if (!e.email.trim()) errors.email = "Escribe tu correo.";
+  else if (!EMAIL_RE.test(e.email.trim())) errors.email = "Revisa el correo.";
   if (!e.colonia.trim()) errors.colonia = "Escribe tu colonia.";
   return errors;
 }
@@ -347,7 +362,8 @@ function checkAddress(a: AddressDraft) {
   const errors: AddressFieldErrors = {};
   if (a.recipientName.trim().length < 3) errors.recipientName = "Escribe el nombre completo de quien recibe.";
   if (digits(a.phone).length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
-  if (a.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email.trim())) errors.email = "Revisa el correo.";
+  if (!a.email.trim()) errors.email = "Escribe tu correo.";
+  else if (!EMAIL_RE.test(a.email.trim())) errors.email = "Revisa el correo.";
   if (a.postalCode.length !== 5) errors.postalCode = "El código postal tiene 5 dígitos.";
   if (!a.state.trim()) errors.state = "Falta el estado.";
   if (!a.city.trim()) errors.city = "Falta la ciudad o municipio.";

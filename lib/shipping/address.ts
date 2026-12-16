@@ -48,8 +48,14 @@ export function normalizePhone(value: unknown) {
   return digits;
 }
 
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /** Valida y limpia. Devuelve la dirección lista o los errores por campo. */
-export function validateAddress(raw: Partial<Record<keyof AddressInput, unknown>>):
+export function validateAddress(
+  raw: Partial<Record<keyof AddressInput, unknown>>,
+  /** Formularios del comprador (/envio): el correo es obligatorio. El dueño y la guía de J&T no lo piden. */
+  opts: { requireEmail?: boolean } = {}
+):
   | { ok: true; address: AddressInput }
   | { ok: false; errors: AddressFieldErrors } {
   const address: AddressInput = {
@@ -67,7 +73,8 @@ export function validateAddress(raw: Partial<Record<keyof AddressInput, unknown>
   const errors: AddressFieldErrors = {};
   if (address.recipientName.length < 3) errors.recipientName = "Escribe el nombre completo de quien recibe.";
   if (address.phone.length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
-  if (address.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.email)) errors.email = "Revisa el correo.";
+  if (address.email && !EMAIL_RE.test(address.email)) errors.email = "Revisa el correo.";
+  else if (!address.email && opts.requireEmail) errors.email = "Escribe tu correo.";
   if (address.postalCode.length !== 5) errors.postalCode = "El código postal tiene 5 dígitos.";
   if (!address.state) errors.state = "Falta el estado.";
   if (!address.city) errors.city = "Falta la ciudad o municipio.";

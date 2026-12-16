@@ -37,11 +37,14 @@ export function AddressFields({
   onChange,
   errors,
   compact = false,
+  emailRequired = false,
 }: {
   value: AddressDraft;
   onChange: (next: AddressDraft) => void;
   errors?: AddressFieldErrors;
   compact?: boolean;
+  /** Formularios del comprador: el correo es obligatorio (el panel del dueño no lo pide). */
+  emailRequired?: boolean;
 }) {
   const [colonias, setColonias] = useState<string[]>([]);
   const [lookup, setLookup] = useState<"idle" | "loading" | "found" | "none">("idle");
@@ -104,13 +107,14 @@ export function AddressFields({
           className={inputCls(errors?.phone)}
         />
       </Field>
-      <Field label="Correo (opcional)" error={errors?.email}>
+      <Field label={emailRequired ? "Correo" : "Correo (opcional)"} error={errors?.email}>
         <input
           value={value.email}
           onChange={(e) => set("email", e.target.value)}
+          type="email"
           inputMode="email"
           autoComplete="email"
-          placeholder="para avisos de la paquetería"
+          placeholder={emailRequired ? "tucorreo@gmail.com" : "para avisos de la paquetería"}
           className={inputCls(errors?.email)}
         />
       </Field>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot } from "@/lib/live-overlay/mystery";
+import { MYSTERY_MAX_IDLES, isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot, type MysteryVideos } from "@/lib/live-overlay/mystery";
 import { suggestMysteryPool, summarize, tierOfCard } from "@/lib/mystery/builder";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { StudioBanner, StudioPage, studioButtonClass, studioControlClass } from "@/components/studio/ui";
@@ -157,7 +157,7 @@ type DrawRow = {
   createdAt: string;
 };
 type VideoSlot = MysteryVideoSlot;
-type Settings = { videosEnabled: boolean; videos: Partial<Record<VideoSlot, MysteryVideo>> };
+type Settings = { videosEnabled: boolean; videos: MysteryVideos };
 type PoolDetail = { pool: PoolRow; rate: number | null; review: ReviewCopy[]; cards: CardGroup[]; draws: DrawRow[] };
 type SearchCard = {
   id: number;
@@ -2708,14 +2708,30 @@ function AddCards({
 // ─── Videos de Ohara chan ──────────────────────────────────────────────────
 
 const VIDEO_SLOTS: { slot: VideoSlot; label: string; hint: string }[] = [
-  { slot: "idle", label: "Reposo", hint: "Video en bucle o imagen fija (fondo + Ohara chan) mientras no pasa nada." },
-  { slot: "sale", label: "Venta: agarra el sobre", hint: "Al llegar una compra (1 vez por orden). Empieza en el cuadro del reposo." },
-  { slot: "opening", label: "Apertura", hint: "Cada sobre. La carta sale cuando se rompe el sobre (pon el segundo abajo)." },
+  { slot: "sale", label: "Venta: agarra el sobre", hint: "Al llegar una compra (1 vez por orden). Empieza en la pose de reposo. Puede traer audio." },
+  { slot: "opening", label: "Apertura", hint: "Cada sobre. La carta sale cuando se rompe el sobre (pon el segundo abajo). Puede traer audio." },
   { slot: "hit", label: "Reacción: HIT", hint: "Cuando sale un hit. Termina en la pose de reposo." },
   { slot: "good", label: "Reacción: buena", hint: "Alterna / vale ≥ el sobre. Termina en la pose de reposo." },
   { slot: "normal", label: "Reacción: normal", hint: "Carta normal. Termina en la pose de reposo." },
   { slot: "soldOut", label: "Se acabaron", hint: "Cuando un sobre llegó sin carta (pool agotado)." },
+  { slot: "idle", label: "Reposo único (respaldo)", hint: "Solo si no hay reposos al azar: un video en bucle o una imagen fija." },
 ];
+
+/** Sube un archivo a R2 (link firmado del overlay) y regresa su link público. */
+async function uploadOverlayFile(file: File, filename: string, okType: RegExp, okLabel: string) {
+  const contentType = file.type || "video/mp4";
+  if (!okType.test(contentType)) throw new Error(okLabel);
+  const res = await fetch("/api/admin/live-overlay/upload-url", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename, contentType }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error ?? "No se pudo firmar la subida");
+  const put = await fetch(data.uploadUrl, { method: "PUT", headers: { "Content-Type": data.contentType }, body: file }).catch(() => null);
+  if (!put?.ok) throw new Error("R2 rechazó la subida (en localhost no se puede: súbelo desde oharatcg.com o pega un link)");
+  return data.publicUrl as string;
+}
 
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
@@ -2759,7 +2775,8 @@ function VideosSection({
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
       <p className="block text-xs text-zinc-500">
-        Vertical 1080×1920, MP4 (H.264), sin audio. Se prende y apaga arriba en <b>En el overlay</b>.
+        Vertical 1080×1920, MP4 (H.264). Venta y apertura pueden traer audio: en OBS activa «Controlar audio vía OBS» en la
+        fuente del overlay para que suene en el live. Los reposos van sin audio. Se prende y apaga arriba en <b>En el overlay</b>.
       </p>
       {count ? (
         <StudioBanner tone="info">
@@ -2772,12 +2789,164 @@ function VideosSection({
           </span>
         </StudioBanner>
       ) : null}
+      <IdleClipsCard clips={settings.videos.idles ?? []} busy={busy} run={run} />
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
         {VIDEO_SLOTS.map((item) => (
           <VideoSlotCard key={item.slot} item={item} video={settings.videos[item.slot] ?? null} busy={busy} run={run} />
         ))}
       </div>
     </section>
+  );
+}
+
+/**
+ * Reposos al azar: varios clips cortos que el overlay encadena sin repetir (todos empiezan y terminan en
+ * la misma pose). Se suben varios a la vez; cada uno se mide solo. Sin audio.
+ */
+function IdleClipsCard({
+  clips,
+  busy,
+  run,
+}: {
+  clips: MysteryVideo[];
+  busy: string | null;
+  run: (key: string, body: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const [progress, setProgress] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [link, setLink] = useState("");
+  const key = "idle-clips";
+  const total = clips.reduce((sum, c) => sum + (c.durationMs ?? 0), 0);
+
+  // Reposos guardados sin duración: se miden solos una vez.
+  const measured = useRef(new Set<string>());
+  useEffect(() => {
+    for (const clip of clips) {
+      if (clip.durationMs || measured.current.has(clip.url)) continue;
+      measured.current.add(clip.url);
+      measureVideoMs(clip.url).then((ms) => {
+        if (ms) run(key, { op: "idle_clip", url: clip.url, durationMs: ms });
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clips.map((c) => c.url).join("|")]);
+
+  const add = async (url: string, localSrc?: string) => {
+    const durationMs = await measureVideoMs(localSrc ?? url);
+    await run(key, { op: "idle_clip", url, ...(durationMs ? { durationMs } : {}) });
+  };
+
+  const uploadMany = async (files: File[]) => {
+    setError(null);
+    const room = MYSTERY_MAX_IDLES - clips.length;
+    const list = files.slice(0, Math.max(0, room));
+    if (!list.length) return setError(`Máximo ${MYSTERY_MAX_IDLES} reposos.`);
+    let done = 0;
+    for (const file of list) {
+      setProgress(`Subiendo ${done + 1} de ${list.length}…`);
+      const local = URL.createObjectURL(file);
+      try {
+        const url = await uploadOverlayFile(file, `ohara-chan-reposo-${file.name}`, /^video\/(mp4|webm)$/, "Usa .mp4 o .webm");
+        await add(url, local);
+        done += 1;
+      } catch (e) {
+        setError(`${file.name}: ${(e as Error).message}`);
+        break;
+      } finally {
+        URL.revokeObjectURL(local);
+      }
+    }
+    setProgress(null);
+  };
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-col">
+          <span className="text-xs font-semibold text-zinc-900">
+            Reposos al azar
+            {clips.length ? (
+              <span className="ml-1 font-normal text-zinc-400">
+                · {clips.length} clips · {secs(total)} sin repetir
+              </span>
+            ) : null}
+          </span>
+          <span className="text-[11px] text-zinc-500">
+            Mientras no hay compras se encadenan al azar (no repite hasta pasar todos). Al terminar una compra vuelve con
+            uno nuevo desde el inicio. Sin audio.
+          </span>
+        </div>
+        <label className={`${btn} h-8 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800`}>
+          {progress || busy === key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+          {progress ?? "Subir reposos"}
+          <input
+            type="file"
+            multiple
+            accept="video/mp4,video/webm"
+            className="hidden"
+            disabled={Boolean(progress) || busy !== null}
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+              e.target.value = "";
+              if (files.length) uploadMany(files);
+            }}
+          />
+        </label>
+      </div>
+      {clips.length ? (
+        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+          {clips.map((clip, i) => (
+            <div key={clip.url} className="group relative">
+              <video
+                src={clip.url}
+                className="aspect-[9/16] w-full rounded-lg bg-black object-cover"
+                muted
+                loop
+                playsInline
+                preload="metadata"
+                onMouseEnter={(e) => e.currentTarget.play().catch(() => {})}
+                onMouseLeave={(e) => e.currentTarget.pause()}
+              />
+              <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-[10px] font-semibold tabular-nums text-white">
+                {i + 1}
+                {clip.durationMs ? ` · ${secs(clip.durationMs)}` : ""}
+              </span>
+              <button
+                type="button"
+                disabled={busy !== null || Boolean(progress)}
+                onClick={() => run(key, { op: "idle_clip", url: clip.url, remove: true })}
+                className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-rose-600 opacity-0 shadow-sm transition group-hover:opacity-100 disabled:opacity-40"
+                aria-label="Quitar reposo"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-lg bg-zinc-50 px-3 py-4 text-center text-xs text-zinc-500">
+          Sin reposos al azar: se usa el «Reposo único» de abajo.
+        </div>
+      )}
+      <form
+        className="flex items-center gap-1.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (link.trim()) add(link.trim()).then(() => setLink(""));
+        }}
+      >
+        <input
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          placeholder="o pega un link .mp4/.webm"
+          className="h-8 min-w-0 flex-1 rounded-lg border border-zinc-200 px-2 text-xs text-zinc-900 outline-none focus:border-zinc-400"
+        />
+        <button type="submit" disabled={busy !== null || !link.trim()} className="h-8 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-45">
+          Agregar
+        </button>
+      </form>
+      {error ? <p className="text-[11px] font-semibold text-rose-600">{error}</p> : null}
+    </div>
   );
 }
 
@@ -2821,19 +2990,14 @@ function VideoSlotCard({
     setError(null);
     const local = URL.createObjectURL(file);
     try {
-      const contentType = file.type || "video/mp4";
       const okType = allowImage ? /^(video\/(mp4|webm)|image\/(png|jpeg|webp))$/ : /^video\/(mp4|webm)$/;
-      if (!okType.test(contentType)) throw new Error(allowImage ? "Usa .mp4, .webm o una imagen .png/.jpg/.webp" : "Usa .mp4 o .webm");
-      const res = await fetch("/api/admin/live-overlay/upload-url", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename: `ohara-chan-${item.slot}-${file.name}`, contentType }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error ?? "No se pudo firmar la subida");
-      const put = await fetch(data.uploadUrl, { method: "PUT", headers: { "Content-Type": data.contentType }, body: file }).catch(() => null);
-      if (!put?.ok) throw new Error("R2 rechazó la subida (en localhost no se puede: súbelo desde oharatcg.com o pega un link)");
-      await save(data.publicUrl, local);
+      const publicUrl = await uploadOverlayFile(
+        file,
+        `ohara-chan-${item.slot}-${file.name}`,
+        okType,
+        allowImage ? "Usa .mp4, .webm o una imagen .png/.jpg/.webp" : "Usa .mp4 o .webm"
+      );
+      await save(publicUrl, local);
     } catch (e) {
       setError((e as Error).message);
     } finally {

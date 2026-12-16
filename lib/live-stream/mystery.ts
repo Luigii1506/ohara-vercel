@@ -10,6 +10,7 @@ import {
   mysteryTiming,
   normalizeMysteryVideos,
   isMysteryImage,
+  MYSTERY_MAX_IDLES,
   MYSTERY_VIDEO_SLOTS,
   type LiveOverlayMystery,
   type MysteryReveal,
@@ -480,6 +481,38 @@ export async function setMysteryVideo(
     create: { id: SETTINGS_ID, videos: json, videosEnabled },
     update: { videos: json },
   });
+}
+
+/**
+ * Reposos al azar (sin audio; se encadenan). `remove` = quitar ese link; si ya está, solo ajusta su
+ * duración; si no, lo agrega al final. `order` = la lista completa en otro orden (mismos links).
+ */
+export async function setMysteryIdle(input: { url?: unknown; durationMs?: unknown; remove?: unknown; clear?: unknown }) {
+  const { videos, videosEnabled } = await getMysterySettings();
+  let idles = [...(videos.idles ?? [])];
+  if (input.clear === true) idles = [];
+  else {
+    const url = typeof input.url === "string" ? input.url.trim() : "";
+    if (!/^https:\/\/[^\s]+\.(mp4|webm)(\?[^\s]*)?$/i.test(url)) throw new MysteryError("Cada reposo debe ser un link https a .mp4 o .webm");
+    const durationMs = msOf(input.durationMs, 120_000);
+    const at = idles.findIndex((v) => v.url === url);
+    if (input.remove === true) idles = idles.filter((v) => v.url !== url);
+    else if (at >= 0) idles[at] = { ...idles[at], ...(durationMs ? { durationMs } : {}) };
+    else {
+      if (idles.length >= MYSTERY_MAX_IDLES) throw new MysteryError(`Máximo ${MYSTERY_MAX_IDLES} reposos`);
+      idles.push({ url, ...(durationMs ? { durationMs } : {}) });
+    }
+  }
+  const next: MysteryVideos = { ...videos };
+  if (idles.length) next.idles = idles;
+  else delete next.idles;
+  const json = next as unknown as Prisma.InputJsonValue;
+  await prisma.mysterySettings.upsert({
+    where: { id: SETTINGS_ID },
+    create: { id: SETTINGS_ID, videos: json, videosEnabled },
+    update: { videos: json },
+  });
+  return idles.length;
 }
 
 export async function setMysteryVideosEnabled(enabled: boolean) {

@@ -9,11 +9,8 @@ import {
   mysteryLeadMs,
   MYSTERY_PRODUCT_RARITY,
   isMysteryProduct,
-  mysteryPace,
   mysteryTier,
   mysteryTiming,
-  MYSTERY_RUSH_BREATHER_EVERY,
-  type MysteryPace,
   normalizeMysteryVideos,
   isMysteryImage,
   MYSTERY_MAX_IDLES,
@@ -118,31 +115,18 @@ export async function receivingMysteryPool() {
   );
 }
 
-/**
- * La fila de revelados (dentro del candado): siguiente hora libre y cuántos
- * sobres seguidos van sin «venta» al final (para el respiro cada 10).
- */
+/** La fila de revelados (dentro del candado): siguiente hora libre. */
 async function queueState(tx: Prisma.TransactionClient, sandbox: boolean, now: number, leadMs = LEAD_MS) {
   // Lo que puede seguir en pantalla o en fila (ningún sobre dura más de MYSTERY_MAX_REVEAL_MS).
   const recent = await tx.mysteryDraw.findMany({
     where: { returnedAt: null, revealAt: { gte: new Date(now - MYSTERY_MAX_REVEAL_MS - MYSTERY_GAP_MS) }, ...overlayScope(sandbox) },
     orderBy: [{ revealAt: "desc" }, { id: "desc" }],
-    take: MYSTERY_RUSH_BREATHER_EVERY,
-    select: { revealAt: true, durationMs: true, introMs: true },
+    take: 1,
+    select: { revealAt: true, durationMs: true },
   });
   const last = recent[0];
-  const at = Math.max(now + leadMs, last ? last.revealAt.getTime() + slotOf(last) : 0);
-  let direct = 0;
-  for (const d of recent) {
-    if (d.introMs > 0) break;
-    direct += 1;
-  }
-  return { at, direct };
+  return { at: Math.max(now + leadMs, last ? last.revealAt.getTime() + slotOf(last) : 0) };
 }
-
-/** Ritmo del sobre que entra a la fila en `at` (normal / directo / respiro). */
-const paceAt = (at: number, now: number, direct: number, videos: MysteryVideos | null): MysteryPace =>
-  mysteryPace({ waitMs: at - now, directInARow: direct, hasSale: Boolean(videos?.sale) });
 
 /**
  * Cierra huecos en la fila: si se devolvieron sobres que aún no se revelaban
@@ -302,10 +286,8 @@ async function drawOne(
       const tier: MysteryTier = card
         ? mysteryTier({ valueMxn, priceMxn: pool.priceMxn, rarity: card.rarity, alternateArt: card.alternateArt })
         : "normal";
-      // «venta» solo en el primer sobre de la orden; los demás van directo a abrir.
-      // Con fila: directo y la carta 8 s; cada 10 directos, uno completo (respiro).
-      const pace = paceAt(queue.at, now, queue.direct, videos);
-      const timing = mysteryTiming(videos, { firstPack: packIndex === 0, tier, hasCard: Boolean(card), pace });
+      // Cada sobre, el ciclo completo: venta → apertura → carta y reacción (decisión del dueño 2026-12-15).
+      const timing = mysteryTiming(videos, { tier, hasCard: Boolean(card) });
 
       return tx.mysteryDraw.create({
         data: {
@@ -1743,11 +1725,10 @@ export async function createMysteryTestPurchases(input: { poolId: number; buyers
     async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${QUEUE_LOCK})`;
       const now = Date.now();
-      // Las de OBS van detrás de todo lo que pinta OBS; la racha de directos sale de la fila de la vista previa.
+      // Las de OBS van detrás de todo lo que pinta OBS.
       const lead = mysteryLeadMs(videos);
       const preview = await queueState(tx, true, now, lead);
       let at = Math.max(preview.at, obs ? (await queueState(tx, false, now, lead)).at : 0);
-      let direct = preview.direct;
       let count = 0;
       const offset = randomInt(TEST_NAMES.length);
       for (let b = 0; b < buyers; b += 1) {
@@ -1756,9 +1737,7 @@ export async function createMysteryTestPurchases(input: { poolId: number; buyers
         for (let packIndex = 0; packIndex < packs; packIndex += 1) {
           const card = pick();
           const cardTier: MysteryTier = card?.tier ?? "normal";
-          const pace = paceAt(at, now, direct, videos);
-          const timing = mysteryTiming(videos, { firstPack: packIndex === 0, tier: cardTier, hasCard: Boolean(card), pace });
-          direct = timing.introMs > 0 ? 0 : direct + 1;
+          const timing = mysteryTiming(videos, { tier: cardTier, hasCard: Boolean(card) });
           await tx.mysteryDraw.create({
             data: {
               poolId: pool.id,

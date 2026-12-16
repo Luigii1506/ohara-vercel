@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { MYSTERY_MAX_IDLES, MYSTERY_RUSH_AFTER_MS, MYSTERY_RUSH_BREATHER_EVERY, MYSTERY_RUSH_WAIT_MS, isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot, type MysteryVideos } from "@/lib/live-overlay/mystery";
+import { MYSTERY_MAX_IDLES, isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot, type MysteryVideos } from "@/lib/live-overlay/mystery";
 import { suggestMysteryPool, summarize, tierOfCard } from "@/lib/mystery/builder";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { MysteryTestLab } from "@/components/mystery/MysteryTestLab";
@@ -2904,10 +2904,7 @@ function VideosSection({
 }) {
   const count = Object.keys(settings.videos).length;
   // Cómo queda la secuencia con lo que hay (una carta normal).
-  const first = mysteryTiming(settings.videos, { firstPack: true, tier: "normal", hasCard: true });
-  const next = mysteryTiming(settings.videos, { firstPack: false, tier: "normal", hasCard: true });
-  const rush = mysteryTiming(settings.videos, { firstPack: true, tier: "normal", hasCard: true, pace: "rush" });
-  const rushNext = mysteryTiming(settings.videos, { firstPack: false, tier: "normal", hasCard: true, pace: "rush" });
+  const first = mysteryTiming(settings.videos, { tier: "normal", hasCard: true });
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
       <p className="block text-xs text-zinc-500">
@@ -2917,18 +2914,11 @@ function VideosSection({
       {count ? (
         <StudioBanner tone="info">
           <span className="font-semibold">
-            Cada compra: la carta sale a los {secs(first.cardMs)} y el sobre dura {secs(first.durationMs)}.{" "}
+            Cada sobre: la carta sale a los {secs(first.cardMs)} y el sobre dura {secs(first.durationMs)}.{" "}
           </span>
           <span>
-            {first.introMs ? `venta ${secs(first.introMs)} → ` : ""}apertura → carta y reacción.
-            {first.introMs ? ` Sobres extra de la misma orden: ${secs(next.durationMs)} c/u.` : ""}
-          </span>
-          <span className="block">
-            Con fila (esperaría más de {MYSTERY_RUSH_WAIT_MS / 1000} s): la carta se queda {MYSTERY_RUSH_AFTER_MS / 1000} s
-            {first.introMs
-              ? ` (${secs(rush.durationMs)} el primer sobre, siempre con venta; los extra van directo a la apertura, ${secs(rushNext.durationMs)} c/u; cada ${MYSTERY_RUSH_BREATHER_EVERY} directos seguidos vuelve la venta)`
-              : ` = ${secs(rush.durationMs)} por sobre`}
-            .
+            {first.introMs ? `venta ${secs(first.introMs)} → ` : ""}apertura → carta y reacción. Cada sobre lleva el ciclo
+            completo, aunque haya fila (nada se corta).
           </span>
         </StudioBanner>
       ) : null}

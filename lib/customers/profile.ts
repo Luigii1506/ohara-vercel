@@ -6,6 +6,10 @@ import { isVipActive, listVips, normalizeVipName, type LiveStreamVipRow } from "
 import { loadSales, type Sale } from "@/lib/sales/center";
 import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./index";
 import { normalizeViewerProfile } from "@/lib/live-assistant/types";
+import type { AddressInput } from "@/lib/shipping/address";
+import { pickAddress } from "@/lib/shipping/links";
+import { palmstreetAddress, palmstreetFirst } from "@/lib/shipping/merge";
+import { lookupPostalCode, matchColonia } from "@/lib/shipping/postal";
 
 /**
  * Lo que la app sabe de cada cliente, de todas sus cuentas juntas: compras
@@ -343,6 +347,21 @@ export async function customerProfile(id: number) {
 
   const viewer = viewers.sort((a, b) => b.messageCount - a.messageCount)[0] ?? null;
   const address = addresses[0] ?? null;
+  // La dirección con la que sale la guía: Palmstreet manda (lib/shipping/merge.ts), igual que el tablero.
+  const snapshot = ps.viewerKeys.length
+    ? await prisma.platformShippingSnapshot.findFirst({ where: { platform: PALMSTREET, buyerKey: { in: ps.viewerKeys } }, orderBy: { seenAt: "desc" } })
+    : null;
+  const savedAddress = address ? (pickAddress(address) as AddressInput) : null;
+  let guideAddress: AddressInput | null = savedAddress;
+  let coloniaOfficial: boolean | null = null;
+  if (snapshot) {
+    const catalog = (await lookupPostalCode(snapshot.postalCode).catch(() => null))?.colonias ?? [];
+    guideAddress = palmstreetFirst(palmstreetAddress(snapshot), savedAddress, catalog);
+    coloniaOfficial = catalog.length ? Boolean(matchColonia(catalog, guideAddress.colonia)) : null;
+  } else if (savedAddress) {
+    const catalog = (await lookupPostalCode(savedAddress.postalCode).catch(() => null))?.colonias ?? [];
+    coloniaOfficial = catalog.length ? Boolean(matchColonia(catalog, savedAddress.colonia)) : null;
+  }
 
   return {
     id: customer.id,
@@ -391,6 +410,14 @@ export async function customerProfile(id: number) {
           profile: viewers.some((row) => row.optOut) ? null : normalizeViewerProfile(viewer.profile),
           ownerNotes: viewer.ownerNotes,
           profiledAt: viewer.profiledAt?.toISOString() ?? null,
+        }
+      : null,
+    /** Con la que sale la guía (Palmstreet + teléfono/correo guardados). Solo informativo en la ficha. */
+    guideAddress: guideAddress
+      ? {
+          ...guideAddress,
+          source: snapshot ? (address ? "palmstreet+saved" : "palmstreet") : "saved",
+          coloniaOfficial,
         }
       : null,
     address: address

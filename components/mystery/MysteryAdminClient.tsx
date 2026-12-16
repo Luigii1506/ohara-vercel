@@ -2907,6 +2907,7 @@ function VideosSection({
   const first = mysteryTiming(settings.videos, { firstPack: true, tier: "normal", hasCard: true });
   const next = mysteryTiming(settings.videos, { firstPack: false, tier: "normal", hasCard: true });
   const rush = mysteryTiming(settings.videos, { firstPack: true, tier: "normal", hasCard: true, pace: "rush" });
+  const rushNext = mysteryTiming(settings.videos, { firstPack: false, tier: "normal", hasCard: true, pace: "rush" });
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
       <p className="block text-xs text-zinc-500">
@@ -2923,9 +2924,11 @@ function VideosSection({
             {first.introMs ? ` Sobres extra de la misma orden: ${secs(next.durationMs)} c/u.` : ""}
           </span>
           <span className="block">
-            Con fila (esperaría más de {MYSTERY_RUSH_WAIT_MS / 1000} s): directo a la apertura y la carta{" "}
-            {MYSTERY_RUSH_AFTER_MS / 1000} s = {secs(rush.durationMs)} por sobre
-            {first.introMs ? `; cada ${MYSTERY_RUSH_BREATHER_EVERY} sobres directos, uno sale completo con la venta` : ""}.
+            Con fila (esperaría más de {MYSTERY_RUSH_WAIT_MS / 1000} s): la carta se queda {MYSTERY_RUSH_AFTER_MS / 1000} s
+            {first.introMs
+              ? ` (${secs(rush.durationMs)} el primer sobre, siempre con venta; los extra van directo a la apertura, ${secs(rushNext.durationMs)} c/u; cada ${MYSTERY_RUSH_BREATHER_EVERY} directos seguidos vuelve la venta)`
+              : ` = ${secs(rush.durationMs)} por sobre`}
+            .
           </span>
         </StudioBanner>
       ) : null}

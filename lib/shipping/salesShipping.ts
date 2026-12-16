@@ -3,6 +3,8 @@ import prisma from "@/lib/prisma";
 import { jtPayload, LIMITS, type AddressInput } from "./address";
 import { PLATFORM, pickAddress } from "./links";
 import { addressesFor, buildParcel } from "./shipments";
+import { lookupPostalCode, matchColonia } from "./postal";
+import { palmstreetAddress, palmstreetFirst } from "./merge";
 
 /**
  * Envíos desde Pedidos (Ohara Studio → /studio/pedidos): cada CLIENTE con su
@@ -138,15 +140,19 @@ export async function prepareSalesGuide(input: {
   // Sin dirección confirmada: la de su pedido en Palmstreet (sin teléfono: el dueño lo escribe en J&T).
   let address: AddressInput;
   const notes: string[] = [];
-  if (info.address) {
-    address = pickAddress(info.address) as AddressInput;
+  // Palmstreet manda (lib/shipping/merge.ts): de lo guardado solo teléfono, correo y respaldo de colonia.
+  const saved = info.address ? (pickAddress(info.address) as AddressInput) : null;
+  const fromPlatform = await platformAddressOf(customer.identities);
+  if (fromPlatform) {
+    const catalog = (await lookupPostalCode(fromPlatform.postalCode).catch(() => null))?.colonias ?? [];
+    address = palmstreetFirst(fromPlatform, saved, catalog);
+    if (!saved) notes.push("Dirección de su pedido en Palmstreet (no la ha confirmado).");
+    if (!address.phone) notes.push("Teléfono: Palmstreet no lo da, escríbelo tú.");
+    if (!address.colonia || (catalog.length && !matchColonia(catalog, address.colonia))) notes.push("Colonia: elígela tú (no es una de las de su C.P.).");
+  } else if (saved) {
+    address = saved;
   } else {
-    const fromPlatform = await platformAddressOf(customer.identities);
-    if (!fromPlatform) return { ok: false as const, error: "Falta su dirección: mándale su link o escríbela tú." };
-    address = fromPlatform;
-    notes.push("Dirección de su pedido en Palmstreet (no la ha confirmado).");
-    notes.push("Teléfono: Palmstreet no lo da, escríbelo tú.");
-    if (!address.colonia) notes.push("Colonia: elígela tú (Palmstreet no la trae).");
+    return { ok: false as const, error: "Falta su dirección: mándale su link o escríbela tú." };
   }
   const orderIds = keys.filter((k) => !k.startsWith("folder:")).map((k) => Number(k.split(":")[1]));
   const [parcel, orders] = await Promise.all([
@@ -203,30 +209,7 @@ async function platformAddressOf(identities: { key: string; label: string }[]): 
 }
 
 /** Una dirección de Palmstreet (PlatformShippingSnapshot) en forma de guía, sin teléfono. */
-export function snapshotAddress(snap: {
-  recipientName: string;
-  street: string;
-  line2: string | null;
-  city: string;
-  state: string;
-  postalCode: string;
-  coloniaGuess: string | null;
-}): AddressInput {
-  const line2 = snap.line2?.replace(/\s+/g, " ").trim() || null;
-  const colonia = snap.coloniaGuess || line2 || "";
-  return {
-    recipientName: snap.recipientName.replace(/\s+/g, " ").trim().slice(0, LIMITS.recipientName),
-    phone: "",
-    email: null,
-    postalCode: snap.postalCode,
-    state: snap.state,
-    city: snap.city,
-    colonia,
-    street: snap.street,
-    interior: null,
-    references: line2 && line2 !== colonia ? line2.slice(0, LIMITS.references) : null,
-  };
-}
+export const snapshotAddress = palmstreetAddress;
 
 /** Ventas de una guía (para marcarlas enviadas al poner su número). */
 export async function saleKeysOfShipment(shipmentId: number) {

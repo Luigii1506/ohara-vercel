@@ -34,6 +34,7 @@
     "sync:sequences": "node scripts/sync-sequences.js",
     "live-assistant:backfill": "tsx --tsconfig tsconfig.scripts.json scripts/live-assistant-backfill.ts",
     "customers:backfill": "tsx --tsconfig tsconfig.scripts.json scripts/customers-backfill.ts",
+    "postal:import": "tsx --tsconfig tsconfig.scripts.json scripts/postal-import.ts",
     "live:video": "tsx --tsconfig tsconfig.scripts.json scripts/live-recording-download.ts",
     "reset:events": "ts-node scripts/reset-events.ts",
     "sync:tcg-catalog": "ts-node -r tsconfig-paths/register --project tsconfig.scripts.json scripts/sync-tcg-catalog.ts",

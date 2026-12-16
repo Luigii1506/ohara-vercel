@@ -19,6 +19,8 @@ type Info = {
   kind: "personal";
   username: string | null;
   source: "saved" | "palmstreet" | null;
+  /** Calle y C.P. vienen de Palmstreet (mandan): se cambian allá, no aquí. */
+  fromPalmstreet?: boolean;
   masked: MaskedAddress | null;
   missing: Missing[];
   colonias: string[];
@@ -216,19 +218,27 @@ export default function PersonalEnvio({ token }: { token: string }) {
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                 Sí, son mis datos
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAddress(EMPTY_ADDRESS);
-                  setErrors({});
-                  setError(null);
-                  setStep("form");
-                }}
-                className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-700"
-              >
-                <PencilLine className="h-4 w-4" /> No, quiero corregirlos
-              </button>
+              {info.fromPalmstreet ? (
+                <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
+                  ¿Te cambiaste de casa? Cambia tu dirección en Palmstreet y aquí se actualiza sola.
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddress(EMPTY_ADDRESS);
+                    setErrors({});
+                    setError(null);
+                    setStep("form");
+                  }}
+                  className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-700"
+                >
+                  <PencilLine className="h-4 w-4" /> No, quiero corregirlos
+                </button>
+              )}
             </div>
+          ) : info.fromPalmstreet ? (
+            <p className="text-xs text-slate-500">¿Te cambiaste de casa? Cambia tu dirección en Palmstreet y aquí se actualiza sola.</p>
           ) : (
             <button type="button" onClick={() => setStep("form")} className="self-start text-sm font-bold text-sky-700 hover:underline">
               Cambiar mis datos
@@ -302,7 +312,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
             </Field>
           ) : null}
           {m && !m.interior ? (
-            <Field label="Número interior (opcional)">
+            <Field label="Número interior (opcional)" hint="Solo el interior: «21», «Depto 4». No repitas tu calle.">
               <input
                 value={extra.interior}
                 onChange={(e) => setExtra({ ...extra, interior: e.target.value })}

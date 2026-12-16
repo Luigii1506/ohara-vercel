@@ -186,7 +186,7 @@ export function AddressFields({
           className={inputCls(errors?.street)}
         />
       </Field>
-      <Field label="Número interior (opcional)" error={errors?.interior}>
+      <Field label="Número interior (opcional)" error={errors?.interior} hint="Solo el interior: «21», «Depto 4». No repitas la calle.">
         <input value={value.interior} onChange={(e) => set("interior", e.target.value)} placeholder="Depto, edificio…" className={inputCls(errors?.interior)} />
       </Field>
       <Field label="Entre calles y referencias (opcional)" error={errors?.references}>

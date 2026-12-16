@@ -48,6 +48,8 @@ import {
 } from "@/components/shipping/extensionBridge";
 import { customerHref } from "@/lib/customers/links";
 import type { AddressFieldErrors, JtGuidePayload, Parcel, ParcelPreset } from "@/lib/shipping/address";
+import { guideRemarks, REMARKS_MAX, type ContentProduct, type DeclaredLine } from "@/lib/shipping/address";
+import { matchColonia } from "@/lib/shipping/colonia";
 import type {
   BoardBuyer,
   BoardDestination,
@@ -219,6 +221,7 @@ export default function ShippingBoardClient() {
   };
 
   const presets = board?.presets ?? [];
+  const products = board?.products ?? [];
   const defaultKey = presets.find((p) => p.isDefault)?.key ?? presets[0]?.key ?? "";
   useEffect(() => {
     if (!bulkPreset && defaultKey) setBulkPreset(defaultKey);
@@ -576,6 +579,7 @@ export default function ShippingBoardClient() {
             key={`${panelShipment.id}-${panelShipment.updatedAt}`}
             shipment={panelShipment}
             presets={presets}
+            products={products}
             busy={busy}
             ext={ext}
             run={run}
@@ -865,10 +869,84 @@ function BuyerPanel({
   );
 }
 
+/**
+ * ¿La colonia es de las de su C.P.? J&T solo acepta las de su lista: si escribió su fraccionamiento o el
+ * municipio, la guía sale mal. Se elige la correcta aquí (la anterior pasa a referencias).
+ */
+function ColoniaCheck({
+  postalCode,
+  colonia,
+  busy,
+  onPick,
+}: {
+  postalCode: string;
+  colonia: string;
+  busy: boolean;
+  onPick: (colonia: string) => void;
+}) {
+  const [list, setList] = useState<string[] | null>(null);
+  const [picked, setPicked] = useState("");
+  useEffect(() => {
+    if (!/^\d{5}$/.test(postalCode)) return;
+    fetch(`/api/envio/cp/${postalCode}`)
+      .then((res) => res.json())
+      .then((info: { colonias?: string[] }) => setList(info.colonias ?? []))
+      .catch(() => setList([]));
+  }, [postalCode]);
+  if (!list) return null;
+  if (!list.length) {
+    return <span className="text-[11px] text-zinc-400">No tengo la lista de colonias del C.P. {postalCode}: revísala en J&T.</span>;
+  }
+  const match = matchColonia(list, colonia);
+  if (match) {
+    return (
+      <span className="flex items-center gap-1 text-[11px] text-emerald-700">
+        <Check className="h-3 w-3" /> «{match}» es colonia del C.P. {postalCode}
+      </span>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+      <span className="text-xs text-amber-900">
+        <b>«{colonia || "sin colonia"}»</b> no es colonia del C.P. {postalCode}. J&T solo acepta una de su lista: elige la correcta (la
+        que tenía pasa a referencias).
+      </span>
+      <div className="flex gap-2">
+        <StudioSelect controlSize="sm" value={picked} onChange={(e) => setPicked(e.target.value)} className="min-w-0 flex-1">
+          <option value="">Elegir colonia…</option>
+          {list.map((name) => (
+            <option key={name}>{name}</option>
+          ))}
+        </StudioSelect>
+        <StudioButton size="sm" variant="primary" disabled={!picked || busy} onClick={() => onPick(picked)}>
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+          Usar esta
+        </StudioButton>
+      </div>
+    </div>
+  );
+}
+
 const PARCEL_NUM = ["lengthCm", "widthCm", "heightCm", "weightKg", "pieces"] as const;
-type ParcelDraft = Record<(typeof PARCEL_NUM)[number], string> & { presetKey: string; content: string; remarks: string; insured: "No" | "Sí" };
+type LineDraft = { name: string; qty: string; unitMxn: string };
+type ParcelDraft = Record<(typeof PARCEL_NUM)[number], string> & {
+  presetKey: string;
+  content: string;
+  remarks: string;
+  insured: "No" | "Sí";
+  innerPackets: string;
+  declared: LineDraft[];
+};
+
+const lineDraft = (l: DeclaredLine): LineDraft => ({ name: l.name, qty: String(l.qty), unitMxn: String(l.unitMxn) });
+const linesOf = (lines: LineDraft[]): DeclaredLine[] =>
+  lines
+    .map((l) => ({ name: l.name.trim(), qty: Math.max(1, Math.round(Number(l.qty)) || 1), unitMxn: Math.max(0, Number(l.unitMxn) || 0) }))
+    .filter((l) => l.name);
 
 const parcelDraft = (p: Parcel): ParcelDraft => ({
+  innerPackets: p.innerPackets ? String(p.innerPackets) : "",
+  declared: (p.declared ?? []).map(lineDraft),
   presetKey: p.presetKey ?? "",
   lengthCm: p.lengthCm == null ? "" : String(p.lengthCm),
   widthCm: p.widthCm == null ? "" : String(p.widthCm),
@@ -883,6 +961,7 @@ const parcelDraft = (p: Parcel): ParcelDraft => ({
 function ShipmentPanel({
   shipment,
   presets,
+  products,
   busy,
   ext,
   run,
@@ -893,6 +972,7 @@ function ShipmentPanel({
 }: {
   shipment: BoardShipment;
   presets: ParcelPreset[];
+  products: ContentProduct[];
   busy: string | null;
   ext: string | null;
   run: (key: string, fn: () => Promise<void>) => Promise<void>;
@@ -912,6 +992,29 @@ function ShipmentPanel({
   const { destination } = shipment;
 
   const parcelDirty = JSON.stringify(parcel) !== JSON.stringify(parcelDraft(shipment.parcel));
+  // Elegir de «Mis productos»: entra con SU precio (el que puso el dueño), editable aquí.
+  const addProduct = (key: string) => {
+    if (key === "__other__") {
+      setParcel({ ...parcel, declared: [...parcel.declared, { name: "", qty: "1", unitMxn: "" }] });
+      return;
+    }
+    const product = products.find((p) => p.key === key);
+    if (!product) return;
+    const at = parcel.declared.findIndex((l) => l.name === product.name);
+    if (at >= 0) {
+      setParcel({ ...parcel, declared: parcel.declared.map((l, j) => (j === at ? { ...l, qty: String((Number(l.qty) || 0) + 1) } : l)) });
+      return;
+    }
+    setParcel({ ...parcel, declared: [...parcel.declared, { name: product.name, qty: "1", unitMxn: product.unitMxn ? String(product.unitMxn) : "" }] });
+  };
+  const remarksPreview = guideRemarks({
+    declared: linesOf(parcel.declared),
+    innerPackets: Number(parcel.innerPackets) || null,
+    extra: parcel.remarks,
+    username: shipment.palmstreet?.username ?? shipment.name,
+  });
+  const setLine = (i: number, patch: Partial<LineDraft>) =>
+    setParcel({ ...parcel, declared: parcel.declared.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   const keysDirty = picked.size !== shipment.sales.length;
 
   const saveAddress = () =>
@@ -949,6 +1052,8 @@ function ShipmentPanel({
           content: parcel.content,
           remarks: parcel.remarks,
           insured: parcel.insured,
+          innerPackets: num(parcel.innerPackets) ?? 0,
+          declared: linesOf(parcel.declared),
         },
       });
       await reload();
@@ -1068,6 +1173,25 @@ function ShipmentPanel({
         ) : (
           <>
             <DestinationView destination={destination} />
+            {editable && destination.address ? (
+              <ColoniaCheck
+                key={`${destination.address.postalCode}-${destination.address.colonia}`}
+                postalCode={destination.address.postalCode}
+                colonia={destination.address.colonia}
+                busy={busy === "colonia"}
+                onPick={(colonia) =>
+                  run("colonia", async () => {
+                    const a = destination.address!;
+                    // La que tenía (su fraccionamiento, el municipio…) no se pierde: pasa a referencias.
+                    const references = [a.colonia, a.references].filter((x) => x && x.trim()).join(" · ").slice(0, 200);
+                    const res = await call<{ ok: boolean; error?: string }>({ op: "update", id: shipment.id, address: { ...a, colonia, references } });
+                    if (!res.ok) return onFlash({ tone: "warning", text: res.error ?? "No se pudo guardar la colonia." });
+                    await reload();
+                    onFlash({ tone: "success", text: `Colonia: ${colonia}. La anterior quedó en referencias.` });
+                  })
+                }
+              />
+            ) : null}
             {destination.review && ps ? (
               <StudioBanner
                 tone="warning"
@@ -1114,7 +1238,7 @@ function ShipmentPanel({
                   ["widthCm", "Ancho"],
                   ["heightCm", "Alto"],
                   ["weightKg", "Kg"],
-                  ["pieces", "Piezas"],
+                  ["pieces", "Cajas"],
                 ] as const
               ).map(([key, label]) => (
                 <StudioField key={key} label={label}>
@@ -1127,6 +1251,10 @@ function ShipmentPanel({
                 </StudioField>
               ))}
             </div>
+            <span className="-mt-1 text-[11px] text-zinc-400">
+              Cajas = «Piezas» en J&T: cuántos bultos le entregas a J&T con esta guía (cada uno lleva etiqueta). Los paquetitos o
+              cartas DENTRO de la caja no cuentan: una caja = 1, aunque lleve varios adentro.
+            </span>
             <div className="grid grid-cols-[1fr_auto] gap-2">
               <StudioField label="Contenido (J&T: 20 letras)">
                 <StudioInput controlSize="sm" maxLength={20} value={parcel.content} onChange={(e) => setParcel({ ...parcel, content: e.target.value })} />
@@ -1138,9 +1266,90 @@ function ShipmentPanel({
                 </StudioSelect>
               </StudioField>
             </div>
-            <StudioField label="Observaciones" hint="Vacío = «@usuario · N ventas»">
-              <StudioInput controlSize="sm" maxLength={256} value={parcel.remarks} onChange={(e) => setParcel({ ...parcel, remarks: e.target.value })} />
-            </StudioField>
+            <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-900">Qué lleva (aduana)</span>
+                <Link href="/studio/pedidos/paquetes#productos" className="text-[11px] text-zinc-400 hover:text-zinc-900">
+                  Mis productos
+                </Link>
+              </div>
+              {parcel.declared.length ? (
+                <div className="grid grid-cols-[1fr_56px_84px_28px] gap-1.5 text-[11px] font-medium text-zinc-400">
+                  <span>Producto</span>
+                  <span>Cant.</span>
+                  <span>Valor c/u</span>
+                  <span />
+                </div>
+              ) : (
+                <span className="text-xs text-zinc-400">Elige qué va en la caja: entra con el valor que le pusiste y aquí lo cambias si quieres.</span>
+              )}
+              {parcel.declared.map((line, i) => (
+                <div key={i} className="grid grid-cols-[1fr_56px_84px_28px] items-center gap-1.5">
+                  <StudioInput controlSize="sm" maxLength={40} placeholder="Cartas TCG, revista…" value={line.name} onChange={(e) => setLine(i, { name: e.target.value })} />
+                  <StudioInput controlSize="sm" inputMode="numeric" value={line.qty} onChange={(e) => setLine(i, { qty: e.target.value.replace(/\D/g, "") })} />
+                  <StudioInput
+                    controlSize="sm"
+                    inputMode="decimal"
+                    placeholder="$"
+                    value={line.unitMxn}
+                    onChange={(e) => setLine(i, { unitMxn: e.target.value.replace(/[^\d.]/g, "") })}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Quitar producto"
+                    onClick={() => setParcel({ ...parcel, declared: parcel.declared.filter((_, j) => j !== i) })}
+                    className="grid h-7 w-7 place-items-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              <div className="flex items-center justify-between gap-2">
+                <StudioSelect
+                  controlSize="sm"
+                  className="w-48"
+                  value=""
+                  disabled={parcel.declared.length >= 12}
+                  onChange={(e) => e.target.value && addProduct(e.target.value)}
+                >
+                  <option value="">+ Agregar producto…</option>
+                  {products.map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.name}
+                      {p.unitMxn ? ` · ${mxn(p.unitMxn)}` : ""}
+                    </option>
+                  ))}
+                  <option value="__other__">Otro (escribirlo)</option>
+                </StudioSelect>
+                <span className="text-xs tabular-nums text-zinc-500">
+                  Total declarado <b className="text-zinc-950">{mxn(remarksPreview.total)}</b>
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-[110px_1fr] gap-2">
+              <StudioField label="Paquetitos adentro">
+                <StudioInput
+                  controlSize="sm"
+                  inputMode="numeric"
+                  placeholder="0"
+                  value={parcel.innerPackets}
+                  onChange={(e) => setParcel({ ...parcel, innerPackets: e.target.value.replace(/\D/g, "") })}
+                />
+              </StudioField>
+              <StudioField label="Nota extra (opcional)">
+                <StudioInput controlSize="sm" maxLength={120} value={parcel.remarks} onChange={(e) => setParcel({ ...parcel, remarks: e.target.value })} />
+              </StudioField>
+            </div>
+            <div className="flex flex-col gap-1 rounded-lg bg-zinc-100/70 px-3 py-2">
+              <span className="flex justify-between text-[11px] font-medium text-zinc-500">
+                Así sale en «Observaciones» de la guía
+                <span className={cn("tabular-nums", remarksPreview.truncated && "text-rose-600")}>
+                  {Math.min(remarksPreview.text.length, REMARKS_MAX)}/{REMARKS_MAX}
+                </span>
+              </span>
+              <span className="break-words text-xs text-zinc-800">{remarksPreview.text}</span>
+              {remarksPreview.truncated ? <span className="text-[11px] text-rose-600">No cabe todo: junta productos o acorta nombres.</span> : null}
+            </div>
             {parcelDirty ? (
               <StudioButton size="sm" className="self-start" variant="primary" disabled={busy === "parcel"} onClick={saveParcel}>
                 Guardar paquete

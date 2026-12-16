@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Package, Plus, Star, Trash2 } from "lucide-react";
+import { Loader2, Package, Plus, ReceiptText, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   StudioBanner,
@@ -13,7 +13,7 @@ import {
   StudioPage,
   StudioSelect,
 } from "@/components/studio/ui";
-import { PACKAGING_TYPES, type ParcelPreset } from "@/lib/shipping/address";
+import { PACKAGING_TYPES, type ContentProduct, type ParcelPreset } from "@/lib/shipping/address";
 
 /**
  * Pedidos → Paquetes («Mis paquetes» de Skydropx): las cajas y bolsas que se usan.
@@ -48,14 +48,16 @@ export default function PackagesClient() {
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+  const [products, setProducts] = useState<ProductRow[] | null>(null);
 
   useEffect(() => {
     fetch("/api/admin/shipping/board?view=packages", { cache: "no-store" })
       .then((res) => res.json())
-      .then((board: { presets: ParcelPreset[] }) => {
+      .then((board: { presets: ParcelPreset[]; products?: ContentProduct[] }) => {
         const next = board.presets.map(toRow);
         setRows(next);
         setSaved(JSON.stringify(next));
+        setProducts((board.products ?? []).map(toProductRow));
       })
       .catch(() => setFlash({ tone: "danger", text: "No se pudieron cargar los paquetes." }));
   }, []);
@@ -207,6 +209,115 @@ export default function PackagesClient() {
           </div>
         )}
       </StudioCard>
+
+      {products ? <ProductsCard initial={products} onFlash={setFlash} /> : null}
     </StudioPage>
+  );
+}
+
+// ─── Mis productos (lo que va en la caja, para aduana) ─────────────────────
+
+type ProductRow = { key: string; name: string; unitMxn: string };
+const toProductRow = (p: ContentProduct): ProductRow => ({ key: p.key, name: p.name, unitMxn: p.unitMxn ? String(p.unitMxn) : "" });
+
+function ProductsCard({
+  initial,
+  onFlash,
+}: {
+  initial: ProductRow[];
+  onFlash: (flash: { tone: "success" | "danger"; text: string }) => void;
+}) {
+  const [rows, setRows] = useState<ProductRow[]>(initial);
+  const [saved, setSaved] = useState(JSON.stringify(initial));
+  const [busy, setBusy] = useState(false);
+  const dirty = JSON.stringify(rows) !== saved;
+  const set = (i: number, patch: Partial<ProductRow>) => setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      const products = rows.map((r) => ({ key: r.key || slug(r.name), name: r.name, unitMxn: Number(r.unitMxn) || 0 }));
+      const res = await fetch("/api/admin/shipping/board", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "packages", products }),
+      });
+      const json = (await res.json()) as { products?: ContentProduct[]; error?: string };
+      if (!res.ok || !json.products) throw new Error(json.error || "No se pudo guardar");
+      const next = json.products.map(toProductRow);
+      setRows(next);
+      setSaved(JSON.stringify(next));
+      onFlash({ tone: "success", text: "Productos guardados." });
+    } catch (error) {
+      onFlash({ tone: "danger", text: error instanceof Error ? error.message : "No se pudo guardar" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div id="productos" className="scroll-mt-4">
+    <StudioCard>
+      <StudioCardHeader
+        title="Mis productos"
+        description="Lo que puede ir en una caja, con el valor por unidad que TÚ le pones. En cada envío los eliges (Qué lleva) y ahí cambias cantidad o valor; sale en «Observaciones» de la guía para aduana."
+        icon={ReceiptText}
+        actions={
+          <>
+            <StudioButton size="sm" onClick={() => setRows((prev) => [...prev, { key: "", name: "", unitMxn: "" }])} disabled={rows.length >= 40}>
+              <Plus className="h-3.5 w-3.5" />
+              Agregar
+            </StudioButton>
+            <StudioButton size="sm" variant="primary" disabled={!dirty || busy} onClick={save}>
+              {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              Guardar
+            </StudioButton>
+          </>
+        }
+      />
+      {!rows.length ? (
+        <StudioEmpty icon={ReceiptText} title="Sin productos" description="Agrega «Cartas Sueltas TCG», revistas, playmats…" />
+      ) : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-zinc-100 text-left text-xs font-medium text-zinc-500">
+              <th className="px-4 py-2">Producto</th>
+              <th className="w-40 px-2 py-2">Valor por unidad (MXN)</th>
+              <th className="w-10 px-4 py-2" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-zinc-100">
+            {rows.map((row, i) => (
+              <tr key={i}>
+                <td className="px-4 py-2">
+                  <StudioInput controlSize="sm" maxLength={40} placeholder="Cartas Sueltas TCG" value={row.name} onChange={(e) => set(i, { name: e.target.value })} />
+                </td>
+                <td className="px-2 py-2">
+                  <StudioInput
+                    controlSize="sm"
+                    inputMode="decimal"
+                    placeholder="$"
+                    className="text-right tabular-nums"
+                    value={row.unitMxn}
+                    onChange={(e) => set(i, { unitMxn: e.target.value.replace(/[^\d.]/g, "") })}
+                  />
+                </td>
+                <td className="px-4 py-2">
+                  <StudioButton
+                    size="icon-sm"
+                    variant="danger-ghost"
+                    aria-label={`Borrar ${row.name || "producto"}`}
+                    onClick={() => setRows((prev) => prev.filter((_, j) => j !== i))}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </StudioButton>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </StudioCard>
+    </div>
   );
 }

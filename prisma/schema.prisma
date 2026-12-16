@@ -2232,6 +2232,23 @@ model Shipment {
   @@index([status])
 }
 
+/// Catálogo Nacional de Códigos Postales de Correos de México (SEPOMEX): una fila por colonia
+/// («asentamiento»). Lo carga `npm run postal:import` (el archivo NO va en el repo: su licencia no deja
+/// redistribuirlo). Fuente de verdad de colonias por C.P. para /envio y las guías de J&T.
+model PostalSettlement {
+  id           Int    @id @default(autoincrement())
+  postalCode   String
+  /// Colonia / fraccionamiento / barrio… (d_asenta).
+  name         String
+  /// Colonia, Fraccionamiento, Unidad habitacional… (d_tipo_asenta).
+  kind         String
+  municipality String
+  state        String
+  city         String?
+
+  @@index([postalCode])
+}
+
 /// Ajustes de las guías (uno solo, id = 1): paquete por defecto y tamaños guardados.
 model ShippingSettings {
   id        Int      @id @default(1)

@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { ensureCustomers } from "@/lib/customers";
 import { applyPendingExtras, buyerKeyOf, PLATFORM } from "./links";
 import { lookupPostalCode } from "./postal";
+import { foldColonia, matchColonia } from "./colonia";
 
 /**
  * Direcciones que Palmstreet tiene de los compradores (Seller Hub → Shipping
@@ -51,31 +52,29 @@ export const MX_STATES: Record<string, string> = {
   ZAC: "Zacatecas",
 };
 
-const fold = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\b(col|colonia|fracc|fraccionamiento|barrio|unidad|u\.?\s*hab)\b\.?/g, " ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
-/** La colonia de las del C.P. que aparece en lo que escribió (o la única que hay). */
-export function guessColonia(colonias: string[], ...texts: (string | null | undefined)[]) {
+/**
+ * La colonia oficial (catálogo de Correos) de lo que escribió en Palmstreet, o null si no es seguro.
+ * Nunca adivina con el nombre de la calle («2a. Privada Constitución» no es la colonia Constitución)
+ * ni con la ciudad («Magdalena de Kino»): en la duda se le pide al comprador o al dueño.
+ *  1. El C.P. tiene una sola colonia → esa.
+ *  2. La línea 2 (donde casi todos la escriben).
+ *  3. Un pedazo de la calle después de una coma («Niños Héroes 310, Fátima, Magdalena de Kino»)
+ *     o después de «Col.» / «Fracc.».
+ */
+export function guessColonia(colonias: string[], line2?: string | null, street?: string | null, city?: string | null) {
   if (!colonias.length) return null;
   if (colonias.length === 1) return colonias[0];
-  const haystack = ` ${fold(texts.filter(Boolean).join(" "))} `;
-  const hits = colonias
-    .map((name) => ({ name, key: fold(name) }))
-    .filter(({ key }) => key.length >= 3 && haystack.includes(` ${key} `))
-    .sort((a, b) => b.key.length - a.key.length);
-  if (hits[0]) return hits[0].name;
-  // "Del Valle" escrito por el comprador ↔ "Del Valle Centro" oficial: solo si es la única que empieza así.
-  for (const text of texts) {
-    const key = fold(text ?? "");
-    if (key.length < 4) continue;
-    const starts = colonias.filter((name) => fold(name).startsWith(`${key} `) || fold(name) === key);
-    if (starts.length === 1) return starts[0];
+  const fromLine2 = matchColonia(colonias, line2);
+  if (fromLine2) return fromLine2;
+  const notCity = (name: string) => !city || foldColonia(name) !== foldColonia(city);
+  const text = street ?? "";
+  const pieces = [
+    ...text.split(",").slice(1),
+    ...Array.from(text.matchAll(/\b(?:col|colonia|fracc|fraccionamiento)\b\.?\s*([^,]+)/gi), (m) => m[1]),
+  ];
+  for (const piece of pieces) {
+    const hit = colonias.find((name) => notCity(name) && foldColonia(name) === foldColonia(piece));
+    if (hit) return hit;
   }
   return null;
 }
@@ -148,7 +147,7 @@ export async function savePlatformAddresses(platform: string, data: { complete?:
     if (coloniaGuess === null && lookups < 40) {
       lookups += 1;
       const info = await lookupPostalCode(row.postalCode);
-      if (info) coloniaGuess = guessColonia(info.colonias, row.line2, row.street) ?? "";
+      if (info) coloniaGuess = guessColonia(info.colonias, row.line2, row.street, row.city) ?? "";
     }
     await prisma.platformShippingSnapshot.upsert({
       where: { platform_buyerKey: { platform, buyerKey: row.buyerKey } },

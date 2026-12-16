@@ -1,11 +1,13 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { loadSales, setShipped, type Sale, type SaleBuyer, type SaleChannel } from "@/lib/sales/center";
-import { jtPayload, validateAddress, type AddressFieldErrors, type AddressInput, type JtGuidePayload, type Parcel, type ParcelPreset } from "./address";
+import { guideRemarks, jtPayload, LIMITS, validateAddress, type AddressFieldErrors, type AddressInput, type JtGuidePayload, type Parcel, type ParcelPreset } from "./address";
 import { jtBatchWorkbook } from "./jtExcel";
 import { PLATFORM, pickAddress, upsertAddress } from "./links";
 import { buildParcel, getShippingSettings } from "./shipments";
 import { snapshotAddress } from "./salesShipping";
+import { matchColonia } from "./colonia";
+import { palmstreetFirst } from "./merge";
 
 /**
  * Pedidos → Envíos: el flujo de «Preparar órdenes» de Skydropx, con J&T.
@@ -124,6 +126,9 @@ const psOf = (buyer: SaleBuyer) => {
   return { buyerKey, username: identity.label.replace(/^@+/, ""), userId: buyerKey.startsWith("name:") ? null : buyerKey };
 };
 
+/** De qué se armó cada destino con Palmstreet (verifyColonias lo vuelve a juntar con el catálogo). */
+const mergeSources = new WeakMap<BoardDestination, { snapshot: AddressInput; saved: AddressInput | null }>();
+
 function destinationOf(
   buyer: SaleBuyer | null,
   snapshot: AddressInput | null,
@@ -133,12 +138,20 @@ function destinationOf(
     const address = pickAddress(stored) as AddressInput;
     return { address, source: "manual", missing: missingOf(address), review: false };
   }
-  const saved = buyer?.shipping?.address ?? null;
-  if (saved) {
-    const address = pickAddress(saved) as AddressInput;
-    return { address, source: "saved", missing: missingOf(address), review: buyer?.shipping?.state === "review" };
+  const saved = buyer?.shipping?.address ? (pickAddress(buyer.shipping.address) as AddressInput) : null;
+  // Palmstreet manda (lib/shipping/merge.ts): de lo guardado solo teléfono, correo y respaldo de colonia.
+  if (snapshot) {
+    const address = palmstreetFirst(snapshot, saved);
+    const destination: BoardDestination = {
+      address,
+      source: saved ? "saved" : "palmstreet",
+      missing: missingOf(address),
+      review: Boolean(saved) && buyer?.shipping?.state === "review",
+    };
+    mergeSources.set(destination, { snapshot, saved });
+    return destination;
   }
-  if (snapshot) return { address: snapshot, source: "palmstreet", missing: missingOf(snapshot), review: false };
+  if (saved) return { address: saved, source: "saved", missing: missingOf(saved), review: buyer?.shipping?.state === "review" };
   if (stored && stored.street) {
     const address = pickAddress(stored) as AddressInput;
     return { address, source: stored.source ?? "saved", missing: missingOf(address), review: false };
@@ -269,8 +282,36 @@ export async function loadShippingBoard() {
     });
   }
   todo.sort((a, b) => b.newestAt.localeCompare(a.newestAt));
+  await verifyColonias([...todo.map((b) => b.destination), ...shipments.filter((s) => s.status !== "created").map((s) => s.destination)]);
 
-  return { todo, shipments, presets: settings.presets, defaults: settings.defaults };
+  return { todo, shipments, presets: settings.presets, defaults: settings.defaults, products: settings.products };
+}
+
+/**
+ * Colonia contra el catálogo oficial de Correos (PostalSettlement): J&T solo acepta una de las de su C.P.
+ * Si coincide, queda con el nombre oficial; si no, cuenta como «falta colonia» (no sale en el Excel y el
+ * panel pide elegirla). Un C.P. que no está en el catálogo no se marca (no hay contra qué comparar).
+ */
+async function verifyColonias(destinations: BoardDestination[]) {
+  const cps = Array.from(new Set(destinations.flatMap((d) => (d.address && /^\d{5}$/.test(d.address.postalCode) ? [d.address.postalCode] : []))));
+  if (!cps.length) return;
+  const rows = await prisma.postalSettlement
+    .findMany({ where: { postalCode: { in: cps } }, select: { postalCode: true, name: true } })
+    .catch(() => [] as { postalCode: string; name: string }[]);
+  const byCp = new Map<string, string[]>();
+  for (const row of rows) byCp.set(row.postalCode, [...(byCp.get(row.postalCode) ?? []), row.name]);
+  for (const d of destinations) {
+    const list = d.address ? byCp.get(d.address.postalCode) : undefined;
+    if (!d.address || !list) continue;
+    const sources = mergeSources.get(d);
+    if (sources) {
+      d.address = palmstreetFirst(sources.snapshot, sources.saved, list);
+      d.missing = missingOf(d.address);
+    }
+    const official = matchColonia(list, d.address.colonia);
+    if (official) d.address = { ...d.address, colonia: official };
+    else if (!d.missing.includes("colonia")) d.missing = [...d.missing, "colonia"];
+  }
 }
 
 export type ShippingBoard = Awaited<ReturnType<typeof loadShippingBoard>>;
@@ -364,7 +405,9 @@ export async function updateShipment(input: {
     const override = (input.parcel && typeof input.parcel === "object" ? input.parcel : {}) as Partial<Parcel>;
     const presetKey = typeof input.presetKey === "string" ? input.presetKey : current.presetKey;
     const changedPreset = typeof input.presetKey === "string" && input.presetKey !== current.presetKey;
-    const parcel = await buildParcel(presetKey, changedPreset ? override : { ...current, ...override });
+    // Otra caja = sus medidas; lo que lleva adentro y las observaciones se quedan.
+    const kept: Partial<Parcel> = { declared: current.declared, innerPackets: current.innerPackets, remarks: current.remarks, insured: current.insured };
+    const parcel = await buildParcel(presetKey, changedPreset ? { ...kept, ...override } : { ...current, ...override });
     data.parcel = parcel as unknown as Prisma.InputJsonValue;
   }
   if (input.keys !== undefined) {
@@ -402,11 +445,51 @@ export async function removeShipment(id: unknown) {
 const summaryOf = (sales: BoardSale[]) =>
   sales.map((sale) => `${sale.quantity > 1 ? `${sale.quantity}× ` : ""}${sale.title}`).join(" · ").slice(0, 300);
 
+/**
+ * Correo para la guía: el de su dirección; si no trae, el de su cuenta web (login) u otra
+ * dirección del mismo cliente. J&T solo acepta 30 letras: uno más largo se avisa y no se pone.
+ */
+export async function guideEmails(shipments: BoardShipment[]) {
+  const customerIds = Array.from(new Set(shipments.map((s) => s.customerId).filter((id): id is number => id != null)));
+  const byCustomer = new Map<number, string>();
+  if (!customerIds.length) return byCustomer;
+  const identities = await prisma.customerIdentity.findMany({
+    where: { customerId: { in: customerIds } },
+    select: { customerId: true, key: true },
+  });
+  const userIds = identities.filter((i) => i.key.startsWith("u:")).map((i) => Number(i.key.slice(2))).filter(Number.isInteger);
+  const psKeys = identities.filter((i) => i.key.startsWith("ps:")).map((i) => i.key.slice(3));
+  const [users, addresses] = await Promise.all([
+    userIds.length ? prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true } }) : [],
+    psKeys.length
+      ? prisma.shippingAddress.findMany({ where: { platform: PLATFORM, buyerKey: { in: psKeys }, email: { not: null } }, select: { buyerKey: true, email: true } })
+      : [],
+  ]);
+  const userEmail = new Map(users.map((u) => [`u:${u.id}`, u.email]));
+  const addrEmail = new Map(addresses.map((a) => [`ps:${a.buyerKey}`, a.email as string]));
+  for (const identity of identities) {
+    if (byCustomer.has(identity.customerId)) continue;
+    const email = addrEmail.get(identity.key) ?? userEmail.get(identity.key);
+    if (email) byCustomer.set(identity.customerId, email);
+  }
+  return byCustomer;
+}
+
+function withEmail(address: AddressInput, fallback: string | undefined, notes: string[]): AddressInput {
+  const email = (address.email || fallback || "").trim().toLowerCase();
+  if (email.length > LIMITS.emailForGuide) notes.push(`Correo: ${email} es muy largo para J&T (máx. ${LIMITS.emailForGuide}); escríbelo tú si cabe o déjalo vacío.`);
+  return { ...address, email: email || null };
+}
+
 function payloadFor(shipment: BoardShipment, address: AddressInput, notes: string[]): JtGuidePayload {
   const parcel = { ...shipment.parcel };
   const username = shipment.palmstreet?.username ?? shipment.name;
-  // Observaciones: quién es (sale en la guía; ayuda al empacar). El número OHARA-… va en «Número de pedido del cliente».
-  if (!parcel.remarks) parcel.remarks = `@${username} · ${shipment.sales.length} venta${shipment.sales.length === 1 ? "" : "s"}`;
+  // Observaciones: qué lleva y su valor (lo pone el dueño; aduana), paquetitos adentro, nota y @usuario.
+  // El número OHARA-… va en «Número de pedido del cliente».
+  const declared = parcel.declared ?? [];
+  const remarks = guideRemarks({ declared, innerPackets: parcel.innerPackets, extra: parcel.remarks, username });
+  if (remarks.truncated) notes.push("Observaciones: no cupo todo el contenido (J&T: 256 letras); revísalo.");
+  parcel.remarks = remarks.text;
   return jtPayload({
     shipmentId: shipment.id,
     username,
@@ -435,7 +518,9 @@ export async function fillShipment(id: unknown) {
   if (destination.source === "palmstreet") notes.push("Dirección de su pedido en Palmstreet (no la ha confirmado).");
   if (destination.missing.includes("phone")) notes.push("Teléfono: escríbelo tú (no lo tenemos).");
   if (destination.missing.includes("colonia")) notes.push("Colonia: elígela tú.");
-  const payload = payloadFor(shipment, destination.address, notes);
+  const emails = await guideEmails([shipment]);
+  const address = withEmail(destination.address, shipment.customerId != null ? emails.get(shipment.customerId) : undefined, notes);
+  const payload = payloadFor(shipment, address, notes);
   await prisma.shipment.update({
     where: { id: shipment.id },
     data: { status: "opened", address: storedOf(destination) },
@@ -456,6 +541,7 @@ export async function batchShipments(rawIds: unknown) {
   const payloads: JtGuidePayload[] = [];
   const included: BoardShipment[] = [];
   const skipped: { id: number; name: string; reason: string }[] = [];
+  const emails = await guideEmails(found.filter((s): s is BoardShipment => Boolean(s)));
   found.forEach((shipment, i) => {
     if (!shipment) return skipped.push({ id: ids[i], name: `#${ids[i]}`, reason: "ya no está pendiente" });
     const { destination } = shipment;
@@ -463,7 +549,8 @@ export async function batchShipments(rawIds: unknown) {
     if (!destination.address || destination.missing.length) {
       return skipped.push({ id: shipment.id, name: shipment.name, reason: `falta ${missingText(destination.missing)}` });
     }
-    payloads.push(payloadFor(shipment, destination.address, []));
+    const address = withEmail(destination.address, shipment.customerId != null ? emails.get(shipment.customerId) : undefined, []);
+    payloads.push(payloadFor(shipment, address, []));
     included.push(shipment);
   });
   if (!payloads.length) return { file: null, filename: null, count: 0, ids: [] as number[], skipped };

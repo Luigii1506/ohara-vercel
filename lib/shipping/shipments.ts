@@ -3,11 +3,15 @@ import prisma from "@/lib/prisma";
 import { siblingKeys } from "@/lib/customers";
 import { isPlatformVoided } from "@/lib/live-stream/types";
 import {
+  cleanContentProducts,
+  cleanDeclared,
+  DEFAULT_CONTENT_PRODUCTS,
   DEFAULT_GUIDE,
   DEFAULT_PRESETS,
   defaultPreset,
   jtPayload,
   type AddressInput,
+  type ContentProduct,
   type GuideDefaults,
   type Parcel,
   type ParcelPreset,
@@ -22,13 +26,18 @@ import { buyerKeyOf, pendingDrafts, pickAddress, PLATFORM } from "./links";
 
 // ─── Ajustes ───────────────────────────────────────────────────────────────
 
-export type ShippingSettingsValue = { defaults: GuideDefaults; presets: ParcelPreset[] };
+export type ShippingSettingsValue = { defaults: GuideDefaults; presets: ParcelPreset[]; products: ContentProduct[] };
+
+/** «Mis productos» viven en la columna JSON `defaults` bajo esta llave (sin cambiar el esquema). */
+const PRODUCTS_KEY = "contentProducts";
 
 export async function getShippingSettings(): Promise<ShippingSettingsValue> {
   const row = await prisma.shippingSettings.findUnique({ where: { id: 1 } });
-  const defaults = { ...DEFAULT_GUIDE, ...((row?.defaults ?? {}) as Partial<GuideDefaults>) };
+  const { [PRODUCTS_KEY]: storedProducts, ...stored } = (row?.defaults ?? {}) as Partial<GuideDefaults> & { [PRODUCTS_KEY]?: unknown };
+  const defaults = { ...DEFAULT_GUIDE, ...stored };
   const presets = Array.isArray(row?.presets) && row.presets.length ? (row.presets as ParcelPreset[]) : DEFAULT_PRESETS;
-  return { defaults, presets };
+  const products = Array.isArray(storedProducts) ? cleanContentProducts(storedProducts) : DEFAULT_CONTENT_PRODUCTS;
+  return { defaults, presets, products };
 }
 
 const clampNum = (value: unknown, min: number, max: number, fallback: number) => {
@@ -64,7 +73,7 @@ export function cleanPresets(raw: unknown[]): ParcelPreset[] {
   return list.map((p, i) => ({ ...p, isDefault: i === (firstDefault >= 0 ? firstDefault : 0) }));
 }
 
-export async function saveShippingSettings(input: { defaults?: Partial<GuideDefaults>; presets?: unknown }) {
+export async function saveShippingSettings(input: { defaults?: Partial<GuideDefaults>; presets?: unknown; products?: unknown }) {
   const current = await getShippingSettings();
   const d = { ...current.defaults, ...(input.defaults ?? {}) };
   const defaults: GuideDefaults = {
@@ -76,12 +85,14 @@ export async function saveShippingSettings(input: { defaults?: Partial<GuideDefa
     remarks: String(d.remarks ?? "").slice(0, 256),
   };
   const presets = Array.isArray(input.presets) ? cleanPresets(input.presets) : current.presets;
+  const products = Array.isArray(input.products) ? cleanContentProducts(input.products) : current.products;
+  const stored = { ...defaults, [PRODUCTS_KEY]: products } as Prisma.InputJsonValue;
   await prisma.shippingSettings.upsert({
     where: { id: 1 },
-    create: { id: 1, defaults: defaults as Prisma.InputJsonValue, presets: presets as Prisma.InputJsonValue },
-    update: { defaults: defaults as Prisma.InputJsonValue, presets: presets as Prisma.InputJsonValue },
+    create: { id: 1, defaults: stored, presets: presets as Prisma.InputJsonValue },
+    update: { defaults: stored, presets: presets as Prisma.InputJsonValue },
   });
-  return { defaults, presets };
+  return { defaults, presets, products };
 }
 
 // ─── Compradores del live ──────────────────────────────────────────────────
@@ -261,6 +272,10 @@ export async function buildParcel(presetKey?: string | null, override?: Partial<
     ...(o.content ? { content: String(o.content).slice(0, 20) } : {}),
     ...(o.insured ? { insured: o.insured === "Sí" ? "Sí" : "No" } : {}),
     ...(o.remarks !== undefined ? { remarks: String(o.remarks).slice(0, 256) } : {}),
+    ...(o.declared !== undefined ? { declared: cleanDeclared(o.declared) } : {}),
+    ...(o.innerPackets !== undefined && o.innerPackets !== null
+      ? { innerPackets: Math.round(clampNum(o.innerPackets, 0, 999, 0)) || null }
+      : {}),
   };
 }
 

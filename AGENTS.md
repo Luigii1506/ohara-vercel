@@ -626,8 +626,9 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
 - Modelos: `ShippingAddress` (una por comprador: `platform + buyerKey`, `viewerKeyOf`), `ShippingLink`
   (solo sha256 del token), `Shipment` (guía: órdenes, dirección/paquete congelados, `opened|created|cancelled`,
   rastreo a mano) y `ShippingSettings` (id=1: valores por defecto de J&T y paquetes: sobre/caja chica/mediana).
-- `lib/shipping/`: `address.ts` (validación, límites de J&T, `jtPayload`), `postal.ts` (CP → estado + colonias,
-  zippopotam.us), `links.ts`, `shipments.ts` (`shippingOverview`, `prepareGuide`), `rateLimit.ts`.
+- `lib/shipping/`: `address.ts` (validación, límites de J&T, `jtPayload`), `postal.ts` (CP → estado + colonias:
+  catálogo de Correos `PostalSettlement`, zippopotam.us de respaldo), `colonia.ts` (`matchColonia`, puro), `merge.ts`
+  (`palmstreetAddress`, `palmstreetFirst`), `links.ts`, `shipments.ts` (`shippingOverview`, `prepareGuide`), `rateLimit.ts`.
 - Cómo llega la dirección: **link personal** `/envio/<token>` (`PersonalEnvio.tsx`, 7 días; uno nuevo anula
   los anteriores; se cuentan aperturas `openCount`) o **formulario abierto** `/envio` (el que se anuncia en el
   live / WhatsApp). **Sin código** (decisión del dueño 2026-12-14): pide SOLO lo que Palmstreet no da (`mode:
@@ -684,6 +685,30 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     (y las ventas vuelven a sin enviar); `carrierStatus` wait_print | printed | picked | cancelled. «Revisar J&T» en el panel
     = `jt_sync`. Las etiquetas se imprimen en J&T.
   - **Paquetes** (`/studio/pedidos/paquetes`): `ShippingSettings.presets` (nombre, empaque, medidas, peso, contenido, principal).
+  - **Qué lleva (aduana; se envía desde Tijuana)**: `Parcel.declared` (producto, cantidad, valor c/u en MXN) + `innerPackets`
+    (paquetitos dentro de la caja). El valor lo pone el DUEÑO, nunca sale de lo vendido (decisión del dueño 2026-12-15):
+    «Mis productos» (`/studio/pedidos/paquetes#productos`, `ContentProduct`, guardado en `ShippingSettings.defaults.contentProducts`)
+    y en cada envío se eligen con su valor (editable) y cantidad; sin elegir = la guía va sin contenido declarado. `guideRemarks`
+    (`lib/shipping/address.ts`) lo pone en «Observaciones» (256 letras; si no cabe va con el total por línea). «Piezas»
+    de J&T = bultos con etiqueta (siempre 1 por caja), NO cartas ni paquetitos. Correo de la guía: el de la dirección o,
+    si no trae, el de su cuenta web (`guideEmails`); J&T acepta máx. 30 letras.
+  - **Palmstreet manda** (decisión del dueño 2026-12-15: a todos se les ha enviado con la dirección de su pedido; lo que
+    escriben se confunde o se repite). `lib/shipping/merge.ts`: `palmstreetAddress` (snapshot → dirección; la línea 2 que es
+    un número va a la calle o al interior, otra cosa a referencias) y `palmstreetFirst` (calle, C.P., ciudad, estado y nombre
+    SIEMPRE de Palmstreet; de lo guardado solo teléfono, correo y, si es del mismo C.P., colonia/interior/referencias de
+    respaldo). Lo usan el tablero (`destinationOf` + `verifyColonias`), `prepareSalesGuide` y el link (`baseFor`). El link
+    personal ya no deja «Corregir» la calle si hay dirección de Palmstreet («cámbiala en Palmstreet») y el formulario abierto
+    ya no ofrece «A otra dirección» (solo sale para un registro viejo).
+  - **Colonia segura con el catálogo de Correos** (SEPOMEX, «Catálogo Nacional de Códigos Postales», tabla `PostalSettlement`
+    ~160 mil filas; `npm run postal:import -- --file=CPdescarga.txt [--dry]`; el TXT NO va en el repo: su licencia no deja
+    redistribuirlo). `lookupPostalCode` lee el catálogo primero (GeoNames solo de respaldo, caché 1 h). `guessColonia`
+    (Palmstreet) NUNCA adivina con la calle ni la ciudad: C.P. de una sola colonia, la línea 2, o un pedazo tras coma/«Col.»;
+    si no, null y se pide. El tablero (`verifyColonias`) pone el nombre oficial o marca «falta colonia» (no entra al Excel).
+    /envio pide C.P. + colonia de una lista (`components/shipping/ColoniaPicker.tsx`, «No aparece mi colonia» = escrita,
+    el panel la revisa); el link personal la pide si la de la base no es oficial. `/api/envio/cp/<cp>` es dinámica (CDN 1 día).
+  - **Dirección limpia** (caso Ozen 2026-12-15: escribió su calle otra vez en «Número interior»): `interiorRepeatsStreet`
+    borra el interior repetido (también «21» si la calle ya dice «interior 21») al guardar y en la guía. El panel del envío
+    (`ColoniaCheck`) avisa si la colonia no es del C.P. y deja elegir.
   - API `app/api/admin/shipping/board` (GET tablero / `?view=packages`; POST `op: prepare | update | remove | fill | batch |
     tracking | reopen | ship_without_guide | packages`).
 - Datos de envío: solo ADMIN, nunca en URLs ni para el asistente.

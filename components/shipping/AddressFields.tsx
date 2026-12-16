@@ -63,7 +63,7 @@ export function AddressFields({
     setLookup("loading");
     fetch(`/api/envio/cp/${cp}`)
       .then((res) => res.json())
-      .then((info: { state: string; colonias: string[]; found: boolean }) => {
+      .then((info: { state: string; city?: string; municipality?: string; colonias: string[]; found: boolean }) => {
         if (lastCp.current !== cp) return;
         setColonias(info.colonias ?? []);
         setLookup(info.found ? "found" : "none");
@@ -73,6 +73,8 @@ export function AddressFields({
         onChange({
           ...current,
           state: info.state || current.state,
+          // Ciudad del C.P. (si no la escribió ya): un dato menos que teclear.
+          city: current.city || info.city || info.municipality || "",
           colonia: keepColonia || !info.found ? current.colonia : info.colonias.length === 1 ? info.colonias[0] : current.colonia && !keepColonia ? current.colonia : "",
         });
       })

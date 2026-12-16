@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, Lock, MapPin, PackageCheck, PencilLine, ShieldCheck } from "lucide-react";
-import type { AddressFieldErrors } from "@/lib/shipping/address";
+import { normalizePhone, streetIncomplete, type AddressFieldErrors } from "@/lib/shipping/address";
 import type { MaskedAddress } from "@/lib/shipping/mask";
 import { AddressFields, AddressSummary, EMPTY_ADDRESS, type AddressDraft } from "./AddressFields";
 import { Shell } from "./EnvioShell";
@@ -14,7 +14,7 @@ import { Shell } from "./EnvioShell";
  * nuevo (si ya había una, Ohara revisa el cambio antes del siguiente envío).
  */
 
-type Missing = "recipientName" | "phone" | "colonia" | "email";
+type Missing = "recipientName" | "phone" | "colonia" | "email" | "street";
 type Info = {
   kind: "personal";
   username: string | null;
@@ -31,16 +31,21 @@ type Info = {
 type Step = "summary" | "confirm" | "form" | "review" | "done";
 
 const OTHER = "__otra__";
-const MISSING_LABEL: Record<Missing, string> = { recipientName: "quién recibe", phone: "tu teléfono", colonia: "tu colonia", email: "tu correo" };
+const MISSING_LABEL: Record<Missing, string> = {
+  recipientName: "quién recibe",
+  phone: "tu teléfono",
+  colonia: "tu colonia",
+  email: "tu correo",
+  street: "el número de tu casa",
+};
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const phoneDigits = (value: string) => value.replace(/\D/g, "").replace(/^52(1)?(?=\d{10}$)/, "");
 
 export default function PersonalEnvio({ token }: { token: string }) {
   const [info, setInfo] = useState<Info | null>(null);
   const [loading, setLoading] = useState(true);
   const [fatal, setFatal] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("summary");
-  const [extra, setExtra] = useState({ recipientName: "", phone: "", email: "", colonia: "", coloniaOther: "", interior: "", references: "" });
+  const [extra, setExtra] = useState({ recipientName: "", phone: "", email: "", colonia: "", coloniaOther: "", interior: "", references: "", street: "" });
   const [address, setAddress] = useState<AddressDraft>(EMPTY_ADDRESS);
   const [errors, setErrors] = useState<AddressFieldErrors>({});
   const [error, setError] = useState<string | null>(null);
@@ -106,8 +111,9 @@ export default function PersonalEnvio({ token }: { token: string }) {
     const local: AddressFieldErrors = {};
     const colonia = extra.colonia === OTHER ? extra.coloniaOther.trim() : extra.colonia.trim();
     if (info?.missing.includes("recipientName") && extra.recipientName.trim().length < 3) local.recipientName = "Escribe el nombre completo de quien recibe.";
-    if (info?.missing.includes("phone") && phoneDigits(extra.phone).length !== 10) local.phone = "El teléfono debe tener 10 dígitos.";
+    if (info?.missing.includes("phone") && normalizePhone(extra.phone).length !== 10) local.phone = "El teléfono debe tener 10 dígitos.";
     if (info?.missing.includes("colonia") && !colonia) local.colonia = "Elige o escribe tu colonia.";
+    if (info?.missing.includes("street") && streetIncomplete(extra.street)) local.street = "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
     if (info?.missing.includes("email")) {
       if (!extra.email.trim()) local.email = "Escribe tu correo.";
       else if (!EMAIL_RE.test(extra.email.trim())) local.email = "Revisa el correo.";
@@ -120,6 +126,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
       phone: extra.phone,
       email: extra.email,
       colonia,
+      street: info?.missing.includes("street") ? extra.street : undefined,
       interior: extra.interior,
       references: extra.references,
     });
@@ -129,14 +136,14 @@ export default function PersonalEnvio({ token }: { token: string }) {
     const local: AddressFieldErrors = {};
     const a = address;
     if (a.recipientName.trim().length < 3) local.recipientName = "Escribe el nombre completo de quien recibe.";
-    if (phoneDigits(a.phone).length !== 10) local.phone = "El teléfono debe tener 10 dígitos.";
+    if (normalizePhone(a.phone).length !== 10) local.phone = "El teléfono debe tener 10 dígitos.";
     if (!a.email.trim()) local.email = "Escribe tu correo.";
     else if (!EMAIL_RE.test(a.email.trim())) local.email = "Revisa el correo.";
     if (a.postalCode.length !== 5) local.postalCode = "El código postal tiene 5 dígitos.";
     if (!a.state.trim()) local.state = "Falta el estado.";
     if (!a.city.trim()) local.city = "Falta la ciudad o municipio.";
     if (!a.colonia.trim()) local.colonia = "Falta la colonia.";
-    if (a.street.trim().length < 4) local.street = "Escribe la calle y el número.";
+    if (streetIncomplete(a.street)) local.street = "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
     setErrors(local);
     if (Object.keys(local).length) return setError("Revisa los campos marcados.");
     setError(null);
@@ -255,6 +262,21 @@ export default function PersonalEnvio({ token }: { token: string }) {
                 value={extra.recipientName}
                 onChange={(e) => setExtra({ ...extra, recipientName: e.target.value })}
                 autoComplete="name"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-slate-900 sm:text-sm"
+              />
+            </Field>
+          ) : null}
+          {info.missing.includes("street") ? (
+            <Field
+              label="Calle y número exterior"
+              hint="En tu pedido de Palmstreet tu calle no trae el número de tu casa. Escríbela completa; si no tiene número, pon «S/N»."
+              error={errors.street}
+            >
+              <input
+                value={extra.street}
+                onChange={(e) => setExtra({ ...extra, street: e.target.value })}
+                autoComplete="address-line1"
+                placeholder="Av. Revolución 1234"
                 className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-slate-900 sm:text-sm"
               />
             </Field>
@@ -402,7 +424,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
 function MaskedRows({ masked: m, missing }: { masked: MaskedAddress; missing: Missing[] }) {
   const rows: [string, string | null][] = [
     ["Recibe", missing.includes("recipientName") ? null : m.recipientName],
-    ["Calle", m.street ? `${m.street}${m.interior ? " · con interior" : ""}` : null],
+    ["Calle", missing.includes("street") ? null : m.street ? `${m.street}${m.interior ? " · con interior" : ""}` : null],
     ["Colonia", missing.includes("colonia") ? null : m.colonia],
     ["Ciudad", m.city && m.state ? `${m.city}, ${m.state}` : m.city ?? m.state],
     ["C.P.", m.postalCode],
@@ -412,7 +434,7 @@ function MaskedRows({ masked: m, missing }: { masked: MaskedAddress; missing: Mi
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
       {rows
-        .filter(([label, value]) => value || label === "Teléfono" || label === "Colonia" || label === "Recibe" || label === "Correo")
+        .filter(([label, value]) => value || label === "Teléfono" || label === "Colonia" || label === "Recibe" || label === "Correo" || label === "Calle")
         .map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-slate-500">{label}</dt>

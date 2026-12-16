@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { loadSales, setShipped, type Sale, type SaleBuyer, type SaleChannel } from "@/lib/sales/center";
-import { guideRemarks, jtPayload, LIMITS, validateAddress, type AddressFieldErrors, type AddressInput, type JtGuidePayload, type Parcel, type ParcelPreset } from "./address";
+import { guideRemarks, jtPayload, LIMITS, streetIncomplete, validateAddress, type AddressFieldErrors, type AddressInput, type JtGuidePayload, type Parcel, type ParcelPreset } from "./address";
 import { jtBatchWorkbook } from "./jtExcel";
 import { PLATFORM, pickAddress, upsertAddress } from "./links";
 import { buildParcel, getShippingSettings } from "./shipments";
@@ -102,8 +102,8 @@ export function missingOf(address: AddressInput | null): MissingField[] {
   if (!/^\d{10}$/.test(address.phone ?? "")) missing.push("phone");
   if (!/^\d{5}$/.test(address.postalCode ?? "")) missing.push("postalCode");
   if (!(address.colonia ?? "").trim()) missing.push("colonia");
-  // Calle con letras (no solo un número o el C.P.: «72777», «19»).
-  if ((address.street ?? "").trim().length < 4 || !/[a-záéíóúñü]/i.test(address.street ?? "")) missing.push("street");
+  // Calle con letras y número exterior o «S/N» (no «72777», «19», «Calle secundaria Luis»).
+  if (streetIncomplete(address.street)) missing.push("street");
   return missing;
 }
 

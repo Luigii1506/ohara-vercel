@@ -635,9 +635,11 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
 - Cómo llega la dirección: **link personal** `/envio/<token>` (`PersonalEnvio.tsx`, 7 días; uno nuevo anula
   los anteriores; se cuentan aperturas `openCount`) o **formulario abierto** `/envio` (el que se anuncia en el
   live / WhatsApp). **Sin código** (decisión del dueño 2026-12-14): pide SOLO lo que Palmstreet no da (`mode:
-  "extras"`: usuario, teléfono, **correo** (obligatorio desde 2026-12-15; J&T no lo pide, lo queremos nosotros), colonia, interior/referencias opcionales) y `submitOpen` lo guarda al instante a
+  "extras"`: usuario, quién recibe, teléfono, **correo** (obligatorio desde 2026-12-15; J&T no lo pide, lo queremos nosotros), C.P. + colonia de la lista, **calle y número** (desde 2026-12-15), interior/referencias opcionales) y `submitOpen` lo guarda al instante a
   nombre de ese usuario (`resolveBuyer`: snapshot o sus órdenes) juntándolo con su `PlatformShippingSnapshot`
-  (`applyExtras`). Sin dirección de Palmstreet todavía: espera en el registro y se junta cuando la extensión la
+  (`applyExtras`: Palmstreet manda; su calle/nombre solo llenan si allá faltan). Sin NADA nuestro (ni Palmstreet ni
+  guardada): con eso ya es dirección completa (estado y ciudad del C.P., `saveExtrasAlone`) en `pendingReview` (el
+  formulario abierto no comprueba quién es). Registros viejos sin calle esperan y se juntan cuando la extensión la
   lea (`applyPendingExtras`, también por usuario; «Dio su teléfono» en Por confirmar). Teléfono distinto al
   guardado o «A otra dirección» (completa) = `pendingReview` (el dueño la acepta antes de la guía: nadie desvía un
   paquete ajeno). La respuesta es igual siempre y NUNCA muestra datos. Los `!envio 1234` viejos siguen
@@ -645,7 +647,8 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
 - **Link personal = datos TAPADOS** (`lib/shipping/mask.ts`: «Juan P. P.», «Av. Ins••• #•••», CP «03•••»,
   tel «••••78»; ciudad y estado completos). Base: la dirección guardada o, si no hay, la de Palmstreet
   (`baseFor`). «Sí, son mis datos» (`mode: "confirm"`) SOLO llena lo que falta (`missingOf`: quién recibe,
-  teléfono, colonia, correo; interior/referencias si estaban vacíos). El correo es obligatorio en los formularios
+  teléfono, colonia, correo, y **calle y número** si la de Palmstreet no trae número; interior/referencias si estaban
+  vacíos). Sin nada nuestro, el link enseña el formulario completo (el C.P. llena estado, ciudad y colonias). El correo es obligatorio en los formularios
   del comprador (`validateAddress(…, { requireEmail })`); el panel del dueño y la guía no lo exigen: no se puede cambiar lo tapado así.
   «Corregir» = dirección completa de nuevo; si ya había una guardada distinta queda `pendingReview` +
   `previous` y `prepareGuide` NO hace guía hasta que el dueño la acepte («Está bien, usarla» = `review_ok`).
@@ -711,6 +714,15 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     si no, null y se pide. El tablero (`verifyColonias`) pone el nombre oficial o marca «falta colonia» (no entra al Excel).
     /envio pide C.P. + colonia de una lista (`components/shipping/ColoniaPicker.tsx`, «No aparece mi colonia» = escrita,
     el panel la revisa); el link personal la pide si la de la base no es oficial. `/api/envio/cp/<cp>` es dinámica (CDN 1 día).
+  - **Calle completa** (`streetIncomplete`, `lib/shipping/address.ts`, la MISMA regla en tablero, links, formularios y
+    ficha): letras + número exterior o «S/N» («Calle secundaria Luis», «72777», «Canal» = falta). Línea 2 «SN» de
+    Palmstreet = «S/N» de la calle. Si la de Palmstreet no trae número y la guardada (mismo C.P.) sí, `palmstreetFirst` usa
+    la guardada (se la pidió el link). Lo que viene de Palmstreet sin pedírselo se guarda aunque falte el número
+    (`validateAddress(…, { baseStreet })`) para no perder su teléfono; el panel lo marca.
+  - **Teléfono**: un solo formato, 10 dígitos de México como texto (`normalizePhone`: quita +52, 52 1, 0052, 044/045,
+    01, espacios, «=» y «.0» de Excel; «5.29E+11» escrito como texto = vacío). Así va al Excel de J&T (celda de texto) y a
+    «Llenar en J&T». Teléfonos/correos del dueño en Excel: `npm run shipping:import-contacts -- --file=… [--dry]`
+    (solo llena vacíos; con dirección de Palmstreet crea la guardada `owner`; repetible).
   - **Dirección limpia** (caso Ozen 2026-12-15: escribió su calle otra vez en «Número interior»): `interiorRepeatsStreet`
     borra el interior repetido (también «21» si la calle ya dice «interior 21») al guardar y en la guía. El panel del envío
     (`ColoniaCheck`) avisa si la colonia no es del C.P. y deja elegir.

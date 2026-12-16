@@ -119,7 +119,8 @@ export async function generateProfiles(platform: string, viewers: ViewerRow[], m
     schema: SCHEMA,
     system: SYSTEM,
     prompt,
-    maxTokens: 6000,
+    // ~2k por persona (frases, momentos, datos…): con 6000 fijos un lote de 5 se cortaba.
+    maxTokens: Math.max(6000, viewers.length * 2_000),
   });
   const profiles = new Map<string, LiveViewerProfile>();
   for (const raw of data.profiles ?? []) {

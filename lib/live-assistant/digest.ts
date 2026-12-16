@@ -105,7 +105,7 @@ export async function digestRound(summary: string, previous: LiveDigestData, lin
     schema: SCHEMA,
     system: SYSTEM,
     prompt,
-    maxTokens: 3000,
+    maxTokens: 6000,
   });
 
   // Hora de cada mensaje citado (para "hace N min" y para caducar preguntas).

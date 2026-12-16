@@ -24,17 +24,6 @@ export const MYSTERY_TEAR_TO_CARD_MS = 1_100;
 /** Lo mínimo que la carta se queda en pantalla (leer nombre y valor, y que el comprador tome captura). */
 export const MYSTERY_MIN_AFTER_MS = 12_000;
 /**
- * Con fila (decisión del dueño 2026-12-15): si un sobre esperaría más de
- * MYSTERY_RUSH_WAIT_MS para empezar, la carta se queda MYSTERY_RUSH_AFTER_MS.
- * La «venta» sale SIEMPRE en el primer sobre de cada compra; solo los sobres
- * extra de una misma compra van directo a la apertura. Cada
- * MYSTERY_RUSH_BREATHER_EVERY sobres directos seguidos, uno vuelve a llevar la
- * venta (respiro en una compra de muchos sobres).
- */
-export const MYSTERY_RUSH_WAIT_MS = 30_000;
-export const MYSTERY_RUSH_AFTER_MS = 8_000;
-export const MYSTERY_RUSH_BREATHER_EVERY = 10;
-/**
  * Un reposo (acción de Ohara chan) nunca se corta: el overlay no empieza una
  * acción si la siguiente compra llega antes de que termine (+ este margen), y
  * el servidor anuncia cada compra con aviso suficiente para que la acción que
@@ -53,8 +42,8 @@ export function mysteryLeadMs(videos: MysteryVideos | null): number {
 
 /** Ningún sobre dura más que esto (un video larguísimo no congela la fila). */
 export const MYSTERY_MAX_REVEAL_MS = 60_000;
-/** Respiro entre una revelación y la siguiente: la anterior sale completa (0.7 s) y Ohara chan vuelve a reposo antes del siguiente sobre. */
-export const MYSTERY_GAP_MS = 2_500;
+/** Respiro entre una revelación y la siguiente (1 s, decisión del dueño): la anterior sale (0.7 s) y Ohara chan vuelve a reposo antes del siguiente sobre. */
+export const MYSTERY_GAP_MS = 1_000;
 
 export type MysteryTiming = { introMs: number; cardMs: number; durationMs: number };
 export const MYSTERY_DEFAULT_TIMING: MysteryTiming = { introMs: 0, cardMs: MYSTERY_CARD_MS, durationMs: MYSTERY_REVEAL_MS };
@@ -177,32 +166,19 @@ const videoMs = (videos: MysteryVideos, slot: MysteryVideoSlot) => {
   return clampMs(ms, 0, 20_000);
 };
 
-export type MysteryPace = "normal" | "rush" | "breather";
-
-/**
- * Ritmo de un sobre según la fila: `waitMs` = cuánto esperaría para empezar;
- * `directInARow` = sobres seguidos sin «venta» justo antes de él.
- */
-export function mysteryPace({ waitMs, directInARow, hasSale }: { waitMs: number; directInARow: number; hasSale: boolean }): MysteryPace {
-  if (waitMs < MYSTERY_RUSH_WAIT_MS) return "normal";
-  if (hasSale && directInARow >= MYSTERY_RUSH_BREATHER_EVERY) return "breather";
-  return "rush";
-}
-
 /**
  * Tiempos de un sobre según los videos que haya (null = sin videos: el sobre
- * animado de siempre). `firstPack` = primer sobre de la orden: SIEMPRE lleva
- * «venta». `pace`: rush = la carta 8 s y los sobres extra sin «venta»;
- * breather = con «venta» aunque no sea el primer sobre de su orden.
+ * animado de siempre). Cada sobre lleva el ciclo COMPLETO, haya fila o no
+ * (decisión del dueño 2026-12-15): venta → apertura → carta (mín. 12 s) y la
+ * reacción entera. Nada se corta ni se salta.
  */
 export function mysteryTiming(
   videos: MysteryVideos | null,
-  { firstPack, tier, hasCard, pace = "normal" }: { firstPack: boolean; tier: MysteryTier; hasCard: boolean; pace?: MysteryPace }
+  { tier, hasCard }: { tier: MysteryTier; hasCard: boolean }
 ): MysteryTiming {
   if (!videos) return MYSTERY_DEFAULT_TIMING;
-  const withSale = firstPack || pace === "breather";
-  const introMs = withSale ? videoMs(videos, "sale") : 0;
-  const hold = pace === "rush" ? MYSTERY_RUSH_AFTER_MS : MYSTERY_MIN_AFTER_MS;
+  const introMs = videoMs(videos, "sale");
+  const hold = MYSTERY_MIN_AFTER_MS;
   let openMs = MYSTERY_CARD_MS; // sin video de apertura: el sobre animado
   if (videos.opening) {
     const length = videoMs(videos, "opening");

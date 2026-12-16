@@ -32,7 +32,7 @@ import {
 } from "@/lib/live-stream/mystery";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 import { isLiveSandbox } from "@/lib/live-stream/sandbox";
-import { getLiveOverlayToken } from "@/lib/live-overlay/token";
+import { getLiveOverlayPreviewToken, getLiveOverlayToken } from "@/lib/live-overlay/token";
 
 /**
  * Mystery packs (/studio/mystery). Solo ADMIN (middleware de /api/admin).
@@ -109,6 +109,9 @@ export async function POST(request: NextRequest) {
   try {
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     let overlay = false;
+    // La vista previa (iframe) tiene su propio canal: sin este aviso se entera hasta 15 s
+    // tarde y el video de venta arranca a la mitad para alcanzar la hora.
+    let preview = false;
     let result: unknown = null;
     switch (body.op) {
       case "save_pool": {
@@ -202,19 +205,26 @@ export async function POST(request: NextRequest) {
           obs: body.obs === true,
         });
         result = out;
-        overlay = out.obs; // la vista previa se entera sola (sondeo); OBS de inmediato
+        overlay = out.obs; // OBS solo si la prueba también va allá
+        preview = true;
         break;
       }
       case "test_clear": {
         const out = await clearMysteryTests();
         result = out;
         overlay = out.obs;
+        preview = true;
         break;
       }
       default:
         throw new MysteryError("op desconocida");
     }
-    if (overlay) await pushOverlayState();
+    const main = getLiveOverlayToken();
+    const previewToken = getLiveOverlayPreviewToken();
+    await Promise.all([
+      overlay ? pushOverlayState(main) : null,
+      (preview || overlay) && previewToken && previewToken !== main ? pushOverlayState(previewToken) : null,
+    ]);
     return NextResponse.json({ ok: true, ...(result as object | null) });
   } catch (error) {
     return fail(error);

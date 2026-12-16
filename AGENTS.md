@@ -479,17 +479,19 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
 - Overlay: `getOverlayMystery` pega `state.mystery` al leer (`board` si `showBoard`, `reveals` en curso o por venir).
   `components/live-overlay/scenes/MysteryReveal.tsx`: escena (15.8 s sin videos) DENTRO de la zona segura (sobre que tiembla →
   estalla → la carta gira → sello/rayos/confeti según tier, nombre, CÓDIGO grande, "Vale ≈ $X MXN" SIEMPRE, y «📸 ¡Toma captura!»
-  1.4 s después: la carta se queda mín. 12 s, `MYSTERY_MIN_AFTER_MS`). Entre sobres hay 2.5 s de respiro (`MYSTERY_GAP_MS`). Un solo
+  1.4 s después: la carta se queda mín. 12 s, `MYSTERY_MIN_AFTER_MS`). Entre sobres hay 1 s de respiro (`MYSTERY_GAP_MS`, dueño 2026-12-15). Un solo
   reloj con retraso negativo fijado al montar: recargar retoma en el mismo punto. Mientras revela, el HUD de la zona
   segura se oculta. Cada sobre sale UNA sola vez (el dueño no quiere repeticiones: parecen otra venta). `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
 - **Compras de prueba (también en producción)**: `/studio/mystery` → pestaña **Overlay** (`MysteryTestLab.tsx`): vista previa
   del overlay en iframe (`getLiveOverlayPreviewToken()` = `<LIVE_OVERLAY_TOKEN>-sandbox`, válido siempre; lienzo 710×1265) +
-  «1 sobre» / «3 sobres» / «Ráfaga» (5 compras) eligiendo qué sale (al azar, normal, buena, hit, agotado). `op: test_buy |
+  «1 sobre» / «3 sobres» / «Ráfaga» (5 compras) eligiendo qué sale (al azar, normal, buena, hit, producto del pool, agotado). `op: test_buy |
   test_clear`, `GET ?tests=1` (`createMysteryTestPurchases`): sorteos con `liveId: sandbox-local`, `platform: "test"`,
   `orderId` NEGATIVO (sin orden) y `poolCardId` null (cartas del pool copiadas, o del catálogo si está vacío): no tocan
   pool, carpeta, Ventas, Resultados, Empaque ni salud; se borran solas a los 10 min. «También en OBS» = `platform:
   "test-obs"`: el overlay de OBS también la pinta (`overlayScope`), detrás de lo real (rechaza si hay sobres reales en
-  fila). La vista previa enseña los videos aunque la capa esté apagada en OBS.
+  fila). La vista previa enseña los videos aunque la capa esté apagada en OBS. Cada prueba le avisa a la vista previa por su
+  canal (`pushOverlayState(previewToken)`): con el WebSocket conectado el sondeo es cada 15 s y, sin aviso, el video de venta
+  arrancaba a la mitad para alcanzar su hora.
 - Sandbox local: Live Desk → Fila de prueba → «Mystery» (usa el `productMatch` del pool activo; saca cartas de verdad y
   «Borrar todas» las regresa). Las órdenes `sandbox-local` solo se sortean en local y solo las ve el overlay de prueba.
 - Admin (`components/mystery/MysteryAdminClient.tsx`): arriba siempre el pool elegido (selector), el interruptor
@@ -554,15 +556,12 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   en `scenes/MysteryExtras.tsx`: 2 `<video>` que se pasan la estafeta con fundido de 160 ms, bolsa barajada sin repetir el
   último, vigilante = duración + 2 s; tapado por venta/apertura se pausa y al volver arranca uno nuevo desde el cuadro 0;
   admin: «Subir reposos», varios a la vez, `op: idle_clip`; **ritmo** (dueño 2026-12-15): al acabar una acción se congela
-  en la pose neutral 0.12 s antes del final —hay clips de IA que terminan en negro— y descansa 2 s; NUNCA empieza una acción
+  en la pose neutral 0.12 s antes del final —hay clips de IA que terminan en negro— y descansa 1 s; NUNCA empieza una acción
   que no alcance a terminar antes de la siguiente compra (`nextRevealAt`): espera neutral; el servidor agenda cada compra con
   `mysteryLeadMs` = acción más larga + 1.2 s (~6.3 s) para que la que iba a la mitad termine: la venta entra siempre desde neutral;
-  después de cada apertura descansa en neutral antes de seguir); `idle` único = respaldo (video o imagen fija), `sale` al llegar la compra (va al estante; 1 vez por
-  orden), `opening` cada sobre (`tearAtMs` = segundo en que se rompe; NINGÚN reposo puede mostrar un sobre: el 14 y el 17 de Ohara chan se quitaron por eso), `hit|good|normal` cuando sale la carta, `soldOut`.
-  **Con fila** (decisión del dueño 2026-12-15; `mysteryPace` + `queueState`): si el sobre esperaría ≥30 s para empezar la carta
-  se queda 8 s. La venta sale SIEMPRE en el primer sobre de cada compra (cada comprador la ve al menos una vez); solo los
-  sobres extra de la misma compra van DIRECTO a la apertura (~13.6 s c/u en vez de ~24) y cada 10 directos seguidos uno
-  vuelve a llevar la venta (respiro). Sin fila: completo como siempre. Sin videos no cambia nada.
+  después de cada apertura descansa en neutral antes de seguir); `idle` único = respaldo (video o imagen fija), `sale` en cada sobre (va al estante), `opening` cada sobre (`tearAtMs` = segundo en que se rompe; NINGÚN reposo puede mostrar un sobre: el 14 y el 17 de Ohara chan se quitaron por eso), `hit|good|normal` cuando sale la carta, `soldOut`.
+  **Ciclo completo por sobre** (decisión del dueño 2026-12-15): CADA sobre lleva venta → apertura → carta (mín. 12 s) y la
+  reacción entera, haya fila o no; nada se corta ni se salta (una compra de 3 sobres = 3 ciclos completos, uno por uno).
   **Tiempos por sobre** (`mysteryTiming`, fijados al sortear en `MysteryDraw.introMs/cardMs/durationMs`): venta hasta
   `introMs` → apertura → la carta sale 1.1 s después de romperse (`cardMs`) → reacción (mín. 12 s, máx. 60 s el sobre). La fila
   (`nextRevealSlot`, repeticiones, `compactRevealQueue`) usa la duración de cada sobre. Sin videos = los 11 s de siempre.

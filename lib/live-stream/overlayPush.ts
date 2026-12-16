@@ -7,8 +7,7 @@ import { getLiveOverlayToken } from "@/lib/live-overlay/token";
  * worker para que los votos se vean al instante. Sin socket configurado no
  * hace nada: el overlay lo verá en su siguiente polling. Nunca lanza.
  */
-export async function pushOverlayState(): Promise<void> {
-  const token = getLiveOverlayToken();
+export async function pushOverlayState(token: string | null = getLiveOverlayToken()): Promise<void> {
   if (!token || !process.env.LIVE_WORKER_BROADCAST_URL || !process.env.LIVE_BROADCAST_SECRET) return;
   try {
     const state = await getLiveOverlayState(token);

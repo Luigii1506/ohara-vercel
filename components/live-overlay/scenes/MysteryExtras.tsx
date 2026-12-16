@@ -279,7 +279,7 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
  *
  * Ritmo (decisiones del dueño 2026-12-15, «hace muchas cosas rápido» / «que no choquen con las aperturas»):
  * - Al acabar una acción se congela en la pose neutral (un poco ANTES del último cuadro: hay clips de IA
- *   que terminan en negro) y descansa 2 s antes de la siguiente (decisión del dueño).
+ *   que terminan en negro) y descansa 1 s antes de la siguiente (decisión del dueño).
  * - NUNCA empieza una acción que no alcance a terminar antes de la siguiente compra (`nextRevealAt`,
  *   hora del servidor): se queda neutral esperando. El servidor agenda cada compra con aviso suficiente
  *   (mysteryLeadMs) para que la acción que ya iba a la mitad termine; así la venta siempre entra desde
@@ -288,8 +288,8 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
  * Sin audio. Un clip que no carga se salta; si un video se atora, un vigilante avanza solo.
  */
 const IDLE_FADE_MS = 160;
-const IDLE_REST_MIN_MS = 2_000;
-const IDLE_REST_MAX_MS = 2_000;
+const IDLE_REST_MIN_MS = 1_000;
+const IDLE_REST_MAX_MS = 1_000;
 /** Se congela este tanto antes del final (clips que terminan en un cuadro negro: el 6 y el 9 de Ohara chan). */
 const IDLE_TAIL_S = 0.12;
 const restMs = () => IDLE_REST_MIN_MS + Math.random() * (IDLE_REST_MAX_MS - IDLE_REST_MIN_MS);

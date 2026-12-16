@@ -53,8 +53,8 @@ export function mysteryLeadMs(videos: MysteryVideos | null): number {
 
 /** Ningún sobre dura más que esto (un video larguísimo no congela la fila). */
 export const MYSTERY_MAX_REVEAL_MS = 60_000;
-/** Respiro entre una revelación y la siguiente: la anterior sale completa (0.7 s) y Ohara chan vuelve a reposo antes del siguiente sobre. */
-export const MYSTERY_GAP_MS = 2_500;
+/** Respiro entre una revelación y la siguiente (1 s, decisión del dueño): la anterior sale (0.7 s) y Ohara chan vuelve a reposo antes del siguiente sobre. */
+export const MYSTERY_GAP_MS = 1_000;
 
 export type MysteryTiming = { introMs: number; cardMs: number; durationMs: number };
 export const MYSTERY_DEFAULT_TIMING: MysteryTiming = { introMs: 0, cardMs: MYSTERY_CARD_MS, durationMs: MYSTERY_REVEAL_MS };

@@ -49,7 +49,7 @@ import {
 } from "@/components/shipping/extensionBridge";
 import { customerHref } from "@/lib/customers/links";
 import type { AddressFieldErrors, JtGuidePayload, Parcel, ParcelPreset } from "@/lib/shipping/address";
-import { guideRemarks, REMARKS_MAX, type ContentProduct, type DeclaredLine } from "@/lib/shipping/address";
+import { guideRemarks, LABEL_REMARKS_MAX, type ContentProduct, type DeclaredLine } from "@/lib/shipping/address";
 import { matchColonia } from "@/lib/shipping/colonia";
 import type {
   BoardBuyer,
@@ -1377,13 +1377,13 @@ export function ShipmentPanel({
             </div>
             <div className="flex flex-col gap-1 rounded-lg bg-zinc-100/70 px-3 py-2">
               <span className="flex justify-between text-[11px] font-medium text-zinc-500">
-                Así sale en «Observaciones» de la guía
+                Así sale impreso en la etiqueta
                 <span className={cn("tabular-nums", remarksPreview.truncated && "text-rose-600")}>
-                  {Math.min(remarksPreview.text.length, REMARKS_MAX)}/{REMARKS_MAX}
+                  {remarksPreview.text.length}/{LABEL_REMARKS_MAX}
                 </span>
               </span>
               <span className="break-words text-xs text-zinc-800">{remarksPreview.text}</span>
-              {remarksPreview.truncated ? <span className="text-[11px] text-rose-600">No cabe todo: junta productos o acorta nombres.</span> : null}
+              {remarksPreview.truncated ? <span className="text-[11px] text-rose-600">No cabe en la etiqueta: lo que pase de {LABEL_REMARKS_MAX} letras no se imprime. Junta productos o acorta nombres.</span> : null}
             </div>
             <span className={cn("text-[11px]", saveState === "error" ? "text-rose-600" : "text-zinc-400")}>
               {saveState === "error"

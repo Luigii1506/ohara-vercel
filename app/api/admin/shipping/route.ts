@@ -38,9 +38,19 @@ const buyerOf = (body: Record<string, unknown>) => ({
   username: String(body.username ?? "").replace(/^@+/, "").trim(),
 });
 
-/** Mensaje para el chat de Palmstreet. Una sola línea: ahí Enter = enviar. */
+/**
+ * Mensaje para el chat de Palmstreet (plantilla del dueño 2026-12-16). Lleva saltos de línea: la extensión lo
+ * pone directo en la caja (no teclea Enter) y el link queda solo en su renglón para que se pueda tocar.
+ */
 const linkMessage = (username: string, url: string) =>
-  `Hola @${username} 👋 Soy Ohara TCG. Para mandarte tus compras necesito confirmar tus datos de envío: ${url} · Es tu link personal (no lo compartas), vence en 7 días. Ahí ves tus datos tapados, los confirmas y agregas tu teléfono. ¡Gracias!`;
+  [
+    `Hola @${username} 👋 Para mandarte tus compras necesito confirmar tus datos de envío:`,
+    "",
+    "LINK:",
+    url,
+    "",
+    "Es tu link personal (no lo compartas), vence en 7 días. Ahí ves tus datos tapados, los confirmas y agregas tu teléfono. ¡Gracias!",
+  ].join("\n");
 
 export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("view") === "form") {

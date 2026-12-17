@@ -126,6 +126,10 @@ export const LIVE_OVERLAY_SCENE_TYPES = [
   "fx",
   "shine",
   "alert",
+  // Pedal → el escáner (/studio/en-vivo/escaner) lee la carta (no se dibuja).
+  "scan",
+  // La carta que leyó el escáner, en grande con su precio (scenes/HitCard.tsx).
+  "hit",
 ] as const;
 
 export type LiveOverlaySceneType = (typeof LIVE_OVERLAY_SCENE_TYPES)[number];

@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, Eye, Loader2, ScanLine, Send, Sparkles, X } from "lucide-react";
+import { Camera, Eye, Flame, Layers, Loader2, ScanLine, Send, Sparkles, X } from "lucide-react";
 import type { LiveScanCard } from "@/app/api/admin/live-card-scan/route";
+import type { LiveOverlayState } from "@/lib/live-overlay/types";
+import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
 
 /**
  * Escáner en vivo: la cámara se ve todo el tiempo y, cuando una carta nueva se
@@ -12,6 +14,12 @@ import type { LiveScanCard } from "@/app/api/admin/live-card-scan/route";
  * "Ver" (local, gratis, ~8 veces por segundo): se compara la zona con el cuadro
  * anterior (¿se mueve?) y con lo último que se reconoció (¿es algo nuevo?).
  * "Reconocer" (servidor): solo cuando hay algo nuevo y quieto.
+ *
+ * Pedal (`scan_hit` en /api/live/device → escena `scan` del overlay): esta
+ * pestaña la escucha, lee la carta (o usa la que ya leyó si no ha cambiado) y
+ * la manda al stream en grande con su precio (escena `hit`,
+ * components/live-overlay/scenes/HitCard.tsx). La búsqueda se queda en los
+ * sets que se están abriendo («Sets que abres», se recuerdan en el navegador).
  */
 
 const SAMPLE_MS = 125;
@@ -19,6 +27,12 @@ const SIG_W = 36;
 const SIG_H = 50;
 const CARD_ASPECT = 63 / 88;
 const HIT_USD = 20;
+const SETS_KEY = "ohara-scan-sets";
+const DEFAULT_SETS = ["OP18", "EB05"];
+/** Sin WebSocket, cada cuánto se revisa si pisaron el pedal. */
+const PEDAL_POLL_MS = 2_000;
+/** Pedal sin carta leída en este tiempo: ya no sale como ¡HIT! */
+const HIT_PENDING_MS = 20_000;
 
 type Zone = { cx: number; cy: number; size: number; landscape: boolean };
 type Tag =
@@ -27,6 +41,9 @@ type Tag =
   | { state: "done"; card: LiveScanCard; versions: LiveScanCard[]; ms: number }
   | { state: "error"; message: string };
 type HistoryItem = { card: LiveScanCard; at: number };
+type HitNotice = { ok: boolean; text: string; at: number };
+
+const normalizeSet = (value: string) => value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 const usd = (n: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n < 10 ? 2 : 0 })
@@ -62,9 +79,33 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const [tag, setTag] = useState<Tag | null>(null);
   const [usdMxn, setUsdMxn] = useState<number | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [sets, setSets] = useState<string[]>(DEFAULT_SETS);
+  const [setDraft, setSetDraft] = useState("");
+  const [hitNotice, setHitNotice] = useState<HitNotice | null>(null);
+  /** Pisaron el pedal: la próxima carta que se lea sale como ¡HIT! */
+  const hitPending = useRef(0); // cuándo pisaron el pedal (0 = no)
+  const lastChange = useRef(1);
+  const tagRef = useRef<Tag | null>(null);
+  tagRef.current = tag;
+  const usdMxnRef = useRef<number | null>(null);
+  usdMxnRef.current = usdMxn;
 
-  const settings = useRef({ auto, variants, toOverlay, stillT, changeT, zone });
-  settings.current = { auto, variants, toOverlay, stillT, changeT, zone };
+  const settings = useRef({ auto, variants, toOverlay, stillT, changeT, zone, sets });
+  settings.current = { auto, variants, toOverlay, stillT, changeT, zone, sets };
+
+  // Sets que abres: se recuerdan en este navegador.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETS_KEY) ?? "null");
+      if (Array.isArray(saved)) setSets(saved.map(String).map(normalizeSet).filter(Boolean).slice(0, 8));
+    } catch {}
+  }, []);
+  const saveSets = useCallback((next: string[]) => {
+    setSets(next);
+    try {
+      localStorage.setItem(SETS_KEY, JSON.stringify(next));
+    } catch {}
+  }, []);
 
   // ---- Cámara ----
   useEffect(() => {
@@ -129,13 +170,57 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     [overlayToken]
   );
 
+  /** La carta al stream en grande, con su precio (escena `hit`). */
+  const pushHit = useCallback(
+    async (card: LiveScanCard) => {
+      if (!overlayToken) {
+        setHitNotice({ ok: false, text: "Falta LIVE_OVERLAY_TOKEN: no se puede mandar al stream", at: Date.now() });
+        return;
+      }
+      const rate = usdMxnRef.current;
+      const priceUsd = card.price !== null && card.priceCurrency === "USD" ? card.price : null;
+      try {
+        const res = await fetch("/api/admin/live-overlay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            token: overlayToken,
+            action: "trigger_scene",
+            type: "hit",
+            props: {
+              card: {
+                name: card.name,
+                code: card.code,
+                imageUrl: card.imageUrl,
+                rarity: card.rarity,
+                alternateArt: card.alternateArt,
+                setTitle: card.setTitle,
+              },
+              priceUsd,
+              valueMxn: priceUsd !== null && rate ? Math.round(priceUsd * rate) : null,
+            },
+          }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setHitNotice({ ok: true, text: `¡HIT! en el stream: ${card.name} (${card.code})`, at: Date.now() });
+      } catch (err: any) {
+        setHitNotice({ ok: false, text: `No se pudo mandar el ¡HIT!: ${err?.message ?? "error"}`, at: Date.now() });
+      }
+    },
+    [overlayToken]
+  );
+
   const showFinal = useCallback(
     (card: LiveScanCard, versions: LiveScanCard[], ms: number) => {
       setTag({ state: "done", card, versions, ms });
       setHistory((h) => (h[0]?.card.id === card.id ? h : [{ card, at: Date.now() }, ...h].slice(0, 50)));
       void pushOverlay(card);
+      // Un pedal viejo (la lectura tardó demasiado) ya no sale.
+      const pendingAt = hitPending.current;
+      hitPending.current = 0;
+      if (pendingAt && Date.now() - pendingAt < HIT_PENDING_MS) void pushHit(card);
     },
-    [pushOverlay]
+    [pushOverlay, pushHit]
   );
 
   // ---- Reconocer ----
@@ -163,16 +248,24 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
       const form = new FormData();
       form.append("file", blob, "frame.jpg");
       form.append("mode", "read");
+      form.append("sets", settings.current.sets.join(","));
       const res = await fetch("/api/admin/live-card-scan", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? "Error al reconocer");
-      if (data.usdMxn) setUsdMxn(data.usdMxn);
+      if (data.usdMxn) {
+        setUsdMxn(data.usdMxn);
+        usdMxnRef.current = data.usdMxn;
+      }
 
       const versions: LiveScanCard[] = data.versions ?? [];
       if (data.card) {
         showFinal(data.card, versions, performance.now() - started);
       } else if (versions.length === 0) {
         setTag(null); // no hay carta
+        if (hitPending.current) {
+          hitPending.current = 0;
+          setHitNotice({ ok: false, text: "Pedal: no vi ninguna carta en el recuadro", at: Date.now() });
+        }
         if (data.recognition && !data.recognition.hasCard) emptySig.current = scanSig.current;
         void pushOverlay(null);
       } else if (!settings.current.variants) {
@@ -190,6 +283,10 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
       }
     } catch (err: any) {
       setTag({ state: "error", message: err?.message ?? "Error" });
+      if (hitPending.current) {
+        hitPending.current = 0;
+        setHitNotice({ ok: false, text: `Pedal: ${err?.message ?? "no se pudo leer la carta"}`, at: Date.now() });
+      }
     } finally {
       busy.current = false;
     }
@@ -221,6 +318,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
       const change = diff(lastScanSig.current);
       const fromEmpty = diff(emptySig.current);
       prevSig.current = sig;
+      lastChange.current = change;
       setMeter({ motion, change });
 
       const s = settings.current;
@@ -249,13 +347,75 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     lastScanSig.current = null;
   }, [zone]);
 
-  // Espacio = escanear ya; Esc = quitar la etiqueta.
+  // ---- ¡HIT! (pedal, botón o tecla H) ----
+  const hitNow = useCallback(() => {
+    const t = tagRef.current;
+    // La carta que ya leyó sigue en el recuadro: sale al instante.
+    if (t?.state === "done" && !busy.current && lastChange.current < settings.current.changeT) {
+      void pushHit(t.card);
+      return;
+    }
+    if (!videoRef.current?.videoWidth) {
+      setHitNotice({ ok: false, text: "Pedal: la cámara no está prendida en esta pestaña", at: Date.now() });
+      return;
+    }
+    hitPending.current = Date.now();
+    // Si ya está leyendo, esa lectura sale como ¡HIT! al terminar.
+    if (!busy.current) forceNext.current = true;
+  }, [pushHit]);
+
+  // Pedal: escucha la escena `scan` del overlay (WebSocket; si no, revisa cada 2 s).
+  const lastScanTrigger = useRef<string | null | undefined>(undefined);
+  const onOverlayState = useCallback(
+    (state: LiveOverlayState) => {
+      const trigger = state.scenes.find((sc) => sc.type === "scan")?.triggeredAt ?? null;
+      // La primera lectura solo marca dónde va (no dispara un pedal viejo).
+      if (lastScanTrigger.current === undefined) {
+        lastScanTrigger.current = trigger;
+        return;
+      }
+      if (!trigger || trigger === lastScanTrigger.current) return;
+      lastScanTrigger.current = trigger;
+      hitNow();
+    },
+    [hitNow]
+  );
+  const { connected: pedalSocket } = useOverlaySocket({ token: overlayToken, onState: onOverlayState });
+  const [pedalPolling, setPedalPolling] = useState(false);
+  useEffect(() => {
+    if (!overlayToken) return;
+    let stop = false;
+    const tick = async () => {
+      try {
+        const res = await fetch(`/api/admin/live-overlay?token=${encodeURIComponent(overlayToken)}`, { cache: "no-store" });
+        const data = await res.json();
+        if (!stop && res.ok && data?.state) {
+          setPedalPolling(true);
+          onOverlayState(data.state);
+        }
+      } catch {
+        if (!stop) setPedalPolling(false);
+      }
+    };
+    void tick();
+    // Con WebSocket basta un respaldo lento.
+    const id = window.setInterval(tick, pedalSocket ? 15_000 : PEDAL_POLL_MS);
+    return () => {
+      stop = true;
+      window.clearInterval(id);
+    };
+  }, [overlayToken, onOverlayState, pedalSocket]);
+
+  // Espacio = escanear ya; H = ¡HIT! al stream; Esc = quitar la etiqueta.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.tagName === "INPUT" || (e.target as HTMLElement)?.tagName === "SELECT") return;
       if (e.code === "Space") {
         e.preventDefault();
         forceNext.current = true;
+      } else if (e.key === "h" || e.key === "H") {
+        e.preventDefault();
+        hitNow();
       } else if (e.key === "Escape") {
         setTag(null);
         void pushOverlay(null);
@@ -263,7 +423,17 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pushOverlay]);
+  }, [pushOverlay, hitNow]);
+
+  const addSet = () => {
+    const next = setDraft
+      .split(/[\s,]+/)
+      .map(normalizeSet)
+      .filter((v) => /^[A-Z]{1,4}\d{1,3}$/.test(v));
+    if (next.length) saveSets(Array.from(new Set([...sets, ...next])).slice(0, 8));
+    setSetDraft("");
+  };
+  const pedalReady = Boolean(overlayToken) && (pedalSocket || pedalPolling);
 
   // ---- Posición de la zona y la etiqueta (en % del video) ----
   const box = videoSize ? zoneRect(zone, videoSize.w, videoSize.h) : null;
@@ -306,6 +476,24 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
               Espacio
             </kbd>
           </button>
+          <button
+            type="button"
+            onClick={hitNow}
+            disabled={!overlayToken}
+            title="Lee la carta del recuadro y la pone en grande en el stream con su precio (también con el pedal)"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-900 transition-colors hover:border-zinc-300 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15 disabled:opacity-50"
+          >
+            <Flame className="h-3.5 w-3.5 text-rose-500" />
+            <span>¡HIT! al stream</span>
+            <kbd className="hidden rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 sm:inline">H</kbd>
+          </button>
+          <span
+            className={`hidden items-center gap-1.5 text-xs md:inline-flex ${pedalReady ? "text-emerald-700" : "text-zinc-400"}`}
+            title={pedalReady ? "El pedal (scan_hit) dispara el ¡HIT! en esta pestaña" : "Sin conexión con el overlay: el pedal no llega"}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${pedalReady ? "bg-emerald-500" : "bg-zinc-300"}`} />
+            Pedal {pedalReady ? "listo" : "sin conexión"}
+          </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-2 text-xs text-zinc-500">
@@ -370,6 +558,18 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                 </div>
               ) : null}
             </div>
+            {hitNotice ? (
+              <div
+                className={`mt-2 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                  hitNotice.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"
+                }`}
+              >
+                <span className="min-w-0 truncate">{hitNotice.text}</span>
+                <button type="button" onClick={() => setHitNotice(null)} aria-label="Cerrar" className="shrink-0 text-current opacity-60 hover:opacity-100">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : null}
             <p className="mt-2 text-xs text-zinc-500">
               Haz clic en cualquier punto del video para centrar el recuadro de lectura donde colocas la carta.
             </p>
@@ -377,6 +577,44 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
 
           {/* Controles + historial */}
           <aside className="flex w-full shrink-0 flex-col gap-4 xl:w-[360px]">
+            <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="flex items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
+                <Layers className="h-3.5 w-3.5 text-zinc-400" />
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Sets que abres</h2>
+              </div>
+              <div className="flex flex-col gap-2 p-4">
+                <div className="flex flex-wrap gap-1.5">
+                  {sets.map((code) => (
+                    <span key={code} className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 pl-2.5 pr-1 text-xs font-medium tabular-nums text-zinc-900">
+                      {code}
+                      <button
+                        type="button"
+                        aria-label={`Quitar ${code}`}
+                        onClick={() => saveSets(sets.filter((c) => c !== code))}
+                        className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                  {sets.length === 0 ? <span className="text-xs text-zinc-400">Todos los sets</span> : null}
+                </div>
+                <input
+                  value={setDraft}
+                  onChange={(e) => setSetDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") addSet();
+                  }}
+                  onBlur={addSet}
+                  placeholder="Agregar set (OP19, EB06…) y Enter"
+                  className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus-visible:border-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15"
+                />
+                <p className="text-[11px] leading-snug text-zinc-400">
+                  Solo busca en estos sets (más rápido y sin confundir alternas de otros). Si la carta no es de aquí, busca en todos.
+                </p>
+              </div>
+            </section>
+
             <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
               <div className="border-b border-zinc-100 px-4 py-2.5">
                 <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Ajustes</h2>

@@ -39,6 +39,7 @@ import { DUEL_BAR_H, DuelBar, DuelSplash } from "@/components/live-overlay/scene
 import MysteryReveal, { MYSTERY_BOARD_H, MysteryBoardStrip, useMysteryPlaying } from "@/components/live-overlay/scenes/MysteryReveal";
 import { MYSTERY_SHOWCASE_H, MysteryShowcase, MysteryVideoLayer } from "@/components/live-overlay/scenes/MysteryExtras";
 import { noteServerTime } from "@/lib/live-overlay/clock";
+import HitCard, { useHitPlaying } from "@/components/live-overlay/scenes/HitCard";
 
 type OverlayCanvasClientProps = {
   token: string;
@@ -660,6 +661,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   const video = state.scenes.find((s: LiveOverlayScene) => s.type === "video");
   const fx = state.scenes.find((s: LiveOverlayScene) => s.type === "fx");
   const shine = state.scenes.find((s: LiveOverlayScene) => s.type === "shine");
+  const hitScene = state.scenes.find((s: LiveOverlayScene) => s.type === "hit");
 
   // Dispara el confeti cuando triggeredAt cambia (dedupe: no se repite en cada
   // poll). Además, por FRESCURA: solo se reproduce si el disparo es reciente,
@@ -985,6 +987,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   // Carrusel "puedes ganar": solo si no hay carta en pantalla.
   const mysteryShowcase = state.currentCard ? null : (state.mystery?.showcase ?? null);
   const mysteryPlaying = useMysteryPlaying(state.mystery);
+  const hitPlaying = useHitPlaying(hitScene);
   const stageH =
     SAFE_ZONE.height -
     (showDuelBar ? DUEL_BAR_H + STAGE_GAP : 0) -
@@ -1357,7 +1360,8 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
             height: SAFE_ZONE.height,
             gap: STAGE_GAP,
             // Mientras se revela un mystery pack, la escena usa toda la zona segura.
-            opacity: mysteryPlaying ? 0 : 1,
+            // (y mientras sale un ¡HIT! del escáner).
+            opacity: mysteryPlaying || hitPlaying ? 0 : 1,
             transition: "opacity 250ms ease",
           }}
         >
@@ -1631,6 +1635,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* Mystery packs: cada sobre comprado se revela solo, uno tras otro */}
         <MysteryReveal mystery={state.mystery} className={hudFont.className} onShown={onMysteryShown} />
+
+        {/* ¡HIT! del escáner: carta que salió en vivo, con su precio (pedal) */}
+        {!mysteryPlaying ? <HitCard scene={hitScene} className={hudFont.className} /> : null}
 
         {/* Agradecimientos (suscripción / propina): también con el break prendido */}
         <QueueKeyframes />

@@ -67,6 +67,10 @@ export type LiveItem = {
   } | null;
   /** Ventas: resumen de Palmstreet o, para los primeros lives, el export de órdenes en su horario. */
   sales: { orders: number; mxn: number | null } | null;
+  buyers: number | null;
+  tipsMxn: number | null;
+  /** Órdenes del live sin enviar (null = live sin órdenes nuestras, antes de conectar la extensión). */
+  unshipped: number | null;
   startedAt: string;
   endedAt: string;
   online: boolean;

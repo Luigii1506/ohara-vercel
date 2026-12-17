@@ -276,11 +276,11 @@ export async function GET(request: NextRequest) {
       prisma.liveStreamDigest.findMany({ where: { platform: P, liveId: { in: liveIds } } }),
       prisma.liveStreamLive.findMany({
         where: { platform: P, liveId: { in: liveIds } },
-        select: { liveId: true, lastSeenAt: true, endedAt: true, platformOrderCount: true, platformGmvCents: true },
+        select: { liveId: true, lastSeenAt: true, endedAt: true, platformOrderCount: true, platformGmvCents: true, platformSummary: true },
       }),
       prisma.liveStreamOrder.findMany({
         where: { platform: P, liveId: { in: liveIds }, status: { not: "REJECTED" } },
-        select: { liveId: true, quantity: true, platformStatus: true, paymentStatus: true },
+        select: { id: true, liveId: true, username: true, quantity: true, platformStatus: true, paymentStatus: true },
       }),
       prisma.$queryRaw<{ liveId: string; username: string; n: number }[]>`
         SELECT "liveId", username, n FROM (
@@ -315,6 +315,30 @@ export async function GET(request: NextRequest) {
       if (list) list.push({ username: t.username, n: t.n });
       else talkersOf.set(t.liveId, [{ username: t.username, n: t.n }]);
     }
+    // Órdenes de cada live que aún no se envían (Mystery = `mystery:<id>`, lo demás `stream:<id>`).
+    const validOrders = buyers.filter((o) => o.liveId && !isPlatformVoided(o));
+    const validIds = validOrders.map((o) => o.id);
+    const [mysteryRows, shippedRows] = validIds.length
+      ? await Promise.all([
+          prisma.mysteryDraw.findMany({ where: { orderId: { in: validIds } }, select: { orderId: true }, distinct: ["orderId"] }),
+          prisma.saleFulfillment.findMany({
+            where: { saleKey: { in: validIds.flatMap((id) => [`stream:${id}`, `mystery:${id}`]) }, shippedAt: { not: null } },
+            select: { saleKey: true },
+          }),
+        ])
+      : [[], []];
+    const mysteryIds = new Set(mysteryRows.map((r) => r.orderId));
+    const shippedKeys = new Set(shippedRows.map((r) => r.saleKey));
+    const unshippedOf = new Map<string, number>();
+    const buyerNamesOf = new Map<string, Set<string>>();
+    for (const o of validOrders) {
+      const key = `${mysteryIds.has(o.id) ? "mystery" : "stream"}:${o.id}`;
+      if (!shippedKeys.has(key)) unshippedOf.set(o.liveId!, (unshippedOf.get(o.liveId!) ?? 0) + 1);
+      const names = buyerNamesOf.get(o.liveId!) ?? new Set<string>();
+      names.add((o.username ?? "").toLowerCase());
+      buyerNamesOf.set(o.liveId!, names);
+    }
+
     const buysOf = new Map<string, { orders: number; units: number }>();
     for (const o of buyers) {
       if (!o.liveId || isPlatformVoided(o)) continue;
@@ -327,7 +351,7 @@ export async function GET(request: NextRequest) {
     const minAt = Math.min(...spans.map((s) => s.firstAt.getTime()));
     const exported = await prisma.platformOrderRecord.findMany({
       where: { platform: P, orderedAt: { gte: new Date(minAt - 10 * 60_000) } },
-      select: { orderNumber: true, orderedAt: true, priceCents: true, quantity: true, status: true },
+      select: { orderNumber: true, orderedAt: true, priceCents: true, quantity: true, status: true, username: true },
     });
     const exportSales = (from: Date, to: Date) => {
       const a = from.getTime() - 10 * 60_000;
@@ -335,7 +359,7 @@ export async function GET(request: NextRequest) {
       const rows = exported.filter((row) => row.orderedAt.getTime() >= a && row.orderedAt.getTime() <= b);
       if (!rows.length) return null;
       const mxn = rows.filter((row) => !/cancel|refund/i.test(row.status ?? "")).reduce((sum, row) => sum + row.priceCents * row.quantity, 0) / 100;
-      return { orders: new Set(rows.map((row) => row.orderNumber)).size, mxn };
+      return { orders: new Set(rows.map((row) => row.orderNumber)).size, mxn, buyers: new Set(rows.map((row) => row.username.toLowerCase())).size };
     };
 
     const now = Date.now();
@@ -355,8 +379,12 @@ export async function GET(request: NextRequest) {
         l?.platformOrderCount != null
           ? { orders: l.platformOrderCount, mxn: l.platformGmvCents ? l.platformGmvCents / 100 : fromExport?.mxn ?? null }
           : fromExport;
+      const summary = (l?.platformSummary ?? null) as { buyerCount?: number; tipsAmount?: number } | null;
       return {
         title: rec?.title ?? null,
+        buyers: summary?.buyerCount ?? buyerNamesOf.get(span.liveId)?.size ?? fromExport?.buyers ?? null,
+        tipsMxn: summary?.tipsAmount ?? null,
+        unshipped: buyerNamesOf.has(span.liveId) ? unshippedOf.get(span.liveId) ?? 0 : null,
         recording: rec
           ? {
               durationSec: rec.durationSec,

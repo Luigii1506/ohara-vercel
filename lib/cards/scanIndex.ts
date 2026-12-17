@@ -4,6 +4,10 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { r2, r2Bucket } from "@/lib/live-stream/recordingArchive";
 import { SCAN_EMBED_DIM, SCAN_EMBED_MODEL, type ScanIndexCard } from "./scanEmbedding";
+import { boosterSetsOfGroup } from "./scanVersions";
+
+/** Cambia si cambia lo que trae cada carta en el JSON del índice (el ETag no lo vería: no cambia ninguna huella). */
+const INDEX_FORMAT = 2;
 
 /**
  * Servidor del escáner por huella: el índice (cartas US + sus huellas) y el registro de lecturas
@@ -18,12 +22,32 @@ const MAX_SAMPLE_BYTES = 3 * 1024 * 1024;
 export async function buildScanIndex(model = SCAN_EMBED_MODEL) {
   const rows = await prisma.cardEmbedding.findMany({
     where: { model, card: US_CARD },
-    select: { vector: true, card: { select: { id: true, code: true, setCode: true, name: true, alternateArt: true } } },
+    select: {
+      vector: true,
+      card: {
+        select: { id: true, code: true, setCode: true, name: true, alternateArt: true, src: true, tcgplayerProductId: true },
+      },
+    },
     orderBy: { cardId: "asc" },
   });
   const cards: ScanIndexCard[] = [];
   const good = rows.filter((r) => r.vector.length === SCAN_EMBED_DIM);
-  for (const r of good) cards.push({ id: r.card.id, code: r.card.code, setCode: r.card.setCode, name: r.card.name, alt: r.card.alternateArt });
+  // De qué booster sale cada carta: el grupo de su producto en el catálogo de TCGplayer (tcgcsv).
+  const productIds = Array.from(
+    new Set(good.map((r) => Number(r.card.tcgplayerProductId)).filter((n) => Number.isInteger(n) && n > 0))
+  );
+  const groups = await prisma.$queryRaw<{ productId: number; groupName: string | null }[]>`
+    SELECT "productId", metadata->>'groupName' AS "groupName" FROM "TcgCatalogProduct" WHERE "productId" = ANY(${productIds})`;
+  const groupOf = new Map(groups.map((g) => [g.productId, g.groupName]));
+  for (const r of good) cards.push({
+      id: r.card.id,
+      code: r.card.code,
+      setCode: r.card.setCode,
+      name: r.card.name,
+      alt: r.card.alternateArt,
+      src: r.card.src.trim(),
+      pack: groupOf.has(Number(r.card.tcgplayerProductId)) ? boosterSetsOfGroup(groupOf.get(Number(r.card.tcgplayerProductId))) : null,
+    });
   const json = Buffer.from(JSON.stringify({ model, dim: SCAN_EMBED_DIM, cards }));
   const pad = (4 - ((4 + json.length) % 4)) % 4;
   const out = Buffer.alloc(4 + json.length + pad + good.length * SCAN_EMBED_DIM);
@@ -40,7 +64,7 @@ export async function buildScanIndex(model = SCAN_EMBED_MODEL) {
 /** Versión barata del índice (para el ETag): cuántas y la última modificada. */
 export async function scanIndexVersion(model = SCAN_EMBED_MODEL) {
   const agg = await prisma.cardEmbedding.aggregate({ where: { model, card: US_CARD }, _count: true, _max: { updatedAt: true } });
-  return `${model}:${agg._count}:${agg._max.updatedAt?.getTime() ?? 0}`;
+  return `${model}:f${INDEX_FORMAT}:${agg._count}:${agg._max.updatedAt?.getTime() ?? 0}`;
 }
 
 /**

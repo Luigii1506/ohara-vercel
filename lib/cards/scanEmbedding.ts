@@ -18,11 +18,16 @@ export const SCAN_EMBED_MODEL = "dinov2-small@224-mask1-clsmean";
 export const SCAN_EMBED_DIM = 768;
 /** Franja «SAMPLE» (fracción del alto) y su gris. */
 export const SCAN_EMBED_MASK = { top: 0.415, height: 0.15, rgb: [124, 116, 104] as const };
+import { packMatcher } from "./scanVersions";
+
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 
-/** Bono de similitud para las cartas de los sets que se abren: empuja, no encierra (lo de la OP12-037). */
-export const SCAN_SET_BONUS = 0.02;
+/**
+ * Bono de similitud para lo que sale de los sobres que abres (`isPackCard`: sets abiertos + versión de booster):
+ * empuja, no encierra (lo de la OP12-037).
+ */
+export const SCAN_SET_BONUS = 0.04;
 
 /** RGB(A) intercalado SIZE×SIZE (la franja ya tapada) → tensor NCHW normalizado. */
 export function pixelsToTensorData(pixels: Uint8ClampedArray | Uint8Array, channels: 3 | 4): Float32Array {
@@ -66,7 +71,17 @@ export function quantize(v: Float32Array): Int8Array {
   return q;
 }
 
-export type ScanIndexCard = { id: number; code: string; setCode: string; name: string; alt: string | null };
+export type ScanIndexCard = {
+  id: number;
+  code: string;
+  setCode: string;
+  name: string;
+  alt: string | null;
+  /** Imagen oficial (para comparar versiones por zonas). */
+  src?: string;
+  /** Sets de booster de los que sale (grupo de TCGplayer); null = sin producto de TCGplayer. Ver `boosterSetsOfGroup`. */
+  pack?: string[] | null;
+};
 export type ScanMatch = { card: ScanIndexCard; score: number; raw: number };
 
 /**
@@ -80,7 +95,7 @@ export function searchIndex(
   opts: { sets?: string[]; k?: number } = {}
 ): ScanMatch[] {
   const dim = query.length;
-  const sets = new Set((opts.sets ?? []).map((s) => s.toUpperCase()));
+  const isPack = packMatcher(opts.sets ?? []);
   const k = opts.k ?? 5;
   const top: ScanMatch[] = [];
   for (let c = 0; c < cards.length; c++) {
@@ -88,7 +103,7 @@ export function searchIndex(
     const off = c * dim;
     for (let i = 0; i < dim; i++) s += query[i] * vectors[off + i];
     const raw = s / 127;
-    const score = raw + (sets.has(cards[c].setCode.toUpperCase()) ? SCAN_SET_BONUS : 0);
+    const score = raw + (isPack(cards[c]) ? SCAN_SET_BONUS : 0);
     if (top.length < k || score > top[top.length - 1].score) {
       top.push({ card: cards[c], score, raw });
       top.sort((a, b) => b.score - a.score);

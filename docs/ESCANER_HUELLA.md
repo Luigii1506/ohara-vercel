@@ -13,7 +13,7 @@ región US**. Así trabajan ManaBox, TCGplayer/Roca, PokeScope y TCG-AR (paper 2
 | 0 · Medir | Cada lectura guarda la foto del recuadro (R2 privado) + lo que dijo Claude + ✓/✗ del dueño (`CardScanSample`). | ✅ |
 | 1 · Sombra | La huella corre junto a Claude en el navegador y solo se registra; el panel «Huella de imagen (prueba)» la enseña. | ✅ |
 | 2 · Manda la huella | Cuando acierte ≥ Claude con 0 errores «seguros»: sale directo al stream; Claude solo para las dudosas. | pendiente |
-| 3 · Versiones | Gold vs Alternate Art (mismo arte, cambia el marco), reimpresiones y sellos: reglas + «versión por confirmar». | pendiente |
+| 3 · Versiones | La huella da el código; entre sus versiones: otro dibujo = huella, casi iguales = zonas, misma imagen = la de tus sobres; «versión por confirmar» si no es claro. | ✅ (en sombra) |
 
 ## Cómo funciona (fase 1)
 
@@ -34,8 +34,9 @@ región US**. Así trabajan ManaBox, TCGplayer/Roca, PokeScope y TCG-AR (paper 2
   da el binario (~5.5 MB para ~7,400 cartas, con ETag). Las cartas que falten (sets nuevos, imagen cambiada) las
   calcula el propio escáner al abrirse y las sube (`?missing=1&before=<id>` + `POST`, ~5 cartas/s; el índice
   completo tardó ~25 min UNA vez): no hay que correr nada.
-- **Búsqueda:** coseno contra TODAS las cartas US + bono `SCAN_SET_BONUS` (0.02) a los «Sets que abres»: empujan, no
-  encierran (el error OP12-037 → OP18-057 era porque hoy Claude solo busca dentro de esos sets).
+- **Búsqueda:** coseno contra TODAS las cartas US + bono `SCAN_SET_BONUS` (0.04) a **lo que sale de tus sobres**
+  (`isPackCard`: la carta está en el grupo de BOOSTER de TCGplayer de un set que abres, `boosterSetsOfGroup`; sin
+  producto de TCGplayer: set + versión base/AA/SP/Manga/TR): empujan, no encierran (el error OP12-037 → OP18-057 era porque hoy Claude solo busca dentro de esos sets).
 - **Medir:** cada `mode=read` crea un `CardScanSample` (foto en `card-scans/<mes>/<uuid>.bin`, extensión que el Worker
   público no sirve). El escáner le agrega lo que dijo Claude y la huella (top 5, tiempo). El dueño marca
   «Claude acertó» / «Era otra» (o elige otra versión en la etiqueta). Resumen: `GET /api/admin/live-card-scan/samples`.
@@ -47,3 +48,34 @@ Con ~150–300 lecturas revisadas (comunes, AA, SP, TR, Manga, Gold y algunas de
 2. Umbrales: similitud mínima T y margen δ contra la segunda (empezar con δ ≈ 0.04) calibrados para **cero**
    aciertos «seguros» equivocados; lo demás va a Claude.
 3. Medir el tiempo real de la huella en la Mac con OBS al aire (el panel lo enseña en ms).
+
+## Versiones (`lib/cards/scanVersions.ts`, `components/live-scan/versionClient.ts`)
+
+Prioridad del dueño (2026-12-17): **lo que sale de los sobres que abre debe salir bien SIEMPRE**; promos con sello
+(Pre-Release, Judge, Release event, Winner…), reimpresiones y aniversarios casi no se escanean.
+
+0. **Qué sale de un sobre lo dice TCGplayer, no `alternateArt`**: la BD tiene como «Alternate Art» del set OP12 promos
+   de LT01, ST-32 y torneos (mismo arte + sello). El índice trae `pack` = sets del grupo de booster de su producto
+   («OP18: …» sí; «… Release Event Cards», starters, LT01 y «Promotion Cards» no). Con eso las 3 «seguras» equivocadas
+   de OP12-027/028 desaparecieron.
+1. Las versiones US del código se agrupan: misma imagen (`TWIN_DIFF`) = gemelas → gana la del sobre, si no la base.
+2. Si la huella prefiere un grupo por ≥ `EMBED_CLEAR` (0.04) es otro dibujo (base vs AA/Manga/SP): decide la huella.
+3. Si quedan casi iguales (sello, marco, firma): **zonas** = se compara la foto solo donde esas versiones difieren
+   (160 px, desenfocada, igualada en luz/color, un reflejo no decide). Una versión que no sale de sobres gana solo si
+   se ve claramente (`PROMO_RATIO`).
+4. **Segura** = la segunda opción queda lejos (`SURE_RATIO`), las gemelas no dejan duda y el código le saca ≥
+   `CODE_SURE_MARGIN` (0.03) a cualquier otro código. Si no: «versión por confirmar» (luego: Claude o elegir con un toque).
+
+Prueba 2026-12-17 con el índice REAL (7,387 cartas US; fotos simuladas: margen, ±6°, reflejo, luz, desenfoque, JPEG):
+
+| 426 cartas de sobre (OP12, OP18, EB05) | Versión correcta | Seguras | Seguras equivocadas |
+|---|---|---|---|
+| Solo huella (sin zonas) | ~85 % | — | — |
+| Huella + zonas + sobres, carta 420–640 px | 98.6 % | 93.5 % | **0** |
+| + votación de 3 cuadros | 99.5 % | 85 % | **0** |
+| + votación, carta chica 300–420 px | 94.2 % | 63 % | **0** |
+
+- **La carta GRANDE en cámara** (escena de zoom) es lo que más ayuda.
+- Lo que falla son cartas de otro código con el MISMO dibujo (reimpresiones OP18-014 / OP14-050): salen «por confirmar».
+- Las promos con sello que en la imagen oficial se ven idénticas a la base salen como la base (decisión: prioridad a los
+  sobres).

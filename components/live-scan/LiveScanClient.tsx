@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Check, Eye, Fingerprint, Flame, Layers, Loader2, ScanLine, Send, Sparkles, X } from "lucide-react";
-import { SCAN_EMBED_MODEL, searchIndex, type ScanMatch } from "@/lib/cards/scanEmbedding";
+import { SCAN_EMBED_MODEL, searchIndex, type ScanIndexCard, type ScanMatch } from "@/lib/cards/scanEmbedding";
 import { CardEmbedder, drawRectified } from "./embedder";
+import { decideVersion, warmFamilies } from "./versionClient";
+import { CODE_SURE_MARGIN, codeMargin, type VersionPick } from "@/lib/cards/scanVersions";
 import { buildMissingEmbeddings, fetchScanIndex, type ScanIndex } from "./scanIndexClient";
 import type { LiveScanCard } from "@/app/api/admin/live-card-scan/route";
 import type { LiveOverlayState } from "@/lib/live-overlay/types";
@@ -55,7 +57,13 @@ type EmbedStatus =
   | { phase: "building"; done: number; total: number }
   | { phase: "ready"; cards: number; device: string | null }
   | { phase: "error"; message: string };
-type ShadowResult = { top: ScanMatch[]; ms: number; rectified: boolean };
+type ShadowResult = {
+  top: ScanMatch[];
+  ms: number;
+  rectified: boolean;
+  /** La versión elegida entre las del mismo código (sobre > zonas > huella). */
+  pick: VersionPick<ScanIndexCard> | null;
+};
 type Shadow = ShadowResult & {
   sampleId: number | null;
   llmCardId: number;
@@ -66,6 +74,15 @@ type Shadow = ShadowResult & {
   choosing: boolean;
 };
 type SampleStats = { total: number; withEmbed: number; embedOk: number; llmOk: number };
+
+/** La respuesta de la huella: la versión elegida primero y luego el resto del top. */
+function shadowAnswer(r: ShadowResult): ScanMatch[] {
+  if (!r.pick) return r.top;
+  const pickId = r.pick.card.id;
+  const hit = r.top.find((m) => m.card.id === pickId);
+  const first: ScanMatch = hit ?? { card: r.pick.card, score: r.top[0]?.score ?? 0, raw: r.top[0]?.raw ?? 0 };
+  return [first, ...r.top.filter((m) => m.card.id !== pickId)];
+}
 
 const postSample = (body: Record<string, unknown>) =>
   fetch("/api/admin/live-card-scan/samples", {
@@ -380,7 +397,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
 
   /**
    * Huella de la carta: se busca y endereza dentro del recuadro con margen (si no se ve clara, el recuadro tal cual)
-   * → las 5 más parecidas de todas las cartas US, con bono a los sets que abres.
+   * → las 5 más parecidas de todas las cartas US, con bono a lo que sale de tus sobres → versión por zonas.
    */
   const shadowEmbed = useCallback(
     async (video: HTMLVideoElement): Promise<ShadowResult | null> => {
@@ -396,8 +413,20 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
       const prepMs = performance.now() - t0;
       const { embedding, ms } = await embedder.embed(canvas);
       const t = performance.now();
-      const top = searchIndex(embedding, index.vectors, index.cards, { sets: settings.current.sets, k: 5 });
-      return { top, ms: Math.round(prepMs + ms + (performance.now() - t)), rectified: Boolean(box) };
+      const sets = settings.current.sets;
+      const top = searchIndex(embedding, index.vectors, index.cards, { sets, k: 10 });
+      if (!top.length) return { top, ms: Math.round(prepMs + ms), rectified: Boolean(box), pick: null };
+      warmFamilies(index, top.slice(1, 3).map((m) => m.card.code));
+      const pick = await decideVersion(
+        index,
+        top[0].card.code,
+        embedding,
+        { source: canvas, w: canvas.width, h: canvas.height, rectified: Boolean(box) },
+        sets
+      )
+        .then((p) => p && { ...p, sure: p.sure && codeMargin(top) >= CODE_SURE_MARGIN })
+        .catch(() => null);
+      return { top: top.slice(0, 5), ms: Math.round(prepMs + ms + (performance.now() - t)), rectified: Boolean(box), pick };
     },
     [zoneRect]
   );
@@ -415,6 +444,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         top: result?.top ?? [],
         ms: result?.ms ?? 0,
         rectified: result?.rectified ?? false,
+        pick: result?.pick ?? null,
         llmCardId,
         llmCode: card.code,
         versions,
@@ -428,11 +458,13 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         llmCardId,
         llmMs: Math.round(llmMs),
         // «|rect» = la carta se encontró y enderezó; «|zona» = se usó el recuadro tal cual.
-        embedModel: result ? `${SCAN_EMBED_MODEL}|${result.rectified ? "rect" : "zona"}` : null,
-        embedMs: result ? Math.round(result.ms) : null,
-        embedTop: result
-          ? result.top.map((m) => ({ cardId: m.card.id, score: Number(m.score.toFixed(4)), raw: Number(m.raw.toFixed(4)) }))
+        // «|rect» = la carta se encontró y enderezó; «|zona» = se usó el recuadro tal cual. Luego cómo se eligió la
+        // versión y si fue segura. embedTop[0] = la respuesta final de la huella (la versión elegida).
+        embedModel: result
+          ? `${SCAN_EMBED_MODEL}|${result.rectified ? "rect" : "zona"}|${result.pick ? `${result.pick.method}:${result.pick.sure ? 1 : 0}` : "-"}`
           : null,
+        embedMs: result ? Math.round(result.ms) : null,
+        embedTop: result ? shadowAnswer(result).map((m) => ({ cardId: m.card.id, score: Number(m.score.toFixed(4)), raw: Number(m.raw.toFixed(4)) })) : null,
       });
     },
     []
@@ -1154,6 +1186,14 @@ function Meter({ label, value, threshold, hint }: { label: string; value: number
 }
 
 /** Huella de imagen (prueba): estado del modelo, qué dijo contra Claude y ✓/✗ del dueño para medir. */
+const VERSION_METHOD: Record<VersionPick<ScanIndexCard>["method"], string> = {
+  unica: "única",
+  gemela: "misma imagen que otra",
+  huella: "otro dibujo",
+  zonas: "por zonas",
+  sobre: "la de tus sobres",
+};
+
 function ShadowPanel({
   status,
   shadow,
@@ -1167,12 +1207,14 @@ function ShadowPanel({
   onMark: (finalCardId: number | null, verdict: "ok" | "wrong") => void;
   onChoose: () => void;
 }) {
-  const best = shadow?.top[0] ?? null;
+  const best = shadow ? shadowAnswer(shadow)[0] ?? null : null;
+  const pick = shadow?.pick ?? null;
   const agree = Boolean(best && shadow && best.card.id === shadow.llmCardId);
   const margin = shadow && shadow.top.length > 1 ? shadow.top[0].score - shadow.top[1].score : null;
   const choices = shadow
     ? [
-        ...shadow.top.map((m) => ({ id: m.card.id, code: m.card.code, label: m.card.alt ?? "" })),
+        ...shadowAnswer(shadow).map((m) => ({ id: m.card.id, code: m.card.code, label: m.card.alt ?? "" })),
+        ...(pick?.alternatives ?? []).map((c) => ({ id: c.id, code: c.code, label: c.alt ?? "" })),
         ...shadow.versions.map((v) => ({ id: Number(v.id), code: v.code, label: v.alternateArt ?? "" })),
       ].filter((c, i, all) => all.findIndex((o) => o.id === c.id) === i)
     : [];
@@ -1222,6 +1264,16 @@ function ShadowPanel({
                   <span className="tabular-nums text-[11px] text-zinc-500">
                     {best.raw.toFixed(3)} · margen {margin !== null ? margin.toFixed(3) : "—"} · {Math.round(shadow.ms)} ms
                     {shadow.rectified ? "" : " · sin enderezar"}
+                  </span>
+                ) : null}
+                {pick ? (
+                  <span
+                    className={`w-fit rounded px-1.5 py-0.5 text-[10px] font-medium ${pick.sure ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}
+                  >
+                    {pick.sure ? "Versión segura" : "Versión por confirmar"} · {VERSION_METHOD[pick.method]}
+                    {!pick.sure && pick.alternatives.length
+                      ? ` (o ${pick.alternatives.map((c) => c.alt ?? "base").slice(0, 2).join(", ")})`
+                      : ""}
                   </span>
                 ) : null}
               </div>

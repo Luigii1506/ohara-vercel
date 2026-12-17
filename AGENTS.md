@@ -892,7 +892,11 @@ La cámara del stream (cenital, arriba de la mesa) ve la carta y una etiqueta mu
   (`CardEmbedding`, índice binario `GET /api/admin/live-card-scan/index` con ETag; las que falten las calcula el escáner
   al abrirse). Preprocesado único en `lib/cards/scanEmbedding.ts` (cambiarlo = cambiar `SCAN_EMBED_MODEL` y recalcular).
   ANTES de la huella se endereza la carta (`lib/cards/scanRectify.ts`, `drawRectified`): sin eso acierta ~15 %, con eso
-  ~92 % (los fallos = misma carta, otra versión). Sets que abres = bono 0.02, no muro. Cada lectura guarda foto (R2
+  ~92 %. **Versión** (`lib/cards/scanVersions.ts`): otro dibujo = huella; casi iguales (sello/marco) = comparar solo las
+  zonas donde difieren; misma imagen = la que sale de tus sobres (`isPackCard`: el grupo de BOOSTER de TCGplayer del producto, NO
+  `alternateArt` —hay promos LT01/ST/torneo etiquetadas «Alternate Art»—; sin producto: set + base/AA/SP/Manga/TR;
+  bono 0.04, no muro). «Segura» o «por confirmar» (prueba con índice real: 0 seguras mal, 98.6 % de versión). Prioridad
+  del dueño: lo de sus sobres SIEMPRE bien; promos con sello casi no se escanean. Cada lectura guarda foto (R2
   `card-scans/…bin`, privada) + Claude + huella en `CardScanSample`; el dueño marca ✓/✗ en el panel «Huella de imagen».
 
 ---

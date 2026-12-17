@@ -1,0 +1,106 @@
+/**
+ * Versión de la carta en el navegador: la huella ya dio el código; aquí se comparan por zonas las versiones US de
+ * ese código (`lib/cards/scanVersions.ts`). Las imágenes oficiales se bajan una vez y su zona queda en memoria.
+ */
+import type { ScanIndexCard } from "@/lib/cards/scanEmbedding";
+import { ZONE_PX, pickVersion, zonePixels, type VersionPick } from "@/lib/cards/scanVersions";
+import type { ScanIndex } from "./scanIndexClient";
+
+const families = new WeakMap<ScanIndex, Map<string, ScanIndexCard[]>>();
+const positions = new WeakMap<ScanIndex, Map<number, number>>();
+
+/** Similitud de la huella con la de una carta del índice (sin bono). */
+function embedScore(index: ScanIndex, embedding: Float32Array, cardId: number) {
+  let pos = positions.get(index);
+  if (!pos) {
+    pos = new Map(index.cards.map((c, i) => [c.id, i]));
+    positions.set(index, pos);
+  }
+  const i = pos.get(cardId);
+  if (i === undefined) return -1;
+  const off = i * index.dim;
+  let s = 0;
+  for (let k = 0; k < index.dim; k++) s += embedding[k] * index.vectors[off + k];
+  return s / 127;
+}
+const zones = new Map<number, Promise<Float32Array | null>>();
+
+export function familyOf(index: ScanIndex, code: string): ScanIndexCard[] {
+  let byCode = families.get(index);
+  if (!byCode) {
+    byCode = new Map();
+    for (const c of index.cards) {
+      const list = byCode.get(c.code);
+      if (list) list.push(c);
+      else byCode.set(c.code, [c]);
+    }
+    families.set(index, byCode);
+  }
+  return byCode.get(code) ?? [];
+}
+
+function zoneCanvas() {
+  return typeof OffscreenCanvas !== "undefined"
+    ? new OffscreenCanvas(ZONE_PX, ZONE_PX)
+    : Object.assign(document.createElement("canvas"), { width: ZONE_PX, height: ZONE_PX });
+}
+
+/** Zona de cualquier imagen/lienzo con la carta COMPLETA (se estira a ZONE_PX×ZONE_PX). */
+export function zoneOf(source: CanvasImageSource, w: number, h: number): Float32Array {
+  const canvas = zoneCanvas();
+  const ctx = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, 0, 0, w, h, 0, 0, ZONE_PX, ZONE_PX);
+  return zonePixels(ctx.getImageData(0, 0, ZONE_PX, ZONE_PX).data);
+}
+
+function refZone(card: ScanIndexCard): Promise<Float32Array | null> {
+  let p = zones.get(card.id);
+  if (!p) {
+    p = (async () => {
+      if (!card.src) return null;
+      const res = await fetch(card.src);
+      if (!res.ok) return null;
+      const bitmap = await createImageBitmap(await res.blob());
+      const z = zoneOf(bitmap, bitmap.width, bitmap.height);
+      bitmap.close();
+      return z;
+    })().catch(() => null);
+    zones.set(card.id, p);
+    // Si falló, que se reintente la próxima vez.
+    p.then((z) => z || zones.delete(card.id));
+  }
+  return p;
+}
+
+/** Baja de antemano las versiones de unos códigos (p. ej. los mejores de la lectura previa). */
+export function warmFamilies(index: ScanIndex, codes: string[]) {
+  for (const code of codes) {
+    const fam = familyOf(index, code);
+    if (fam.length > 1) fam.forEach((c) => void refZone(c));
+  }
+}
+
+/**
+ * Decide la versión. `query` = la carta enderezada (lienzo completo de la carta). Sin enderezar no se puede
+ * comparar por zonas con confianza: sale con `sure: false`.
+ */
+export async function decideVersion(
+  index: ScanIndex,
+  code: string,
+  embedding: Float32Array,
+  query: { source: CanvasImageSource; w: number; h: number; rectified: boolean },
+  sets: string[]
+): Promise<VersionPick<ScanIndexCard> | null> {
+  const fam = familyOf(index, code);
+  if (!fam.length) return null;
+  const loaded = await Promise.all(
+    fam.map(async (card) => ({ card, zone: await refZone(card), embed: embedScore(index, embedding, card.id) }))
+  );
+  const family = loaded.filter((f): f is { card: ScanIndexCard; zone: Float32Array; embed: number } => Boolean(f.zone));
+  if (!family.length) return null;
+  const pick = pickVersion(zoneOf(query.source, query.w, query.h), family, sets);
+  // Una versión cuya imagen no cargó no se comparó: la elección no puede ser «segura».
+  const incomplete = family.length < fam.length;
+  return { ...pick, sure: pick.sure && query.rectified && !incomplete };
+}

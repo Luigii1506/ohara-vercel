@@ -456,6 +456,11 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   de mux.js NO lo abre AVFoundation), lo guarda en `live-downloads/<liveId>-<hmac>/<from>-<to>.mp4` (se reutiliza) y
   regresa un link prefirmado con `attachment`. Máx. 25 min por archivo (/tmp ~512 MB): el live completo va en partes
   de 20 min (`PART_SEC`). El binario entra por `outputFileTracingIncludes` en next.config.mjs.
+- **Historial de lives** (`/studio/historial`, `LivesTab` + `view=lives` de `/api/admin/live-assistant`): TODOS los lives
+  desde el primero (18 nov), juntando los que tienen chat con los que solo tienen repetición (`LiveStreamRecording`; los de
+  antes del 5 dic no tienen chat). Por mes, con números arriba (lives, horas de video, respaldados en R2, vendido), filtro
+  Todos · Con chat · Solo video, y en cada live: horario oficial de Palmstreet, órdenes y $ (resumen de Palmstreet o, sin él,
+  el export de órdenes en la ventana del live: −10 min / +30 min), estado del respaldo y «Video» (ver y bajar en mp4).
 - Panel: `/studio/en-vivo/stream` (minimalista: Compras · Chat · Encuestas · Envíos; depurar en el menú ⋯). Compras = tarjeta
   «Ahora» (Despachar grande, Deshacer, vista del overlay) + lista con ⋯ por orden (rechazar, regresar, VIP, nota); VIPs en
   cajón. Los avisos Turno/Prepárate/Hit ya NO tienen botón (el dueño no los usa; siguen en el teclado). Un live sin latido

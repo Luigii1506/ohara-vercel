@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, FolderOpen, Gift, Loader2, PackageCheck, RefreshCw, Truck } from "lucide-react";
+import { Check, FolderOpen, Gift, Loader2, PackageCheck, RefreshCw, Truck, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   StudioBadge,
@@ -57,6 +57,13 @@ export default function PackingClient() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Lo último que se movió, para «Deshacer» (si el comprador desaparece de la pestaña, se regresa desde aquí). */
+  const [undo, setUndo] = useState<{ keys: string[]; packed: boolean; label: string } | null>(null);
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [undo]);
 
   // Links directos: ?channel=mystery|folder y ?q=<búsqueda>.
   useEffect(() => {
@@ -84,8 +91,9 @@ export default function PackingClient() {
   }, [load]);
 
   /** Empacado sí/no, al momento (si falla, se regresa). */
-  const pack = async (keys: string[], packed: boolean, busyKey: string) => {
+  const pack = async (keys: string[], packed: boolean, busyKey: string, label?: string) => {
     if (!keys.length) return;
+    setUndo(label ? { keys, packed, label } : null);
     const before = data;
     const now = new Date().toISOString();
     setData((d) =>
@@ -104,6 +112,7 @@ export default function PackingClient() {
       if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || "No se pudo guardar");
     } catch (err) {
       setData(before);
+      setUndo(null);
       setError(err instanceof Error ? err.message : "No se pudo guardar");
     } finally {
       setBusy(null);
@@ -236,12 +245,27 @@ export default function PackingClient() {
                 buyer={group.buyer}
                 sales={group.sales}
                 busy={busy}
-                onPack={(keys, packed, busyKey) => pack(keys, packed, busyKey)}
+                onPack={(keys, packed, busyKey, label) => pack(keys, packed, busyKey, label)}
               />
             ))}
           </ul>
         )}
       </StudioCard>
+
+      {undo ? (
+        <div className="fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 sm:bottom-6">
+          <div className="flex items-center gap-3 rounded-lg bg-zinc-900 py-2 pl-4 pr-2 text-sm text-white shadow-lg">
+            <span className="truncate">{undo.label}</span>
+            <button
+              type="button"
+              onClick={() => pack(undo.keys, !undo.packed, "undo")}
+              className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-amber-300 hover:bg-white/10"
+            >
+              <Undo2 className="h-3.5 w-3.5" /> Deshacer
+            </button>
+          </div>
+        </div>
+      ) : null}
     </StudioPage>
   );
 }
@@ -255,14 +279,17 @@ function BuyerRow({
   buyer: SaleBuyer | undefined;
   sales: Sale[];
   busy: string | null;
-  onPack: (keys: string[], packed: boolean, busyKey: string) => void;
+  onPack: (keys: string[], packed: boolean, busyKey: string, label?: string) => void;
 }) {
   const name = buyer?.name ?? "Comprador";
   const toPack = sales.filter((sale) => stageOf(sale) === "todo");
   const cards = sales.reduce((n, sale) => n + (sale.channel === "mystery" ? sale.items.length : sale.quantity), 0);
   const total = sales.reduce((sum, sale) => sum + (sale.amountMxn ?? 0), 0);
-  const allKey = `all-${buyer?.key ?? name}`;
   const ps = buyer?.identities.find((m) => m.kind === "ps")?.label.replace(/^@+/, "");
+  // Por comprador, separado en Mystery y Carpeta (dueño 2026-12-17): un botón para cada grupo.
+  const groups = (["mystery", "folder"] as const)
+    .map((channel) => ({ channel, sales: sales.filter((sale) => sale.channel === channel) }))
+    .filter((group) => group.sales.length);
 
   return (
     <li className="flex flex-col gap-2.5 px-4 py-3.5">
@@ -292,30 +319,92 @@ function BuyerRow({
             {[`${cards} carta${cards === 1 ? "" : "s"}`, total ? mxn(total) : null, buyer?.address].filter(Boolean).join(" · ")}
           </span>
         </div>
-        {toPack.length > 1 ? (
-          <StudioButton
-            size="sm"
-            variant="primary"
-            disabled={busy === allKey}
-            onClick={() => onPack(toPack.map((sale) => sale.key), true, allKey)}
-          >
-            {busy === allKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PackageCheck className="h-3.5 w-3.5" />}
-            Empacar todo
-          </StudioButton>
-        ) : null}
       </div>
 
-      <ul className="divide-y divide-zinc-100 overflow-hidden rounded-lg border border-zinc-200 sm:ml-11">
-        {sales.map((sale) => (
-          <SaleLine key={sale.key} sale={sale} busy={busy === sale.key} onPack={(packed) => onPack([sale.key], packed, sale.key)} />
+      <div className="flex flex-col gap-2 sm:ml-11">
+        {groups.map((group) => (
+          <ChannelGroup key={group.channel} name={name} channel={group.channel} sales={group.sales} buyerKey={buyer?.key ?? name} busy={busy} onPack={onPack} />
         ))}
-      </ul>
+      </div>
     </li>
   );
 }
 
-/** Una venta: de dónde viene, cada carta con su lugar en la carpeta y la palomita de empacado. */
-function SaleLine({ sale, busy, onPack }: { sale: Sale; busy: boolean; onPack: (packed: boolean) => void }) {
+/** Un grupo del comprador (Mystery o Carpeta): encabezado con su botón y sus ventas. */
+function ChannelGroup({
+  name,
+  channel,
+  sales,
+  buyerKey,
+  busy,
+  onPack,
+}: {
+  name: string;
+  channel: "mystery" | "folder";
+  sales: Sale[];
+  buyerKey: string;
+  busy: string | null;
+  onPack: (keys: string[], packed: boolean, busyKey: string, label?: string) => void;
+}) {
+  const mystery = channel === "mystery";
+  const Icon = mystery ? Gift : FolderOpen;
+  const label = mystery ? "Mystery" : "Carpeta";
+  const toPack = sales.filter((sale) => stageOf(sale) === "todo");
+  const packedOnly = sales.filter((sale) => stageOf(sale) === "packed");
+  const cards = sales.reduce((n, sale) => n + (mystery ? sale.items.length : sale.quantity), 0);
+  const groupKey = `${channel}-${buyerKey}`;
+
+  return (
+    <div className="overflow-hidden rounded-lg border border-zinc-200">
+      <div className={cn("flex items-center gap-2 border-b border-zinc-200 px-3 py-2", mystery ? "bg-violet-50/60" : "bg-amber-50/60")}>
+        <Icon className={cn("h-4 w-4 shrink-0", mystery ? "text-violet-600" : "text-amber-600")} />
+        <span className="text-sm font-semibold text-zinc-900">{label}</span>
+        <span className="text-xs tabular-nums text-zinc-500">
+          {cards} carta{cards === 1 ? "" : "s"}
+          {toPack.length ? ` · ${toPack.length === sales.length ? "sin empacar" : `faltan ${toPack.length}`}` : " · empacado"}
+        </span>
+        <div className="ml-auto">
+          {toPack.length ? (
+            <StudioButton
+              size="sm"
+              variant="primary"
+              disabled={busy === groupKey}
+              onClick={() => onPack(toPack.map((sale) => sale.key), true, groupKey, `${name}: ${label} empacado`)}
+            >
+              {busy === groupKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PackageCheck className="h-3.5 w-3.5" />}
+              Empacar {label}
+            </StudioButton>
+          ) : packedOnly.length ? (
+            <StudioButton
+              size="sm"
+              variant="secondary"
+              disabled={busy === groupKey}
+              onClick={() => onPack(packedOnly.map((sale) => sale.key), false, groupKey, `${name}: ${label} regresado a por empacar`)}
+              title="Regresa este grupo a «Por empacar»"
+            >
+              {busy === groupKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5" />}
+              Regresar
+            </StudioButton>
+          ) : null}
+        </div>
+      </div>
+      <ul className="divide-y divide-zinc-100">
+        {sales.map((sale) => (
+          <SaleLine
+            key={sale.key}
+            sale={sale}
+            busy={busy === sale.key}
+            onToggle={() => onPack([sale.key], !sale.packedAt, sale.key, `${name}: ${sale.packedAt ? "regresada a por empacar" : "empacada"}`)}
+          />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Una venta: de dónde viene, cada carta con su lugar en la carpeta y su estado. El estado es un botón: Pendiente ⇄
+ * Empacada (para corregir una equivocación en cualquier momento). Lo enviado ya no se mueve aquí. */
+function SaleLine({ sale, busy, onToggle }: { sale: Sale; busy: boolean; onToggle: () => void }) {
   const packed = Boolean(sale.packedAt);
   const mystery = sale.channel === "mystery";
   const Icon = mystery ? Gift : FolderOpen;
@@ -325,7 +414,7 @@ function SaleLine({ sale, busy, onPack }: { sale: Sale; busy: boolean; onPack: (
     : [{ name: sale.items[0]?.name ?? sale.title, code: sale.items[0]?.code ?? null, spot: sale.spot, image: sale.items[0]?.imageUrl ?? sale.imageUrl, hit: false }];
 
   // «Live 12 dic» ya trae la fecha.
-  const meta = [mystery ? "Mystery" : "Carpeta", sale.origin, sale.origin.startsWith("Live ") ? null : shortDate(sale.at), sale.kind === "cart" ? "carrito" : null, priceOf(sale) || null]
+  const meta = [sale.origin, sale.origin.startsWith("Live ") ? null : shortDate(sale.at), sale.kind === "cart" ? "carrito" : null, priceOf(sale) || null]
     .filter(Boolean)
     .join(" · ");
 
@@ -367,26 +456,42 @@ function SaleLine({ sale, busy, onPack }: { sale: Sale; busy: boolean; onPack: (
       {sale.shippedAt ? (
         <span
           title={`Enviada ${shortDate(sale.shippedAt)}${sale.trackingNumber ? ` · guía ${sale.trackingNumber}` : ""}`}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 text-xs font-medium text-zinc-500"
+          className="flex h-7 shrink-0 items-center gap-1 rounded-md bg-zinc-100 px-2 text-[11px] font-medium text-zinc-500"
         >
           <Truck className="h-3.5 w-3.5" /> Enviada
         </span>
       ) : (
         <button
           type="button"
+          onClick={onToggle}
           disabled={busy}
-          onClick={() => onPack(!packed)}
-          aria-pressed={packed}
-          title={packed ? "Empacada · tocar para quitar" : "Marcar empacada"}
+          title={packed ? "Regresar a «Por empacar»" : "Marcar solo esta como empacada"}
           className={cn(
-            "flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:opacity-60",
+            "group flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors disabled:opacity-60",
             packed
-              ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
-              : "border-zinc-200 bg-white text-zinc-600 hover:border-emerald-300 hover:text-emerald-700"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-zinc-300 hover:bg-white hover:text-zinc-700"
+              : "border-amber-200 bg-amber-50 text-amber-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
           )}
         >
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
-          {packed ? "Empacada" : "Empacar"}
+          {busy ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : packed ? (
+            <>
+              <Check className="h-3.5 w-3.5 group-hover:hidden" strokeWidth={2.5} />
+              <Undo2 className="hidden h-3.5 w-3.5 group-hover:block" />
+            </>
+          ) : null}
+          {packed ? (
+            <>
+              <span className="group-hover:hidden">Empacada</span>
+              <span className="hidden group-hover:inline">Regresar</span>
+            </>
+          ) : (
+            <>
+              <span className="group-hover:hidden">Pendiente</span>
+              <span className="hidden group-hover:inline">Empacar</span>
+            </>
+          )}
         </button>
       )}
     </li>

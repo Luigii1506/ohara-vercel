@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Package, RefreshCw, Truck, Users } from "lucide-react";
+import { Loader2, Package, RefreshCw, Send, Truck, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   StudioBadge,
@@ -24,9 +24,17 @@ import {
   shortDate,
   type Flash,
 } from "@/components/shipping/board/ShippingBoardClient";
-import { JT_ORDER_URL, extensionReady, sendGuideToExtension, syncJtNow, useExtensionVersion } from "@/components/shipping/extensionBridge";
+import {
+  JT_ORDER_URL,
+  extensionCanMessage,
+  extensionReady,
+  sendGuideToExtension,
+  sendPalmstreetMessage,
+  syncJtNow,
+  useExtensionVersion,
+} from "@/components/shipping/extensionBridge";
 import type { JtGuidePayload } from "@/lib/shipping/address";
-import type { BoardDestination, GuideDirectory, GuideDirectoryRow } from "@/lib/shipping/board";
+import type { BoardDestination, GuideDirectory, GuideDirectoryRow, MissingField } from "@/lib/shipping/board";
 
 /**
  * Studio → Generar guía: el directorio de TODOS los clientes con la dirección con la que saldría su
@@ -45,6 +53,15 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   if (!res.ok) throw new Error((json as { error?: string }).error || "No se pudo completar");
   return json as T;
 }
+
+const MISSING: Record<MissingField, string> = {
+  recipientName: "nombre",
+  phone: "teléfono",
+  postalCode: "C.P.",
+  colonia: "colonia",
+  street: "calle y número",
+};
+const missingText = (d: BoardDestination) => (d.address ? d.missing.map((m) => MISSING[m]).join(", ") : "toda la dirección");
 
 const ready = (d: BoardDestination) => Boolean(d.address) && !d.missing.length && !d.review;
 const filterOf = (row: GuideDirectoryRow): Exclude<Filter, "all" | "pending"> =>
@@ -153,6 +170,30 @@ export default function GuideDirectoryClient() {
       }
     });
 
+  // Pedir lo que falta: su link personal de /envio (el mismo de Direcciones). Con la extensión se
+  // abre su chat de Palmstreet con el mensaje YA escrito (tú presionas Enter); sin ella se copia.
+  const askData = (row: GuideDirectoryRow) =>
+    run(`ask-${row.customerId}`, async () => {
+      const ps = row.palmstreet;
+      if (!ps) throw new Error("No tiene cuenta de Palmstreet: escribe su dirección tú con «Generar guía» → Corregir.");
+      const res = await fetch("/api/admin/shipping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "link", username: ps.username, userId: ps.userId }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      if (!res.ok || !json.message) throw new Error(json.error || "No se pudo crear su link");
+      const sent = ps.userId && extensionCanMessage(ext) ? await sendPalmstreetMessage({ userId: ps.userId, username: ps.username, text: json.message }) : false;
+      if (sent) setFlash({ tone: "success", text: `Se abrió el chat de @${ps.username} con el mensaje escrito: revísalo y presiona Enter.` });
+      else {
+        const copied = await navigator.clipboard.writeText(json.message).then(() => true, () => false);
+        setFlash({
+          tone: copied ? "success" : "warning",
+          text: copied ? `Mensaje con el link de @${ps.username} copiado: pégalo en su chat de Palmstreet.` : "No pude copiar el mensaje; inténtalo otra vez.",
+        });
+      }
+    });
+
   const syncNow = () =>
     run("sync", async () => {
       const res = await syncJtNow();
@@ -222,7 +263,14 @@ export default function GuideDirectoryClient() {
         ) : (
           <ul className="divide-y divide-zinc-100">
             {shown.map((row) => (
-              <DirectoryRow key={row.customerId} row={row} busy={busy === `create-${row.customerId}`} onStart={() => start(row)} />
+              <DirectoryRow
+                key={row.customerId}
+                row={row}
+                busy={busy === `create-${row.customerId}`}
+                asking={busy === `ask-${row.customerId}`}
+                onStart={() => start(row)}
+                onAsk={() => askData(row)}
+              />
             ))}
           </ul>
         )}
@@ -277,7 +325,21 @@ export default function GuideDirectoryClient() {
   );
 }
 
-function DirectoryRow({ row, busy, onStart }: { row: GuideDirectoryRow; busy: boolean; onStart: () => void }) {
+function DirectoryRow({
+  row,
+  busy,
+  asking,
+  onStart,
+  onAsk,
+}: {
+  row: GuideDirectoryRow;
+  busy: boolean;
+  asking: boolean;
+  onStart: () => void;
+  onAsk: () => void;
+}) {
+  // Le falta algo y tiene Palmstreet: se le puede pedir por su link (si ya cambió su dirección, se revisa en el panel).
+  const canAsk = Boolean(row.palmstreet) && !row.destination.review && !ready(row.destination);
   const badge = destinationBadge(row.destination);
   const address = addressLines(row);
   return (
@@ -319,6 +381,12 @@ function DirectoryRow({ row, busy, onStart }: { row: GuideDirectoryRow; busy: bo
             .join(" · ")}
         </span>
       </div>
+      {canAsk ? (
+        <StudioButton size="sm" disabled={asking} onClick={onAsk} title={`Le manda su link para que llene: ${missingText(row.destination)}`}>
+          {asking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+          <span className="hidden sm:inline">Pedir datos</span>
+        </StudioButton>
+      ) : null}
       <StudioButton size="sm" variant={row.active ? "secondary" : "primary"} disabled={busy} onClick={onStart}>
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
         {row.active ? "Abrir guía" : "Generar guía"}

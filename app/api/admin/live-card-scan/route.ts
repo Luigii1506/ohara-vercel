@@ -13,6 +13,7 @@ import {
   type CardCandidate,
 } from "@/lib/cards/scanIdentify";
 import { getUsdMxnRate } from "@/lib/fx/usdMxn";
+import { createScanSample } from "@/lib/cards/scanIndex";
 
 /**
  * Escáner en vivo (/studio/en-vivo/escaner). Dos pasos para que la etiqueta salga rápido:
@@ -26,6 +27,9 @@ import { getUsdMxnRate } from "@/lib/fx/usdMxn";
  *   si nada convence ahí, busca en todo.
  *
  * Las cartas vienen con la forma de `show_card` del overlay.
+ *
+ * Cada `mode=read` guarda la foto del recuadro (R2 privado) como `CardScanSample` (`sampleId` en la respuesta,
+ * en paralelo con Claude: no suma tiempo) para medir la huella de imagen contra Claude.
  */
 const MAX_FILE_SIZE_BYTES = 6 * 1024 * 1024;
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -49,7 +53,8 @@ async function readImage(form: FormData) {
   const file = form.get("file");
   if (!(file instanceof File) || !file.type.startsWith("image/")) throw new BadInput("Falta la imagen");
   if (file.size > MAX_FILE_SIZE_BYTES) throw new BadInput("Imagen muy grande");
-  return preprocessImage(Buffer.from(await file.arrayBuffer()));
+  const original = Buffer.from(await file.arrayBuffer());
+  return { ...(await preprocessImage(original)), original };
 }
 
 class BadInput extends Error {}
@@ -101,12 +106,15 @@ export async function POST(request: NextRequest) {
 
     const rateP = getUsdMxnRate().catch(() => null);
     const scope = { sets: parseScanSets(form.get("sets")) };
+    const source = String(form.get("source") ?? "") || null;
+    const sampleP = createScanSample({ image: image.original, sets: scope.sets ?? [], source });
     const recognition = await recognizeCard(image.buffer, scope);
     const candidates = await findCandidates(recognition, 40, scope);
     const group = variantGroup(candidates, recognition);
-    const rate = await rateP;
+    const [rate, sampleId] = await Promise.all([rateP, sampleP]);
     return NextResponse.json(
       {
+        sampleId,
         // Una sola opción: ya es la carta. Varias: hay que comparar (mode=pick).
         card: group.length === 1 ? toOverlayCard(group[0]) : null,
         versions: group.map(toOverlayCard),

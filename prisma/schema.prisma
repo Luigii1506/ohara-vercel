@@ -91,6 +91,7 @@ model Card {
   @@index([code, isFirstEdition]) // Índice compuesto para buscar cartas base por code
   @@index([code, region, isFirstEdition]) // Índice para cartas base por region
   @@index([collectionOrder])
+  scanEmbeddings        CardEmbedding[]
 }
 
 enum CharacterLinkRelationType {
@@ -2507,3 +2508,44 @@ model PlatformOrderRecord {
   @@index([orderedAt])
 }
 
+
+/// Huella de imagen de una carta US para el escáner (`lib/cards/scanEmbedding.ts`): embedding del modelo
+/// `model` (p. ej. "dinov2-small@224-mask1"), L2-normalizado y cuantizado a int8 (×127). Se calcula desde la
+/// imagen oficial (carta completa, franja «SAMPLE» tapada). `src` = la imagen con la que se calculó: si cambia, se
+/// recalcula.
+model CardEmbedding {
+  cardId    Int
+  model     String
+  vector    Bytes
+  src       String
+  updatedAt DateTime @updatedAt
+  card      Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@id([cardId, model])
+  @@index([model])
+}
+
+/// Una lectura del escáner en vivo (`/studio/en-vivo/escaner`) para medir: la foto del recuadro (R2 privado,
+/// `imageKey`), lo que dijo Claude, lo que dijo la huella (modo sombra) y la carta correcta si el dueño la confirmó.
+model CardScanSample {
+  id          Int      @id @default(autoincrement())
+  createdAt   DateTime @default(now())
+  /// R2: card-scans/<aaaa-mm>/<uuid>.bin (JPEG; extensión que el Worker público NO sirve).
+  imageKey    String?
+  /// Sets que tenía marcados ("OP18,EB05").
+  sets        String?
+  /// pedal | auto | manual
+  source      String?
+  llmCardId   Int?
+  llmMs       Int?
+  /// Huella (sombra): [{ cardId, score }] mejores 5.
+  embedTop    Json?
+  embedModel  String?
+  embedMs     Int?
+  /// La carta correcta: la que eligió el dueño (otra versión) o confirmó.
+  finalCardId Int?
+  /// ok | wrong | null (sin revisar)
+  verdict     String?
+
+  @@index([createdAt])
+}

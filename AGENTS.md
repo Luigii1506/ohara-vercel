@@ -887,6 +887,20 @@ La cámara del stream (cenital, arriba de la mesa) ve la carta y una etiqueta mu
   cuanto queda quieta SIN mandarla (eso es «Mandar al overlay», apagado) y el pedal la muestra al instante.
   Cámara: el teléfono entra a OBS y el escáner usa **OBS Virtual Camera** (la escena del zoom a la carta).
 - Costo aprox.: US$0.0006 por carta.
+- **Huella de imagen** (`docs/ESCANER_HUELLA.md`; fases 0–1 = medir y SOMBRA, el stream sigue con Claude): DINOv2-small
+  (transformers.js, WebGPU, Web Worker: `components/live-scan/embedder.ts`) contra TODAS las cartas **región US**
+  (`CardEmbedding`, índice binario `GET /api/admin/live-card-scan/index` con ETag; las que falten las calcula el escáner
+  al abrirse). Preprocesado único en `lib/cards/scanEmbedding.ts` (cambiarlo = cambiar `SCAN_EMBED_MODEL` y recalcular).
+  ANTES de la huella se endereza la carta (`lib/cards/scanRectify.ts`, `drawRectified`): sin eso acierta ~15 %, con eso
+  ~92 %. **Versión** (`lib/cards/scanVersions.ts`): otro dibujo = huella; casi iguales (sello/marco) = comparar solo las
+  zonas donde difieren; misma imagen = la que sale de tus sobres (`isPackCard`: el grupo de BOOSTER de TCGplayer del producto, NO
+  `alternateArt` —hay promos LT01/ST/torneo etiquetadas «Alternate Art»—; sin producto: set + base/AA/SP/Manga/TR;
+  bono 0.04, no muro; sin producto las PRB no cuentan; Double/Dash Pack y Special Set tampoco). Código empatado → zonas
+  entre las 2 (`resolveCode`, nunca cambia de una del sobre a una de fuera). Nunca «segura»: acabados PRB (Reprint /
+  Jolly Roger / Textured) ni DON!! normal vs dorado. «Segura» o «por confirmar» (todos los OP/EB/PRB, 3 semillas: 0 seguras
+  mal, 99 % de versión; OP/EB ~97 % seguras, PRB ~40 %). Prioridad
+  del dueño: lo de sus sobres SIEMPRE bien; promos con sello casi no se escanean. Cada lectura guarda foto (R2
+  `card-scans/…bin`, privada) + Claude + huella en `CardScanSample`; el dueño marca ✓/✗ en el panel «Huella de imagen».
 
 ---
 

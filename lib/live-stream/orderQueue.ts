@@ -360,7 +360,16 @@ const historyOf = (raw: Prisma.JsonValue | null) => (Array.isArray(raw) ? raw : 
  * no es la cabeza de la fila (el primer clic ya la despachó), no hace nada y
  * responde 409. El UPDATE además es condicional (compare-and-set).
  */
+/** Sin decir qué orden mostraba (pedal, atajo), un 2.º despacho tan seguido es un doble pisotón. */
+export const BLIND_DISPATCH_GAP_MS = 2_000;
+
 export async function dispatchCurrentOrder(token: string, expect: Expect = {}, by = "Fila") {
+  if (expect.orderId == null) {
+    const recent = await prisma.liveStreamOrder.count({
+      where: { status: "OPENED", lastOpenedAt: { gte: new Date(Date.now() - BLIND_DISPATCH_GAP_MS) } },
+    });
+    if (recent) throw new OrderQueueError("Ya despachaste hace un momento (¿doble pisotón?)", 409);
+  }
   const { rows } = await loadOrderQueue();
   const head = rows[0];
   if (!head) throw new OrderQueueError("La fila está vacía", 404);

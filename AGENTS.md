@@ -391,6 +391,8 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   nuestro `seller_id` — NO `live_subscribed` ni `ext.subscriber_badge`, que arma el cliente) →
   el que compró primero; solo
   el live actual (`pickCurrentLive`). Llave de orden: `queueKey ?? createdAt − (VIP ? 1e13 : 0)`;
+  despachar SIN `orderId` (pedal / atajos de `~/Ohara-pedal`) se rechaza (409) si hubo otro despacho hace < 2 s
+  (`BLIND_DISPATCH_GAP_MS`: doble pisotón); el teclado y el panel mandan `orderId` y no les aplica;
   arrastrar en el panel (`queue_move`, dnd-kit) fija `queueKey` entre los vecinos y
   `queue_reset_order` vuelve al automático. En el overlay: franja mini (arriba/abajo), lista con nombres o solo
   avatares (columna izquierda/derecha; los contadores van al otro lado), tablero "fila

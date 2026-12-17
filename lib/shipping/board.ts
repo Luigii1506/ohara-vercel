@@ -5,7 +5,7 @@ import { guideRemarks, jtPayload, LIMITS, streetIncomplete, validateAddress, typ
 import { jtBatchWorkbook } from "./jtExcel";
 import { PLATFORM, pickAddress, upsertAddress } from "./links";
 import { buildParcel, getShippingSettings } from "./shipments";
-import { snapshotAddress } from "./salesShipping";
+import { shippingForCustomers, snapshotAddress } from "./salesShipping";
 import { matchColonia } from "./colonia";
 import { palmstreetFirst } from "./merge";
 
@@ -22,6 +22,9 @@ import { palmstreetFirst } from "./merge";
  *                   OHARA-<id> y trajo su número de guía → esas ventas quedan enviadas con esa guía.
  *
  * «Realizar pedido» (genera el cobro) lo aprieta SIEMPRE el dueño en J&T.
+ *
+ * Guía suelta (Studio → Generar guía): `origin: "direct"`, para CUALQUIER cliente del directorio,
+ * con o sin ventas. Sigue el mismo camino (Preparadas → En J&T → Enviadas).
  */
 
 export const JT_ORDER_PREFIX = "OHARA-";
@@ -195,12 +198,19 @@ export async function loadShippingBoard() {
     prisma.shipment.findMany({
       where: {
         platform: PLATFORM,
-        NOT: { saleKeys: { isEmpty: true } },
-        OR: [{ status: { in: ACTIVE } }, { status: "created", updatedAt: { gte: since } }],
+        AND: [
+          // Las del flujo viejo por live no tienen ventas; las guías sueltas sí entran.
+          { OR: [{ NOT: { saleKeys: { isEmpty: true } } }, { origin: DIRECT }] },
+          { OR: [{ status: { in: ACTIVE } }, { status: "created", updatedAt: { gte: since } }] },
+        ],
       },
       orderBy: { id: "desc" },
     }),
   ]);
+  // Guías sueltas de clientes sin ventas en el año: también hay que saber quiénes son.
+  const known = new Set(buyers.map((buyer) => buyer.customerId));
+  const extraIds = Array.from(new Set(rows.map((row) => row.customerId).filter((id): id is number => id != null && !known.has(id))));
+  if (extraIds.length) buyers.push(...(await buyersOf(extraIds)));
 
   const saleByKey = new Map(sales.map((sale) => [sale.key, sale]));
   const buyerById = new Map(buyers.map((buyer) => [buyer.customerId, buyer]));
@@ -316,6 +326,165 @@ async function verifyColonias(destinations: BoardDestination[]) {
 }
 
 export type ShippingBoard = Awaited<ReturnType<typeof loadShippingBoard>>;
+
+// ─── Clientes sin ventas (guía suelta / directorio) ────────────────────────
+
+const DIRECT = "direct";
+
+/** Un cliente como «comprador» del tablero (nombre, cuentas y su dirección), aunque no tenga ventas. */
+async function buyersOf(customerIds: number[]): Promise<SaleBuyer[]> {
+  if (!customerIds.length) return [];
+  const customers = await prisma.customer.findMany({
+    where: { id: { in: customerIds } },
+    select: { id: true, name: true, avatarUrl: true, identities: { select: { key: true, label: true } } },
+  });
+  const shipping = await shippingForCustomers(customers.map((c) => ({ customerId: c.id, identities: c.identities })));
+  return customers.map((c) => ({
+    key: `c:${c.id}`,
+    customerId: c.id,
+    name: c.name,
+    avatarUrl: c.avatarUrl,
+    contact: null,
+    address: null,
+    identities: c.identities.map((i) => ({ ...i, kind: i.key.startsWith("ps:") ? "ps" : i.key.startsWith("u:") ? "u" : "g" }) as SaleBuyer["identities"][number]),
+    shipping: shipping.get(c.id) ?? null,
+  }));
+}
+
+/** Destino de guía de varios clientes (Palmstreet manda + colonia oficial), como en el tablero. */
+async function destinationsOf(buyers: SaleBuyer[]) {
+  const byPs = new Map<string, SaleBuyer>();
+  for (const buyer of buyers) for (const identity of buyer.identities) if (identity.kind === "ps") byPs.set(identity.key.slice(3), buyer);
+  const keys = Array.from(byPs.keys());
+  const snapshots = keys.length
+    ? await prisma.platformShippingSnapshot.findMany({ where: { platform: PLATFORM, buyerKey: { in: keys } }, orderBy: { seenAt: "desc" } })
+    : [];
+  const snapshotOf = new Map<number, AddressInput>();
+  for (const snap of snapshots) {
+    const buyer = byPs.get(snap.buyerKey);
+    if (buyer && !snapshotOf.has(buyer.customerId)) snapshotOf.set(buyer.customerId, snapshotAddress(snap));
+  }
+  const result = new Map<number, BoardDestination>();
+  for (const buyer of buyers) result.set(buyer.customerId, destinationOf(buyer, snapshotOf.get(buyer.customerId) ?? null, null));
+  await verifyColonias(Array.from(result.values()));
+  return result;
+}
+
+export type GuideDirectoryRow = {
+  customerId: number;
+  name: string;
+  avatarUrl: string | null;
+  palmstreet: { buyerKey: string; username: string; userId: string | null } | null;
+  destination: BoardDestination;
+  /** Ventas por enviar que no están en ninguna guía. */
+  pending: { count: number; totalMxn: number };
+  /** Guía en curso (preparada o en J&T): se abre esa en vez de hacer otra. */
+  active: { id: number; status: "prepared" | "opened"; jtOrderId: string; direct: boolean } | null;
+  lastGuide: { trackingNumber: string | null; at: string } | null;
+  /** Pedidos en el historial de Palmstreet (export) + ventas en Ohara. */
+  orders: number;
+  lastOrderAt: string | null;
+};
+
+/** Studio → Generar guía: TODOS los clientes, con la dirección con la que saldría su guía. */
+export async function loadGuideDirectory() {
+  const [board, customers] = await Promise.all([
+    loadShippingBoard(),
+    prisma.customer.findMany({ where: { mergedIntoId: null }, select: { id: true } }),
+  ]);
+  const todoBy = new Map(board.todo.map((buyer) => [buyer.customerId, buyer]));
+  const buyers = await buyersOf(customers.map((c) => c.id));
+  const destinations = await destinationsOf(buyers.filter((b) => !todoBy.has(b.customerId)));
+
+  const psKeys = buyers.flatMap((b) => b.identities.filter((i) => i.kind === "ps").map((i) => i.key.slice(3)));
+  const history = psKeys.length
+    ? await prisma.platformOrderRecord.groupBy({
+        by: ["buyerKey"],
+        where: { platform: PLATFORM, buyerKey: { in: psKeys } },
+        _count: { orderNumber: true },
+        _max: { orderedAt: true },
+      })
+    : [];
+  const historyBy = new Map(history.map((h) => [h.buyerKey, h]));
+
+  const rows: GuideDirectoryRow[] = buyers.map((buyer) => {
+    const todo = todoBy.get(buyer.customerId);
+    const mine = board.shipments.filter((s) => s.customerId === buyer.customerId);
+    const active = mine.find((s) => s.status === "prepared" || s.status === "opened");
+    const last = mine.find((s) => s.status === "created");
+    let orders = 0;
+    let lastOrder = 0;
+    for (const identity of buyer.identities) {
+      const h = identity.kind === "ps" ? historyBy.get(identity.key.slice(3)) : undefined;
+      if (!h) continue;
+      orders += h._count.orderNumber;
+      lastOrder = Math.max(lastOrder, h._max.orderedAt?.getTime() ?? 0);
+    }
+    if (todo) lastOrder = Math.max(lastOrder, Date.parse(todo.newestAt));
+    return {
+      customerId: buyer.customerId,
+      name: buyer.name,
+      avatarUrl: buyer.avatarUrl,
+      palmstreet: psOf(buyer),
+      destination: todo?.destination ?? destinations.get(buyer.customerId) ?? destinationOf(null, null, null),
+      pending: { count: todo?.sales.length ?? 0, totalMxn: todo?.totalMxn ?? 0 },
+      active: active
+        ? { id: active.id, status: active.status as "prepared" | "opened", jtOrderId: active.jtOrderId, direct: active.sales.length === 0 }
+        : null,
+      lastGuide: last ? { trackingNumber: last.trackingNumber, at: last.updatedAt } : null,
+      orders: Math.max(orders, todo?.sales.length ?? 0),
+      lastOrderAt: lastOrder ? new Date(lastOrder).toISOString() : null,
+    };
+  });
+  rows.sort((a, b) => (b.lastOrderAt ?? "").localeCompare(a.lastOrderAt ?? "") || a.name.localeCompare(b.name));
+  return { rows, shipments: board.shipments, presets: board.presets, products: board.products, defaults: board.defaults };
+}
+
+export type GuideDirectory = Awaited<ReturnType<typeof loadGuideDirectory>>;
+
+/**
+ * Generar guía para un cliente: si ya tiene una en curso, esa; si no, una nueva en «Preparadas»
+ * (sin ventas, o con sus ventas por enviar si `includeSales`).
+ */
+export async function createDirectShipment(input: { customerId: unknown; presetKey?: unknown; includeSales?: unknown; createdBy?: string | null }) {
+  let customerId = Number(input.customerId);
+  if (!Number.isInteger(customerId) || customerId <= 0) throw new BoardError("Elige un cliente.");
+  // Si lo unieron con otro, va el vigente.
+  for (let i = 0; i < 5; i += 1) {
+    const row = await prisma.customer.findUnique({ where: { id: customerId }, select: { mergedIntoId: true } });
+    if (!row) throw new BoardError("No encontré a ese cliente.");
+    if (!row.mergedIntoId) break;
+    customerId = row.mergedIntoId;
+  }
+  const board = await loadShippingBoard();
+  const open = board.shipments.find((s) => s.customerId === customerId && (s.status === "prepared" || s.status === "opened"));
+  if (open) return { id: open.id, existing: true };
+
+  const todo = board.todo.find((b) => b.customerId === customerId) ?? null;
+  const [buyer] = todo ? [null] : await buyersOf([customerId]);
+  const destination = todo?.destination ?? (buyer ? (await destinationsOf([buyer])).get(customerId) : null) ?? destinationOf(null, null, null);
+  const ps = todo?.palmstreet ?? (buyer ? psOf(buyer) : null);
+  const name = todo?.name ?? buyer?.name ?? `Cliente ${customerId}`;
+  const keys = input.includeSales === true && todo ? todo.sales.map((s) => s.key) : [];
+  const parcel = await buildParcel(typeof input.presetKey === "string" ? input.presetKey : null);
+  const row = await prisma.shipment.create({
+    data: {
+      platform: PLATFORM,
+      buyerKey: ps?.buyerKey ?? `c:${customerId}`,
+      username: ps?.username ?? name,
+      customerId,
+      liveId: null,
+      orderIds: [],
+      saleKeys: keys,
+      origin: DIRECT,
+      status: "prepared",
+      address: storedOf(destination),
+      parcel: parcel as unknown as Prisma.InputJsonValue,
+      createdBy: input.createdBy ?? null,
+    },
+  });
+  return { id: row.id, existing: false };
+}
 
 // ─── Preparar ──────────────────────────────────────────────────────────────
 

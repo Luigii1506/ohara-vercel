@@ -2217,6 +2217,8 @@ model Shipment {
   trackingNumber String?
   /// Cliente (lib/customers) de Pedidos → Envíos.
   customerId     Int?
+  /// null = desde Pedidos (ventas) · "direct" = Studio → Generar guía (cualquier cliente; puede ir sin ventas).
+  origin         String?
   /// Lo que dice J&T («Pedidos en línea», lo lee la extensión 0.9.0): wait_print | printed | picked | cancelled.
   carrierStatus  String?
   carrierSyncedAt DateTime?

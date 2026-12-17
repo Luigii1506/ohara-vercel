@@ -70,7 +70,7 @@ import type {
 
 type Stage = "todo" | "prepared" | "opened" | "created";
 type Panel = { kind: "buyer"; id: number } | { kind: "shipment"; id: number } | null;
-type Flash = { tone: "success" | "warning" | "danger" | "info"; text: string } | null;
+export type Flash = { tone: "success" | "warning" | "danger" | "info"; text: string } | null;
 
 const API = "/api/admin/shipping/board";
 
@@ -695,7 +695,10 @@ function ShipmentRow({
           {shipment.status === "opened" ? <StudioBadge tone="info">Falta «Realizar pedido»</StudioBadge> : null}
         </div>
         <span className="truncate text-xs text-zinc-500 tabular-nums">
-          {parcelText(shipment.parcel, presets)} · {shipment.sales.length} venta{shipment.sales.length === 1 ? "" : "s"} · {mxn(shipment.totalMxn)}
+          {parcelText(shipment.parcel, presets)} ·{" "}
+          {shipment.sales.length
+            ? `${shipment.sales.length} venta${shipment.sales.length === 1 ? "" : "s"} · ${mxn(shipment.totalMxn)}`
+            : "Guía suelta (Generar guía)"}
           {shipment.freightMxn ? ` · envío ${mxn(shipment.freightMxn)}` : ""}
         </span>
       </div>
@@ -971,7 +974,8 @@ const parcelDraft = (p: Parcel): ParcelDraft => ({
   insured: p.insured,
 });
 
-function ShipmentPanel({
+/** Panel de un envío (también lo usa Studio → Generar guía, components/shipping/guide). */
+export function ShipmentPanel({
   shipment,
   presets,
   products,
@@ -1413,6 +1417,8 @@ function ShipmentPanel({
         )}
       </Section>
 
+      {/* Guía suelta (Generar guía) sin ventas: no hay lista que mostrar. */}
+      {shipment.sales.length ? (
       <Section
         title={`Contenido · ${shipment.sales.length} venta${shipment.sales.length === 1 ? "" : "s"} · ${mxn(shipment.totalMxn)}`}
         action={
@@ -1439,6 +1445,7 @@ function ShipmentPanel({
           }
         />
       </Section>
+      ) : null}
 
       {editable ? (
         <Section title="Ya tiene guía">
@@ -1484,6 +1491,7 @@ function ShipmentPanel({
                   <Undo2 className="h-3.5 w-3.5" /> A Preparadas
                 </StudioButton>
               ) : null}
+              {shipment.sales.length ? (
               <StudioButton
                 variant="danger-ghost"
                 title="Deshace el envío: sus ventas regresan sueltas a «Por preparar»"
@@ -1499,6 +1507,23 @@ function ShipmentPanel({
               >
                 <Undo2 className="h-3.5 w-3.5" /> A Por preparar
               </StudioButton>
+              ) : (
+              <StudioButton
+                variant="danger-ghost"
+                title="Borra esta guía suelta de Ohara"
+                onClick={() =>
+                  op(
+                    "remove",
+                    shipment.status === "opened"
+                      ? "¿Cancelar esta guía? Si ya hiciste el pedido en J&T, cancélalo allá."
+                      : "¿Cancelar esta guía?",
+                    "Guía cancelada."
+                  )
+                }
+              >
+                <X className="h-3.5 w-3.5" /> Cancelar guía
+              </StudioButton>
+              )}
             </div>
           </>
         ) : (

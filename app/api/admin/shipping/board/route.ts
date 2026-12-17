@@ -4,7 +4,9 @@ import { authOptions } from "@/lib/auth-config";
 import {
   batchShipments,
   BoardError,
+  createDirectShipment,
   fillShipment,
+  loadGuideDirectory,
   loadShippingBoard,
   prepareShipments,
   removeShipment,
@@ -22,6 +24,8 @@ import { loadAddressBook } from "@/lib/shipping/addressBook";
  *  GET                               el tablero: por preparar, preparadas, en J&T, enviadas y paquetes
  *  GET ?view=packages                solo Mis paquetes
  *  GET ?view=addresses               la libreta de Direcciones (lib/shipping/addressBook)
+ *  GET ?view=directory               Studio → Generar guía: todos los clientes con su destino
+ *  POST op=direct   { customerId, presetKey?, includeSales? } → { id, existing } guía suelta (o la que ya tiene)
  *  POST op=prepare  { customerIds, presetKey?, keys? }   → Preparadas
  *  POST op=update   { id, presetKey?, parcel?, keys?, address? }
  *  POST op=remove   { id }                               → vuelve a Por preparar
@@ -43,6 +47,9 @@ export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("view") === "addresses") {
     return NextResponse.json({ rows: await loadAddressBook() }, { headers: { "Cache-Control": "no-store" } });
   }
+  if (request.nextUrl.searchParams.get("view") === "directory") {
+    return NextResponse.json(await loadGuideDirectory(), { headers: { "Cache-Control": "no-store" } });
+  }
   return NextResponse.json(await loadShippingBoard(), { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -57,6 +64,17 @@ export async function POST(request: NextRequest) {
             customerIds: body.customerIds,
             presetKey: body.presetKey,
             keys: body.keys,
+            createdBy: session?.user?.email ?? null,
+          })
+        );
+      }
+      case "direct": {
+        const session = await getServerSession(authOptions);
+        return NextResponse.json(
+          await createDirectShipment({
+            customerId: body.customerId,
+            presetKey: body.presetKey,
+            includeSales: body.includeSales,
             createdBy: session?.user?.email ?? null,
           })
         );
@@ -92,7 +110,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true, presets: saved.presets, products: saved.products });
       }
       default:
-        return NextResponse.json({ error: "op: prepare | update | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });
+        return NextResponse.json({ error: "op: prepare | direct | update | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });
     }
   } catch (error) {
     if (error instanceof BoardError) return NextResponse.json({ error: error.message }, { status: 409 });

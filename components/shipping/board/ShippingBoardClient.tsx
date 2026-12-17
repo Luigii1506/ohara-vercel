@@ -1038,9 +1038,10 @@ export function ShipmentPanel({
             weightKg: num(draft.weightKg) ?? undefined,
             pieces: num(draft.pieces) ?? undefined,
             content: draft.content,
-            remarks: draft.remarks,
+            remarks: "",
             insured: draft.insured,
-            innerPackets: num(draft.innerPackets) ?? 0,
+            // Ya no se usan (dueño 2026-12-16): se limpian para que no salgan escondidos en la guía.
+            innerPackets: 0,
             declared: linesOf(draft.declared),
           },
         });
@@ -1083,11 +1084,7 @@ export function ShipmentPanel({
     }
     setParcel({ ...parcel, declared: [...parcel.declared, { name: product.name, qty: "1", unitMxn: product.unitMxn ? String(product.unitMxn) : "" }] });
   };
-  const remarksPreview = guideRemarks({
-    declared: linesOf(parcel.declared),
-    innerPackets: Number(parcel.innerPackets) || null,
-    extra: parcel.remarks,
-  });
+  const remarksPreview = guideRemarks({ declared: linesOf(parcel.declared) });
   const setLine = (i: number, patch: Partial<LineDraft>) =>
     setParcel({ ...parcel, declared: parcel.declared.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
   const keysDirty = picked.size !== shipment.sales.length;
@@ -1377,20 +1374,6 @@ export function ShipmentPanel({
                   Total declarado <b className="text-zinc-950">{mxn(remarksPreview.total)}</b>
                 </span>
               </div>
-            </div>
-            <div className="grid grid-cols-[110px_1fr] gap-2">
-              <StudioField label="Paquetitos adentro">
-                <StudioInput
-                  controlSize="sm"
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={parcel.innerPackets}
-                  onChange={(e) => setParcel({ ...parcel, innerPackets: e.target.value.replace(/\D/g, "") })}
-                />
-              </StudioField>
-              <StudioField label="Nota extra (opcional)">
-                <StudioInput controlSize="sm" maxLength={120} value={parcel.remarks} onChange={(e) => setParcel({ ...parcel, remarks: e.target.value })} />
-              </StudioField>
             </div>
             <div className="flex flex-col gap-1 rounded-lg bg-zinc-100/70 px-3 py-2">
               <span className="flex justify-between text-[11px] font-medium text-zinc-500">

@@ -721,14 +721,16 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     «Llenar en J&T»); el número de guía regresa solo por `OHARA-<id>`. Sin ventas el panel dice «Cancelar guía». En el
     tablero salen como «Guía suelta». Clientes sin ventas en el año entran al tablero con `buyersOf` (`shippingForCustomers`).
   - **Paquetes** (`/studio/pedidos/paquetes`): `ShippingSettings.presets` (nombre, empaque, medidas, peso, contenido, principal).
-  - **Qué lleva (aduana; se envía desde Tijuana)**: `Parcel.declared` (producto, cantidad, valor c/u en MXN) + `innerPackets`
-    (paquetitos dentro de la caja). El valor lo pone el DUEÑO, nunca sale de lo vendido (decisión del dueño 2026-12-15):
-    «Mis productos» (`/studio/pedidos/paquetes#productos`, `ContentProduct`, guardado en `ShippingSettings.defaults.contentProducts`)
-    y en cada envío se eligen con su valor (editable) y cantidad; sin elegir = la guía va sin contenido declarado. `guideRemarks`
-    (`lib/shipping/address.ts`) lo pone en «Observaciones» (256 letras; si no cabe va con el total por línea). Ahí SOLO va
-    lo de aduana + paquetitos + nota del dueño, sin @usuario. El paquete del panel se guarda SOLO (0.8 s después de
+  - **Qué lleva (aduana; se envía desde Tijuana)**: `Parcel.declared` (producto, cantidad, valor c/u en MXN). El valor lo pone
+    el DUEÑO, nunca sale de lo vendido (decisión del dueño 2026-12-15): «Mis productos» (`/studio/pedidos/paquetes#productos`,
+    `ContentProduct`, guardado en `ShippingSettings.defaults.contentProducts`). El PRIMERO es el fijo (decisión del dueño
+    2026-12-16: «50 Cartas» a $150): toda guía nueva ya lo trae con cantidad 1 (`buildParcel`) y el dueño solo
+    cambia cuántos sobres; se pueden agregar otros. `guideRemarks` (`lib/shipping/address.ts`) lo pone en «Observaciones»
+    así, sin «Contenido:»: «11 x (50 Cartas) $150 c/u. Valor total $1,650 MXN» (256 letras; si no cabe va con el total
+    por línea). Ahí SOLO va lo de aduana, sin @usuario. Ya NO hay «Paquetitos adentro» ni «Nota extra» (el dueño los quitó:
+    «Qué lleva» lo cubre; `innerPackets`/`remarks` se guardan en 0/vacío). El paquete del panel se guarda SOLO (0.8 s después de
     escribir, al cerrar y antes de «Llenar en J&T»): no hay botón «Guardar paquete». «Piezas»
-    de J&T = bultos con etiqueta (siempre 1 por caja), NO cartas ni paquetitos. Correo de la guía: el de la dirección o,
+    de J&T = bultos con etiqueta (siempre 1 por caja), NO cartas ni sobres. Correo de la guía: el de la dirección o,
     si no trae, el de su cuenta web (`guideEmails`); J&T acepta máx. 30 letras.
   - **Palmstreet manda** (decisión del dueño 2026-12-15: a todos se les ha enviado con la dirección de su pedido; lo que
     escriben se confunde o se repite). `lib/shipping/merge.ts`: `palmstreetAddress` (snapshot → dirección; la línea 2 que es

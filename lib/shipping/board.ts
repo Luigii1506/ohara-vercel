@@ -654,10 +654,10 @@ function withEmail(address: AddressInput, fallback: string | undefined, notes: s
 function payloadFor(shipment: BoardShipment, address: AddressInput, notes: string[]): JtGuidePayload {
   const parcel = { ...shipment.parcel };
   const username = shipment.palmstreet?.username ?? shipment.name;
-  // Observaciones: qué lleva y su valor (lo pone el dueño; aduana), paquetitos adentro, nota y @usuario.
+  // Observaciones: solo qué lleva y su valor (lo pone el dueño; aduana).
   // El número OHARA-… va en «Número de pedido del cliente».
   const declared = parcel.declared ?? [];
-  const remarks = guideRemarks({ declared, innerPackets: parcel.innerPackets, extra: parcel.remarks });
+  const remarks = guideRemarks({ declared });
   if (remarks.truncated) notes.push("Observaciones: no cupo todo el contenido (J&T: 256 letras); revísalo.");
   parcel.remarks = remarks.text;
   return jtPayload({

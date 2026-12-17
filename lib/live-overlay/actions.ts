@@ -323,6 +323,11 @@ const sanitizeCard = (card: LiveOverlayCard): LiveOverlayCard => ({
       : Number(card.price),
   priceCurrency: card.priceCurrency ? String(card.priceCurrency) : null,
   region: card.region ? String(card.region) : null,
+  // «Unos segundos» (pedal del escáner): `hideAfterMs` 1–60 s, con la hora del SERVIDOR (el overlay usa ese reloj).
+  hideAt: (() => {
+    const ms = Number((card as { hideAfterMs?: unknown }).hideAfterMs);
+    return Number.isFinite(ms) && ms >= 1_000 && ms <= 60_000 ? new Date(Date.now() + ms).toISOString() : null;
+  })(),
 });
 
 const sanitizeCounterId = (raw: unknown) => String(raw ?? "").trim();

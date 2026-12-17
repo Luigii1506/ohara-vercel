@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LIVE_OVERLAY_MAX_COUNTERS,
   counterDisplayName,
@@ -38,7 +38,7 @@ import ColorBreakStage, { COLOR_BREAK_CENTER } from "@/components/live-overlay/s
 import { DUEL_BAR_H, DuelBar, DuelSplash } from "@/components/live-overlay/scenes/Duel";
 import MysteryReveal, { MYSTERY_BOARD_H, MysteryBoardStrip, useMysteryPlaying } from "@/components/live-overlay/scenes/MysteryReveal";
 import { MYSTERY_SHOWCASE_H, MysteryShowcase, MysteryVideoLayer } from "@/components/live-overlay/scenes/MysteryExtras";
-import { noteServerTime } from "@/lib/live-overlay/clock";
+import { noteServerTime, overlayNow } from "@/lib/live-overlay/clock";
 import HitCard, { useHitPlaying } from "@/components/live-overlay/scenes/HitCard";
 
 type OverlayCanvasClientProps = {
@@ -458,7 +458,22 @@ function fitFont(text: string, width: number, max: number, min = 18) {
 }
 
 export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps) {
-  const [state, setState] = useState<LiveOverlayState>(EMPTY_STATE);
+  const [rawState, setState] = useState<LiveOverlayState>(EMPTY_STATE);
+  // Carta con `hideAt` (pedal del escáner): se quita sola a esa hora (reloj del servidor).
+  const cardHideAt = rawState.currentCard?.hideAt ? Date.parse(rawState.currentCard.hideAt) : NaN;
+  const [cardTick, setCardTick] = useState(0);
+  useEffect(() => {
+    if (!Number.isFinite(cardHideAt)) return;
+    const ms = cardHideAt - overlayNow();
+    if (ms <= 0) return;
+    const id = window.setTimeout(() => setCardTick((t) => t + 1), ms + 30);
+    return () => window.clearTimeout(id);
+  }, [cardHideAt]);
+  const state = useMemo(
+    () => (Number.isFinite(cardHideAt) && overlayNow() >= cardHideAt ? { ...rawState, currentCard: null } : rawState),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rawState, cardHideAt, cardTick]
+  );
   // Ráfagas de confeti (botón 🎊). Cada disparo AGREGA una ráfaga; las anteriores
   // terminan su transición sin reiniciarse. Cada una se auto-quita al terminar.
   const [confettiBursts, setConfettiBursts] = useState<string[]>([]);

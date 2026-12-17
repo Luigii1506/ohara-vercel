@@ -58,14 +58,21 @@ export default function RecordingPlayer({
       if (autoPlay) video.play().catch(() => {});
     };
 
-    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    // hls.js primero (2026-12-17): Chrome 158 ya dice «maybe» a HLS nativo, pero no abre nuestro playlist del
+    // respaldo (segmentos sin .ts en R2) y el video se quedaba en 0:00. Nativo solo donde hls.js no corre.
+    const native = () => {
+      if (!video.canPlayType("application/vnd.apple.mpegurl")) {
+        setError("Este navegador no puede reproducir el video.");
+        return;
+      }
       video.src = url;
       video.addEventListener("loadedmetadata", seek, { once: true });
-    } else {
+    };
+    {
       import("hls.js").then(({ default: Hls }) => {
         if (destroyed) return;
         if (!Hls.isSupported()) {
-          setError("Este navegador no puede reproducir el video.");
+          native();
           return;
         }
         const instance = new Hls({ startPosition: startSec, maxBufferLength: 30 });
@@ -164,7 +171,7 @@ export default function RecordingPlayer({
           from={Math.max(0, now - 5)}
           to={Math.max(0, now - 5) + 60}
           name={`${fileBase}-${Math.floor(now)}s`}
-          label={`Descargar 1 min desde ${clock(Math.max(0, now - 5))} (mp4)`}
+          label={`Bajar a tu compu: 1 min desde ${clock(Math.max(0, now - 5))} (mp4)`}
         />
       </div>
     </div>

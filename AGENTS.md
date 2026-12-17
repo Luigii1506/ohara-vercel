@@ -460,7 +460,14 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   desde el primero (18 nov), juntando los que tienen chat con los que solo tienen repetición (`LiveStreamRecording`; los de
   antes del 5 dic no tienen chat). Por mes, con números arriba (lives, horas de video, respaldados en R2, vendido), filtro
   Todos · Con chat · Solo video, y en cada live: horario oficial de Palmstreet, órdenes y $ (resumen de Palmstreet o, sin él,
-  el export de órdenes en la ventana del live: −10 min / +30 min), estado del respaldo y «Video» (ver y bajar en mp4).
+  el export de órdenes en la ventana del live: −10 min / +30 min), compradores, propinas, «N sin enviar» y «Revisar».
+- **Revisar live** (`/studio/historial/<liveId>`, `components/live-assistant/LiveReviewClient.tsx`, `GET /api/admin/live-review`
+  → `lib/live-stream/liveReview.ts`; dueño 2026-12-17: «revisar un paquete si algo falló» + «ver el chat mientras va el
+  video»): números (vendido, órdenes, compradores, sin enviar, chat, propinas), video del respaldo + mapa de actividad
+  (barras = chat por minuto, puntos = compras; clic = saltar) y 3 pestañas: **Chat en vivo** (chat + tu voz + Ohara chan +
+  compras AL RITMO del video: el chat va a la hora en que llegó, la voz a `payload.spokenAt`; buscar en todo el chat),
+  **Órdenes** (segundo de la compra, despacho, apertura del sobre + clip, Mystery con sus cartas, empacada/enviada + guía,
+  canceladas; lives sin órdenes nuestras = las del export) y **Resumen** (lo de Muse + los que más compraron/hablaron).
 - Panel: `/studio/en-vivo/stream` (minimalista: Compras · Chat · Encuestas · Envíos; depurar en el menú ⋯). Compras = tarjeta
   «Ahora» (Despachar grande, Deshacer, vista del overlay) + lista con ⋯ por orden (rechazar, regresar, VIP, nota); VIPs en
   cajón. Los avisos Turno/Prepárate/Hit ya NO tienen botón (el dueño no los usa; siguen en el teclado). Un live sin latido

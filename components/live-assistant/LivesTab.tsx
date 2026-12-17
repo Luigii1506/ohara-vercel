@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { ChevronDown, Film, HelpCircle, Loader2, MessagesSquare, MoreHorizontal, Play, RefreshCw, ShieldCheck, Tv, Users } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StudioBanner, StudioButton, StudioIconButton, StudioSegmented, StudioStat, StudioToolbar } from "@/components/studio/ui";
@@ -256,7 +257,7 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
                 key={live.liveId}
                 live={live}
                 commonTitle={commonTitle}
-                defaultOpen={live === visible[0] && live.chats > 0}
+                defaultOpen={false}
                 busy={busy}
                 onFinish={() => runOp(`finish:${live.liveId}`, { what: "finish", liveId: live.liveId })}
               />
@@ -309,15 +310,17 @@ function LiveRow({
   const when = new Date(live.startedAt);
   const sec = videoSec(live);
   const orders = live.sales?.orders ?? live.orders;
-  const meta = [
-    `${formatTime(live.startedAt)} – ${live.online ? "ahora" : formatTime(live.endedAt)}`,
-    sec ? hoursOf(sec) : null,
-    orders ? `${number(orders)} órdenes` : null,
-    live.sales?.mxn ? mxn(live.sales.mxn) : null,
-    hasChat ? `${number(live.chats)} mensajes` : null,
-  ]
+  const meta = [`${formatTime(live.startedAt)} – ${live.online ? "ahora" : formatTime(live.endedAt)}`, sec ? hoursOf(sec) : null]
     .filter(Boolean)
     .join(" · ");
+  const href = `/studio/historial/${encodeURIComponent(live.liveId)}`;
+  // Lo que más sirve para revisar un live de un vistazo (etiqueta arriba, número abajo).
+  const metrics = [
+    { label: "Vendido", value: live.sales?.mxn ? mxn(live.sales.mxn) : "—" },
+    { label: "Órdenes", value: orders ? number(orders) : "—" },
+    { label: "Compradores", value: live.buyers ? number(live.buyers) : "—" },
+    { label: "Chat", value: hasChat ? number(live.chats) : "—" },
+  ];
   const status = live.online ? (
     <Chip tone="border-rose-200 bg-rose-50 text-rose-700">
       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" /> En vivo
@@ -331,7 +334,7 @@ function LiveRow({
   return (
     <div className="border-b border-zinc-100 last:border-b-0">
       <div className="flex items-center gap-3 px-3 py-3 sm:px-4">
-        <button type="button" onClick={() => setOpen((v) => !v)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+        <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <div className="flex w-11 shrink-0 flex-col items-center rounded-lg border border-zinc-200 bg-zinc-50 py-1">
             <span className="text-[10px] font-medium uppercase leading-none text-zinc-500">{weekdayFmt.format(when).replace(".", "")}</span>
             <span className="text-lg font-semibold leading-tight tabular-nums text-zinc-950">{dayNumFmt.format(when)}</span>
@@ -343,18 +346,34 @@ function LiveRow({
               {status}
               {tiny ? <Chip tone="border-zinc-200 bg-zinc-100 text-zinc-500">De prueba</Chip> : null}
             </div>
-            <span className="truncate text-xs tabular-nums text-zinc-500">{meta}</span>
+            <span className="truncate text-xs tabular-nums text-zinc-500">
+              {meta}
+              {live.tipsMxn ? ` · ${mxn(live.tipsMxn)} en propinas` : ""}
+            </span>
             {!open && d?.summary ? <p className="line-clamp-1 text-xs text-zinc-400">{d.summary}</p> : null}
           </div>
-        </button>
-        <div className="hidden sm:block">
+          <div className="hidden shrink-0 gap-5 md:flex">
+            {metrics.map((m) => (
+              <div key={m.label} className="flex w-[4.5rem] flex-col items-end">
+                <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-400">{m.label}</span>
+                <span className="text-sm font-semibold tabular-nums text-zinc-900">{m.value}</span>
+              </div>
+            ))}
+          </div>
+        </Link>
+        <div className="hidden w-28 flex-col items-end gap-1 sm:flex">
+          {live.unshipped === null ? null : live.unshipped ? (
+            <Chip tone="border-amber-200 bg-amber-50 text-amber-800">{live.unshipped} sin enviar</Chip>
+          ) : (
+            <Chip tone="border-emerald-200 bg-emerald-50 text-emerald-700">Todo enviado</Chip>
+          )}
           <VideoChip live={live} />
         </div>
-        {live.recording ? (
-          <StudioButton size="sm" variant="secondary" onClick={() => setVideo(true)}>
-            <Film className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Video</span>
+        <Link href={href}>
+          <StudioButton size="sm" variant="primary">
+            <Play className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Revisar</span>
           </StudioButton>
-        ) : null}
+        </Link>
         <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? "Cerrar" : "Abrir"} className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100">
           <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
         </button>

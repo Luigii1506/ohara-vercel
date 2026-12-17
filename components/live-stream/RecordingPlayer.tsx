@@ -29,6 +29,8 @@ export default function RecordingPlayer({
   fileBase,
   autoPlay = true,
   jumpTo,
+  onTime,
+  compact = false,
 }: {
   liveId: string;
   url: string;
@@ -41,11 +43,20 @@ export default function RecordingPlayer({
   autoPlay?: boolean;
   /** Saltar sin recargar el video (cambia `n` para repetir el mismo segundo). */
   jumpTo?: { sec: number; n: number } | null;
+  /** Segundo actual del video (para sincronizar el chat). */
+  onTime?: (sec: number) => void;
+  /** Sin los botones de descarga (la página los pone en otro lado). */
+  compact?: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(startSec);
   const [playing, setPlaying] = useState(false);
+  const onTimeRef = useRef(onTime);
+  onTimeRef.current = onTime;
+  useEffect(() => {
+    onTimeRef.current?.(now);
+  }, [now]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -162,7 +173,7 @@ export default function RecordingPlayer({
         ))}
       </div>
 
-      <div className="flex flex-col gap-1.5">
+      <div className={compact ? "hidden" : "flex flex-col gap-1.5"}>
         {clip ? (
           <DownloadButton liveId={liveId} from={clip.from} to={clip.to} name={fileBase} label={`Descargar ${clip.label} (mp4)`} primary />
         ) : null}

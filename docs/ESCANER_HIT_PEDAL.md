@@ -25,6 +25,20 @@ Cuando cambies de sets, quita/agrega (escribe el código y Enter). Se recuerda e
 
 ---
 
+## Otra laptop (Mac)
+
+1. Manda a la otra Mac (AirDrop) el archivo **`instalar-pedal.command`** (está en `~/Ohara-pedal/` y en
+   `integrations/pedal/` del repo). No trae la llave.
+2. En la otra Mac: **clic derecho → Abrir** (la primera vez macOS pregunta porque viene de otra compu).
+3. Pega la llave del pedal (**LIVE_DEVICE_KEY** de Vercel → Settings → Environment Variables) y Enter.
+   El instalador la comprueba con oharatcg.com sin disparar nada y crea `~/Ohara-pedal` con todas las mini-apps.
+4. En la app Stream Deck de esa Mac: **Sistema → Abrir** → `~/Ohara-pedal/EscanearHit.app`.
+
+No copies la carpeta `Ohara-pedal` tal cual: las mini-apps llevan la ruta de tu usuario y en otra Mac fallan.
+**EscanearHit** = lee la carta y la pone en el stream. **Hit** = solo el aviso «Hit» de la fila (sonido).
+
+---
+
 ## Cada live
 
 1. **OBS → «Iniciar cámara virtual».**

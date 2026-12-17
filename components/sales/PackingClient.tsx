@@ -1,0 +1,394 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Check, FolderOpen, Gift, Loader2, PackageCheck, RefreshCw, Truck } from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  StudioBadge,
+  StudioBanner,
+  StudioButton,
+  StudioCard,
+  StudioEmpty,
+  StudioPage,
+  StudioSearchInput,
+  StudioSegmented,
+  StudioSelect,
+  StudioToolbar,
+} from "@/components/studio/ui";
+import { Avatar } from "@/components/shipping/board/ShippingBoardClient";
+import type { Sale, SaleBuyer } from "@/lib/sales/center";
+
+/**
+ * Studio → Pedidos: control de EMPACADO de lo que se vende por Ohara (Mystery y Carpeta). Decisión del dueño
+ * 2026-12-17: aquí no se generan guías ni se ve el stream (se vende y prepara por fuera); solo «¿ya lo guardé?».
+ * Cada carta trae su lugar en la carpeta para sacarla. Los envíos y guías viven en «Generar guía» / «Envíos J&T».
+ */
+
+const API = "/api/admin/sales";
+type Stage = "todo" | "packed" | "shipped" | "all";
+type Channel = "all" | "mystery" | "folder";
+
+const PERIODS = [
+  ["all", "Todo"],
+  ["30", "30 días"],
+  ["90", "90 días"],
+  ["365", "1 año"],
+] as const;
+
+const TZ = "America/Mexico_City";
+const shortDate = (iso: string) =>
+  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: TZ }).format(new Date(iso)).replace(".", "");
+const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
+const priceOf = (sale: Sale) =>
+  sale.amountMxn !== null ? mxn(sale.amountMxn) : sale.amountUsd !== null ? `US$${sale.amountUsd.toFixed(2)}` : "";
+const norm = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+/** Mystery que solo trajo «sin carta» (reembolso): no hay nada que empacar. */
+const packable = (sale: Sale) => !(sale.channel === "mystery" && sale.items.length === 0);
+const stageOf = (sale: Sale): Exclude<Stage, "all"> => (sale.shippedAt ? "shipped" : sale.packedAt ? "packed" : "todo");
+
+export default function PackingClient() {
+  const [data, setData] = useState<{ sales: Sale[]; buyers: SaleBuyer[] } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [period, setPeriod] = useState<string>("all");
+  const [stage, setStage] = useState<Stage>("todo");
+  const [channel, setChannel] = useState<Channel>("all");
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // Links directos: ?channel=mystery|folder y ?q=<búsqueda>.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ch = params.get("channel");
+    if (ch === "mystery" || ch === "folder") setChannel(ch);
+    const q = params.get("q");
+    if (q) setQuery(q);
+  }, []);
+
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
+    try {
+      const res = await fetch(`${API}?packing=1&days=${period}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("No se pudieron cargar las ventas");
+      setData(await res.json());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudieron cargar las ventas");
+    } finally {
+      setLoading(false);
+    }
+  }, [period]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  /** Empacado sí/no, al momento (si falla, se regresa). */
+  const pack = async (keys: string[], packed: boolean, busyKey: string) => {
+    if (!keys.length) return;
+    const before = data;
+    const now = new Date().toISOString();
+    setData((d) =>
+      d && {
+        ...d,
+        sales: d.sales.map((sale) =>
+          keys.includes(sale.key)
+            ? { ...sale, packedAt: packed ? sale.packedAt ?? now : null, items: sale.items.map((item) => ({ ...item, packed })) }
+            : sale
+        ),
+      }
+    );
+    setBusy(busyKey);
+    try {
+      const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ op: "pack", keys, packed }) });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || "No se pudo guardar");
+    } catch (err) {
+      setData(before);
+      setError(err instanceof Error ? err.message : "No se pudo guardar");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const buyersByKey = useMemo(() => new Map((data?.buyers ?? []).map((buyer) => [buyer.key, buyer])), [data?.buyers]);
+
+  // Canal + búsqueda (sin la etapa, para los conteos).
+  const base = useMemo(() => {
+    const needle = norm(query.trim());
+    return (data?.sales ?? []).filter((sale) => {
+      if (!packable(sale)) return false;
+      if (channel !== "all" && sale.channel !== channel) return false;
+      if (!needle) return true;
+      const buyer = buyersByKey.get(sale.buyerKey);
+      return norm(
+        [buyer?.name, ...(buyer?.identities.map((m) => m.label) ?? []), sale.title, sale.origin, ...sale.items.map((i) => `${i.name} ${i.code ?? ""}`)]
+          .filter(Boolean)
+          .join(" ")
+      ).includes(needle);
+    });
+  }, [data?.sales, channel, query, buyersByKey]);
+
+  const counts = useMemo(() => {
+    const result = { todo: 0, packed: 0, shipped: 0, all: base.length };
+    for (const sale of base) result[stageOf(sale)] += 1;
+    return result;
+  }, [base]);
+  const channelCounts = useMemo(() => {
+    const result = { mystery: 0, folder: 0 };
+    for (const sale of data?.sales ?? []) if (packable(sale) && stageOf(sale) === "todo" && sale.channel !== "stream") result[sale.channel] += 1;
+    return result;
+  }, [data?.sales]);
+  const refunds = (data?.sales ?? []).filter((sale) => !packable(sale) && !sale.shippedAt);
+
+  // Por comprador; primero quien lleva más tiempo esperando.
+  const groups = useMemo(() => {
+    const visible = base.filter((sale) => stage === "all" || stageOf(sale) === stage);
+    const map = new Map<string, Sale[]>();
+    for (const sale of visible) map.set(sale.buyerKey, [...(map.get(sale.buyerKey) ?? []), sale]);
+    return Array.from(map.entries())
+      .map(([key, sales]) => {
+        const sorted = [...sales].sort((a, b) => a.at.localeCompare(b.at));
+        return { key, buyer: buyersByKey.get(key), sales: sorted, oldest: sorted[0]?.at ?? "" };
+      })
+      .sort((a, b) => (stage === "todo" ? a.oldest.localeCompare(b.oldest) : b.oldest.localeCompare(a.oldest)));
+  }, [base, stage, buyersByKey]);
+
+  return (
+    <StudioPage size="default">
+      <StudioToolbar
+        left={
+          <StudioSearchInput
+            controlSize="sm"
+            value={query}
+            onChange={setQuery}
+            onClear={() => setQuery("")}
+            placeholder="Comprador, carta, código, carpeta…"
+            containerClassName="w-full sm:w-72"
+          />
+        }
+        right={
+          <>
+            <StudioSelect controlSize="sm" value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Periodo" className="w-28">
+              {PERIODS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </StudioSelect>
+            <StudioButton size="sm" variant="ghost" onClick={() => load()} aria-label="Recargar">
+              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            </StudioButton>
+          </>
+        }
+      />
+
+      {error ? (
+        <StudioBanner tone="danger" onDismiss={() => setError(null)}>
+          {error}
+        </StudioBanner>
+      ) : null}
+      {refunds.length > 0 ? (
+        <StudioBanner tone="warning">
+          <b>{refunds.length}</b> Mystery sin carta por reembolsar ({refunds.map((sale) => buyersByKey.get(sale.buyerKey)?.name ?? "?").join(", ")}).
+        </StudioBanner>
+      ) : null}
+
+      <StudioCard>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-zinc-100 px-4 py-2.5">
+          <StudioSegmented
+            size="sm"
+            value={stage}
+            onChange={setStage}
+            options={[
+              { value: "todo", label: "Por empacar", count: counts.todo },
+              { value: "packed", label: "Empacadas", count: counts.packed },
+              { value: "shipped", label: "Enviadas", count: counts.shipped },
+              { value: "all", label: "Todas", count: counts.all },
+            ]}
+          />
+          <StudioSegmented
+            size="sm"
+            value={channel}
+            onChange={setChannel}
+            options={[
+              { value: "all", label: "Todo" },
+              { value: "mystery", label: "Mystery", dot: "bg-violet-500", count: channelCounts.mystery || null },
+              { value: "folder", label: "Carpeta", dot: "bg-amber-500", count: channelCounts.folder || null },
+            ]}
+          />
+        </div>
+
+        {loading && !data ? (
+          <div className="flex items-center justify-center gap-2 px-4 py-16 text-sm text-zinc-500">
+            <Loader2 className="h-4 w-4 animate-spin" /> Cargando ventas…
+          </div>
+        ) : groups.length === 0 ? (
+          <StudioEmpty
+            icon={PackageCheck}
+            title={stage === "todo" ? "Todo empacado" : stage === "packed" ? "Nada empacado por enviar" : "Nada por aquí"}
+            description={query ? "Prueba con otro nombre, carta o código." : "Cambia el filtro o el periodo para ver más."}
+          />
+        ) : (
+          <ul className="divide-y divide-zinc-100">
+            {groups.map((group) => (
+              <BuyerRow
+                key={group.key}
+                buyer={group.buyer}
+                sales={group.sales}
+                busy={busy}
+                onPack={(keys, packed, busyKey) => pack(keys, packed, busyKey)}
+              />
+            ))}
+          </ul>
+        )}
+      </StudioCard>
+    </StudioPage>
+  );
+}
+
+function BuyerRow({
+  buyer,
+  sales,
+  busy,
+  onPack,
+}: {
+  buyer: SaleBuyer | undefined;
+  sales: Sale[];
+  busy: string | null;
+  onPack: (keys: string[], packed: boolean, busyKey: string) => void;
+}) {
+  const name = buyer?.name ?? "Comprador";
+  const toPack = sales.filter((sale) => stageOf(sale) === "todo");
+  const cards = sales.reduce((n, sale) => n + (sale.channel === "mystery" ? sale.items.length : sale.quantity), 0);
+  const total = sales.reduce((sum, sale) => sum + (sale.amountMxn ?? 0), 0);
+  const allKey = `all-${buyer?.key ?? name}`;
+  const ps = buyer?.identities.find((m) => m.kind === "ps")?.label.replace(/^@+/, "");
+
+  return (
+    <li className="flex flex-col gap-2.5 px-4 py-3.5">
+      <div className="flex items-center gap-3">
+        <Avatar name={name} url={buyer?.avatarUrl ?? null} />
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {buyer ? (
+              <Link href={`/studio/clientes/${buyer.customerId}`} className="truncate text-sm font-semibold text-zinc-950 hover:underline">
+                {name}
+              </Link>
+            ) : (
+              <span className="truncate text-sm font-semibold text-zinc-950">{name}</span>
+            )}
+            {ps && ps !== name ? <span className="truncate text-xs text-zinc-500">@{ps}</span> : null}
+            {toPack.length ? (
+              <StudioBadge tone="warning" dot>
+                {toPack.length} por empacar
+              </StudioBadge>
+            ) : (
+              <StudioBadge tone="success" dot>
+                Todo empacado
+              </StudioBadge>
+            )}
+          </div>
+          <span className="truncate text-[11px] tabular-nums text-zinc-400">
+            {[`${cards} carta${cards === 1 ? "" : "s"}`, total ? mxn(total) : null, buyer?.address].filter(Boolean).join(" · ")}
+          </span>
+        </div>
+        {toPack.length > 1 ? (
+          <StudioButton
+            size="sm"
+            variant="primary"
+            disabled={busy === allKey}
+            onClick={() => onPack(toPack.map((sale) => sale.key), true, allKey)}
+          >
+            {busy === allKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PackageCheck className="h-3.5 w-3.5" />}
+            Empacar todo
+          </StudioButton>
+        ) : null}
+      </div>
+
+      <ul className="divide-y divide-zinc-100 overflow-hidden rounded-lg border border-zinc-200 sm:ml-11">
+        {sales.map((sale) => (
+          <SaleLine key={sale.key} sale={sale} busy={busy === sale.key} onPack={(packed) => onPack([sale.key], packed, sale.key)} />
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+/** Una venta: de dónde viene, cada carta con su lugar en la carpeta y la palomita de empacado. */
+function SaleLine({ sale, busy, onPack }: { sale: Sale; busy: boolean; onPack: (packed: boolean) => void }) {
+  const packed = Boolean(sale.packedAt);
+  const mystery = sale.channel === "mystery";
+  const Icon = mystery ? Gift : FolderOpen;
+  // Mystery: las cartas que le salieron; Carpeta: la carta (con su lugar en `sale.spot`).
+  const lines = mystery
+    ? sale.items.map((item) => ({ name: item.name, code: item.code, spot: item.spot, image: item.imageUrl, hit: item.tier === "hit" }))
+    : [{ name: sale.items[0]?.name ?? sale.title, code: sale.items[0]?.code ?? null, spot: sale.spot, image: sale.items[0]?.imageUrl ?? sale.imageUrl, hit: false }];
+
+  // «Live 12 dic» ya trae la fecha.
+  const meta = [mystery ? "Mystery" : "Carpeta", sale.origin, sale.origin.startsWith("Live ") ? null : shortDate(sale.at), sale.kind === "cart" ? "carrito" : null, priceOf(sale) || null]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <li
+      className={cn(
+        "flex items-center gap-3 px-3 py-2 transition-colors",
+        sale.shippedAt ? "bg-zinc-50/70" : packed ? "bg-emerald-50/50" : "bg-white"
+      )}
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        {lines.map((line, index) => (
+          <div key={index} className="flex min-w-0 items-center gap-2.5">
+            {line.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={line.image} alt="" className="h-11 w-8 shrink-0 rounded object-cover" loading="lazy" />
+            ) : (
+              <span className="h-11 w-8 shrink-0 rounded bg-zinc-100" />
+            )}
+            <div className="flex min-w-0 flex-col">
+              <span className="flex min-w-0 items-center gap-1.5 text-sm">
+                <span className={cn("truncate font-medium", packed || sale.shippedAt ? "text-zinc-500" : "text-zinc-900")}>{line.name}</span>
+                {line.hit ? <span className="shrink-0 text-[10px] font-bold text-orange-600">HIT</span> : null}
+              </span>
+              <span className="flex min-w-0 items-center gap-1.5 text-xs text-zinc-500">
+                {line.code ? <span className="shrink-0 font-mono">{line.code}</span> : null}
+                {line.spot ? <span className="truncate font-semibold text-zinc-800">· {line.spot}</span> : null}
+              </span>
+              {index === lines.length - 1 ? (
+                <span className="flex min-w-0 items-center gap-1 text-[11px] text-zinc-400">
+                  <Icon className={cn("h-3 w-3 shrink-0", mystery ? "text-violet-500" : "text-amber-500")} />
+                  <span className="truncate tabular-nums">{meta}</span>
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ))}
+      </div>
+      {sale.shippedAt ? (
+        <span
+          title={`Enviada ${shortDate(sale.shippedAt)}${sale.trackingNumber ? ` · guía ${sale.trackingNumber}` : ""}`}
+          className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 text-xs font-medium text-zinc-500"
+        >
+          <Truck className="h-3.5 w-3.5" /> Enviada
+        </span>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => onPack(!packed)}
+          aria-pressed={packed}
+          title={packed ? "Empacada · tocar para quitar" : "Marcar empacada"}
+          className={cn(
+            "flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors disabled:opacity-60",
+            packed
+              ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
+              : "border-zinc-200 bg-white text-zinc-600 hover:border-emerald-300 hover:text-emerald-700"
+          )}
+        >
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+          {packed ? "Empacada" : "Empacar"}
+        </button>
+      )}
+    </li>
+  );
+}

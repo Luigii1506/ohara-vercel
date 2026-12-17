@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { liveCustomerId } from "@/lib/customers";
 import { MysteryError } from "@/lib/live-stream/mystery";
 import { loadSales, mergeBuyers, SalesError, setPacked, setShipped, unmergeBuyer } from "@/lib/sales/center";
+import { tracksPacking } from "@/lib/sales/packing";
 import { prepareSalesGuide } from "@/lib/shipping/salesShipping";
 import { getShippingSettings, setTracking } from "@/lib/shipping/shipments";
 
@@ -9,6 +10,7 @@ import { getShippingSettings, setTracking } from "@/lib/shipping/shipments";
  * Centro de ventas (/studio/pedidos). Solo ADMIN (middleware de /api/admin).
  *
  *   GET  ?days=30|90|365|all[&customer=<id>]         ventas + compradores (o solo un cliente)
+ *   GET  …&packing=1                                  solo Mystery y Carpeta, sin envíos (vista de empaque)
  *   POST { op: "pack", keys, packed }                 empacado sí/no
  *   POST { op: "ship", keys, shipped, tracking? }     enviado sí/no (+ guía)
  *   POST { op: "merge", from, into }                  «Es la misma persona»
@@ -28,6 +30,13 @@ export async function GET(request: NextRequest) {
   const customer = Number(request.nextUrl.searchParams.get("customer"));
   const customerId =
     Number.isInteger(customer) && customer > 0 ? (await liveCustomerId(customer)) ?? customer : undefined;
+  // ?packing=1: solo lo que se empaca aquí (Mystery y Carpeta), sin datos de envío (más ligero).
+  if (request.nextUrl.searchParams.get("packing") === "1") {
+    const data = await loadSales(days, { customerId, includeShipping: false });
+    const sales = data.sales.filter((sale) => tracksPacking(sale.channel));
+    const keys = new Set(sales.map((sale) => sale.buyerKey));
+    return NextResponse.json({ sales, buyers: data.buyers.filter((buyer) => keys.has(buyer.key)) });
+  }
   const [data, settings] = await Promise.all([loadSales(days, { customerId }), getShippingSettings()]);
   return NextResponse.json({ ...data, presets: settings.presets });
 }

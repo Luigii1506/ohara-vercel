@@ -840,8 +840,13 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   activa con mini perfil, lore, cómo es el stream), `quien_es` (búsqueda tolerante a cómo se oye
   el nombre), `buscar_chat`, `chisme`, `precio_carta` y `comunidad` (todos, paginado: `lista` 200 por
   página o `perfiles` 40; `cambios_desde` para que Muse actualice su memoria diario; sin quien pidió
-  `!olvidame` y le pide a Muse borrar a quien ya no aparezca) y `que_dije` (lo que dijo el dueño en
-  voz, con las reacciones del chat del minuto siguiente).
+  `!olvidame` y le pide a Muse borrar a quien ya no aparezca), `que_dije` (lo que dijo el dueño en
+  voz, con las reacciones del chat del minuto siguiente) y **`numeros_live`** (`rankings.ts`, dueño 2026-12-17: Muse
+  dijo mal quién comentó más porque contaba los ~30 mensajes que veía): todo contado con SQL sobre el live COMPLETO —
+  quién comentó más (sin números sueltos), quién compró más ($, órdenes, artículos), compra más grande, total (el de
+  Palmstreet), primera compra, regalos, propinas (`send_tip`), suscripciones (solo el aviso del sistema), likes,
+  compartidos, seguidores y pendientes (fila u órdenes sin despachar); `cual: anterior`, `minutos`, `top`. `live_ahora`
+  trae el top 5 de todo eso, así una sola llamada contesta. Regla para Muse: nunca contar mensajes.
 - **Voz del dueño** (`/studio/ajustes/voz`, `lib/live-assistant/voice.ts`, `components/live-voice/`): una
   pestaña escucha el micrófono, corta en las pausas (detector por energía en `audio.ts`, 16 kHz) y
   guarda cada frase como `LiveStreamEvent` `kind: "speech"` (`source: "mic"`, `username: "OHARA"`)

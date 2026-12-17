@@ -32,6 +32,11 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     hint: "Overlay, fila de compras, encuestas y juegos",
     mobile: true,
     immersive: true,
+    tabs: [
+      { href: "/studio/en-vivo", label: "Mesa de control", short: "Mesa" },
+      { href: "/studio/en-vivo/escaner", label: "Escáner de cartas", short: "Escáner" },
+      { href: "/studio/en-vivo/stream", label: "Panel del stream", short: "Stream" },
+    ],
   },
   { key: "mystery", href: "/studio/mystery", label: "Mystery 24/7", hint: "Pools, sorteos, empaque y salud", mobile: true },
   {

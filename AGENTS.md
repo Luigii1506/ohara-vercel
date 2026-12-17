@@ -594,8 +594,11 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
 Todo lo vendido en un lugar, por comprador (o por fecha), con dos pasos: **Empacado** y **Enviado** (decisión del dueño:
 nada de "Entregado"). **Solo Mystery y Carpeta se empacan aquí** (dueño 2026-12-17, `lib/sales/packing.ts`): lo del stream
 se vende y prepara por fuera en el live. La pestaña **Empaque** (`/studio/pedidos`, `components/sales/PackingClient.tsx`,
-`GET /api/admin/sales?packing=1`) es SOLO el control de empacado de Mystery y Carpeta: por comprador, cada carta con su
-lugar en la carpeta y «Empacar» / «Empacar todo». Sin stream, sin guías ni envíos (eso es Generar guía / Envíos J&T).
+`GET /api/admin/sales?packing=1`) es SOLO el control de empacado de Mystery y Carpeta: por comprador, separado en un
+bloque **Mystery** y uno **Carpeta**, cada uno con su botón («Empacar Mystery» / «Empacar Carpeta»; ya empacado =
+«Regresar»), cada carta con su lugar en la carpeta. Siempre se puede corregir (dueño 2026-12-17): el estado de cada venta
+es un botón Pendiente ⇄ Empacada y tras cada cambio sale «Deshacer» 10 s. Sin stream, sin guías ni envíos (eso es
+Generar guía / Envíos J&T).
 `SalesClient` sigue para la ficha del cliente (solo lectura).
 
 - `lib/sales/center.ts` (`loadSales`): junta **stream** (LiveStreamOrder de Palmstreet que no es Mystery; sin rechazadas,

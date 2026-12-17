@@ -43,7 +43,7 @@ function FullLiveParts({ liveId, durationSec, day }: { liveId: string; durationS
   return (
     <details className="group rounded-xl border border-zinc-200 bg-white">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-zinc-700">
-        <span>Descargar el live completo ({parts} partes de 20 min, mp4)</span>
+        <span>Bajar el live completo a tu compu ({parts} partes de 20 min, mp4) · opcional: ya está guardado en Ohara</span>
         <span className="text-zinc-400 transition group-open:rotate-180">▾</span>
       </summary>
       <div className="grid grid-cols-2 gap-1.5 px-2 pb-2">

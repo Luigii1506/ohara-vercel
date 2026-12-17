@@ -268,7 +268,7 @@ export type ContentProduct = { key: string; name: string; unitMxn: number };
  * El PRIMERO de «Mis productos» es el fijo: toda guía nueva lo trae (1 sobre) con su valor
  * (decisión del dueño 2026-12-16: sobre de 50 cartas = $150). Cantidad = cuántos sobres.
  */
-export const DEFAULT_CONTENT_PRODUCTS: ContentProduct[] = [{ key: "cartas-sueltas-tcg", name: "50 Cartas Sueltas TCG", unitMxn: 150 }];
+export const DEFAULT_CONTENT_PRODUCTS: ContentProduct[] = [{ key: "cartas-sueltas-tcg", name: "50 Cartas", unitMxn: 150 }];
 
 export function cleanContentProducts(raw: unknown): ContentProduct[] {
   if (!Array.isArray(raw)) return [];
@@ -302,7 +302,7 @@ const money = (n: number) =>
 /**
  * Observaciones de la guía: SOLO el contenido y su valor (aduana). Sin @usuario (dueño 2026-12-15),
  * sin paquetitos ni nota extra (dueño 2026-12-16: ya lo dice «Qué lleva»). Se lee
- * «Contenido: 10 x (50 Cartas Sueltas TCG) $150 c/u. Valor total $1,500 MXN».
+ * «11 x (50 Cartas) $150 c/u. Valor total $1,650 MXN» (sin «Contenido:», dueño 2026-12-16: más espacio).
  * Si no cabe en 256, el contenido va con el total por línea.
  */
 export function guideRemarks(input: { declared: DeclaredLine[] }) {
@@ -310,7 +310,7 @@ export function guideRemarks(input: { declared: DeclaredLine[] }) {
   const total = declaredTotal(lines);
   const build = (perUnit: boolean) =>
     lines.length
-      ? `Contenido: ${lines
+      ? `${lines
           .map((l) => (perUnit ? `${l.qty} x (${l.name}) ${money(l.unitMxn)} c/u` : `${l.qty} x (${l.name}) ${money(round2(l.qty * l.unitMxn))}`))
           .join(", ")}. Valor total ${money(total)} MXN`
       : "";

@@ -724,9 +724,9 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
   - **Qué lleva (aduana; se envía desde Tijuana)**: `Parcel.declared` (producto, cantidad, valor c/u en MXN). El valor lo pone
     el DUEÑO, nunca sale de lo vendido (decisión del dueño 2026-12-15): «Mis productos» (`/studio/pedidos/paquetes#productos`,
     `ContentProduct`, guardado en `ShippingSettings.defaults.contentProducts`). El PRIMERO es el fijo (decisión del dueño
-    2026-12-16: «50 Cartas Sueltas TCG» a $150): toda guía nueva ya lo trae con cantidad 1 (`buildParcel`) y el dueño solo
+    2026-12-16: «50 Cartas» a $150): toda guía nueva ya lo trae con cantidad 1 (`buildParcel`) y el dueño solo
     cambia cuántos sobres; se pueden agregar otros. `guideRemarks` (`lib/shipping/address.ts`) lo pone en «Observaciones»
-    así: «Contenido: 10 x (50 Cartas Sueltas TCG) $150 c/u. Valor total $1,500 MXN» (256 letras; si no cabe va con el total
+    así, sin «Contenido:»: «11 x (50 Cartas) $150 c/u. Valor total $1,650 MXN» (256 letras; si no cabe va con el total
     por línea). Ahí SOLO va lo de aduana, sin @usuario. Ya NO hay «Paquetitos adentro» ni «Nota extra» (el dueño los quitó:
     «Qué lleva» lo cubre; `innerPackets`/`remarks` se guardan en 0/vacío). El paquete del panel se guarda SOLO (0.8 s después de
     escribir, al cerrar y antes de «Llenar en J&T»): no hay botón «Guardar paquete». «Piezas»

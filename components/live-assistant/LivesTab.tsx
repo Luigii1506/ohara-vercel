@@ -1,16 +1,15 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, Film, HelpCircle, Loader2, MessagesSquare, MoreHorizontal, Play, RefreshCw, Tv, Users } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronDown, Film, HelpCircle, Loader2, MessagesSquare, MoreHorizontal, Play, RefreshCw, ShieldCheck, Tv, Users } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { StudioBanner, StudioIconButton, StudioToolbar } from "@/components/studio/ui";
+import { StudioBanner, StudioButton, StudioIconButton, StudioSegmented, StudioStat, StudioToolbar } from "@/components/studio/ui";
 import ConversationDrawer from "./ConversationDrawer";
 import RecordingDrawer from "./RecordingDrawer";
 import {
   Button,
   Card,
   Chip,
-  duration,
   Empty,
   ErrorNote,
   formatLongDay,
@@ -64,11 +63,32 @@ function describe(report: RunReport): string[] {
   return out;
 }
 
+type Filter = "all" | "chat" | "video";
+
+const TZ = "America/Mexico_City";
+const monthFmt = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, month: "long", year: "numeric" });
+const dayNumFmt = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, day: "numeric" });
+const weekdayFmt = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, weekday: "short" });
+const monthKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit" }).format(new Date(iso));
+const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
+const hoursOf = (sec: number) => {
+  const h = Math.floor(sec / 3600);
+  const m = Math.round((sec % 3600) / 60);
+  return h ? `${h} h ${m} min` : `${m} min`;
+};
+
+/** Live de prueba: casi sin video (o sin él) y casi sin chat. */
+const isTiny = (l: LiveItem) => !l.online && (l.recording?.durationSec ?? 0) < 5 * 60 && l.chats < 30;
+const videoSec = (l: LiveItem) =>
+  l.recording?.durationSec ?? Math.max(0, (Date.parse(l.endedAt) - Date.parse(l.startedAt)) / 1000);
+
 export default function LivesTab({ onChanged }: { onChanged: () => void }) {
   const lives = useApi<{ lives: LiveItem[] }>("view=lives");
   const { busy, run } = useBusy();
   const [report, setReport] = useState<string[] | null>(null);
   const [hideTests, setHideTests] = useState(true);
+  const [filter, setFilter] = useState<Filter>("all");
   const [menuOpen, setMenuOpen] = useState(false);
 
   const runOp = (key: string, body: Record<string, unknown>) =>
@@ -81,26 +101,76 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
     });
 
   const list = lives.data?.lives ?? [];
-  const isTiny = (l: LiveItem) => !l.online && l.chats < 30;
-  const testCount = list.filter(isTiny).length;
-  const visible = hideTests && testCount < list.length ? list.filter((l) => !isTiny(l)) : list;
+  const real = list.filter((l) => !isTiny(l));
+  const testCount = list.length - real.length;
+  const base = hideTests && real.length ? real : list;
+  const counts = { all: base.length, chat: base.filter((l) => l.chats > 0).length, video: base.filter((l) => l.chats === 0).length };
+  const visible = base.filter((l) => (filter === "chat" ? l.chats > 0 : filter === "video" ? l.chats === 0 : true));
+
+  // Números de arriba (sin los de prueba).
+  const totals = useMemo(() => {
+    const withVideo = real.filter((l) => l.recording?.durationSec);
+    return {
+      lives: real.length,
+      hours: withVideo.reduce((sum, l) => sum + (l.recording?.durationSec ?? 0), 0),
+      backedUp: withVideo.filter((l) => l.recording?.archived).length,
+      withVideo: withVideo.length,
+      gb: withVideo.reduce((sum, l) => sum + (l.recording?.archiveGb ?? 0), 0),
+      orders: real.reduce((sum, l) => sum + (l.sales?.orders ?? 0), 0),
+      mxn: real.reduce((sum, l) => sum + (l.sales?.mxn ?? 0), 0),
+      first: real.length ? real[real.length - 1].startedAt : null,
+    };
+  }, [real]);
+
+  // El título de siempre («Apertura de Sobres…») no dice nada: solo se enseña el que es distinto.
+  const commonTitle = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const l of list) if (l.title) n.set(l.title, (n.get(l.title) ?? 0) + 1);
+    return Array.from(n.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  }, [list]);
+
+  // Por mes, del más nuevo al más viejo.
+  const months = useMemo(() => {
+    const map = new Map<string, LiveItem[]>();
+    for (const live of visible) map.set(monthKey(live.startedAt), [...(map.get(monthKey(live.startedAt)) ?? []), live]);
+    return Array.from(map.values());
+  }, [visible]);
 
   return (
     <div className="flex flex-col gap-4">
+      {lives.data && totals.lives ? (
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <StudioStat label="Lives" value={number(totals.lives)} sub={totals.first ? `desde el ${formatLongDay(totals.first).toLowerCase()}` : undefined} />
+          <StudioStat label="Horas de video" value={hoursOf(totals.hours)} sub={`${totals.withVideo} repeticiones`} />
+          <StudioStat
+            label="Respaldados en Ohara"
+            value={
+              <span className={totals.backedUp === totals.withVideo ? "text-emerald-700" : "text-amber-700"}>
+                {totals.backedUp} de {totals.withVideo}
+              </span>
+            }
+            sub={totals.gb ? `${Math.round(totals.gb)} GB · no caducan` : undefined}
+          />
+          <StudioStat label="Vendido" value={totals.mxn ? mxn(totals.mxn) : "—"} sub={`${number(totals.orders)} órdenes · precio de lista`} />
+        </div>
+      ) : null}
+
       <StudioToolbar
         left={
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs font-medium tabular-nums text-zinc-500">
-              {lives.data ? `${visible.length} live${visible.length === 1 ? "" : "s"}` : "Cargando…"}
-            </span>
-            {testCount > 0 && testCount < list.length ? (
+            <StudioSegmented
+              size="sm"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "all", label: "Todos", count: counts.all },
+                { value: "chat", label: "Con chat", count: counts.chat },
+                { value: "video", label: "Solo video", count: counts.video },
+              ]}
+            />
+            {testCount > 0 && real.length ? (
               <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-zinc-600">
-                <input
-                  type="checkbox"
-                  checked={hideTests}
-                  onChange={(e) => setHideTests(e.target.checked)}
-                  className="accent-zinc-900"
-                />
+                <input type="checkbox" checked={hideTests} onChange={(e) => setHideTests(e.target.checked)} className="accent-zinc-900" />
                 Ocultar de prueba ({testCount})
               </label>
             ) : null}
@@ -166,84 +236,162 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
       {lives.loading && !lives.data ? <Spinner /> : null}
       {lives.data && !visible.length ? (
         <Card>
-          <Empty icon={Tv} title="Todavía no hay lives">
-            Cuando la extensión lea tu primer live, aquí aparece con su resumen.
+          <Empty icon={Tv} title="Nada por aquí">
+            Cambia el filtro para ver más lives.
           </Empty>
         </Card>
       ) : null}
 
-      {visible.map((live, i) => (
-        <LiveCard
-          key={live.liveId}
-          live={live}
-          defaultOpen={i === 0}
-          busy={busy}
-          onFinish={() => runOp(`finish:${live.liveId}`, { what: "finish", liveId: live.liveId })}
-        />
+      {months.map((group) => (
+        <section key={monthKey(group[0].startedAt)} className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between px-1">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{upper(monthFmt.format(new Date(group[0].startedAt)))}</h3>
+            <span className="text-[11px] tabular-nums text-zinc-400">
+              {group.length} live{group.length === 1 ? "" : "s"} · {hoursOf(group.reduce((sum, l) => sum + videoSec(l), 0))}
+            </span>
+          </div>
+          <div className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white">
+            {group.map((live) => (
+              <LiveRow
+                key={live.liveId}
+                live={live}
+                commonTitle={commonTitle}
+                defaultOpen={live === visible[0] && live.chats > 0}
+                busy={busy}
+                onFinish={() => runOp(`finish:${live.liveId}`, { what: "finish", liveId: live.liveId })}
+              />
+            ))}
+          </div>
+        </section>
       ))}
     </div>
   );
 }
 
-function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defaultOpen: boolean; busy: string | null; onFinish: () => void }) {
+/** Estado del video en una pastilla. */
+function VideoChip({ live }: { live: LiveItem }) {
+  const r = live.recording;
+  if (!r) return <Chip tone="border-zinc-200 bg-zinc-50 text-zinc-500">Sin video</Chip>;
+  if (r.archived)
+    return (
+      <Chip tone="border-emerald-200 bg-emerald-50 text-emerald-700">
+        <ShieldCheck className="h-3 w-3" /> Respaldado
+      </Chip>
+    );
+  if (r.archiveError) return <Chip tone="border-rose-200 bg-rose-50 text-rose-700">Error al respaldar</Chip>;
+  if (r.gone) return <Chip tone="border-rose-200 bg-rose-50 text-rose-700">Video perdido</Chip>;
+  return (
+    <Chip tone="border-amber-200 bg-amber-50 text-amber-800">
+      {r.archivePct ? `Respaldando ${r.archivePct}%` : live.online ? "Grabando" : "Por respaldar"}
+    </Chip>
+  );
+}
+
+function LiveRow({
+  live,
+  commonTitle,
+  defaultOpen,
+  busy,
+  onFinish,
+}: {
+  live: LiveItem;
+  commonTitle: string | null;
+  defaultOpen: boolean;
+  busy: string | null;
+  onFinish: () => void;
+}) {
   const [open, setOpen] = useState(defaultOpen);
   const [talk, setTalk] = useState(false);
   const [video, setVideo] = useState(false);
   const d = live.digest;
-  const tiny = !live.online && live.chats < 30;
+  const tiny = isTiny(live);
+  const hasChat = live.chats > 0;
+  const when = new Date(live.startedAt);
+  const sec = videoSec(live);
+  const orders = live.sales?.orders ?? live.orders;
+  const meta = [
+    `${formatTime(live.startedAt)} – ${live.online ? "ahora" : formatTime(live.endedAt)}`,
+    sec ? hoursOf(sec) : null,
+    orders ? `${number(orders)} órdenes` : null,
+    live.sales?.mxn ? mxn(live.sales.mxn) : null,
+    hasChat ? `${number(live.chats)} mensajes` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const status = live.online ? (
     <Chip tone="border-rose-200 bg-rose-50 text-rose-700">
       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" /> En vivo
     </Chip>
-  ) : d?.consolidatedAt ? (
-    <Chip tone="border-emerald-200 bg-emerald-50 text-emerald-700">Resumido</Chip>
+  ) : !hasChat ? null : d?.consolidatedAt ? (
+    <Chip tone="border-zinc-200 bg-zinc-50 text-zinc-600">Resumido</Chip>
   ) : (
-    <Chip tone="border-amber-200 bg-amber-50 text-amber-800">
-      {live.backlog ? `${number(live.backlog)} pendientes` : "Pendiente de resumir"}
-    </Chip>
+    <Chip tone="border-amber-200 bg-amber-50 text-amber-800">{live.backlog ? `${number(live.backlog)} por resumir` : "Por resumir"}</Chip>
   );
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white">
-      <button type="button" onClick={() => setOpen((v) => !v)} className="flex items-start gap-3 p-4 text-left transition-colors hover:bg-zinc-50/60">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold text-zinc-950">{formatLongDay(live.startedAt)}</h3>
-            {status}
-            {tiny ? <Chip tone="border-zinc-200 bg-zinc-100 text-zinc-500">De prueba</Chip> : null}
+    <div className="border-b border-zinc-100 last:border-b-0">
+      <div className="flex items-center gap-3 px-3 py-3 sm:px-4">
+        <button type="button" onClick={() => setOpen((v) => !v)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          <div className="flex w-11 shrink-0 flex-col items-center rounded-lg border border-zinc-200 bg-zinc-50 py-1">
+            <span className="text-[10px] font-medium uppercase leading-none text-zinc-500">{weekdayFmt.format(when).replace(".", "")}</span>
+            <span className="text-lg font-semibold leading-tight tabular-nums text-zinc-950">{dayNumFmt.format(when)}</span>
           </div>
-          <span className="text-xs text-zinc-500">
-            {tiny
-              ? `${formatTime(live.startedAt)} · ${number(live.chats)} mensajes`
-              : `${formatTime(live.startedAt)} – ${live.online ? "ahora" : formatTime(live.endedAt)} · ${duration(live.startedAt, live.endedAt)}`}
-          </span>
-          {!open && d?.summary ? <p className="line-clamp-2 block text-xs text-zinc-600">{d.summary}</p> : null}
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="truncate text-sm font-semibold text-zinc-950">{formatLongDay(live.startedAt)}</span>
+              {live.title && live.title !== commonTitle ? <span className="truncate text-xs text-zinc-500">«{live.title}»</span> : null}
+              {status}
+              {tiny ? <Chip tone="border-zinc-200 bg-zinc-100 text-zinc-500">De prueba</Chip> : null}
+            </div>
+            <span className="truncate text-xs tabular-nums text-zinc-500">{meta}</span>
+            {!open && d?.summary ? <p className="line-clamp-1 text-xs text-zinc-400">{d.summary}</p> : null}
+          </div>
+        </button>
+        <div className="hidden sm:block">
+          <VideoChip live={live} />
         </div>
-        <ChevronDown className={`mt-0.5 h-4 w-4 shrink-0 text-zinc-400 transition ${open ? "rotate-180" : ""}`} />
-      </button>
+        {live.recording ? (
+          <StudioButton size="sm" variant="secondary" onClick={() => setVideo(true)}>
+            <Film className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Video</span>
+          </StudioButton>
+        ) : null}
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? "Cerrar" : "Abrir"} className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100">
+          <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
+        </button>
+      </div>
+      {video ? <RecordingDrawer live={live} isOpen={video} onClose={() => setVideo(false)} /> : null}
 
       {open ? (
-        <div className="flex flex-col gap-4 border-t border-zinc-100 p-4">
+        <div className="flex flex-col gap-4 border-t border-zinc-100 bg-zinc-50/40 px-3 py-4 sm:px-4">
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <Stat label="Mensajes" value={number(live.chats)} />
-            <Stat label="Personas" value={number(live.chatters)} hint="escribieron" />
-            <Stat label="Compras" value={number(live.orders)} hint={live.units !== live.orders ? `${number(live.units)} artículos` : undefined} />
+            <Stat label="Duración" value={sec ? hoursOf(sec) : "—"} hint={live.recording ? <VideoChip live={live} /> : "sin repetición"} />
+            <Stat label="Órdenes" value={orders ? number(orders) : "—"} hint={live.sales?.mxn ? `${mxn(live.sales.mxn)} de lista` : undefined} />
+            <Stat label="Mensajes" value={hasChat ? number(live.chats) : "—"} hint={hasChat ? `${number(live.chatters)} personas` : "sin chat"} />
             <Stat label="Resumen" value={d ? ago(d.updatedAt) : "—"} hint={d?.data.mood || undefined} />
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" icon={MessagesSquare} onClick={() => setTalk(true)}>
-              Ver conversación
-            </Button>
-            <Button size="sm" variant="soft" icon={Film} onClick={() => setVideo(true)}>
-              Repetición
-            </Button>
-            <span className="text-xs text-zinc-500">Voz + chat en orden · el video con el sobre de cada orden.</span>
+            {live.recording ? (
+              <Button size="sm" icon={Film} onClick={() => setVideo(true)}>
+                Ver y descargar video
+              </Button>
+            ) : null}
+            {hasChat ? (
+              <Button size="sm" variant="soft" icon={MessagesSquare} onClick={() => setTalk(true)}>
+                Ver conversación
+              </Button>
+            ) : null}
+            {live.recording?.archived && live.recording.archiveGb ? (
+              <span className="text-xs text-zinc-500">Respaldado en Ohara ({live.recording.archiveGb} GB): se ve aunque Palmstreet lo borre.</span>
+            ) : null}
           </div>
-          <ConversationDrawer live={live} isOpen={talk} onClose={() => setTalk(false)} />
-          {video ? <RecordingDrawer live={live} isOpen={video} onClose={() => setVideo(false)} /> : null}
+          {hasChat ? <ConversationDrawer live={live} isOpen={talk} onClose={() => setTalk(false)} /> : null}
 
-          {d?.summary ? (
+          {!hasChat ? (
+            <p className="text-sm text-zinc-500">
+              Este live fue antes de conectar el chat a Ohara: hay video y ventas, pero no mensajes ni resumen.
+            </p>
+          ) : d?.summary ? (
             <div className="flex flex-col gap-1">
               <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Qué pasó</span>
               <p className="block whitespace-pre-wrap text-sm leading-relaxed text-zinc-700">{d.summary}</p>
@@ -260,54 +408,56 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
             </div>
           ) : null}
 
-          <div className="grid gap-4 md:grid-cols-2">
-            {d?.data.moments.length ? (
-              <div className="flex flex-col gap-2">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Momentos</span>
-                <ul className="flex flex-col gap-1.5">
-                  {d.data.moments.slice(-8).map((m, i) => (
-                    <li key={i} className="flex gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-xs text-zinc-800">
-                      <span>⭐</span>
-                      <span className="min-w-0">{m.text}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            <div className="flex flex-col gap-4">
-              {live.topChatters.length ? (
+          {d?.data.moments.length || live.topChatters.length || d?.data.openQuestions.length ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              {d?.data.moments.length ? (
                 <div className="flex flex-col gap-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Los que más hablaron</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {live.topChatters.map((t, i) => (
-                      <Chip key={t.username} tone={i === 0 ? "border-amber-200 bg-amber-50 text-amber-800" : undefined}>
-                        {i === 0 ? "👑 " : ""}@{t.username} · {t.n}
-                      </Chip>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {d?.data.openQuestions.length ? (
-                <div className="flex flex-col gap-2">
-                  <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
-                    <HelpCircle className="h-3.5 w-3.5" /> Preguntas sin responder
-                  </span>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Momentos</span>
                   <ul className="flex flex-col gap-1.5">
-                    {d.data.openQuestions.map((q, i) => (
-                      <li key={i} className="flex flex-col rounded-lg border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-xs">
-                        <span className="font-semibold text-sky-900">@{q.username}</span>
-                        <span className="text-sky-950">{q.question}</span>
+                    {d.data.moments.slice(-8).map((m, i) => (
+                      <li key={i} className="flex gap-2 rounded-lg border border-zinc-200/80 bg-white px-3 py-2 text-xs text-zinc-800">
+                        <span>⭐</span>
+                        <span className="min-w-0">{m.text}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
               ) : null}
-            </div>
-          </div>
 
-          {!live.online && !d?.consolidatedAt ? (
+              <div className="flex flex-col gap-4">
+                {live.topChatters.length ? (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Los que más hablaron</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {live.topChatters.map((t, i) => (
+                        <Chip key={t.username} tone={i === 0 ? "border-amber-200 bg-amber-50 text-amber-800" : undefined}>
+                          {i === 0 ? "👑 " : ""}@{t.username} · {t.n}
+                        </Chip>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {d?.data.openQuestions.length ? (
+                  <div className="flex flex-col gap-2">
+                    <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+                      <HelpCircle className="h-3.5 w-3.5" /> Preguntas sin responder
+                    </span>
+                    <ul className="flex flex-col gap-1.5">
+                      {d.data.openQuestions.map((q, i) => (
+                        <li key={i} className="flex flex-col rounded-lg border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-xs">
+                          <span className="font-semibold text-sky-900">@{q.username}</span>
+                          <span className="text-sky-950">{q.question}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {hasChat && !live.online && !d?.consolidatedAt ? (
             <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
               <Button size="sm" variant="soft" icon={Play} busy={busy === `finish:${live.liveId}`} disabled={busy !== null} onClick={onFinish}>
                 Generar resumen completo
@@ -317,6 +467,6 @@ function LiveCard({ live, defaultOpen, busy, onFinish }: { live: LiveItem; defau
           ) : null}
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }

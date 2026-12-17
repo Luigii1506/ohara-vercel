@@ -244,7 +244,25 @@ export async function GET(request: NextRequest) {
         count(DISTINCT coalesce("userId", lower(username))) FILTER (WHERE kind = 'chat')::int AS chatters
       FROM "LiveStreamEvent"
       WHERE platform = ${P} AND "liveId" IS NOT NULL AND "liveId" <> ${LIVE_SANDBOX_LIVE_ID} AND kind IN ('chat', 'purchase')
-      GROUP BY "liveId" ORDER BY min("createdAt") DESC LIMIT 40`;
+      GROUP BY "liveId" ORDER BY min("createdAt") DESC LIMIT 200`;
+
+    // 2) Todos los lives con video (Palmstreet), aunque no tengan chat: los primeros (18 nov – 4 dic) fueron antes
+    //    de conectar la extensión y solo tienen repetición + ventas del export de órdenes.
+    const recordings = await prisma.liveStreamRecording.findMany({
+      where: { platform: P },
+      select: {
+        liveId: true, title: true, startedAt: true, endedAt: true, videoStartAt: true, durationSec: true, createdAt: true,
+        expiresAt: true, goneAt: true, archivedAt: true, archivedSegments: true, archiveTotal: true, archiveBytes: true, archiveError: true,
+      },
+    });
+    const recordingOf = new Map(recordings.map((r) => [r.liveId, r]));
+    const spanIds = new Set(spans.map((s) => s.liveId));
+    for (const r of recordings) {
+      if (spanIds.has(r.liveId)) continue;
+      const firstAt = r.startedAt ?? r.videoStartAt ?? r.createdAt;
+      const lastAt = r.endedAt ?? new Date(firstAt.getTime() + (r.durationSec ?? 0) * 1000);
+      spans.push({ liveId: r.liveId, firstAt, lastAt, chats: 0, chatters: 0 });
+    }
     if (!spans.length) return NextResponse.json({ lives: [] });
 
     const liveIds = spans.map((s) => s.liveId);
@@ -256,7 +274,10 @@ export async function GET(request: NextRequest) {
         WHERE platform = ${P} AND "liveId" IN (${liveIdsSql}) AND kind IN ('chat', 'purchase')
         GROUP BY 1, 2 HAVING count(*) >= 5 ORDER BY 1, 2`,
       prisma.liveStreamDigest.findMany({ where: { platform: P, liveId: { in: liveIds } } }),
-      prisma.liveStreamLive.findMany({ where: { platform: P, liveId: { in: liveIds } }, select: { liveId: true, lastSeenAt: true, endedAt: true } }),
+      prisma.liveStreamLive.findMany({
+        where: { platform: P, liveId: { in: liveIds } },
+        select: { liveId: true, lastSeenAt: true, endedAt: true, platformOrderCount: true, platformGmvCents: true },
+      }),
       prisma.liveStreamOrder.findMany({
         where: { platform: P, liveId: { in: liveIds }, status: { not: "REJECTED" } },
         select: { liveId: true, quantity: true, platformStatus: true, paymentStatus: true },
@@ -302,16 +323,52 @@ export async function GET(request: NextRequest) {
       acc.units += o.quantity || 1;
       buysOf.set(o.liveId, acc);
     }
+    // Ventas del export de Palmstreet (todas desde el primer live) por ventana del live: para los lives sin resumen.
+    const minAt = Math.min(...spans.map((s) => s.firstAt.getTime()));
+    const exported = await prisma.platformOrderRecord.findMany({
+      where: { platform: P, orderedAt: { gte: new Date(minAt - 10 * 60_000) } },
+      select: { orderNumber: true, orderedAt: true, priceCents: true, quantity: true, status: true },
+    });
+    const exportSales = (from: Date, to: Date) => {
+      const a = from.getTime() - 10 * 60_000;
+      const b = to.getTime() + 30 * 60_000;
+      const rows = exported.filter((row) => row.orderedAt.getTime() >= a && row.orderedAt.getTime() <= b);
+      if (!rows.length) return null;
+      const mxn = rows.filter((row) => !/cancel|refund/i.test(row.status ?? "")).reduce((sum, row) => sum + row.priceCents * row.quantity, 0) / 100;
+      return { orders: new Set(rows.map((row) => row.orderNumber)).size, mxn };
+    };
+
     const now = Date.now();
     const result = spans.map((span) => {
       const d = digestOf.get(span.liveId);
       const l = liveOf.get(span.liveId);
       const w = windowOf.get(span.liveId);
+      const rec = recordingOf.get(span.liveId);
       const online = Boolean(l && isLiveOnline(l, now));
-      // Sin ventana activa (live de prueba con 3 mensajes): primer y último mensaje.
-      const startedAt = w ? (w.startedAt > span.firstAt ? w.startedAt : span.firstAt) : span.firstAt;
-      const endedAt = online ? new Date(now) : w ? (w.endedAt < span.lastAt ? w.endedAt : span.lastAt) : span.lastAt;
+      // Con repetición: el horario oficial de Palmstreet. Sin ella: el tramo con chat (o primer/último mensaje).
+      const startedAt = rec?.startedAt ?? (w ? (w.startedAt > span.firstAt ? w.startedAt : span.firstAt) : span.firstAt);
+      const endedAt = online
+        ? new Date(now)
+        : rec?.endedAt ?? (w ? (w.endedAt < span.lastAt ? w.endedAt : span.lastAt) : span.lastAt);
+      const fromExport = exportSales(startedAt, endedAt);
+      const sales =
+        l?.platformOrderCount != null
+          ? { orders: l.platformOrderCount, mxn: l.platformGmvCents ? l.platformGmvCents / 100 : fromExport?.mxn ?? null }
+          : fromExport;
       return {
+        title: rec?.title ?? null,
+        recording: rec
+          ? {
+              durationSec: rec.durationSec,
+              archived: Boolean(rec.archivedAt),
+              archiveGb: rec.archiveBytes ? Math.round(rec.archiveBytes / 1e8) / 10 : null,
+              archivePct: rec.archiveTotal ? Math.round((rec.archivedSegments / rec.archiveTotal) * 100) : null,
+              archiveError: rec.archiveError,
+              gone: Boolean(rec.goneAt),
+              expiresAt: rec.expiresAt,
+            }
+          : null,
+        sales,
         liveId: span.liveId,
         startedAt,
         endedAt,
@@ -327,6 +384,7 @@ export async function GET(request: NextRequest) {
         backlog: d?.consolidatedAt ? 0 : backlogOf.get(span.liveId) ?? 0,
       };
     });
+    result.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
     return NextResponse.json({ lives: result });
   }
 

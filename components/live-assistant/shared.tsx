@@ -53,6 +53,20 @@ export type Lore = {
 
 export type LiveItem = {
   liveId: string;
+  /** Título del live en Palmstreet (de la repetición). */
+  title: string | null;
+  /** Repetición: duración y respaldo en R2 (null = sin video). */
+  recording: {
+    durationSec: number | null;
+    archived: boolean;
+    archiveGb: number | null;
+    archivePct: number | null;
+    archiveError: string | null;
+    gone: boolean;
+    expiresAt: string | null;
+  } | null;
+  /** Ventas: resumen de Palmstreet o, para los primeros lives, el export de órdenes en su horario. */
+  sales: { orders: number; mxn: number | null } | null;
   startedAt: string;
   endedAt: string;
   online: boolean;

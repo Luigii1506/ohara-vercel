@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Check, Eye, Fingerprint, Flame, Layers, Loader2, ScanLine, Send, Sparkles, X } from "lucide-react";
 import { SCAN_EMBED_MODEL, searchIndex, type ScanIndexCard, type ScanMatch } from "@/lib/cards/scanEmbedding";
 import { CardEmbedder, drawRectified } from "./embedder";
-import { decideVersion, resolveCode, warmFamilies } from "./versionClient";
+import { decideVersion, resolveCode, warmFamilies, warmSets } from "./versionClient";
 import type { VersionPick } from "@/lib/cards/scanVersions";
 import { buildMissingEmbeddings, fetchScanIndex, type ScanIndex } from "./scanIndexClient";
 import type { LiveScanCard } from "@/app/api/admin/live-card-scan/route";
@@ -33,6 +33,8 @@ const SIG_H = 50;
 const CARD_ASPECT = 63 / 88;
 const HIT_USD = 20;
 const SETS_KEY = "ohara-scan-sets";
+/** «Huella primero» (dueño 2026-12-17: «lo más rápido posible»): se recuerda en este navegador. */
+const HUELLA_KEY = "ohara-scan-huella-first";
 const DEFAULT_SETS = ["OP18", "EB05"];
 /** Sin WebSocket, cada cuánto se revisa si pisaron el pedal. */
 const PEDAL_POLL_MS = 1_000;
@@ -47,11 +49,11 @@ type Zone = { cx: number; cy: number; size: number; landscape: boolean };
 type Tag =
   | { state: "reading" }
   | { state: "picking"; name: string | null; versions: LiveScanCard[] }
-  | { state: "done"; card: LiveScanCard; versions: LiveScanCard[]; ms: number }
+  | { state: "done"; card: LiveScanCard; versions: LiveScanCard[]; ms: number; by?: "huella" | "claude" }
   | { state: "error"; message: string };
 type HistoryItem = { card: LiveScanCard; at: number };
 type HitNotice = { ok: boolean; text: string; at: number };
-/** Huella de imagen en modo sombra: corre junto a Claude y solo se registra (todavía no manda al stream). */
+/** Huella de imagen: corre junto a Claude; con «Huella primero» manda cuando está segura. */
 type EmbedStatus =
   | { phase: "loading"; pct: number | null }
   | { phase: "building"; done: number; total: number }
@@ -123,6 +125,8 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   // stream (eso es «Mandar al overlay», apagado); el pedal la muestra al instante porque ya está leída.
   const [auto, setAuto] = useState(true);
   const [variants, setVariants] = useState(true);
+  // Huella primero: si la huella está SEGURA la carta sale al instante; Claude solo para «por confirmar».
+  const [huellaFirst, setHuellaFirst] = useState(true);
   const [toOverlay, setToOverlay] = useState(false);
   const [mirror, setMirror] = useState(false);
   const [stillT, setStillT] = useState(0.03);
@@ -140,8 +144,6 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const [embedStatus, setEmbedStatus] = useState<EmbedStatus>({ phase: "loading", pct: null });
   const [shadow, setShadow] = useState<Shadow | null>(null);
   const [sampleStats, setSampleStats] = useState<SampleStats | null>(null);
-  /** La lectura en curso: su registro y la huella que se calculó del MISMO cuadro. */
-  const pendingSample = useRef<{ id: number | null; shadowP: Promise<ShadowResult | null> } | null>(null);
   // Pedal = la carta como «mostrar carta» unos segundos (dueño 2026-12-16) o la escena ¡HIT!
   const [pedalMode, setPedalMode] = useState<PedalMode>("card");
   // 8 s se sentía largo (dueño 2026-12-16): por defecto 3 s.
@@ -157,8 +159,19 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const usdMxnRef = useRef<number | null>(null);
   usdMxnRef.current = usdMxn;
 
-  const settings = useRef({ auto, variants, toOverlay, stillT, changeT, zone, sets });
-  settings.current = { auto, variants, toOverlay, stillT, changeT, zone, sets };
+  const settings = useRef({ auto, variants, toOverlay, stillT, changeT, zone, sets, huellaFirst });
+  settings.current = { auto, variants, toOverlay, stillT, changeT, zone, sets, huellaFirst };
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(HUELLA_KEY) === "0") setHuellaFirst(false);
+    } catch {}
+  }, []);
+  const saveHuellaFirst = useCallback((on: boolean) => {
+    setHuellaFirst(on);
+    try {
+      localStorage.setItem(HUELLA_KEY, on ? "1" : "0");
+    } catch {}
+  }, []);
 
   // Sets que abres: se recuerdan en este navegador.
   useEffect(() => {
@@ -218,6 +231,17 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
       embedderRef.current = null;
     };
   }, [refreshSampleStats]);
+  // Con el índice listo, bajar por detrás las versiones de los sets que abres (la 1.ª lectura no espera imágenes).
+  const indexReady = embedStatus.phase === "ready";
+  useEffect(() => {
+    const index = indexRef.current;
+    if (!indexReady || !index) return;
+    let cancelled = false;
+    void warmSets(index, sets, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [indexReady, sets]);
   const saveSets = useCallback((next: string[]) => {
     setSets(next);
     try {
@@ -383,8 +407,8 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   );
 
   const showFinal = useCallback(
-    (card: LiveScanCard, versions: LiveScanCard[], ms: number) => {
-      setTag({ state: "done", card, versions, ms });
+    (card: LiveScanCard, versions: LiveScanCard[], ms: number, by?: "huella" | "claude") => {
+      setTag({ state: "done", card, versions, ms, by });
       setHistory((h) => (h[0]?.card.id === card.id ? h : [{ card, at: Date.now() }, ...h].slice(0, 50)));
       // Un pedal viejo (la lectura tardó demasiado) ya no sale.
       const pendingAt = hitPending.current;
@@ -430,9 +454,12 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
 
   /** Claude ya decidió: se guarda junto con la huella para comparar. */
   const recordShadow = useCallback(
-    async (card: LiveScanCard, versions: LiveScanCard[], llmMs: number) => {
-      const pending = pendingSample.current;
-      pendingSample.current = null;
+    async (
+      card: LiveScanCard,
+      versions: LiveScanCard[],
+      llmMs: number,
+      pending: { id: number | null; shadowP: Promise<ShadowResult | null> } | null
+    ) => {
       if (!pending) return;
       const result = await pending.shadowP.catch(() => null);
       const llmCardId = Number(card.id);
@@ -480,6 +507,9 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   );
 
   // ---- Reconocer ----
+  // Huella y Claude arrancan juntos con el MISMO cuadro. «Huella primero»: si la huella está segura (carta enderezada,
+  // código y versión claros) la carta sale en cuanto la huella termina; Claude sigue por detrás solo para comparar
+  // (muestra del panel) y avisar si no coincide. Si la huella duda, se espera a Claude como antes.
   const scan = useCallback(async () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth || busy.current) return;
@@ -504,16 +534,53 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     }
 
     setTag((t) => (t?.state === "done" ? t : { state: "reading" }));
+    const form = new FormData();
+    form.append("file", blob, "frame.jpg");
+    form.append("mode", "read");
+    form.append("sets", settings.current.sets.join(","));
+    form.append("source", source);
+    const readP = fetch("/api/admin/live-card-scan", { method: "POST", body: form });
+    readP.catch(() => null); // si la huella ya respondió, un error de Claude no debe quedar sin atender
+
+    // Huella primero.
+    let huellaCard: LiveScanCard | null = null;
+    if (settings.current.huellaFirst) {
+      const sh = await shadowP;
+      if (sh?.pick?.sure && sh.rectified) {
+        const ids = [sh.pick.card.id, ...sh.pick.alternatives.map((c) => c.id)].slice(0, 12);
+        try {
+          const res = await fetch(`/api/admin/live-card-scan?ids=${ids.join(",")}`);
+          const data = await res.json();
+          if (res.ok && data.cards?.[0]) {
+            if (data.usdMxn) {
+              setUsdMxn(data.usdMxn);
+              usdMxnRef.current = data.usdMxn;
+            }
+            huellaCard = data.cards[0];
+            showFinal(data.cards[0], data.cards, performance.now() - started, "huella");
+            busy.current = false; // la siguiente lectura ya puede empezar; Claude termina por detrás
+          }
+        } catch {}
+      }
+    }
+    const quiet = Boolean(huellaCard);
+    // Claude por detrás: solo guarda la comparación y avisa si leyó otra carta.
+    const compare = (card: LiveScanCard, versions: LiveScanCard[], pending: Parameters<typeof recordShadow>[3]) => {
+      void recordShadow(card, versions, performance.now() - started, pending);
+      if (quiet && huellaCard && card.id !== huellaCard.id) {
+        setHitNotice({
+          ok: false,
+          text: `Ojo: Claude leyó ${card.name} ${card.code}${card.alternateArt ? ` (${card.alternateArt})` : ""}; salió ${huellaCard.code}${huellaCard.alternateArt ? ` (${huellaCard.alternateArt})` : ""}`,
+          at: Date.now(),
+        });
+      }
+    };
+
     try {
-      const form = new FormData();
-      form.append("file", blob, "frame.jpg");
-      form.append("mode", "read");
-      form.append("sets", settings.current.sets.join(","));
-      form.append("source", source);
-      const res = await fetch("/api/admin/live-card-scan", { method: "POST", body: form });
+      const res = await readP;
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? "Error al reconocer");
-      pendingSample.current = { id: typeof data.sampleId === "number" ? data.sampleId : null, shadowP };
+      const pending = { id: typeof data.sampleId === "number" ? data.sampleId : null, shadowP };
       if (data.usdMxn) {
         setUsdMxn(data.usdMxn);
         usdMxnRef.current = data.usdMxn;
@@ -521,9 +588,10 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
 
       const versions: LiveScanCard[] = data.versions ?? [];
       if (data.card) {
-        void recordShadow(data.card, versions, performance.now() - started);
-        showFinal(data.card, versions, performance.now() - started);
+        compare(data.card, versions, pending);
+        if (!quiet) showFinal(data.card, versions, performance.now() - started, "claude");
       } else if (versions.length === 0) {
+        if (quiet) return;
         setTag(null); // no hay carta
         if (hitPending.current) {
           hitPending.current = 0;
@@ -532,10 +600,10 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         if (data.recognition && !data.recognition.hasCard) emptySig.current = scanSig.current;
         void pushOverlay(null);
       } else if (!settings.current.variants) {
-        void recordShadow(versions[0], versions, performance.now() - started);
-        showFinal(versions[0], versions, performance.now() - started);
+        compare(versions[0], versions, pending);
+        if (!quiet) showFinal(versions[0], versions, performance.now() - started, "claude");
       } else {
-        setTag({ state: "picking", name: data.recognition?.name ?? versions[0].name, versions });
+        if (!quiet) setTag({ state: "picking", name: data.recognition?.name ?? versions[0].name, versions });
         const pickForm = new FormData();
         pickForm.append("file", blob, "frame.jpg");
         pickForm.append("mode", "pick");
@@ -543,17 +611,18 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         const pickRes = await fetch("/api/admin/live-card-scan", { method: "POST", body: pickForm });
         const pick = await pickRes.json();
         if (!pickRes.ok) throw new Error(pick?.error ?? "Error al comparar versiones");
-        void recordShadow(pick.card ?? versions[0], versions, performance.now() - started);
-        showFinal(pick.card ?? versions[0], versions, performance.now() - started);
+        compare(pick.card ?? versions[0], versions, pending);
+        if (!quiet) showFinal(pick.card ?? versions[0], versions, performance.now() - started, "claude");
       }
     } catch (err: any) {
+      if (quiet) return; // ya salió la de la huella
       setTag({ state: "error", message: err?.message ?? "Error" });
       if (hitPending.current) {
         hitPending.current = 0;
         setHitNotice({ ok: false, text: `Pedal: ${err?.message ?? "no se pudo leer la carta"}`, at: Date.now() });
       }
     } finally {
-      busy.current = false;
+      if (!quiet) busy.current = false;
     }
   }, [pushOverlay, showFinal, zoneRect, shadowEmbed, recordShadow]);
 
@@ -955,6 +1024,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
               </div>
               <div className="flex flex-col gap-1 p-4 text-sm">
                 <Toggle label="Leer antes (al quedarse quieta, sin mandarla)" on={auto} set={setAuto} />
+                <Toggle label="Huella primero (al instante si está segura; Claude si duda)" on={huellaFirst} set={saveHuellaFirst} />
                 <Toggle label="Distinguir versión (alterna, manga, SP…)" on={variants} set={setVariants} />
                 <Toggle label="Video en espejo" on={mirror} set={setMirror} />
                 <Toggle
@@ -1067,7 +1137,7 @@ function PriceTag({
     );
   }
 
-  const { card, versions, ms } = tag;
+  const { card, versions, ms, by } = tag;
   const hit = card.price !== null && card.price >= HIT_USD;
   return (
     <div
@@ -1087,6 +1157,11 @@ function PriceTag({
           <span className="text-base font-bold leading-tight">{card.name}</span>
           <span className="text-xs text-white/60">{card.code}</span>
           <span className="text-xs text-white/60">{card.alternateArt ?? "Normal"}</span>
+          {ms > 0 ? (
+            <span className="text-[10px] tabular-nums text-white/40">
+              {by === "huella" ? "Huella" : "Claude"} · {(ms / 1000).toFixed(1)} s
+            </span>
+          ) : null}
         </div>
       </div>
       <div className="flex flex-col">
@@ -1219,7 +1294,7 @@ function ShadowPanel({
     <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <div className="flex items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
         <Fingerprint className="h-3.5 w-3.5 text-zinc-400" />
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Huella de imagen (prueba)</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Huella de imagen</h2>
       </div>
       <div className="flex flex-col gap-2.5 p-4 text-xs text-zinc-600">
         {status.phase === "loading" ? (
@@ -1339,8 +1414,8 @@ function ShadowPanel({
           </span>
         ) : null}
         <p className="text-[11px] leading-snug text-zinc-400">
-          Solo mide: al stream sigue saliendo lo de Claude. Marca si acertó para saber cuál de los dos es mejor con tu
-          cámara.
+          Con «Huella primero» la carta sale al instante si la huella está segura; si duda, sale lo de Claude. Marca
+          ✓/✗ para medir cuál acierta más con tu cámara.
         </p>
       </div>
     </section>

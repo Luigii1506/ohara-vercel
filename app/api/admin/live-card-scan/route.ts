@@ -26,6 +26,8 @@ import { createScanSample } from "@/lib/cards/scanIndex";
  * - `sets=OP18,EB05` (opcional): solo busca en esos sets (lo que se está abriendo);
  *   si nada convence ahí, busca en todo.
  *
+ * - GET `?ids=` → cartas por id (la huella ya decidió; sin Claude).
+ *
  * Las cartas vienen con la forma de `show_card` del overlay.
  *
  * Cada `mode=read` guarda la foto del recuadro (R2 privado) como `CardScanSample` (`sampleId` en la respuesta,
@@ -48,6 +50,43 @@ const toOverlayCard = (c: CardCandidate) => ({
 });
 
 export type LiveScanCard = ReturnType<typeof toOverlayCard>;
+
+const CARD_SELECT = {
+  id: true, name: true, code: true, setCode: true, rarity: true, region: true,
+  language: true, src: true, alternateArt: true, marketPrice: true, priceCurrency: true,
+  sets: { take: 1, select: { set: { select: { title: true } } } },
+} as const;
+
+/** Cartas por id, en ese orden, con la forma del overlay (la huella ya decidió cuál es). */
+async function cardsById(ids: number[]): Promise<CardCandidate[]> {
+  const cards = await prisma.card.findMany({ where: { id: { in: ids } }, select: CARD_SELECT });
+  return ids
+    .map((id) => cards.find((c) => c.id === id))
+    .filter((c): c is NonNullable<typeof c> => Boolean(c))
+    .map((c) => ({
+      ...c,
+      src: c.src.trim(),
+      setTitle: c.sets[0]?.set.title ?? null,
+      marketPrice: c.marketPrice === null ? null : Number(c.marketPrice),
+      confidence: 0,
+      reasons: [],
+    }));
+}
+
+/**
+ * GET `?ids=1,2,3` → esas cartas (la primera = la que eligió la huella; las demás, sus versiones) + USD/MXN.
+ * Es lo que usa «Huella primero»: sin Claude, solo la BD (~100 ms).
+ */
+export async function GET(request: NextRequest) {
+  const ids = String(request.nextUrl.searchParams.get("ids") ?? "")
+    .split(",")
+    .map(Number)
+    .filter((n) => Number.isInteger(n) && n > 0)
+    .slice(0, 16);
+  if (!ids.length) return NextResponse.json({ error: "Faltan las cartas" }, { status: 400, headers: NO_STORE });
+  const [cards, rate] = await Promise.all([cardsById(ids), getUsdMxnRate().catch(() => null)]);
+  return NextResponse.json({ cards: cards.map(toOverlayCard), usdMxn: rate?.rate ?? null }, { headers: NO_STORE });
+}
 
 async function readImage(form: FormData) {
   const file = form.get("file");
@@ -73,25 +112,7 @@ export async function POST(request: NextRequest) {
         .filter((n) => Number.isInteger(n) && n > 0)
         .slice(0, 16);
       if (ids.length < 2) throw new BadInput("Faltan las versiones");
-      const cards = await prisma.card.findMany({
-        where: { id: { in: ids } },
-        select: {
-          id: true, name: true, code: true, setCode: true, rarity: true, region: true,
-          language: true, src: true, alternateArt: true, marketPrice: true, priceCurrency: true,
-          sets: { take: 1, select: { set: { select: { title: true } } } },
-        },
-      });
-      const options: CardCandidate[] = ids
-        .map((id) => cards.find((c) => c.id === id))
-        .filter((c): c is NonNullable<typeof c> => Boolean(c))
-        .map((c) => ({
-          ...c,
-          src: c.src.trim(),
-          setTitle: c.sets[0]?.set.title ?? null,
-          marketPrice: c.marketPrice === null ? null : Number(c.marketPrice),
-          confidence: 0,
-          reasons: [],
-        }));
+      const options = await cardsById(ids);
       const pick = await pickVariant(image.buffer, options);
       const chosen = options.find((o) => o.id === pick.cardId) ?? null;
       return NextResponse.json(

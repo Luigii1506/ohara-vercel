@@ -22,6 +22,7 @@ import {
   Settings,
   SlidersHorizontal,
   Sparkles,
+  Truck,
   Users,
   X,
 } from "lucide-react";
@@ -42,6 +43,7 @@ const ICONS: Record<StudioSectionKey, Icon> = {
   "en-vivo": Radio,
   mystery: Sparkles,
   pedidos: Package,
+  guia: Truck,
   clientes: Users,
   historial: History,
   muse: Bot,

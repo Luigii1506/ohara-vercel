@@ -713,6 +713,13 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     (pedido, guía, horas, costo) → ingest `{ jtOrders }` → `applyJtOrders`: guía → Enviadas; cancelada en J&T → Preparadas
     (y las ventas vuelven a sin enviar); `carrierStatus` wait_print | printed | picked | cancelled. «Revisar J&T» en el panel
     = `jt_sync`. Las etiquetas se imprimen en J&T.
+  - **Generar guía** (`/studio/guia`, sección propia; decisión del dueño 2026-12-16): directorio de TODOS los clientes
+    (`loadGuideDirectory` → `GET /api/admin/shipping/board?view=directory`) con el destino con el que saldría su guía
+    (mismo `destinationOf` + colonia oficial), ventas por enviar, guía en curso y última guía. «Generar guía» = `op: direct`
+    (`createDirectShipment`): Shipment `origin: "direct"` en Preparadas, sin ventas o con sus ventas por enviar si el dueño
+    lo elige; si ya tiene una en curso abre esa (nunca dos). Usa el MISMO `ShipmentPanel` del tablero (paquete, contenido,
+    «Llenar en J&T»); el número de guía regresa solo por `OHARA-<id>`. Sin ventas el panel dice «Cancelar guía». En el
+    tablero salen como «Guía suelta». Clientes sin ventas en el año entran al tablero con `buyersOf` (`shippingForCustomers`).
   - **Paquetes** (`/studio/pedidos/paquetes`): `ShippingSettings.presets` (nombre, empaque, medidas, peso, contenido, principal).
   - **Qué lleva (aduana; se envía desde Tijuana)**: `Parcel.declared` (producto, cantidad, valor c/u en MXN) + `innerPackets`
     (paquetitos dentro de la caja). El valor lo pone el DUEÑO, nunca sale de lo vendido (decisión del dueño 2026-12-15):

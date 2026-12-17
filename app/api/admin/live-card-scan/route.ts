@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import {
   findCandidates,
+  parseScanSets,
   pickVariant,
   preprocessImage,
   recognizeCard,
@@ -21,6 +22,8 @@ import { getUsdMxnRate } from "@/lib/fx/usdMxn";
  *   `card: null, versions: []`.
  * - `mode=pick` file=<mismo recorte> ids=1,2,3 → Claude compara el arte contra
  *   esas versiones y devuelve la que es.
+ * - `sets=OP18,EB05` (opcional): solo busca en esos sets (lo que se está abriendo);
+ *   si nada convence ahí, busca en todo.
  *
  * Las cartas vienen con la forma de `show_card` del overlay.
  */
@@ -97,8 +100,9 @@ export async function POST(request: NextRequest) {
     }
 
     const rateP = getUsdMxnRate().catch(() => null);
-    const recognition = await recognizeCard(image.buffer);
-    const candidates = await findCandidates(recognition);
+    const scope = { sets: parseScanSets(form.get("sets")) };
+    const recognition = await recognizeCard(image.buffer, scope);
+    const candidates = await findCandidates(recognition, 40, scope);
     const group = variantGroup(candidates, recognition);
     const rate = await rateP;
     return NextResponse.json(

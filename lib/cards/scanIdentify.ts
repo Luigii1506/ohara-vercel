@@ -209,7 +209,24 @@ function toolInput<T>(response: Anthropic.Message, name: string): Partial<T> {
   return block.input as Partial<T>;
 }
 
-export async function recognizeCard(imageJpeg: Buffer): Promise<VisionRecognition> {
+/** Sets que se están abriendo (p. ej. OP18, EB05): la búsqueda se queda ahí. */
+export type ScanScope = { sets?: string[] };
+
+/** "op18, EB05 ,xx" → ["OP18","EB05"] (solo códigos con forma de set, máx. 8). */
+export function parseScanSets(value: unknown): string[] {
+  const raw = Array.isArray(value) ? value.join(",") : String(value ?? "");
+  const sets = raw
+    .split(/[\s,]+/)
+    .map((s) => s.trim().toUpperCase().replace(/-/g, ""))
+    .filter((s) => /^[A-Z]{1,4}\d{1,3}$/.test(s));
+  return Array.from(new Set(sets)).slice(0, 8);
+}
+
+export async function recognizeCard(imageJpeg: Buffer, scope: ScanScope = {}): Promise<VisionRecognition> {
+  const sets = scope.sets ?? [];
+  const prompt = sets.length
+    ? `${RECOGNITION_PROMPT}\nThe card almost certainly comes from one of these sets: ${sets.join(", ")}. Alternate-art / SP reprints in them can carry an older code; still report only what you can read.`
+    : RECOGNITION_PROMPT;
   const response = await getClient().messages.create({
     model: CARD_SCAN_MODEL,
     max_tokens: 1024,
@@ -218,7 +235,7 @@ export async function recognizeCard(imageJpeg: Buffer): Promise<VisionRecognitio
       {
         role: "user",
         content: [
-          { type: "text", text: RECOGNITION_PROMPT },
+          { type: "text", text: prompt },
           {
             type: "image",
             source: { type: "base64", media_type: "image/jpeg", data: imageJpeg.toString("base64") },
@@ -263,7 +280,18 @@ const POOL_INCLUDE = {
  * Luffy tiene ~330 en inglés), para ordenarlas por costo / poder / color en
  * `scoreCandidate`. Las dos cosas juntas: a veces lee mal un dígito del código.
  */
-async function fetchCardPool(recognition: VisionRecognition) {
+async function fetchCardPool(recognition: VisionRecognition, sets: string[] = []) {
+  // Con sets: el set completo (OP18 + EB05 ≈ 255 cartas) y el puntaje decide;
+  // así un nombre mal leído igual encuentra la carta. Por `setCode` (las SP/
+  // alternas traen el código de otro set) y no por el prefijo del código.
+  if (sets.length > 0) {
+    return prisma.card.findMany({
+      where: { setCode: { in: sets } },
+      include: POOL_INCLUDE,
+      take: 1500,
+      orderBy: { id: "asc" },
+    });
+  }
   const name = recognition.name?.trim();
   const [byCode, byName] = await Promise.all([
     recognition.code
@@ -362,14 +390,25 @@ function scoreCandidate(card: PoolCard, recognition: VisionRecognition): CardCan
   };
 }
 
-export async function findCandidates(recognition: VisionRecognition, limit = 40) {
+/** Por debajo de esto, la carta probablemente no es de los sets elegidos. */
+const SCOPE_MIN_CONFIDENCE = 0.3;
+
+export async function findCandidates(recognition: VisionRecognition, limit = 40, scope: ScanScope = {}) {
   if (!recognition.hasCard) return [];
-  const pool = await fetchCardPool(recognition);
-  return pool
-    .map((card) => scoreCandidate(card, recognition))
-    .filter((c) => c.confidence > 0)
-    .sort((a, b) => b.confidence - a.confidence || a.id - b.id)
-    .slice(0, limit);
+  const rank = (pool: PoolCard[]) =>
+    pool
+      .map((card) => scoreCandidate(card, recognition))
+      .filter((c) => c.confidence > 0)
+      .sort((a, b) => b.confidence - a.confidence || a.id - b.id)
+      .slice(0, limit);
+  const sets = scope.sets ?? [];
+  if (sets.length > 0) {
+    const scoped = rank(await fetchCardPool(recognition, sets));
+    if ((scoped[0]?.confidence ?? 0) >= SCOPE_MIN_CONFIDENCE) return scoped;
+    // Nada convincente en esos sets (otra carta en la mesa): buscar en todo.
+    if (!recognition.code && !recognition.name) return scoped;
+  }
+  return rank(await fetchCardPool(recognition));
 }
 
 /**

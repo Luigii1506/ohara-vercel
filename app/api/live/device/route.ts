@@ -78,6 +78,10 @@ import {
  *   duel_next                               carga a los dos siguientes de la fila
  *   duel_cancel                             cancela la batalla (sin despachar), vuelve al lobby
  *   duel_rematch                            revancha: mismos peleadores, otra batalla (vuelve al lobby)
+ *
+ * Escáner (pedal; ver components/live-scan/LiveScanClient.tsx):
+ *   scan_hit                                el escáner abierto lee la carta de la cámara y la
+ *                                           pone en grande con su precio (escena `hit`)
  */
 
 export const dynamic = "force-dynamic";
@@ -121,6 +125,7 @@ const DEVICE_ACTIONS = new Set([
   "duel_next",
   "duel_cancel",
   "duel_rematch",
+  "scan_hit",
 ]);
 
 const MAX_CONFETTI_BURSTS = 20;
@@ -485,6 +490,10 @@ export async function POST(request: NextRequest) {
       props: bursts > 1 ? { bursts } : {},
     };
   }
+
+  // Solo avisa: la pestaña del escáner (que tiene la cámara) escucha la escena
+  // `scan`, lee la carta y manda la escena `hit`.
+  if (action === "scan_hit") payload = { action: "trigger_scene", type: "scan", props: {} };
 
   if (action === "play_clip" || action === "end_clip") {
     return handleClip(overlayToken, action, body);

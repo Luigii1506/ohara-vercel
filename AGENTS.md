@@ -858,6 +858,16 @@ La cámara del stream (cenital, arriba de la mesa) ve la carta y una etiqueta mu
 - `components/live-scan/LiveScanClient.tsx` — cámara + zona (clic para moverla, carta acostada),
   detector local (movimiento / cambio / zona vacía aprendida: la IA solo se llama con algo nuevo y
   quieto), Espacio = escanear ya, historial con total, opción de mandar al overlay (`show_card`).
+- **Sets que abres** (chips, `localStorage` `ohara-scan-sets`, por defecto OP18 + EB05): `sets=` en `mode=read`
+  → `findCandidates(…, { sets })` toma el set COMPLETO por `Card.setCode` (no por el prefijo del código: las
+  SP/alternas traen el código de otro set) y el puntaje decide; si lo mejor ahí queda < 0.3, busca en todo.
+- **¡HIT! en pantalla con el pedal** (idea del dueño 2026-12-16, como la streamer «Dopamina»): el pedal manda
+  `scan_hit` a `/api/live/device` → escena `scan` del overlay (no se dibuja) → la pestaña del escáner la
+  escucha (WebSocket o cada 2 s) y lee la carta (si la que ya leyó sigue en el recuadro, sale al instante; un
+  pedal sin carta en 20 s se descarta) → escena `hit` (`components/live-overlay/scenes/HitCard.tsx`, 9 s en la
+  zona segura: rayos, ¡HIT!, nombre, código, «Vale ≈ $X MXN», confeti; esconde el HUD; no sale durante un
+  Mystery). También botón «¡HIT! al stream» o tecla H. Va al overlay aunque «Mandar al overlay» esté apagado.
+  Cámara: el teléfono entra a OBS y el escáner usa **OBS Virtual Camera** (la escena del zoom a la carta).
 - Costo aprox.: US$0.0006 por carta.
 
 ---

@@ -596,7 +596,8 @@ nada de "Entregado"). **Solo Mystery y Carpeta se empacan aquí** (dueño 2026-1
 se vende y prepara por fuera en el live. La pestaña **Empaque** (`/studio/pedidos`, `components/sales/PackingClient.tsx`,
 `GET /api/admin/sales?packing=1`) es SOLO el control de empacado de Mystery y Carpeta: por comprador, separado en un
 bloque **Mystery** y uno **Carpeta**, cada uno con su botón («Empacar Mystery» / «Empacar Carpeta»; ya empacado =
-«Regresar»), cada carta con su lugar en la carpeta. Siempre se puede corregir (dueño 2026-12-17): el estado de cada venta
+«Regresar»), cada carta con su lugar en la carpeta. Mystery va **carta por carta** (una compra de 10 sobres = 10 filas,
+cada una con su estado; llave `draw:<MysteryDraw.id>` que solo acepta `op: pack`, precio repartido entre los sobres). Siempre se puede corregir (dueño 2026-12-17): el estado de cada venta
 es un botón Pendiente ⇄ Empacada y tras cada cambio sale «Deshacer» 10 s. Sin stream, sin guías ni envíos (eso es
 Generar guía / Envíos J&T).
 `SalesClient` sigue para la ficha del cliente (solo lectura).

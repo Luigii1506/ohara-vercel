@@ -44,6 +44,26 @@ const priceOf = (sale: Sale) =>
   sale.amountMxn !== null ? mxn(sale.amountMxn) : sale.amountUsd !== null ? `US$${sale.amountUsd.toFixed(2)}` : "";
 const norm = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/**
+ * Mystery: cada carta es su propia fila (dueño 2026-12-17: «todo individual»; una compra de 10 sobres no es UN pendiente).
+ * La venta se parte en una por carta con llave `draw:<id>` y su propio empacado; el precio se reparte entre los sobres.
+ */
+const perCard = (sales: Sale[]): Sale[] =>
+  sales.flatMap((sale) =>
+    sale.channel === "mystery" && sale.items.length && sale.items.every((item) => item.drawId)
+      ? sale.items.map((item) => ({
+          ...sale,
+          key: `draw:${item.drawId}`,
+          title: item.name,
+          items: [item],
+          quantity: 1,
+          packedAt: item.packedAt ?? null,
+          amountMxn: sale.amountMxn !== null ? sale.amountMxn / sale.items.length : null,
+          amountUsd: sale.amountUsd !== null ? sale.amountUsd / sale.items.length : null,
+        }))
+      : [sale]
+  );
+
 /** Mystery que solo trajo «sin carta» (reembolso): no hay nada que empacar. */
 const packable = (sale: Sale) => !(sale.channel === "mystery" && sale.items.length === 0);
 const stageOf = (sale: Sale): Exclude<Stage, "all"> => (sale.shippedAt ? "shipped" : sale.packedAt ? "packed" : "todo");
@@ -79,7 +99,8 @@ export default function PackingClient() {
     try {
       const res = await fetch(`${API}?packing=1&days=${period}`, { cache: "no-store" });
       if (!res.ok) throw new Error("No se pudieron cargar las ventas");
-      setData(await res.json());
+      const json = (await res.json()) as { sales: Sale[]; buyers: SaleBuyer[] };
+      setData({ ...json, sales: perCard(json.sales) });
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudieron cargar las ventas");
     } finally {

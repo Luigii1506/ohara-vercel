@@ -38,6 +38,9 @@ export type SaleItem = {
   packed: boolean;
   /** Dónde está en la carpeta ("Pág 9 · F2 · C1"), para sacarla al empacar. */
   spot: string | null;
+  /** Mystery: cada carta se empaca sola (`draw:<id>` en `setPacked`). */
+  drawId?: number;
+  packedAt?: string | null;
 };
 
 /** Cómo se vendió: subasta / precio fijo / regalo (giveaway) del stream; carrito / apartado de la carpeta. */
@@ -354,6 +357,8 @@ export async function loadSales(
       tier: draw.tier,
       packed: Boolean(draw.packedAt),
       spot: draw.poolCardId ? poolSpots.get(draw.poolCardId) ?? null : null,
+      drawId: draw.id,
+      packedAt: draw.packedAt?.toISOString() ?? null,
     }));
     const packedAt = isMystery
       ? withCard.length && withCard.every((draw) => draw.packedAt)
@@ -505,9 +510,12 @@ export async function loadSales(
 // ─── Acciones ─────────────────────────────────────────────────────────────
 
 const KEY_RE = /^(stream|mystery|folder):\d+$/;
+/** Solo para empacar: una carta de un Mystery (`draw:<MysteryDraw.id>`). */
+const DRAW_KEY_RE = /^draw:\d+$/;
 
-function parseKeys(value: unknown) {
-  const keys = Array.isArray(value) ? value.filter((key): key is string => typeof key === "string" && KEY_RE.test(key)) : [];
+function parseKeys(value: unknown, allowDraw = false) {
+  const valid = (key: string) => KEY_RE.test(key) || (allowDraw && DRAW_KEY_RE.test(key));
+  const keys = Array.isArray(value) ? value.filter((key): key is string => typeof key === "string" && valid(key)) : [];
   if (!keys.length) throw new SalesError("Elige qué ventas");
   if (keys.length > 500) throw new SalesError("Demasiadas a la vez");
   return Array.from(new Set(keys));
@@ -515,10 +523,13 @@ function parseKeys(value: unknown) {
 
 /** Empacado sí/no. Mystery = sus cartas (mismo dato que /studio/mystery → Empaque). */
 export async function setPacked(rawKeys: unknown, packed: boolean) {
-  const keys = parseKeys(rawKeys);
+  const keys = parseKeys(rawKeys, true);
   const mysteryOrders = keys.filter((key) => key.startsWith("mystery:")).map((key) => Number(key.split(":")[1]));
-  const others = keys.filter((key) => !key.startsWith("mystery:"));
+  const drawIds = keys.filter((key) => key.startsWith("draw:")).map((key) => Number(key.split(":")[1]));
+  const others = keys.filter((key) => !key.startsWith("mystery:") && !key.startsWith("draw:"));
   let count = 0;
+  // Carta por carta (Empaque): `packMysteryDraws` solo toca cartas que siguen siendo de un sorteo (no devueltas).
+  if (drawIds.length) count += await packMysteryDraws(drawIds, packed);
   if (mysteryOrders.length) {
     const draws = await prisma.mysteryDraw.findMany({
       where: { orderId: { in: mysteryOrders }, poolCardId: { not: null }, returnedAt: null },

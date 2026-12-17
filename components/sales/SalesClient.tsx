@@ -43,6 +43,7 @@ import {
   studioButtonClass,
 } from "@/components/studio/ui";
 import type { Sale, SaleBuyer, SaleChannel, SaleKind } from "@/lib/sales/center";
+import { tracksPacking } from "@/lib/sales/packing";
 import type { AddressInput, ParcelPreset } from "@/lib/shipping/address";
 import { useExtensionVersion } from "@/components/shipping/extensionBridge";
 import { EditAddressDialog } from "@/components/shipping/ShippingTab";
@@ -80,7 +81,9 @@ const STAGES: [StageFilter, string][] = [
 
 /** Mystery que solo trajo "sin carta" (reembolso): no hay nada que empacar. */
 const packable = (sale: Sale) => !(sale.channel === "mystery" && sale.items.length === 0);
-const stageOf = (sale: Sale): Stage => (sale.shippedAt ? "shipped" : sale.packedAt ? "packed" : "todo");
+// Stream = solo informativo (se prepara en el live): nunca «por empacar», pasa directo a «por enviar» para la guía.
+const stageOf = (sale: Sale): Stage =>
+  sale.shippedAt ? "shipped" : sale.packedAt || !tracksPacking(sale.channel) ? "packed" : "todo";
 
 const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
 const priceOf = (sale: Sale) =>
@@ -891,6 +894,11 @@ function SaleRow({ sale, busy, onPack, readOnly = false }: { sale: Sale; busy: b
               className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-600"
             >
               <Truck className="h-4 w-4" />
+            </span>
+          ) : !tracksPacking(sale.channel) ? (
+            // Stream: se prepara en el live; aquí solo se ve (sin palomita de empacado).
+            <span title="Stream: se prepara en el live" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-300">
+              <Radio className="h-4 w-4" />
             </span>
           ) : readOnly ? (
             <span

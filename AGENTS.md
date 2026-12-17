@@ -887,6 +887,13 @@ La cámara del stream (cenital, arriba de la mesa) ve la carta y una etiqueta mu
   cuanto queda quieta SIN mandarla (eso es «Mandar al overlay», apagado) y el pedal la muestra al instante.
   Cámara: el teléfono entra a OBS y el escáner usa **OBS Virtual Camera** (la escena del zoom a la carta).
 - Costo aprox.: US$0.0006 por carta.
+- **Huella de imagen** (`docs/ESCANER_HUELLA.md`; fases 0–1 = medir y SOMBRA, el stream sigue con Claude): DINOv2-small
+  (transformers.js, WebGPU, Web Worker: `components/live-scan/embedder.ts`) contra TODAS las cartas **región US**
+  (`CardEmbedding`, índice binario `GET /api/admin/live-card-scan/index` con ETag; las que falten las calcula el escáner
+  al abrirse). Preprocesado único en `lib/cards/scanEmbedding.ts` (cambiarlo = cambiar `SCAN_EMBED_MODEL` y recalcular).
+  ANTES de la huella se endereza la carta (`lib/cards/scanRectify.ts`, `drawRectified`): sin eso acierta ~15 %, con eso
+  ~92 % (los fallos = misma carta, otra versión). Sets que abres = bono 0.02, no muro. Cada lectura guarda foto (R2
+  `card-scans/…bin`, privada) + Claude + huella en `CardScanSample`; el dueño marca ✓/✗ en el panel «Huella de imagen».
 
 ---
 

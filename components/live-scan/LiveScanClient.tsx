@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, Eye, Flame, Layers, Loader2, ScanLine, Send, Sparkles, X } from "lucide-react";
+import { Camera, Check, Eye, Fingerprint, Flame, Layers, Loader2, ScanLine, Send, Sparkles, X } from "lucide-react";
+import { SCAN_EMBED_MODEL, searchIndex, type ScanMatch } from "@/lib/cards/scanEmbedding";
+import { CardEmbedder, drawRectified } from "./embedder";
+import { buildMissingEmbeddings, fetchScanIndex, type ScanIndex } from "./scanIndexClient";
 import type { LiveScanCard } from "@/app/api/admin/live-card-scan/route";
 import type { LiveOverlayState } from "@/lib/live-overlay/types";
 import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
@@ -46,6 +49,30 @@ type Tag =
   | { state: "error"; message: string };
 type HistoryItem = { card: LiveScanCard; at: number };
 type HitNotice = { ok: boolean; text: string; at: number };
+/** Huella de imagen en modo sombra: corre junto a Claude y solo se registra (todavía no manda al stream). */
+type EmbedStatus =
+  | { phase: "loading"; pct: number | null }
+  | { phase: "building"; done: number; total: number }
+  | { phase: "ready"; cards: number; device: string | null }
+  | { phase: "error"; message: string };
+type ShadowResult = { top: ScanMatch[]; ms: number; rectified: boolean };
+type Shadow = ShadowResult & {
+  sampleId: number | null;
+  llmCardId: number;
+  llmCode: string;
+  versions: LiveScanCard[];
+  verdict: "ok" | "wrong" | null;
+  finalCardId: number | null;
+  choosing: boolean;
+};
+type SampleStats = { total: number; withEmbed: number; embedOk: number; llmOk: number };
+
+const postSample = (body: Record<string, unknown>) =>
+  fetch("/api/admin/live-card-scan/samples", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => null);
 
 const normalizeSet = (value: string) => value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
 
@@ -67,6 +94,8 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const stillTicks = useRef(0);
   const busy = useRef(false);
   const forceNext = useRef(false);
+  /** Quién pidió la lectura (para medir): pedal | manual | auto. */
+  const scanSource = useRef<"pedal" | "manual" | "auto">("manual");
 
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [deviceId, setDeviceId] = useState<string>("");
@@ -88,6 +117,14 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const [sets, setSets] = useState<string[]>(DEFAULT_SETS);
   const [setDraft, setSetDraft] = useState("");
   const [hitNotice, setHitNotice] = useState<HitNotice | null>(null);
+  // ---- Huella de imagen (prueba en modo sombra; ver docs/ESCANER_HUELLA.md) ----
+  const embedderRef = useRef<CardEmbedder | null>(null);
+  const indexRef = useRef<ScanIndex | null>(null);
+  const [embedStatus, setEmbedStatus] = useState<EmbedStatus>({ phase: "loading", pct: null });
+  const [shadow, setShadow] = useState<Shadow | null>(null);
+  const [sampleStats, setSampleStats] = useState<SampleStats | null>(null);
+  /** La lectura en curso: su registro y la huella que se calculó del MISMO cuadro. */
+  const pendingSample = useRef<{ id: number | null; shadowP: Promise<ShadowResult | null> } | null>(null);
   // Pedal = la carta como «mostrar carta» unos segundos (dueño 2026-12-16) o la escena ¡HIT!
   const [pedalMode, setPedalMode] = useState<PedalMode>("card");
   // 8 s se sentía largo (dueño 2026-12-16): por defecto 3 s.
@@ -128,6 +165,42 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     } catch {}
   }, []);
   useEffect(() => () => window.clearTimeout(cardClearTimer.current), []);
+
+  // Modelo + índice de huellas; las cartas US que falten se calculan aquí (sets nuevos) y se suben.
+  const refreshSampleStats = useCallback(() => {
+    fetch("/api/admin/live-card-scan/samples", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => s && setSampleStats(s))
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    const embedder = new CardEmbedder((pct) => setEmbedStatus((st) => (st.phase === "loading" ? { phase: "loading", pct } : st)));
+    embedderRef.current = embedder;
+    const abort = new AbortController();
+    (async () => {
+      try {
+        const device = await embedder.load();
+        let index = await fetchScanIndex();
+        const built = await buildMissingEmbeddings(
+          embedder,
+          (done, total) => total > 0 && setEmbedStatus({ phase: "building", done, total }),
+          abort.signal
+        );
+        if (abort.signal.aborted) return;
+        if (built > 0 || !index) index = await fetchScanIndex();
+        indexRef.current = index;
+        setEmbedStatus({ phase: "ready", cards: index?.cards.length ?? 0, device });
+      } catch (err: any) {
+        if (!abort.signal.aborted) setEmbedStatus({ phase: "error", message: err?.message ?? "error" });
+      }
+    })();
+    refreshSampleStats();
+    return () => {
+      abort.abort();
+      embedder.dispose();
+      embedderRef.current = null;
+    };
+  }, [refreshSampleStats]);
   const saveSets = useCallback((next: string[]) => {
     setSets(next);
     try {
@@ -305,6 +378,78 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     [pushOverlay, pedalFire]
   );
 
+  /**
+   * Huella de la carta: se busca y endereza dentro del recuadro con margen (si no se ve clara, el recuadro tal cual)
+   * → las 5 más parecidas de todas las cartas US, con bono a los sets que abres.
+   */
+  const shadowEmbed = useCallback(
+    async (video: HTMLVideoElement): Promise<ShadowResult | null> => {
+      const embedder = embedderRef.current;
+      const index = indexRef.current;
+      if (!embedder || !index || !index.cards.length) return null;
+      const z = settings.current.zone;
+      const t0 = performance.now();
+      const { canvas, box } = drawRectified(video, zoneRect(z, video.videoWidth, video.videoHeight, 0.25), {
+        rect: zoneRect(z, video.videoWidth, video.videoHeight, 0),
+        rotate: z.landscape ? 90 : 0,
+      });
+      const prepMs = performance.now() - t0;
+      const { embedding, ms } = await embedder.embed(canvas);
+      const t = performance.now();
+      const top = searchIndex(embedding, index.vectors, index.cards, { sets: settings.current.sets, k: 5 });
+      return { top, ms: Math.round(prepMs + ms + (performance.now() - t)), rectified: Boolean(box) };
+    },
+    [zoneRect]
+  );
+
+  /** Claude ya decidió: se guarda junto con la huella para comparar. */
+  const recordShadow = useCallback(
+    async (card: LiveScanCard, versions: LiveScanCard[], llmMs: number) => {
+      const pending = pendingSample.current;
+      pendingSample.current = null;
+      if (!pending) return;
+      const result = await pending.shadowP.catch(() => null);
+      const llmCardId = Number(card.id);
+      setShadow({
+        sampleId: pending.id,
+        top: result?.top ?? [],
+        ms: result?.ms ?? 0,
+        rectified: result?.rectified ?? false,
+        llmCardId,
+        llmCode: card.code,
+        versions,
+        verdict: null,
+        finalCardId: null,
+        choosing: false,
+      });
+      if (!pending.id) return;
+      void postSample({
+        id: pending.id,
+        llmCardId,
+        llmMs: Math.round(llmMs),
+        // «|rect» = la carta se encontró y enderezó; «|zona» = se usó el recuadro tal cual.
+        embedModel: result ? `${SCAN_EMBED_MODEL}|${result.rectified ? "rect" : "zona"}` : null,
+        embedMs: result ? Math.round(result.ms) : null,
+        embedTop: result
+          ? result.top.map((m) => ({ cardId: m.card.id, score: Number(m.score.toFixed(4)), raw: Number(m.raw.toFixed(4)) }))
+          : null,
+      });
+    },
+    []
+  );
+
+  /** El dueño dice cuál era: ✓ (la de Claude), otra versión o una de la huella. */
+  const markSample = useCallback(
+    (finalCardId: number | null, verdict: "ok" | "wrong") => {
+      setShadow((s) => {
+        if (!s) return s;
+        if (s.sampleId) void postSample({ id: s.sampleId, finalCardId, verdict }).then(() => refreshSampleStats());
+        return { ...s, verdict, finalCardId, choosing: false };
+      });
+    },
+    [refreshSampleStats]
+  );
+
   // ---- Reconocer ----
   const scan = useCallback(async () => {
     const video = videoRef.current;
@@ -319,6 +464,10 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     canvas.width = Math.round(r.w);
     canvas.height = Math.round(r.h);
     canvas.getContext("2d")!.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, canvas.width, canvas.height);
+    // Huella del MISMO cuadro (en el Worker, en paralelo con Claude).
+    const shadowP = shadowEmbed(video).catch(() => null);
+    const source = scanSource.current;
+    scanSource.current = "manual";
     const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/jpeg", 0.92));
     if (!blob) {
       busy.current = false;
@@ -331,9 +480,11 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
       form.append("file", blob, "frame.jpg");
       form.append("mode", "read");
       form.append("sets", settings.current.sets.join(","));
+      form.append("source", source);
       const res = await fetch("/api/admin/live-card-scan", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? "Error al reconocer");
+      pendingSample.current = { id: typeof data.sampleId === "number" ? data.sampleId : null, shadowP };
       if (data.usdMxn) {
         setUsdMxn(data.usdMxn);
         usdMxnRef.current = data.usdMxn;
@@ -341,6 +492,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
 
       const versions: LiveScanCard[] = data.versions ?? [];
       if (data.card) {
+        void recordShadow(data.card, versions, performance.now() - started);
         showFinal(data.card, versions, performance.now() - started);
       } else if (versions.length === 0) {
         setTag(null); // no hay carta
@@ -351,6 +503,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         if (data.recognition && !data.recognition.hasCard) emptySig.current = scanSig.current;
         void pushOverlay(null);
       } else if (!settings.current.variants) {
+        void recordShadow(versions[0], versions, performance.now() - started);
         showFinal(versions[0], versions, performance.now() - started);
       } else {
         setTag({ state: "picking", name: data.recognition?.name ?? versions[0].name, versions });
@@ -361,6 +514,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         const pickRes = await fetch("/api/admin/live-card-scan", { method: "POST", body: pickForm });
         const pick = await pickRes.json();
         if (!pickRes.ok) throw new Error(pick?.error ?? "Error al comparar versiones");
+        void recordShadow(pick.card ?? versions[0], versions, performance.now() - started);
         showFinal(pick.card ?? versions[0], versions, performance.now() - started);
       }
     } catch (err: any) {
@@ -372,7 +526,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     } finally {
       busy.current = false;
     }
-  }, [pushOverlay, showFinal, zoneRect]);
+  }, [pushOverlay, showFinal, zoneRect, shadowEmbed, recordShadow]);
 
   // ---- Ver (detector local) ----
   useEffect(() => {
@@ -410,6 +564,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         forceNext.current = false;
         void scan();
       } else if (s.auto && still && change > s.changeT && !busy.current) {
+        scanSource.current = "auto";
         if (fromEmpty < s.changeT) {
           // Volvió a verse vacía: quitar la etiqueta sin preguntarle a la IA.
           lastScanSig.current = sig;
@@ -443,7 +598,10 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     }
     hitPending.current = Date.now();
     // Si ya está leyendo, esa lectura sale al terminar.
-    if (!busy.current) forceNext.current = true;
+    if (!busy.current) {
+      scanSource.current = "pedal";
+      forceNext.current = true;
+    }
   }, [pedalFire]);
 
   // Pedal: escucha la escena `scan` del overlay (WebSocket; si no, revisa cada 2 s).
@@ -642,7 +800,15 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                       : { left: `${shownLeft + boxPct.width + 1.5}%` }),
                   }}
                 >
-                  <PriceTag tag={tag} usdMxn={usdMxn} onPick={(c) => tag.state === "done" && showFinal(c, tag.versions, tag.ms)} />
+                  <PriceTag
+                    tag={tag}
+                    usdMxn={usdMxn}
+                    onPick={(c) => {
+                      if (tag.state !== "done") return;
+                      if (shadow && !shadow.verdict) markSample(Number(c.id), Number(c.id) === shadow.llmCardId ? "ok" : "wrong");
+                      showFinal(c, tag.versions, tag.ms);
+                    }}
+                  />
                 </div>
               ) : null}
             </div>
@@ -665,6 +831,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
 
           {/* Controles + historial */}
           <aside className="flex w-full shrink-0 flex-col gap-4 xl:w-[360px]">
+            <ShadowPanel status={embedStatus} shadow={shadow} stats={sampleStats} onMark={markSample} onChoose={() => setShadow((s) => (s ? { ...s, choosing: true } : s))} />
             <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
               <div className="flex items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
                 <Layers className="h-3.5 w-3.5 text-zinc-400" />
@@ -983,5 +1150,150 @@ function Meter({ label, value, threshold, hint }: { label: string; value: number
       </div>
       <span className="text-[11px] text-zinc-400">{hint}</span>
     </div>
+  );
+}
+
+/** Huella de imagen (prueba): estado del modelo, qué dijo contra Claude y ✓/✗ del dueño para medir. */
+function ShadowPanel({
+  status,
+  shadow,
+  stats,
+  onMark,
+  onChoose,
+}: {
+  status: EmbedStatus;
+  shadow: Shadow | null;
+  stats: SampleStats | null;
+  onMark: (finalCardId: number | null, verdict: "ok" | "wrong") => void;
+  onChoose: () => void;
+}) {
+  const best = shadow?.top[0] ?? null;
+  const agree = Boolean(best && shadow && best.card.id === shadow.llmCardId);
+  const margin = shadow && shadow.top.length > 1 ? shadow.top[0].score - shadow.top[1].score : null;
+  const choices = shadow
+    ? [
+        ...shadow.top.map((m) => ({ id: m.card.id, code: m.card.code, label: m.card.alt ?? "" })),
+        ...shadow.versions.map((v) => ({ id: Number(v.id), code: v.code, label: v.alternateArt ?? "" })),
+      ].filter((c, i, all) => all.findIndex((o) => o.id === c.id) === i)
+    : [];
+  return (
+    <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      <div className="flex items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
+        <Fingerprint className="h-3.5 w-3.5 text-zinc-400" />
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Huella de imagen (prueba)</h2>
+      </div>
+      <div className="flex flex-col gap-2.5 p-4 text-xs text-zinc-600">
+        {status.phase === "loading" ? (
+          <span className="inline-flex items-center gap-1.5">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-400" />
+            Descargando el modelo (solo la primera vez){status.pct !== null ? ` · ${status.pct}%` : "…"}
+          </span>
+        ) : status.phase === "building" ? (
+          <div className="flex flex-col gap-1">
+            <span className="tabular-nums">
+              Preparando huellas de cartas US {status.done.toLocaleString("es-MX")} / {status.total.toLocaleString("es-MX")}
+            </span>
+            <div className="h-1 overflow-hidden rounded-full bg-zinc-100">
+              <div className="h-full bg-zinc-900 transition-[width]" style={{ width: `${Math.min(100, (100 * status.done) / Math.max(1, status.total))}%` }} />
+            </div>
+          </div>
+        ) : status.phase === "ready" ? (
+          <span className="tabular-nums">
+            Lista · {status.cards.toLocaleString("es-MX")} cartas US ·{" "}
+            {status.device === "webgpu" ? "tarjeta gráfica" : <span className="text-amber-700">procesador (lento)</span>}
+          </span>
+        ) : (
+          <span className="text-rose-600">No cargó: {status.message}</span>
+        )}
+
+        {shadow ? (
+          <div className="flex flex-col gap-2 rounded-lg border border-zinc-100 bg-zinc-50/70 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-[11px] text-zinc-400">Huella</span>
+                {best ? (
+                  <span className="truncate font-medium text-zinc-900">
+                    {best.card.code} {best.card.alt ? <span className="font-normal text-zinc-500">· {best.card.alt}</span> : null}
+                  </span>
+                ) : (
+                  <span className="text-zinc-400">sin resultado</span>
+                )}
+                {best ? (
+                  <span className="tabular-nums text-[11px] text-zinc-500">
+                    {best.raw.toFixed(3)} · margen {margin !== null ? margin.toFixed(3) : "—"} · {Math.round(shadow.ms)} ms
+                    {shadow.rectified ? "" : " · sin enderezar"}
+                  </span>
+                ) : null}
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-0.5">
+                <span className="text-[11px] text-zinc-400">Claude</span>
+                <span className="font-medium text-zinc-900">{shadow.llmCode}</span>
+                {best ? (
+                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${agree ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                    {agree ? "Igual" : "Distinto"}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            {shadow.verdict ? (
+              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700">
+                <Check className="h-3 w-3" /> Guardado {shadow.verdict === "ok" ? "(era la de Claude)" : "(era otra)"}
+              </span>
+            ) : shadow.choosing ? (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[11px] text-zinc-500">¿Cuál era?</span>
+                <div className="flex flex-wrap gap-1">
+                  {choices.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => onMark(c.id, c.id === shadow.llmCardId ? "ok" : "wrong")}
+                      className="h-7 rounded-md border border-zinc-200 bg-white px-2 text-[11px] text-zinc-800 hover:border-zinc-300"
+                    >
+                      {c.code}
+                      {c.label ? <span className="text-zinc-400"> · {c.label}</span> : null}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => onMark(null, "wrong")}
+                    className="h-7 rounded-md border border-zinc-200 bg-white px-2 text-[11px] text-zinc-500 hover:border-zinc-300"
+                  >
+                    Ninguna
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onMark(shadow.llmCardId, "ok")}
+                  className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-zinc-900 text-[11px] font-medium text-white hover:bg-zinc-800"
+                >
+                  <Check className="h-3 w-3" /> Claude acertó
+                </button>
+                <button
+                  type="button"
+                  onClick={onChoose}
+                  className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-zinc-200 bg-white text-[11px] font-medium text-zinc-800 hover:border-zinc-300"
+                >
+                  <X className="h-3 w-3" /> Era otra
+                </button>
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        {stats && stats.total > 0 ? (
+          <span className="tabular-nums text-[11px] text-zinc-500">
+            Revisadas {stats.total}: huella acertó {stats.embedOk}/{stats.withEmbed} · Claude {stats.llmOk}/{stats.total}
+          </span>
+        ) : null}
+        <p className="text-[11px] leading-snug text-zinc-400">
+          Solo mide: al stream sigue saliendo lo de Claude. Marca si acertó para saber cuál de los dos es mejor con tu
+          cámara.
+        </p>
+      </div>
+    </section>
   );
 }

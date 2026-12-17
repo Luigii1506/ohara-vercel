@@ -30,13 +30,13 @@ const HIT_USD = 20;
 const SETS_KEY = "ohara-scan-sets";
 const DEFAULT_SETS = ["OP18", "EB05"];
 /** Sin WebSocket, cada cuánto se revisa si pisaron el pedal. */
-const PEDAL_POLL_MS = 2_000;
+const PEDAL_POLL_MS = 1_000;
 /** Pedal sin carta leída en este tiempo: ya no sale. */
 const HIT_PENDING_MS = 20_000;
 /** Qué hace el pedal (se recuerda en este navegador). */
-const PEDAL_KEY = "ohara-scan-pedal";
+const PEDAL_KEY = "ohara-scan-pedal-v2"; // v2: 3 s por defecto (lo guardado antes era de 8 s)
 type PedalMode = "card" | "hit";
-const PEDAL_SECONDS = [5, 8, 12] as const;
+const PEDAL_SECONDS = [3, 4, 5, 8] as const;
 
 type Zone = { cx: number; cy: number; size: number; landscape: boolean };
 type Tag =
@@ -73,8 +73,9 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const [camError, setCamError] = useState<string | null>(null);
   const [videoSize, setVideoSize] = useState<{ w: number; h: number } | null>(null);
   const [zone, setZone] = useState<Zone>({ cx: 0.5, cy: 0.5, size: 0.8, landscape: false });
-  // Apagado siempre al abrir (dueño 2026-12-16): la IA solo se llama con el pedal (o Espacio / botón).
-  const [auto, setAuto] = useState(false);
+  // Prendido (dueño 2026-12-16, «lo más rápido posible»): lee la carta en cuanto queda quieta SIN mandarla al
+  // stream (eso es «Mandar al overlay», apagado); el pedal la muestra al instante porque ya está leída.
+  const [auto, setAuto] = useState(true);
   const [variants, setVariants] = useState(true);
   const [toOverlay, setToOverlay] = useState(false);
   const [mirror, setMirror] = useState(false);
@@ -89,7 +90,8 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const [hitNotice, setHitNotice] = useState<HitNotice | null>(null);
   // Pedal = la carta como «mostrar carta» unos segundos (dueño 2026-12-16) o la escena ¡HIT!
   const [pedalMode, setPedalMode] = useState<PedalMode>("card");
-  const [pedalSeconds, setPedalSeconds] = useState<number>(8);
+  // 8 s se sentía largo (dueño 2026-12-16): por defecto 3 s.
+  const [pedalSeconds, setPedalSeconds] = useState<number>(3);
   const pedalRef = useRef({ mode: pedalMode, seconds: pedalSeconds });
   pedalRef.current = { mode: pedalMode, seconds: pedalSeconds };
   const cardClearTimer = useRef<number | undefined>(undefined);
@@ -756,7 +758,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                 <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Ajustes</h2>
               </div>
               <div className="flex flex-col gap-1 p-4 text-sm">
-                <Toggle label="Automático (al quedarse quieta)" on={auto} set={setAuto} />
+                <Toggle label="Leer antes (al quedarse quieta, sin mandarla)" on={auto} set={setAuto} />
                 <Toggle label="Distinguir versión (alterna, manga, SP…)" on={variants} set={setVariants} />
                 <Toggle label="Video en espejo" on={mirror} set={setMirror} />
                 <Toggle

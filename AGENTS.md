@@ -877,13 +877,14 @@ La cámara del stream (cenital, arriba de la mesa) ve la carta y una etiqueta mu
   `scan_hit` a `/api/live/device` → escena `scan` del overlay (no se dibuja) → la pestaña del escáner la
   escucha (WebSocket o cada 2 s) y lee la carta (si la que ya leyó sigue en el recuadro, sale al instante; un
   pedal sin carta en 20 s se descarta). Qué sale lo elige la tarjeta «Pedal» (`localStorage` `ohara-scan-pedal`):
-  - **Mostrar carta** (por defecto): `show_card` normal (carta + precio) con `hideAfterMs` 5/8/12 s → el servidor
+  - **Mostrar carta** (por defecto): `show_card` normal (carta + precio) con `hideAfterMs` 3/4/5/8 s (3 por defecto) → el servidor
     pone `LiveOverlayCard.hideAt` con SU reloj y el overlay la quita solo a esa hora (`overlayNow`), aunque se
     cierre el escáner; luego el escáner manda `clear_card` si sigue siendo esa carta (una puesta a mano no se toca).
   - **¡HIT!**: escena `hit` (`components/live-overlay/scenes/HitCard.tsx`, 9 s en la zona segura: rayos, ¡HIT!,
     nombre, código, «Vale ≈ $X MXN», confeti; esconde el HUD; no sale durante un Mystery).
   También botón «Mostrar N s» / «¡HIT! al stream» o tecla H. Va al overlay aunque «Mandar al overlay» esté apagado.
-  «Automático (al quedarse quieta)» arranca APAGADO (dueño 2026-12-16): la IA solo se llama con el pedal.
+  «Leer antes» (antes «Automático») arranca PRENDIDO (dueño 2026-12-16: «lo más rápido posible»): lee la carta en
+  cuanto queda quieta SIN mandarla (eso es «Mandar al overlay», apagado) y el pedal la muestra al instante.
   Cámara: el teléfono entra a OBS y el escáner usa **OBS Virtual Camera** (la escena del zoom a la carta).
 - Costo aprox.: US$0.0006 por carta.
 

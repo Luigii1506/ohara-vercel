@@ -47,13 +47,14 @@ No copies la carpeta `Ohara-pedal` tal cual: las mini-apps llevan la ruta de tu 
 4. **Haz clic en el video donde pones la carta** cuando haces zoom: ahí queda el recuadro de lectura.
    Ajusta el tamaño con «Zona: tamaño» si hace falta.
 5. Revisa que arriba diga **«Pedal listo»** (punto verde).
-6. **«Automático» va APAGADO** (así arranca): la IA solo lee la carta cuando pisas el pedal.
-   En la tarjeta **«Pedal»** elige **«Mostrar carta»** (por defecto) y cuántos segundos: 5, 8 o 12.
+6. **«Leer antes» va PRENDIDO** y **«Mandar al overlay» APAGADO** (así arranca): lee la carta en cuanto queda quieta
+   pero NO la manda; al pisar el pedal sale al instante. En la tarjeta **«Pedal»**: **«Mostrar carta»** y 3 s (por defecto).
 7. **Deja esa pestaña abierta todo el live** (no la cierres ni apagues la cámara): es la que ve la carta.
 
 ### Durante el live
-- Carta en el recuadro → **pisa el pedal** → lee la carta (~3–5 s) y sale en el stream como «mostrar carta»,
-  con su precio, los segundos elegidos; luego se quita sola. Si la dejas y vuelves a pisar, sale al instante.
+- Pon la carta quieta en el recuadro → **pisa el pedal** → sale en el stream como «mostrar carta», con su precio,
+  los segundos elegidos, y luego se quita sola. Sale al instante si ya la había leído (deja la carta quieta ~1 s
+  antes de pisar); si pisas antes, tarda ~3–5 s.
 - Con «¡HIT! (rayos)» en la tarjeta Pedal sale la escena grande de ¡HIT! en vez de la carta normal.
 - Sin pedal: botón **«Mostrar N s»** (o «¡HIT! al stream») o tecla **H** en la pestaña del escáner.
 - Si salió la versión equivocada (normal vs. alterna): en la etiqueta del escáner toca la versión

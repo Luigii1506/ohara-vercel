@@ -144,7 +144,10 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
             ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
             width: { ideal: 1920 },
             height: { ideal: 1080 },
-          },
+            // La imagen TAL CUAL de la cámara: sin esto Chrome recorta una cámara vertical (OBS Virtual
+            // Camera con lienzo de celular) a 16:9 y se ve con mucho zoom (dueño 2026-12-16).
+            resizeMode: "none",
+          } as MediaTrackConstraints,
           audio: false,
         });
         if (cancelled) {
@@ -591,7 +594,9 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
           {/* Monitor de cámara */}
           <div className="min-w-0 flex-1">
             <div
-              className="relative cursor-crosshair overflow-hidden rounded-xl border border-zinc-200 bg-zinc-950 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+              className="relative mx-auto max-w-full cursor-crosshair overflow-hidden rounded-xl border border-zinc-200 bg-zinc-950 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+              // Cámara vertical (celular): el cuadro toma su forma y cabe en la pantalla (78 % del alto).
+              style={videoSize && videoSize.h > videoSize.w ? { width: `min(100%, ${((78 * videoSize.w) / videoSize.h).toFixed(2)}vh)` } : undefined}
               title="Clic para poner la zona ahí"
               onClick={(e) => {
                 // Clic en el video = la zona se centra ahí (donde pones la carta).

@@ -753,6 +753,28 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
 
 ---
 
+## 📥 Historial y teléfonos de Palmstreet (export de órdenes)
+
+El export del Seller Hub (Orders → Export) es lo ÚNICO de Palmstreet que trae el **teléfono** del comprador y el
+historial completo (la tienda abrió el 18 nov 2026; Ohara lee el live desde el 5 dic). `lib/palmstreet/orderExport.ts`.
+
+- Llega sola: la extensión **0.10.0** (`inject.js` §7) llama cada ~6 h `POST /oms/order/bundle/exportOrders`
+  `{ start_time, end_time, include_customer: true }` (el mismo botón; la 1.ª vez todo desde 2025, luego 45 días) → Palmstreet
+  regresa un link firmado de `storage.googleapis.com/export-signed-file/seller_hub/orders/…xlsx` → a Ohara sale SOLO ese
+  link (ingest `{ orderExport: { url } }`, `ORDER_EXPORT_URL_RE`) y el servidor lo baja (el navegador no puede: CORS).
+  A mano: `npm run palmstreet:import-orders -- --file=export.xlsx [--dry]`. El .xlsx trae datos de todos: nunca al repo.
+- Historial: `PlatformOrderRecord` (una fila por artículo; único `orderNumber + itemTitle`; `buyerKey` = viewerKeyOf).
+  NO crea `LiveStreamOrder`: lo viejo no sale en la fila, Mystery ni Pedidos. Precio = de LISTA y en PESOS aunque la
+  columna diga USD (lo cobrado con descuento está en `LiveStreamOrder.priceCents`). «Order Date(PDT)» = hora de Los
+  Ángeles (`pacificToDate`). Estado de Palmstreet (Ready to Ship / Label Created / Delivered…) solo informa: el dueño
+  envía por J&T por fuera, «Ready to Ship» no significa que falte enviar.
+- Teléfono → `PlatformShippingSnapshot.phone` (la lectura de «Ready to ship» no lo trae ni lo pisa). `palmstreetAddress`
+  lo incluye y `palmstreetFirst` usa el guardado (`ShippingAddress`) y si no, este: tablero, guías, links y ficha lo ven
+  solos. Teléfono guardado distinto = se queda el guardado (el script los lista). Sin dirección de Palmstreet: se crea la
+  del último pedido con envío (`seenAt` = fecha del pedido, para no parecer lectura fresca). Correos = reenvío
+  `@privaterelay.palmstreet.com`: no se guardan.
+- Ficha del cliente → pestaña «Historial Palmstreet» (`platformHistoryOf`: órdenes, total de lista, fechas, estado).
+
 ## 🤖 Asistente del live: "Ohara chan" en Muse (`/studio/muse`)
 
 El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream el chat le dice

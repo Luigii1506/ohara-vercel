@@ -204,7 +204,7 @@ export async function confirmQueue(): Promise<ConfirmRow[]> {
             city: snap.city,
             state: snap.state,
             pendingOrders: snap.pendingOrders,
-            missing: ["phone", ...(snap.coloniaGuess ? [] : ["colonia"])],
+            missing: [...(snap.phone ? [] : ["phone"]), ...(snap.coloniaGuess ? [] : ["colonia"])],
             seenAt: snap.seenAt.toISOString(),
           }
         : null,

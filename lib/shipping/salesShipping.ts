@@ -147,7 +147,7 @@ export async function prepareSalesGuide(input: {
     const catalog = (await lookupPostalCode(fromPlatform.postalCode).catch(() => null))?.colonias ?? [];
     address = palmstreetFirst(fromPlatform, saved, catalog);
     if (!saved) notes.push("Dirección de su pedido en Palmstreet (no la ha confirmado).");
-    if (!address.phone) notes.push("Teléfono: Palmstreet no lo da, escríbelo tú.");
+    if (!address.phone) notes.push("Teléfono: no lo tenemos (falta el export de órdenes de Palmstreet), escríbelo tú.");
     if (!address.colonia || (catalog.length && !matchColonia(catalog, address.colonia))) notes.push("Colonia: elígela tú (no es una de las de su C.P.).");
   } else if (saved) {
     address = saved;

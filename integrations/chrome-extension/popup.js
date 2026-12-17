@@ -44,6 +44,8 @@ function renderStatus(status = {}, note) {
   );
   if (status.lastStockAt) line("", `Stock de productos: ${status.stockCount ?? 0} · enviado ${fmt(status.lastStockAt)}`);
   if (status.lastShippingAt) line("", `Direcciones (Ready to ship): ${status.shippingCount ?? 0} · enviadas ${fmt(status.lastShippingAt)}`);
+  if (status.lastOrderExportAt) line("", `Export de órdenes (teléfonos): ${status.orderExportRows ?? 0} filas, ${status.orderExportNew ?? 0} nuevas · ${fmt(status.lastOrderExportAt)}`);
+  if (status.orderExportError && (status.orderExportErrorAt || 0) > (status.lastOrderExportAt || 0)) line("warn", `Export de órdenes: ${status.orderExportError}`);
   if (status.lastJtSyncAt) line("", `Guías de J&T (OHARA-…): ${status.jtSyncCount ?? 0} · leídas ${fmt(status.lastJtSyncAt)}`);
   if (status.queue) line("warn", `Pendientes por enviar: ${status.queue}`);
   line("", `Compras: ${status.ordersFound || 0} · Votos: ${status.votesFound || 0} · v${status.version || "?"}`);

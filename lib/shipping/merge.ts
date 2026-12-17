@@ -26,7 +26,8 @@ export function palmstreetFirst(snapshot: AddressInput, saved: AddressInput | nu
     snapshot.interior ?? trimInterior(street, kept?.interior);
   return {
     recipientName: (snapshot.recipientName ?? "").trim().length >= 3 ? snapshot.recipientName : saved?.recipientName || snapshot.recipientName || "",
-    phone: saved?.phone ?? "",
+    // El guardado manda (lo confirmó el comprador o el dueño); si no, el de su pedido en Palmstreet (export).
+    phone: saved?.phone || snapshot.phone || "",
     email: saved?.email ?? null,
     postalCode: snapshot.postalCode,
     state: snapshot.state,
@@ -64,13 +65,15 @@ type PlatformSnapshot = {
   state: string;
   postalCode: string;
   coloniaGuess: string | null;
+  /** Del export de órdenes (lib/palmstreet/orderExport.ts); la lectura de «Ready to ship» no lo trae. */
+  phone?: string | null;
 };
 
 const squish = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
 const digitsOf = (text: string) => text.replace(/\D/g, "");
 
 /**
- * La dirección de Palmstreet en forma de guía (sin teléfono: Palmstreet no lo da). La línea 2 es libre:
+ * La dirección de Palmstreet en forma de guía (con el teléfono del export de órdenes, si ya llegó). La línea 2 es libre:
  *  - la colonia (si coincide con la que se encontró en el catálogo) → colonia;
  *  - un número («#507», «42», «145a»): sin número en la calle es el exterior («Av Lazaro Cardenas #507»);
  *    con número es el interior, salvo que la calle ya lo traiga;
@@ -103,7 +106,7 @@ export function palmstreetAddress(snap: PlatformSnapshot): AddressInput {
   }
   return {
     recipientName: squish(snap.recipientName).slice(0, LIMITS.recipientName),
-    phone: "",
+    phone: snap.phone && /^\d{10}$/.test(snap.phone) ? snap.phone : "",
     email: null,
     postalCode: snap.postalCode,
     state: snap.state,

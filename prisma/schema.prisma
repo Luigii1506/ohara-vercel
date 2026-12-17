@@ -2153,6 +2153,9 @@ model PlatformShippingSnapshot {
   postalCode    String
   /// Colonia adivinada con el C.P. (lib/shipping/postal.ts); null = no se pudo.
   coloniaGuess  String?
+  /// Teléfono del pedido en Palmstreet (10 dígitos), del export de órdenes (lib/palmstreet/orderExport.ts).
+  /// La lectura de «Ready to ship» no lo trae y no lo pisa.
+  phone         String?
   pendingOrders Int       @default(0)
   oldestOrderAt DateTime?
   seenAt        DateTime  @default(now())
@@ -2463,3 +2466,42 @@ model CustomerIdentity {
 
   @@index([customerId])
 }
+
+/// Historial de órdenes de Palmstreet (export del Seller Hub: Orders → Export, lib/palmstreet/orderExport.ts).
+/// Solo historial: NO entra a la fila del live, Mystery ni Pedidos (eso es LiveStreamOrder). Una fila por
+/// artículo de la orden. Precio = el de lista del export (en pesos aunque diga USD), no lo cobrado.
+model PlatformOrderRecord {
+  id               Int       @id @default(autoincrement())
+  platform         String    @default("palmstreet")
+  orderNumber      String
+  itemTitle        String
+  username         String
+  /// viewerKeyOf: userId de Palmstreet si se conoce, si no "name:<usuario>". El cliente sale de sus
+  /// identidades (ps:<buyerKey>), así sigue a las uniones.
+  buyerKey         String
+  orderedAt        DateTime
+  quantity         Int       @default(1)
+  /// Precio de lista por pieza, en centavos de MXN.
+  priceCents       Int
+  shippingFeeCents Int       @default(0)
+  /// "Shipping" | "Pickup"
+  shipmentMethod   String?
+  /// Estado en Palmstreet: Ready to Ship, Label Created, Delivered, Ready to pickup, Canceled…
+  status           String?
+  recipientName    String?
+  city             String?
+  stateCode        String?
+  postalCode       String?
+  sku              String?
+  buyerNote        String?
+  sellerNote       String?
+  /// LiveStreamOrder con el mismo número de orden (null = no la vimos en vivo).
+  liveOrderId      Int?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([platform, orderNumber, itemTitle])
+  @@index([platform, buyerKey, orderedAt])
+  @@index([orderedAt])
+}
+

@@ -4,6 +4,7 @@ import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { isVipActive, listVips, normalizeVipName, type LiveStreamVipRow } from "@/lib/live-stream/vips";
 
 import { loadSales, type Sale } from "@/lib/sales/center";
+import { platformHistoryOf } from "@/lib/palmstreet/orderExport";
 import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./index";
 import { normalizeViewerProfile } from "@/lib/live-assistant/types";
 import type { AddressInput } from "@/lib/shipping/address";
@@ -339,6 +340,8 @@ export async function customerProfile(id: number) {
   ]);
 
   const myVips = vipsOf(vips, ps);
+  // Historial completo de Palmstreet (export de órdenes): desde antes de que Ohara leyera el live.
+  const platformHistory = await platformHistoryOf(ps);
   const liveIds = Array.from(new Set(chat.map((row) => row.liveId).filter((v): v is string => Boolean(v))));
   const lives = liveIds.length
     ? await prisma.liveStreamLive.findMany({ where: { platform: PALMSTREET, liveId: { in: liveIds } }, select: { liveId: true, firstSeenAt: true } })
@@ -438,6 +441,7 @@ export async function customerProfile(id: number) {
         }
       : null,
     shipments: shipments.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
+    platformHistory,
     chat: chat.map((row) => ({
       id: row.id,
       liveId: row.liveId,

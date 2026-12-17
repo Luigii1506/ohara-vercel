@@ -5,6 +5,7 @@ import { saveProductStock } from "@/lib/live-stream/productStock";
 import { saveRecordings } from "@/lib/live-stream/recordings";
 import { savePlatformAddresses } from "@/lib/shipping/platformImport";
 import { applyJtOrders } from "@/lib/shipping/board";
+import { importOrderExportFromUrl, OrderExportError } from "@/lib/palmstreet/orderExport";
 import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types";
 
 /**
@@ -17,11 +18,15 @@ import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types"
  *                                  o { platform, stock: { complete, products } }
  *                                  o { platform, shippingAddresses: { complete, buyers } }
  *                                  o { platform, jtOrders: { records } } (guías OHARA-… de J&T, lib/shipping/board)
+ *                                  o { platform, orderExport: { url } } (link firmado del export de órdenes del
+ *                                    Seller Hub: el servidor lo baja; teléfonos + historial, lib/palmstreet/orderExport)
  *
  * Auth: `Authorization: Bearer <LIVE_STREAM_INGEST_KEY | LIVE_DEVICE_KEY>`.
  */
 
 export const dynamic = "force-dynamic";
+// El export de órdenes se baja y se guarda aquí mismo (miles de filas).
+export const maxDuration = 120;
 
 const MAX_BODY_BYTES = 4_000_000;
 
@@ -88,6 +93,23 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       console.error("[live-stream] shipping addresses failed:", error);
       return NextResponse.json({ error: "No se pudieron guardar las direcciones" }, { status: 500 });
+    }
+  }
+
+  // Export de órdenes del Seller Hub (extensión 0.10.0): solo llega el link firmado del .xlsx.
+  const orderExport = (body as { orderExport?: { url?: unknown } }).orderExport;
+  if (orderExport && typeof orderExport === "object" && body.platform === "palmstreet") {
+    try {
+      const report = await importOrderExportFromUrl(orderExport.url);
+      console.log(
+        `[palmstreet] export: ${report.rows} filas, ${report.created} nuevas, ${report.updated} cambiaron, ` +
+          `teléfonos +${report.phones.saved}/~${report.phones.changed}, direcciones +${report.snapshotsCreated}`
+      );
+      return NextResponse.json({ ok: true, orderExport: { ...report, phoneConflicts: report.phoneConflicts.length } });
+    } catch (error) {
+      if (error instanceof OrderExportError) return NextResponse.json({ error: error.message }, { status: error.status });
+      console.error("[live-stream] order export failed:", error);
+      return NextResponse.json({ error: "No se pudo guardar el export de órdenes" }, { status: 500 });
     }
   }
 

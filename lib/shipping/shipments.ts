@@ -259,8 +259,11 @@ export async function buildParcel(presetKey?: string | null, override?: Partial<
   const settings = await getShippingSettings();
   const preset = settings.presets.find((p) => p.key === presetKey) ?? defaultPreset(settings.presets);
   const o = override ?? {};
+  // Guía nueva: ya trae el producto fijo (el primero de «Mis productos»: 1 sobre con su valor).
+  const fixed = settings.products[0];
   return {
     ...settings.defaults,
+    ...(fixed && fixed.unitMxn > 0 ? { declared: [{ name: fixed.name, qty: 1, unitMxn: fixed.unitMxn }] } : {}),
     ...(preset.content ? { content: preset.content } : {}),
     presetKey: preset.key,
     weightKg: clampNum(o.weightKg ?? preset.weightKg, 0.1, 30, preset.weightKg),

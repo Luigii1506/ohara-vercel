@@ -260,7 +260,7 @@ function ProductsCard({
     <StudioCard>
       <StudioCardHeader
         title="Mis productos"
-        description="Lo que puede ir en una caja, con el valor por unidad que TÚ le pones. En cada envío los eliges (Qué lleva) y ahí cambias cantidad o valor; sale en «Observaciones» de la guía para aduana."
+        description="Lo que puede ir en una caja, con el valor por unidad que TÚ le pones. En cada envío los eliges (Qué lleva) y ahí cambias cantidad o valor; sale en «Observaciones» de la guía para aduana. El PRIMERO es el fijo: toda guía nueva ya lo trae (1) con su valor."
         icon={ReceiptText}
         actions={
           <>

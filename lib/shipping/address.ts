@@ -264,7 +264,11 @@ export function cleanDeclared(raw: unknown): DeclaredLine[] {
  */
 export type ContentProduct = { key: string; name: string; unitMxn: number };
 
-export const DEFAULT_CONTENT_PRODUCTS: ContentProduct[] = [{ key: "cartas-sueltas-tcg", name: "Cartas Sueltas TCG", unitMxn: 0 }];
+/**
+ * El PRIMERO de «Mis productos» es el fijo: toda guía nueva lo trae (1 sobre) con su valor
+ * (decisión del dueño 2026-12-16: sobre de 50 cartas = $150). Cantidad = cuántos sobres.
+ */
+export const DEFAULT_CONTENT_PRODUCTS: ContentProduct[] = [{ key: "cartas-sueltas-tcg", name: "50 Cartas Sueltas TCG", unitMxn: 150 }];
 
 export function cleanContentProducts(raw: unknown): ContentProduct[] {
   if (!Array.isArray(raw)) return [];
@@ -296,25 +300,20 @@ const money = (n: number) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 /**
- * Observaciones de la guía: contenido y valor (lo que piden en aduana), paquetitos adentro y lo que
- * escribió el dueño. Sin @usuario (decisión del dueño 2026-12-15: ahí solo va lo de aduana).
+ * Observaciones de la guía: SOLO el contenido y su valor (aduana). Sin @usuario (dueño 2026-12-15),
+ * sin paquetitos ni nota extra (dueño 2026-12-16: ya lo dice «Qué lleva»). Se lee
+ * «Contenido: 10 x (50 Cartas Sueltas TCG) $150 c/u. Valor total $1,500 MXN».
  * Si no cabe en 256, el contenido va con el total por línea.
  */
-export function guideRemarks(input: { declared: DeclaredLine[]; innerPackets?: number | null; extra?: string }) {
+export function guideRemarks(input: { declared: DeclaredLine[] }) {
   const lines = input.declared;
   const total = declaredTotal(lines);
-  const tail = [
-    input.innerPackets && input.innerPackets > 0 ? `${input.innerPackets} paquete${input.innerPackets === 1 ? "" : "s"} adentro` : "",
-    (input.extra ?? "").trim(),
-  ].filter(Boolean);
-  const build = (perUnit: boolean) => {
-    const contents = lines.length
+  const build = (perUnit: boolean) =>
+    lines.length
       ? `Contenido: ${lines
-          .map((l) => (perUnit ? `${l.qty} ${l.name} ${money(l.unitMxn)} c/u` : `${l.qty} ${l.name} ${money(round2(l.qty * l.unitMxn))}`))
+          .map((l) => (perUnit ? `${l.qty} x (${l.name}) ${money(l.unitMxn)} c/u` : `${l.qty} x (${l.name}) ${money(round2(l.qty * l.unitMxn))}`))
           .join(", ")}. Valor total ${money(total)} MXN`
       : "";
-    return [contents, ...tail].filter(Boolean).join(" · ");
-  };
   let text = build(true);
   if (text.length > REMARKS_MAX) text = build(false);
   const truncated = text.length > REMARKS_MAX;

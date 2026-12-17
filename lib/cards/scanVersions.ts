@@ -174,6 +174,14 @@ export function zoneScores(q: Float32Array, refs: Float32Array[]): number[] {
   });
 }
 
+const isDon = (c: VersionCard) => /-DON$|^DON-/i.test(c.code);
+/**
+ * DON!! normal y su dorado: mismo nombre sin «(Gold)» y del mismo set. Viejos: «DON!! OP13» ×2 (código OP13-DON);
+ * nuevos: «DON!! Alternate Art» / «DON!! Alternate Art (Gold)» (código DON-001 para todos; el set lo da TCGplayer).
+ */
+const donKey = (c: VersionCard) =>
+  `${(c.name ?? "").replace(/\s*\(gold\)/i, "").trim().toLowerCase()}|${c.pack?.join(",") ?? c.setCode}`;
+
 export type VersionPick<C extends VersionCard> = {
   card: C;
   /**
@@ -185,6 +193,10 @@ export type VersionPick<C extends VersionCard> = {
   sure: boolean;
   /** Las demás versiones posibles (misma imagen o muy parecidas), para elegir con un toque. */
   alternatives: C[];
+  /** Zonas: error de la 2ª ÷ el de la elegida (≥ SURE_RATIO = clara). Solo cuando decidieron las zonas. */
+  ratio?: number;
+  /** Zonas: la 2ª opción sale de tus sobres. */
+  runnerUpPack?: boolean;
 };
 
 /**
@@ -270,11 +282,10 @@ export function pickVersion<C extends VersionCard>(
     const finishes = sameArt
       ? family.map((f) => f.card).filter((c) => finish(c) && !g.cards.includes(c) && (finish(chosen) || pack(c)))
       : [];
-    // DON!!: normal y dorado del mismo personaje son el mismo dibujo, solo cambia el color (la luz lo engaña).
-    const donSiblings =
-      /-DON$/i.test(chosen.code) && chosen.name
-        ? family.map((f) => f.card).filter((c) => !g.cards.includes(c) && c.name === chosen.name)
-        : [];
+    // DON!!: normal y dorado del mismo dibujo y set son iguales salvo el color (la luz lo engaña).
+    const donSiblings = isDon(chosen)
+      ? family.map((f) => f.card).filter((c) => !g.cards.includes(c) && donKey(c) === donKey(chosen))
+      : [];
     const sure = clear && twinsSure(g) && !finishes.length && !donSiblings.length;
     const alts = [...g.cards.slice(1), ...(clear ? [] : others.flatMap((o) => o.cards)), ...finishes, ...donSiblings];
     return {
@@ -310,5 +321,9 @@ export function pickVersion<C extends VersionCard>(
   }
   const runnerUp = order.find((o) => o !== chosen)!;
   const clear = !promoOverPack && runnerUp.s >= SURE_RATIO * chosen.s;
-  return result(chosen.g, method, clear, [runnerUp.g]);
+  return {
+    ...result(chosen.g, method, clear, [runnerUp.g]),
+    ratio: chosen.s > 0 ? runnerUp.s / chosen.s : Infinity,
+    runnerUpPack: isPackGroup(runnerUp.g),
+  };
 }

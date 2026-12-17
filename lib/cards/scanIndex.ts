@@ -7,7 +7,7 @@ import { SCAN_EMBED_DIM, SCAN_EMBED_MODEL, type ScanIndexCard } from "./scanEmbe
 import { boosterSetsOfGroup } from "./scanVersions";
 
 /** Cambia si cambia lo que trae cada carta en el JSON del índice (el ETag no lo vería: no cambia ninguna huella). */
-const INDEX_FORMAT = 2;
+const INDEX_FORMAT = 3;
 
 /**
  * Servidor del escáner por huella: el índice (cartas US + sus huellas) y el registro de lecturas

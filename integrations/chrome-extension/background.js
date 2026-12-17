@@ -462,6 +462,17 @@ async function flushShipping() {
   }
 }
 
+// ── Export de órdenes (teléfonos + historial): el link firmado vence pronto, va directo ──
+async function sendOrderExport(url) {
+  const result = await post({ orderExport: { url } });
+  const report = result.ok && result.json ? result.json.orderExport : null;
+  await setStatus(
+    report
+      ? { lastOrderExportAt: Date.now(), orderExportRows: report.rows ?? 0, orderExportNew: report.created ?? 0, orderExportError: null }
+      : { orderExportError: result.error || "No se pudo mandar", orderExportErrorAt: Date.now() }
+  );
+}
+
 // ── Mensaje con el link de envío (panel «Por confirmar» → chat de Palmstreet) ──
 // Abre el chat del comprador y ps-message.js DEJA ESCRITO el mensaje. Nunca lo
 // envía: el dueño lo revisa y presiona Enter.
@@ -527,6 +538,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "shipping" && message.data && Array.isArray(message.data.buyers) && sender.url?.startsWith("https://seller.palmstreet.com/")) {
     getConfig().then((cfg) => {
       if (cfg.enabled) queueShipping(message.data).catch(() => {});
+    });
+    return false;
+  }
+  // Export de órdenes del Seller Hub (link firmado del .xlsx; Ohara lo baja).
+  if (
+    message.type === "order_export" &&
+    typeof message.url === "string" &&
+    message.url.startsWith("https://storage.googleapis.com/export-signed-file/seller_hub/orders/") &&
+    sender.url?.startsWith("https://seller.palmstreet.com/")
+  ) {
+    getConfig().then((cfg) => {
+      if (cfg.enabled) sendOrderExport(message.url).catch(() => {});
     });
     return false;
   }

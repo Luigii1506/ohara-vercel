@@ -34,6 +34,13 @@
  *     órdenes esperan: Ohara arma el link /envio para que el comprador confirme
  *     y agregue su teléfono. Nada de pagos, notas ni ids de orden.
  *
+ *  7. El export de órdenes (Orders → Export: POST /oms/order/bundle/exportOrders,
+ *     el mismo botón del Seller Hub), cada ~6 h en cualquier página del portal:
+ *     la primera vez todo el historial y luego los últimos 45 días. Palmstreet
+ *     regresa un link firmado al .xlsx; a Ohara solo sale ESE link (el servidor
+ *     lo baja): es lo único que trae el teléfono del comprador y el historial
+ *     completo. Nada de la sesión sale de aquí.
+ *
  * Todo se pasa a content.js con window.postMessage.
  */
 (() => {
@@ -580,11 +587,49 @@
     }
   }
 
+  // ── 7. Export de órdenes (teléfonos + historial) ──────────────────────
+  const EXPORT_EVERY_MS = 6 * 3600000;
+  const EXPORT_DAYS = 45;
+  const EXPORT_STORE = "oharaOrderExport";
+  const EXPORT_URL_RE = /^https:\/\/storage\.googleapis\.com\/export-signed-file\/seller_hub\/orders\/[A-Za-z0-9_-]{1,120}\.xlsx\?[^\s#]{1,4000}$/;
+  let exporting = false;
+
+  const exportState = () => {
+    try {
+      return JSON.parse(localStorage.getItem(EXPORT_STORE) || "{}") || {};
+    } catch (_) {
+      return {};
+    }
+  };
+
+  async function syncOrderExport() {
+    if (exporting || !apiBase || !apiHeaders) return;
+    const state = exportState();
+    if (Date.now() - (Number(state.at) || 0) < EXPORT_EVERY_MS) return;
+    exporting = true;
+    try {
+      // Marca antes de pedir: aunque falle, no se vuelve a pedir en cada ciclo (otra pestaña igual).
+      localStorage.setItem(EXPORT_STORE, JSON.stringify({ ...state, at: Date.now() }));
+      const end = Date.now();
+      // La primera vez, todo el historial (la tienda abrió en 2026); después, los últimos 45 días.
+      const start = state.full ? end - EXPORT_DAYS * 86400000 : Date.UTC(2025, 0, 1);
+      const res = await apiPost("/oms/order/bundle/exportOrders", { start_time: start, end_time: end, include_customer: true });
+      const url = res && res.status === "success" && typeof res.data === "string" ? res.data : null;
+      if (!url || !EXPORT_URL_RE.test(url)) return;
+      post({ type: "order_export", t: Date.now(), url, full: !state.full });
+      localStorage.setItem(EXPORT_STORE, JSON.stringify({ at: Date.now(), full: true }));
+    } catch (_) {
+    } finally {
+      exporting = false;
+    }
+  }
+
   // Chrome frena los timers de pestañas en segundo plano a ~1/min: suficiente.
   setInterval(() => {
     if (Date.now() - lastSyncAt >= ORDERS_EVERY_MS) syncOrders();
     scanRecordings(); // se frena sola (1 vez cada 6 h)
     syncStock(); // se frena sola (1 vez cada 3 min)
     syncShipping(); // se frena sola (1 vez cada 10 min)
+    syncOrderExport(); // se frena sola (1 vez cada 6 h)
   }, 30000);
 })();

@@ -11,8 +11,8 @@
  *   detecta y muestra un aviso en la página para recargarla.
  *
  * Chat/órdenes: solo en la página del broadcast (/seller/broadcast…?live_id=…).
- * Repeticiones (link del video de lives pasados) y stock de los productos: en
- * cualquier página del portal.
+ * Repeticiones (link del video de lives pasados), stock de los productos,
+ * direcciones y el export de órdenes: en cualquier página del portal.
  */
 (() => {
   if (window.__oharaLiveContent && window.__oharaLiveContent === chrome.runtime?.id) return;
@@ -20,6 +20,7 @@
 
   const SOURCE = "ohara-live";
   const REC_RE = /^https:\/\/media\.palmstreet\.com\/live\/recordings\/v2\/\d{8}\/[A-Za-z0-9_-]{1,120}\/[a-f0-9]{16,64}_[A-Za-z0-9_-]{1,120}\.m3u8$/;
+  const EXPORT_URL_RE = /^https:\/\/storage\.googleapis\.com\/export-signed-file\/seller_hub\/orders\/[A-Za-z0-9_-]{1,120}\.xlsx\?[^\s#]{1,4000}$/;
   let orphaned = false;
 
   const liveIdNow = () => {
@@ -87,6 +88,12 @@
       const buyers = msg.data && Array.isArray(msg.data.buyers) ? msg.data.buyers : null;
       if (!buyers || buyers.length > 2000) return;
       send({ type: "shipping", data: { complete: msg.data.complete === true, buyers } });
+      return;
+    }
+    // Export de órdenes (link firmado del .xlsx): en cualquier página del portal.
+    if (msg.type === "order_export") {
+      if (typeof msg.url !== "string" || !EXPORT_URL_RE.test(msg.url)) return;
+      send({ type: "order_export", url: msg.url, full: msg.full === true });
       return;
     }
     const liveId = liveIdNow();

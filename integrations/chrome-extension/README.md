@@ -128,6 +128,15 @@ Studio esos botones caen al plan B (copiar).
   `ps-message.js` espera la caja, revisa que el chat sea del @usuario correcto y que la caja esté vacía, y
   deja el texto ESCRITO. **Nunca lo envía**: ni Enter ni clic. El dueño lo revisa y presiona Enter.
 
+## Teléfonos e historial: export de órdenes (v0.10.0)
+
+Cada ~6 h, en cualquier página del Seller Hub, la extensión aprieta por ti el mismo «Export» de Orders
+(`POST /oms/order/bundle/exportOrders`; la primera vez todo el historial, después los últimos 45 días). Palmstreet
+regresa un link firmado al .xlsx y a Ohara solo va ese link: el servidor lo baja y guarda el teléfono de cada
+comprador y el historial de órdenes (`lib/palmstreet/orderExport.ts`). Solo lectura: no cambia nada en Palmstreet.
+En el popup: «Export de órdenes (teléfonos)» con la última vez. Para forzarlo ya: en la consola del Seller Hub
+`localStorage.removeItem("oharaOrderExport")` y espera ~30 s.
+
 ## Servidor
 
 | Pieza | Archivo |

@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Check,
   Crown,
+  History,
   FolderOpen,
   Link2,
   Loader2,
@@ -51,7 +52,7 @@ import { streetIncomplete } from "@/lib/shipping/address";
  */
 
 type Profile = NonNullable<CustomerProfile>;
-type Tab = "sales" | "chat" | "muse" | "shipping";
+type Tab = "sales" | "history" | "chat" | "muse" | "shipping";
 
 const TZ = "America/Mexico_City";
 const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
@@ -180,6 +181,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
               onChange={setTab}
               items={[
                 { key: "sales", label: "Compras", badge: profile.stats.salesCount || undefined },
+                ...(profile.platformHistory ? [{ key: "history" as const, label: "Historial Palmstreet", badge: profile.platformHistory.orders }] : []),
                 { key: "chat", label: "Chat", badge: profile.stats.messages ? (profile.stats.messages > 999 ? "999+" : profile.stats.messages) : undefined },
                 { key: "muse", label: "Muse" },
                 { key: "shipping", label: "Envío" },
@@ -187,6 +189,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
             />
 
             {tab === "sales" && <CustomerSales customerId={profile.id} />}
+            {tab === "history" && <HistoryTab profile={profile} />}
             {tab === "chat" && <ChatTab profile={profile} />}
             {tab === "muse" && <MuseTab profile={profile} busy={busy} act={act} />}
             {tab === "shipping" && <ShippingTab profile={profile} />}
@@ -684,6 +687,72 @@ function List({ label, items }: { label: string; items: string[] }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+// ─── Historial de Palmstreet (export de órdenes) ──────────────────────────
+
+const ORDER_STATUS: Record<string, { label: string; tone: "neutral" | "success" | "warning" | "danger" | "info" }> = {
+  "Ready to Ship": { label: "Sin guía en Palmstreet", tone: "neutral" },
+  "Label Created": { label: "Guía creada", tone: "info" },
+  Delivered: { label: "Entregada", tone: "success" },
+  "Ready to pickup": { label: "Para recoger", tone: "info" },
+  Canceled: { label: "Cancelada", tone: "danger" },
+};
+
+function HistoryTab({ profile }: { profile: Profile }) {
+  // Solo informativo: lo que dice el export de Palmstreet. Empacar/enviar sigue en Pedidos.
+  const h = profile.platformHistory;
+  const [all, setAll] = useState(false);
+  if (!h) return null;
+  const rows = all ? h.rows : h.rows.slice(0, 25);
+  return (
+    <StudioCard className="overflow-hidden">
+      <header className="flex flex-col gap-0.5 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2.5">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-600">
+          <History className="h-3.5 w-3.5 text-zinc-400" /> {h.orders} orden{h.orders === 1 ? "" : "es"} en Palmstreet
+        </span>
+        <span className="text-[11px] text-zinc-500 tabular-nums">
+          {mxn(h.listMxn)} a precio de lista · {dateLabel(h.firstAt)} – {dateLabel(h.lastAt)}
+        </span>
+      </header>
+      <ul className="divide-y divide-zinc-100">
+        {rows.map((row) => {
+          const status = row.status ? ORDER_STATUS[row.status] : null;
+          return (
+            <li key={`${row.orderNumber}-${row.itemTitle}`} className="flex items-center gap-3 px-4 py-2.5">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm text-zinc-900">
+                  {row.quantity > 1 ? `${row.quantity}× ` : ""}
+                  {row.itemTitle || "—"}
+                </span>
+                <span className="truncate text-[11px] text-zinc-400 tabular-nums">
+                  {dateLabel(row.orderedAt)} {timeLabel(row.orderedAt)} · {row.orderNumber}
+                  {row.pickup ? " · recoge" : ""}
+                  {row.seenLive ? "" : " · antes de Ohara"}
+                </span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className="text-sm font-medium tabular-nums text-zinc-900">{mxn(row.priceMxn * row.quantity)}</span>
+                {status ? <StudioBadge tone={status.tone}>{status.label}</StudioBadge> : row.status ? <StudioBadge>{row.status}</StudioBadge> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {h.rows.length > rows.length || h.orders > h.rows.length ? (
+        <div className="flex items-center justify-between border-t border-zinc-100 px-4 py-2 text-[11px] text-zinc-400">
+          <span>
+            {rows.length} de {h.orders}
+          </span>
+          {h.rows.length > rows.length && (
+            <button type="button" onClick={() => setAll(true)} className="font-medium text-zinc-700 hover:text-zinc-950">
+              Ver todas
+            </button>
+          )}
+        </div>
+      ) : null}
+    </StudioCard>
   );
 }
 

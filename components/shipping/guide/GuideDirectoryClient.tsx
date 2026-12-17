@@ -50,10 +50,18 @@ const ready = (d: BoardDestination) => Boolean(d.address) && !d.missing.length &
 const filterOf = (row: GuideDirectoryRow): Exclude<Filter, "all" | "pending"> =>
   ready(row.destination) ? "ready" : row.destination.address ? "missing" : "none";
 
-const placeOf = (row: GuideDirectoryRow) => {
+/** La dirección COMPLETA con la que sale la guía (la misma del panel), en dos líneas. */
+const addressLines = (row: GuideDirectoryRow) => {
   const a = row.destination.address;
   if (!a) return null;
-  return [a.city, a.state].filter(Boolean).join(", ") + (a.postalCode ? ` · C.P. ${a.postalCode}` : "");
+  const street = [a.street, a.interior ? `int. ${a.interior}` : null].filter(Boolean).join(" ");
+  const place = [street, a.colonia ? `Col. ${a.colonia}` : null, a.city, a.state, a.postalCode ? `C.P. ${a.postalCode}` : null]
+    .filter(Boolean)
+    .join(", ");
+  const who = [a.recipientName ? `Recibe: ${a.recipientName}` : null, a.phone ? `Tel. ${a.phone}` : null, a.references ? `Ref.: ${a.references}` : null]
+    .filter(Boolean)
+    .join(" · ");
+  return { place, who };
 };
 
 export default function GuideDirectoryClient() {
@@ -101,7 +109,7 @@ export default function GuideDirectoryClient() {
       rows.filter((row) => {
         if (!q) return true;
         const a = row.destination.address;
-        return [row.name, row.palmstreet?.username ?? "", a?.city ?? "", a?.state ?? "", a?.postalCode ?? "", a?.recipientName ?? "", row.active?.jtOrderId ?? ""]
+        return [row.name, row.palmstreet?.username ?? "", a?.street ?? "", a?.colonia ?? "", a?.city ?? "", a?.state ?? "", a?.postalCode ?? "", a?.recipientName ?? "", a?.phone ?? "", row.active?.jtOrderId ?? ""]
           .join(" ")
           .toLowerCase()
           .includes(q);
@@ -166,7 +174,7 @@ export default function GuideDirectoryClient() {
             controlSize="sm"
             value={query}
             onChange={setQuery}
-            placeholder="Nombre, @usuario, ciudad, C.P.…"
+            placeholder="Nombre, @usuario, calle, ciudad, C.P.…"
             containerClassName="w-full sm:w-72"
           />
         }
@@ -271,7 +279,7 @@ export default function GuideDirectoryClient() {
 
 function DirectoryRow({ row, busy, onStart }: { row: GuideDirectoryRow; busy: boolean; onStart: () => void }) {
   const badge = destinationBadge(row.destination);
-  const place = placeOf(row);
+  const address = addressLines(row);
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <Avatar name={row.name} url={row.avatarUrl} />
@@ -293,9 +301,16 @@ function DirectoryRow({ row, busy, onStart }: { row: GuideDirectoryRow; busy: bo
             </StudioBadge>
           ) : null}
         </div>
-        <span className="truncate text-xs text-zinc-500 tabular-nums">
+        {address ? (
+          <>
+            <span className="text-xs leading-snug text-zinc-800">{address.place}</span>
+            {address.who ? <span className="text-xs leading-snug text-zinc-500 tabular-nums">{address.who}</span> : null}
+          </>
+        ) : (
+          <span className="text-xs text-zinc-400">Sin dirección</span>
+        )}
+        <span className="truncate text-[11px] text-zinc-400 tabular-nums">
           {[
-            place ?? "Sin dirección",
             row.orders ? `${row.orders} compra${row.orders === 1 ? "" : "s"}` : null,
             row.lastOrderAt ? `última ${shortDate(row.lastOrderAt)}` : null,
             row.lastGuide?.trackingNumber ? `guía ${row.lastGuide.trackingNumber}` : null,

@@ -689,7 +689,9 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
   compradores con ventas sin enviar (o vistos en Palmstreet) sin dirección guardada o con cambio por revisar.
   «Mandar link» crea el link y, con la extensión 0.7.0, abre su chat de Palmstreet (`?user_id=`) con el
   mensaje YA ESCRITO (`ps-message.js`: revisa que el encabezado diga su @usuario, no pisa texto) — **nunca
-  lo envía** (ni Enter ni clic): el dueño presiona Enter. Sin extensión: copia el mensaje (una sola línea).
+  lo envía** (ni Enter ni clic): el dueño presiona Enter. Sin extensión: copia el mensaje. Plantilla (`linkMessage` en `app/api/admin/shipping/route.ts`, dueño 2026-12-16):
+  saludo + «LINK:» + el link solo en su renglón + aviso de 7 días, con renglones en blanco (la extensión pone el texto con
+  el setter, no teclea Enter, así que los saltos no lo envían).
 - API pública: `app/api/envio` (con límite por IP); admin: `app/api/admin/shipping` (GET `?view=confirm`;
   `op: link | save_address | confirm_draft | delete_draft | guide | tracking | cancel_guide | settings |
   review_ok`).

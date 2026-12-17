@@ -93,6 +93,24 @@ export function warmFamilies(index: ScanIndex, codes: string[]) {
 }
 
 /**
+ * Precarga por detrás las versiones de TODAS las cartas de los sets que abres (pocas a la vez), para que la primera
+ * lectura de cada carta no espere a bajar imágenes.
+ */
+export async function warmSets(index: ScanIndex, sets: string[], isCancelled: () => boolean = () => false) {
+  const isPack = packMatcher(sets);
+  const codes = Array.from(new Set(index.cards.filter(isPack).map((c) => c.code)));
+  const cards = codes.flatMap((code) => {
+    const fam = familyOf(index, code);
+    return fam.length > 1 ? fam : [];
+  });
+  let next = 0;
+  const worker = async () => {
+    while (next < cards.length && !isCancelled()) await refZone(cards[next++]);
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+}
+
+/**
  * ¿Qué CÓDIGO es? La huella decide si le saca `CODE_SURE_MARGIN` al siguiente código; si no, desempatan las zonas
  * entre esas dos cartas (puede subir la segunda al primer lugar). Seguro = margen claro, o zonas claras
  * (`CODE_TIE_RATIO`) y la ganadora sale de tus sobres.

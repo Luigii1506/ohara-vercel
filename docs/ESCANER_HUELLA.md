@@ -12,8 +12,14 @@ región US**. Así trabajan ManaBox, TCGplayer/Roca, PokeScope y TCG-AR (paper 2
 |---|---|---|
 | 0 · Medir | Cada lectura guarda la foto del recuadro (R2 privado) + lo que dijo Claude + ✓/✗ del dueño (`CardScanSample`). | ✅ |
 | 1 · Sombra | La huella corre junto a Claude en el navegador y solo se registra; el panel «Huella de imagen (prueba)» la enseña. | ✅ |
-| 2 · Manda la huella | Cuando acierte ≥ Claude con 0 errores «seguros»: sale directo al stream; Claude solo para las dudosas. | pendiente |
-| 3 · Versiones | La huella da el código; entre sus versiones: otro dibujo = huella, casi iguales = zonas, misma imagen = la de tus sobres; «versión por confirmar» si no es claro. | ✅ (en sombra) |
+| 2 · Manda la huella | «Huella primero» (ajuste, prendido; dueño 2026-12-17 «lo más rápido posible»): huella SEGURA → sale al instante; si duda, Claude. Claude corre por detrás para comparar y avisa «Ojo: Claude leyó…» si no coincide. | ✅ |
+| 3 · Versiones | La huella da el código; entre sus versiones: otro dibujo = huella, casi iguales = zonas, misma imagen = la de tus sobres; «versión por confirmar» si no es claro. | ✅ |
+
+**Huella primero** (`scan` en `LiveScanClient.tsx`): huella y Claude arrancan con el MISMO cuadro. Si la huella está
+segura y la carta se enderezó, `GET /api/admin/live-card-scan?ids=` trae la carta (y sus gemelas) con precio y sale
+(etiqueta «Huella · 0.x s»); la siguiente lectura ya puede empezar. Claude termina por detrás: guarda la muestra para
+el panel y, si leyó otra carta, avisa. Al abrir el escáner se precargan las versiones de los sets que abres
+(`warmSets`) para que la primera lectura no espere imágenes. Apagar el ajuste = todo como antes (Claude decide).
 
 ## Cómo funciona (fase 1)
 

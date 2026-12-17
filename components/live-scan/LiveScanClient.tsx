@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Check, Eye, Fingerprint, Flame, Layers, Loader2, ScanLine, Send, Sparkles, X } from "lucide-react";
 import { SCAN_EMBED_MODEL, searchIndex, type ScanIndexCard, type ScanMatch } from "@/lib/cards/scanEmbedding";
 import { CardEmbedder, drawRectified } from "./embedder";
-import { decideVersion, warmFamilies } from "./versionClient";
-import { CODE_SURE_MARGIN, codeMargin, type VersionPick } from "@/lib/cards/scanVersions";
+import { decideVersion, resolveCode, warmFamilies } from "./versionClient";
+import type { VersionPick } from "@/lib/cards/scanVersions";
 import { buildMissingEmbeddings, fetchScanIndex, type ScanIndex } from "./scanIndexClient";
 import type { LiveScanCard } from "@/app/api/admin/live-card-scan/route";
 import type { LiveOverlayState } from "@/lib/live-overlay/types";
@@ -414,17 +414,14 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
       const { embedding, ms } = await embedder.embed(canvas);
       const t = performance.now();
       const sets = settings.current.sets;
-      const top = searchIndex(embedding, index.vectors, index.cards, { sets, k: 10 });
-      if (!top.length) return { top, ms: Math.round(prepMs + ms), rectified: Boolean(box), pick: null };
-      warmFamilies(index, top.slice(1, 3).map((m) => m.card.code));
-      const pick = await decideVersion(
-        index,
-        top[0].card.code,
-        embedding,
-        { source: canvas, w: canvas.width, h: canvas.height, rectified: Boolean(box) },
-        sets
-      )
-        .then((p) => p && { ...p, sure: p.sure && codeMargin(top) >= CODE_SURE_MARGIN })
+      const found = searchIndex(embedding, index.vectors, index.cards, { sets, k: 10 });
+      if (!found.length) return { top: found, ms: Math.round(prepMs + ms), rectified: Boolean(box), pick: null };
+      warmFamilies(index, found.slice(0, 3).map((m) => m.card.code));
+      const query = { source: canvas, w: canvas.width, h: canvas.height, rectified: Boolean(box) };
+      // Código: huella, o desempate por zonas entre los dos mejores códigos si la huella no los separa.
+      const { top, codeSure } = await resolveCode(found, query, sets).catch(() => ({ top: found, codeSure: false }));
+      const pick = await decideVersion(index, top[0].card.code, embedding, query, sets)
+        .then((p) => p && { ...p, sure: p.sure && codeSure })
         .catch(() => null);
       return { top: top.slice(0, 5), ms: Math.round(prepMs + ms + (performance.now() - t)), rectified: Boolean(box), pick };
     },

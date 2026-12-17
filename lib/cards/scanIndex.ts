@@ -36,9 +36,9 @@ export async function buildScanIndex(model = SCAN_EMBED_MODEL) {
   const productIds = Array.from(
     new Set(good.map((r) => Number(r.card.tcgplayerProductId)).filter((n) => Number.isInteger(n) && n > 0))
   );
-  const groups = await prisma.$queryRaw<{ productId: number; groupName: string | null }[]>`
-    SELECT "productId", metadata->>'groupName' AS "groupName" FROM "TcgCatalogProduct" WHERE "productId" = ANY(${productIds})`;
-  const groupOf = new Map(groups.map((g) => [g.productId, g.groupName]));
+  const groups = await prisma.$queryRaw<{ productId: number; name: string; groupName: string | null }[]>`
+    SELECT "productId", name, metadata->>'groupName' AS "groupName" FROM "TcgCatalogProduct" WHERE "productId" = ANY(${productIds})`;
+  const packOf = new Map(groups.map((g) => [g.productId, boosterSetsOfGroup(g.groupName, g.name)]));
   for (const r of good) cards.push({
       id: r.card.id,
       code: r.card.code,
@@ -46,7 +46,7 @@ export async function buildScanIndex(model = SCAN_EMBED_MODEL) {
       name: r.card.name,
       alt: r.card.alternateArt,
       src: r.card.src.trim(),
-      pack: groupOf.has(Number(r.card.tcgplayerProductId)) ? boosterSetsOfGroup(groupOf.get(Number(r.card.tcgplayerProductId))) : null,
+      pack: packOf.get(Number(r.card.tcgplayerProductId)) ?? null,
     });
   const json = Buffer.from(JSON.stringify({ model, dim: SCAN_EMBED_DIM, cards }));
   const pad = (4 - ((4 + json.length) % 4)) % 4;

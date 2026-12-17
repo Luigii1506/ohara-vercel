@@ -65,6 +65,16 @@ Prioridad del dueño (2026-12-17): **lo que sale de los sobres que abre debe sal
    se ve claramente (`PROMO_RATIO`).
 4. **Segura** = la segunda opción queda lejos (`SURE_RATIO`), las gemelas no dejan duda y el código le saca ≥
    `CODE_SURE_MARGIN` (0.03) a cualquier otro código. Si no: «versión por confirmar» (luego: Claude o elegir con un toque).
+5. **Código empatado** (`resolveCode`): si la huella no le saca 0.03 al segundo código, se comparan las dos cartas por
+   zonas (`codeTieBreak`). Solo cambia de código con ventaja ≥ `CODE_TIE_RATIO` (1.5) y nunca de una carta del sobre a
+   una de fuera (`tieFlips`); el código queda seguro si la ganadora es del sobre y la ventaja es clara.
+6. **Lo que la cámara NO puede ver** (nunca «segura», se ofrecen las otras para elegir con un toque):
+   - Acabados PRB (`FINISH_VERSIONS`: Reprint, Jolly Roger Foil, Textured Foil): mismo dibujo, cambia el brillo.
+   - DON!! normal vs dorado del mismo personaje (cambia el color; la luz lo engaña).
+   - Una promo / Pre-Errata que la huella prefiere habiendo una del sobre: deciden las zonas con preferencia por el sobre.
+7. **Datos**: gemelas = primero la que tiene producto de TCGplayer (la BD trae duplicados sin producto: «base de PRB01»,
+   DON!! de PRB). Sin producto, las PRB NO cuentan como del sobre. Dentro del grupo de un booster, los productos
+   `NON_BOOSTER_PRODUCT` (Double Pack, Dash Pack, Special Set) tampoco.
 
 Prueba 2026-12-17 con el índice REAL (7,387 cartas US; fotos simuladas: margen, ±6°, reflejo, luz, desenfoque, JPEG):
 
@@ -74,6 +84,17 @@ Prueba 2026-12-17 con el índice REAL (7,387 cartas US; fotos simuladas: margen,
 | Huella + zonas + sobres, carta 420–640 px | 98.6 % | 93.5 % | **0** |
 | + votación de 3 cuadros | 99.5 % | 85 % | **0** |
 | + votación, carta chica 300–420 px | 94.2 % | 63 % | **0** |
+
+**Todos los sets** (2026-12-17; OP01–OP18, EB01–EB05, PRB01–02; 674 cartas de sobre por corrida, cada una con SOLO su
+set abierto; 3 semillas):
+
+| | Código | Versión | Seguras | Seguras equivocadas |
+|---|---|---|---|---|
+| Antes de las reglas 5–7 | 99.5 % | 96.6 % | 90 % | 2 (acabados PRB) |
+| Con las reglas 5–7 | 99.7 % | 98.6–99.2 % | 86–88 % | **0 / 0 / 0** |
+
+- OP y EB: ~97 % seguras (dentro de cada booster no hay dos cartas con la misma imagen).
+- PRB: ~40 % seguras — es lo esperado: Reprint / Jolly Roger / Textured son la misma imagen; ahí decide un toque.
 
 - **La carta GRANDE en cámara** (escena de zoom) es lo que más ayuda.
 - Lo que falla son cartas de otro código con el MISMO dibujo (reimpresiones OP18-014 / OP14-050): salen «por confirmar».

@@ -3,7 +3,18 @@
  * ese código (`lib/cards/scanVersions.ts`). Las imágenes oficiales se bajan una vez y su zona queda en memoria.
  */
 import type { ScanIndexCard } from "@/lib/cards/scanEmbedding";
-import { ZONE_PX, pickVersion, zonePixels, type VersionPick } from "@/lib/cards/scanVersions";
+import {
+  CODE_SURE_MARGIN,
+  CODE_TIE_RATIO,
+  ZONE_PX,
+  codeMargin,
+  codeTieBreak,
+  packMatcher,
+  pickVersion,
+  tieFlips,
+  zonePixels,
+  type VersionPick,
+} from "@/lib/cards/scanVersions";
 import type { ScanIndex } from "./scanIndexClient";
 
 const families = new WeakMap<ScanIndex, Map<string, ScanIndexCard[]>>();
@@ -79,6 +90,33 @@ export function warmFamilies(index: ScanIndex, codes: string[]) {
     const fam = familyOf(index, code);
     if (fam.length > 1) fam.forEach((c) => void refZone(c));
   }
+}
+
+/**
+ * ¿Qué CÓDIGO es? La huella decide si le saca `CODE_SURE_MARGIN` al siguiente código; si no, desempatan las zonas
+ * entre esas dos cartas (puede subir la segunda al primer lugar). Seguro = margen claro, o zonas claras
+ * (`CODE_TIE_RATIO`) y la ganadora sale de tus sobres.
+ */
+export async function resolveCode<T extends { card: ScanIndexCard; score: number }>(
+  top: T[],
+  query: { source: CanvasImageSource; w: number; h: number; rectified: boolean },
+  sets: string[]
+): Promise<{ top: T[]; codeSure: boolean; tie: number | null }> {
+  if (!top.length) return { top, codeSure: false, tie: null };
+  if (codeMargin(top) >= CODE_SURE_MARGIN) return { top, codeSure: true, tie: null };
+  const a = top[0];
+  const b = top.find((m) => m.card.code !== a.card.code);
+  if (!b || !query.rectified) return { top, codeSure: false, tie: null };
+  const [za, zb] = await Promise.all([refZone(a.card), refZone(b.card)]);
+  if (!za || !zb) return { top, codeSure: false, tie: null };
+  const t = codeTieBreak(zoneOf(query.source, query.w, query.h), za, zb);
+  const isPack = packMatcher(sets);
+  const flip = tieFlips(t, isPack(a.card), isPack(b.card));
+  const win = flip ? b : a;
+  const ordered = flip ? [b, ...top.filter((m) => m !== b)] : top;
+  // Seguro solo si las zonas eligieron esa misma y con ventaja clara.
+  const agrees = flip || t.winner === 0;
+  return { top: ordered, codeSure: agrees && t.ratio >= CODE_TIE_RATIO && isPack(win.card), tie: t.ratio };
 }
 
 /**

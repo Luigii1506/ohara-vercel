@@ -895,7 +895,10 @@ La cámara del stream (cenital, arriba de la mesa) ve la carta y una etiqueta mu
   ~92 %. **Versión** (`lib/cards/scanVersions.ts`): otro dibujo = huella; casi iguales (sello/marco) = comparar solo las
   zonas donde difieren; misma imagen = la que sale de tus sobres (`isPackCard`: el grupo de BOOSTER de TCGplayer del producto, NO
   `alternateArt` —hay promos LT01/ST/torneo etiquetadas «Alternate Art»—; sin producto: set + base/AA/SP/Manga/TR;
-  bono 0.04, no muro). «Segura» o «por confirmar» (prueba con índice real: 0 seguras mal, 98.6 % de versión). Prioridad
+  bono 0.04, no muro; sin producto las PRB no cuentan; Double/Dash Pack y Special Set tampoco). Código empatado → zonas
+  entre las 2 (`resolveCode`, nunca cambia de una del sobre a una de fuera). Nunca «segura»: acabados PRB (Reprint /
+  Jolly Roger / Textured) ni DON!! normal vs dorado. «Segura» o «por confirmar» (todos los OP/EB/PRB, 3 semillas: 0 seguras
+  mal, 99 % de versión; OP/EB ~97 % seguras, PRB ~40 %). Prioridad
   del dueño: lo de sus sobres SIEMPRE bien; promos con sello casi no se escanean. Cada lectura guarda foto (R2
   `card-scans/…bin`, privada) + Claude + huella en `CardScanSample`; el dueño marca ✓/✗ en el panel «Huella de imagen».
 

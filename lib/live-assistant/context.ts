@@ -11,6 +11,7 @@ import { isPlatformVoided } from "@/lib/live-stream/types";
 import { ASSISTANT_EVENT_KINDS, EVENT_SELECT, ago, at, clock, dayLabel, lineForMuse, mentionsAssistant, optOutKeys, toLines, viewerKeyOf } from "./chat";
 import { getAssistantConfig, isAssistantReadOnly, personaOf } from "./config";
 import { currentLive, refreshCurrentDigestIfStale } from "./run";
+import { liveNumbers } from "./rankings";
 import { ASSISTANT_NAME, ASSISTANT_PLATFORM, ASSISTANT_VOICE_USERNAME, LORE_KIND_LABEL, normalizeDigestData, normalizeViewerProfile, type LoreKind } from "./types";
 import { purchaseStats } from "./viewers";
 
@@ -101,6 +102,8 @@ export async function liveNow(): Promise<string> {
   const out: string[] = [];
 
   if (!live) return [`No hay lives registrados todavía.`, "", "## Cómo es el stream", personaOf(config)].join("\n");
+  // Números exactos (rankings) en paralelo: así una sola llamada ya contesta «¿quién comentó/compró más?».
+  const numbersP = liveNumbers({ top: 5 }).catch(() => null);
 
   if (live.online && !isAssistantReadOnly()) {
     // Si el cron va atrasado, se pone al día aquí (con tope de tiempo).
@@ -182,7 +185,7 @@ export async function liveNow(): Promise<string> {
       out.push("", "## Gente activa ahorita");
       for (const key of activeKeys) {
         const v = viewers.get(key);
-        if (v) out.push(miniProfile(v, isVip({ userId: v.userId, username: v.username }), `${counts.get(key)} msgs recientes`));
+        if (v) out.push(miniProfile(v, isVip({ userId: v.userId, username: v.username }), `${counts.get(key)} msgs en los últimos 15 min (para rankings usa numeros_live)`));
       }
     }
   }
@@ -196,6 +199,9 @@ export async function liveNow(): Promise<string> {
     out.push("", "## Lore de la comunidad (más en la herramienta chisme)");
     for (const l of lore) out.push(`- ${l.title}: ${l.text}`);
   }
+
+  const numbers = await numbersP;
+  if (numbers) out.push("", numbers.replace(/^# /, "## ").replace(/\n## /g, "\n### "), "(Rankings completos: herramienta numeros_live.)");
 
   out.push("", "## Cómo es el stream", personaOf(config), "", GUIDE);
   return out.join("\n");

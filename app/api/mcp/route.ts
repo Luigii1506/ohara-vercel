@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { recordConnectorCall, recordConnectorReject, verifyConnectorKey } from "@/lib/live-assistant/config";
 import { cardPrice, communityList, gossip, liveNow, searchChat, whatISaid, whoIs } from "@/lib/live-assistant/context";
+import { liveNumbers } from "@/lib/live-assistant/rankings";
 
 /**
  * Conector "Ohara Live" para Muse (o cualquier cliente MCP): servidor MCP
@@ -14,12 +15,13 @@ import { cardPrice, communityList, gossip, liveNow, searchChat, whatISaid, whoIs
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.3.0" };
+const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.4.0" };
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [
   "Ohara Live: el chat y la comunidad del stream de Ohara TCG (lives de One Piece TCG en Palmstreet).",
   "Siempre que Ohara pregunte algo del live, del chat, de alguien del chat, de ventas, la fila, el duelo o la comunidad, llama primero a live_ahora (o quien_es para una persona) sin preguntar.",
+  "Para rankings y datos de ventas (quién comentó, compró o donó más, propinas, regalos, compradores nuevos, suscripciones, likes, pendientes) usa numeros_live: viene contado EXACTO sobre todo el live. Nunca cuentes mensajes tú.",
   "Lo que Ohara dijo en voz está en live_ahora y en que_dije (transcrito).",
   "Solo Ohara te escucha y él lee tus respuestas en voz alta: las que ya leyó salen con 🤖 en live_ahora (con cómo reaccionó el chat). No repitas chistes ni datos que ya diste.",
   "Contesta corto y como amigo; las bromas con cariño.",
@@ -34,6 +36,22 @@ const TOOLS = [
     description:
       "TODO el contexto del live de Ohara en este momento: resumen del live, qué está pasando, preguntas sin responder, últimos mensajes del chat, gente activa con su perfil, fila de sobres, duelo, encuesta, ventas, lore y cómo es el stream. Úsala SIEMPRE antes de responder algo del live o del chat.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+  {
+    name: "numeros_live",
+    title: "Números del live",
+    description:
+      "Números EXACTOS del live (contados por Ohara sobre TODO el live, no solo los últimos mensajes): quién comentó más (ranking con cuántos mensajes), quién compró más (dinero, órdenes, artículos), compra más grande, ventas totales, compradores por primera vez, ganadores de regalos, propinas/donaciones, suscripciones nuevas (VIP), likes, quién compartió, nuevos seguidores y pendientes (fila de sobres u órdenes sin despachar). Úsala para '¿quién habló más?', '¿quién compró más?', '¿quién donó?', '¿a quién le regalo?'. cual='anterior' = el live de antes (p. ej. anoche si ya hay otro); minutos = solo los últimos N minutos.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        cual: { type: "string", enum: ["actual", "anterior"], description: "actual (default: el live en curso o el último) o anterior" },
+        minutos: { type: "integer", minimum: 1, maximum: 1440, description: "Solo los últimos N minutos (opcional)" },
+        top: { type: "integer", minimum: 3, maximum: 30, description: "Cuántos en cada ranking (default 10)" },
+      },
+      additionalProperties: false,
+    },
     annotations: READ_ONLY,
   },
   {
@@ -131,6 +149,12 @@ async function runTool(name: ToolName, args: Record<string, unknown>): Promise<s
   switch (name) {
     case "live_ahora":
       return liveNow();
+    case "numeros_live":
+      return liveNumbers({
+        cual: args.cual ? String(args.cual) : undefined,
+        minutos: Number(args.minutos) || undefined,
+        top: Number(args.top) || undefined,
+      });
     case "quien_es":
       return whoIs(String(args.usuario ?? ""));
     case "buscar_chat":

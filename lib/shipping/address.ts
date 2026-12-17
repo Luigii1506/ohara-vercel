@@ -237,6 +237,11 @@ export type DeclaredLine = { name: string; qty: number; unitMxn: number };
 
 /** J&T: Observaciones = 256 letras. */
 export const REMARKS_MAX = 256;
+/**
+ * Lo que de verdad sale IMPRESO en la etiqueta de J&T: «11 x (50 Cartas) $150 c/u. Valor total» (38) salió y
+ * « $1,650 MXN» ya no (dueño 2026-12-16). J&T acepta 256, pero lo de después no se ve.
+ */
+export const LABEL_REMARKS_MAX = 38;
 const DECLARED_MAX_LINES = 12;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -302,22 +307,22 @@ const money = (n: number) =>
 /**
  * Observaciones de la guía: SOLO el contenido y su valor (aduana). Sin @usuario (dueño 2026-12-15),
  * sin paquetitos ni nota extra (dueño 2026-12-16: ya lo dice «Qué lleva»). Se lee
- * «11 x (50 Cartas) $150 c/u. Valor total $1,650 MXN» (sin «Contenido:», dueño 2026-12-16: más espacio).
- * Si no cabe en 256, el contenido va con el total por línea.
+ * «11 x (50 Cartas) $150 c/u Tot. $1,650» (sin «Contenido:», dueño 2026-12-16). Tiene que caber en lo que la
+ * etiqueta imprime (`LABEL_REMARKS_MAX`): si no, se va acortando; `truncated` = ni lo más corto cabe.
  */
 export function guideRemarks(input: { declared: DeclaredLine[] }) {
   const lines = input.declared;
   const total = declaredTotal(lines);
-  const build = (perUnit: boolean) =>
-    lines.length
-      ? `${lines
-          .map((l) => (perUnit ? `${l.qty} x (${l.name}) ${money(l.unitMxn)} c/u` : `${l.qty} x (${l.name}) ${money(round2(l.qty * l.unitMxn))}`))
-          .join(", ")}. Valor total ${money(total)} MXN`
-      : "";
-  let text = build(true);
-  if (text.length > REMARKS_MAX) text = build(false);
-  const truncated = text.length > REMARKS_MAX;
-  return { text: truncated ? text.slice(0, REMARKS_MAX) : text, truncated, total };
+  if (!lines.length) return { text: "", truncated: false, total };
+  const tot = money(total);
+  const spaced = lines.map((l) => `${l.qty} x (${l.name}) ${money(l.unitMxn)} c/u`).join(", ");
+  const tight = lines.map((l) => `${l.qty}x(${l.name}) ${money(l.unitMxn)}c/u`).join(",");
+  const bare = lines.map((l) => `${l.qty}x(${l.name})`).join(",");
+  // Del más claro al más corto: se queda el primero que cabe en lo que imprime la etiqueta.
+  const options = [`${spaced} Tot. ${tot} MXN`, `${spaced} Tot. ${tot}`, `${tight} Tot.${tot}`, `${bare} Tot.${tot}`];
+  const fit = options.find((o) => o.length <= LABEL_REMARKS_MAX);
+  const text = fit ?? options[options.length - 1];
+  return { text: text.slice(0, REMARKS_MAX), truncated: !fit, total };
 }
 
 /** Lo que la extensión escribe en J&T (nombres = `for` de cada campo del formulario). */

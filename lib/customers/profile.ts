@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { needsPacking } from "@/lib/sales/packing";
 import prisma from "@/lib/prisma";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { isVipActive, listVips, normalizeVipName, type LiveStreamVipRow } from "@/lib/live-stream/vips";
@@ -58,7 +59,7 @@ const statsOf = (sales: Sale[]): CustomerStats => {
   return {
     salesCount: real.length,
     totalMxn: real.reduce((sum, sale) => sum + (sale.amountMxn ?? 0), 0),
-    toPack: real.filter((sale) => !sale.packedAt && !sale.shippedAt).length,
+    toPack: real.filter(needsPacking).length,
     toShip: real.filter((sale) => !sale.shippedAt).length,
     lastSaleAt: real[0]?.at ?? null,
   };

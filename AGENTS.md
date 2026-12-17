@@ -592,7 +592,8 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
 ## 🧾 Centro de ventas (`/studio/pedidos`)
 
 Todo lo vendido en un lugar, por comprador (o por fecha), con dos pasos: **Empacado** y **Enviado** (decisión del dueño:
-nada de "Entregado").
+nada de "Entregado"). **Solo Mystery y Carpeta se empacan aquí** (dueño 2026-12-17, `lib/sales/packing.ts`): lo del stream
+se vende y prepara por fuera en el live, aquí es solo informativo: nunca «por empacar», pasa directo a «por enviar» (guía).
 
 - `lib/sales/center.ts` (`loadSales`): junta **stream** (LiveStreamOrder de Palmstreet que no es Mystery; sin rechazadas,
   canceladas/reembolsadas ni `sandbox-local`), **mystery** (orden con MysteryDraw: una venta por orden con sus cartas; sin

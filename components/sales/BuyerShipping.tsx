@@ -5,6 +5,7 @@ import { Check, ClipboardCopy, Link2, Loader2, MapPin, Pencil, Send, Truck } fro
 import type { ParcelPreset } from "@/lib/shipping/address";
 import { addressText } from "@/lib/shipping/address";
 import type { Sale, SaleBuyer } from "@/lib/sales/center";
+import { needsPacking } from "@/lib/sales/packing";
 import { EditAddressDialog } from "@/components/shipping/ShippingTab";
 import {
   StudioBanner,
@@ -66,7 +67,7 @@ export default function BuyerShipping({
   if (!unshipped.length && !shipment && info.state !== "review") return null;
 
   const ps = info.palmstreet;
-  const unpacked = unshipped.filter((sale) => !sale.packedAt).length;
+  const unpacked = unshipped.filter(needsPacking).length; // el stream no se empaca aquí
   // Jerarquía de acción única: mientras falte empacar, el botón primario es "Empacar" en el footer.
   const actionVariant = unpacked === 0 ? "primary" : "secondary";
   const openEdit = () => {

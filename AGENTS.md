@@ -873,12 +873,17 @@ La cámara del stream (cenital, arriba de la mesa) ve la carta y una etiqueta mu
 - **Sets que abres** (chips, `localStorage` `ohara-scan-sets`, por defecto OP18 + EB05): `sets=` en `mode=read`
   → `findCandidates(…, { sets })` toma el set COMPLETO por `Card.setCode` (no por el prefijo del código: las
   SP/alternas traen el código de otro set) y el puntaje decide; si lo mejor ahí queda < 0.3, busca en todo.
-- **¡HIT! en pantalla con el pedal** (idea del dueño 2026-12-16, como la streamer «Dopamina»): el pedal manda
+- **Carta en pantalla con el pedal** (idea del dueño 2026-12-16, como la streamer «Dopamina»): el pedal manda
   `scan_hit` a `/api/live/device` → escena `scan` del overlay (no se dibuja) → la pestaña del escáner la
   escucha (WebSocket o cada 2 s) y lee la carta (si la que ya leyó sigue en el recuadro, sale al instante; un
-  pedal sin carta en 20 s se descarta) → escena `hit` (`components/live-overlay/scenes/HitCard.tsx`, 9 s en la
-  zona segura: rayos, ¡HIT!, nombre, código, «Vale ≈ $X MXN», confeti; esconde el HUD; no sale durante un
-  Mystery). También botón «¡HIT! al stream» o tecla H. Va al overlay aunque «Mandar al overlay» esté apagado.
+  pedal sin carta en 20 s se descarta). Qué sale lo elige la tarjeta «Pedal» (`localStorage` `ohara-scan-pedal`):
+  - **Mostrar carta** (por defecto): `show_card` normal (carta + precio) con `hideAfterMs` 5/8/12 s → el servidor
+    pone `LiveOverlayCard.hideAt` con SU reloj y el overlay la quita solo a esa hora (`overlayNow`), aunque se
+    cierre el escáner; luego el escáner manda `clear_card` si sigue siendo esa carta (una puesta a mano no se toca).
+  - **¡HIT!**: escena `hit` (`components/live-overlay/scenes/HitCard.tsx`, 9 s en la zona segura: rayos, ¡HIT!,
+    nombre, código, «Vale ≈ $X MXN», confeti; esconde el HUD; no sale durante un Mystery).
+  También botón «Mostrar N s» / «¡HIT! al stream» o tecla H. Va al overlay aunque «Mandar al overlay» esté apagado.
+  «Automático (al quedarse quieta)» arranca APAGADO (dueño 2026-12-16): la IA solo se llama con el pedal.
   Cámara: el teléfono entra a OBS y el escáner usa **OBS Virtual Camera** (la escena del zoom a la carta).
 - Costo aprox.: US$0.0006 por carta.
 

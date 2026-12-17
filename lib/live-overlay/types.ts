@@ -13,6 +13,8 @@ export type LiveOverlayCard = {
   price?: number | null;
   priceCurrency?: string | null;
   region?: string | null;
+  /** ISO: el overlay la quita solo a esta hora (pedal del escáner: «unos segundos»; se manda `hideAfterMs`). Sin esto se queda hasta quitarla. */
+  hideAt?: string | null;
 };
 
 // ===========================================================================

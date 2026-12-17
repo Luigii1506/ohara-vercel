@@ -33,12 +33,15 @@ Cuando cambies de sets, quita/agrega (escribe el código y Enter). Se recuerda e
 4. **Haz clic en el video donde pones la carta** cuando haces zoom: ahí queda el recuadro de lectura.
    Ajusta el tamaño con «Zona: tamaño» si hace falta.
 5. Revisa que arriba diga **«Pedal listo»** (punto verde).
-6. Deja prendido **«Automático»**: así ya leyó la carta mientras la enseñas y el HIT sale al instante.
+6. **«Automático» va APAGADO** (así arranca): la IA solo lee la carta cuando pisas el pedal.
+   En la tarjeta **«Pedal»** elige **«Mostrar carta»** (por defecto) y cuántos segundos: 5, 8 o 12.
 7. **Deja esa pestaña abierta todo el live** (no la cierres ni apagues la cámara): es la que ve la carta.
 
 ### Durante el live
-- Carta buena en el recuadro → **pisa el pedal** → sale el ¡HIT! (al instante o en ~3–5 s).
-- Sin pedal: botón **«¡HIT! al stream»** o tecla **H** en la pestaña del escáner.
+- Carta en el recuadro → **pisa el pedal** → lee la carta (~3–5 s) y sale en el stream como «mostrar carta»,
+  con su precio, los segundos elegidos; luego se quita sola. Si la dejas y vuelves a pisar, sale al instante.
+- Con «¡HIT! (rayos)» en la tarjeta Pedal sale la escena grande de ¡HIT! en vez de la carta normal.
+- Sin pedal: botón **«Mostrar N s»** (o «¡HIT! al stream») o tecla **H** en la pestaña del escáner.
 - Si salió la versión equivocada (normal vs. alterna): en la etiqueta del escáner toca la versión
   correcta en «¿Otra versión?» y vuelve a pisar el pedal o presiona H.
 

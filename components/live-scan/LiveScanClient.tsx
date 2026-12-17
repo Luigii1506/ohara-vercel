@@ -31,8 +31,12 @@ const SETS_KEY = "ohara-scan-sets";
 const DEFAULT_SETS = ["OP18", "EB05"];
 /** Sin WebSocket, cada cuánto se revisa si pisaron el pedal. */
 const PEDAL_POLL_MS = 2_000;
-/** Pedal sin carta leída en este tiempo: ya no sale como ¡HIT! */
+/** Pedal sin carta leída en este tiempo: ya no sale. */
 const HIT_PENDING_MS = 20_000;
+/** Qué hace el pedal (se recuerda en este navegador). */
+const PEDAL_KEY = "ohara-scan-pedal";
+type PedalMode = "card" | "hit";
+const PEDAL_SECONDS = [5, 8, 12] as const;
 
 type Zone = { cx: number; cy: number; size: number; landscape: boolean };
 type Tag =
@@ -69,7 +73,8 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const [camError, setCamError] = useState<string | null>(null);
   const [videoSize, setVideoSize] = useState<{ w: number; h: number } | null>(null);
   const [zone, setZone] = useState<Zone>({ cx: 0.5, cy: 0.5, size: 0.8, landscape: false });
-  const [auto, setAuto] = useState(true);
+  // Apagado siempre al abrir (dueño 2026-12-16): la IA solo se llama con el pedal (o Espacio / botón).
+  const [auto, setAuto] = useState(false);
   const [variants, setVariants] = useState(true);
   const [toOverlay, setToOverlay] = useState(false);
   const [mirror, setMirror] = useState(false);
@@ -82,6 +87,12 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const [sets, setSets] = useState<string[]>(DEFAULT_SETS);
   const [setDraft, setSetDraft] = useState("");
   const [hitNotice, setHitNotice] = useState<HitNotice | null>(null);
+  // Pedal = la carta como «mostrar carta» unos segundos (dueño 2026-12-16) o la escena ¡HIT!
+  const [pedalMode, setPedalMode] = useState<PedalMode>("card");
+  const [pedalSeconds, setPedalSeconds] = useState<number>(8);
+  const pedalRef = useRef({ mode: pedalMode, seconds: pedalSeconds });
+  pedalRef.current = { mode: pedalMode, seconds: pedalSeconds };
+  const cardClearTimer = useRef<number | undefined>(undefined);
   /** Pisaron el pedal: la próxima carta que se lea sale como ¡HIT! */
   const hitPending = useRef(0); // cuándo pisaron el pedal (0 = no)
   const lastChange = useRef(1);
@@ -100,6 +111,21 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
       if (Array.isArray(saved)) setSets(saved.map(String).map(normalizeSet).filter(Boolean).slice(0, 8));
     } catch {}
   }, []);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PEDAL_KEY) ?? "null");
+      if (saved?.mode === "card" || saved?.mode === "hit") setPedalMode(saved.mode);
+      if (PEDAL_SECONDS.includes(saved?.seconds)) setPedalSeconds(saved.seconds);
+    } catch {}
+  }, []);
+  const savePedal = useCallback((next: { mode: PedalMode; seconds: number }) => {
+    setPedalMode(next.mode);
+    setPedalSeconds(next.seconds);
+    try {
+      localStorage.setItem(PEDAL_KEY, JSON.stringify(next));
+    } catch {}
+  }, []);
+  useEffect(() => () => window.clearTimeout(cardClearTimer.current), []);
   const saveSets = useCallback((next: string[]) => {
     setSets(next);
     try {
@@ -210,17 +236,68 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     [overlayToken]
   );
 
+  /**
+   * La carta como «mostrar carta» (con su precio) solo unos segundos: el servidor le pone `hideAt` y OBS la quita
+   * sola a esa hora aunque se cierre esta pestaña. Después se limpia el estado si sigue siendo esta carta.
+   */
+  const pushTimedCard = useCallback(
+    async (card: LiveScanCard, seconds: number) => {
+      if (!overlayToken) {
+        setHitNotice({ ok: false, text: "Falta LIVE_OVERLAY_TOKEN: no se puede mandar al stream", at: Date.now() });
+        return;
+      }
+      try {
+        const res = await fetch("/api/admin/live-overlay", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: overlayToken, action: "show_card", card: { ...card, hideAfterMs: seconds * 1000 } }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setHitNotice({ ok: true, text: `En pantalla ${seconds} s: ${card.name} (${card.code})`, at: Date.now() });
+      } catch (err: any) {
+        setHitNotice({ ok: false, text: `No se pudo mostrar la carta: ${err?.message ?? "error"}`, at: Date.now() });
+        return;
+      }
+      window.clearTimeout(cardClearTimer.current);
+      cardClearTimer.current = window.setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/admin/live-overlay?token=${encodeURIComponent(overlayToken)}`, { cache: "no-store" });
+          const current = (await res.json())?.state?.currentCard;
+          // Solo si sigue la MISMA del pedal (con hora de quitarse): otra carta puesta a mano no se toca.
+          if (current?.id === card.id && current?.hideAt) {
+            await fetch("/api/admin/live-overlay", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ token: overlayToken, action: "clear_card" }),
+            });
+          }
+        } catch {}
+      }, seconds * 1000 + 1500);
+    },
+    [overlayToken]
+  );
+
+  /** Lo que hace el pedal (o el botón / tecla H) con la carta leída. */
+  const pedalFire = useCallback(
+    (card: LiveScanCard) => {
+      const { mode, seconds } = pedalRef.current;
+      if (mode === "hit") void pushHit(card);
+      else void pushTimedCard(card, seconds);
+    },
+    [pushHit, pushTimedCard]
+  );
+
   const showFinal = useCallback(
     (card: LiveScanCard, versions: LiveScanCard[], ms: number) => {
       setTag({ state: "done", card, versions, ms });
       setHistory((h) => (h[0]?.card.id === card.id ? h : [{ card, at: Date.now() }, ...h].slice(0, 50)));
-      void pushOverlay(card);
       // Un pedal viejo (la lectura tardó demasiado) ya no sale.
       const pendingAt = hitPending.current;
       hitPending.current = 0;
-      if (pendingAt && Date.now() - pendingAt < HIT_PENDING_MS) void pushHit(card);
+      if (pendingAt && Date.now() - pendingAt < HIT_PENDING_MS) pedalFire(card);
+      else void pushOverlay(card);
     },
-    [pushOverlay, pushHit]
+    [pushOverlay, pedalFire]
   );
 
   // ---- Reconocer ----
@@ -352,7 +429,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     const t = tagRef.current;
     // La carta que ya leyó sigue en el recuadro: sale al instante.
     if (t?.state === "done" && !busy.current && lastChange.current < settings.current.changeT) {
-      void pushHit(t.card);
+      pedalFire(t.card);
       return;
     }
     if (!videoRef.current?.videoWidth) {
@@ -360,9 +437,9 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
       return;
     }
     hitPending.current = Date.now();
-    // Si ya está leyendo, esa lectura sale como ¡HIT! al terminar.
+    // Si ya está leyendo, esa lectura sale al terminar.
     if (!busy.current) forceNext.current = true;
-  }, [pushHit]);
+  }, [pedalFire]);
 
   // Pedal: escucha la escena `scan` del overlay (WebSocket; si no, revisa cada 2 s).
   const lastScanTrigger = useRef<string | null | undefined>(undefined);
@@ -480,16 +557,20 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
             type="button"
             onClick={hitNow}
             disabled={!overlayToken}
-            title="Lee la carta del recuadro y la pone en grande en el stream con su precio (también con el pedal)"
+            title={
+              pedalMode === "hit"
+                ? "Lee la carta del recuadro y la pone en grande en el stream con su precio (también con el pedal)"
+                : `Lee la carta del recuadro y la muestra en el stream con su precio ${pedalSeconds} s (también con el pedal)`
+            }
             className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-900 transition-colors hover:border-zinc-300 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15 disabled:opacity-50"
           >
-            <Flame className="h-3.5 w-3.5 text-rose-500" />
-            <span>¡HIT! al stream</span>
+            {pedalMode === "hit" ? <Flame className="h-3.5 w-3.5 text-rose-500" /> : <Send className="h-3.5 w-3.5 text-zinc-500" />}
+            <span>{pedalMode === "hit" ? "¡HIT! al stream" : `Mostrar ${pedalSeconds} s`}</span>
             <kbd className="hidden rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 sm:inline">H</kbd>
           </button>
           <span
             className={`hidden items-center gap-1.5 text-xs md:inline-flex ${pedalReady ? "text-emerald-700" : "text-zinc-400"}`}
-            title={pedalReady ? "El pedal (scan_hit) dispara el ¡HIT! en esta pestaña" : "Sin conexión con el overlay: el pedal no llega"}
+            title={pedalReady ? "El pedal (scan_hit) lee la carta y la manda al stream desde esta pestaña" : "Sin conexión con el overlay: el pedal no llega"}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${pedalReady ? "bg-emerald-500" : "bg-zinc-300"}`} />
             Pedal {pedalReady ? "listo" : "sin conexión"}
@@ -611,6 +692,56 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                 />
                 <p className="text-[11px] leading-snug text-zinc-400">
                   Solo busca en estos sets (más rápido y sin confundir alternas de otros). Si la carta no es de aquí, busca en todos.
+                </p>
+              </div>
+            </section>
+
+            <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="flex items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
+                <Flame className="h-3.5 w-3.5 text-zinc-400" />
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Pedal</h2>
+              </div>
+              <div className="flex flex-col gap-2 p-4">
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-100 p-0.5 text-xs font-medium">
+                  {(
+                    [
+                      ["card", "Mostrar carta"],
+                      ["hit", "¡HIT! (rayos)"],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => savePedal({ mode, seconds: pedalSeconds })}
+                      className={`h-7 rounded-md transition-colors ${pedalMode === mode ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {pedalMode === "card" ? (
+                  <div className="flex items-center justify-between gap-2 text-xs text-zinc-600">
+                    <span>Tiempo en pantalla</span>
+                    <div className="flex gap-1">
+                      {PEDAL_SECONDS.map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => savePedal({ mode: pedalMode, seconds: sec })}
+                          className={`h-7 min-w-[40px] rounded-md border px-2 tabular-nums transition-colors ${
+                            pedalSeconds === sec ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                          }`}
+                        >
+                          {sec} s
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                <p className="text-[11px] leading-snug text-zinc-400">
+                  {pedalMode === "card"
+                    ? `Al pisar el pedal lee la carta y sale en el stream como «mostrar carta», con su precio, ${pedalSeconds} s; luego se quita sola.`
+                    : "Al pisar el pedal lee la carta y sale la escena ¡HIT! (rayos, confeti y valor en pesos, 9 s)."}
                 </p>
               </div>
             </section>

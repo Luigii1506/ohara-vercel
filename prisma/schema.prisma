@@ -1523,6 +1523,8 @@ model LiveOverlayState {
   colorBreak     Json?
   /// Duelo 1vs1: { active, phase, a, b, log, result, event… }. Ver lib/live-stream/duel.ts.
   duel           Json?
+  /// «Adivina la palabra»: lista, palabra en juego, puntos… (trae respuestas). Ver lib/live-stream/wordGame.ts.
+  wordGame       Json?
   updatedAt      DateTime @updatedAt
 }
 

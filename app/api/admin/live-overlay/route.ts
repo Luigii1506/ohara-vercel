@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { getLiveOverlayState } from "@/lib/live-overlay/store";
+import { getWordGameForOwner } from "@/lib/live-stream/wordGame";
 import { isLiveOverlayTokenValid } from "@/lib/live-overlay/token";
 import {
   executeLiveOverlayAction,
@@ -23,6 +24,11 @@ export async function GET(request: NextRequest) {
 
   if (!isLiveOverlayTokenValid(token)) {
     return NextResponse.json({ error: "Invalid overlay token" }, { status: 400 });
+  }
+
+  // «Adivina la palabra» con respuestas: solo para el panel (el estado del overlay no las trae).
+  if (request.nextUrl.searchParams.get("wordGame") === "1") {
+    return NextResponse.json({ ok: true, wordGame: await getWordGameForOwner(token!) });
   }
 
   return NextResponse.json({ ok: true, state: await getLiveOverlayState(token!) });

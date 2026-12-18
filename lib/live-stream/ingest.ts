@@ -12,6 +12,7 @@ import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips
 import { claimColorBreakSeatsFromOrders } from "./colorBreak";
 import { drawMysteryForOrders, returnVoidedMysteryDraws } from "./mystery";
 import { applyDuelChatTargets, fillDuelSeats, type DuelChatMessage } from "./duel";
+import { applyWordGuesses, type WordGuessMessage } from "./wordGame";
 import { parseDuelTarget } from "@/lib/live-overlay/duel";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import {
@@ -227,6 +228,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   const votedPolls = new Set<number>();
   const newOrderIds: number[] = [];
   const duelNumbers: DuelChatMessage[] = [];
+  const wordGuesses: WordGuessMessage[] = [];
   let newVips = 0;
   const shoutouts: Parameters<typeof announceShoutout>[1][] = [];
 
@@ -371,6 +373,11 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     if (!votedNow && event.kind === "chat" && event.username && parseDuelTarget(event.text) !== null) {
       duelNumbers.push({ userId: event.userId ?? null, username: event.username, text: event.text ?? "" });
     }
+
+    // ── Procesador: «Adivina la palabra» (el primero que la escribe gana) ───
+    if (event.kind === "chat" && event.username && event.text) {
+      wordGuesses.push({ userId: event.userId ?? null, username: event.username, avatarUrl: event.avatarUrl ?? null, text: event.text });
+    }
   }
 
   // Votos nuevos → el overlay los ve al instante (WebSocket del worker).
@@ -465,6 +472,18 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         if ((newOrderIds.length || result.platformOrders?.backfilled) && (await fillDuelSeats(token))) overlayDirty = true;
       } catch (error) {
         console.error("[live-stream] duel failed:", error);
+      }
+    }
+  }
+
+  // «Adivina la palabra»: revisa el chat nuevo (y saca la siguiente palabra si ya pasó el festejo).
+  if (wordGuesses.length) {
+    const token = getLiveOverlayToken();
+    if (token) {
+      try {
+        if (await applyWordGuesses(token, wordGuesses)) overlayDirty = true;
+      } catch (error) {
+        console.error("[live-stream] word game failed:", error);
       }
     }
   }

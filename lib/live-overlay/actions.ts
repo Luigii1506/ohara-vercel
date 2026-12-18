@@ -60,6 +60,24 @@ import {
   swapDuelSides,
   undoDuel,
 } from "@/lib/live-stream/duel";
+import {
+  WordGameError,
+  applyWordGuesses,
+  awardWordPoints,
+  finishWordGame,
+  giveWordHint,
+  nextWordNow,
+  playWord,
+  resetWordGame,
+  resumeWordGame,
+  setWordGameActive,
+  setWordGameSettings,
+  setWordList,
+  shuffleWordList,
+  skipWord,
+  startWordGame,
+  undoWordGame,
+} from "@/lib/live-stream/wordGame";
 import { createEmptyBracket, inferClipKind } from "@/lib/live-overlay/types";
 import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import {
@@ -296,7 +314,23 @@ export type OverlayAction =
   | { action: "duel_finish"; token: string }
   | { action: "duel_cancel"; token: string }
   | { action: "duel_rematch"; token: string }
-  | { action: "duel_reset"; token: string };
+  | { action: "duel_reset"; token: string }
+  // «Adivina la palabra» (lib/live-stream/wordGame.ts).
+  | { action: "word_active"; token: string; active: boolean | "toggle" }
+  | { action: "word_settings"; token: string; settings: Record<string, unknown> }
+  | { action: "word_list"; token: string; text: string }
+  | { action: "word_shuffle"; token: string }
+  | { action: "word_start"; token: string }
+  | { action: "word_play"; token: string; wordId?: string | null }
+  | { action: "word_skip"; token: string }
+  | { action: "word_next"; token: string }
+  | { action: "word_hint"; token: string }
+  | { action: "word_award"; token: string; key?: string; username?: string; points?: number; solve?: boolean }
+  | { action: "word_undo"; token: string }
+  | { action: "word_finish"; token: string }
+  | { action: "word_resume"; token: string }
+  | { action: "word_reset"; token: string }
+  | { action: "word_test_guess"; token: string; username: string; text: string };
 
 const sanitizeSceneType = (value: unknown): LiveOverlaySceneType | null => {
   const normalized = String(value ?? "").trim() as LiveOverlaySceneType;
@@ -408,7 +442,7 @@ export async function executeLiveOverlayAction(
     if (error instanceof LiveOverlayCounterError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
-    if (error instanceof ColorBreakError || error instanceof DuelError) {
+    if (error instanceof ColorBreakError || error instanceof DuelError || error instanceof WordGameError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     throw error;
@@ -806,6 +840,25 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
       nextState = await getLiveOverlayState(overlayToken);
       break;
     }
+    case "word_active":
+    case "word_settings":
+    case "word_list":
+    case "word_shuffle":
+    case "word_start":
+    case "word_play":
+    case "word_skip":
+    case "word_next":
+    case "word_hint":
+    case "word_award":
+    case "word_undo":
+    case "word_finish":
+    case "word_resume":
+    case "word_reset":
+    case "word_test_guess": {
+      await runWordAction(overlayToken, body);
+      nextState = await getLiveOverlayState(overlayToken);
+      break;
+    }
     default:
       return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
   }
@@ -866,5 +919,47 @@ async function runDuelAction(token: string, body: DuelAction) {
       return rematchDuel(token);
     case "duel_reset":
       return resetDuel(token);
+  }
+}
+
+type WordAction = Extract<OverlayAction, { action: `word_${string}` }>;
+
+async function runWordAction(token: string, body: WordAction) {
+  switch (body.action) {
+    case "word_active":
+      return setWordGameActive(token, body.active === "toggle" ? "toggle" : body.active === true);
+    case "word_settings":
+      return setWordGameSettings(token, body.settings ?? {});
+    case "word_list":
+      return setWordList(token, String(body.text ?? ""));
+    case "word_shuffle":
+      return shuffleWordList(token);
+    case "word_start":
+      return startWordGame(token);
+    case "word_play":
+      return playWord(token, body.wordId ? String(body.wordId) : null);
+    case "word_skip":
+      return skipWord(token);
+    case "word_next":
+      return nextWordNow(token);
+    case "word_hint":
+      return giveWordHint(token);
+    case "word_award":
+      return awardWordPoints(token, body);
+    case "word_undo":
+      return undoWordGame(token);
+    case "word_finish":
+      return finishWordGame(token);
+    case "word_resume":
+      return resumeWordGame(token);
+    case "word_reset":
+      return resetWordGame(token);
+    case "word_test_guess": {
+      // Prueba desde el panel: un mensaje falso como si fuera del chat (no se guarda en el chat).
+      const username = String(body.username ?? "").replace(/^@+/, "").trim().slice(0, 40);
+      const text = String(body.text ?? "").trim().slice(0, 200);
+      if (!username || !text) throw new WordGameError("Escribe un usuario y un mensaje");
+      return applyWordGuesses(token, [{ userId: null, username, avatarUrl: null, text }]);
+    }
   }
 }

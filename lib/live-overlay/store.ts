@@ -6,6 +6,7 @@ import { getOverlayOrderQueue } from "@/lib/live-stream/orderQueue";
 import { getOverlayColorBreak } from "@/lib/live-stream/colorBreak";
 import { getOverlayMystery } from "@/lib/live-stream/mystery";
 import { getOverlayDuel } from "@/lib/live-stream/duel";
+import { getOverlayWordGame } from "@/lib/live-stream/wordGame";
 import type {
   LiveOverlayBattleConfig,
   LiveOverlayBattleEvent,
@@ -83,6 +84,7 @@ const createDefaultState = (): LiveOverlayState => ({
   orderQueue: null,
   colorBreak: null,
   duel: null,
+  wordGame: null,
   mystery: null,
   updatedAt: new Date(0).toISOString(),
 });
@@ -407,6 +409,7 @@ type PreloadedOverlayExtras = {
   orderQueue?: unknown;
   colorBreak?: unknown;
   duel?: unknown;
+  wordGame?: unknown;
 };
 
 const withExtras = async (
@@ -414,7 +417,7 @@ const withExtras = async (
   state: LiveOverlayState,
   preloaded?: PreloadedOverlayExtras
 ): Promise<LiveOverlayState> => {
-  const [poll, queue, colorBreak, duel, mystery] = await Promise.all([
+  const [poll, queue, colorBreak, duel, mystery, wordGame] = await Promise.all([
     getOverlayPoll().catch((error) => {
       console.error("[live-overlay] poll snapshot failed:", error);
       return null;
@@ -435,6 +438,10 @@ const withExtras = async (
       console.error("[live-overlay] mystery snapshot failed:", error);
       return null;
     }),
+    getOverlayWordGame(token, preloaded ? preloaded.wordGame ?? null : undefined).catch((error) => {
+      console.error("[live-overlay] word game snapshot failed:", error);
+      return null;
+    }),
   ]);
   let updatedAt =
     poll && poll.updatedAt > state.updatedAt ? poll.updatedAt : state.updatedAt;
@@ -444,12 +451,14 @@ const withExtras = async (
   if (colorBreak) updatedAt = `${updatedAt}#b${colorBreak.signature}`;
   if (duel) updatedAt = `${updatedAt}#d${duel.signature}`;
   if (mystery) updatedAt = `${updatedAt}#m${mystery.signature}`;
+  if (wordGame) updatedAt = `${updatedAt}#w${wordGame.signature}`;
   return {
     ...state,
     poll,
     orderQueue: queue?.queue ?? null,
     colorBreak: colorBreak?.colorBreak ?? null,
     duel: duel?.duel ?? null,
+    wordGame: wordGame?.wordGame ?? null,
     mystery: mystery?.mystery ?? null,
     updatedAt,
   };
@@ -466,13 +475,14 @@ const readLiveOverlayRow = async (
   token: string
 ): Promise<{ state: LiveOverlayState; extras: PreloadedOverlayExtras }> => {
   const row = await prisma.liveOverlayState.findUnique({ where: { token } });
-  if (!row) return { state: createDefaultState(), extras: { orderQueue: null, colorBreak: null, duel: null } };
+  if (!row) return { state: createDefaultState(), extras: { orderQueue: null, colorBreak: null, duel: null, wordGame: null } };
   const rec = row as Record<string, unknown>;
   return {
     extras: {
       orderQueue: rec.orderQueue ?? null,
       colorBreak: rec.colorBreak ?? null,
       duel: rec.duel ?? null,
+      wordGame: rec.wordGame ?? null,
     },
     state: {
       currentCard: (row.currentCard as LiveOverlayCard | null) ?? null,
@@ -494,6 +504,7 @@ const readLiveOverlayRow = async (
       orderQueue: null,
       colorBreak: null,
       duel: null,
+      wordGame: null,
       mystery: null,
       updatedAt: row.updatedAt.toISOString(),
     },
@@ -586,6 +597,7 @@ const persist = async (
       orderQueue: null,
       colorBreak: null,
       duel: null,
+      wordGame: null,
       mystery: null,
       updatedAt: saved.updatedAt.toISOString(),
     },
@@ -593,6 +605,7 @@ const persist = async (
       orderQueue: savedRec.orderQueue ?? null,
       colorBreak: savedRec.colorBreak ?? null,
       duel: savedRec.duel ?? null,
+      wordGame: savedRec.wordGame ?? null,
     }
   );
 };

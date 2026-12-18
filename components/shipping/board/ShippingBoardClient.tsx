@@ -63,12 +63,16 @@ import type {
 
 /**
  * Pedidos → Envíos: «Preparar órdenes» como en Skydropx, pero con J&T.
- * Por preparar → Preparadas (caja + contenido) → En J&T (Excel de Pedido múltiple o uno por uno)
+ * Por preparar → Preparadas (caja + contenido; de aquí se manda a J&T: Excel de Pedido múltiple o uno por uno)
  * → Enviadas (la extensión trae el número de guía de cada OHARA-<id>).
  * «Realizar pedido» en J&T siempre lo aprieta el dueño.
  */
 
-type Stage = "todo" | "prepared" | "opened" | "created";
+/**
+ * Sin etapa «En J&T» (dueño 2026-12-17: mandarla a J&T no quiere decir que se hizo el pedido ni que se imprimió): lo
+ * mandado a J&T (`status: "opened"`) se queda en Preparadas con su aviso hasta que J&T da el número de guía → Enviadas.
+ */
+type Stage = "todo" | "prepared" | "created";
 type Panel = { kind: "buyer"; id: number } | { kind: "shipment"; id: number } | null;
 export type Flash = { tone: "success" | "warning" | "danger" | "info"; text: string } | null;
 
@@ -242,8 +246,7 @@ export default function ShippingBoardClient() {
     const shipments = board?.shipments ?? [];
     return {
       todo: (board?.todo ?? []).filter((b) => matches(b)),
-      prepared: shipments.filter((s) => s.status === "prepared" && matches(s, s.jtOrderId)),
-      opened: shipments.filter((s) => s.status === "opened" && matches(s, s.jtOrderId)),
+      prepared: shipments.filter((s) => (s.status === "prepared" || s.status === "opened") && matches(s, `${s.jtOrderId} ${s.trackingNumber ?? ""}`)),
       created: shipments.filter((s) => s.status === "created" && matches(s, `${s.jtOrderId} ${s.trackingNumber ?? ""}`)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -255,14 +258,13 @@ export default function ShippingBoardClient() {
     if (jumped || !initialQuery || !board) return;
     setJumped(true);
     if (byStage[stage].length) return;
-    const found = (["todo", "prepared", "opened", "created"] as Stage[]).find((key) => byStage[key].length);
+    const found = (["todo", "prepared", "created"] as Stage[]).find((key) => byStage[key].length);
     if (found) setStage(found);
   }, [jumped, initialQuery, board, byStage, stage]);
 
   const counts = {
     todo: board?.todo.length ?? 0,
-    prepared: board?.shipments.filter((s) => s.status === "prepared").length ?? 0,
-    opened: board?.shipments.filter((s) => s.status === "opened").length ?? 0,
+    prepared: board?.shipments.filter((s) => s.status === "prepared" || s.status === "opened").length ?? 0,
     created: board?.shipments.filter((s) => s.status === "created").length ?? 0,
   };
 
@@ -345,7 +347,6 @@ export default function ShippingBoardClient() {
           text: `Excel descargado (${res.count}). En J&T: «Importar Excel» → primera plantilla → «Cargar ahora» → «Realizar pedido».${skippedText}`,
         });
       }
-      setStage("opened");
     });
 
   const fill = (shipment: BoardShipment) =>
@@ -380,15 +381,13 @@ export default function ShippingBoardClient() {
   const STAGES: { value: Stage; label: string; count: number }[] = [
     { value: "todo", label: "Por preparar", count: counts.todo },
     { value: "prepared", label: "Preparadas", count: counts.prepared },
-    { value: "opened", label: "En J&T", count: counts.opened },
     { value: "created", label: "Enviadas", count: counts.created },
   ];
 
   const HINT: Record<Stage, string> = {
     todo: "Compradores con ventas sin enviar. Elige a quién mandar y con qué paquete.",
-    prepared: "Revisa destino, paquete y contenido. Luego: Excel para J&T (varios) o «Llenar en J&T» (uno).",
-    opened: "Ya están en J&T: falta «Realizar pedido». Al hacerlo, el número de guía llega solo.",
-    created: "Con guía de J&T (últimos 30 días). Las ventas ya cuentan como enviadas.",
+    prepared: "Revisa destino, paquete y contenido y mándalas a J&T (Excel para varias o «Llenar en J&T» para una). Se quedan aquí hasta que imprimes la guía en J&T; entonces pasan solas a Enviadas.",
+    created: "Guía impresa en J&T (últimos 30 días). Las ventas ya cuentan como enviadas.",
   };
 
   const stageCanBatch = extensionCanBatch(ext);
@@ -692,7 +691,15 @@ function ShipmentRow({
               {badge.text}
             </StudioBadge>
           )}
-          {shipment.status === "opened" ? <StudioBadge tone="info">Falta «Realizar pedido»</StudioBadge> : null}
+          {shipment.status === "opened" ? shipment.trackingNumber ? (
+            <StudioBadge tone="warning" title="J&T ya le dio guía; pasa a Enviadas cuando la imprimas en J&T">
+              Guía <span className="font-mono">{shipment.trackingNumber}</span> · falta imprimir
+            </StudioBadge>
+          ) : (
+            <StudioBadge tone="info" title="Ya se mandó a J&T; falta «Realizar pedido» allá">
+              Ya se mandó a J&T · sin guía
+            </StudioBadge>
+          ) : null}
         </div>
         <span className="truncate text-xs text-zinc-500 tabular-nums">
           {parcelText(shipment.parcel, presets)} ·{" "}
@@ -1183,7 +1190,17 @@ export function ShipmentPanel({
       {shipment.status === "opened" ? (
         <div className="px-4 pt-4">
           <StudioBanner tone="info">
-            Está en J&T con el número de pedido <b className="font-mono">{shipment.jtOrderId}</b>. Al dar «Realizar pedido» la guía llega sola.
+            {shipment.trackingNumber ? (
+              <>
+                J&T ya le dio la guía <b className="font-mono">{shipment.trackingNumber}</b> (pedido{" "}
+                <b className="font-mono">{shipment.jtOrderId}</b>). Cuando la imprimas en J&T → Pedidos en línea, pasa sola a Enviadas.
+              </>
+            ) : (
+              <>
+                Ya se mandó a J&T con el número de pedido <b className="font-mono">{shipment.jtOrderId}</b>, pero todavía no tiene guía. Si
+                diste «Realizar pedido», la guía llega sola; si no, se queda aquí (puedes volver a llenarla).
+              </>
+            )}
           </StudioBanner>
         </div>
       ) : null}
@@ -1459,21 +1476,6 @@ export function ShipmentPanel({
             </StudioButton>
             {/* Dos maneras de regresar, con el nombre de a dónde va (antes «Regresar» y «Quitar envío» confundían). */}
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
-              {shipment.status === "opened" ? (
-                <StudioButton
-                  variant="ghost"
-                  title="Conserva la caja y su contenido; solo deja de estar «En J&T» (para volver a mandarlo)"
-                  onClick={() =>
-                    op(
-                      "reopen",
-                      "¿Regresarlo a «Preparadas»? Se queda armado (caja y contenido). Si ya hiciste el pedido en J&T, cancélalo allá.",
-                      "De vuelta en Preparadas."
-                    )
-                  }
-                >
-                  <Undo2 className="h-3.5 w-3.5" /> A Preparadas
-                </StudioButton>
-              ) : null}
               {shipment.sales.length ? (
               <StudioButton
                 variant="danger-ghost"

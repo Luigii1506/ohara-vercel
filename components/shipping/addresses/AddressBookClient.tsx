@@ -81,7 +81,7 @@ function linkState(row: AddressBookRow): { tone: "neutral" | "success" | "info" 
 const STAGE_TEXT: Record<AddressBookRow["stage"], string> = {
   todo: "Por preparar",
   prepared: "Preparada",
-  opened: "En J&T",
+  opened: "Preparada",
 };
 
 function addressLine(row: AddressBookRow) {

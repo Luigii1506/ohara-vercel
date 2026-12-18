@@ -758,7 +758,7 @@ function HistoryTab({ profile }: { profile: Profile }) {
 
 // ─── Envío ────────────────────────────────────────────────────────────────
 
-const SHIPMENT_STATUS: Record<string, string> = { prepared: "Preparada", opened: "En J&T (sin confirmar)", created: "Guía creada", cancelled: "Cancelada" };
+const SHIPMENT_STATUS: Record<string, string> = { prepared: "Preparada", opened: "Preparada (ya en J&T, sin imprimir)", created: "Guía creada", cancelled: "Cancelada" };
 
 function ShippingTab({ profile }: { profile: Profile }) {
   // Solo informativo (decisión del dueño 2026-12-15): links, direcciones y guías se manejan en Pedidos.

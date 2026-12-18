@@ -359,7 +359,7 @@ function DirectoryRow({
           ) : null}
           {row.active ? (
             <StudioBadge tone="info" title={row.active.jtOrderId}>
-              {row.active.status === "opened" ? "En J&T" : "Guía preparada"}
+              {row.active.status === "opened" ? "Guía preparada · ya en J&T" : "Guía preparada"}
             </StudioBadge>
           ) : null}
         </div>

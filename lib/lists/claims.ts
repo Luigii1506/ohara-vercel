@@ -453,8 +453,13 @@ async function voidPendingCheckouts(tx: Tx, listId: number, claimIds: number[], 
  *
  * Ya no hay apartados ni espera (dueño 2026-12-18): lo que quedaba apartado
  * (`kind: "claim"` que no es reserva del dueño) o esperando se libera aquí.
+ *
+ * Un carrito que ya abrió Mercado Pago (`mpPreferenceId`) puede haber pagado
+ * sin que llegara el aviso (Jesus17686, 2026-12-17: pagó y se soltaron sus
+ * cartas). Eso solo lo suelta el cron, DESPUÉS de preguntarle a Mercado Pago
+ * (`mpChecked`, ver checkout.ts → syncDueCartCheckouts).
  */
-export async function expireClaims(listId?: number) {
+export async function expireClaims(listId?: number, opts: { mpChecked?: boolean } = {}) {
   const now = new Date();
   const scope = listId ? { listId } : {};
   const leftovers = await prisma.userListClaim.findMany({
@@ -482,8 +487,12 @@ export async function expireClaims(listId?: number) {
   const busy = await prisma.userListCheckout.findMany({
     where: {
       status: "PENDING",
-      mpStatus: { in: PAYMENT_IN_PROGRESS },
       claimIds: { hasSome: [...leftovers, ...due].map((c) => c.id) },
+      OR: [
+        { mpStatus: { in: PAYMENT_IN_PROGRESS } },
+        // Ya abrió Mercado Pago: primero hay que preguntarle (solo el cron).
+        ...(opts.mpChecked ? [] : [{ mpPreferenceId: { not: null } }]),
+      ],
     },
     select: { claimIds: true },
   });

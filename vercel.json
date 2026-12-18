@@ -62,7 +62,7 @@
     },
     {
       "path": "/api/cron/list-claims",
-      "schedule": "*/10 * * * *"
+      "schedule": "*/2 * * * *"
     }
   ]
 }

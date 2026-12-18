@@ -251,10 +251,15 @@ carta) y las filas viejas se quedan como historial.
 - **Sin traductor del navegador**: `<html translate="no">` + `meta google notranslate` en `app/layout.tsx`. El
   traductor de Chrome le cambiaba el DOM a React y la carpeta tronaba («Application error») al abrir el carrito.
   API: `POST /api/lists/[id]/cart` (paga) y `/cart/quote` (total en MXN, qué se puede comprar; no bloquea).
-- Vencer: `expireClaims()` al abrir la carpeta, al cotizar/pagar + cron `/api/cron/list-claims` (cada 10 min) →
+- Vencer: `expireClaims()` al abrir la carpeta, al cotizar/pagar + cron `/api/cron/list-claims` (cada 2 min) →
   `EXPIRED`, cancela su link pendiente. Nunca vence algo con pago en proceso (`mpStatus` pending/in_process/authorized).
   Pago que llega tarde: `reviveExpiredForPayment` lo regresa a `ACTIVE` si la carta sigue libre; si no, el cobro queda
   con nota para el dueño.
+- **Pagos cuyo aviso no llegó** (Jesus17686, 2026-12-17: pagó $327.30, no llegó el webhook ni regresó a `/pago`, se
+  soltaron sus 14 cartas y 3 salieron en Mystery): un carrito que ya abrió Mercado Pago (`mpPreferenceId`) SOLO lo
+  suelta el cron, y antes le pregunta a Mercado Pago (`syncDueCartCheckouts` → `expireClaims(…, { mpChecked: true })`).
+  Después `recheckCancelledCheckouts` revisa los cancelados que abrieron Mercado Pago (cada corrida las primeras 2 h,
+  luego cada hora hasta 48 h) y aplica el pago tardío. A mano: `GET /api/pago/<token>?sync=1`.
 - **¿Quién la compró?** (dueño 2026-12-18): el dueño toca una vendida en `/lists/[id]` y el visor (`ClaimPanel` →
   `SoldBox`) dice a quién: Mystery (@usuario, pool, valor), pagó en la carpeta, o «sin comprador registrado» (a mano),
   con link a su ficha de Studio. Datos: `ClaimsView.sold` (`soldBuyersOf`, solo para el dueño). 2+ compradores = aviso.

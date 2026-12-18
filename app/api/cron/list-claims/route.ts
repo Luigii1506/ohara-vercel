@@ -4,6 +4,7 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse } from "next/server";
 import { expireClaims } from "@/lib/lists/claims";
 import { recheckCancelledCheckouts, syncDueCartCheckouts } from "@/lib/lists/checkout";
+import { prunePaymentEvents } from "@/lib/payments/events";
 
 /**
  * Cada 2 min: suelta los carritos que vencieron sin pagarse (y lo que quedara
@@ -24,7 +25,9 @@ async function run(request: NextRequest) {
     const paid = await syncDueCartCheckouts();
     const expired = await expireClaims(undefined, { mpChecked: true });
     const late = await recheckCancelledCheckouts();
-    return NextResponse.json({ success: true, paid, expired, late });
+    // Registro de dinero: se guarda 180 días (se limpia una vez por hora).
+    const pruned = new Date().getUTCMinutes() < 2 ? await prunePaymentEvents() : 0;
+    return NextResponse.json({ success: true, paid, expired, late, pruned });
   } catch (error) {
     console.error("❌ list-claims cron failed:", error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });

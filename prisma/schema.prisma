@@ -835,6 +835,34 @@ model UserListCheckout {
   @@index([status])
 }
 
+/// Registro de dinero: cada aviso de Mercado Pago que llega (webhook) y cada vez que
+/// Ohara confirma o anota un pago por otro camino (regreso a /pago, carrito, cron).
+/// Solo ids, estados y montos: nunca firmas, llaves ni datos del comprador. Ver lib/payments/events.ts.
+model PaymentEvent {
+  id         Int      @id @default(autoincrement())
+  createdAt  DateTime @default(now())
+  provider   String   @default("mercadopago")
+  /// webhook | return (abrió /pago) | leave (regresó a la carpeta) | cron | recheck
+  source     String
+  /// paid | noted | seen | ignored | rejected | error
+  outcome    String
+  /// Tipo del aviso (payment, merchant_order, order…) y su acción.
+  topic      String?
+  action     String?
+  /// Firma del aviso: ok | none (sin clave configurada) | bad
+  signature  String?
+  httpStatus Int?
+  paymentId  String?
+  mpStatus   String?
+  amount     Decimal?
+  checkoutId Int?
+  detail     String?
+
+  @@index([createdAt])
+  @@index([source, outcome, createdAt])
+  @@index([checkoutId])
+}
+
 model UserListClaim {
   id          Int          @id @default(autoincrement())
   listId      Int

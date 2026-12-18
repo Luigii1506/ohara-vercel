@@ -440,7 +440,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   `/live/liveshows/{id}/summary/v2`; repasa lives pasados cada 6 h) → ingest `{ recordings }` (no toca
   `LiveStreamLive`). Los segmentos (~16 s) se llaman con su hora real UTC → `anchors` [[horaReal, seg. del video]]
   por tramo → `videoSecondAt`. El sobre se abre ANTES de despachar la orden: ventana = despacho anterior →
-  `lastOpenedAt` + 15 s (máx. 3 min por sobre; `orderWindow`). El clip es SIEMPRE el del despacho (el dueño no
+  `lastOpenedAt` + 15 s (desde 1 min antes del despacho, `OPEN_BEFORE_MS`; dueño 2026-12-17; `orderWindow`). El clip es SIEMPRE el del despacho (el dueño no
   quiere el de la compra; sin despachar = sin clip). UI: detalle de la orden («Ver el clip del despacho»,
   `RecordingPlayer` con hls.js) y Live Assistant → Lives → Repetición (`RecordingDrawer`: video, órdenes,
   pegar link a mano). Bajar: `npm run live:video -- --live=<id> [--clips]` (ffmpeg, mp4 sin recomprimir).

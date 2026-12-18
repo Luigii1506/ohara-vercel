@@ -212,10 +212,14 @@ export async function getRecording(platform: string, liveId: string): Promise<Re
   return recordingView(row);
 }
 
+/** Cuánto antes del despacho empieza la apertura (dueño 2026-12-17: 1 minuto, antes eran hasta 3 por sobre). */
+export const OPEN_BEFORE_MS = 60_000;
+
 /**
  * Ventana de video de una orden. La apertura del sobre pasa ANTES de que se
- * despache (el sobre se abre y luego se pasa al siguiente): va desde el
- * despacho anterior hasta unos segundos después del de esta orden.
+ * despache (el sobre se abre y luego se pasa al siguiente): va desde 1 minuto
+ * antes del despacho (o desde el despacho anterior, si fue más reciente) hasta
+ * unos segundos después del de esta orden.
  */
 export function orderWindow(
   order: { createdAt: Date; lastOpenedAt: Date | null; quantity: number | null },
@@ -223,8 +227,7 @@ export function orderWindow(
 ): { purchaseAt: Date; openFrom: Date | null; openTo: Date | null } {
   if (!order.lastOpenedAt) return { purchaseAt: order.createdAt, openFrom: null, openTo: null };
   const opened = order.lastOpenedAt.getTime();
-  const packs = Math.max(1, Math.min(order.quantity ?? 1, 6));
-  const longest = Math.min(12, 3 * packs) * 60_000;
+  const longest = OPEN_BEFORE_MS;
   const prev = previousOpenedAt?.getTime() ?? 0;
   const from = Math.min(opened - 20_000, Math.max(prev - 5_000, opened - longest));
   return { purchaseAt: order.createdAt, openFrom: new Date(from), openTo: new Date(opened + 15_000) };

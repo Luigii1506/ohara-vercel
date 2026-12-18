@@ -408,6 +408,12 @@ async function promoteWaiting(tx: Tx, listCardId: number) {
  */
 export async function expireClaims(listId?: number) {
   const now = new Date();
+  // Los que esperaban una carta que ya se vendió nunca van a subir: se cierran
+  // (venta a mano, Mystery o pago; antes se quedaban «Es el siguiente» para siempre).
+  await prisma.userListClaim.updateMany({
+    where: { status: "WAITING", listCard: { isSold: true }, ...(listId ? { listId } : {}) },
+    data: { status: "RELEASED", closedAt: now },
+  });
   const due = await prisma.userListClaim.findMany({
     where: { status: "ACTIVE", expiresAt: { lte: now }, ...(listId ? { listId } : {}) },
     select: { id: true, listId: true },
@@ -602,6 +608,11 @@ export async function applyOwnerOp(listId: number, claimIds: number[], op: Owner
             await tx.userListCard.update({
               where: { id: claim.listCardId },
               data: { isSold: true, soldAt: new Date(), soldPrice: price },
+            });
+            // Vendida: los que esperaban ya no la van a recibir.
+            await tx.userListClaim.updateMany({
+              where: { listCardId: claim.listCardId, status: "WAITING" },
+              data: { status: "RELEASED", closedAt: new Date() },
             });
           }
           changed += 1;

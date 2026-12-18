@@ -1054,6 +1054,41 @@ export async function deleteMysteryPool(poolId: number) {
 }
 
 /** Agrega `quantity` copias de una carta de la base. */
+/**
+ * La carpeta es el inventario: si la carta está en la carpeta con la que se
+ * armó el pool (sin vender ni marcada faltante), cada copia tiene que entrar
+ * DESDE su lugar, nunca del catálogo. Así una carta que la carpeta tiene 1 vez
+ * no entra 2 veces al pool (pasó con Yamato ST09-012 el 2026-12-18: carpeta +
+ * catálogo, se vendió dos veces). Pool sin cartas de carpeta = no aplica.
+ * Devuelve el aviso por carta (las que no están en esa carpeta no salen).
+ */
+async function catalogCopyBlocked(poolId: number, cardIds: number[]) {
+  const out = new Map<number, string>();
+  const ids = Array.from(new Set(cardIds));
+  if (!ids.length) return out;
+  const linked = await prisma.mysteryPoolCard.findMany({
+    where: { poolId, listCardId: { not: null } },
+    select: { listCard: { select: { listId: true } } },
+  });
+  const folders = Array.from(new Set(linked.map((c) => c.listCard?.listId).filter((id): id is number => id != null)));
+  if (!folders.length) return out;
+  const rows = await prisma.userListCard.findMany({
+    where: { cardId: { in: ids }, listId: { in: folders }, isSold: false, isMissing: false },
+    select: { cardId: true, page: true, list: { select: { name: true } }, card: { select: { name: true, code: true } } },
+    orderBy: { id: "asc" },
+  });
+  for (const row of rows) {
+    if (out.has(row.cardId)) continue;
+    const where = `${row.list.name}${row.page ? `, pág. ${row.page}` : ""}`;
+    out.set(
+      row.cardId,
+      `${row.card.name} ${row.card.code} está en tu carpeta (${where}): agrégala desde la carpeta, no del catálogo. ` +
+        "Si tienes otra copia, ponla en la carpeta primero."
+    );
+  }
+  return out;
+}
+
 export async function addMysteryCards(poolId: number, cardId: number, quantity: number, valueMxn?: number | null) {
   const qty = Math.trunc(quantity);
   if (!(qty >= 1 && qty <= 200)) throw new MysteryError("Cantidad entre 1 y 200");
@@ -1062,6 +1097,8 @@ export async function addMysteryCards(poolId: number, cardId: number, quantity: 
     select: { id: true, name: true, code: true, src: true, rarity: true, alternateArt: true },
   });
   if (!card) throw new MysteryError("Esa carta no existe", 404);
+  const blocked = (await catalogCopyBlocked(poolId, [card.id])).get(card.id);
+  if (blocked) throw new MysteryError(blocked, 409);
   const manual = valueMxn != null && Number.isFinite(valueMxn) && valueMxn > 0 ? Math.round(valueMxn) : null;
   await prisma.mysteryPoolCard.createMany({
     data: Array.from({ length: qty }, () => ({
@@ -1166,6 +1203,17 @@ export async function releaseMysteryLeftovers(poolId: number) {
  */
 export async function verifyMysteryCards(poolId: number, ids: number[], verified: boolean) {
   if (!ids.length) return 0;
+  if (verified) {
+    // Copias del catálogo (sin lugar) de una carta que SÍ está en la carpeta: no se
+    // confirman; la copia de verdad entra desde su lugar.
+    const loose = await prisma.mysteryPoolCard.findMany({
+      where: { poolId, id: { in: ids }, status: "UNVERIFIED", listCardId: null, cardId: { not: null } },
+      select: { cardId: true },
+    });
+    const blocked = await catalogCopyBlocked(poolId, loose.map((c) => c.cardId!));
+    const first = Array.from(blocked.values())[0];
+    if (first) throw new MysteryError(first, 409);
+  }
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "MysteryPool" WHERE id = ${poolId} FOR UPDATE`;
     const r = await tx.mysteryPoolCard.updateMany({

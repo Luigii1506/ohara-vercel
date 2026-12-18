@@ -500,7 +500,10 @@ export async function getPublicCheckout(token: string): Promise<PublicCheckout |
 /** URL pública del sitio (para los regresos y avisos de Mercado Pago). */
 export function siteUrl(fallbackOrigin?: string) {
   const raw = process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || fallbackOrigin || "https://www.oharatcg.com";
-  return raw.replace(/\/+$/, "");
+  // oharatcg.com (sin www) responde 307 hacia www y Mercado Pago NO sigue
+  // redirecciones: TODOS los avisos de pago se perdían (2026-12-18, Vercel: POST
+  // oharatcg.com/api/payments/mercadopago/webhook → 307; en Mercado Pago «502»).
+  return raw.replace(/\/+$/, "").replace(/^https?:\/\/oharatcg\.com(?=$|[/:])/i, "https://www.oharatcg.com");
 }
 
 /** El comprador toca "Pagar con Mercado Pago": crea (o reutiliza) la preferencia y devuelve su link. */

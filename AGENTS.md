@@ -260,6 +260,9 @@ carta) y las filas viejas se quedan como historial.
   suelta el cron, y antes le pregunta a Mercado Pago (`syncDueCartCheckouts` → `expireClaims(…, { mpChecked: true })`).
   Después `recheckCancelledCheckouts` revisa los cancelados que abrieron Mercado Pago (cada corrida las primeras 2 h,
   luego cada hora hasta 48 h) y aplica el pago tardío. A mano: `GET /api/pago/<token>?sync=1`.
+- **Avisos con www** (2026-12-18): el `notification_url` de cada link de Mercado Pago sale de `siteUrl()`, que fuerza
+  `https://www.oharatcg.com`. Sin www, Vercel responde 307 y Mercado Pago no sigue redirecciones (en su panel sale «502»):
+  hasta ese día NINGÚN aviso de pago llegó (solo los de `merchant_order`, que usan la URL del panel).
 - **Registro de pagos** (dueño 2026-12-18: «si es de dinero, quiero registro»; `PaymentEvent`, `lib/payments/events.ts`):
   cada aviso del webhook (aceptado, ignorado por no ser «Pagos», rechazado por firma, error) y cada pago que Ohara confirma
   o anota por otro camino (`return` al abrir /pago, `leave` al volver a la carpeta, `cron`, `recheck`). Solo ids, estados,

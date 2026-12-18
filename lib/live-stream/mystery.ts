@@ -263,11 +263,27 @@ async function drawOne(
       const available =
         pool.status === "ACTIVE"
           ? await tx.mysteryPoolCard.findMany({
-              // Si el dueño vendió o perdió la carta en la carpeta, ya no sale.
+              // Si el dueño vendió o perdió la carta en la carpeta, ya no sale. Tampoco
+              // si alguien más la está pagando o ya la pagó en la carpeta (sin la
+              // reserva del pool no debería pasar: es la segunda red contra vender dos veces).
               where: {
                 poolId: pool.id,
                 status: "AVAILABLE",
-                OR: [{ listCardId: null }, { listCard: { isSold: false, isMissing: false } }],
+                OR: [
+                  { listCardId: null },
+                  {
+                    listCard: {
+                      isSold: false,
+                      isMissing: false,
+                      claims: {
+                        none: {
+                          status: { in: ["ACTIVE", "PAID"] },
+                          OR: [{ guestKey: null }, { NOT: { guestKey: { startsWith: RESERVED_KEY_PREFIX } } }],
+                        },
+                      },
+                    },
+                  },
+                ],
               },
               select: { id: true },
               orderBy: { id: "asc" },

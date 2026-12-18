@@ -89,6 +89,21 @@ export async function PUT(
       );
     }
 
+    // Alguien la está pagando ahorita (carrito): marcarla vendida o faltante a
+    // mano la vendería dos veces cuando llegue su pago.
+    if ((isSold === true && !listCard.isSold) || (isMissing === true && !listCard.isMissing)) {
+      const paying = await prisma.userListClaim.findFirst({
+        where: { listCardId: listCard.id, status: "ACTIVE", kind: "cart" },
+        select: { name: true },
+      });
+      if (paying) {
+        return NextResponse.json(
+          { error: `${paying.name} la está pagando ahorita: espera a que termine o se libere` },
+          { status: 409 }
+        );
+      }
+    }
+
     // Preparar datos de actualización
     const updateData: any = {};
 

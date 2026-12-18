@@ -105,6 +105,18 @@ export async function createPreference(input: {
   return { id: pref.id, initPoint: pref.init_point };
 }
 
+/**
+ * Cierra un link de Checkout Pro: desde ahora Mercado Pago ya no acepta pagos
+ * ahí. Se usa al cancelar un cobro, para que nadie pague cartas que ya se
+ * soltaron.
+ */
+export async function expirePreference(id: string) {
+  await call<unknown>(`/checkout/preferences/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({ expires: true, expiration_date_to: new Date().toISOString() }),
+  });
+}
+
 // ─── Pagos ────────────────────────────────────────────────────────────────
 
 export type MercadoPagoPayment = {

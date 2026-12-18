@@ -847,6 +847,17 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   Palmstreet), primera compra, regalos, propinas (`send_tip`), suscripciones (solo el aviso del sistema), likes,
   compartidos, seguidores y pendientes (fila u órdenes sin despachar); `cual: anterior`, `minutos`, `top`. `live_ahora`
   trae el top 5 de todo eso, así una sola llamada contesta. Regla para Muse: nunca contar mensajes.
+  `numeros_live` con **`periodo: semana | mes | todo`** junta varios lives (`buyerTotals`: órdenes del live + export de
+  Palmstreet sin duplicar; más comentarios, más lives, propinas, mejores hits de Mystery).
+- **Muse conoce a la gente** (`lib/live-assistant/person.ts`, dueño 2026-12-17: «que sus respuestas tengan sentido en
+  contexto de la gente»): `quien_es` suma `personDossier` — todas sus cuentas unidas en Clientes (`siblingKeys`), compras
+  del live + historial del export (total, lugar entre los compradores de siempre, lo que más compra, regalos, si hoy fue su
+  primera compra), Mystery (sobres, hits, mejor carta), lugar en la fila y fecha del último envío REGISTRADO (casi todo se
+  envía por fuera: nunca «por enviar»; nada de dirección/teléfono/guía), VIP desde, lo que hizo en este live, si regresó
+  tras >7 días, y lo que Ohara o Muse le dijeron en voz (para no repetirse). `live_ahora` al aire trae **«Ideas para ti»**
+  (`liveIdeas`, sobre quien escribió en los últimos 45 min): regresó después de mucho, primera vez en el chat, cumple
+  5/10/15… lives, VIPs, compradores nuevos, el que más espera en la fila y conocidos que entraron callados; quita a quien ya
+  se mencionó en voz en el live.
 - **Voz del dueño** (`/studio/ajustes/voz`, `lib/live-assistant/voice.ts`, `components/live-voice/`): una
   pestaña escucha el micrófono, corta en las pausas (detector por energía en `audio.ts`, 16 kHz) y
   guarda cada frase como `LiveStreamEvent` `kind: "speech"` (`source: "mic"`, `username: "OHARA"`)

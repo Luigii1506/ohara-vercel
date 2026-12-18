@@ -13,7 +13,7 @@ import { getAssistantConfig, isAssistantReadOnly, personaOf } from "./config";
 import { currentLive, refreshCurrentDigestIfStale } from "./run";
 import { liveNumbers } from "./rankings";
 import { ASSISTANT_NAME, ASSISTANT_PLATFORM, ASSISTANT_VOICE_USERNAME, LORE_KIND_LABEL, normalizeDigestData, normalizeViewerProfile, type LoreKind } from "./types";
-import { purchaseStats } from "./viewers";
+import { liveIdeas, personDossier } from "./person";
 
 /**
  * Lo que recibe Muse (o cualquier asistente) al llamar al conector: texto
@@ -104,6 +104,15 @@ export async function liveNow(): Promise<string> {
   if (!live) return [`No hay lives registrados todavía.`, "", "## Cómo es el stream", personaOf(config)].join("\n");
   // Números exactos (rankings) en paralelo: así una sola llamada ya contesta «¿quién comentó/compró más?».
   const numbersP = liveNumbers({ top: 5 }).catch(() => null);
+  // Ideas de a quién saludar/agradecer (solo al aire), también en paralelo.
+  const ideasP = live.online
+    ? optOutKeys(P)
+        .then((optOut) => liveIdeas(live, optOut, now))
+        .catch((error) => {
+          console.error("[live-assistant] liveIdeas", error);
+          return [] as string[];
+        })
+    : Promise.resolve([] as string[]);
 
   if (live.online && !isAssistantReadOnly()) {
     // Si el cron va atrasado, se pone al día aquí (con tope de tiempo).
@@ -200,6 +209,8 @@ export async function liveNow(): Promise<string> {
     for (const l of lore) out.push(`- ${l.title}: ${l.text}`);
   }
 
+  out.push(...(await ideasP));
+
   const numbers = await numbersP;
   if (numbers) out.push("", numbers.replace(/^# /, "## ").replace(/\n## /g, "\n### "), "(Rankings completos: herramienta numeros_live.)");
 
@@ -290,8 +301,11 @@ export async function whoIs(name: string): Promise<string> {
   if (viewer.optOut) return `${at(viewer.username)} pidió que no lo recuerdes (!olvidame). No tengo nada de esa persona.`;
 
   const now = new Date();
-  const [buys, isVip, rows, lore] = await Promise.all([
-    purchaseStats(P, viewer),
+  const [dossier, isVip, rows, lore] = await Promise.all([
+    personDossier(viewer, now).catch((error) => {
+      console.error("[live-assistant] personDossier", error);
+      return [] as string[];
+    }),
     getVipMatcher(),
     prisma.liveStreamEvent.findMany({
       where: {
@@ -311,7 +325,6 @@ export async function whoIs(name: string): Promise<string> {
   const out = [
     `# ${at(viewer.username)}${vip ? " 👑 VIP" : ""}${viewer.aliases.length > 1 ? ` (antes: ${viewer.aliases.filter((a) => a !== viewer.username).map(at).join(", ")})` : ""}`,
     `Viene desde ${dayLabel(viewer.firstSeenAt)}, ${viewer.livesCount} lives, ${viewer.messageCount} mensajes; última vez ${ago(lastSeen, now)}.`,
-    `Compras: ${buys.orders ? `${buys.orders} órdenes (${buys.units} artículos) en ${buys.lives} lives. Lo último: ${buys.recent.join("; ")}.` : "ninguna registrada."}`,
   ];
   if (viewer.ownerNotes) out.push(`Notas tuyas: ${viewer.ownerNotes}`);
   if (profile) {
@@ -327,6 +340,7 @@ export async function whoIs(name: string): Promise<string> {
     if (profile.avoid.length) out.push(`NO tocar: ${profile.avoid.join(", ")}`);
   } else out.push("", "Todavía no tengo su perfil (casi no ha escrito o falta procesarlo).");
   if (lore.length) out.push("", "En el lore:", ...lore.map((l) => `- ${l.title}: ${l.text}`));
+  out.push(...dossier);
   const lines = toLines(rows.reverse(), new Set()).slice(-10);
   if (lines.length) out.push("", "Lo último que escribió:", ...lines.map((l) => lineForMuse(l, now)));
   if (others.length) out.push("", `(Si no era esa persona, también se parece: ${others.join(", ")})`);

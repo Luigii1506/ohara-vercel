@@ -28,6 +28,7 @@ import {
   setMysteryIdle,
   setMysteryVideo,
   setMysteryVideosEnabled,
+  setMysteryLayout,
   verifyMysteryCards,
 } from "@/lib/live-stream/mystery";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
@@ -57,6 +58,7 @@ import { getLiveOverlayPreviewToken, getLiveOverlayToken } from "@/lib/live-over
  *   POST { op: "dismiss_order", orderId } compra sin sorteo ya resuelta a mano
  *   POST { op: "video", slot, url | null }   video de Ohara chan de un momento
  *   POST { op: "videos_enabled", enabled }
+ *   POST { op: "layout", layout: { mode: "full"|"band", top, height, fit: "wide"|"window", focus, onlyOnSale } }
  *   GET ?tests=1               → fila de compras de prueba (pestaña Overlay)
  *   POST { op: "test_buy", poolId, buyers, packs, tier: random|normal|good|hit|empty, obs }
  *        compras falsas: vista previa (y OBS con obs: true); no tocan pool, ventas ni Palmstreet
@@ -194,6 +196,11 @@ export async function POST(request: NextRequest) {
         break;
       case "videos_enabled":
         await setMysteryVideosEnabled(body.enabled === true);
+        overlay = true;
+        break;
+      case "layout":
+        // Dónde va Mystery en OBS (todo el lienzo o una franja de arriba).
+        await setMysteryLayout(body.layout);
         overlay = true;
         break;
       case "test_buy": {

@@ -12,6 +12,7 @@ import {
   mysteryTier,
   mysteryTiming,
   normalizeMysteryVideos,
+  normalizeMysteryLayout,
   isMysteryImage,
   MYSTERY_MAX_IDLES,
   MYSTERY_VIDEO_SLOTS,
@@ -22,6 +23,7 @@ import {
   type MysteryVideo,
   type MysteryVideoSlot,
   type MysteryVideos,
+  type MysteryLayout,
 } from "@/lib/live-overlay/mystery";
 import { listProductStock } from "./productStock";
 import { LIVE_SANDBOX_LIVE_ID, isLiveSandbox } from "./sandbox";
@@ -458,7 +460,26 @@ const SETTINGS_ID = 1;
 
 export async function getMysterySettings() {
   const row = await prisma.mysterySettings.findUnique({ where: { id: SETTINGS_ID } });
-  return { videosEnabled: row?.videosEnabled ?? false, videos: normalizeMysteryVideos(row?.videos) };
+  // La franja vive en el mismo JSON que los videos (`videos.layout`): sin columna nueva.
+  const raw = row?.videos && typeof row.videos === "object" ? (row.videos as Record<string, unknown>).layout : null;
+  return { videosEnabled: row?.videosEnabled ?? false, videos: normalizeMysteryVideos(row?.videos), layout: normalizeMysteryLayout(raw) };
+}
+
+/** JSON a guardar: los videos + la franja (cada setter reescribe el JSON completo). */
+const settingsJson = (videos: MysteryVideos, layout: MysteryLayout) =>
+  ({ ...videos, layout } as unknown as Prisma.InputJsonValue);
+
+/** Dónde va Mystery en OBS: todo el lienzo o una franja (live normal: la cámara abajo). */
+export async function setMysteryLayout(input: unknown) {
+  const { videos, layout, videosEnabled } = await getMysterySettings();
+  const next = normalizeMysteryLayout({ ...layout, ...(input && typeof input === "object" ? input : {}) });
+  const json = settingsJson(videos, next);
+  await prisma.mysterySettings.upsert({
+    where: { id: SETTINGS_ID },
+    create: { id: SETTINGS_ID, videos: json, videosEnabled },
+    update: { videos: json },
+  });
+  return next;
 }
 
 const msOf = (value: unknown, max: number) => {
@@ -481,7 +502,7 @@ export async function setMysteryVideo(
   if (url && !ok.test(url)) {
     throw new MysteryError(slot === "idle" ? "El reposo debe ser un link https a .mp4, .webm o una imagen (.png/.jpg/.webp)" : "El video debe ser un link https a .mp4 o .webm");
   }
-  const { videos, videosEnabled } = await getMysterySettings();
+  const { videos, videosEnabled, layout } = await getMysterySettings();
   const key = slot as MysteryVideoSlot;
   if (url === null) delete videos[key];
   else {
@@ -500,7 +521,7 @@ export async function setMysteryVideo(
     if (url && isMysteryImage(url)) delete next.durationMs;
     videos[key] = next;
   }
-  const json = videos as unknown as Prisma.InputJsonValue;
+  const json = settingsJson(videos, layout);
   await prisma.mysterySettings.upsert({
     where: { id: SETTINGS_ID },
     create: { id: SETTINGS_ID, videos: json, videosEnabled },
@@ -513,7 +534,7 @@ export async function setMysteryVideo(
  * duración; si no, lo agrega al final. `order` = la lista completa en otro orden (mismos links).
  */
 export async function setMysteryIdle(input: { url?: unknown; durationMs?: unknown; remove?: unknown; clear?: unknown }) {
-  const { videos, videosEnabled } = await getMysterySettings();
+  const { videos, videosEnabled, layout } = await getMysterySettings();
   let idles = [...(videos.idles ?? [])];
   if (input.clear === true) idles = [];
   else {
@@ -531,7 +552,7 @@ export async function setMysteryIdle(input: { url?: unknown; durationMs?: unknow
   const next: MysteryVideos = { ...videos };
   if (idles.length) next.idles = idles;
   else delete next.idles;
-  const json = next as unknown as Prisma.InputJsonValue;
+  const json = settingsJson(next, layout);
   await prisma.mysterySettings.upsert({
     where: { id: SETTINGS_ID },
     create: { id: SETTINGS_ID, videos: json, videosEnabled },
@@ -663,7 +684,9 @@ export async function getOverlayMystery(
     cardMs: d.cardMs,
     durationMs: d.durationMs,
   }));
-  const mystery: LiveOverlayMystery = { board, showcase, reveals, videos };
+  // Franja solo si está prendida (todo el lienzo = como siempre, sin campo).
+  const layout = settings.layout.mode === "band" ? settings.layout : null;
+  const mystery: LiveOverlayMystery = { board, showcase, reveals, videos, ...(layout ? { layout } : {}) };
   const signature = createHash("sha1").update(JSON.stringify(mystery)).digest("hex").slice(0, 10);
   return { mystery, signature };
 }

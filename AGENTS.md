@@ -599,6 +599,12 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   apertura la escena no dibuja el sobre animado. El admin mide la duración en el navegador al subir/pegar (y la de los viejos
   sola). Formato: MP4 H.264 8 bits 1080×1920 (HEVC puede no reproducirse en OBS); SOLO venta y apertura llevan audio (decisión del dueño 2026-12-15; en OBS «Controlar audio vía OBS»), los reposos van sin pista de audio. Se suben en Admin → Videos (R2;
   en localhost no sube por CORS: pegar link). Taparían la cámara: apagarlos en un live normal.
+- **Franja arriba (live normal)** (dueño 2026-12-18; `MysteryLayout` en `lib/live-overlay/mystery.ts`, guardada en
+  `MysterySettings.videos.layout` sin columna nueva; `op: layout`; /studio/mystery → Overlay → «Dónde sale en OBS»):
+  `full` = como el 24/7; `band` = TODO Mystery (videos de Ohara chan + escena del sobre escalada y centrada, confeti
+  incluido) en una franja de arriba (`top`/`height` en % del lienzo; por defecto 1/3 justo bajo la barra de Palmstreet,
+  19 %) y abajo la cámara. Video `wide` (recortado, `focus` = qué parte) o `window` (completo, chico). `onlyOnSale` = la
+  franja solo se ve mientras se abre un sobre. Los videos siguen necesitando «Videos de Ohara chan» prendido.
 - **Live 24/7 sin nadie (robustez)**:
   - Reloj: el overlay usa la hora del servidor (`serverNow` en `/api/live-overlay/state`, `lib/live-overlay/clock.ts`);
     una compu de OBS con el reloj mal no se salta revelados.

@@ -872,6 +872,20 @@ El dueño le habla por voz a su Muse Charm (Meta) durante el live; en el stream 
   (`liveIdeas`, sobre quien escribió en los últimos 45 min): regresó después de mucho, primera vez en el chat, cumple
   5/10/15… lives, VIPs, compradores nuevos, el que más espera en la fila y conocidos que entraron callados; quita a quien ya
   se mencionó en voz en el live.
+- **Muse como persona del chat** (`lib/live-assistant/social.ts`, conector 1.6.0; dueño 2026-12-17: «implementa todos estos
+  puntos»): `quien_es` suma lo que TÚ (Ohara chan) ya le dijiste con fecha y si contestó (retomar el chiste, no repetirlo),
+  primera compra y «cumplemeses» (`monthsaryNear`, días de calendario de México), mala racha de Mystery (`isUnlucky`: 6+
+  sobres sin hit, o 3+ y sus cartas valen menos de lo que pagó) y rivales/amigos. `live_ahora` suma el **ánimo del chat**
+  (`chatMoodLines`: ritmo de 5 min vs el promedio del live, compras, si acabas de hablar o habla Ohara → «no interrumpas» /
+  «propón encuesta o juego») y tus apuestas; «Ideas para ti» suma cumplemeses y malas rachas. Herramientas nuevas:
+  **`recuerdos`** (tema y/o usuario en lore, momentos de cada live, perfiles, voz, chat y juegos, con fecha), **`rivales`**
+  (duelos cara a cara, juegos ganados, carrera de hits del mes, quién se arroba con quién), **`apuestas`** (estado de duelo /
+  break / palabra / encuesta + lo que Ohara chan apostó en voz, detectado con `BET_RE`, y el resultado que vino después) y
+  **`a_quien_premiar`** (3 candidatos con razón: más fiel sin regalo en 30 días, peor suerte, más comentó hoy; + extras).
+  **Historia de juegos** (`lib/live-stream/gameLog.ts`): al terminar un duelo (`finishDuel`), un break («Nuevo break» con
+  sobres) o «Adivina la palabra» se guarda un `LiveStreamEvent` `kind: "game"` del live (solo con el token de OBS, la vista
+  previa no deja rastro). Los duelos de antes salen de las órdenes despachadas «Duelo #N» (sin ganador). `who.ts`:
+  `matchViewers`, `whoOf` (todas las cuentas unidas) compartidos.
 - **Voz del dueño** (`/studio/ajustes/voz`, `lib/live-assistant/voice.ts`, `components/live-voice/`): una
   pestaña escucha el micrófono, corta en las pausas (detector por energía en `audio.ts`, 16 kHz) y
   guarda cada frase como `LiveStreamEvent` `kind: "speech"` (`source: "mic"`, `username: "OHARA"`)

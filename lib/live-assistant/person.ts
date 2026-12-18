@@ -1,6 +1,5 @@
 import type { LiveViewer } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { siblingKeys, viewerKeyOfIdentity } from "@/lib/customers";
 import { loadOrderQueue } from "@/lib/live-stream/orderQueue";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { isPlatformVoided } from "@/lib/live-stream/types";
@@ -9,6 +8,8 @@ import { ago, at, dayLabel } from "./chat";
 import { buyerTotals, firstTimeBuyers } from "./rankings";
 import { currentLive } from "./run";
 import { ASSISTANT_NAME, ASSISTANT_PLATFORM, ASSISTANT_VOICE_USERNAME } from "./types";
+import { personSocialLines, rivalLines, saidToLines, socialIdeas } from "./social";
+import { personFilter, squash, whoOf } from "./who";
 
 /**
  * Lo que Ohara sabe de UNA persona fuera de su perfil del chat (dueño 2026-12-17: «que sus respuestas tengan más
@@ -24,43 +25,6 @@ const P = ASSISTANT_PLATFORM;
 const DAY = 24 * 60 * 60 * 1000;
 const mxn = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const squash = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-
-type Who = { userIds: string[]; names: string[]; viewerKeys: string[] };
-
-/** Todas las cuentas de Palmstreet de la persona (las unidas a mano en Clientes incluidas). */
-async function whoOf(viewer: LiveViewer): Promise<Who> {
-  const self = `ps:${viewer.viewerKey}`;
-  const siblings = (await siblingKeys([self]).catch(() => new Map<string, string[]>())).get(self) ?? [self];
-  const viewerKeys = Array.from(new Set([viewer.viewerKey, ...siblings.map(viewerKeyOfIdentity).filter((k): k is string => Boolean(k))]));
-  const others = viewerKeys.filter((k) => k !== viewer.viewerKey);
-  const otherViewers = others.length
-    ? await prisma.liveViewer.findMany({ where: { platform: P, viewerKey: { in: others } }, select: { username: true, aliases: true, userId: true } })
-    : [];
-  const userIds = new Set<string>();
-  const names = new Set<string>();
-  for (const v of [viewer, ...otherViewers]) {
-    if (v.userId) userIds.add(v.userId);
-    for (const n of [v.username, ...v.aliases]) if (n) names.add(n.replace(/^@+/, "").toLowerCase());
-  }
-  for (const k of viewerKeys) {
-    if (k.startsWith("name:")) names.add(k.slice(5));
-    else userIds.add(k);
-  }
-  return { userIds: Array.from(userIds), names: Array.from(names), viewerKeys };
-}
-
-/** Filtro «es esta persona» (sirve para órdenes y eventos: los dos tienen userId + username). */
-const personFilter = (who: Who) => [
-  ...(who.userIds.length ? [{ userId: { in: who.userIds } }] : []),
-  ...(who.names.length ? [{ username: { in: who.names, mode: "insensitive" as const } }] : []),
-];
-
 /** Reduce «Sobre OP13 (3 Sobres) - Live» a algo que se pueda decir en voz. */
 const productLabel = (name: string) => name.replace(/\s+/g, " ").trim().slice(0, 60);
 
@@ -113,7 +77,12 @@ export async function personDossier(viewer: LiveViewer, now = new Date()): Promi
     // Lo que Ohara (o tú, leído por Ohara) ha dicho en voz mencionándola, en cualquier live.
     nameMentions.length
       ? prisma.liveStreamEvent.findMany({
-          where: { platform: P, kind: "speech", OR: nameMentions.map((n) => ({ text: { contains: n, mode: "insensitive" as const } })) },
+          where: {
+            platform: P,
+            kind: "speech",
+            NOT: { username: ASSISTANT_VOICE_USERNAME },
+            OR: nameMentions.map((n) => ({ text: { contains: n, mode: "insensitive" as const } })),
+          },
           orderBy: { createdAt: "desc" },
           take: 6,
           select: { text: true, username: true, createdAt: true, liveId: true },
@@ -225,13 +194,30 @@ export async function personDossier(viewer: LiveViewer, now = new Date()): Promi
     }
   }
 
-  // ── Lo que se le ha dicho en voz ──
-  if (speech.length) {
-    out.push("", "## Lo que Ohara (o tú) le ha dicho en voz — no te repitas");
-    for (const s of speech) {
-      const whoSaid = s.username === ASSISTANT_VOICE_USERNAME ? `🤖 tú (${ASSISTANT_NAME})` : "🎙️ Ohara";
-      out.push(`- ${ago(s.createdAt, now)} · ${whoSaid}: "${(s.text ?? "").replace(/\s+/g, " ").slice(0, 220)}"`);
-    }
+  // ── Cumplemeses, mala racha, rivales y amigos ──
+  const [social, rivalry, mine] = await Promise.all([
+    personSocialLines(who, viewer, now).catch((error) => {
+      console.error("[live-assistant] personSocialLines", error);
+      return [] as string[];
+    }),
+    rivalLines(viewer, who, { now }).catch((error) => {
+      console.error("[live-assistant] rivalLines", error);
+      return [] as string[];
+    }),
+    saidToLines(who, now).catch(() => [] as string[]),
+  ]);
+  if (social.length) out.push("", "## Con la tienda", ...social);
+  if (rivalry.length) out.push("", "## Rivales y amigos (para picarlos con cariño; más en rivales)", ...rivalry);
+
+  // ── Lo que TÚ le has dicho (para retomar el chiste otro día, no repetirlo) ──
+  if (mine.length) {
+    out.push("", `## Lo que tú (${ASSISTANT_NAME}) ya le dijiste — retoma el chiste («¿te acuerdas del…?»), no lo repitas igual`, ...mine);
+  }
+  // ── Lo que Ohara le ha dicho en voz ──
+  const fromOhara = speech.filter((s) => s.username !== ASSISTANT_VOICE_USERNAME);
+  if (fromOhara.length) {
+    out.push("", "## Lo que Ohara le ha dicho en voz");
+    for (const s of fromOhara) out.push(`- ${ago(s.createdAt, now)} · 🎙️ Ohara: "${(s.text ?? "").replace(/\s+/g, " ").slice(0, 220)}"`);
   }
   return out;
 }
@@ -321,6 +307,16 @@ export async function liveIdeas(live: { liveId: string; firstSeenAt: Date }, opt
   }
 
   const talking = new Set(people.map((p) => p.key));
+  const socialLines = await socialIdeas(
+    people.map((p) => ({ key: p.key, username: p.username })),
+    now,
+    mentioned
+  ).catch((error) => {
+    console.error("[live-assistant] socialIdeas", error);
+    return [] as string[];
+  });
+  out.push(...socialLines);
+
   const lurkers = joins.filter((j) => !talking.has(j.key) && !optOut.has(j.key) && (histOf.get(j.key)?.lives ?? 0) >= 2 && !mentioned(j.username));
   if (lurkers.length) out.push(`- 👀 Conocidos que entraron hace poco y no han escrito: ${lurkers.slice(0, 6).map((j) => at(j.username)).join(", ")}.`);
 

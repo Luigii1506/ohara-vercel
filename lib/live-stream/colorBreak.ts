@@ -8,6 +8,7 @@ import {
   countPacks,
   describePack,
   isColorBreakColor,
+  leadersOf,
   parseColorBreakProduct,
   type ColorBreakColor,
   type ColorBreakEvent,
@@ -15,6 +16,7 @@ import {
   type LiveOverlayColorBreak,
 } from "@/lib/live-overlay/colorBreak";
 import { getCurrentLiveId } from "./orderQueue";
+import { recordGameResult } from "./gameLog";
 import { isPlatformVoided } from "./types";
 
 /**
@@ -274,6 +276,21 @@ export async function resetColorBreak(token: string, platform = PLATFORM) {
         })
       : [];
   const extraIds = extras.filter((o) => parseColorBreakProduct(o.productName)).map((o) => o.id);
+
+  // Lo que termina queda en la historia (quién ganó el break).
+  if (before.packs.length) {
+    const counts = countPacks(before.packs);
+    const leaders = leadersOf(counts);
+    const seats = COLOR_BREAK_COLORS.flatMap((color) => {
+      const seat = before.seats[color];
+      return seat ? [{ color: COLOR_BREAK_META[color].label, username: seat.username, userId: null, count: counts[color] }] : [];
+    });
+    const winners = leaders.flatMap((color) => {
+      const seat = before.seats[color];
+      return seat && counts[color] > 0 ? [{ username: seat.username, userId: null }] : [];
+    });
+    await recordGameResult(token, before.round, { game: "break", round: before.round, winners, seats, packs: before.packs.length }, platform);
+  }
 
   const control = await updateBreak(token, (c) => {
     const seatedOrders = COLOR_BREAK_COLORS.map((color) => c.seats[color]?.orderId).filter(

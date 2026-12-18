@@ -18,6 +18,7 @@ import {
   type LiveOverlayDuel,
 } from "@/lib/live-overlay/duel";
 import { dispatchOrderById, loadOrderQueue } from "./orderQueue";
+import { recordGameResult } from "./gameLog";
 import { packsOf } from "./types";
 
 /**
@@ -311,6 +312,22 @@ export async function finishDuel(token: string) {
         console.error("[duel] dispatch failed:", error);
       });
     }
+  }
+  const result = duel.result;
+  if (result) {
+    const players = (["a", "b"] as const)
+      .map((side) => {
+        const f = duel[side];
+        return f ? { side, username: f.username, userId: f.userId, target: f.target, score: result.score[side] } : null;
+      })
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+    const winner = result.winner ? duel[result.winner] : null;
+    await recordGameResult(token, `${duel.round}:${duel.finishedAt}`, {
+      game: "duel",
+      number: duel.number,
+      winner: winner ? { username: winner.username, userId: winner.userId } : null,
+      players,
+    });
   }
   return duel;
 }

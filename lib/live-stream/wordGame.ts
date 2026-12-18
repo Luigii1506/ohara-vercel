@@ -20,6 +20,7 @@ import {
   type WordMode,
   type WordScore,
 } from "@/lib/live-overlay/wordGame";
+import { recordGameResult } from "./gameLog";
 import { PALMSTREET_SELLER_ID } from "./vips";
 
 /**
@@ -58,6 +59,7 @@ async function updateWordGame(
   for (let attempt = 0; ; attempt += 1) {
     const row = await prisma.liveOverlayState.findUnique({ where: { token }, select: { wordGame: true, updatedAt: true } });
     const game = readGame(row?.wordGame);
+    const phaseBefore = game.phase;
     const result = await mutate(game);
     if (result === false) return { game, changed: false };
     const json = game as unknown as Prisma.InputJsonValue;
@@ -67,12 +69,31 @@ async function updateWordGame(
         create: { token, counters: [] as unknown as Prisma.InputJsonValue, wordGame: json },
         update: { wordGame: json },
       });
+      await logFinished(token, phaseBefore, game);
       return { game, changed: true };
     }
     const written = await prisma.liveOverlayState.updateMany({ where: { token, updatedAt: row.updatedAt }, data: { wordGame: json } });
-    if (written.count > 0) return { game, changed: true };
+    if (written.count > 0) {
+      await logFinished(token, phaseBefore, game);
+      return { game, changed: true };
+    }
     await new Promise((resolve) => setTimeout(resolve, 10 + Math.random() * 40));
   }
+}
+
+/** Al terminar un juego queda su podio en la historia del live (rivalidades, apuestas de Ohara chan). */
+async function logFinished(token: string, phaseBefore: WordGameState["phase"], game: WordGameState) {
+  if (phaseBefore === "finished" || game.phase !== "finished") return;
+  const podium = sortScores(game.scores)
+    .slice(0, 3)
+    .map((s) => ({ username: s.username, userId: s.userId, points: s.points, words: s.words }));
+  await recordGameResult(token, game.finishedAt ?? iso(), {
+    game: "word",
+    title: game.title,
+    winner: podium[0] ? { username: podium[0].username, userId: podium[0].userId } : null,
+    podium,
+    words: game.played.length,
+  });
 }
 
 const isDue = (game: WordGameState, now = Date.now()) =>

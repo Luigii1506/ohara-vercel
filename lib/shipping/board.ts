@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { loadSales, setShipped, type Sale, type SaleBuyer, type SaleChannel } from "@/lib/sales/center";
+import { tracksPacking } from "@/lib/sales/packing";
 import { guideRemarks, jtPayload, LIMITS, streetIncomplete, validateAddress, type AddressFieldErrors, type AddressInput, type JtGuidePayload, type Parcel, type ParcelPreset } from "./address";
 import { jtBatchWorkbook } from "./jtExcel";
 import { PLATFORM, pickAddress, upsertAddress } from "./links";
@@ -59,6 +60,8 @@ export type BoardSale = {
   imageUrl: string | null;
   orderNumber: string | null;
   packedAt: string | null;
+  /** Cartas que faltan por empacar (solo Mystery y Carpeta se empacan en Ohara; el stream siempre 0). */
+  unpacked: number;
   items: { name: string; code: string | null; imageUrl: string | null; valueMxn: number | null; spot: string | null }[];
 };
 
@@ -178,6 +181,13 @@ const toBoardSale = (sale: Sale): BoardSale => ({
   imageUrl: sale.imageUrl,
   orderNumber: sale.orderNumber,
   packedAt: sale.packedAt,
+  unpacked: !tracksPacking(sale.channel)
+    ? 0
+    : sale.channel === "mystery"
+      ? sale.items.filter((item) => !item.packed).length
+      : sale.packedAt
+        ? 0
+        : sale.quantity,
   items: sale.items.map((item) => ({
     name: item.name,
     code: item.code,
@@ -252,7 +262,7 @@ export async function loadShippingBoard() {
       const sale = saleByKey.get(key);
       return sale
         ? toBoardSale(sale)
-        : ({ key, channel: key.split(":")[0] as SaleChannel, title: key, origin: "", quantity: 1, amountMxn: null, at: row.createdAt.toISOString(), imageUrl: null, orderNumber: null, packedAt: null, items: [] } as BoardSale);
+        : ({ key, channel: key.split(":")[0] as SaleChannel, title: key, origin: "", quantity: 1, amountMxn: null, at: row.createdAt.toISOString(), imageUrl: null, orderNumber: null, packedAt: null, unpacked: 0, items: [] } as BoardSale);
     });
     shipments.push({
       ...person(buyer, row.username, (row.address ?? null) as StoredAddress | null),

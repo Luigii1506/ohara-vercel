@@ -8,6 +8,7 @@ import BaseDrawer from "@/components/ui/BaseDrawer";
 import { MysteryTestLab } from "@/components/mystery/MysteryTestLab";
 import { StudioBanner, StudioPage, studioButtonClass, studioControlClass } from "@/components/studio/ui";
 import {
+  ArrowUpRight,
   AlertTriangle,
   Check,
   CheckCircle2,
@@ -41,7 +42,8 @@ import {
  * Arriba siempre: pool elegido (selector), el interruptor «Vendiendo / Pausado»,
  * Ajustes (panel: datos del pool, cerrar/borrar), cómo va y los avisos
  * (con su acción ahí mismo). Pestañas en el orden de trabajo (?tab=):
- * Agregar · Cartas · Overlay · Ventas · Empaque; al abrir se elige sola la que sirve.
+ * Agregar · Cartas · Overlay · Ventas; al abrir se elige sola la que sirve. Empaque vive en Studio → Pedidos (dueño
+ * 2026-12-17: un solo lugar para empacar); el botón de la barra lleva allá.
  * Overlay = TODO lo de pantalla en un lugar: vista previa + compras de prueba,
  * interruptores (videos, «quedan N», carrusel) y los videos de Ohara chan.
  */
@@ -310,8 +312,10 @@ const agoOf = (iso: string | null) => {
   return s < 90 ? `hace ${s} s` : s < 5400 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`;
 };
 
-type TabKey = "agregar" | "cartas" | "overlay" | "ventas" | "empaque";
-const TAB_KEYS: TabKey[] = ["agregar", "cartas", "overlay", "ventas", "empaque"];
+type TabKey = "agregar" | "cartas" | "overlay" | "ventas";
+const TAB_KEYS: TabKey[] = ["agregar", "cartas", "overlay", "ventas"];
+/** El empaque de Mystery se hace en Pedidos (mismo dato: `MysteryDraw.packedAt`). */
+const PACKING_HREF = "/studio/pedidos?channel=mystery";
 /** Links viejos (?tab=cargar|revision|resumen|videos) → la pestaña nueva. */
 const OLD_TABS: Record<string, TabKey | "ajustes"> = { cargar: "agregar", revision: "cartas", resumen: "cartas", videos: "overlay", probar: "overlay" };
 type Run = (key: string, body: Record<string, unknown>) => Promise<unknown>;
@@ -347,11 +351,10 @@ const isTest = (d: DrawRow) => d.liveId === "sandbox-local";
 const needsRefund = (d: DrawRow) => !d.cardName && !d.returnedAt && !isTest(d);
 const toPackOf = (draws: DrawRow[]) => draws.filter((d) => !isTest(d) && d.cardName && !d.returnedAt);
 
-/** La pestaña que más sirve ahorita: sin cartas → Agregar; vendiendo → Ventas; algo por empacar → Empaque. */
+/** La pestaña que más sirve ahorita: sin cartas → Agregar; vendiendo → Ventas. */
 function smartTab(detail: PoolDetail): TabKey {
   if (!detail.cards.length) return "agregar";
   if (detail.pool.status === "ACTIVE") return "ventas";
-  if (toPackOf(detail.draws).some((d) => !d.packedAt)) return "empaque";
   return "cartas";
 }
 
@@ -375,6 +378,10 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
   useEffect(() => {
     const url = new URL(window.location.href);
     const raw = url.searchParams.get("tab") ?? "";
+    if (raw === "empaque") {
+      window.location.replace(PACKING_HREF);
+      return;
+    }
     const mapped = (TAB_KEYS as string[]).includes(raw) ? (raw as TabKey) : OLD_TABS[raw];
     if (mapped === "ajustes") setSettingsOpen(true);
     else if (mapped) setTabState(mapped);
@@ -502,7 +509,6 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
     { key: "cartas", label: "Cartas", icon: <LayoutGrid className="h-4 w-4" />, badge: stats.pending || stats.remaining, warn: stats.pending > 0 },
     { key: "overlay", label: "Overlay", icon: <MonitorPlay className="h-4 w-4" /> },
     { key: "ventas", label: "Ventas", icon: <Receipt className="h-4 w-4" />, badge: refunds || realDraws.length, warn: refunds > 0 },
-    { key: "empaque", label: "Empaque", icon: <Package className="h-4 w-4" />, badge: toPack, warn: toPack > 0 },
   ];
 
   const switcher = (
@@ -616,6 +622,20 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
                   </button>
                 );
               })}
+              <Link
+                href={PACKING_HREF}
+                title="El empaque se hace en Pedidos → Empaque"
+                className="relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 sm:h-9 sm:flex-row sm:gap-1.5 sm:text-xs"
+              >
+                <Package className="h-4 w-4" />
+                <span className="whitespace-nowrap">Empaque</span>
+                <ArrowUpRight className="hidden h-3 w-3 text-zinc-400 sm:block" />
+                {toPack ? (
+                  <span className="absolute right-1 top-1 min-w-[1.1rem] rounded bg-amber-100 px-1 text-center text-[10px] font-semibold tabular-nums text-amber-800 sm:static">
+                    {toPack}
+                  </span>
+                ) : null}
+              </Link>
             </div>
           </nav>
 
@@ -626,10 +646,8 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
               <CardsTab detail={current} stats={stats} busy={busy} run={run} goTo={setTab} />
             ) : activeTab === "overlay" ? (
               <OverlayTab detail={current} settings={settings} previewToken={previewToken} busy={busy} run={run} />
-            ) : activeTab === "ventas" ? (
-              <SalesTab draws={draws} busy={busy} run={run} />
             ) : (
-              <PackingTab draws={draws} busy={busy} run={run} />
+              <SalesTab draws={draws} busy={busy} run={run} />
             )}
           </div>
 
@@ -1605,273 +1623,6 @@ function SalesTab({ draws, busy, run }: { draws: DrawRow[]; busy: string | null;
         ))}
       </ol>
     </section>
-  );
-}
-
-/**
- * Lista de empaque, en dos pasos:
- *   1. «Sacar de la carpeta»: todas las cartas por empacar en el orden de la
- *      carpeta (página → fila → columna): la recorres UNA vez.
- *   2. «Por comprador»: el sobre de cada quien; «Empacar todo» de un toque.
- */
-function PackingTab({ draws, busy, run }: { draws: DrawRow[]; busy: string | null; run: Run }) {
-  const all = useMemo(() => toPackOf(draws), [draws]);
-  const [mode, setMode] = useState<"route" | "buyer">("route");
-  const [onlyPending, setOnlyPending] = useState(true);
-  const [query, setQuery] = useState("");
-  if (!all.length) {
-    return (
-      <Empty
-        icon={<Package className="h-8 w-8" />}
-        title="Nada que empacar todavía"
-        body="Cuando salgan cartas, aquí las sacas de la carpeta en orden y las separas por comprador."
-      />
-    );
-  }
-  const packed = all.filter((d) => d.packedAt).length;
-  const q = query.trim().toLowerCase().replace(/^@/, "");
-  const match = (d: DrawRow) =>
-    !q || d.username.toLowerCase().includes(q) || (d.cardCode ?? "").toLowerCase().includes(q) || (d.cardName ?? "").toLowerCase().includes(q);
-  const visible = all.filter((d) => (!onlyPending || !d.packedAt) && match(d));
-  const pct = Math.round((packed / all.length) * 100);
-  const toggle = (d: DrawRow) => run(`pack${d.id}`, { op: "pack", drawId: d.id, packed: !d.packedAt });
-
-  return (
-    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
-      {/* Avance */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-sm font-semibold text-zinc-950">
-              {packed === all.length ? "¡Todo empacado! 🎉" : `${packed} de ${all.length} empacadas`}
-            </span>
-            <span className="text-xs font-medium text-zinc-500">{new Set(all.map((d) => d.username)).size} compradores</span>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
-            <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
-        <Link href="/studio/pedidos?channel=mystery" className={studioButtonClass("secondary", "sm")}>
-          Guías y envíos en Pedidos →
-        </Link>
-      </div>
-
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="flex gap-1 rounded-lg bg-zinc-100 p-0.5">
-          {(
-            [
-              ["route", "1 · Sacar de la carpeta", <FolderOpen key="r" className="h-3.5 w-3.5" />],
-              ["buyer", "2 · Por comprador", <Package key="b" className="h-3.5 w-3.5" />],
-            ] as const
-          ).map(([key, label, icon]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setMode(key)}
-              className={`flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors sm:flex-none ${
-                mode === key ? "bg-white text-zinc-950 shadow-sm" : "text-zinc-600 hover:text-zinc-950"
-              }`}
-            >
-              {icon} {label}
-            </button>
-          ))}
-        </div>
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Usuario o código" className={`${inputClass} pl-9`} />
-        </div>
-        <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-600">
-          <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} className="accent-zinc-900" />
-          Solo pendientes
-        </label>
-      </div>
-
-      {!visible.length ? (
-        <p className="block py-8 text-center text-sm font-medium text-emerald-700">{q ? "Nada con esa búsqueda." : "Nada pendiente aquí. ✓"}</p>
-      ) : mode === "route" ? (
-        <PackRoute draws={visible} busy={busy} onToggle={toggle} />
-      ) : (
-        <PackByBuyer draws={visible} all={all} busy={busy} run={run} onToggle={toggle} />
-      )}
-    </section>
-  );
-}
-
-/** Orden de la carpeta: carpeta → página → fila → columna; las que no tienen lugar, al final. */
-const bySpot = (a: DrawRow, b: DrawRow) => {
-  const x = a.spots[0];
-  const y = b.spots[0];
-  if (!x || !y) return (x ? 0 : 1) - (y ? 0 : 1);
-  return (
-    x.listName.localeCompare(y.listName) ||
-    (x.page ?? 9999) - (y.page ?? 9999) ||
-    (x.row ?? 99) - (y.row ?? 99) ||
-    (x.column ?? 99) - (y.column ?? 99)
-  );
-};
-
-/** Paso 1: en el orden de la carpeta, agrupado por página. */
-function PackRoute({ draws, busy, onToggle }: { draws: DrawRow[]; busy: string | null; onToggle: (d: DrawRow) => void }) {
-  const groups = useMemo(() => {
-    const m = new Map<string, DrawRow[]>();
-    for (const d of [...draws].sort(bySpot)) {
-      const s = d.spots[0];
-      const key = s ? `${s.listName} · página ${s.page ?? "?"}` : "Sin lugar en carpeta";
-      m.set(key, [...(m.get(key) ?? []), d]);
-    }
-    return Array.from(m.entries());
-  }, [draws]);
-  return (
-    <div className="flex flex-col gap-3">
-      {groups.map(([page, list]) => (
-        <div key={page} className="flex flex-col gap-1.5">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-zinc-700">
-            📖 {page} <span className="font-medium text-zinc-400">· {list.length}</span>
-          </h4>
-          <div className="grid grid-cols-1 gap-1.5 lg:grid-cols-2">
-            {list.map((d) => (
-              <PackRow key={d.id} draw={d} busy={busy === `pack${d.id}`} disabled={busy !== null} onToggle={() => onToggle(d)} showBuyer />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Paso 2: el sobre de cada comprador. */
-function PackByBuyer({
-  draws,
-  all,
-  busy,
-  run,
-  onToggle,
-}: {
-  draws: DrawRow[];
-  all: DrawRow[];
-  busy: string | null;
-  run: Run;
-  onToggle: (d: DrawRow) => void;
-}) {
-  const buyers = useMemo(() => {
-    const m = new Map<string, DrawRow[]>();
-    for (const d of [...draws].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) m.set(d.username, [...(m.get(d.username) ?? []), d]);
-    return Array.from(m.entries());
-  }, [draws]);
-  return (
-    <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-2">
-      {buyers.map(([user, list]) => {
-        const mine = all.filter((d) => d.username === user);
-        const done = mine.filter((d) => d.packedAt).length;
-        const pending = mine.filter((d) => !d.packedAt);
-        const value = mine.reduce((sum, d) => sum + (d.valueMxn ?? 0), 0);
-        const key = `packall:${user}`;
-        const avatar = mine.find((d) => d.avatarUrl)?.avatarUrl;
-        return (
-          <div key={user} className={`flex min-w-0 flex-col gap-2 rounded-xl border p-3 ${done === mine.length ? "border-emerald-200 bg-emerald-50/50" : "border-zinc-200 bg-zinc-50/70"}`}>
-            <div className="flex items-center gap-2">
-              {avatar ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatar} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
-              ) : (
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-700">
-                  {user.slice(0, 1).toUpperCase()}
-                </span>
-              )}
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-semibold text-zinc-950">@{user}</span>
-                <span className="text-[11px] font-medium text-zinc-500">
-                  {done}/{mine.length} empacadas · {money(value)}
-                </span>
-              </span>
-              {pending.length ? (
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => run(key, { op: "pack", drawIds: pending.map((d) => d.id), packed: true })}
-                  className={`${btn} h-8 bg-zinc-900 text-xs text-white hover:bg-zinc-800`}
-                >
-                  {busy === key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />} Empacar todo
-                </button>
-              ) : (
-                <span className="flex items-center gap-1 text-xs font-semibold text-emerald-700">
-                  <CheckCircle2 className="h-4 w-4" /> Listo
-                </span>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              {[...list].sort(bySpot).map((d) => (
-                <PackRow key={d.id} draw={d} busy={busy === `pack${d.id}`} disabled={busy !== null} onToggle={() => onToggle(d)} />
-              ))}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Una carta por empacar: toda la fila es el botón (dedo grande, en el celular). */
-function PackRow({
-  draw: d,
-  busy,
-  disabled,
-  onToggle,
-  showBuyer,
-}: {
-  draw: DrawRow;
-  busy: boolean;
-  disabled: boolean;
-  onToggle: () => void;
-  showBuyer?: boolean;
-}) {
-  const s = d.spots[0];
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onToggle}
-      className={`flex w-full items-center gap-2.5 rounded-lg border bg-white p-2 text-left transition-colors active:scale-[0.99] ${
-        d.packedAt ? "border-emerald-300 opacity-60" : "border-zinc-200 hover:border-zinc-400"
-      }`}
-    >
-      <span
-        className={`grid h-7 w-7 shrink-0 place-items-center rounded-md border ${
-          d.packedAt ? "border-emerald-600 bg-emerald-600 text-white" : "border-zinc-300 bg-white text-transparent"
-        }`}
-      >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> : <Check className="h-4 w-4" />}
-      </span>
-      {d.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={d.imageUrl} alt="" className="h-16 w-[46px] shrink-0 rounded object-cover" loading="lazy" />
-      ) : null}
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-mono text-xs font-semibold tracking-wide text-white">{d.cardCode}</span>
-          {d.tier !== "normal" ? (
-            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${TIER_META[d.tier].className}`}>{TIER_META[d.tier].label}</span>
-          ) : null}
-        </span>
-        <span className="truncate text-xs font-medium text-zinc-900">
-          {d.cardName}
-          {d.alternateArt ? ` · ${d.alternateArt}` : ""}
-        </span>
-        {showBuyer ? <span className="truncate text-[11px] font-medium text-zinc-600">→ @{d.username}</span> : null}
-      </span>
-      {/* El lugar, grande: es lo que buscas con la carpeta en la mano. */}
-      {s ? (
-        <span className="flex shrink-0 flex-col items-center rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-zinc-900">
-          <span className="text-[9px] font-medium uppercase tracking-wide text-zinc-500">Pág</span>
-          <span className="text-base font-semibold leading-none tabular-nums">{s.page ?? "?"}</span>
-          <span className="text-[10px] font-medium tabular-nums text-zinc-600">
-            F{s.row ?? "?"} · C{s.column ?? "?"}
-          </span>
-        </span>
-      ) : (
-        <span className="shrink-0 rounded-md bg-zinc-100 px-2 py-1 text-[10px] font-medium text-zinc-500">Sin carpeta</span>
-      )}
-    </button>
   );
 }
 

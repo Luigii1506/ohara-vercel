@@ -34,6 +34,7 @@ import {
   type CheckoutSummary,
   type PublicCheckout,
 } from "@/lib/lists/checkoutTypes";
+import { logPaymentEvent, type PaymentEventSource } from "@/lib/payments/events";
 
 /**
  * Cobro de la carpeta (link de pago). SOLO carrito: ya no hay apartados
@@ -392,7 +393,7 @@ export async function abandonCart(token: string): Promise<CartAbandonResult> {
       // Primero se cierra el link en Mercado Pago (ya no acepta pagos nuevos) y
       // luego se pregunta si alcanzó a pagar.
       await expirePreference(row.mpPreferenceId);
-      await syncCheckoutFromMercadoPago(token);
+      await syncCheckoutFromMercadoPago(token, null, "leave");
     } catch (error) {
       // Sin poder confirmar con Mercado Pago no se suelta nada: el cron lo revisa.
       console.error("[pago] abandon sync", error);
@@ -426,7 +427,7 @@ async function settlePaid(row: CheckoutRow, input: { via: "mercadopago"; note: s
       note: input.note,
     },
   });
-  if (!updated.count) return false;
+  if (!updated.count) return { paid: false, lost: 0 };
   // Pagó tarde (su tiempo ya había vencido): si la carta sigue libre vuelve a ser suya.
   const lost = await reviveExpiredForPayment(row.claimIds);
   if (lost) {
@@ -437,7 +438,7 @@ async function settlePaid(row: CheckoutRow, input: { via: "mercadopago"; note: s
   }
   // Solo las que siguen bloqueadas pasan a pagadas (applyOwnerOp ignora lo demás).
   await applyOwnerOp(row.listId, row.claimIds, "paid");
-  return true;
+  return { paid: true, lost };
 }
 
 // ─── Link público (/pago/<token>) ─────────────────────────────────────────
@@ -555,42 +556,73 @@ export async function startMercadoPago(token: string, origin?: string) {
 
 // ─── Pagos de Mercado Pago ────────────────────────────────────────────────
 
+type ApplyResult =
+  | { handled: false; reason: string; checkoutId?: number }
+  | { handled: true; paid: boolean; changed: boolean; checkoutId: number; reason: string | null };
+
 /**
  * Aplica un pago (ya pedido a la API de Mercado Pago, nunca el del aviso).
- * Aprobado por el total en MXN → cobro pagado. Idempotente.
+ * Aprobado por el total en MXN → cobro pagado. Idempotente. Queda en el
+ * registro de dinero (`PaymentEvent`): todo aviso, y de los otros caminos solo
+ * lo que cambió algo.
  */
-export async function applyMercadoPagoPayment(payment: MercadoPagoPayment) {
+export async function applyMercadoPagoPayment(payment: MercadoPagoPayment, source: PaymentEventSource) {
+  const result = await applyPaymentCore(payment);
+  const outcome = !result.handled ? "ignored" : result.paid ? "paid" : result.changed ? "noted" : "seen";
+  if (source === "webhook" || outcome === "paid" || outcome === "noted") {
+    await logPaymentEvent({
+      source,
+      outcome,
+      topic: "payment",
+      paymentId: String(payment.id),
+      mpStatus: payment.status ?? null,
+      amount: Number.isFinite(Number(payment.transaction_amount)) ? Number(payment.transaction_amount) : null,
+      checkoutId: result.checkoutId ?? null,
+      detail: result.reason,
+    });
+  }
+  return result;
+}
+
+async function applyPaymentCore(payment: MercadoPagoPayment): Promise<ApplyResult> {
   const ref = payment.external_reference ?? "";
-  if (!ref.startsWith(REF_PREFIX)) return { handled: false as const, reason: "referencia ajena" };
+  if (!ref.startsWith(REF_PREFIX)) return { handled: false, reason: "Pago de otra cosa (no es de una carpeta)" };
   const id = Number(ref.slice(REF_PREFIX.length));
-  if (!Number.isInteger(id) || id <= 0) return { handled: false as const, reason: "referencia inválida" };
+  if (!Number.isInteger(id) || id <= 0) return { handled: false, reason: "Referencia inválida" };
   const row = await prisma.userListCheckout.findUnique({ where: { id } });
-  if (!row) return { handled: false as const, reason: "cobro no encontrado" };
+  if (!row) return { handled: false, reason: `Cobro #${id} no encontrado`, checkoutId: id };
 
   const paymentId = String(payment.id);
   const status = payment.status;
   const amount = Number(payment.transaction_amount ?? 0);
   const total = num(row.totalMxn);
+  const changed = row.mpStatus !== status || row.mpPaymentId !== paymentId;
 
   if (status === "approved") {
     if (payment.currency_id && payment.currency_id !== "MXN") {
-      await prisma.userListCheckout.update({ where: { id }, data: { mpStatus: status, mpPaymentId: paymentId, note: `Pago en ${payment.currency_id}: revisar` } });
-      return { handled: true as const, paid: false };
+      const note = `Pago en ${payment.currency_id}: revisar`;
+      await prisma.userListCheckout.update({ where: { id }, data: { mpStatus: status, mpPaymentId: paymentId, note } });
+      return { handled: true, paid: false, changed, checkoutId: id, reason: note };
     }
     if (amount + 0.01 < total) {
-      await prisma.userListCheckout.update({
-        where: { id },
-        data: { mpStatus: status, mpPaymentId: paymentId, note: `Pagó $${amount.toFixed(2)} de $${total.toFixed(2)}: revisar` },
-      });
-      return { handled: true as const, paid: false };
+      const note = `Pagó $${amount.toFixed(2)} de $${total.toFixed(2)}: revisar`;
+      await prisma.userListCheckout.update({ where: { id }, data: { mpStatus: status, mpPaymentId: paymentId, note } });
+      return { handled: true, paid: false, changed, checkoutId: id, reason: note };
     }
-    const paid = await settlePaid(row, {
+    const { paid, lost } = await settlePaid(row, {
       via: "mercadopago",
       paymentId,
       mpStatus: status,
       note: row.status === "CANCELLED" ? "Se pagó después de cancelarse el link: revisa las cartas" : null,
     });
-    return { handled: true as const, paid };
+    const reason = !paid
+      ? null
+      : lost
+        ? `${lost} carta(s) ya eran de alguien más: reembolsa esa parte`
+        : row.status === "CANCELLED"
+          ? "Pagó después de cancelarse el link"
+          : null;
+    return { handled: true, paid, changed, checkoutId: id, reason };
   }
 
   // Pendiente (OXXO), rechazado, reembolsado…: solo se anota.
@@ -603,13 +635,19 @@ export async function applyMercadoPagoPayment(payment: MercadoPagoPayment) {
       ...(row.status === "PAID" && refunded ? { note: `Mercado Pago: ${status}. Revisa el pedido.` } : {}),
     },
   });
-  return { handled: true as const, paid: false };
+  return {
+    handled: true,
+    paid: false,
+    changed,
+    checkoutId: id,
+    reason: row.status === "PAID" && refunded ? `Ya estaba pagado y Mercado Pago dice: ${status}` : null,
+  };
 }
 
 /** Avisos (webhook): llega solo el id; se pide el pago a la API. */
 export async function handleMercadoPagoPaymentId(paymentId: string) {
   const payment = await getPayment(paymentId);
-  return applyMercadoPagoPayment(payment);
+  return applyMercadoPagoPayment(payment, "webhook");
 }
 
 /**
@@ -617,29 +655,33 @@ export async function handleMercadoPagoPaymentId(paymentId: string) {
  * esperar al aviso. Con `paymentId` (viene en la URL de regreso) o buscando
  * por la referencia del cobro.
  */
-export async function syncCheckoutFromMercadoPago(token: string, paymentId?: string | null) {
+export async function syncCheckoutFromMercadoPago(
+  token: string,
+  paymentId?: string | null,
+  source: Extract<PaymentEventSource, "return" | "leave"> = "return"
+) {
   const row = await loadByToken(token);
   if (!row || row.status === "PAID" || !mercadoPagoFor(row.list.user?.role).ok) return;
   const ref = `${REF_PREFIX}${row.id}`;
   if (paymentId && /^\d{1,24}$/.test(paymentId)) {
     const payment = await getPayment(paymentId);
-    if (payment.external_reference === ref) await applyMercadoPagoPayment(payment);
+    if (payment.external_reference === ref) await applyMercadoPagoPayment(payment, source);
     return;
   }
   if (!row.mpPreferenceId) return; // nunca abrió Mercado Pago
   const payments = await searchPaymentsByReference(ref);
   const best = payments.find((p) => p.status === "approved") ?? payments[0];
-  if (best) await applyMercadoPagoPayment(best);
+  if (best) await applyMercadoPagoPayment(best, source);
 }
 
 // ─── Pagos cuyo aviso no llegó ────────────────────────────────────────────
 
 /** Busca en Mercado Pago el pago de un cobro (por su referencia) y lo aplica. true si quedó pagado. */
-async function reconcileCheckout(id: number) {
+async function reconcileCheckout(id: number, source: Extract<PaymentEventSource, "cron" | "recheck">) {
   const payments = await searchPaymentsByReference(`${REF_PREFIX}${id}`);
   const best = payments.find((p) => p.status === "approved") ?? payments[0];
   if (!best) return false;
-  const result = await applyMercadoPagoPayment(best);
+  const result = await applyMercadoPagoPayment(best, source);
   return result.handled && result.paid;
 }
 
@@ -668,7 +710,7 @@ export async function syncDueCartCheckouts(now = new Date()) {
   for (const row of rows) {
     if (row.expiresAt > now && !row.claimIds.some((id) => due.has(id))) continue;
     try {
-      if (await reconcileCheckout(row.id)) paid += 1;
+      if (await reconcileCheckout(row.id, "cron")) paid += 1;
     } catch (error) {
       console.error("[list-claims] mp sync", row.id, error);
     }
@@ -705,7 +747,7 @@ export async function recheckCancelledCheckouts(now = new Date()) {
       if (row.mpPreferenceId && now.getTime() - row.updatedAt.getTime() < 10 * 60 * 1000) {
         await expirePreference(row.mpPreferenceId).catch((error) => console.error("[list-claims] mp close", row.id, error));
       }
-      if (await reconcileCheckout(row.id)) paid += 1;
+      if (await reconcileCheckout(row.id, "recheck")) paid += 1;
     } catch (error) {
       console.error("[list-claims] mp recheck", row.id, error);
     }

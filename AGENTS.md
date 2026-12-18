@@ -260,6 +260,12 @@ carta) y las filas viejas se quedan como historial.
   suelta el cron, y antes le pregunta a Mercado Pago (`syncDueCartCheckouts` → `expireClaims(…, { mpChecked: true })`).
   Después `recheckCancelledCheckouts` revisa los cancelados que abrieron Mercado Pago (cada corrida las primeras 2 h,
   luego cada hora hasta 48 h) y aplica el pago tardío. A mano: `GET /api/pago/<token>?sync=1`.
+- **Registro de pagos** (dueño 2026-12-18: «si es de dinero, quiero registro»; `PaymentEvent`, `lib/payments/events.ts`):
+  cada aviso del webhook (aceptado, ignorado por no ser «Pagos», rechazado por firma, error) y cada pago que Ohara confirma
+  o anota por otro camino (`return` al abrir /pago, `leave` al volver a la carpeta, `cron`, `recheck`). Solo ids, estados,
+  montos y la razón (nunca firmas ni datos del comprador); 180 días (lo limpia el cron). «Ventas» → Ajustes
+  (`PaymentLogCard`, `GET /api/admin/payments/events`): si llegan los avisos (ok · rechazados · de otro tipo · no llegan),
+  cuántos pagos se confirmaron por aviso / al regresar / automático y los últimos 40 movimientos.
 - **Blindaje contra vender dos veces** (dueño 2026-12-18: «mucha gente a la vez + cartas de carpeta en Mystery»):
   - Con Mercado Pago abierto, las cartas se guardan hasta `expiresAt` del cobro (= cuando el link de Mercado Pago deja de
     aceptar pagos), aunque cierre `/pago` (`holdCartWhile`). Al cancelar un cobro se cierra el link en Mercado Pago

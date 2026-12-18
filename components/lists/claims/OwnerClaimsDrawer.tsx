@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import type { ClaimBuyer, ClaimItem } from "@/lib/lists/claims";
 import { timeLeft, type ListClaimsApi } from "./useListClaims";
 import { CheckoutSettingsCard } from "./CheckoutPanel";
+import { PaymentLogCard } from "./PaymentLogCard";
 
 type Money = (value: number, currency?: string | null) => string;
 type Tab = "active" | "paid" | "settings";
@@ -32,7 +33,7 @@ const norm = (text: string) =>
  * Panel del dueño (ya no hay apartados, dueño 2026-12-18), por pestañas:
  *  En proceso — por comprador: carritos pagándose ahorita y reservas (Mystery): pagó, soltar.
  *  Vendidas   — por comprador: cuánto y cuándo pagó (Mercado Pago o marcado a mano), deshacer.
- *  Ajustes    — vender desde la carpeta y cobro con Mercado Pago.
+ *  Ajustes    — vender desde la carpeta, cobro con Mercado Pago y registro de pagos.
  */
 export function OwnerClaimsDrawer({
   isOpen,
@@ -435,6 +436,7 @@ function SettingsTab({ claims }: { claims: ListClaimsApi }) {
         </label>
       </div>
       {view?.checkoutSettings ? <CheckoutSettingsCard claims={claims} settings={view.checkoutSettings} /> : null}
+      {view?.checkoutSettings ? <PaymentLogCard /> : null}
     </>
   );
 }

@@ -79,6 +79,12 @@ export default function PackingClient() {
   const [error, setError] = useState<string | null>(null);
   /** Lo último que se movió, para «Deshacer» (si el comprador desaparece de la pestaña, se regresa desde aquí). */
   const [undo, setUndo] = useState<{ keys: string[]; packed: boolean; label: string } | null>(null);
+  /**
+   * Ventas que se movieron desde la última carga: se quedan a la vista en su pestaña (en verde / pendiente) y el
+   * comprador no cambia de lugar ni desaparece al empacar (dueño 2026-12-17: «¿por qué se mueve de lugar?»). Al recargar
+   * o cambiar de pestaña se acomoda todo.
+   */
+  const [touched, setTouched] = useState<Set<string>>(() => new Set());
   useEffect(() => {
     if (!undo) return;
     const timer = setTimeout(() => setUndo(null), 10_000);
@@ -101,6 +107,7 @@ export default function PackingClient() {
       if (!res.ok) throw new Error("No se pudieron cargar las ventas");
       const json = (await res.json()) as { sales: Sale[]; buyers: SaleBuyer[] };
       setData({ ...json, sales: perCard(json.sales) });
+      setTouched(new Set());
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudieron cargar las ventas");
     } finally {
@@ -115,6 +122,7 @@ export default function PackingClient() {
   const pack = async (keys: string[], packed: boolean, busyKey: string, label?: string) => {
     if (!keys.length) return;
     setUndo(label ? { keys, packed, label } : null);
+    setTouched((prev) => new Set([...Array.from(prev), ...keys]));
     const before = data;
     const now = new Date().toISOString();
     setData((d) =>
@@ -170,9 +178,14 @@ export default function PackingClient() {
   }, [data?.sales]);
   const refunds = (data?.sales ?? []).filter((sale) => !packable(sale) && !sale.shippedAt);
 
-  // Por comprador; primero quien lleva más tiempo esperando.
+  // Cambiar de pestaña acomoda todo (lo empacado deja «Por empacar»).
+  useEffect(() => setTouched(new Set()), [stage]);
+
+  // Por comprador; primero quien lleva más tiempo esperando. Lo que se acaba de mover sigue contando (no salta).
   const groups = useMemo(() => {
-    const visible = base.filter((sale) => stage === "all" || stageOf(sale) === stage);
+    const visible = base.filter(
+      (sale) => stage === "all" || stageOf(sale) === stage || (touched.has(sale.key) && !sale.shippedAt)
+    );
     const map = new Map<string, Sale[]>();
     for (const sale of visible) map.set(sale.buyerKey, [...(map.get(sale.buyerKey) ?? []), sale]);
     return Array.from(map.entries())
@@ -181,7 +194,7 @@ export default function PackingClient() {
         return { key, buyer: buyersByKey.get(key), sales: sorted, oldest: sorted[0]?.at ?? "" };
       })
       .sort((a, b) => (stage === "todo" ? a.oldest.localeCompare(b.oldest) : b.oldest.localeCompare(a.oldest)));
-  }, [base, stage, buyersByKey]);
+  }, [base, stage, buyersByKey, touched]);
 
   return (
     <StudioPage size="default">

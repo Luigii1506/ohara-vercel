@@ -592,6 +592,7 @@ const ListDetailPage = () => {
     const floating = variant === "floating";
     if (isOwner) {
       const pending = claimsView?.summary?.active ?? 0;
+      const alerts = claimsView?.alerts?.length ?? 0;
       return (
         <button
           onClick={() => setShowOwnerClaims(true)}
@@ -606,6 +607,11 @@ const ListDetailPage = () => {
           <span>Ventas</span>
           {pending ? (
             <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{pending}</span>
+          ) : null}
+          {alerts ? (
+            <span className="rounded-full bg-red-600 px-1.5 text-xs font-bold text-white" title="Pagos por revisar">
+              ⚠ {alerts}
+            </span>
           ) : null}
           {!claimsView?.enabled ? <span className="text-[10px] font-semibold uppercase opacity-70">apagado</span> : null}
         </button>

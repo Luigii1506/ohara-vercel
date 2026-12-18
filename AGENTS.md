@@ -260,6 +260,18 @@ carta) y las filas viejas se quedan como historial.
   suelta el cron, y antes le pregunta a Mercado Pago (`syncDueCartCheckouts` → `expireClaims(…, { mpChecked: true })`).
   Después `recheckCancelledCheckouts` revisa los cancelados que abrieron Mercado Pago (cada corrida las primeras 2 h,
   luego cada hora hasta 48 h) y aplica el pago tardío. A mano: `GET /api/pago/<token>?sync=1`.
+- **Blindaje contra vender dos veces** (dueño 2026-12-18: «mucha gente a la vez + cartas de carpeta en Mystery»):
+  - Con Mercado Pago abierto, las cartas se guardan hasta `expiresAt` del cobro (= cuando el link de Mercado Pago deja de
+    aceptar pagos), aunque cierre `/pago` (`holdCartWhile`). Al cancelar un cobro se cierra el link en Mercado Pago
+    (`expirePreference`): `abandonCart` lo cierra ANTES de preguntar si pagó (si Mercado Pago no responde, no suelta nada)
+    y el cron cierra los recién cancelados.
+  - Reservas del Mystery: `applyOwnerOp` las rechaza (409) y el panel «Ventas» no les pone botones: soltarlas ahí las dejaba
+    a la venta mientras seguían en el pool. Se manejan en Studio → Mystery.
+  - Sorteo de Mystery: además salta copias cuya fila tiene un comprador de la carpeta (`ACTIVE`/`PAID` que no es reserva).
+  - Marcar vendida/faltante a mano (`PATCH /api/lists/[id]/cards/[cardId]`) da 409 si alguien la está pagando.
+  - «Pagos por revisar» (`ClaimsView.alerts`, 14 días): pagó y alguna carta ya no estaba, pagó de menos u otra moneda →
+    caja roja en «Ventas» y ⚠ en el botón.
+  - `getClaimsView` limpia vencidos una vez cada 4 s por carpeta (cada visitante pregunta cada 5 s).
 - **¿Quién la compró?** (dueño 2026-12-18): el dueño toca una vendida en `/lists/[id]` y el visor (`ClaimPanel` →
   `SoldBox`) dice a quién: Mystery (@usuario, pool, valor), pagó en la carpeta, o «sin comprador registrado» (a mano),
   con link a su ficha de Studio. Datos: `ClaimsView.sold` (`soldBuyersOf`, solo para el dueño). 2+ compradores = aviso.

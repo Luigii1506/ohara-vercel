@@ -19,6 +19,7 @@ import {
 import { getUsdMxnRate } from "@/lib/fx/usdMxn";
 import {
   createPreference,
+  expirePreference,
   getPayment,
   grossUpForFee,
   isMercadoPagoConfigured,
@@ -54,6 +55,7 @@ import {
  */
 
 const REF_PREFIX = "chk_";
+const HOUR_MS = 60 * 60 * 1000;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const num = (value: Prisma.Decimal | number | null | undefined) => (value === null || value === undefined ? 0 : Number(value));
 
@@ -125,6 +127,27 @@ export async function withCheckouts(
       return { ...buyer, checkout: row ? toSummary(row) : null };
     });
     next.checkoutSettings = await getCheckoutSettings(list.id, list.ownerRole ?? null);
+    // Pagos que necesitan al dueño (últimos 14 días): pagó y alguna carta ya no
+    // estaba, pagó de menos o en otra moneda. Se quedan a la vista.
+    const problems = await prisma.userListCheckout.findMany({
+      where: {
+        listId: list.id,
+        mpStatus: "approved",
+        note: { not: null },
+        updatedAt: { gte: new Date(Date.now() - 14 * 24 * HOUR_MS) },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 20,
+    });
+    next.alerts = problems
+      .filter((row) => row.status !== "PAID" || /ya eran de alguien/i.test(row.note ?? ""))
+      .map((row) => ({
+        checkoutId: row.id,
+        buyerName: row.buyerName,
+        totalMxn: num(row.totalMxn),
+        note: row.note ?? "",
+        at: (row.paidAt ?? row.updatedAt).toISOString(),
+      }));
   }
   return next;
 }
@@ -334,7 +357,11 @@ async function holdCartWhile(row: CheckoutRow, state: CartPresence) {
   if (row.kind !== "cart" || row.status !== "PENDING" || isExpired(row)) return false;
   // Pago en proceso (revisión): no se toca, expireClaims tampoco lo suelta.
   if (row.mpStatus && IN_PROGRESS.has(row.mpStatus)) return true;
-  const until = new Date(Math.min(row.expiresAt.getTime(), Date.now() + PRESENCE_MS[state]));
+  // Ya abrió Mercado Pago: ese link acepta pagos hasta `expiresAt`, así que las
+  // cartas se guardan hasta entonces (nunca menos), aunque cierre esta página.
+  // Si no, podría pagar cartas que ya se soltaron (Jesus17686, 2026-12-17).
+  const untilMs = row.mpPreferenceId || state === "mp" ? row.expiresAt.getTime() : Math.min(row.expiresAt.getTime(), Date.now() + PRESENCE_MS[state]);
+  const until = new Date(untilMs);
   const updated = await prisma.userListClaim.updateMany({
     where: { id: { in: row.claimIds }, kind: "cart", status: "ACTIVE" },
     data: { expiresAt: until },
@@ -359,11 +386,20 @@ export type CartAbandonResult = { result: "released" | "paid" | "paying" | "gone
 export async function abandonCart(token: string): Promise<CartAbandonResult> {
   let row = await loadByToken(token);
   if (!row || row.kind !== "cart") return { result: "gone", listCardIds: [] };
+  const listCardIds = (row.items as unknown as CheckoutItem[]).map((item) => item.listCardId);
   if (row.status === "PENDING" && row.mpPreferenceId) {
-    await syncCheckoutFromMercadoPago(token).catch((error) => console.error("[pago] abandon sync", error));
+    try {
+      // Primero se cierra el link en Mercado Pago (ya no acepta pagos nuevos) y
+      // luego se pregunta si alcanzó a pagar.
+      await expirePreference(row.mpPreferenceId);
+      await syncCheckoutFromMercadoPago(token);
+    } catch (error) {
+      // Sin poder confirmar con Mercado Pago no se suelta nada: el cron lo revisa.
+      console.error("[pago] abandon sync", error);
+      return { result: "paying", listCardIds };
+    }
     row = (await loadByToken(token)) ?? row;
   }
-  const listCardIds = (row.items as unknown as CheckoutItem[]).map((item) => item.listCardId);
   if (row.status === "PAID") return { result: "paid", listCardIds };
   if (row.status === "PENDING" && row.mpStatus && IN_PROGRESS.has(row.mpStatus)) return { result: "paying", listCardIds };
   if (row.status === "PENDING") {
@@ -607,7 +643,6 @@ async function reconcileCheckout(id: number) {
   return result.handled && result.paid;
 }
 
-const HOUR_MS = 60 * 60 * 1000;
 
 /**
  * Cron, ANTES de soltar carritos: a cada carrito que abrió Mercado Pago y ya
@@ -658,13 +693,18 @@ export async function recheckCancelledCheckouts(now = new Date()) {
       createdAt: { gte: new Date(now.getTime() - (hourly ? 48 : 2) * HOUR_MS) },
       OR: [{ mpStatus: null }, { mpStatus: { notIn: ["approved", "refunded", "charged_back", "cancelled"] } }],
     },
-    select: { id: true },
+    select: { id: true, mpPreferenceId: true, updatedAt: true },
     orderBy: { createdAt: "desc" },
     take: 25,
   });
   let paid = 0;
   for (const row of rows) {
     try {
+      // Recién cancelado (carrito nuevo, el dueño lo soltó…): se cierra el link en
+      // Mercado Pago para que ya no se pueda pagar. Se repite unas veces por si falla.
+      if (row.mpPreferenceId && now.getTime() - row.updatedAt.getTime() < 10 * 60 * 1000) {
+        await expirePreference(row.mpPreferenceId).catch((error) => console.error("[list-claims] mp close", row.id, error));
+      }
       if (await reconcileCheckout(row.id)) paid += 1;
     } catch (error) {
       console.error("[list-claims] mp recheck", row.id, error);

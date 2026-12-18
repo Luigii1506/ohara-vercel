@@ -194,6 +194,8 @@ export type ClaimsView = {
   /** Solo el dueño: quién compró cada carta vendida (por id de la fila). */
   sold?: Record<number, SoldBuyer[]>;
   checkoutSettings?: CheckoutSettings;
+  /** Solo el dueño: cobros que hay que revisar (pagó tarde y una carta ya no estaba, pagó de menos…). */
+  alerts?: { checkoutId: number; buyerName: string; totalMxn: number; note: string; at: string }[];
   summary?: { active: number; paid: number; activeTotal: number; paidTotal: number; buyers: number };
 };
 
@@ -236,13 +238,22 @@ const toItem = (row: ClaimRow): ClaimItem => ({
 export const CLAIMS_ADMIN_ONLY = "La venta solo está disponible en carpetas de Ohara";
 export const claimsAllowedFor = (ownerRole: string | null | undefined) => ownerRole === "ADMIN";
 
+/** Última limpieza por carpeta en esta instancia del servidor (ver getClaimsView). */
+const lastExpire = new Map<number, number>();
+const EXPIRE_EVERY_MS = 4000;
+
 export async function getClaimsView(
   list: { id: number; claimsEnabled: boolean; claimGuestLimit: number | null },
   viewer: ClaimViewer,
   isOwner: boolean
 ): Promise<ClaimsView> {
-  // Lo vencido (carritos que no se pagaron) se suelta antes de mostrar.
-  await expireClaims(list.id).catch((error) => console.error("[list-claims] expire", error));
+  // Lo vencido (carritos que no se pagaron) se suelta antes de mostrar. Con mucha
+  // gente mirando (cada uno pregunta cada 5 s) basta una vez cada pocos segundos.
+  const last = lastExpire.get(list.id) ?? 0;
+  if (Date.now() - last > EXPIRE_EVERY_MS) {
+    lastExpire.set(list.id, Date.now());
+    await expireClaims(list.id).catch((error) => console.error("[list-claims] expire", error));
+  }
   const rows: ClaimRow[] = await prisma.userListClaim.findMany({
     where: {
       listId: list.id,
@@ -546,10 +557,10 @@ export const OWNER_CLAIM_OPS = ["paid", "unpaid", "release"] as const;
 export type OwnerClaimOp = (typeof OWNER_CLAIM_OPS)[number];
 
 /**
- * paid: en proceso (carrito pagándose o reserva) → pagada (si ya se pagaron
+ * paid: en proceso (carrito pagándose) → pagada (si ya se pagaron
  *   todas las unidades, la carta queda vendida a ese precio).
- * unpaid: deshace un pagado: la carta vuelve a la venta (una reserva del dueño
- *   vuelve a quedar reservada).
+ * unpaid: deshace un pagado: la carta vuelve a la venta.
+ * Las reservas del Mystery (`reserved:`) se rechazan: las maneja el pool.
  * release: suelta lo que está en proceso (la carta vuelve a la venta).
  */
 export async function applyOwnerOp(listId: number, claimIds: number[], op: OwnerClaimOp) {
@@ -561,6 +572,11 @@ export async function applyOwnerOp(listId: number, claimIds: number[], op: Owner
         where: { id: { in: ids }, listId },
         orderBy: { id: "asc" },
       });
+      // Las reservas del Mystery las maneja el pool (quitar la carta, regresar a la
+      // carpeta, devolver un sobre). Soltarla aquí la dejaría a la venta mientras
+      // sigue en el pool: se vendería dos veces.
+      const reserved = claims.find((claim) => isReservedKey(claim.guestKey));
+      if (reserved) throw new ClaimError("Esa carta es del Mystery: manéjala en Studio → Mystery", 409);
       let changed = 0;
       for (const claim of claims) {
         await lockListCard(tx, claim.listCardId);
@@ -595,13 +611,10 @@ export async function applyOwnerOp(listId: number, claimIds: number[], op: Owner
           }
           changed += 1;
         } else if (op === "unpaid" && claim.status === "PAID") {
-          // Una reserva del dueño vuelve a quedar reservada; lo demás vuelve a la venta.
-          const reserved = isReservedKey(claim.guestKey);
+          // Vuelve a la venta (las reservas del Mystery no llegan aquí).
           await tx.userListClaim.update({
             where: { id: claim.id },
-            data: reserved
-              ? { status: "ACTIVE", closedAt: null, expiresAt: null }
-              : { status: "RELEASED", closedAt: new Date() },
+            data: { status: "RELEASED", closedAt: new Date() },
           });
           await tx.userListCard.update({
             where: { id: claim.listCardId },

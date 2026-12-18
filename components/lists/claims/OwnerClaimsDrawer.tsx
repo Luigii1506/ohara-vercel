@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, CheckCircle2, CreditCard, Loader2, Lock, RotateCcw, Search, Settings2, ShoppingCart, User, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, CreditCard, Loader2, Lock, RotateCcw, Search, Settings2, ShoppingCart, User, X } from "lucide-react";
 import Link from "next/link";
 import { customerHref } from "@/lib/customers/links";
 import BaseDrawer from "@/components/ui/BaseDrawer";
@@ -145,6 +145,21 @@ export function OwnerClaimsDrawer({
 
         <div className="flex flex-col gap-3 px-5 pb-6 pt-4">
           {claims.error ? <p className="text-sm font-semibold text-red-600">{claims.error}</p> : null}
+          {view?.alerts?.length ? (
+            <div className="flex flex-col gap-2 rounded-2xl bg-red-50 p-3 ring-1 ring-red-200">
+              <span className="flex items-center gap-1.5 text-sm font-bold text-red-800">
+                <AlertTriangle className="h-4 w-4" /> Pagos por revisar
+              </span>
+              {view.alerts.map((alert) => (
+                <div key={alert.checkoutId} className="flex flex-col text-xs text-red-900">
+                  <span className="font-semibold">
+                    {alert.buyerName} · {mxn(alert.totalMxn)} · {when(alert.at)} · cobro #{alert.checkoutId}
+                  </span>
+                  <span>{alert.note}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
           {current === "active" ? (
             <ActiveTab buyers={buyers} claims={claims} formatMoney={formatMoney} matchItem={matchItem} enabled={Boolean(view?.enabled)} onJump={setTab} />
           ) : current === "paid" ? (
@@ -247,6 +262,7 @@ function ActiveBuyer({
                 )
               }
               actions={
+                reserved ? undefined : (
                 <>
                   <IconAction title="Marcar pagada (queda vendida)" busy={busy} onClick={() => claims.ownerOp("paid", [item.id], `paid-${item.id}`)}>
                     <Check className="h-4 w-4" />
@@ -255,6 +271,7 @@ function ActiveBuyer({
                     <X className="h-4 w-4" />
                   </IconAction>
                 </>
+                )
               }
             />
           );
@@ -270,6 +287,15 @@ function ActiveBuyer({
         ) : null}
       </div>
 
+      {/* Reserva del Mystery: se maneja en el pool (soltarla aquí la vendería dos veces). */}
+      {reserved ? (
+        <Link
+          href="/studio/mystery"
+          className="flex h-10 items-center justify-center rounded-lg bg-slate-50 px-3 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100"
+        >
+          Son del Mystery: se manejan en Studio → Mystery
+        </Link>
+      ) : (
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         <button
           type="button"
@@ -293,6 +319,7 @@ function ActiveBuyer({
           <X className="h-4 w-4" /> Soltar todo
         </button>
       </div>
+      )}
     </div>
   );
 }
@@ -360,9 +387,11 @@ function PaidTab({
                       />
                     }
                     actions={
+                      buyer.key.startsWith("g:reserved:") ? undefined : (
                       <IconAction title="Deshacer pagado (vuelve a la venta)" busy={busy} onClick={() => claims.ownerOp("unpaid", [item.id], `unpaid-${item.id}`)}>
                         <RotateCcw className="h-4 w-4" />
                       </IconAction>
+                      )
                     }
                   />
                 );

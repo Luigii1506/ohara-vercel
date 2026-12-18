@@ -621,7 +621,9 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
 Todo lo vendido en un lugar, por comprador (o por fecha), con dos pasos: **Empacado** y **Enviado** (decisión del dueño:
 nada de "Entregado"). **Solo Mystery y Carpeta se empacan aquí** (dueño 2026-12-17, `lib/sales/packing.ts`): lo del stream
 se vende y prepara por fuera en el live. La pestaña **Empaque** (`/studio/pedidos`, `components/sales/PackingClient.tsx`,
-`GET /api/admin/sales?packing=1`) es SOLO el control de empacado de Mystery y Carpeta: por comprador, separado en un
+`GET /api/admin/sales?packing=1`) es SOLO el control de empacado de Mystery y Carpeta (pestañas «Por empacar» y «Empacadas
+sin enviar»; lo enviado lo marca J&T al imprimir la guía y sale de aquí, nada se marca dos veces; lo que se mueve se queda
+a la vista y en su lugar hasta recargar): por comprador, separado en un
 bloque **Mystery** y uno **Carpeta**, cada uno con su botón («Empacar Mystery» / «Empacar Carpeta»; ya empacado =
 «Regresar»), cada carta con su lugar en la carpeta. Mystery va **carta por carta** (una compra de 10 sobres = 10 filas,
 cada una con su estado; llave `draw:<MysteryDraw.id>` que solo acepta `op: pack`, precio repartido entre los sobres). Siempre se puede corregir (dueño 2026-12-17): el estado de cada venta
@@ -737,9 +739,10 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
 - **Envíos J&T** (`/studio/pedidos/guias`, `lib/shipping/board.ts`, `components/shipping/board/`; decisión del dueño
   2026-12-15: «Preparar órdenes» de Skydropx pero SOLO con J&T, sin DHL ni API de Skydropx):
   - Etapas: **Por preparar** (compradores con ventas sin enviar fuera de un envío; sin `no_card`/`in_queue`) →
-    **Preparadas** (`Shipment.status = "prepared"`, `customerId`, paquete + `saleKeys`; una caja por comprador) →
-    **En J&T** (`opened`: ya se llenó/subió con «Número de pedido del cliente» = `OHARA-<shipment.id>`) →
-    **Enviadas** (`created`: la extensión trajo la guía → `setShipped` de esas ventas).
+    **Preparadas** (`Shipment.status = "prepared"`, `customerId`, paquete + `saleKeys`; una caja por comprador; también
+    `opened` = ya se mandó a J&T con «Número de pedido del cliente» = `OHARA-<shipment.id>`, con aviso «sin guía» o «Guía X ·
+    falta imprimir»; sin etapa «En J&T», dueño 2026-12-17) → **Enviadas** (`created`: la extensión trajo la guía YA IMPRESA o
+    recogida → `setShipped` de esas ventas; con guía sin imprimir se queda en Preparadas con su número. Guía a mano = enviada).
   - Destino al momento: guardada > la de Palmstreet (sin teléfono) > escrita para el envío (`source`); `missing` dice qué falta.
     Corregir en el panel guarda la dirección del comprador (`upsertAddress`).
   - Mandar a J&T: varios = Excel de «Pedido múltiple» (`lib/shipping/jtExcel.ts`, plantilla «sin remitente», .xls BIFF8;

@@ -16,15 +16,17 @@ import { palmstreetFirst } from "./merge";
  *   Preparadas    — Shipment "prepared": caja (paquete guardado) + qué va dentro. La dirección
  *                   se resuelve al momento (guardada > la de Palmstreet), salvo que el dueño la
  *                   haya escrito para este envío ("manual").
- *   En J&T        — Shipment "opened": ya se llenó en J&T (uno por uno o Excel de Pedido múltiple)
- *                   con «Número de pedido del cliente» = OHARA-<id>. Falta «Realizar pedido».
+ *   (Preparadas)  — Shipment "opened": ya se mandó a J&T (uno por uno o Excel); puede traer guía sin imprimir.
+ *                   En la vista va en Preparadas: no hay etapa «En J&T» (dueño 2026-12-17).
+ *                   «Número de pedido del cliente» = OHARA-<id>.
  *   Enviadas      — Shipment "created": la extensión (0.9.0) leyó «Pedidos en línea» de J&T, encontró
- *                   OHARA-<id> y trajo su número de guía → esas ventas quedan enviadas con esa guía.
+ *                   OHARA-<id> con su guía YA IMPRESA (o recogida) → esas ventas quedan enviadas con esa guía.
+ *                   Guía a mano (`tracking`) también cuenta como enviada.
  *
  * «Realizar pedido» (genera el cobro) lo aprieta SIEMPRE el dueño en J&T.
  *
  * Guía suelta (Studio → Generar guía): `origin: "direct"`, para CUALQUIER cliente del directorio,
- * con o sin ventas. Sigue el mismo camino (Preparadas → En J&T → Enviadas).
+ * con o sin ventas. Sigue el mismo camino (Preparadas → Enviadas).
  */
 
 export const JT_ORDER_PREFIX = "OHARA-";
@@ -762,7 +764,7 @@ export async function setShipmentTracking(id: unknown, raw: unknown) {
 export async function reopenShipment(id: unknown) {
   const row = await activeShipment(id);
   if (row.status === "opened") {
-    await prisma.shipment.update({ where: { id: row.id }, data: { status: "prepared" } });
+    await prisma.shipment.update({ where: { id: row.id }, data: { status: "prepared", trackingNumber: null } });
     return;
   }
   if (row.status !== "created") throw new BoardError("Ese envío no tiene guía.");
@@ -842,14 +844,19 @@ export async function applyJtOrders(raw: unknown) {
         if (row.saleKeys.length) await setShipped(row.saleKeys, false);
         cancelled += 1;
       } else if (row.status === "opened") {
-        await prisma.shipment.update({ where: { id: row.id }, data: { ...carrier, status: "prepared" } });
+        await prisma.shipment.update({ where: { id: row.id }, data: { ...carrier, status: "prepared", trackingNumber: null } });
         cancelled += 1;
       }
       continue;
     }
-    if (waybill && (row.status !== "created" || row.trackingNumber !== waybill)) {
+    // Enviada = J&T ya la imprimió o la recogió (dueño 2026-12-17: «hasta que verdaderamente se envió»). Con guía pero
+    // sin imprimir se queda en Preparadas con su número: el pedido existe, el paquete todavía no sale.
+    const printed = status === "printed" || status === "picked";
+    if (waybill && printed && (row.status !== "created" || row.trackingNumber !== waybill)) {
       await markCreated(row, waybill, carrier);
       shipped += 1;
+    } else if (waybill && !printed && row.status !== "created") {
+      await prisma.shipment.update({ where: { id: row.id }, data: { ...carrier, status: "opened", trackingNumber: waybill } });
     } else {
       await prisma.shipment.update({ where: { id: row.id }, data: carrier });
     }

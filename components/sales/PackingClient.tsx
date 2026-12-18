@@ -26,7 +26,8 @@ import type { Sale, SaleBuyer } from "@/lib/sales/center";
  */
 
 const API = "/api/admin/sales";
-type Stage = "todo" | "packed" | "shipped" | "all";
+/** Solo empacar (dueño 2026-12-17: «no quiero marcar todo dos veces»): lo enviado lo marca J&T y sale de aquí. */
+type Stage = "todo" | "packed";
 type Channel = "all" | "mystery" | "folder";
 
 const PERIODS = [
@@ -66,7 +67,7 @@ const perCard = (sales: Sale[]): Sale[] =>
 
 /** Mystery que solo trajo «sin carta» (reembolso): no hay nada que empacar. */
 const packable = (sale: Sale) => !(sale.channel === "mystery" && sale.items.length === 0);
-const stageOf = (sale: Sale): Exclude<Stage, "all"> => (sale.shippedAt ? "shipped" : sale.packedAt ? "packed" : "todo");
+const stageOf = (sale: Sale): Stage => (sale.packedAt ? "packed" : "todo");
 
 export default function PackingClient() {
   const [data, setData] = useState<{ sales: Sale[]; buyers: SaleBuyer[] } | null>(null);
@@ -154,7 +155,7 @@ export default function PackingClient() {
   const base = useMemo(() => {
     const needle = norm(query.trim());
     return (data?.sales ?? []).filter((sale) => {
-      if (!packable(sale)) return false;
+      if (!packable(sale) || sale.shippedAt) return false;
       if (channel !== "all" && sale.channel !== channel) return false;
       if (!needle) return true;
       const buyer = buyersByKey.get(sale.buyerKey);
@@ -167,13 +168,13 @@ export default function PackingClient() {
   }, [data?.sales, channel, query, buyersByKey]);
 
   const counts = useMemo(() => {
-    const result = { todo: 0, packed: 0, shipped: 0, all: base.length };
+    const result = { todo: 0, packed: 0 };
     for (const sale of base) result[stageOf(sale)] += 1;
     return result;
   }, [base]);
   const channelCounts = useMemo(() => {
     const result = { mystery: 0, folder: 0 };
-    for (const sale of data?.sales ?? []) if (packable(sale) && stageOf(sale) === "todo" && sale.channel !== "stream") result[sale.channel] += 1;
+    for (const sale of data?.sales ?? []) if (packable(sale) && !sale.shippedAt && stageOf(sale) === "todo" && sale.channel !== "stream") result[sale.channel] += 1;
     return result;
   }, [data?.sales]);
   const refunds = (data?.sales ?? []).filter((sale) => !packable(sale) && !sale.shippedAt);
@@ -184,7 +185,7 @@ export default function PackingClient() {
   // Por comprador; primero quien lleva más tiempo esperando. Lo que se acaba de mover sigue contando (no salta).
   const groups = useMemo(() => {
     const visible = base.filter(
-      (sale) => stage === "all" || stageOf(sale) === stage || (touched.has(sale.key) && !sale.shippedAt)
+      (sale) => stageOf(sale) === stage || touched.has(sale.key)
     );
     const map = new Map<string, Sale[]>();
     for (const sale of visible) map.set(sale.buyerKey, [...(map.get(sale.buyerKey) ?? []), sale]);
@@ -244,9 +245,7 @@ export default function PackingClient() {
             onChange={setStage}
             options={[
               { value: "todo", label: "Por empacar", count: counts.todo },
-              { value: "packed", label: "Empacadas", count: counts.packed },
-              { value: "shipped", label: "Enviadas", count: counts.shipped },
-              { value: "all", label: "Todas", count: counts.all },
+              { value: "packed", label: "Empacadas sin enviar", count: counts.packed },
             ]}
           />
           <StudioSegmented

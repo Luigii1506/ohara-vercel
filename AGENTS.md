@@ -254,6 +254,11 @@ La gente del stream compra cartas de una carpeta pública. Dos caminos:
   cancela su link pendiente y sube al siguiente en espera. Nunca vence algo con pago en proceso
   (`mpStatus` pending/in_process/authorized). Pago que llega tarde: `reviveExpiredForPayment` lo regresa a
   `ACTIVE` si la carta sigue libre; si no, el cobro queda con nota para el dueño.
+  Carta vendida (pago, Mystery o a mano) = sus `WAITING` pasan a `RELEASED` (al pagar y en cada `expireClaims`); antes
+  se quedaban «Es el siguiente» para siempre.
+- **¿Quién la compró?** (dueño 2026-12-18): el dueño toca una vendida en `/lists/[id]` y el visor (`ClaimPanel` →
+  `SoldBox`) dice a quién: Mystery (@usuario, pool, valor), pagó en la carpeta, o «sin comprador registrado» (a mano),
+  con link a su ficha de Studio. Datos: `ClaimsView.sold` (`soldBuyersOf`, solo para el dueño). 2+ compradores = aviso.
 - `lib/lists/claims.ts` — lógica (`UserListClaim`): el primero aparta (`ACTIVE`), los demás
   quedan en espera (`WAITING`) por orden; cancelar/liberar sube al siguiente. Una carta con
   `quantity` N admite N apartados. El dueño marca pagada (`PAID` → la carta queda
@@ -541,6 +546,9 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
     veces en el pool (lo de Mr.2) o se agrega desde el catálogo: no sale en sorteos y el pool NO se activa (409) hasta
     confirmarla («La tengo» en la carta o «Sí las tengo» en el aviso = `verify`). Ya no hay pestaña de revisión (decisión
     del dueño 2026-12-14).
+  - **Catálogo ≠ carpeta** (2026-12-18: Yamato ST09-012 se vendió dos veces; la carpeta tenía 1, entró otra del catálogo
+    y se le dio «La tengo»): `catalogCopyBlocked` rechaza (409) agregar o confirmar desde el catálogo una carta que está
+    sin vender en la carpeta con la que se armó el pool; cada copia entra desde su lugar. Pool sin carpeta = no aplica.
   - Avisos: `same_card` (misma carta 2+ veces = REPETIDA), `same_code` (mismo código, otra versión), `same_name` (mismo
     personaje: dos Kaido alternos). Se confirman copia por copia.
   - «Armar desde la carpeta» (`add_from_list`, `listFolderCardsForMystery` = toda la carpeta): cada fila = 1 copia física

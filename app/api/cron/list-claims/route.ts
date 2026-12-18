@@ -3,11 +3,16 @@ export const maxDuration = 60;
 
 import { NextRequest, NextResponse } from "next/server";
 import { expireClaims } from "@/lib/lists/claims";
+import { recheckCancelledCheckouts, syncDueCartCheckouts } from "@/lib/lists/checkout";
 
 /**
- * Cada 10 min: suelta los carritos que vencieron sin pagarse (y lo que quedara
+ * Cada 2 min: suelta los carritos que vencieron sin pagarse (y lo que quedara
  * apartado o en espera: ya no hay apartados). También pasa al abrir la carpeta;
  * esto cubre las que nadie está viendo. Si no hay nada vencido es una lectura.
+ *
+ * Un carrito que abrió Mercado Pago solo se suelta aquí, después de preguntarle
+ * a Mercado Pago si pagó (el aviso puede no llegar); y los cancelados se vuelven
+ * a revisar por si el pago llegó tarde.
  */
 async function run(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -16,8 +21,10 @@ async function run(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {
-    const expired = await expireClaims();
-    return NextResponse.json({ success: true, expired });
+    const paid = await syncDueCartCheckouts();
+    const expired = await expireClaims(undefined, { mpChecked: true });
+    const late = await recheckCancelledCheckouts();
+    return NextResponse.json({ success: true, paid, expired, late });
   } catch (error) {
     console.error("❌ list-claims cron failed:", error);
     return NextResponse.json({ success: false, error: (error as Error).message }, { status: 500 });

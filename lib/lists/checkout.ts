@@ -595,3 +595,80 @@ export async function syncCheckoutFromMercadoPago(token: string, paymentId?: str
   const best = payments.find((p) => p.status === "approved") ?? payments[0];
   if (best) await applyMercadoPagoPayment(best);
 }
+
+// ─── Pagos cuyo aviso no llegó ────────────────────────────────────────────
+
+/** Busca en Mercado Pago el pago de un cobro (por su referencia) y lo aplica. true si quedó pagado. */
+async function reconcileCheckout(id: number) {
+  const payments = await searchPaymentsByReference(`${REF_PREFIX}${id}`);
+  const best = payments.find((p) => p.status === "approved") ?? payments[0];
+  if (!best) return false;
+  const result = await applyMercadoPagoPayment(best);
+  return result.handled && result.paid;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Cron, ANTES de soltar carritos: a cada carrito que abrió Mercado Pago y ya
+ * vence se le pregunta a Mercado Pago si pagó. El aviso (webhook) puede no
+ * llegar y el comprador puede no regresar a /pago (Jesus17686, 2026-12-17:
+ * pagó $327.30 y el sistema soltó sus 14 cartas). Devuelve cuántos quedaron pagados.
+ */
+export async function syncDueCartCheckouts(now = new Date()) {
+  if (!isMercadoPagoConfigured()) return 0;
+  const rows = await prisma.userListCheckout.findMany({
+    where: { status: "PENDING", mpPreferenceId: { not: null }, createdAt: { gte: new Date(now.getTime() - 48 * HOUR_MS) } },
+    select: { id: true, claimIds: true, expiresAt: true },
+    orderBy: { createdAt: "asc" },
+    take: 25,
+  });
+  if (!rows.length) return 0;
+  const dueClaims = await prisma.userListClaim.findMany({
+    where: { id: { in: rows.flatMap((r) => r.claimIds) }, status: "ACTIVE", expiresAt: { lte: now } },
+    select: { id: true },
+  });
+  const due = new Set(dueClaims.map((c) => c.id));
+  let paid = 0;
+  for (const row of rows) {
+    if (row.expiresAt > now && !row.claimIds.some((id) => due.has(id))) continue;
+    try {
+      if (await reconcileCheckout(row.id)) paid += 1;
+    } catch (error) {
+      console.error("[list-claims] mp sync", row.id, error);
+    }
+  }
+  return paid;
+}
+
+/**
+ * Cron, DESPUÉS de soltar: los cobros cancelados que sí abrieron Mercado Pago
+ * se revisan otra vez por si el pago llegó tarde (cada corrida las primeras
+ * 2 h, luego una vez por hora hasta 48 h). Si pagó, sus cartas vuelven a ser
+ * suyas si siguen libres; si no, el cobro queda con nota para el dueño.
+ */
+export async function recheckCancelledCheckouts(now = new Date()) {
+  if (!isMercadoPagoConfigured()) return 0;
+  const hourly = now.getUTCMinutes() < 2;
+  const rows = await prisma.userListCheckout.findMany({
+    where: {
+      status: "CANCELLED",
+      mpPreferenceId: { not: null },
+      paidAt: null,
+      createdAt: { gte: new Date(now.getTime() - (hourly ? 48 : 2) * HOUR_MS) },
+      OR: [{ mpStatus: null }, { mpStatus: { notIn: ["approved", "refunded", "charged_back", "cancelled"] } }],
+    },
+    select: { id: true },
+    orderBy: { createdAt: "desc" },
+    take: 25,
+  });
+  let paid = 0;
+  for (const row of rows) {
+    try {
+      if (await reconcileCheckout(row.id)) paid += 1;
+    } catch (error) {
+      console.error("[list-claims] mp recheck", row.id, error);
+    }
+  }
+  return paid;
+}

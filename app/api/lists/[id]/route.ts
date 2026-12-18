@@ -205,7 +205,7 @@ export async function GET(
 
     // Preparar respuesta con datos seguros
     // El rol del dueño no sale en la respuesta pública: solo si la carpeta
-    // puede usar apartados (solo carpetas de un ADMIN).
+    // puede vender (solo carpetas de un ADMIN).
     const { user: listOwner, ...listFields } = list;
     const responseList = {
       ...listFields,

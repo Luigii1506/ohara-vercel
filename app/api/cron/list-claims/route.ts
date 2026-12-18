@@ -5,9 +5,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { expireClaims } from "@/lib/lists/claims";
 
 /**
- * Cada 10 min: suelta los apartados de 72 h y los carritos que vencieron sin
- * pagarse, y sube al siguiente en espera (también pasa al abrir la carpeta;
- * esto cubre las que nadie está viendo). Si no hay nada vencido es una lectura.
+ * Cada 10 min: suelta los carritos que vencieron sin pagarse (y lo que quedara
+ * apartado o en espera: ya no hay apartados). También pasa al abrir la carpeta;
+ * esto cubre las que nadie está viendo. Si no hay nada vencido es una lectura.
  */
 async function run(request: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;

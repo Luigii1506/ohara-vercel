@@ -5,15 +5,15 @@ import type { ClaimCardState, ClaimsView, OwnerClaimOp } from "@/lib/lists/claim
 import type { CartQuote } from "@/lib/lists/checkoutTypes";
 
 /**
- * Apartados de una carpeta desde el navegador.
+ * Venta de una carpeta desde el navegador (ya no hay apartados: solo carrito).
  *
  * Sin cuenta, el navegador guarda una llave aleatoria (localStorage) que se
- * manda en `x-claim-key`: así quien apartó sigue viendo y puede cancelar lo
- * suyo aunque refresque o vuelva otro día. Para otro dispositivo: el link
- * personal `?apartados=<llave>` (se guarda y se quita de la URL).
+ * manda en `x-claim-key`: así quien compró sigue viendo lo suyo aunque
+ * refresque o vuelva otro día. Para otro dispositivo: el link personal
+ * `?apartados=<llave>` (nombre viejo; se guarda y se quita de la URL).
  *
  * Se refresca cada 5 s mientras la pestaña está visible, para que en pleno
- * stream todos vean al momento qué ya se apartó.
+ * stream todos vean al momento qué ya se vendió.
  *
  * Carrito (con o sin cuenta): las cartas que quiero pagar al momento viven en
  * este navegador (`ohara-cart-<carpeta>`); el servidor solo las bloquea al
@@ -240,7 +240,7 @@ export function useListClaims(listId: number | null) {
         return true;
       } catch (e) {
         setError(e instanceof Error ? e.message : "Algo salió mal");
-        void refresh(); // lo que haya cambiado mientras (alguien la apartó primero)
+        void refresh(); // lo que haya cambiado mientras (alguien la compró primero)
         return false;
       } finally {
         setBusy(null);
@@ -258,21 +258,6 @@ export function useListClaims(listId: number | null) {
     }
   }, []);
 
-  const claim = useCallback(
-    (listCardId: number, who: ClaimProfile) => {
-      setProfile(who);
-      return run(`claim-${listCardId}`, () =>
-        request("", { method: "POST", body: JSON.stringify({ listCardId, name: who.name, contact: who.contact }) })
-      );
-    },
-    [request, run, setProfile]
-  );
-
-  const cancel = useCallback(
-    (claimId: number) => run(`cancel-${claimId}`, () => request(`/${claimId}`, { method: "DELETE" })),
-    [request, run]
-  );
-
   const ownerOp = useCallback(
     (op: OwnerClaimOp, ids: number[], key = `${op}-${ids.join(",")}`) =>
       run(key, () => request("", { method: "PATCH", body: JSON.stringify({ op, ids }) })),
@@ -289,61 +274,6 @@ export function useListClaims(listId: number | null) {
       key = "settings"
     ) => run(key, () => request("", { method: "PATCH", body: JSON.stringify(data) })),
     [request, run]
-  );
-
-  /** Dueño: link de pago con lo apartado de un comprador (reemplaza el pendiente). */
-  const createCheckout = useCallback(
-    async (buyerKey: string) => {
-      let token: string | null = null;
-      const ok = await run(`checkout-${buyerKey}`, async () => {
-        const res = await fetch(`/api/lists/${listId}/checkouts`, {
-          method: "POST",
-          cache: "no-store",
-          headers: { "Content-Type": "application/json", "x-claim-key": keyRef.current || readKey() },
-          body: JSON.stringify({ buyerKey }),
-        });
-        const json = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(json?.error || `Error ${res.status}`);
-        token = json?.checkout?.token ?? null;
-        return json;
-      });
-      return ok ? token : null;
-    },
-    [listId, run]
-  );
-
-  /** Comprador: mi link de pago con lo que tengo apartado (lo reutiliza si sigue igual). */
-  const payMine = useCallback(async () => {
-    let token: string | null = null;
-    const ok = await run("pay-mine", async () => {
-      const res = await fetch(`/api/lists/${listId}/claims/checkout`, {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json", "x-claim-key": keyRef.current || readKey() },
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.error || `Error ${res.status}`);
-      token = json?.token ?? null;
-      return {};
-    });
-    return ok ? token : null;
-  }, [listId, run]);
-
-  /** Dueño: cancelar un link de pago. */
-  const checkoutOp = useCallback(
-    (checkoutId: number, op: "cancel") =>
-      run(`checkout-${op}-${checkoutId}`, async () => {
-        const res = await fetch(`/api/lists/${listId}/checkouts/${checkoutId}`, {
-          method: "PATCH",
-          cache: "no-store",
-          headers: { "Content-Type": "application/json", "x-claim-key": keyRef.current || readKey() },
-          body: JSON.stringify({ op }),
-        });
-        const json = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(json?.error || `Error ${res.status}`);
-        return json;
-      }),
-    [listId, run]
   );
 
   /** El carrito en pesos y qué se puede comprar (no bloquea nada). */
@@ -397,7 +327,7 @@ export function useListClaims(listId: number | null) {
     [cart, listId, run, setProfile, setCart]
   );
 
-  /** Link para ver estos apartados en otro dispositivo (lleva la llave). */
+  /** Link para ver mis compras en otro dispositivo (lleva la llave). */
   const recoveryLink = useCallback(() => {
     const url = new URL(window.location.href);
     url.search = "";
@@ -419,13 +349,8 @@ export function useListClaims(listId: number | null) {
     profile,
     setProfile,
     recovered,
-    claim,
-    cancel,
     ownerOp,
     updateSettings,
-    createCheckout,
-    payMine,
-    checkoutOp,
     refresh,
     recoveryLink,
     stateOf,
@@ -444,20 +369,20 @@ export function useListClaims(listId: number | null) {
 export type ListClaimsApi = ReturnType<typeof useListClaims>;
 
 /** Etiqueta para pintar sobre la carta (carpeta, cuadrícula, tabla). */
-export type ClaimBadge = { label: string; tone: "held" | "mine" | "waiting" | "cart" };
+export type ClaimBadge = { label: string; tone: "held" | "mine" | "cart" };
 
 export function claimBadgeOf(state: ClaimCardState | undefined, inCart = false): ClaimBadge | null {
   if (state?.mine?.status === "PAID") return { label: "Tuya", tone: "mine" };
-  if (state?.mine?.status === "ACTIVE") return { label: state.mine.kind === "cart" ? "Pagando" : "Tuya", tone: "mine" };
-  if (state?.mine?.status === "WAITING") return { label: `Espera #${state.mine.position ?? "?"}`, tone: "waiting" };
+  if (state?.mine?.status === "ACTIVE") return { label: "Pagando", tone: "mine" };
   if (state && state.held >= state.quantity) {
-    return { label: (state.paying ?? 0) >= state.quantity ? "Vendiéndose" : "Apartada", tone: "held" };
+    if ((state.paying ?? 0) > 0) return { label: "Vendiéndose", tone: "held" };
+    return { label: state.reserved ? "Reservada" : "No disponible", tone: "held" };
   }
   if (inCart) return { label: "En tu carrito", tone: "cart" };
   return null;
 }
 
-/** "71 h", "3 h 20 min", "12 min": cuánto le queda a un apartado o a un carrito. */
+/** "3 h 20 min", "12 min": cuánto le queda a un carrito en pago. */
 export function timeLeft(expiresAt: string | null | undefined, now = Date.now()): string | null {
   if (!expiresAt) return null;
   const ms = new Date(expiresAt).getTime() - now;

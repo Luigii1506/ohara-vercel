@@ -61,7 +61,7 @@ function useTimeLeft(iso: string) {
 }
 
 /**
- * Checkout de los apartados: resumen del pedido (cartas, dólar del día,
+ * Checkout del carrito de una carpeta: resumen del pedido (cartas, dólar del día,
  * comisión, total en pesos) y pagar con Mercado Pago. En el celular el total y
  * "Pagar" quedan fijos abajo; en computadora, el resumen va a la derecha.
  * Al regresar de Mercado Pago confirma el pago con su API y se queda revisando
@@ -266,7 +266,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
                   : checkout.expired
                     ? "Venció (los links duran 72 horas)."
                   : checkout.stale
-                    ? "Tu pedido cambió: una de las cartas ya no está apartada."
+                    ? "Tu pedido cambió: una de las cartas ya no está disponible."
                     : "Se reemplazó por un link más nuevo o el vendedor lo canceló."}{" "}
                 {checkout.kind === "cart" ? (
                   <>
@@ -274,7 +274,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
                   </>
                 ) : (
                   <>
-                    Abre la carpeta, entra a <b>Mis apartados</b> y toca <b>Pagar</b> para generar uno nuevo.
+                    Abre la carpeta, agrega tus cartas al <b>carrito</b> y toca <b>Pagar ahora</b>.
                   </>
                 )}
               </span>
@@ -290,7 +290,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
               {inProgress
                 ? checkout.kind === "cart"
                   ? "Tu pago está en revisión: se marcará aquí solo en cuanto Mercado Pago lo confirme. Tus cartas siguen guardadas."
-                  : "Si pagaste en OXXO o tu pago está en revisión, se marcará aquí solo en cuanto Mercado Pago lo confirme. Tus cartas siguen apartadas."
+                  : "Si pagaste en OXXO o tu pago está en revisión, se marcará aquí solo en cuanto Mercado Pago lo confirme. Tus cartas siguen guardadas."
                 : "Estamos revisando con Mercado Pago. Puede tardar unos segundos; no cierres esta página."}
             </Notice>
           ) : !paid && checkout.mpStatus === "rejected" ? (

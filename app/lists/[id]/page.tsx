@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2, Hand, Gift, ShoppingCart } from "lucide-react";
+import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2, Gift, ShoppingBag, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { toast } from "react-toastify";
 import { MainContentSkeleton } from "@/components/skeletons";
@@ -159,15 +159,10 @@ const ListDetailPage = () => {
     if (claims.cartRestored > 0) setShowCart(true);
   }, [claims.cartRestored]);
   const claimsView = claimsOn ? claims.view : null;
-  // Con un panel de apartados abierto, los botones flotantes se esconden (en
+  // Con un panel de venta abierto, los botones flotantes se esconden (en
   // el celular quedarían encima de la hoja).
   const claimsDrawerOpen = showMyClaims || showOwnerClaims || showCart;
   const myClaims = claimsView?.mine ?? [];
-  // Lo que estoy pagando desde el carrito no cuenta como apartado.
-  const myOpenClaims = myClaims.filter((c) => (c.status === "ACTIVE" && c.kind !== "cart") || c.status === "WAITING");
-  const myClaimsTotal = myClaims
-    .filter((c) => c.status === "ACTIVE" && c.kind !== "cart")
-    .reduce((sum, c) => sum + (c.price ?? 0), 0);
 
   const displayedCards: ListCard[] = useMemo(() => {
     const base = viewingSnapshotId ? snapshotCards : list?.cards ?? [];
@@ -543,9 +538,9 @@ const ListDetailPage = () => {
     fetchList();
   }, [listId]);
 
-  // Llegó con su link personal: ya ve sus apartados en este dispositivo.
+  // Llegó con su link personal: ya ve sus compras en este dispositivo.
   useEffect(() => {
-    if (claims.recovered) toast.success("Listo: tus apartados están en este dispositivo");
+    if (claims.recovered) toast.success("Listo: tus compras están en este dispositivo");
   }, [claims.recovered]);
 
   // Cuando la URL trae ?snapshot=<id>, cargamos ese snapshot congelado en
@@ -591,12 +586,12 @@ const ListDetailPage = () => {
     setShowLargeImage(true);
   };
 
-  // Botones de apartados: "Mis apartados" (público) / "Apartados" (dueño).
+  // Botones de la venta: carrito y "Mis compras" (público) / "Ventas" (dueño).
   const renderClaimButtons = (variant: "floating" | "header") => {
     if (!claimsOn) return null;
     const floating = variant === "floating";
     if (isOwner) {
-      const pending = claimsView?.summary ? claimsView.summary.active + claimsView.summary.waiting : 0;
+      const pending = claimsView?.summary?.active ?? 0;
       return (
         <button
           onClick={() => setShowOwnerClaims(true)}
@@ -605,10 +600,10 @@ const ListDetailPage = () => {
               ? "flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg transition-all hover:scale-105 hover:bg-amber-300"
               : "flex h-9 items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800 hover:bg-amber-100"
           }
-          title="Quién apartó qué y cuánto te deben"
+          title="Qué se está pagando y qué se vendió"
         >
-          <Hand className="h-4 w-4" />
-          <span>Apartados</span>
+          <ShoppingCart className="h-4 w-4" />
+          <span>Ventas</span>
           {pending ? (
             <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{pending}</span>
           ) : null}
@@ -650,30 +645,11 @@ const ListDetailPage = () => {
                 ? "flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg transition-all hover:scale-105 hover:bg-amber-300"
                 : "flex h-9 items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800 hover:bg-amber-100"
             }
-            title="Ver, quitar y pagar tus apartados"
+            title="Lo que pagaste en esta carpeta"
           >
-            <Hand className="h-4 w-4" />
-            {myOpenClaims.length ? (
-              <>
-                <span className="whitespace-nowrap">Mis apartados</span>
-                <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{myOpenClaims.length}</span>
-                {claimsView?.myQuote?.totalMxn != null ? (
-                  <span className="whitespace-nowrap tabular-nums">
-                    {new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 }).format(
-                      claimsView.myQuote.totalMxn
-                    )}{" "}
-                    MXN
-                  </span>
-                ) : myClaimsTotal > 0 ? (
-                  <span className="tabular-nums">{formatCurrency(myClaimsTotal, myClaims[0]?.currency)}</span>
-                ) : null}
-                {claimsView?.myQuote?.canPay ? (
-                  <span className="rounded-full bg-[#009EE3] px-2 py-0.5 text-xs font-bold text-white">Pagar</span>
-                ) : null}
-              </>
-            ) : (
-              <span>Mis apartados</span>
-            )}
+            <ShoppingBag className="h-4 w-4" />
+            <span className="whitespace-nowrap">Mis compras</span>
+            <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{myClaims.length}</span>
           </button>
         ) : null}
       </>
@@ -1203,7 +1179,6 @@ const ListDetailPage = () => {
                   listCardId={selectedListCardId}
                   isSold={Boolean(list.cards.find((c) => c.id === selectedListCardId)?.isSold)}
                   claims={claims}
-                  isLoggedIn={isLoggedIn}
                   onOpenCart={() => {
                     setShowLargeImage(false);
                     setShowCart(true);
@@ -1215,7 +1190,7 @@ const ListDetailPage = () => {
         </div>
       )}
 
-      {/* "Mis apartados" (público) en carpetas: abajo a la izquierda, libre en el
+      {/* Carrito y "Mis compras" (público) en carpetas: abajo a la izquierda, libre en el
           celular (la pila de la derecha son solo íconos). */}
       {list.isOrdered && !isTableView && !isOwner && claimsOn && !claimsDrawerOpen ? (
         <div className="fixed bottom-6 left-4 z-[60] flex max-w-[calc(100vw-6rem)] flex-col items-start gap-2 sm:left-6">
@@ -1223,7 +1198,7 @@ const ListDetailPage = () => {
         </div>
       ) : null}
 
-      {/* Apartados: los míos (público) y el panel del dueño */}
+      {/* Venta: mis compras y carrito (público) y el panel del dueño */}
       {claimsOn && !isOwner ? (
         <MyClaimsDrawer
           isOpen={showMyClaims}
@@ -1244,7 +1219,6 @@ const ListDetailPage = () => {
           isOpen={showCart}
           onClose={() => setShowCart(false)}
           claims={claims}
-          isLoggedIn={isLoggedIn}
           cardInfo={(listCardId) => {
             const listCard = list.cards.find((c) => c.id === listCardId);
             if (!listCard) return null;
@@ -1269,7 +1243,6 @@ const ListDetailPage = () => {
           isOpen={showOwnerClaims}
           onClose={() => setShowOwnerClaims(false)}
           claims={claims}
-          listName={list.name}
           formatMoney={formatCurrency}
         />
       ) : null}

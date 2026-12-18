@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Loader2, Lock, LogIn, ShoppingCart, Trash2, X } from "lucide-react";
+import { AlertTriangle, Loader2, Lock, ShoppingCart, Trash2, X } from "lucide-react";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import type { CartQuote } from "@/lib/lists/checkoutTypes";
 import type { ListClaimsApi } from "./useListClaims";
@@ -26,14 +26,12 @@ export function CartDrawer({
   onClose,
   claims,
   cardInfo,
-  isLoggedIn,
   onOpenCard,
 }: {
   isOpen: boolean;
   onClose: () => void;
   claims: ListClaimsApi;
   cardInfo: (listCardId: number) => CartCardInfo | null;
-  isLoggedIn: boolean;
   onOpenCard?: (listCardId: number) => void;
 }) {
   const [quote, setQuote] = useState<CartQuote | null>(null);
@@ -179,7 +177,7 @@ export function CartDrawer({
                             {line?.blocked ? (
                               <span className="text-[11px] font-semibold leading-tight text-amber-700">Ya no: {line.blocked}</span>
                             ) : line?.status === "mine" ? (
-                              <span className="text-[11px] font-semibold leading-tight text-emerald-600">La tienes apartada · se paga aquí</span>
+                              <span className="text-[11px] font-semibold leading-tight text-emerald-600">Ya la estás pagando</span>
                             ) : null}
                           </div>
                           <span className={`flex shrink-0 flex-col items-end whitespace-nowrap ${line?.blocked ? "opacity-50" : ""}`}>
@@ -243,19 +241,6 @@ export function CartDrawer({
                 </label>
               </div>
 
-              {!isLoggedIn ? (
-                <a
-                  href={`/login?callbackUrl=${encodeURIComponent(
-                    typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`
-                  )}`}
-                  className="flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200"
-                >
-                  <LogIn className="h-4 w-4 shrink-0" />
-                  <span>
-                    ¿Quieres apartar y pagar después? <b className="underline">Inicia sesión</b>: con cuenta puedes apartar 72 horas.
-                  </span>
-                </a>
-              ) : null}
             </>
           )}
         </div>

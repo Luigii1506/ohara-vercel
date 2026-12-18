@@ -30,7 +30,7 @@ export interface TableListCard {
   column: number | null;
   isMissing?: boolean;
   isSold?: boolean;
-  /** Apartada / tuya / en espera (carpeta de venta). */
+  /** Vendiéndose / reservada / tuya / en tu carrito (carpeta de venta). */
   claimBadge?: ClaimBadge | null;
   card: CardWithCollectionData;
 }

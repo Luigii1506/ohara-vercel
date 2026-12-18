@@ -135,11 +135,23 @@ export async function mergeCustomers(fromRaw: number, intoRaw: number) {
   ]);
   if (!from || !into) throw new CustomerError("Cliente no encontrado");
   const notes = [into.ownerNotes, from.ownerNotes].filter((note) => note && note.trim()).join("\n");
+  // Cumpleaños: el que puso el dueño gana; si no, el más reciente que dijo en el chat.
+  const rank = (c: typeof into) =>
+    c.birthMonth == null ? -1 : c.birthdaySource === "owner" ? Number.MAX_SAFE_INTEGER : c.birthdayAt?.getTime() ?? 0;
+  const bday = rank(from) > rank(into) ? from : into;
   await prisma.$transaction([
     prisma.customerIdentity.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
     prisma.customer.update({
       where: { id: intoId },
-      data: { ownerNotes: notes || null, avatarUrl: into.avatarUrl ?? from.avatarUrl },
+      data: {
+        ownerNotes: notes || null,
+        avatarUrl: into.avatarUrl ?? from.avatarUrl,
+        birthMonth: bday.birthMonth,
+        birthDay: bday.birthDay,
+        birthdaySource: bday.birthdaySource,
+        birthdayText: bday.birthdayText,
+        birthdayAt: bday.birthdayAt,
+      },
     }),
     prisma.customer.update({ where: { id: fromId }, data: { mergedIntoId: intoId } }),
   ]);

@@ -674,6 +674,15 @@ de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
   - Muse (antes Muse → Comunidad): perfil, **tus notas para Muse** (`LiveViewer.ownerNotes` de su cuenta con más mensajes),
     lore, lo que recibe Muse, «Rehacer perfil» y «Olvidar» (= `!olvidame` en TODAS sus cuentas). `op: muse`
     (`updateCustomerMuse`). Las **notas privadas** (`Customer.ownerNotes`) NUNCA le llegan a Muse.
+- **Cumpleaños** (dueño 2026-12-18; `lib/customers/birthday.ts` puro + `birthdays.ts`; `Customer.birthMonth/birthDay/
+  birthdaySource/birthdayText/birthdayAt`): SOLO día y mes (el año nunca). Llega solo del chat (`ingest.ts` →
+  `saveBirthdaysFromChat`): «mi cumpleaños es el 18 de diciembre», «cumplo el 3 de mayo», «my birthday is…», dd/mm, o «hoy
+  es mi cumple» / «tío es mi cumple» (= día del mensaje en México). Se ignoran: de otra persona («el cumple de mi hijo»,
+  «Soy X, mi cumpleaños…»), aniversarios («cumplo 3 meses comprando»), dos fechas distintas y fechas imposibles. Del chat
+  manda lo último; lo que pone el dueño en la ficha (tarjeta 🎂, `op: birthday`, se guarda al elegir) manda sobre el chat.
+  Al unir clientes se queda el del dueño o el más reciente. Backfill: `npm run customers:birthdays [-- --dry]`. Muse:
+  `quien_es` («🎂 Cumpleaños: …» / «¡HOY es su cumpleaños!») e «Ideas para ti» («🎉 HOY es su CUMPLEAÑOS: @x», «Cumple
+  pronto»); el cumpleaños ya no va en «NO tocar» del perfil (se filtra en `normalizeViewerProfile`).
 - **Un solo lugar**: `components/customers/VipDrawer.tsx` (lista de VIPs: agregar/quitar, cada uno abre su ficha; en Clientes
   y en el live con «Probar anuncio») y `components/customers/MergeDrawer.tsx` («Es la misma persona que…», en la ficha y en
   Pedidos; busca entre TODOS los clientes). La corona de la ficha y la de una orden siguen como atajo.

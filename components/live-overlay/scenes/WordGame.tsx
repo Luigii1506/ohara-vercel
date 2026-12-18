@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { WORD_MODE_META, type LiveOverlayWordGame, type WordEvent, type WordScore } from "@/lib/live-overlay/wordGame";
+import { WORD_GAME_ICON, type LiveOverlayWordGame, type WordEvent, type WordScore } from "@/lib/live-overlay/wordGame";
 import { PALM, outlinedText, stickerShadow } from "@/components/live-overlay/overlayTheme";
 import ConfettiLayer from "@/components/live-overlay/scenes/ConfettiLayer";
 import { overlayNow } from "@/lib/live-overlay/clock";
@@ -144,7 +144,6 @@ function Tiles({
 // ─── Franja ───────────────────────────────────────────────────────────────
 
 export function WordGameBar({ game, width, onDue }: { game: LiveOverlayWordGame; width: number; onDue?: () => void }) {
-  const meta = WORD_MODE_META[game.mode];
   const current = game.current;
   const solved = game.solved;
   const now = useNow(400, game.phase === "playing" || game.phase === "solved");
@@ -211,9 +210,7 @@ export function WordGameBar({ game, width, onDue }: { game: LiveOverlayWordGame;
     game.phase === "playing"
       ? current?.hint
         ? `«${current.hint}»`
-        : game.mode === "draw"
-          ? "¡Escribe en el chat lo que dibuja Ohara!"
-          : "¡Escribe la palabra en el chat!"
+        : "¡Escribe la palabra en el chat!"
       : game.phase === "solved"
         ? solved?.skipped
           ? "Nadie la sacó… ¡va la siguiente!"
@@ -239,7 +236,7 @@ export function WordGameBar({ game, width, onDue }: { game: LiveOverlayWordGame;
           {/* Título */}
           <div className="flex w-[100px] shrink-0 flex-col leading-none">
             <span className="text-[13px] uppercase tracking-wide" style={{ color: PALM.lime }}>
-              {meta.icon} {game.title}
+              {WORD_GAME_ICON} {game.title}
             </span>
             <span className="mt-1 text-[12px] tabular-nums" style={{ color: "rgba(255,255,255,0.7)" }}>
               {game.phase === "finished" ? "Final" : counter ? `Palabra ${counter}` : ""}
@@ -503,11 +500,10 @@ function Rays({ color, size }: { color: string; size: number }) {
 }
 
 function StartSplash({ game }: { game: LiveOverlayWordGame }) {
-  const meta = WORD_MODE_META[game.mode];
   return (
     <div className="absolute inset-0 [animation:word-splash_3.6s_ease-in-out_both]">
       <div className="absolute flex flex-col items-center gap-3" style={{ ...CENTER, transform: "translate(-50%, -50%)" }}>
-        <div className="text-[64px] leading-none [animation:word-pop_0.7s_cubic-bezier(0.34,1.56,0.64,1)_both]">{meta.icon}</div>
+        <div className="text-[64px] leading-none [animation:word-pop_0.7s_cubic-bezier(0.34,1.56,0.64,1)_both]">{WORD_GAME_ICON}</div>
         <div
           className="-rotate-3 whitespace-nowrap rounded-2xl border-[4px] px-5 py-2 text-[44px] uppercase leading-none [animation:word-stamp_0.6s_0.15s_cubic-bezier(0.34,1.56,0.64,1)_both]"
           style={{ background: PALM.lime, borderColor: PALM.ink, color: PALM.ink, boxShadow: stickerShadow(8) }}

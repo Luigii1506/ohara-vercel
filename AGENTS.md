@@ -433,8 +433,9 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
 - **Adivina la palabra** (`lib/live-overlay/wordGame.ts` puro + `lib/live-stream/wordGame.ts` servidor; columna JSON
   `LiveOverlayState.wordGame`; panel `components/live-overlay/WordGamePanel.tsx` en Live Desk → Juegos; overlay
   `components/live-overlay/scenes/WordGame.tsx`). El dueño pega una lista (`respuesta / otra forma | puntos | pista`, una por
-  renglón, `#` = comentario; el primer número es el valor), modo Dibujo / Adivinanza / Palabra, meta de puntos opcional y
-  «Siguiente sola». El primero que la escribe en el chat gana sus puntos (`applyWordGuesses` en `ingest.ts`; sin importar
+  renglón, `#` = comentario; el primer número es el valor), meta de puntos opcional y «Siguiente sola». Sin «modos» (dueño
+  2026-12-17: dibujo/adivinanza/palabra eran lo mismo); la pista de cada palabra es la adivinanza. Panel: Mesa (un botón
+  principal por momento + «Así la ve el chat»), Puntos, Palabras (agregar/editar fila por fila, «Pegar varias», Mezclar) y Reglas. El primero que la escribe en el chat gana sus puntos (`applyWordGuesses` en `ingest.ts`; sin importar
   mayúsculas, acentos ni letras estiradas «LUFFYYY»; a 1 letra de distancia = aviso «¡@x casi!», sin puntos; respuestas de
   4+ letras; la cuenta de la tienda no juega). Fases `idle → playing → solved (6.5 s) → siguiente | waiting → finished`; sin cron:
   `settleWordGame` avanza al leer (overlay, panel, ingest). **Las respuestas NUNCA van al overlay ni al WebSocket**: el overlay

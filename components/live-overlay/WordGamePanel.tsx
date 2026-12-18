@@ -1,9 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Flag, Lightbulb, Loader2, Minus, Play, Plus, RotateCcw, Shuffle, SkipForward, StepForward, Undo2 } from "lucide-react";
 import {
-  WORD_MODE_META,
+  ChevronDown,
+  ClipboardPaste,
+  Crown,
+  Eye,
+  Flag,
+  Lightbulb,
+  Loader2,
+  Lock,
+  Minus,
+  Play,
+  Plus,
+  RotateCcw,
+  Shuffle,
+  SkipForward,
+  StepForward,
+  Trash2,
+  Trophy,
+  Undo2,
+} from "lucide-react";
+import {
+  WORD_POINTS_MAX,
+  clampPoints,
   createEmptyWordGame,
   currentWord,
   hintSchedule,
@@ -11,8 +31,9 @@ import {
   sortScores,
   wordListToText,
   type LiveOverlayWordGame,
+  type WordEntry,
   type WordGameState,
-  type WordMode,
+  type WordScore,
 } from "@/lib/live-overlay/wordGame";
 import type { CounterActionResult } from "@/components/live-overlay/LiveCountersManager";
 import {
@@ -20,37 +41,40 @@ import {
   StudioBanner,
   StudioButton,
   StudioCard,
-  StudioField,
   StudioIconButton,
   StudioInput,
   StudioSegmented,
-  StudioSelect,
   StudioTextarea,
 } from "@/components/studio/ui";
 
 /**
- * Adivina la palabra (Juegos → Adivina):
- *   1. Escribe la lista (una palabra por renglón: «respuesta / otra | puntos | pista»). Se guarda sola.
- *   2. «Empezar juego» → sale la primera. El primero del chat que la escribe gana sus puntos y sale la siguiente.
- *   3. «Dar letra», «Pasar», «Dársela a…», ± puntos, «Deshacer». «Terminar» = gana el primer lugar (o la meta).
+ * Adivina la palabra (Juegos → Adivina). El dueño 2026-12-17: sin «modos» (dibujo/adivinanza/palabra eran lo mismo).
  *
- * El panel lee el juego CON respuestas (`GET ?wordGame=1`); el estado del overlay nunca las trae.
+ *   Mesa     → lo que pasa ahorita, con UN botón principal según el momento (Empezar → Dar letra/Nadie → Siguiente → Juego nuevo)
+ *   Puntos   → tabla con ± por persona y la meta
+ *   Palabras → lista editable fila por fila (palabra, pista, puntos), «Pegar varias», Mezclar, Jugar esta
+ *   Reglas   → puntos por defecto, meta, letras solas, rayitas, siguiente sola
+ *
+ * Todo se guarda solo. El panel lee el juego CON respuestas (`GET ?wordGame=1`); el overlay nunca las recibe.
  */
 
 type RunAction = (payload: Record<string, unknown>, loadingKey: string) => Promise<CounterActionResult>;
 
-const HINT_OPTIONS = [
-  { value: "0", label: "Solo a mano" },
-  { value: "15", label: "Cada 15 s" },
-  { value: "20", label: "Cada 20 s" },
-  { value: "30", label: "Cada 30 s" },
-  { value: "45", label: "Cada 45 s" },
-  { value: "60", label: "Cada 60 s" },
+const HINT_OPTIONS: { value: number; label: string }[] = [
+  { value: 0, label: "No" },
+  { value: 20, label: "20 s" },
+  { value: 30, label: "30 s" },
+  { value: 45, label: "45 s" },
+  { value: 60, label: "60 s" },
 ];
 
-const EXAMPLE = "Luffy / Monkey D Luffy | 3 | El capitán del sombrero de paja\nZoro | 2 | Se pierde hasta en línea recta\nSanji";
+const LETTER_RE = new RegExp("[\\p{L}\\p{N}]", "u");
+const isLetter = (ch: string) => LETTER_RE.test(ch);
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
-function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean; label: string }) {
+// ─── Piezas chicas ────────────────────────────────────────────────────────
+
+function Switch({ on, onChange, disabled, label, hint }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean; label: string; hint?: string }) {
   return (
     <button
       type="button"
@@ -58,15 +82,79 @@ function Switch({ on, onChange, disabled, label }: { on: boolean; onChange: (on:
       aria-checked={on}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-left text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 disabled:opacity-50"
+      className="flex w-full items-center justify-between gap-3 rounded-lg px-1 py-1.5 text-left transition-colors disabled:opacity-50"
     >
-      <span>{label}</span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-xs font-medium text-zinc-800">{label}</span>
+        {hint ? <span className="text-[11px] text-zinc-400">{hint}</span> : null}
+      </span>
       <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-zinc-900" : "bg-zinc-300"}`}>
         <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
       </span>
     </button>
   );
 }
+
+function Stepper({ value, onChange, min = 1, max = WORD_POINTS_MAX, label }: { value: number; onChange: (n: number) => void; min?: number; max?: number; label: string }) {
+  return (
+    <div className="inline-flex h-8 items-center rounded-lg border border-zinc-200 bg-white" aria-label={label}>
+      <button type="button" aria-label={`Menos ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)} className="grid h-full w-7 place-items-center text-zinc-500 hover:text-zinc-950 disabled:opacity-30">
+        <Minus className="h-3.5 w-3.5" />
+      </button>
+      <span className="min-w-[1.75rem] text-center text-sm font-semibold tabular-nums text-zinc-950">{value}</span>
+      <button type="button" aria-label={`Más ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)} className="grid h-full w-7 place-items-center text-zinc-500 hover:text-zinc-950 disabled:opacity-30">
+        <Plus className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+function Avatar({ s, size = 28 }: { s: Pick<WordScore, "avatarUrl" | "username">; size?: number }) {
+  return s.avatarUrl ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={s.avatarUrl} alt="" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
+  ) : (
+    <span className="grid shrink-0 place-items-center rounded-full bg-zinc-100 text-xs font-semibold uppercase text-zinc-500" style={{ width: size, height: size }}>
+      {s.username.slice(0, 1)}
+    </span>
+  );
+}
+
+function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-3.5 py-2.5">
+      <span className="text-xs font-semibold text-zinc-800">{children}</span>
+      {right}
+    </div>
+  );
+}
+
+/** Así ve la palabra el chat: rayitas y las letras que ya salieron. */
+function ChatTiles({ word, revealed, showMask }: { word: string; revealed: Set<number>; showMask: boolean }) {
+  if (!showMask) return <span className="text-xs text-zinc-400">El chat no ve rayitas (solo la pista).</span>;
+  return (
+    <div className="flex flex-wrap items-end gap-1">
+      {Array.from(word).map((ch, i) =>
+        !isLetter(ch) ? (
+          <span key={i} className={ch === " " ? "w-2.5" : "px-0.5 text-sm font-semibold text-zinc-400"}>
+            {ch === " " ? "" : ch}
+          </span>
+        ) : (
+          <span
+            key={i}
+            className={`grid h-7 w-6 place-items-center rounded-md border text-sm font-bold uppercase ${
+              revealed.has(i) ? "border-amber-300 bg-amber-50 text-amber-700" : "border-zinc-200 bg-white text-transparent"
+            }`}
+          >
+            {revealed.has(i) ? ch : "·"}
+          </span>
+        )
+      )}
+    </div>
+  );
+}
+
+// ─── Panel ────────────────────────────────────────────────────────────────
 
 export default function WordGamePanel({
   overlayToken,
@@ -86,26 +174,19 @@ export default function WordGamePanel({
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"finish" | "reset" | null>(null);
-  const [listText, setListText] = useState("");
-  const listDirty = useRef(false);
-  /** Mientras escribes en la lista no se reacomoda con lo del servidor. */
-  const listFocused = useRef(false);
-  const serverList = useRef("");
-  const [giveTo, setGiveTo] = useState("");
-  const [testUser, setTestUser] = useState("prueba");
-  const [testText, setTestText] = useState("");
   const [now, setNow] = useState(() => Date.now());
+  /** Lista mientras se guarda (para que no «brinque» con la lectura del servidor). */
+  const [draft, setDraft] = useState<WordEntry[] | null>(null);
+  const saving = useRef(0);
 
   const load = useCallback(async () => {
     if (!overlayToken) return;
     const res = await fetch(`/api/admin/live-overlay?token=${encodeURIComponent(overlayToken)}&wordGame=1`, { cache: "no-store" });
     const data = await res.json().catch(() => null);
-    if (data?.wordGame) {
-      setGame(data.wordGame as WordGameState);
-      serverList.current = wordListToText((data.wordGame as WordGameState).words);
-      if (!listDirty.current && !listFocused.current) setListText(serverList.current);
-      setLoaded(true);
-    }
+    if (!data?.ok) return;
+    setGame(data.wordGame ? (data.wordGame as WordGameState) : createEmptyWordGame());
+    if (!saving.current) setDraft(null);
+    setLoaded(true);
   }, [overlayToken]);
 
   // Lee al abrir, cada vez que el overlay cambia y cada 4 s (por si el chat atinó).
@@ -131,69 +212,321 @@ export default function WordGamePanel({
     return result.ok;
   };
   const busy = (key: string) => actionLoading === key;
-
-  // La lista se guarda sola (0.8 s después de escribir).
-  useEffect(() => {
-    if (!listDirty.current) return;
-    const t = window.setTimeout(async () => {
-      listDirty.current = false;
-      await act({ action: "word_list", text: listText }, "word-list");
-    }, 800);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listText]);
-
   const settings = (patch: Record<string, unknown>) => act({ action: "word_settings", settings: patch }, "word-settings");
 
+  /** Guarda la lista completa (se manda como texto; el servidor conserva lo ya jugado por palabra). */
+  const saveWords = async (next: WordEntry[]) => {
+    setDraft(next);
+    saving.current += 1;
+    try {
+      await act({ action: "word_list", text: wordListToText(next) }, "word-list");
+    } finally {
+      saving.current -= 1;
+      if (!saving.current) setDraft(null);
+    }
+  };
+
+  const words = draft ?? game.words;
   const word = currentWord(game);
   const scores = useMemo(() => sortScores(game.scores), [game.scores]);
   const left = remainingWords(game);
-  const hintsShown = word ? hintSchedule(game, word).filter((h) => Date.parse(h.at) <= now).length : 0;
-  const hintMax = word ? Math.floor(Array.from(word.answers[0]).filter((ch) => /[a-zA-Z0-9À-ÿ]/.test(ch)).length * 0.5) : 0;
+  const schedule = word ? hintSchedule(game, word) : [];
+  const revealed = new Set(schedule.filter((h) => Date.parse(h.at) <= now).map((h) => h.i));
+  const letterCount = word ? Array.from(word.answers[0]).filter(isLetter).length : 0;
+  const hintMax = Math.floor(letterCount * 0.5);
   const elapsed = game.startedAt && game.phase === "playing" ? Math.max(0, Math.floor((now - Date.parse(game.startedAt)) / 1000)) : 0;
   const started = game.phase !== "idle";
-  const meta = WORD_MODE_META[game.mode];
-
-  const phaseLabel =
-    game.phase === "idle"
-      ? game.words.length
-        ? `${game.words.length} palabras listas`
-        : "Escribe tu lista de palabras"
-      : game.phase === "playing"
-        ? `Palabra ${game.played.length + 1} de ${game.words.length} · en juego`
-        : game.phase === "solved"
-          ? game.solved?.skipped
-            ? "Nadie la sacó"
-            : `¡@${game.solved?.username} la atinó!`
-          : game.phase === "waiting"
-            ? left
-              ? "Esperando la siguiente palabra"
-              : "Ya no quedan palabras"
-            : "Juego terminado";
-
+  const leader = scores[0];
   const wide = variant === "desktop";
+
+  // ── Mesa (lo que pasa ahorita) ──
+  const stage = (() => {
+    if (game.phase === "playing" && word) {
+      const nextHintIn = schedule.find((h) => Date.parse(h.at) > now);
+      return (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+            <StudioBadge tone="live" dot>
+              En juego
+            </StudioBadge>
+            <span className="tabular-nums">
+              Palabra {game.played.length + 1} de {game.words.length}
+            </span>
+            <span className="text-zinc-300">·</span>
+            <span className="tabular-nums">⏱ {clock(elapsed)}</span>
+            <span className="text-zinc-300">·</span>
+            <span className="font-medium text-zinc-700">+{word.points} {word.points === 1 ? "punto" : "puntos"}</span>
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+              <Lock className="h-3 w-3" /> Solo tú la ves
+            </span>
+            <div className="break-words text-4xl font-bold tracking-wide text-zinc-950">{word.answers[0].toUpperCase()}</div>
+            {word.answers.length > 1 ? <div className="text-xs text-zinc-500">También vale: {word.answers.slice(1).join(" · ")}</div> : null}
+          </div>
+
+          <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5">
+            <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+              <Eye className="h-3 w-3" /> Así la ve el chat
+            </span>
+            <ChatTiles word={word.answers[0]} revealed={revealed} showMask={game.showMask} />
+            {word.hint ? <span className="text-sm text-zinc-700">«{word.hint}»</span> : <span className="text-xs text-zinc-400">Sin pista: solo las rayitas.</span>}
+          </div>
+
+          {game.close.length ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+              Casi la tienen:
+              {game.close.slice(-4).map((c) => (
+                <StudioBadge key={c.id} tone="warning">
+                  @{c.username}
+                </StudioBadge>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap gap-2">
+            <StudioButton size="lg" variant="primary" disabled={busy("word-hint") || revealed.size >= hintMax} onClick={() => act({ action: "word_hint" }, "word-hint")}>
+              {busy("word-hint") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
+              Dar una letra
+              <span className="tabular-nums text-zinc-400">
+                {revealed.size}/{hintMax}
+              </span>
+            </StudioButton>
+            <StudioButton size="lg" disabled={busy("word-skip")} onClick={() => act({ action: "word_skip" }, "word-skip")}>
+              <SkipForward className="h-4 w-4" /> Nadie la sacó
+            </StudioButton>
+          </div>
+          {nextHintIn && game.autoHintSec ? (
+            <span className="-mt-2 text-[11px] text-zinc-400">Sale una letra sola en {Math.max(0, Math.ceil((Date.parse(nextHintIn.at) - now) / 1000))} s</span>
+          ) : null}
+
+          <GiveForm onGive={(username) => act({ action: "word_award", username, solve: true }, "word-give")} busy={busy("word-give")} />
+        </div>
+      );
+    }
+
+    if (game.phase === "solved" && game.solved) {
+      const s = game.solved;
+      const total = game.nextAt && game.solved.at ? Date.parse(game.nextAt) - Date.parse(game.solved.at) : 0;
+      const remaining = game.nextAt ? Math.max(0, Date.parse(game.nextAt) - now) : 0;
+      return (
+        <div className="flex flex-col gap-4">
+          {s.skipped ? (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-zinc-500">Nadie la sacó. La palabra era</span>
+              <div className="text-3xl font-bold tracking-wide text-zinc-950">{s.word.toUpperCase()}</div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+              <Avatar s={{ username: s.username ?? "?", avatarUrl: s.avatarUrl }} size={44} />
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate text-base font-semibold text-emerald-950">¡@{s.username} la atinó!</span>
+                <span className="text-xs text-emerald-800">
+                  {s.word.toUpperCase()} · +{s.points}
+                  {s.seconds != null ? ` · en ${s.seconds} s` : ""}
+                  {s.text ? ` · escribió «${s.text}»` : ""}
+                </span>
+              </div>
+            </div>
+          )}
+          {game.nextAt ? (
+            <div className="flex flex-col gap-1.5">
+              <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
+                <div className="h-full rounded-full bg-zinc-900 transition-[width] duration-1000 ease-linear" style={{ width: `${total > 0 ? (1 - remaining / total) * 100 : 100}%` }} />
+              </div>
+              <span className="text-xs text-zinc-500">La siguiente sale sola en {Math.ceil(remaining / 1000)} s</span>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <StudioButton size="lg" variant="primary" disabled={!left || busy("word-next")} onClick={() => act({ action: "word_next" }, "word-next")}>
+              <StepForward className="h-4 w-4" /> {left ? (game.nextAt ? "Siguiente ya" : "Siguiente palabra") : "Ya no quedan"}
+            </StudioButton>
+          </div>
+        </div>
+      );
+    }
+
+    if (game.phase === "waiting") {
+      return (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-zinc-500">{left ? "Esperando la siguiente" : "Se acabaron las palabras"}</span>
+            <span className="text-lg font-semibold text-zinc-950">
+              {left ? `Quedan ${left} ${left === 1 ? "palabra" : "palabras"}` : leader ? `Va ganando @${leader.username} con ${leader.points}` : "Nadie sumó puntos"}
+            </span>
+            {!left ? <span className="text-xs text-zinc-500">Agrega más palabras a la lista o termina el juego.</span> : null}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {left ? (
+              <StudioButton size="lg" variant="primary" disabled={busy("word-next")} onClick={() => act({ action: "word_next" }, "word-next")}>
+                <StepForward className="h-4 w-4" /> Siguiente palabra
+              </StudioButton>
+            ) : (
+              <StudioButton size="lg" variant="primary" disabled={!scores.length || busy("word-finish")} onClick={() => act({ action: "word_finish" }, "word-finish")}>
+                <Flag className="h-4 w-4" /> Terminar · gana @{leader?.username ?? "—"}
+              </StudioButton>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    if (game.phase === "finished") {
+      return (
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+            <Trophy className="h-8 w-8 shrink-0 text-amber-500" />
+            <div className="flex min-w-0 flex-col">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-amber-700">Ganador</span>
+              <span className="truncate text-xl font-bold text-zinc-950">@{leader?.username ?? "—"}</span>
+              <span className="text-xs text-amber-800">
+                {leader?.points ?? 0} puntos · {leader?.words ?? 0} {leader?.words === 1 ? "palabra" : "palabras"}
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <StudioButton size="lg" variant="primary" disabled={!game.words.length || busy("word-start")} onClick={() => act({ action: "word_start" }, "word-start")}>
+              <Play className="h-4 w-4" /> Juego nuevo
+            </StudioButton>
+            <StudioButton size="lg" disabled={busy("word-resume")} onClick={() => act({ action: "word_resume" }, "word-resume")}>
+              <Play className="h-4 w-4" /> Seguir este juego
+            </StudioButton>
+          </div>
+          <span className="-mt-2 text-[11px] text-zinc-400">«Juego nuevo» pone los puntos en cero y vuelve a usar la lista.</span>
+        </div>
+      );
+    }
+
+    // idle
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <span className="text-lg font-semibold text-zinc-950">{words.length ? `${words.length} ${words.length === 1 ? "palabra lista" : "palabras listas"}` : "Agrega tus palabras"}</span>
+          <span className="text-sm text-zinc-500">
+            {words.length
+              ? "Al empezar sale la primera. El primero que la escribe en el chat gana sus puntos (sin importar mayúsculas ni acentos)."
+              : wide
+                ? "Escríbelas en «Palabras» → (con pista si quieres) y luego empieza."
+                : "Escríbelas abajo en «Palabras» (con pista si quieres) y luego empieza."}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StudioBadge>{game.target ? `Gana con ${game.target} pts` : "Sin meta: tú terminas"}</StudioBadge>
+          <StudioBadge>{game.autoHintSec ? `Letra sola cada ${game.autoHintSec} s` : "Letras a mano"}</StudioBadge>
+          <StudioBadge>{game.autoNext ? "Siguiente sola" : "Siguiente a mano"}</StudioBadge>
+        </div>
+        <div>
+          <StudioButton size="lg" variant="primary" disabled={!game.words.length || busy("word-start")} onClick={() => act({ action: "word_start" }, "word-start")}>
+            {busy("word-start") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+            Empezar juego
+          </StudioButton>
+        </div>
+        {!game.active && game.words.length ? (
+          <span className="text-[11px] text-zinc-400">Al empezar se prende solo en OBS.</span>
+        ) : null}
+      </div>
+    );
+  })();
+
+  // ── Tabla de puntos ──
+  const board = (
+    <div className="rounded-xl border border-zinc-200 bg-white">
+      <SectionTitle
+        right={
+          <span className="text-[11px] text-zinc-400">
+            {game.target ? `Meta ${game.target} pts` : "Sin meta"}
+          </span>
+        }
+      >
+        Puntos{scores.length ? ` · ${scores.length}` : ""}
+      </SectionTitle>
+      {scores.length ? (
+        <ol className="divide-y divide-zinc-100">
+          {scores.map((s, i) => (
+            <li key={s.key} className="group flex items-center gap-2.5 px-3.5 py-2">
+              <span className="w-5 text-center text-xs font-semibold tabular-nums text-zinc-400">
+                {i === 0 ? <Crown className="mx-auto h-4 w-4 text-amber-500" /> : i + 1}
+              </span>
+              <Avatar s={s} />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-medium text-zinc-900">
+                  @{s.username}
+                  {s.streak >= 2 ? <span className="ml-1 text-xs">🔥{s.streak}</span> : null}
+                </span>
+                {game.target ? (
+                  <div className="mt-1 h-1 overflow-hidden rounded-full bg-zinc-100">
+                    <div className="h-full rounded-full bg-zinc-900" style={{ width: `${Math.min(100, (s.points / game.target) * 100)}%` }} />
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-zinc-400">
+                    {s.words} {s.words === 1 ? "palabra" : "palabras"}
+                  </span>
+                )}
+              </div>
+              <span className={`flex items-center gap-0.5 ${wide ? "opacity-0 transition-opacity group-hover:opacity-100" : ""}`}>
+                <StudioIconButton size="icon-sm" aria-label={`Quitar 1 punto a ${s.username}`} onClick={() => act({ action: "word_award", key: s.key, points: -1 }, `word-pt-${s.key}`)}>
+                  <Minus className="h-3.5 w-3.5" />
+                </StudioIconButton>
+                <StudioIconButton size="icon-sm" aria-label={`Sumar 1 punto a ${s.username}`} onClick={() => act({ action: "word_award", key: s.key, points: 1 }, `word-pt-${s.key}`)}>
+                  <Plus className="h-3.5 w-3.5" />
+                </StudioIconButton>
+              </span>
+              <span className="w-9 text-right text-lg font-bold tabular-nums text-zinc-950">{s.points}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className="px-3.5 py-6 text-center text-xs text-zinc-400">{started ? "Nadie ha atinado todavía." : "Aquí sale quién va ganando."}</div>
+      )}
+    </div>
+  );
+
+  // ── Controles secundarios del juego en curso ──
+  const secondary =
+    started && game.phase !== "finished" ? (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <StudioButton size="sm" variant="ghost" disabled={!game.log.length || busy("word-undo")} onClick={() => act({ action: "word_undo" }, "word-undo")}>
+          <Undo2 className="h-3.5 w-3.5" /> Deshacer último punto
+        </StudioButton>
+        {confirm === "finish" ? (
+          <>
+            <StudioButton size="sm" variant="danger" onClick={() => act({ action: "word_finish" }, "word-finish")}>
+              <Flag className="h-3.5 w-3.5" /> Sí, terminar · gana @{leader?.username ?? "—"}
+            </StudioButton>
+            <StudioButton size="sm" variant="ghost" onClick={() => setConfirm(null)}>
+              No
+            </StudioButton>
+          </>
+        ) : (
+          <StudioButton size="sm" variant="ghost" disabled={!scores.length} onClick={() => setConfirm("finish")}>
+            <Flag className="h-3.5 w-3.5" /> Terminar juego
+          </StudioButton>
+        )}
+      </div>
+    ) : null;
 
   return (
     <StudioCard className="w-full">
       {/* Encabezado */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-sm">{meta.icon}</span>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-zinc-900 text-sm">💬</span>
           <div className="flex min-w-0 flex-col">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-zinc-950">Adivina la palabra</h2>
-              <StudioBadge tone={game.active ? "success" : "neutral"} dot>
-                {game.active ? "En pantalla" : "Oculto"}
-              </StudioBadge>
-            </div>
-            <span className="truncate text-xs text-zinc-500">{loaded ? phaseLabel : "Cargando…"}</span>
+            <h2 className="text-sm font-semibold text-zinc-950">Adivina la palabra</h2>
+            <span className="truncate text-xs text-zinc-500">
+              {loaded ? (game.title ? `En pantalla: «${game.title}»` : "El primero que la escribe en el chat gana") : "Cargando…"}
+            </span>
           </div>
         </div>
-        <Switch on={game.active} disabled={busy("word-active")} label={game.active ? "Visible en OBS" : "Mostrar en OBS"} onChange={(on) => act({ action: "word_active", active: on }, "word-active")} />
-      </div>
-
-      <div className="border-b border-zinc-100 bg-zinc-50/80 px-4 py-2 text-xs text-zinc-500">
-        1 · Escribe la lista → 2 · Empezar juego → el primero que la escriba en el chat gana (sin importar mayúsculas ni acentos) → sale la siguiente sola.
+        <div className="flex items-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-1">
+          <StudioBadge tone={game.active ? "success" : "neutral"} dot>
+            {game.active ? "En OBS" : "Oculto"}
+          </StudioBadge>
+          <div className="w-12">
+            <Switch on={game.active} disabled={busy("word-active")} label="" onChange={(on) => act({ action: "word_active", active: on }, "word-active")} />
+          </div>
+        </div>
       </div>
 
       {error ? (
@@ -204,310 +537,422 @@ export default function WordGamePanel({
         </div>
       ) : null}
 
-      <div className={`grid gap-4 p-4 ${wide ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : ""}`}>
-        {/* ── En juego ── */}
+      <div className={`grid gap-4 p-4 ${wide ? "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" : ""}`}>
+        {/* Izquierda: mesa + puntos */}
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-4">
-            {game.phase === "playing" && word ? (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2 text-xs text-zinc-500">
-                  <span>Palabra en juego (solo tú la ves)</span>
-                  <span className="tabular-nums">
-                    ⏱ {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
+          <div className="rounded-xl border border-zinc-200 bg-white p-4">{stage}</div>
+          {secondary}
+          {board}
+        </div>
+
+        {/* Derecha: palabras + reglas */}
+        <div className="flex min-w-0 flex-col gap-3">
+          <WordList
+            words={words}
+            game={game}
+            defaultPoints={game.defaultPoints}
+            saving={busy("word-list")}
+            onSave={saveWords}
+            onShuffle={() => act({ action: "word_shuffle" }, "word-shuffle")}
+            onPlay={(id) => act({ action: "word_play", wordId: id }, `word-play-${id}`)}
+          />
+          <Rules game={game} onChange={settings} />
+          <More
+            game={game}
+            started={started}
+            confirmReset={confirm === "reset"}
+            onAskReset={() => setConfirm("reset")}
+            onReset={() => act({ action: "word_reset" }, "word-reset")}
+            onTitle={(title) => settings({ title })}
+            onTest={(username, text) => act({ action: "word_test_guess", username, text }, "word-test")}
+            testing={busy("word-test")}
+          />
+        </div>
+      </div>
+    </StudioCard>
+  );
+}
+
+// ─── Dársela a alguien ────────────────────────────────────────────────────
+
+function GiveForm({ onGive, busy }: { onGive: (username: string) => Promise<boolean>; busy: boolean }) {
+  const [value, setValue] = useState("");
+  return (
+    <form
+      className="flex flex-col gap-1.5"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const name = value.trim().replace(/^@+/, "");
+        if (name && (await onGive(name))) setValue("");
+      }}
+    >
+      <span className="text-[11px] text-zinc-400">¿Alguien la dijo distinto o en voz? Dale la palabra:</span>
+      <div className="flex gap-2">
+        <StudioInput value={value} onChange={(e) => setValue(e.target.value)} placeholder="@usuario" />
+        <StudioButton type="submit" disabled={!value.trim() || busy}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Dársela
+        </StudioButton>
+      </div>
+    </form>
+  );
+}
+
+// ─── Lista de palabras ────────────────────────────────────────────────────
+
+const splitAnswers = (text: string) =>
+  text
+    .split("/")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+function WordList({
+  words,
+  game,
+  defaultPoints,
+  saving,
+  onSave,
+  onShuffle,
+  onPlay,
+}: {
+  words: WordEntry[];
+  game: WordGameState;
+  defaultPoints: number;
+  saving: boolean;
+  onSave: (next: WordEntry[]) => Promise<void>;
+  onShuffle: () => void;
+  onPlay: (id: string) => void;
+}) {
+  const [word, setWord] = useState("");
+  const [hint, setHint] = useState("");
+  const [points, setPoints] = useState(defaultPoints);
+  const [paste, setPaste] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const wordInput = useRef<HTMLInputElement>(null);
+  const started = game.phase !== "idle";
+  const live = game.phase !== "idle" && game.phase !== "finished";
+
+  useEffect(() => setPoints(defaultPoints), [defaultPoints]);
+
+  const add = async () => {
+    const answers = splitAnswers(word);
+    if (!answers.length) return;
+    await onSave([...words, { id: `new-${Date.now()}`, answers, hint: hint.trim(), points: clampPoints(points) }]);
+    setWord("");
+    setHint("");
+    wordInput.current?.focus();
+  };
+
+  const addPasted = async () => {
+    const lines = pasteText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (!lines.length) return;
+    // «palabra», «palabra | pista» o «palabra | 3 | pista» (lo de antes también sirve).
+    const fresh: WordEntry[] = lines.flatMap((line, i) => {
+      const [w, ...rest] = line.split("|").map((s) => s.trim());
+      const answers = splitAnswers(w ?? "");
+      if (!answers.length) return [];
+      const num = rest.find((r) => /^\d+$/.test(r));
+      return [{ id: `paste-${Date.now()}-${i}`, answers, points: clampPoints(num ? Number(num) : defaultPoints), hint: rest.filter((r) => r !== num).join(" · ") }];
+    });
+    await onSave([...words, ...fresh]);
+    setPasteText("");
+    setPaste(false);
+  };
+
+  const update = (id: string, patch: Partial<WordEntry>) => onSave(words.map((w) => (w.id === id ? { ...w, ...patch } : w)));
+  const remove = (id: string) => onSave(words.filter((w) => w.id !== id));
+  const played = words.filter((w) => game.played.includes(w.id)).length;
+
+  return (
+    <div className="rounded-xl border border-zinc-200 bg-white">
+      <SectionTitle
+        right={
+          <span className="flex items-center gap-1">
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-400" /> : null}
+            <StudioButton size="xs" variant="ghost" onClick={() => setPaste((p) => !p)}>
+              <ClipboardPaste className="h-3.5 w-3.5" /> Pegar varias
+            </StudioButton>
+            <StudioButton size="xs" variant="ghost" disabled={words.length < 2} onClick={onShuffle}>
+              <Shuffle className="h-3.5 w-3.5" /> Mezclar
+            </StudioButton>
+          </span>
+        }
+      >
+        Palabras{words.length ? ` · ${words.length}${started ? ` (${played} jugadas)` : ""}` : ""}
+      </SectionTitle>
+
+      {/* Agregar una */}
+      <form
+        className="flex flex-col gap-2 border-b border-zinc-100 p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <div className="flex gap-2">
+          <StudioInput ref={wordInput} value={word} onChange={(e) => setWord(e.target.value)} placeholder="Palabra, ej. Luffy" aria-label="Palabra" />
+          <Stepper value={points} onChange={setPoints} label="puntos" />
+        </div>
+        <div className="flex gap-2">
+          <StudioInput value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Pista o adivinanza (opcional)" aria-label="Pista" />
+          <StudioButton type="submit" variant="primary" disabled={!splitAnswers(word).length}>
+            <Plus className="h-4 w-4" /> Agregar
+          </StudioButton>
+        </div>
+        <span className="text-[11px] text-zinc-400">Varias formas que valen: «Luffy / Monkey D Luffy». Enter para agregar.</span>
+      </form>
+
+      {paste ? (
+        <div className="flex flex-col gap-2 border-b border-zinc-100 bg-zinc-50/60 p-3">
+          <StudioTextarea
+            rows={5}
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+            placeholder={"Una por renglón. Con pista: «Zoro | Se pierde hasta en línea recta»\nLuffy\nZoro | Se pierde hasta en línea recta\nNami | 2 | Le encanta el dinero"}
+            className="font-mono text-xs"
+          />
+          <div className="flex justify-end gap-2">
+            <StudioButton size="sm" variant="ghost" onClick={() => setPaste(false)}>
+              Cancelar
+            </StudioButton>
+            <StudioButton size="sm" variant="primary" disabled={!pasteText.trim()} onClick={addPasted}>
+              Agregar {pasteText.split(/\r?\n/).filter((l) => l.trim()).length || ""}
+            </StudioButton>
+          </div>
+        </div>
+      ) : null}
+
+      {words.length ? (
+        <ol className="max-h-[22rem] divide-y divide-zinc-100 overflow-y-auto">
+          {words.map((w, i) => {
+            const isCurrent = w.id === game.currentId && game.phase === "playing";
+            const done = game.played.includes(w.id);
+            if (editing === w.id) {
+              return (
+                <li key={w.id} className="bg-zinc-50 px-3 py-2.5">
+                  <EditRow
+                    entry={w}
+                    onDone={async (patch) => {
+                      setEditing(null);
+                      if (patch) await update(w.id, patch);
+                    }}
+                  />
+                </li>
+              );
+            }
+            return (
+              <li key={w.id} className={`group flex items-center gap-2.5 px-3 py-2 ${isCurrent ? "bg-rose-50/60" : ""}`}>
+                <span className="w-5 shrink-0 text-right text-xs tabular-nums text-zinc-400">{i + 1}</span>
+                <button type="button" onClick={() => setEditing(w.id)} className="flex min-w-0 flex-1 flex-col text-left" title="Editar">
+                  <span className={`truncate text-sm font-medium ${done ? "text-zinc-400 line-through" : "text-zinc-900"}`}>
+                    {w.answers[0]}
+                    {w.answers.length > 1 ? <span className="ml-1.5 text-xs font-normal text-zinc-400">+{w.answers.length - 1}</span> : null}
                   </span>
-                </div>
-                <div className="text-3xl font-semibold tracking-wide text-zinc-950">{word.answers[0].toUpperCase()}</div>
-                {word.answers.length > 1 ? <div className="text-xs text-zinc-500">También vale: {word.answers.slice(1).join(", ")}</div> : null}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <StudioBadge tone="info">+{word.points} pts</StudioBadge>
-                  <StudioBadge>
-                    Letras {hintsShown}/{hintMax}
+                  {w.hint ? <span className="truncate text-xs text-zinc-500">{w.hint}</span> : null}
+                </button>
+                <span className="shrink-0 text-xs font-medium tabular-nums text-zinc-500">+{w.points}</span>
+                {isCurrent ? (
+                  <StudioBadge tone="live" dot>
+                    Ahora
                   </StudioBadge>
-                  {game.close.length ? <StudioBadge tone="warning">Casi: {game.close.slice(-3).map((c) => `@${c.username}`).join(", ")}</StudioBadge> : null}
-                </div>
-                {word.hint ? <div className="text-sm italic text-zinc-600">«{word.hint}»</div> : null}
-              </div>
-            ) : game.phase === "solved" || game.phase === "waiting" ? (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs text-zinc-500">{game.solved?.skipped ? "La palabra era" : "Última palabra"}</span>
-                <div className="text-2xl font-semibold text-zinc-950">{game.solved?.word.toUpperCase() ?? "—"}</div>
-                {game.solved && !game.solved.skipped ? (
-                  <div className="text-sm text-zinc-600">
-                    @{game.solved.username} +{game.solved.points}
-                    {game.solved.text ? <span className="text-zinc-400"> · escribió «{game.solved.text}»</span> : null}
-                    {game.solved.seconds != null ? <span className="text-zinc-400"> · {game.solved.seconds} s</span> : null}
-                  </div>
+                ) : live ? (
+                  <StudioButton size="xs" variant="ghost" onClick={() => onPlay(w.id)}>
+                    <Play className="h-3 w-3" /> {done ? "Repetir" : "Jugar"}
+                  </StudioButton>
                 ) : null}
-                {game.phase === "solved" && game.nextAt ? (
-                  <span className="text-xs text-zinc-500">La siguiente sale en {Math.max(0, Math.ceil((Date.parse(game.nextAt) - now) / 1000))} s</span>
-                ) : (
-                  <span className="text-xs text-zinc-500">{left ? `Quedan ${left}. Dale «Siguiente» cuando estés listo.` : "Ya no quedan palabras: agrega más o termina el juego."}</span>
-                )}
-              </div>
-            ) : game.phase === "finished" ? (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-xs text-zinc-500">Ganador</span>
-                <div className="text-2xl font-semibold text-zinc-950">🏆 @{scores[0]?.username ?? "—"}</div>
-                <span className="text-sm text-zinc-600">{scores[0]?.points ?? 0} puntos</span>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-1 text-sm text-zinc-600">
-                <span className="font-medium text-zinc-900">Listo para empezar</span>
-                <span className="text-xs text-zinc-500">
-                  {game.words.length ? `${game.words.length} palabras. Al empezar, los puntos van en cero.` : "Primero agrega palabras a la lista →"}
-                </span>
-              </div>
-            )}
+                {!isCurrent ? (
+                  <StudioIconButton size="icon-sm" aria-label={`Quitar ${w.answers[0]}`} className="opacity-0 transition-opacity group-hover:opacity-100" onClick={() => remove(w.id)}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </StudioIconButton>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <div className="px-3 py-6 text-center text-xs text-zinc-400">Todavía no hay palabras.</div>
+      )}
+    </div>
+  );
+}
+
+function EditRow({ entry, onDone }: { entry: WordEntry; onDone: (patch: Partial<WordEntry> | null) => void }) {
+  const [word, setWord] = useState(entry.answers.join(" / "));
+  const [hint, setHint] = useState(entry.hint);
+  const [points, setPoints] = useState(entry.points);
+  const save = () => {
+    const answers = splitAnswers(word);
+    if (!answers.length) return onDone(null);
+    const same = answers.join("/") === entry.answers.join("/") && hint.trim() === entry.hint && points === entry.points;
+    onDone(same ? null : { answers, hint: hint.trim(), points: clampPoints(points) });
+  };
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onDone(null);
+      }}
+    >
+      <div className="flex gap-2">
+        <StudioInput autoFocus value={word} onChange={(e) => setWord(e.target.value)} aria-label="Palabra" />
+        <Stepper value={points} onChange={setPoints} label="puntos" />
+      </div>
+      <div className="flex gap-2">
+        <StudioInput value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Pista (opcional)" aria-label="Pista" />
+        <StudioButton type="submit" variant="primary">
+          Listo
+        </StudioButton>
+      </div>
+    </form>
+  );
+}
+
+// ─── Reglas ───────────────────────────────────────────────────────────────
+
+function Rules({ game, onChange }: { game: WordGameState; onChange: (patch: Record<string, unknown>) => void }) {
+  const [target, setTarget] = useState(game.target ? String(game.target) : "");
+  useEffect(() => setTarget(game.target ? String(game.target) : ""), [game.target]);
+  const commitTarget = () => {
+    const next = target.trim() === "" ? null : Number(target);
+    if (next !== game.target) onChange({ target: next });
+  };
+  return (
+    <div className="rounded-xl border border-zinc-200 bg-white">
+      <SectionTitle>Reglas</SectionTitle>
+      <div className="flex flex-col gap-3 p-3.5">
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex flex-col">
+            <span className="text-xs font-medium text-zinc-800">Puntos por palabra</span>
+            <span className="text-[11px] text-zinc-400">Para las que agregues</span>
+          </span>
+          <Stepper value={game.defaultPoints} onChange={(n) => onChange({ defaultPoints: n })} label="puntos por palabra" />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex flex-col">
+            <span className="text-xs font-medium text-zinc-800">Gana el primero en llegar a</span>
+            <span className="text-[11px] text-zinc-400">Vacío = tú decides cuándo termina</span>
+          </span>
+          <div className="flex items-center gap-1.5">
+            <StudioInput
+              type="number"
+              inputMode="numeric"
+              min={1}
+              className="w-20 text-right tabular-nums"
+              placeholder="—"
+              value={target}
+              onChange={(e) => setTarget(e.target.value)}
+              onBlur={commitTarget}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            />
+            <span className="text-xs text-zinc-500">pts</span>
           </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span className="flex flex-col">
+            <span className="text-xs font-medium text-zinc-800">Destapar una letra sola cada</span>
+            <span className="text-[11px] text-zinc-400">Hasta la mitad de la palabra. También puedes darlas a mano.</span>
+          </span>
+          <StudioSegmented<number>
+            fullWidth
+            value={HINT_OPTIONS.some((o) => o.value === game.autoHintSec) ? game.autoHintSec : -1}
+            onChange={(v) => onChange({ autoHintSec: v })}
+            options={HINT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+          />
+        </div>
+        <div className="flex flex-col divide-y divide-zinc-100 border-t border-zinc-100 pt-1">
+          <Switch on={game.showMask} label="Mostrar rayitas _ _ _" hint="El chat ve cuántas letras tiene" onChange={(on) => onChange({ showMask: on })} />
+          <Switch on={game.autoNext} label="Siguiente palabra sola" hint="Unos segundos después de que alguien atina" onChange={(on) => onChange({ autoNext: on })} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
-          {/* Botones */}
-          <div className="flex flex-wrap gap-2">
-            {game.phase === "idle" || game.phase === "finished" ? (
-              <StudioButton variant="primary" disabled={!game.words.length || busy("word-start")} onClick={() => act({ action: "word_start" }, "word-start")}>
-                {busy("word-start") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                {game.phase === "finished" ? "Juego nuevo" : "Empezar juego"}
-              </StudioButton>
-            ) : null}
-            {game.phase === "playing" ? (
-              <>
-                <StudioButton disabled={busy("word-hint") || hintsShown >= hintMax} onClick={() => act({ action: "word_hint" }, "word-hint")}>
-                  <Lightbulb className="h-4 w-4" /> Dar letra
-                </StudioButton>
-                <StudioButton disabled={busy("word-skip")} onClick={() => act({ action: "word_skip" }, "word-skip")}>
-                  <SkipForward className="h-4 w-4" /> Pasar (nadie)
-                </StudioButton>
-              </>
-            ) : null}
-            {game.phase === "solved" || game.phase === "waiting" ? (
-              <StudioButton variant="primary" disabled={!left || busy("word-next")} onClick={() => act({ action: "word_next" }, "word-next")}>
-                <StepForward className="h-4 w-4" /> Siguiente
-              </StudioButton>
-            ) : null}
-            {started && game.phase !== "finished" ? (
-              <StudioButton disabled={!game.log.length || busy("word-undo")} onClick={() => act({ action: "word_undo" }, "word-undo")}>
-                <Undo2 className="h-4 w-4" /> Deshacer
-              </StudioButton>
-            ) : null}
-            {game.phase === "finished" ? (
-              <StudioButton disabled={busy("word-resume")} onClick={() => act({ action: "word_resume" }, "word-resume")}>
-                <Play className="h-4 w-4" /> Seguir jugando
-              </StudioButton>
-            ) : null}
-            {started && game.phase !== "finished" ? (
-              confirm === "finish" ? (
-                <StudioButton variant="danger" onClick={() => act({ action: "word_finish" }, "word-finish")}>
-                  <Flag className="h-4 w-4" /> ¿Terminar? Gana @{scores[0]?.username ?? "—"}
-                </StudioButton>
-              ) : (
-                <StudioButton disabled={!scores.length} onClick={() => setConfirm("finish")}>
-                  <Flag className="h-4 w-4" /> Terminar juego
-                </StudioButton>
-              )
-            ) : null}
-          </div>
+// ─── Más opciones ─────────────────────────────────────────────────────────
 
-          {/* Dársela a alguien (el chat la escribió distinto) */}
-          {game.phase === "playing" ? (
-            <form
-              className="flex gap-2"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!giveTo.trim()) return;
-                if (await act({ action: "word_award", username: giveTo.trim(), solve: true }, "word-give")) setGiveTo("");
-              }}
-            >
-              <StudioInput value={giveTo} onChange={(e) => setGiveTo(e.target.value)} placeholder="@usuario que sí la atinó" />
-              <StudioButton type="submit" disabled={!giveTo.trim() || busy("word-give")}>
-                Dársela
-              </StudioButton>
-            </form>
-          ) : null}
+function More({
+  game,
+  started,
+  confirmReset,
+  onAskReset,
+  onReset,
+  onTitle,
+  onTest,
+  testing,
+}: {
+  game: WordGameState;
+  started: boolean;
+  confirmReset: boolean;
+  onAskReset: () => void;
+  onReset: () => void;
+  onTitle: (title: string) => void;
+  onTest: (username: string, text: string) => Promise<boolean>;
+  testing: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState(game.title);
+  const [testUser, setTestUser] = useState("prueba");
+  const [testText, setTestText] = useState("");
+  useEffect(() => setTitle(game.title), [game.title]);
+  return (
+    <div className="rounded-xl border border-zinc-200 bg-white">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-zinc-800">
+        Más opciones
+        <ChevronDown className={`h-4 w-4 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open ? (
+        <div className="flex flex-col gap-4 border-t border-zinc-100 p-3.5">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-zinc-800">Título en pantalla</span>
+            <StudioInput
+              value={title}
+              maxLength={40}
+              placeholder="Adivina la palabra"
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={() => title.trim() !== game.title && onTitle(title)}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            />
+          </label>
 
-          {/* Tabla */}
-          <div className="rounded-xl border border-zinc-200">
-            <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2">
-              <span className="text-xs font-medium text-zinc-700">Puntos</span>
-              <span className="text-[11px] text-zinc-400">
-                {game.target ? `Meta: ${game.target} pts` : "Sin meta: tú decides cuándo termina"}
-              </span>
+          <form
+            className="flex flex-col gap-1.5"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (testText.trim() && (await onTest(testUser, testText))) setTestText("");
+            }}
+          >
+            <span className="text-xs font-medium text-zinc-800">Probar como si fuera el chat</span>
+            <div className="flex gap-2">
+              <StudioInput className="w-28" value={testUser} onChange={(e) => setTestUser(e.target.value)} placeholder="usuario" />
+              <StudioInput value={testText} onChange={(e) => setTestText(e.target.value)} placeholder="ej. es luffy!" />
+              <StudioButton type="submit" disabled={testing || !testText.trim()}>
+                Enviar
+              </StudioButton>
             </div>
-            {scores.length ? (
-              <ol className="divide-y divide-zinc-100">
-                {scores.map((s, i) => (
-                  <li key={s.key} className="flex items-center gap-2.5 px-3 py-2">
-                    <span className="w-5 text-center text-xs tabular-nums text-zinc-400">{i === 0 ? "👑" : i + 1}</span>
-                    {s.avatarUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={s.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover" />
-                    ) : (
-                      <span className="grid h-7 w-7 place-items-center rounded-full bg-zinc-100 text-xs uppercase text-zinc-500">{s.username.slice(0, 1)}</span>
-                    )}
-                    <span className="min-w-0 flex-1 truncate text-sm text-zinc-900">
-                      @{s.username}
-                      {s.streak >= 2 ? <span className="ml-1 text-xs">🔥{s.streak}</span> : null}
-                    </span>
-                    <span className="text-xs text-zinc-400 tabular-nums">{s.words} palabras</span>
-                    <span className="w-8 text-right text-sm font-semibold tabular-nums text-zinc-950">{s.points}</span>
-                    <StudioIconButton size="icon-sm" aria-label="Quitar 1 punto" onClick={() => act({ action: "word_award", key: s.key, points: -1 }, `word-pt-${s.key}`)}>
-                      <Minus className="h-3.5 w-3.5" />
-                    </StudioIconButton>
-                    <StudioIconButton size="icon-sm" aria-label="Sumar 1 punto" onClick={() => act({ action: "word_award", key: s.key, points: 1 }, `word-pt-${s.key}`)}>
-                      <Plus className="h-3.5 w-3.5" />
-                    </StudioIconButton>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <div className="px-3 py-4 text-center text-xs text-zinc-400">Nadie tiene puntos todavía.</div>
-            )}
-          </div>
+            <span className="text-[11px] text-zinc-400">Suma puntos de verdad: úsalo antes del live y luego borra los puntos.</span>
+          </form>
 
           {started ? (
-            confirm === "reset" ? (
-              <StudioButton variant="danger-ghost" size="sm" onClick={() => act({ action: "word_reset" }, "word-reset")}>
-                <RotateCcw className="h-3.5 w-3.5" /> ¿Borrar todos los puntos? La lista se queda
+            confirmReset ? (
+              <StudioButton variant="danger" size="sm" className="self-start" onClick={onReset}>
+                <RotateCcw className="h-3.5 w-3.5" /> Sí, borrar todos los puntos (la lista se queda)
               </StudioButton>
             ) : (
-              <StudioButton variant="ghost" size="sm" className="self-start" onClick={() => setConfirm("reset")}>
-                <RotateCcw className="h-3.5 w-3.5" /> Borrar puntos y volver a armar
+              <StudioButton variant="danger-ghost" size="sm" className="self-start" onClick={onAskReset}>
+                <RotateCcw className="h-3.5 w-3.5" /> Borrar puntos y volver a empezar
               </StudioButton>
             )
           ) : null}
         </div>
-
-        {/* ── Palabras y ajustes ── */}
-        <div className="flex min-w-0 flex-col gap-3">
-          <StudioSegmented<WordMode>
-            fullWidth
-            value={game.mode}
-            onChange={(mode) => settings({ mode })}
-            options={(Object.keys(WORD_MODE_META) as WordMode[]).map((m) => ({ value: m, label: `${WORD_MODE_META[m].icon} ${WORD_MODE_META[m].label}` }))}
-          />
-
-          <div className="grid grid-cols-2 gap-2">
-            <StudioField label="Puntos por palabra" hint="Si el renglón no dice otros">
-              <StudioInput
-                type="number"
-                min={1}
-                max={100}
-                defaultValue={game.defaultPoints}
-                key={`dp-${game.defaultPoints}`}
-                onBlur={(e) => Number(e.target.value) !== game.defaultPoints && settings({ defaultPoints: Number(e.target.value) })}
-              />
-            </StudioField>
-            <StudioField label="Meta de puntos" hint="Vacío = terminas tú">
-              <StudioInput
-                type="number"
-                min={1}
-                placeholder="Sin meta"
-                defaultValue={game.target ?? ""}
-                key={`t-${game.target}`}
-                onBlur={(e) => (e.target.value === "" ? null : Number(e.target.value)) !== game.target && settings({ target: e.target.value === "" ? null : Number(e.target.value) })}
-              />
-            </StudioField>
-            <StudioField label="Letras de pista">
-              <StudioSelect value={String(game.autoHintSec)} onChange={(e) => settings({ autoHintSec: Number(e.target.value) })}>
-                {HINT_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </StudioSelect>
-            </StudioField>
-            <StudioField label="Título en pantalla">
-              <StudioInput
-                placeholder={meta.title}
-                defaultValue={game.title}
-                key={`title-${game.title}`}
-                maxLength={40}
-                onBlur={(e) => e.target.value.trim() !== game.title && settings({ title: e.target.value })}
-              />
-            </StudioField>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Switch on={game.showMask} label="Mostrar rayitas _ _ _" onChange={(on) => settings({ showMask: on })} />
-            <Switch on={game.autoNext} label="Siguiente sola" onChange={(on) => settings({ autoNext: on })} />
-          </div>
-
-          <StudioField label="Lista de palabras" hint="Una por renglón: respuesta / otra forma | puntos | pista. Se guarda sola.">
-            <StudioTextarea
-              rows={wide ? 8 : 6}
-              value={listText}
-              placeholder={EXAMPLE}
-              onChange={(e) => {
-                listDirty.current = true;
-                setListText(e.target.value);
-              }}
-              onFocus={() => {
-                listFocused.current = true;
-              }}
-              onBlur={() => {
-                listFocused.current = false;
-                if (!listDirty.current) setListText(serverList.current);
-              }}
-              className="font-mono text-xs"
-            />
-          </StudioField>
-
-          {game.words.length ? (
-            <div className="rounded-xl border border-zinc-200">
-              <div className="flex items-center justify-between border-b border-zinc-100 px-3 py-2">
-                <span className="text-xs font-medium text-zinc-700">
-                  {game.words.length} palabras · {game.played.length} jugadas
-                </span>
-                <StudioButton size="xs" variant="ghost" disabled={busy("word-shuffle")} onClick={() => act({ action: "word_shuffle" }, "word-shuffle")}>
-                  <Shuffle className="h-3.5 w-3.5" /> Mezclar
-                </StudioButton>
-              </div>
-              <ol className="max-h-64 divide-y divide-zinc-100 overflow-y-auto">
-                {game.words.map((w, i) => {
-                  const isCurrent = w.id === game.currentId && game.phase === "playing";
-                  const done = game.played.includes(w.id);
-                  return (
-                    <li key={w.id} className={`flex items-center gap-2 px-3 py-1.5 text-sm ${isCurrent ? "bg-sky-50" : ""}`}>
-                      <span className="w-5 text-right text-xs tabular-nums text-zinc-400">{i + 1}</span>
-                      <span className={`min-w-0 flex-1 truncate ${done ? "text-zinc-400 line-through" : "text-zinc-900"}`}>
-                        {w.answers[0]}
-                        {w.hint ? <span className="ml-1.5 text-xs text-zinc-400">· {w.hint}</span> : null}
-                      </span>
-                      <span className="text-xs tabular-nums text-zinc-500">+{w.points}</span>
-                      {isCurrent ? (
-                        <StudioBadge tone="info" dot>
-                          En juego
-                        </StudioBadge>
-                      ) : started && game.phase !== "finished" ? (
-                        <StudioButton size="xs" variant="ghost" onClick={() => act({ action: "word_play", wordId: w.id }, `word-play-${w.id}`)}>
-                          {done ? "Repetir" : "Jugar"}
-                        </StudioButton>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          ) : null}
-
-          {/* Probar sin chat */}
-          <details className="rounded-xl border border-dashed border-zinc-200 px-3 py-2">
-            <summary className="cursor-pointer text-xs font-medium text-zinc-600">Probar como si fuera el chat</summary>
-            <form
-              className="mt-2 flex gap-2"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!testText.trim()) return;
-                if (await act({ action: "word_test_guess", username: testUser, text: testText }, "word-test")) setTestText("");
-              }}
-            >
-              <StudioInput className="w-28" value={testUser} onChange={(e) => setTestUser(e.target.value)} placeholder="usuario" />
-              <StudioInput value={testText} onChange={(e) => setTestText(e.target.value)} placeholder="mensaje, ej. es luffy!" />
-              <StudioButton type="submit" disabled={busy("word-test")}>
-                Enviar
-              </StudioButton>
-            </form>
-            <p className="mt-1.5 text-[11px] text-zinc-400">Suma puntos de verdad a ese usuario: úsalo antes del live y luego «Borrar puntos».</p>
-          </details>
-        </div>
-      </div>
-    </StudioCard>
+      ) : null}
+    </div>
   );
 }

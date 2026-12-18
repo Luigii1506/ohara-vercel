@@ -48,6 +48,7 @@ import {
   EXT_LATEST_VERSION,
 } from "@/components/shipping/extensionBridge";
 import { customerHref } from "@/lib/customers/links";
+import { unpackedOf } from "@/lib/sales/packing";
 import type { AddressFieldErrors, JtGuidePayload, Parcel, ParcelPreset } from "@/lib/shipping/address";
 import { guideRemarks, LABEL_REMARKS_MAX, type ContentProduct, type DeclaredLine } from "@/lib/shipping/address";
 import { matchColonia } from "@/lib/shipping/colonia";
@@ -638,6 +639,7 @@ function BuyerRow({
           <StudioBadge tone={badge.tone} dot title={badge.title}>
             {badge.text}
           </StudioBadge>
+          <UnpackedBadge sales={buyer.sales} />
         </div>
         <span className="text-xs text-zinc-500 tabular-nums">
           {buyer.sales.length} venta{buyer.sales.length === 1 ? "" : "s"} · {mxn(buyer.totalMxn)} ·{" "}
@@ -700,6 +702,7 @@ function ShipmentRow({
               Ya se mandó a J&T · sin guía
             </StudioBadge>
           ) : null}
+          {shipment.status !== "created" ? <UnpackedBadge sales={shipment.sales} /> : null}
         </div>
         <span className="truncate text-xs text-zinc-500 tabular-nums">
           {parcelText(shipment.parcel, presets)} ·{" "}
@@ -755,6 +758,35 @@ export function Section({ title, action, children }: { title: string; action?: R
   );
 }
 
+/**
+ * Aviso (no bloquea) si la caja lleva cartas de Mystery o Carpeta que todavía no se empacan (dueño 2026-12-17): J&T no
+ * espera al empaque y así se iba un paquete incompleto. Lo del stream no cuenta (se prepara en el live).
+ */
+function UnpackedBadge({ sales }: { sales: BoardSale[] }) {
+  const n = unpackedOf(sales);
+  if (!n) return null;
+  return (
+    <StudioBadge tone="warning" title="Cartas de Mystery o Carpeta que todavía no marcas como empacadas en Empaque">
+      ⚠ Faltan {n} por empacar
+    </StudioBadge>
+  );
+}
+
+function UnpackedBanner({ sales, name }: { sales: BoardSale[]; name: string }) {
+  const n = unpackedOf(sales);
+  if (!n) return null;
+  return (
+    <div className="px-4 pt-4">
+      <StudioBanner tone="warning">
+        Faltan <b>{n}</b> carta{n === 1 ? "" : "s"} por empacar (Mystery o Carpeta). Revisa que estén en la caja antes de mandarla.{" "}
+        <Link href={`/studio/pedidos?q=${encodeURIComponent(name)}`} className="font-semibold underline">
+          Ir a Empaque
+        </Link>
+      </StudioBanner>
+    </div>
+  );
+}
+
 function SaleList({
   sales,
   picked,
@@ -786,8 +818,14 @@ function SaleList({
               </span>
               <span className="truncate text-xs text-zinc-500">
                 {sale.origin} · {shortDate(sale.at)}
-                {sale.packedAt ? " · empacada" : ""}
+                {sale.unpacked ? null : sale.packedAt ? " · empacada" : ""}
               </span>
+              {sale.unpacked ? (
+                <span className="truncate text-[11px] font-medium text-amber-700">
+                  ⚠ {sale.items.length > 1 && sale.unpacked < sale.items.length ? `faltan ${sale.unpacked} de ${sale.items.length}` : "falta"} por
+                  empacar
+                </span>
+              ) : null}
               {sale.items.length > 1 ? (
                 <span className="truncate text-[11px] text-zinc-400">{sale.items.map((i) => i.code ?? i.name).join(" · ")}</span>
               ) : null}
@@ -865,6 +903,7 @@ function BuyerPanel({
           ))}
         </StudioSelect>
       </Section>
+      <UnpackedBanner sales={buyer.sales.filter((s) => picked.has(s.key))} name={buyer.palmstreet?.username ?? buyer.name} />
       <Section title={`Contenido · ${keys.length} de ${buyer.sales.length}`}>
         <SaleList
           sales={buyer.sales}
@@ -1203,6 +1242,10 @@ export function ShipmentPanel({
             )}
           </StudioBanner>
         </div>
+      ) : null}
+
+      {shipment.status !== "created" ? (
+        <UnpackedBanner sales={shipment.sales} name={shipment.palmstreet?.username ?? shipment.name} />
       ) : null}
 
       <Section

@@ -80,8 +80,12 @@ const ago = (iso: string | null) => {
 
 type DupGroup = { key: string; main: CustomerListItem; others: CustomerListItem[] };
 const NOT_SAME_KEY = "ohara-studio-not-same";
+/**
+ * Nombre comparable: sin mayúsculas, acentos, espacios, guiones bajos, puntos ni @ (dueño 2026-12-17: «Che_ques» y
+ * «cheques», «Gera dewitt» y «GeraDeWitt» son la misma persona). Solo sugiere: unir sigue siendo a mano.
+ */
 const nameKeys = (c: CustomerListItem) =>
-  Array.from(new Set([c.name, ...c.identities.filter((i) => i.kind !== "g").map((i) => i.label)].map(norm).map((n) => n.replace(/^@+/, "").trim())))
+  Array.from(new Set([c.name, ...c.identities.filter((i) => i.kind !== "g").map((i) => i.label)].map((n) => norm(n).replace(/[^a-z0-9]/g, ""))))
     .filter((n) => n.length >= 3);
 const weight = (c: CustomerListItem) =>
   (c.identities.some((i) => i.kind === "ps") ? 1e9 : 0) + c.stats.salesCount * 1000 + c.messages;

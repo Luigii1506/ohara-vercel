@@ -526,13 +526,13 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
 - Admin (`components/mystery/MysteryAdminClient.tsx`): arriba siempre el pool elegido (selector), el interruptor
   «Vendiendo / Pausado», ⚙️ Ajustes (panel: datos del pool, regresar a la carpeta / cerrar / borrar), barra de progreso, números clave y
   avisos de una línea que se resuelven ahí (p. ej. «Sí las tengo»). Salud = puntos del encabezado (tocar = detalle).
-  Pestañas en el orden de trabajo (`?tab=`, al abrir se elige sola): Agregar (carpeta | catálogo | **Sobres y productos**:
+  Pestañas en el orden de trabajo (`?tab=`, al abrir se elige sola; el botón «Empaque» de la barra lleva a Pedidos → Empaque
+  `?channel=mystery`, dueño 2026-12-17: un solo lugar para empacar; `?tab=empaque` redirige): Agregar (carpeta | catálogo | **Sobres y productos**:
   premio que no es carta —sobre sellado OP13, EB05…— con nombre, código, imagen por link, valor MXN y cantidad; `op: add_product`
   → `addMysteryProduct`: filas sin `cardId` ni carpeta, `rarity = MYSTERY_PRODUCT_RARITY` ("Sellado"), entran `AVAILABLE`, sin
   avisos de repetidas; overlay, carrusel y /mystery pintan su imagen completa (`object-contain`); `?folder=…#armar`) ·
   Cartas (filtros, «La tengo») · **Overlay** (TODO lo de pantalla, decisión del dueño 2026-12-15: vista previa + compras de
-  prueba, interruptores En OBS —videos, «quedan N», carrusel— y los videos de Ohara chan; `?tab=videos|probar` llegan aquí) · Ventas (buscador) · Empaque (1 · Sacar de la carpeta en orden pág/fila/col, 2 · Por
-  comprador con «Empacar todo» = `pack` con `drawIds`). Crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
+  prueba, interruptores En OBS —videos, «quedan N», carrusel— y los videos de Ohara chan; `?tab=videos|probar` llegan aquí) · Ventas (buscador). Crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
   con «Devolver al pool» (cancelaciones). Un pool con sorteos no se borra (se cierra). Cada carta dice a quién le salió;
   cada fila del registro se abre con TODO de la compra (comprador e id, orden, pago/estado en Palmstreet, horas, si OBS
   la mostró) y dónde está la carta en la carpeta: reservas `reserved:mystery-<poolId>` (ver Apartados).
@@ -546,7 +546,7 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   - «Armar desde la carpeta» (`add_from_list`, `listFolderCardsForMystery` = toda la carpeta): cada fila = 1 copia física
     con su lugar; bloquea las filas (`FOR UPDATE`), rechaza vendidas/faltantes/apartadas/ya en un pool/cantidad ≠ 1 y la
     aparta como reserva del pool. Quitar la copia libera la reserva. Avisa «N lugares con esta carta: ¿de verdad tienes N?».
-  - «Lista de empaque»: por comprador, código grande + lugar en la carpeta + orden, palomita `packedAt` (`pack`).
+  - Empaque: en Studio → Pedidos (carta por carta con su lugar en la carpeta, `MysteryDraw.packedAt`).
 - **La carpeta es el inventario físico** (conectada al pool por `MysteryPoolCard.listCardId` + la reserva):
   - Sale en un sobre → `markFolderSold`: la reserva pasa a `PAID` («Mystery: le salió a @x») y la fila queda `isSold`
     (precio = el de la reserva). Sobre devuelto/cancelado → `unmarkFolderSold` (vuelve reservada). El sandbox no la toca.
@@ -635,7 +635,7 @@ Generar guía / Envíos J&T).
   canceladas/reembolsadas ni `sandbox-local`), **mystery** (orden con MysteryDraw: una venta por orden con sus cartas; sin
   devueltas) y **folder** (UserListClaim `PAID`, sin reservas `reserved:`; pesos del link de Mercado Pago si lo hubo).
 - Estado: `SaleFulfillment` (`saleKey` = `stream:<orderId>` | `mystery:<orderId>` | `folder:<claimId>`: `packedAt`, `shippedAt`,
-  `trackingNumber`). El empacado de Mystery es `MysteryDraw.packedAt` (el mismo de /studio/mystery → Empaque).
+  `trackingNumber`). El empacado de Mystery es `MysteryDraw.packedAt` (solo se marca aquí; el botón Empaque de /studio/mystery trae aquí).
 - Compradores = Clientes (ver abajo): cada venta trae su cuenta (`sourceBuyerKey`) y se agrupa por `c:<customerId>`.
   Se unen A MANO («Es la misma persona» = `mergeCustomers`; «Separar» = `splitIdentity`). Mismo nombre en otro canal =
   solo sugerencia con botón «Unir». `SaleBuyerAlias` es obsoleta (el backfill la convierte).
@@ -662,8 +662,8 @@ de aquí ve a la persona completa: unir o hacer VIP afecta a toda la app.
 - **Lista** (`listCustomers` → `GET /api/admin/customers` = `{ customers, vips }`): también crea el cliente de cada
   `LiveViewer` (quien solo platica tiene ficha). Filtros Todos · Compraron · Por enviar · VIP · En el chat · Con notas ·
   !olvidame (`?filter=`), orden (recientes, gastado, mensajes, lives, nuevos) y el resumen de Muse en cada fila.
-  «¿Son la misma persona?»: clientes distintos con el mismo nombre (la cuenta web o el invitado usan su usuario de
-  Palmstreet). «Unir» pasa los demás al de Palmstreet con más compras; «No son la misma» se recuerda en el navegador
+  «¿Son la misma persona?»: clientes distintos con el mismo nombre, sin importar mayúsculas, acentos, espacios, guiones
+  bajos ni puntos («Che_ques» = «cheques»; la cuenta web o el invitado usan su usuario de Palmstreet). «Unir» pasa los demás al de Palmstreet con más compras; «No son la misma» se recuerda en el navegador
   (`ohara-studio-not-same`). Nunca se une solo.
 - **Ficha** `lib/customers/profile.ts` + `app/api/admin/customers/[ref]` (GET; POST `op: notes | rename | merge | split | vip
   | muse`). `/studio/clientes/<id o cuenta>`: con una cuenta (`ps:…`, `?name=`) crea el cliente y salta a su id. Pestañas
@@ -743,6 +743,9 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     `opened` = ya se mandó a J&T con «Número de pedido del cliente» = `OHARA-<shipment.id>`, con aviso «sin guía» o «Guía X ·
     falta imprimir»; sin etapa «En J&T», dueño 2026-12-17) → **Enviadas** (`created`: la extensión trajo la guía YA IMPRESA o
     recogida → `setShipped` de esas ventas; con guía sin imprimir se queda en Preparadas con su número. Guía a mano = enviada).
+  - **«⚠ Faltan N por empacar»** (dueño 2026-12-17; `BoardSale.unpacked`, `unpackedOf` en `lib/sales/packing.ts`): en Por
+    preparar, Preparadas y el panel del envío, si la caja lleva cartas de Mystery/Carpeta sin empacar (link «Ir a Empaque»).
+    Solo avisa, no bloquea; el stream no cuenta.
   - Destino al momento: guardada > la de Palmstreet (sin teléfono) > escrita para el envío (`source`); `missing` dice qué falta.
     Corregir en el panel guarda la dirección del comprador (`upsertAddress`).
   - Mandar a J&T: varios = Excel de «Pedido múltiple» (`lib/shipping/jtExcel.ts`, plantilla «sin remitente», .xls BIFF8;

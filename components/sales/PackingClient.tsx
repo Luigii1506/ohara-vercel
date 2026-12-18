@@ -326,6 +326,7 @@ export default function PackingClient() {
                     <SaleLine
                       sale={sale}
                       buyer={buyerName(sale)}
+                      large
                       busy={busy === sale.key}
                       onToggle={() =>
                         pack([sale.key], !sale.packedAt, sale.key, `${buyerName(sale)}: ${sale.packedAt ? "regresada a por empacar" : "empacada"}`)
@@ -503,7 +504,20 @@ function ChannelGroup({
 
 /** Una venta: de dónde viene, cada carta con su lugar en la carpeta y su estado. El estado es un botón: Pendiente ⇄
  * Empacada (para corregir una equivocación en cualquier momento). Lo enviado ya no se mueve aquí. */
-function SaleLine({ sale, buyer, busy, onToggle }: { sale: Sale; buyer?: string; busy: boolean; onToggle: () => void }) {
+function SaleLine({
+  sale,
+  buyer,
+  large,
+  busy,
+  onToggle,
+}: {
+  sale: Sale;
+  buyer?: string;
+  /** Lista por carta: la imagen grande para reconocerla al sacarla (dueño 2026-12-18). */
+  large?: boolean;
+  busy: boolean;
+  onToggle: () => void;
+}) {
   const packed = Boolean(sale.packedAt);
   const mystery = sale.channel === "mystery";
   const Icon = mystery ? Gift : FolderOpen;
@@ -521,7 +535,8 @@ function SaleLine({ sale, buyer, busy, onToggle }: { sale: Sale; buyer?: string;
   return (
     <li
       className={cn(
-        "flex items-center gap-3 px-3 py-2 transition-colors",
+        "flex items-center gap-3 transition-colors",
+        large ? "px-4 py-3" : "px-3 py-2",
         sale.shippedAt ? "bg-zinc-50/70" : packed ? "bg-emerald-50/50" : "bg-white"
       )}
     >
@@ -530,16 +545,21 @@ function SaleLine({ sale, buyer, busy, onToggle }: { sale: Sale; buyer?: string;
           <div key={index} className="flex min-w-0 items-center gap-2.5">
             {line.image ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={line.image} alt="" className="h-11 w-8 shrink-0 rounded object-cover" loading="lazy" />
+              <img
+                src={line.image}
+                alt=""
+                className={cn("shrink-0 rounded object-cover", large ? "h-[140px] w-[100px] rounded-md shadow-sm ring-1 ring-zinc-200" : "h-[84px] w-[60px]")}
+                loading="lazy"
+              />
             ) : (
-              <span className="h-11 w-8 shrink-0 rounded bg-zinc-100" />
+              <span className={cn("shrink-0 rounded bg-zinc-100", large ? "h-[140px] w-[100px]" : "h-[84px] w-[60px]")} />
             )}
             <div className="flex min-w-0 flex-col">
-              <span className="flex min-w-0 items-center gap-1.5 text-sm">
+              <span className={cn("flex min-w-0 items-center gap-1.5", large ? "text-base" : "text-sm")}>
                 <span className={cn("truncate font-medium", packed || sale.shippedAt ? "text-zinc-500" : "text-zinc-900")}>{line.name}</span>
                 {line.hit ? <span className="shrink-0 text-[10px] font-bold text-orange-600">HIT</span> : null}
               </span>
-              <span className="flex min-w-0 items-center gap-1.5 text-xs text-zinc-500">
+              <span className={cn("flex min-w-0 items-center gap-1.5 text-zinc-500", large ? "text-sm" : "text-xs")}>
                 {line.code ? <span className="shrink-0 font-mono">{line.code}</span> : null}
                 {line.spot ? <span className="truncate font-semibold text-zinc-800">· {line.spot}</span> : null}
               </span>

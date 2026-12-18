@@ -597,6 +597,27 @@ function FinishSplash({ game }: { game: LiveOverlayWordGame }) {
     { s: top[2], rank: 2, h: 86, size: 62, delay: 0.2 },
   ];
   const winner = top[0];
+  // Se terminó sin que nadie sumara: solo el aviso, sin podio ni confeti.
+  if (!winner) {
+    return (
+      <div className="absolute inset-0 [animation:word-splash_4.5s_ease-in-out_both]">
+        <div className="absolute flex flex-col items-center gap-3" style={{ ...CENTER, transform: "translate(-50%, -50%)" }}>
+          <div
+            className="-rotate-3 whitespace-nowrap rounded-2xl border-[4px] px-5 py-2 text-[44px] uppercase leading-none [animation:word-stamp_0.6s_cubic-bezier(0.34,1.56,0.64,1)_both]"
+            style={{ background: PALM.white, borderColor: PALM.ink, color: PALM.ink, boxShadow: stickerShadow(8) }}
+          >
+            ¡Se acabó!
+          </div>
+          <div
+            className="whitespace-nowrap rounded-xl px-3 py-1.5 text-[20px] leading-none [animation:word-rise_0.5s_0.5s_ease-out_both]"
+            style={{ background: PALM.ink, color: PALM.white, boxShadow: stickerShadow(4) }}
+          >
+            Nadie sumó puntos esta vez
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <>
       <ConfettiLayer durationMs={5000} />

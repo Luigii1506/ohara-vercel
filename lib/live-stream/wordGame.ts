@@ -428,7 +428,7 @@ export async function undoWordGame(token: string) {
 export async function finishWordGame(token: string) {
   return updateWordGame(token, (game) => {
     if (game.phase === "idle") throw new WordGameError("El juego no ha empezado");
-    if (!game.scores.length) throw new WordGameError("Nadie tiene puntos todavía");
+    // Sin puntos también se puede terminar (sin ganador).
     finish(game);
   });
 }

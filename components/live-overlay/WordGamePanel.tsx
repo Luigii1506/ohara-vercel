@@ -363,8 +363,8 @@ export default function WordGamePanel({
                 <StepForward className="h-4 w-4" /> Siguiente palabra
               </StudioButton>
             ) : (
-              <StudioButton size="lg" variant="primary" disabled={!scores.length || busy("word-finish")} onClick={() => act({ action: "word_finish" }, "word-finish")}>
-                <Flag className="h-4 w-4" /> Terminar · gana @{leader?.username ?? "—"}
+              <StudioButton size="lg" variant="primary" disabled={busy("word-finish")} onClick={() => act({ action: "word_finish" }, "word-finish")}>
+                <Flag className="h-4 w-4" /> {leader ? `Terminar · gana @${leader.username}` : "Terminar sin ganador"}
               </StudioButton>
             )}
           </div>
@@ -482,26 +482,42 @@ export default function WordGamePanel({
     </div>
   );
 
-  // ── Controles secundarios del juego en curso ──
+  // ── Terminar / deshacer: siempre a la vista mientras se juega ──
   const secondary =
     started && game.phase !== "finished" ? (
-      <div className="flex flex-wrap items-center gap-1.5">
-        <StudioButton size="sm" variant="ghost" disabled={!game.log.length || busy("word-undo")} onClick={() => act({ action: "word_undo" }, "word-undo")}>
-          <Undo2 className="h-3.5 w-3.5" /> Deshacer último punto
-        </StudioButton>
+      <div className="flex flex-col gap-2 border-t border-zinc-100 pt-3">
         {confirm === "finish" ? (
-          <>
-            <StudioButton size="sm" variant="danger" onClick={() => act({ action: "word_finish" }, "word-finish")}>
-              <Flag className="h-3.5 w-3.5" /> Sí, terminar · gana @{leader?.username ?? "—"}
-            </StudioButton>
-            <StudioButton size="sm" variant="ghost" onClick={() => setConfirm(null)}>
-              No
-            </StudioButton>
-          </>
+          <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+            <span className="text-sm font-medium text-amber-950">
+              {leader ? (
+                <>
+                  ¿Terminar el juego? Gana <b>@{leader.username}</b> con {leader.points} {leader.points === 1 ? "punto" : "puntos"}.
+                </>
+              ) : (
+                "¿Terminar el juego? Nadie tiene puntos: termina sin ganador."
+              )}
+            </span>
+            {leader ? <span className="text-[11px] text-amber-800">¿Debe ganar otro? Ajusta sus puntos con ± en la tabla antes de terminar.</span> : null}
+            <div className="flex gap-2">
+              <StudioButton variant="primary" disabled={busy("word-finish")} onClick={() => act({ action: "word_finish" }, "word-finish")}>
+                {busy("word-finish") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />}
+                {leader ? `Terminar · gana @${leader.username}` : "Terminar sin ganador"}
+              </StudioButton>
+              <StudioButton variant="ghost" onClick={() => setConfirm(null)}>
+                Seguir jugando
+              </StudioButton>
+            </div>
+          </div>
         ) : (
-          <StudioButton size="sm" variant="ghost" disabled={!scores.length} onClick={() => setConfirm("finish")}>
-            <Flag className="h-3.5 w-3.5" /> Terminar juego
-          </StudioButton>
+          <div className="flex flex-wrap items-center gap-2">
+            <StudioButton onClick={() => setConfirm("finish")}>
+              <Flag className="h-4 w-4" /> Terminar juego
+              {leader ? <span className="text-zinc-400">· gana @{leader.username}</span> : null}
+            </StudioButton>
+            <StudioButton variant="ghost" disabled={!game.log.length || busy("word-undo")} onClick={() => act({ action: "word_undo" }, "word-undo")}>
+              <Undo2 className="h-4 w-4" /> Deshacer último punto
+            </StudioButton>
+          </div>
         )}
       </div>
     ) : null;
@@ -540,8 +556,10 @@ export default function WordGamePanel({
       <div className={`grid gap-4 p-4 ${wide ? "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" : ""}`}>
         {/* Izquierda: mesa + puntos */}
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="rounded-xl border border-zinc-200 bg-white p-4">{stage}</div>
-          {secondary}
+          <div className="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-4">
+            {stage}
+            {secondary}
+          </div>
           {board}
         </div>
 
@@ -633,7 +651,6 @@ function WordList({
   const started = game.phase !== "idle";
   const live = game.phase !== "idle" && game.phase !== "finished";
 
-  useEffect(() => setPoints(defaultPoints), [defaultPoints]);
 
   const add = async () => {
     const answers = splitAnswers(word);
@@ -656,7 +673,7 @@ function WordList({
       const answers = splitAnswers(w ?? "");
       if (!answers.length) return [];
       const num = rest.find((r) => /^\d+$/.test(r));
-      return [{ id: `paste-${Date.now()}-${i}`, answers, points: clampPoints(num ? Number(num) : defaultPoints), hint: rest.filter((r) => r !== num).join(" · ") }];
+      return [{ id: `paste-${Date.now()}-${i}`, answers, points: clampPoints(num ? Number(num) : points), hint: rest.filter((r) => r !== num).join(" · ") }];
     });
     await onSave([...words, ...fresh]);
     setPasteText("");
@@ -712,7 +729,7 @@ function WordList({
             rows={5}
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
-            placeholder={"Una por renglón. Con pista: «Zoro | Se pierde hasta en línea recta»\nLuffy\nZoro | Se pierde hasta en línea recta\nNami | 2 | Le encanta el dinero"}
+            placeholder={`Una por renglón; sin número valen ${points}. Con pista: «Zoro | Se pierde hasta en línea recta»\nLuffy\nZoro | Se pierde hasta en línea recta\nNami | 2 | Le encanta el dinero`}
             className="font-mono text-xs"
           />
           <div className="flex justify-end gap-2">
@@ -828,13 +845,6 @@ function Rules({ game, onChange }: { game: WordGameState; onChange: (patch: Reco
     <div className="rounded-xl border border-zinc-200 bg-white">
       <SectionTitle>Reglas</SectionTitle>
       <div className="flex flex-col gap-3 p-3.5">
-        <div className="flex items-center justify-between gap-3">
-          <span className="flex flex-col">
-            <span className="text-xs font-medium text-zinc-800">Puntos por palabra</span>
-            <span className="text-[11px] text-zinc-400">Para las que agregues</span>
-          </span>
-          <Stepper value={game.defaultPoints} onChange={(n) => onChange({ defaultPoints: n })} label="puntos por palabra" />
-        </div>
         <div className="flex items-center justify-between gap-3">
           <span className="flex flex-col">
             <span className="text-xs font-medium text-zinc-800">Gana el primero en llegar a</span>

@@ -256,6 +256,9 @@ La gente del stream compra cartas de una carpeta pública. Dos caminos:
   `ACTIVE` si la carta sigue libre; si no, el cobro queda con nota para el dueño.
   Carta vendida (pago, Mystery o a mano) = sus `WAITING` pasan a `RELEASED` (al pagar y en cada `expireClaims`); antes
   se quedaban «Es el siguiente» para siempre.
+- **¿Quién la compró?** (dueño 2026-12-18): el dueño toca una vendida en `/lists/[id]` y el visor (`ClaimPanel` →
+  `SoldBox`) dice a quién: Mystery (@usuario, pool, valor), pagó en la carpeta, o «sin comprador registrado» (a mano),
+  con link a su ficha de Studio. Datos: `ClaimsView.sold` (`soldBuyersOf`, solo para el dueño). 2+ compradores = aviso.
 - `lib/lists/claims.ts` — lógica (`UserListClaim`): el primero aparta (`ACTIVE`), los demás
   quedan en espera (`WAITING`) por orden; cancelar/liberar sube al siguiente. Una carta con
   `quantity` N admite N apartados. El dueño marca pagada (`PAID` → la carta queda

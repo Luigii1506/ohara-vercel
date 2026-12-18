@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, Clock, Hand, Loader2, Lock, LogIn, ShoppingCart, X } from "lucide-react";
-import type { ClaimCardState } from "@/lib/lists/claims";
+import type { ClaimCardState, SoldBuyer } from "@/lib/lists/claims";
 import { timeLeft, type ClaimProfile, type ListClaimsApi } from "./useListClaims";
 
 const mxn = (value: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(value);
@@ -41,7 +41,8 @@ export function ClaimPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listCardId]);
 
-  if (!view || isSold) return null;
+  if (!view) return null;
+  if (isSold) return view.isOwner ? <SoldBox buyers={view.sold?.[listCardId] ?? []} /> : null;
   const mine = state?.mine;
   const held = state?.held ?? 0;
   const quantity = state?.quantity ?? 1;
@@ -343,6 +344,61 @@ function NameForm({
         </button>
       </div>
     </form>
+  );
+}
+
+const VIA_LABEL: Record<SoldBuyer["via"], string> = {
+  mystery: "Mystery",
+  carpeta: "Pagó en la carpeta",
+  mano: "Marcada vendida a mano",
+};
+
+const money = (price: number | null, currency: string | null) =>
+  price == null
+    ? null
+    : new Intl.NumberFormat("es-MX", { style: "currency", currency: currency === "MXN" ? "MXN" : "USD" }).format(price);
+
+const when = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+    : null;
+
+/** Solo el dueño: a quién se le vendió (o le salió en Mystery) esta carta. */
+function SoldBox({ buyers }: { buyers: SoldBuyer[] }) {
+  return (
+    <Box>
+      <p className="text-xs font-semibold uppercase tracking-widest text-white/50">
+        {buyers.length > 1 ? `Vendida ${buyers.length} veces` : "Vendida a"}
+      </p>
+      {buyers.length ? (
+        <div className="mt-2 flex w-full flex-col gap-2">
+          {buyers.map((buyer, i) => {
+            const meta = [
+              buyer.via === "mystery" && buyer.poolId ? `Mystery · pool #${buyer.poolId}` : VIA_LABEL[buyer.via],
+              when(buyer.at),
+              money(buyer.price, buyer.currency),
+            ].filter(Boolean);
+            return (
+              <div key={i} className="flex flex-col items-center gap-0.5">
+                {buyer.href ? (
+                  <a href={buyer.href} className="text-base font-bold text-white underline-offset-4 hover:underline">
+                    {buyer.name}
+                  </a>
+                ) : (
+                  <span className="text-base font-bold text-white/80">{buyer.name}</span>
+                )}
+                <span className="text-xs text-white/60">{meta.join(" · ")}</span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="mt-1 text-sm text-white/70">Cargando…</p>
+      )}
+      {buyers.length > 1 ? (
+        <p className="mt-2 text-xs font-semibold text-amber-300">Ojo: la carpeta tiene esta fila una vez.</p>
+      ) : null}
+    </Box>
   );
 }
 

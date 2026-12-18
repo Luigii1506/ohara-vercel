@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { CheckoutQuote, CheckoutSettings, CheckoutSummary } from "@/lib/lists/checkoutTypes";
+import { customerHrefForClaim, customerHrefForViewer } from "@/lib/customers/links";
 
 /**
  * Apartados y carrito de una carpeta de venta (se comparte en el stream).
@@ -174,6 +175,20 @@ export type ClaimBuyer = {
   paidTotal: number;
 };
 
+/** Quién se llevó una carta vendida de la carpeta (solo lo ve el dueño). */
+export type SoldBuyer = {
+  name: string;
+  /** mystery = le salió en un sobre · carpeta = la pagó aquí · mano = el dueño la marcó vendida. */
+  via: "mystery" | "carpeta" | "mano";
+  at: string | null;
+  price: number | null;
+  currency: string | null;
+  /** Ficha del cliente en Studio. */
+  href: string | null;
+  /** Mystery: número de pool. */
+  poolId?: number;
+};
+
 export type ClaimsView = {
   enabled: boolean;
   guestLimit: number | null;
@@ -186,6 +201,8 @@ export type ClaimsView = {
   myQuote?: CheckoutQuote | null;
   /** Solo el dueño. */
   buyers?: ClaimBuyer[];
+  /** Solo el dueño: quién compró cada carta vendida (por id de la fila). */
+  sold?: Record<number, SoldBuyer[]>;
   checkoutSettings?: CheckoutSettings;
   summary?: { active: number; waiting: number; paid: number; activeTotal: number; paidTotal: number; buyers: number };
 };
@@ -356,7 +373,85 @@ export async function getClaimsView(
       buyers: list.filter((b) => b.activeCount + b.waitingCount > 0).length,
     };
   }
+  if (isOwner) {
+    view.sold = await soldBuyersOf(list.id).catch((error) => {
+      console.error("[list-claims] sold", error);
+      return {};
+    });
+  }
   return view;
+}
+
+/**
+ * Quién compró cada carta vendida: el sorteo de Mystery (sin devueltos, sin
+ * pruebas ni sandbox), el pago en la carpeta, o «a mano» si no hay registro.
+ */
+export async function soldBuyersOf(listId: number): Promise<Record<number, SoldBuyer[]>> {
+  const rows = await prisma.userListCard.findMany({
+    where: { listId, isSold: true },
+    select: {
+      id: true,
+      soldAt: true,
+      soldPrice: true,
+      customCurrency: true,
+      claims: {
+        where: { status: "PAID" },
+        select: { name: true, userId: true, guestKey: true, closedAt: true, price: true, currency: true },
+      },
+      mysteryCard: {
+        select: {
+          poolId: true,
+          draws: {
+            where: {
+              returnedAt: null,
+              platform: { notIn: ["test", "test-obs"] },
+              OR: [{ liveId: null }, { liveId: { not: "sandbox-local" } }],
+            },
+            select: { username: true, userId: true, createdAt: true, valueMxn: true },
+          },
+        },
+      },
+    },
+  });
+  const out: Record<number, SoldBuyer[]> = {};
+  for (const row of rows) {
+    const buyers: SoldBuyer[] = [];
+    for (const draw of row.mysteryCard?.draws ?? []) {
+      buyers.push({
+        name: `@${draw.username}`,
+        via: "mystery",
+        at: draw.createdAt.toISOString(),
+        price: draw.valueMxn,
+        currency: draw.valueMxn != null ? "MXN" : null,
+        href: customerHrefForViewer(draw),
+        poolId: row.mysteryCard!.poolId,
+      });
+    }
+    for (const claim of row.claims) {
+      // La reserva del pool ya salió arriba con el sorteo.
+      if (isReservedKey(claim.guestKey)) continue;
+      buyers.push({
+        name: claim.name,
+        via: "carpeta",
+        at: claim.closedAt ? claim.closedAt.toISOString() : null,
+        price: toNumber(claim.price),
+        currency: claim.currency,
+        href: customerHrefForClaim(claim),
+      });
+    }
+    if (!buyers.length) {
+      buyers.push({
+        name: "Sin comprador registrado",
+        via: "mano",
+        at: row.soldAt ? row.soldAt.toISOString() : null,
+        price: toNumber(row.soldPrice),
+        currency: row.soldPrice != null ? row.customCurrency || "USD" : null,
+        href: null,
+      });
+    }
+    out[row.id] = buyers;
+  }
+  return out;
 }
 
 // ─── Apartar ──────────────────────────────────────────────────────────────

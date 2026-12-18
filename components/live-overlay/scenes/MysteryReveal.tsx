@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
+  MYSTERY_CANVAS,
   MYSTERY_TEAR_TO_CARD_MS,
   currentReveal,
+  mysteryBand,
   isMysteryProduct,
   timingOf,
   upcomingReveals,
@@ -121,7 +123,7 @@ export default function MysteryReveal({
   }, [mystery]);
 
   if (!current) return null;
-  return (
+  const scene = (
     <RevealScene
       key={current.reveal.id}
       reveal={current.reveal}
@@ -131,6 +133,23 @@ export default function MysteryReveal({
       className={className}
       onShown={onShown}
     />
+  );
+  const band = mysteryBand(mystery?.layout);
+  if (!band) return scene;
+  // Franja (live normal): la escena (hecha para la zona segura) se escala y centra DENTRO de la franja;
+  // nada se sale de ella (ni el confeti): abajo va la cámara.
+  const s = Math.min(1.3, (band.width - 16) / SAFE_ZONE.width, (band.height - 12) / SAFE_ZONE.height);
+  const tx = band.left + (band.width - SAFE_ZONE.width * s) / 2 - SAFE_ZONE.left * s;
+  const ty = band.top + (band.height - SAFE_ZONE.height * s) / 2 - SAFE_ZONE.top * s;
+  return (
+    <div className="pointer-events-none absolute z-[60] overflow-hidden" style={{ left: band.left, top: band.top, width: band.width, height: band.height }}>
+      <div
+        className="absolute"
+        style={{ left: -band.left, top: -band.top, width: MYSTERY_CANVAS.width, height: MYSTERY_CANVAS.height, transform: `translate(${tx}px, ${ty}px) scale(${s})`, transformOrigin: "0 0" }}
+      >
+        {scene}
+      </div>
+    </div>
   );
 }
 

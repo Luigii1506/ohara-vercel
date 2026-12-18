@@ -209,7 +209,59 @@ export type LiveOverlayMystery = {
   reveals: MysteryReveal[];
   /** Videos de Ohara chan (null = capa apagada). */
   videos: MysteryVideos | null;
+  /** Dónde va Mystery en el lienzo (sin esto = todo el lienzo, como el live 24/7). */
+  layout?: MysteryLayout | null;
 };
+
+/**
+ * Dónde va Mystery en el lienzo de 710×1265 (dueño 2026-12-18). `full` = como el live 24/7: los videos de Ohara chan
+ * en todo el lienzo y el sobre en la zona segura. `band` = live normal: TODO (videos y sobre) en una franja de
+ * arriba y abajo queda la cámara. La franja va en % del alto del lienzo.
+ */
+export type MysteryLayout = {
+  mode: "full" | "band";
+  /** Dónde empieza la franja (% del alto, 0 = hasta arriba). */
+  top: number;
+  /** Alto de la franja (% del alto; 33 = un tercio). */
+  height: number;
+  /** Video a lo ancho (recortado, se ve más grande) o en una ventana vertical (completo, más chico). */
+  fit: "wide" | "window";
+  /** A lo ancho: qué parte del video se ve (0 = la de arriba, 100 = la de abajo). */
+  focus: number;
+  /** Ohara chan solo mientras hay sobre; si no, sus reposos se quedan en la franja. */
+  onlyOnSale: boolean;
+};
+
+export const MYSTERY_CANVAS = { width: 710, height: 1265 } as const;
+export const DEFAULT_MYSTERY_LAYOUT: MysteryLayout = { mode: "full", top: 19, height: 33, fit: "wide", focus: 45, onlyOnSale: true };
+
+const pctIn = (value: unknown, min: number, max: number, fallback: number) => {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
+};
+
+/** Lo guardado (o lo que manda el admin) → franja válida; lo que falte, por defecto. */
+export function normalizeMysteryLayout(raw: unknown): MysteryLayout {
+  const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const d = DEFAULT_MYSTERY_LAYOUT;
+  const height = pctIn(r.height, 15, 100, d.height);
+  return {
+    mode: r.mode === "band" ? "band" : "full",
+    height,
+    top: Math.min(pctIn(r.top, 0, 85, d.top), 100 - height),
+    fit: r.fit === "window" ? "window" : "wide",
+    focus: pctIn(r.focus, 0, 100, d.focus),
+    onlyOnSale: typeof r.onlyOnSale === "boolean" ? r.onlyOnSale : d.onlyOnSale,
+  };
+}
+
+/** La franja en px del lienzo (null = todo el lienzo). */
+export function mysteryBand(layout: MysteryLayout | null | undefined) {
+  if (!layout || layout.mode !== "band") return null;
+  const top = Math.round((MYSTERY_CANVAS.height * layout.top) / 100);
+  const height = Math.min(MYSTERY_CANVAS.height - top, Math.round((MYSTERY_CANVAS.height * layout.height) / 100));
+  return { left: 0, top, width: MYSTERY_CANVAS.width, height };
+}
 
 /**
  * Qué video toca en `now` y cuántos ms lleva: «venta» (hasta introMs),
@@ -309,6 +361,7 @@ export function normalizeMysterySnapshot(raw: unknown): LiveOverlayMystery | nul
     showcase: showcase?.length ? showcase : null,
     reveals: reveals.map((x) => ({ ...x, ...timingOf(x), tier: isMysteryTier(x.tier) ? x.tier : "normal" })),
     videos,
+    layout: r.layout && typeof r.layout === "object" ? normalizeMysteryLayout(r.layout) : null,
   };
 }
 

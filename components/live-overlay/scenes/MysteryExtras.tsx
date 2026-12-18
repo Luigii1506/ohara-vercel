@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   MYSTERY_VIDEO_SLOTS,
   idleClipsOf,
@@ -12,6 +12,9 @@ import {
   type MysteryVideo,
   type MysteryShowcaseCard,
   type MysteryVideoSlot,
+  currentReveal,
+  mysteryBand,
+  type MysteryLayout,
 } from "@/lib/live-overlay/mystery";
 import { PALM, outlinedText, stickerShadow } from "@/components/live-overlay/overlayTheme";
 import { useRevealClock } from "@/components/live-overlay/scenes/MysteryReveal";
@@ -179,6 +182,23 @@ function ShowcaseKeyframes() {
 const VIDEO_FADE_MS = 350;
 const ACTION_TAIL_S = 0.12;
 
+/**
+ * Dónde se pintan los videos (son 9:16, como el lienzo de 710×1265). Sin franja = todo el lienzo (live 24/7). Con franja
+ * (live normal, la cámara abajo): `wide` = a lo ancho de la franja, recortado arriba/abajo según `focus`; `window` = el
+ * video completo en una ventana vertical centrada (más chico).
+ */
+function videoBox(layout: MysteryLayout | null | undefined): { box: CSSProperties; inner: CSSProperties; band: boolean } {
+  const band = mysteryBand(layout);
+  if (!band || !layout) return { box: { left: 0, top: 0, right: 0, bottom: 0 }, inner: { left: 0, top: 0, right: 0, bottom: 0 }, band: false };
+  if (layout.fit === "window") {
+    const width = Math.round((band.height * 9) / 16);
+    return { box: { left: Math.round((band.width - width) / 2), top: band.top, width, height: band.height }, inner: { left: 0, top: 0, right: 0, bottom: 0 }, band: true };
+  }
+  const fullH = Math.round((band.width * 16) / 9);
+  const top = -Math.round(Math.max(0, fullH - band.height) * (layout.focus / 100));
+  return { box: band, inner: { left: 0, top, width: band.width, height: fullH }, band: true };
+}
+
 export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | null }) {
   const videos = mystery?.videos ?? null;
   const now = useRevealClock(videos ? mystery : null, 150);
@@ -249,11 +269,20 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
       .map((r) => Date.parse(r.revealAt))
       .filter((t) => Number.isFinite(t) && t > now)
       .sort((a, b) => a - b)[0] ?? null;
+  const layout = videoBox(mystery?.layout);
+  // Franja con «solo mientras hay sobre»: fuera de la venta no se ve nada (la cámara completa).
+  const hidden = layout.band && mystery?.layout?.onlyOnSale === true && !currentReveal(mystery, now);
   return (
-    <div className="pointer-events-none absolute inset-0 z-[-1] overflow-hidden">
+    <div
+      className={`pointer-events-none absolute z-[-1] overflow-hidden transition-opacity duration-300 ${
+        layout.band ? (Number(layout.box.top) > 0 ? "rounded-[22px]" : "rounded-b-[22px]") : ""
+      }`}
+      style={{ ...layout.box, ...(layout.band ? { boxShadow: stickerShadow(7), background: PALM.ink } : null), opacity: hidden ? 0 : 1 }}
+    >
+     <div className="absolute" style={layout.inner}>
       {idleClips.length ? (
         <div className="absolute inset-0 isolate">
-          <IdleRotation clips={idleClips} covered={Boolean(active)} nextRevealAt={nextRevealAt} onFail={markFailed} />
+          <IdleRotation clips={idleClips} covered={Boolean(active) || hidden} nextRevealAt={nextRevealAt} onFail={markFailed} />
         </div>
       ) : usable("idle") ? (
         isMysteryImage(videos.idle!.url) ? (
@@ -297,6 +326,7 @@ export function MysteryVideoLayer({ mystery }: { mystery: LiveOverlayMystery | n
           />
         );
       })}
+     </div>
     </div>
   );
 }

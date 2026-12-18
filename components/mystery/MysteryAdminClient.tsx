@@ -2,11 +2,22 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { MYSTERY_MAX_IDLES, isMysteryImage, mysteryTiming, type MysteryVideo, type MysteryVideoSlot, type MysteryVideos } from "@/lib/live-overlay/mystery";
+import {
+  DEFAULT_MYSTERY_LAYOUT,
+  MYSTERY_CANVAS,
+  MYSTERY_MAX_IDLES,
+  isMysteryImage,
+  mysteryBand,
+  mysteryTiming,
+  type MysteryLayout,
+  type MysteryVideo,
+  type MysteryVideoSlot,
+  type MysteryVideos,
+} from "@/lib/live-overlay/mystery";
 import { suggestMysteryPool, summarize, tierOfCard } from "@/lib/mystery/builder";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { MysteryTestLab } from "@/components/mystery/MysteryTestLab";
-import { StudioBanner, StudioPage, studioButtonClass, studioControlClass } from "@/components/studio/ui";
+import { StudioBanner, StudioPage, StudioSegmented, studioButtonClass, studioControlClass } from "@/components/studio/ui";
 import {
   ArrowUpRight,
   AlertTriangle,
@@ -162,7 +173,7 @@ type DrawRow = {
   createdAt: string;
 };
 type VideoSlot = MysteryVideoSlot;
-type Settings = { videosEnabled: boolean; videos: MysteryVideos };
+type Settings = { videosEnabled: boolean; videos: MysteryVideos; layout?: MysteryLayout };
 type PoolDetail = { pool: PoolRow; rate: number | null; review: ReviewCopy[]; cards: CardGroup[]; draws: DrawRow[] };
 type SearchCard = {
   id: number;
@@ -1190,7 +1201,9 @@ function OverlayTab({
             hint={
               videoCount
                 ? settings?.videosEnabled
-                  ? "Prendidos: tapan la cámara. Apágalos en un live normal."
+                  ? settings.layout?.mode === "band"
+                    ? "Prendidos: salen en la franja de arriba."
+                    : "Prendidos: tapan la cámara (todo el lienzo)."
                   : "Listos. Préndelos para el live 24/7."
                 : "Primero sube los videos (abajo)."
             }
@@ -1218,9 +1231,145 @@ function OverlayTab({
         </div>
       </SettingsGroup>
 
+      {settings ? (
+        <SettingsGroup title="Dónde sale en OBS" hint="Se guarda solo.">
+          <LayoutSection saved={settings.layout ?? DEFAULT_MYSTERY_LAYOUT} run={run} />
+        </SettingsGroup>
+      ) : null}
+
       <SettingsGroup title={`Videos de Ohara chan${videoCount ? ` · ${videoCount}` : ""}`}>
         {settings ? <VideosSection settings={settings} busy={busy} run={run} /> : null}
       </SettingsGroup>
+    </div>
+  );
+}
+
+/** Barra de arriba que tapa Palmstreet (sistema + controles), en % del lienzo. */
+const PALMSTREET_TOP_PCT = Math.round((237 / MYSTERY_CANVAS.height) * 100);
+
+/**
+ * Todo el lienzo (live 24/7) o una franja de arriba (live normal: la cámara abajo). Cada cambio se guarda solo
+ * (0.6 s después) y OBS lo toma al instante; la vista previa de arriba también.
+ */
+function LayoutSection({ saved, run }: { saved: MysteryLayout; run: Run }) {
+  const [draft, setDraft] = useState<MysteryLayout>(saved);
+  const savedKey = JSON.stringify(saved);
+  const lastSent = useRef(savedKey);
+  // `run` cambia en cada render del panel: con ref el guardado no se reinicia.
+  const runRef = useRef(run);
+  runRef.current = run;
+  useEffect(() => {
+    // Lo guardado cambió por fuera (otra pestaña / recarga): se toma, salvo que sea lo que acabamos de mandar.
+    if (savedKey !== lastSent.current) {
+      lastSent.current = savedKey;
+      setDraft(JSON.parse(savedKey) as MysteryLayout);
+    }
+  }, [savedKey]);
+  useEffect(() => {
+    const key = JSON.stringify(draft);
+    if (key === lastSent.current) return;
+    const t = window.setTimeout(() => {
+      lastSent.current = key;
+      void runRef.current("layout", { op: "layout", layout: draft });
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [draft]);
+  const set = (patch: Partial<MysteryLayout>) =>
+    setDraft((d) => {
+      const next = { ...d, ...patch };
+      return { ...next, top: Math.min(next.top, 100 - next.height) };
+    });
+  const band = draft.mode === "band";
+  const box = mysteryBand(draft);
+  const k = 120 / MYSTERY_CANVAS.height;
+
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <StudioSegmented<MysteryLayout["mode"]>
+          value={draft.mode}
+          onChange={(mode) => set({ mode })}
+          options={[
+            { value: "full", label: "Todo el lienzo (24/7)" },
+            { value: "band", label: "Franja arriba (live normal)" },
+          ]}
+        />
+        {band ? (
+          <>
+            <LayoutRow label="Alto de la franja" value={`${draft.height} %`}>
+              <StudioSegmented<number>
+                value={[25, 33, 40, 50].includes(draft.height) ? draft.height : -1}
+                onChange={(height) => set({ height })}
+                options={[
+                  { value: 25, label: "1/4" },
+                  { value: 33, label: "1/3" },
+                  { value: 40, label: "2/5" },
+                  { value: 50, label: "1/2" },
+                ]}
+              />
+              <input type="range" min={15} max={60} value={draft.height} onChange={(e) => set({ height: Number(e.target.value) })} className="w-full accent-zinc-900" />
+            </LayoutRow>
+            <LayoutRow label="Empieza en" value={`${draft.top} %`} hint={`Palmstreet tapa arriba hasta ~${PALMSTREET_TOP_PCT} % (su barra). El sobre va centrado en la franja.`}>
+              <StudioSegmented<number>
+                value={draft.top === 0 ? 0 : draft.top === PALMSTREET_TOP_PCT ? PALMSTREET_TOP_PCT : -1}
+                onChange={(top) => set({ top })}
+                options={[
+                  { value: 0, label: "Hasta arriba" },
+                  { value: PALMSTREET_TOP_PCT, label: "Bajo la barra de Palmstreet" },
+                ]}
+              />
+              <input type="range" min={0} max={50} value={draft.top} onChange={(e) => set({ top: Number(e.target.value) })} className="w-full accent-zinc-900" />
+            </LayoutRow>
+            <LayoutRow label="Video de Ohara chan">
+              <StudioSegmented<MysteryLayout["fit"]>
+                value={draft.fit}
+                onChange={(fit) => set({ fit })}
+                options={[
+                  { value: "wide", label: "A lo ancho (recortado)" },
+                  { value: "window", label: "Ventana (completo, chico)" },
+                ]}
+              />
+            </LayoutRow>
+            {draft.fit === "wide" ? (
+              <LayoutRow label="Qué parte del video" value={draft.focus <= 20 ? "arriba" : draft.focus >= 80 ? "abajo" : "en medio"}>
+                <input type="range" min={0} max={100} value={draft.focus} onChange={(e) => set({ focus: Number(e.target.value) })} className="w-full accent-zinc-900" />
+              </LayoutRow>
+            ) : null}
+            <label className="flex items-center gap-2 text-sm text-zinc-700">
+              <input type="checkbox" checked={draft.onlyOnSale} onChange={(e) => set({ onlyOnSale: e.target.checked })} className="accent-zinc-900" />
+              Ohara chan solo mientras se abre un sobre (si no, sus reposos se quedan en la franja)
+            </label>
+          </>
+        ) : (
+          <p className="text-xs text-zinc-500">Los videos de Ohara chan ocupan todo y el sobre sale en la zona segura (live 24/7).</p>
+        )}
+      </div>
+      {/* Mapa del lienzo: barra de Palmstreet, franja de Mystery y la cámara. */}
+      <div className="flex shrink-0 flex-col items-center gap-1">
+        <div className="relative overflow-hidden rounded-md border border-zinc-300 bg-zinc-800" style={{ width: MYSTERY_CANVAS.width * k, height: 120 }}>
+          <div className="absolute inset-x-0 top-0 bg-zinc-500/70" style={{ height: 237 * k }} />
+          {box ? (
+            <div className="absolute inset-x-0 bg-emerald-400/80 ring-1 ring-emerald-200" style={{ top: box.top * k, height: box.height * k }} />
+          ) : (
+            <div className="absolute inset-0 bg-emerald-400/50" />
+          )}
+          <span className="absolute inset-x-0 bottom-1 text-center text-[9px] font-medium text-white/80">{box ? "cámara" : ""}</span>
+        </div>
+        <span className="text-[10px] text-zinc-400">gris = Palmstreet</span>
+      </div>
+    </div>
+  );
+}
+
+function LayoutRow({ label, value, hint, children }: { label: string; value?: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="flex items-baseline justify-between text-xs font-medium text-zinc-700">
+        {label}
+        {value ? <span className="tabular-nums text-zinc-400">{value}</span> : null}
+      </span>
+      {children}
+      {hint ? <span className="text-[11px] text-zinc-400">{hint}</span> : null}
     </div>
   );
 }

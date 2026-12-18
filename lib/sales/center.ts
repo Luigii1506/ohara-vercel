@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { packMysteryDraws } from "@/lib/live-stream/mystery";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
+import { isMysteryProduct } from "@/lib/live-overlay/mystery";
 import { isPlatformVoided } from "@/lib/live-stream/types";
 import { RESERVED_KEY_PREFIX } from "@/lib/lists/claims";
 import { shippingForCustomers, type BuyerShipping } from "@/lib/shipping/salesShipping";
@@ -40,6 +41,8 @@ export type SaleItem = {
   spot: string | null;
   /** Mystery: cada carta se empaca sola (`draw:<id>` en `setPacked`). */
   drawId?: number;
+  /** Premio que no es carta (sobre sellado, caja…): en la lista por carta va al final. */
+  product?: boolean;
   packedAt?: string | null;
 };
 
@@ -255,6 +258,7 @@ export async function loadSales(
             imageUrl: true,
             valueMxn: true,
             tier: true,
+            rarity: true,
             packedAt: true,
             returnedAt: true,
           },
@@ -359,6 +363,7 @@ export async function loadSales(
       spot: draw.poolCardId ? poolSpots.get(draw.poolCardId) ?? null : null,
       drawId: draw.id,
       packedAt: draw.packedAt?.toISOString() ?? null,
+      ...(isMysteryProduct(draw) ? { product: true } : {}),
     }));
     const packedAt = isMystery
       ? withCard.length && withCard.every((draw) => draw.packedAt)

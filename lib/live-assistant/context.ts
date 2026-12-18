@@ -14,6 +14,8 @@ import { currentLive, refreshCurrentDigestIfStale } from "./run";
 import { liveNumbers } from "./rankings";
 import { ASSISTANT_NAME, ASSISTANT_PLATFORM, ASSISTANT_VOICE_USERNAME, LORE_KIND_LABEL, normalizeDigestData, normalizeViewerProfile, type LoreKind } from "./types";
 import { liveIdeas, personDossier } from "./person";
+import { betLines, chatMoodLines } from "./social";
+import { matchViewers } from "./who";
 
 /**
  * Lo que recibe Muse (o cualquier asistente) al llamar al conector: texto
@@ -113,6 +115,14 @@ export async function liveNow(): Promise<string> {
           return [] as string[];
         })
     : Promise.resolve([] as string[]);
+  // Ánimo del chat (cuándo hablar) y tus apuestas del live, también en paralelo.
+  const moodP = live.online
+    ? chatMoodLines(live, now).catch((error) => {
+        console.error("[live-assistant] chatMood", error);
+        return [] as string[];
+      })
+    : Promise.resolve([] as string[]);
+  const betsP = betLines(live.liveId, now, 3).catch(() => [] as string[]);
 
   if (live.online && !isAssistantReadOnly()) {
     // Si el cron va atrasado, se pone al día aquí (con tope de tiempo).
@@ -131,6 +141,9 @@ export async function liveNow(): Promise<string> {
   );
   out.push(await salesLine(live.liveId));
   if (live.online) out.push(...(await stateLines()));
+  out.push(...(await moodP));
+  const bets = await betsP;
+  if (bets.length) out.push("", "## Tus apuestas de este live (más en apuestas)", ...bets);
 
   if (data.now) out.push("", `## Ahorita`, `${data.now}${data.mood ? ` · Ánimo: ${data.mood}` : ""}${data.topics.length ? ` · Temas: ${data.topics.join(", ")}` : ""}`);
   if (digest?.summary) out.push("", "## Resumen del live", digest.summary);
@@ -245,53 +258,6 @@ async function assistantSaid(liveId: string, optOut: Set<string>, now: Date, tak
 }
 
 // ─── quien_es ─────────────────────────────────────────────────────────────
-
-const squash = (value: string) =>
-  value
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-
-function similarity(a: string, b: string) {
-  if (!a || !b) return 0;
-  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j += 1) dp[0][j] = j;
-  for (let i = 1; i <= a.length; i += 1)
-    for (let j = 1; j <= b.length; j += 1)
-      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return 1 - dp[a.length][b.length] / Math.max(a.length, b.length);
-}
-
-/** Busca a alguien por nombre tal como lo dijo Ohara por voz ("no soy yo" → nosoyyo). */
-export async function matchViewers(name: string, limit = 3) {
-  const q = squash(name);
-  if (!q) return [];
-  // Solo columnas livianas para el matching (sin traer 3000 blobs JSON de profile); luego jala las top N filas completas.
-  const candidates = await prisma.liveViewer.findMany({
-    where: { platform: P },
-    orderBy: { lastSeenAt: "desc" },
-    take: 3000,
-    select: { id: true, username: true, aliases: true, messageCount: true },
-  });
-  const top = candidates
-    .map((v) => {
-      const names = [v.username, ...v.aliases].map(squash);
-      const score = Math.max(
-        ...names.map((n) => (n === q ? 1 : n.startsWith(q) || q.startsWith(n) ? 0.9 : n.includes(q) ? 0.8 : similarity(n, q)))
-      );
-      return { id: v.id, score: score + Math.min(v.messageCount, 500) / 50000 };
-    })
-    .filter((m) => m.score >= 0.6)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
-  if (!top.length) return [];
-  const full = await prisma.liveViewer.findMany({ where: { id: { in: top.map((m) => m.id) } } });
-  const byId = new Map(full.map((v) => [v.id, v]));
-  return top
-    .map((m) => ({ viewer: byId.get(m.id)!, score: m.score }))
-    .filter((m) => Boolean(m.viewer));
-}
 
 export async function whoIs(name: string): Promise<string> {
   const matches = await matchViewers(name);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { recordConnectorCall, recordConnectorReject, verifyConnectorKey } from "@/lib/live-assistant/config";
 import { cardPrice, communityList, gossip, liveNow, searchChat, whatISaid, whoIs } from "@/lib/live-assistant/context";
 import { liveNumbers } from "@/lib/live-assistant/rankings";
+import { memories, predictions, prizeCandidates, rivals } from "@/lib/live-assistant/social";
 
 /**
  * Conector "Ohara Live" para Muse (o cualquier cliente MCP): servidor MCP
@@ -15,7 +16,7 @@ import { liveNumbers } from "@/lib/live-assistant/rankings";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.5.0" };
+const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.6.0" };
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [
@@ -25,6 +26,9 @@ const INSTRUCTIONS = [
   "Antes de hablarle a alguien o de contestar sobre una persona, usa quien_es: trae sus compras, su lugar entre los compradores, sus Mystery, si tiene algo en la fila o por enviar y lo que ya le dijeron en voz. Las 'Ideas para ti' de live_ahora dicen a quién saludar o agradecer: úsalas con naturalidad, de una en una.",
   "Lo que Ohara dijo en voz está en live_ahora y en que_dije (transcrito).",
   "Solo Ohara te escucha y él lee tus respuestas en voz alta: las que ya leyó salen con 🤖 en live_ahora (con cómo reaccionó el chat). No repitas chistes ni datos que ya diste.",
+  "live_ahora trae el ánimo del chat con un consejo de cuándo hablar y cuándo NO (si el chat va a tope o acabas de hablar, cállate; si está muerto, propón una encuesta o un juego).",
+  "Para retomar algo de otro live («¿se acuerdan cuando…?») usa recuerdos con un tema o un usuario: trae la fecha real. quien_es trae lo que TÚ ya le dijiste a esa persona (con fecha y si contestó): retoma el chiste, no lo repitas igual.",
+  "rivales = quién le gana a quién en duelos, la carrera de hits de Mystery y quién se lleva con quién: para picarlos con cariño. apuestas = el estado de los juegos y lo que ya apostaste: apuesta en voz y al final presume o acepta que perdiste. a_quien_premiar = 3 candidatos con razón cuando Ohara quiera regalar algo.",
   "Contesta corto y como amigo; las bromas con cariño.",
 ].join(" ");
 
@@ -35,7 +39,7 @@ const TOOLS = [
     name: "live_ahora",
     title: "Live ahora",
     description:
-      "TODO el contexto del live de Ohara en este momento: resumen del live, qué está pasando, preguntas sin responder, últimos mensajes del chat, gente activa con su perfil, fila de sobres, duelo, encuesta, ventas, lore, cómo es el stream e IDEAS de a quién saludar o agradecer (quién regresó después de mucho, primera vez en el chat, cumple N lives, VIPs, compradores nuevos, el que más espera en la fila, conocidos callados). Úsala SIEMPRE antes de responder algo del live o del chat.",
+      "TODO el contexto del live de Ohara en este momento: resumen del live, qué está pasando, preguntas sin responder, últimos mensajes del chat, gente activa con su perfil, fila de sobres, duelo, encuesta, ventas, lore, cómo es el stream e IDEAS de a quién saludar o agradecer (quién regresó después de mucho, primera vez en el chat, cumple N lives, VIPs, compradores nuevos, el que más espera en la fila, conocidos callados, quién cumple meses comprando, quién trae mala racha en Mystery), el ÁNIMO del chat con un consejo de cuándo hablar y cuándo callarte, y tus apuestas del live. Úsala SIEMPRE antes de responder algo del live o del chat.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: READ_ONLY,
   },
@@ -60,7 +64,7 @@ const TOOLS = [
     name: "quien_es",
     title: "Quién es",
     description:
-      "TODO de una persona: desde cuándo viene, gustos, sus frases, material para echarle carrilla con cariño, momentos, lo último que escribió y, contado por Ohara, todo lo que ha comprado (total en pesos, su lugar entre los compradores, lo que más compra, regalos ganados), sus Mystery packs (hits, mejor carta), si está en la fila o tiene paquete por enviar / cuándo se envió el último, desde cuándo es VIP, qué ha hecho en este live y lo que Ohara o tú le han dicho en voz (para no repetirte). Úsala antes de hablarle a alguien o cuando Ohara pregunte por alguien. El nombre puede venir como se oye por voz (se busca el más parecido).",
+      "TODO de una persona: desde cuándo viene, gustos, sus frases, material para echarle carrilla con cariño, momentos, lo último que escribió y, contado por Ohara, todo lo que ha comprado (total en pesos, su lugar entre los compradores, lo que más compra, regalos ganados), sus Mystery packs (hits, mejor carta), si está en la fila o tiene paquete por enviar / cuándo se envió el último, desde cuándo es VIP, qué ha hecho en este live, desde cuándo compra (y si cumple meses), su racha en Mystery, sus rivales y amigos (duelos, hits, con quién se arroba) y lo que TÚ ya le dijiste con fecha y si contestó (para retomar el chiste sin repetirlo) y lo que Ohara le dijo en voz. Úsala antes de hablarle a alguien o cuando Ohara pregunte por alguien. El nombre puede venir como se oye por voz (se busca el más parecido).",
     inputSchema: {
       type: "object",
       properties: { usuario: { type: "string", description: "Usuario o nombre como se oye, ej. 'no soy yo' o '@nosoyyo'" } },
@@ -132,6 +136,49 @@ const TOOLS = [
     annotations: READ_ONLY,
   },
   {
+    name: "recuerdos",
+    title: "Recuerdos",
+    description:
+      "Callbacks a lives pasados: busca un tema (p. ej. 'caja', 'Shanks', 'reloj') y/o una persona en el lore, los momentos de cada live, los perfiles, lo que se dijo en voz (Ohara y tú), el chat y los juegos, CON FECHA. Úsala para '¿se acuerdan cuando @x pidió toda la caja?' o para retomar un chiste que le hiciste a alguien. Con solo usuario trae sus momentos, lo que le has dicho y sus juegos.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tema: { type: "string", description: "Tema o palabras a recordar (opcional si das usuario)" },
+        usuario: { type: "string", description: "De quién (opcional), como se oye" },
+      },
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+  },
+  {
+    name: "rivales",
+    title: "Rivales y amigos",
+    description:
+      "Rivalidades y amistades: duelos 1vs1 (quién contra quién, cuántas veces y quién ganó), juegos ganados (Adivina la palabra, break de colores), carrera de hits de Mystery (quién va arriba y abajo) y con quién se arroba más en el chat. Con usuario = las de esa persona; sin usuario = las de toda la comunidad. Para picarlos con cariño ('¿revancha?', 'ya te alcanzó en hits').",
+    inputSchema: {
+      type: "object",
+      properties: { usuario: { type: "string", description: "Usuario (opcional)" } },
+      additionalProperties: false,
+    },
+    annotations: READ_ONLY,
+  },
+  {
+    name: "apuestas",
+    title: "Apuestas",
+    description:
+      "Para apostar en voz quién gana: estado de lo que está en juego (duelo con números y puntos, break de colores, Adivina la palabra, encuesta), tus apuestas de este live con lo que pasó después de cada una y los resultados del live. Apuesta ANTES de que termine; cuando termine vuelve a llamarla y presume o acepta que perdiste.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+  {
+    name: "a_quien_premiar",
+    title: "A quién premiar",
+    description:
+      "Cuando Ohara quiere regalar algo: 3 candidatos de la gente que está en el chat, cada uno con su razón (el más fiel sin premio, el de peor suerte en Mystery, el que más ha comentado hoy) + otras opciones (compró por primera vez, el que más espera en la fila, el más antiguo) y quién ya ganó regalo hoy.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: READ_ONLY,
+  },
+  {
     name: "precio_carta",
     title: "Precio de carta",
     description: "Precio de mercado (TCGplayer, cartas en inglés) de una carta de One Piece TCG por nombre o código, en dólares y pesos.",
@@ -182,6 +229,14 @@ async function runTool(name: ToolName, args: Record<string, unknown>): Promise<s
         cambios_desde: args.cambios_desde ? String(args.cambios_desde) : undefined,
         pagina: Number(args.pagina) || undefined,
       });
+    case "recuerdos":
+      return memories({ tema: args.tema ? String(args.tema) : undefined, usuario: args.usuario ? String(args.usuario) : undefined });
+    case "rivales":
+      return rivals({ usuario: args.usuario ? String(args.usuario) : undefined });
+    case "apuestas":
+      return predictions();
+    case "a_quien_premiar":
+      return prizeCandidates();
     case "precio_carta":
       return cardPrice({ nombre: String(args.nombre ?? "") });
   }

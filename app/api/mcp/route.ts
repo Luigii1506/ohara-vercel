@@ -15,13 +15,14 @@ import { liveNumbers } from "@/lib/live-assistant/rankings";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.4.0" };
+const SERVER_INFO = { name: "ohara-live", title: "Ohara Live", version: "1.5.0" };
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS = [
   "Ohara Live: el chat y la comunidad del stream de Ohara TCG (lives de One Piece TCG en Palmstreet).",
   "Siempre que Ohara pregunte algo del live, del chat, de alguien del chat, de ventas, la fila, el duelo o la comunidad, llama primero a live_ahora (o quien_es para una persona) sin preguntar.",
-  "Para rankings y datos de ventas (quién comentó, compró o donó más, propinas, regalos, compradores nuevos, suscripciones, likes, pendientes) usa numeros_live: viene contado EXACTO sobre todo el live. Nunca cuentes mensajes tú.",
+  "Para rankings y datos de ventas (quién comentó, compró o donó más, propinas, regalos, compradores nuevos, suscripciones, likes, pendientes) usa numeros_live: viene contado EXACTO sobre todo el live. Nunca cuentes mensajes tú. Para varios lives juntos (semana, mes, de siempre) usa numeros_live con periodo.",
+  "Antes de hablarle a alguien o de contestar sobre una persona, usa quien_es: trae sus compras, su lugar entre los compradores, sus Mystery, si tiene algo en la fila o por enviar y lo que ya le dijeron en voz. Las 'Ideas para ti' de live_ahora dicen a quién saludar o agradecer: úsalas con naturalidad, de una en una.",
   "Lo que Ohara dijo en voz está en live_ahora y en que_dije (transcrito).",
   "Solo Ohara te escucha y él lee tus respuestas en voz alta: las que ya leyó salen con 🤖 en live_ahora (con cómo reaccionó el chat). No repitas chistes ni datos que ya diste.",
   "Contesta corto y como amigo; las bromas con cariño.",
@@ -34,7 +35,7 @@ const TOOLS = [
     name: "live_ahora",
     title: "Live ahora",
     description:
-      "TODO el contexto del live de Ohara en este momento: resumen del live, qué está pasando, preguntas sin responder, últimos mensajes del chat, gente activa con su perfil, fila de sobres, duelo, encuesta, ventas, lore y cómo es el stream. Úsala SIEMPRE antes de responder algo del live o del chat.",
+      "TODO el contexto del live de Ohara en este momento: resumen del live, qué está pasando, preguntas sin responder, últimos mensajes del chat, gente activa con su perfil, fila de sobres, duelo, encuesta, ventas, lore, cómo es el stream e IDEAS de a quién saludar o agradecer (quién regresó después de mucho, primera vez en el chat, cumple N lives, VIPs, compradores nuevos, el que más espera en la fila, conocidos callados). Úsala SIEMPRE antes de responder algo del live o del chat.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: READ_ONLY,
   },
@@ -42,13 +43,14 @@ const TOOLS = [
     name: "numeros_live",
     title: "Números del live",
     description:
-      "Números EXACTOS del live (contados por Ohara sobre TODO el live, no solo los últimos mensajes): quién comentó más (ranking con cuántos mensajes), quién compró más (dinero, órdenes, artículos), compra más grande, ventas totales, compradores por primera vez, ganadores de regalos, propinas/donaciones, suscripciones nuevas (VIP), likes, quién compartió, nuevos seguidores y pendientes (fila de sobres u órdenes sin despachar). Úsala para '¿quién habló más?', '¿quién compró más?', '¿quién donó?', '¿a quién le regalo?'. cual='anterior' = el live de antes (p. ej. anoche si ya hay otro); minutos = solo los últimos N minutos.",
+      "Números EXACTOS del live (contados por Ohara sobre TODO el live, no solo los últimos mensajes): quién comentó más (ranking con cuántos mensajes), quién compró más (dinero, órdenes, artículos), compra más grande, ventas totales, compradores por primera vez, ganadores de regalos, propinas/donaciones, suscripciones nuevas (VIP), likes, quién compartió, nuevos seguidores y pendientes (fila de sobres u órdenes sin despachar). Úsala para '¿quién habló más?', '¿quién compró más?', '¿quién donó?', '¿a quién le regalo?'. cual='anterior' = el live de antes (p. ej. anoche si ya hay otro); minutos = solo los últimos N minutos. periodo='semana'|'mes'|'todo' = rankings de VARIOS lives juntos (mejores compradores, más comentarios, los que más lives vinieron, propinas, mejores hits de Mystery): para '¿quién es el que más compra?', '¿mi cliente más fiel?'.",
     inputSchema: {
       type: "object",
       properties: {
         cual: { type: "string", enum: ["actual", "anterior"], description: "actual (default: el live en curso o el último) o anterior" },
         minutos: { type: "integer", minimum: 1, maximum: 1440, description: "Solo los últimos N minutos (opcional)" },
         top: { type: "integer", minimum: 3, maximum: 30, description: "Cuántos en cada ranking (default 10)" },
+        periodo: { type: "string", enum: ["live", "semana", "mes", "todo"], description: "live (default: un solo live) o semana / mes / todo (varios lives juntos)" },
       },
       additionalProperties: false,
     },
@@ -58,7 +60,7 @@ const TOOLS = [
     name: "quien_es",
     title: "Quién es",
     description:
-      "Perfil de alguien del chat: desde cuándo viene, compras, gustos, sus frases, material para echarle carrilla con cariño, momentos y lo último que escribió. El nombre puede venir como se oye por voz (se busca el más parecido).",
+      "TODO de una persona: desde cuándo viene, gustos, sus frases, material para echarle carrilla con cariño, momentos, lo último que escribió y, contado por Ohara, todo lo que ha comprado (total en pesos, su lugar entre los compradores, lo que más compra, regalos ganados), sus Mystery packs (hits, mejor carta), si está en la fila o tiene paquete por enviar / cuándo se envió el último, desde cuándo es VIP, qué ha hecho en este live y lo que Ohara o tú le han dicho en voz (para no repetirte). Úsala antes de hablarle a alguien o cuando Ohara pregunte por alguien. El nombre puede venir como se oye por voz (se busca el más parecido).",
     inputSchema: {
       type: "object",
       properties: { usuario: { type: "string", description: "Usuario o nombre como se oye, ej. 'no soy yo' o '@nosoyyo'" } },
@@ -154,6 +156,7 @@ async function runTool(name: ToolName, args: Record<string, unknown>): Promise<s
         cual: args.cual ? String(args.cual) : undefined,
         minutos: Number(args.minutos) || undefined,
         top: Number(args.top) || undefined,
+        periodo: args.periodo ? String(args.periodo) : undefined,
       });
     case "quien_es":
       return whoIs(String(args.usuario ?? ""));

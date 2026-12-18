@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { loadOrderQueue } from "@/lib/live-stream/orderQueue";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
-import { isPlatformVoided } from "@/lib/live-stream/types";
+import { PLATFORM_VOID_RE, isPlatformVoided } from "@/lib/live-stream/types";
 import { PALMSTREET_SELLER_ID, getVipMatcher } from "@/lib/live-stream/vips";
 import { at, dayLabel, optOutKeys, viewerKeyOf } from "./chat";
 import { currentLive } from "./run";
@@ -34,7 +34,162 @@ async function pickLive(cual: string | undefined): Promise<LiveRef | null> {
   return prev ? { ...prev, online: false } : null;
 }
 
-export async function liveNumbers(args: { cual?: string; minutos?: number; top?: number }): Promise<string> {
+/**
+ * Quién compró por PRIMERA vez con nosotros en estas órdenes (nada antes de `before`, ni en el live ni en el export de
+ * Palmstreet). Solo compras de verdad: quien solo ganó un regalo no «compró». Devuelve usuarios.
+ */
+export async function firstTimeBuyers(
+  orders: { userId: string | null; username: string; saleType: string | null }[],
+  before: Date
+): Promise<string[]> {
+  const paid = new Map<string, string>();
+  for (const o of orders) if (o.saleType !== "giveaway") paid.set(viewerKeyOf(o), o.username);
+  if (!paid.size) return [];
+  const keys = Array.from(paid.keys());
+  const names = Array.from(paid.values()).map((n) => n.toLowerCase());
+  const [olderLive, olderExport] = await Promise.all([
+    prisma.liveStreamOrder.findMany({
+      where: { platform: P, createdAt: { lt: before }, OR: [{ userId: { in: keys } }, { username: { in: names, mode: "insensitive" } }] },
+      select: { userId: true, username: true },
+      distinct: ["username"],
+    }),
+    prisma.platformOrderRecord.findMany({
+      where: { platform: P, orderedAt: { lt: before }, OR: [{ buyerKey: { in: keys } }, { username: { in: names, mode: "insensitive" } }] },
+      select: { buyerKey: true, username: true },
+      distinct: ["username"],
+    }),
+  ]);
+  const seen = new Set<string>([
+    ...olderLive.flatMap((o) => [o.userId ?? "", o.username.toLowerCase()]),
+    ...olderExport.flatMap((o) => [o.buyerKey, o.username.toLowerCase()]),
+  ]);
+  return Array.from(paid.entries())
+    .filter(([key, name]) => !seen.has(key) && !seen.has(name.toLowerCase()))
+    .map(([, name]) => name);
+}
+
+const VOID_SQL = PLATFORM_VOID_RE.source;
+
+export type BuyerTotal = { key: string; username: string; mxn: number; orders: number };
+
+/**
+ * Lo gastado por comprador (usuario en minúsculas) desde `since`: órdenes del live (sin rechazadas, canceladas ni
+ * sandbox) + el historial del export de Palmstreet que no está en ellas (lo de antes del 5 dic). Pesos; el export trae
+ * precio de lista. Ordenado de más a menos.
+ */
+export async function buyerTotals(since: Date | null): Promise<BuyerTotal[]> {
+  const sinceLive = since ? Prisma.sql`AND o."createdAt" >= ${since}` : Prisma.empty;
+  const sinceExport = since ? Prisma.sql`AND r."orderedAt" >= ${since}` : Prisma.empty;
+  const rows = await prisma.$queryRaw<{ key: string; username: string; cents: number; orders: number }[]>`
+    WITH s AS (
+      SELECT lower(o.username) AS key, o.username, coalesce(o."priceCents", 0)::bigint AS cents, o.id::text AS ord
+      FROM "LiveStreamOrder" o
+      WHERE o.platform = ${P} AND o.status::text <> 'REJECTED' AND coalesce(o."liveId", '') <> ${LIVE_SANDBOX_LIVE_ID}
+        AND coalesce(o."platformStatus", '') !~* ${VOID_SQL} AND coalesce(o."paymentStatus", '') !~* ${VOID_SQL} ${sinceLive}
+      UNION ALL
+      SELECT lower(r.username), r.username, (r."priceCents" * r.quantity)::bigint, 'x' || r."orderNumber"
+      FROM "PlatformOrderRecord" r
+      WHERE r.platform = ${P} AND r."liveOrderId" IS NULL AND coalesce(r.status, '') <> 'Canceled' ${sinceExport}
+        AND NOT EXISTS (SELECT 1 FROM "LiveStreamOrder" o2 WHERE o2.platform = ${P} AND o2."orderNumber" = r."orderNumber")
+    )
+    SELECT key, max(username) AS username, sum(cents)::float AS cents, count(DISTINCT ord)::int AS orders
+    FROM s GROUP BY key HAVING sum(cents) > 0 ORDER BY 3 DESC`;
+  return rows.map((r) => ({ key: r.key, username: r.username, mxn: Number(r.cents) / 100, orders: r.orders }));
+}
+
+const PERIOD_DAYS: Record<string, number | null> = { semana: 7, mes: 30, todo: null };
+const PERIOD_LABEL: Record<string, string> = { semana: "de los últimos 7 días", mes: "de los últimos 30 días", todo: "de siempre (desde que abrió la tienda)" };
+
+/** `numeros_live` con `periodo`: rankings de varios lives juntos (semana, mes o todo). */
+async function periodNumbers(periodo: string, top: number): Promise<string> {
+  const days = PERIOD_DAYS[periodo] ?? null;
+  const since = days ? new Date(Date.now() - days * 24 * 60 * 60 * 1000) : null;
+  const sinceSql = since ? Prisma.sql`AND "createdAt" >= ${since}` : Prisma.empty;
+  const [buyers, chatRows, tipRows, liveRows, recRows, hits, optOut, isVip] = await Promise.all([
+    buyerTotals(since),
+    prisma.$queryRaw<{ key: string; username: string; n: number; lives: number }[]>`
+      SELECT coalesce("userId", 'name:' || lower(username)) AS key, max(username) AS username,
+        count(*) FILTER (WHERE length(btrim(text)) >= 2 AND text !~ '^[0-9[:space:][:punct:]]+$')::int AS n,
+        count(DISTINCT "liveId")::int AS lives
+      FROM "LiveStreamEvent"
+      WHERE platform = ${P} AND kind = 'chat' AND username IS NOT NULL AND coalesce("liveId", '') <> ${LIVE_SANDBOX_LIVE_ID}
+        AND coalesce("userId", '') <> ${PALMSTREET_SELLER_ID} ${sinceSql}
+      GROUP BY 1`,
+    prisma.$queryRaw<{ key: string; username: string | null; n: number; amount: number | null }[]>`
+      SELECT coalesce(payload->'ext'->>'user_id', "userId", 'name:' || lower(username)) AS key,
+        max(coalesce(payload->'ext'->>'name', username)) AS username, count(*)::int AS n,
+        sum(CASE WHEN payload->'ext'->>'amount' ~ '^[0-9]+(\\.[0-9]+)?$' THEN (payload->'ext'->>'amount')::numeric ELSE 0 END)::float AS amount
+      FROM "LiveStreamEvent"
+      WHERE platform = ${P} AND kind IN ('system', 'broadcast', 'raw') AND coalesce("liveId", '') <> ${LIVE_SANDBOX_LIVE_ID}
+        AND payload->'body'->>'customEvent' = 'send_tip' ${sinceSql}
+      GROUP BY 1`,
+    prisma.liveStreamLive.findMany({
+      where: { platform: P, liveId: { not: LIVE_SANDBOX_LIVE_ID }, ...(since ? { firstSeenAt: { gte: since } } : {}) },
+      select: { liveId: true },
+    }),
+    prisma.liveStreamRecording.findMany({
+      where: { platform: P, ...(since ? { startedAt: { gte: since } } : {}) },
+      select: { liveId: true, startedAt: true, endedAt: true },
+    }),
+    prisma.mysteryDraw.findMany({
+      where: {
+        platform: P, tier: "hit", returnedAt: null, liveId: { not: LIVE_SANDBOX_LIVE_ID },
+        revealAt: { lte: new Date(), ...(since ? { gte: since } : {}) },
+      },
+      orderBy: [{ valueMxn: { sort: "desc", nulls: "last" } }],
+      take: 5,
+      select: { username: true, cardName: true, cardCode: true, valueMxn: true },
+    }),
+    optOutKeys(P),
+    getVipMatcher(),
+  ]);
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  // Lives del periodo: los que tienen chat + los que solo tienen video (antes del 5 dic). Sin pruebas de < 5 min.
+  const realRecordings = recRows.filter((r) => !r.startedAt || !r.endedAt || +r.endedAt - +r.startedAt >= 5 * 60_000);
+  const liveCount = new Set([...liveRows.map((r) => r.liveId), ...realRecordings.map((r) => r.liveId)]).size;
+  const out: string[] = [
+    `# Números ${PERIOD_LABEL[periodo] ?? periodo}`,
+    "(Contados por Ohara sobre TODOS los lives del periodo: úsalos tal cual, NO cuentes tú. Las ventas vienen desde el 18 nov; el chat y las propinas desde el 5 dic, cuando Ohara empezó a leer el live.)",
+    `${plural(liveCount, "live", "lives")} en el periodo.`,
+  ];
+
+  const total = buyers.reduce((s, b) => s + b.mxn, 0);
+  out.push("", "## Ventas");
+  out.push(buyers.length ? `${mxn(total)} de ${plural(buyers.length, "comprador", "compradores")} (${plural(buyers.reduce((s, b) => s + b.orders, 0), "orden", "órdenes")}). Precio de lista: puede no traer descuentos.` : "Ninguna venta en el periodo.");
+  if (buyers.length) {
+    out.push("", "## Quién compró más (por dinero)");
+    buyers.slice(0, top).forEach((b, i) => out.push(`${i + 1}. ${at(b.username)}${isVip({ userId: null, username: b.username }) ? " 👑VIP" : ""} — ${mxn(b.mxn)} · ${plural(b.orders, "orden", "órdenes")}`));
+  }
+
+  const chatters = chatRows.filter((r) => !optOut.has(r.key) && r.n > 0);
+  out.push("", "## Quién comentó más", `${chatters.reduce((s, r) => s + r.n, 0)} mensajes de ${chatters.length} personas (sin números sueltos).`);
+  [...chatters].sort((a, b) => b.n - a.n).slice(0, top).forEach((r, i) => out.push(`${i + 1}. ${at(r.username)} — ${plural(r.n, "mensaje", "mensajes")} en ${plural(r.lives, "live", "lives")}`));
+
+  const loyal = chatRows.filter((r) => !optOut.has(r.key)).sort((a, b) => b.lives - a.lives || b.n - a.n);
+  if (loyal.length) {
+    out.push("", "## Los que más lives vinieron (escribieron en el chat)");
+    loyal.slice(0, top).forEach((r, i) => out.push(`${i + 1}. ${at(r.username)} — ${plural(r.lives, "live", "lives")}`));
+  }
+
+  const tips = tipRows.filter((r) => !optOut.has(r.key)).sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0));
+  out.push("", "## Propinas (donaciones)");
+  out.push(
+    tips.length
+      ? `${tips.slice(0, top).map((t) => `${at(t.username ?? "?")} ${mxn(t.amount ?? 0)}${t.n > 1 ? ` (${t.n} veces)` : ""}`).join(", ")} · total ${mxn(tips.reduce((s, t) => s + (t.amount ?? 0), 0))}.`
+      : "Nadie dio propina en el periodo."
+  );
+
+  if (hits.length) {
+    out.push("", "## Mejores hits de Mystery");
+    for (const h of hits) out.push(`- ${at(h.username)}: ${h.cardName ?? "?"}${h.cardCode ? ` (${h.cardCode})` : ""}${h.valueMxn ? ` ≈ ${mxn(h.valueMxn)}` : ""}`);
+  }
+  return out.join("\n");
+}
+
+export async function liveNumbers(args: { cual?: string; minutos?: number; top?: number; periodo?: string }): Promise<string> {
+  if (args.periodo && args.periodo !== "live" && args.periodo in PERIOD_DAYS) {
+    return periodNumbers(args.periodo, Math.min(Math.max(Math.round(args.top ?? 10), 3), 30));
+  }
   const live = await pickLive(args.cual);
   if (!live) return args.cual === "anterior" ? "No encontré un live anterior." : "No hay lives registrados todavía.";
   const top = Math.min(Math.max(Math.round(args.top ?? 10), 3), 30);
@@ -129,31 +284,8 @@ export async function liveNumbers(args: { cual?: string; minutos?: number; top?:
   if (biggest?.priceCents) out.push(`Compra más grande: ${at(biggest.username)} ${mxn(biggest.priceCents / 100)} (${biggest.productName}).`);
 
   // Compradores nuevos: su primera compra con nosotros fue en este live.
-  if (buyers.size) {
-    const firstAt = live.firstSeenAt;
-    const keys = Array.from(buyers.keys());
-    const names = Array.from(buyers.values()).map((b) => b.username.toLowerCase());
-    const [olderLive, olderExport] = await Promise.all([
-      prisma.liveStreamOrder.findMany({
-        where: { platform: P, createdAt: { lt: firstAt }, OR: [{ userId: { in: keys } }, { username: { in: names, mode: "insensitive" } }] },
-        select: { userId: true, username: true },
-        distinct: ["username"],
-      }),
-      prisma.platformOrderRecord.findMany({
-        where: { platform: P, orderedAt: { lt: firstAt }, OR: [{ buyerKey: { in: keys } }, { username: { in: names, mode: "insensitive" } }] },
-        select: { buyerKey: true, username: true },
-        distinct: ["username"],
-      }),
-    ]);
-    const seen = new Set<string>([
-      ...olderLive.flatMap((o) => [o.userId ?? "", o.username.toLowerCase()]),
-      ...olderExport.flatMap((o) => [o.buyerKey, o.username.toLowerCase()]),
-    ]);
-    // Solo compras de verdad (quien solo ganó un regalo no «compró»).
-    const paidKeys = new Set(valid.filter((o) => o.saleType !== "giveaway").map((o) => viewerKeyOf({ userId: o.userId, username: o.username })));
-    const fresh = Array.from(buyers.entries()).filter(([key, b]) => paidKeys.has(key) && !seen.has(key) && !seen.has(b.username.toLowerCase()));
-    if (fresh.length) out.push(`Compraron por PRIMERA vez: ${fresh.map(([, b]) => at(b.username)).join(", ")}.`);
-  }
+  const fresh = await firstTimeBuyers(valid, live.firstSeenAt);
+  if (fresh.length) out.push(`Compraron por PRIMERA vez: ${fresh.map(at).join(", ")}.`);
   const gifts = valid.filter((o) => o.saleType === "giveaway");
   if (gifts.length) out.push(`Ganaron regalos (giveaway): ${gifts.map((o) => `${at(o.username)} (${o.productName})`).join(", ")}.`);
 

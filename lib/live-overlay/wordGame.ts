@@ -14,14 +14,11 @@
  * `LiveOverlayWordGame` (palabra tapada, pistas ya programadas y la respuesta solo cuando alguien atina).
  */
 
-export type WordMode = "draw" | "riddle" | "free";
 export type WordPhase = "idle" | "playing" | "solved" | "waiting" | "finished";
 
-export const WORD_MODE_META: Record<WordMode, { label: string; title: string; icon: string }> = {
-  draw: { label: "Dibujo", title: "Adivina el dibujo", icon: "✏️" },
-  riddle: { label: "Adivinanza", title: "Adivinanza", icon: "🧩" },
-  free: { label: "Palabra", title: "Adivina la palabra", icon: "💬" },
-};
+/** Título por defecto en el overlay y su ícono (el dueño 2026-12-17 quitó los «modos»: todo es adivinar palabras). */
+export const WORD_GAME_TITLE = "Adivina la palabra";
+export const WORD_GAME_ICON = "💬";
 
 export const WORD_POINTS_MAX = 100;
 export const WORD_TARGET_MAX = 999;
@@ -103,8 +100,7 @@ export type WordGameState = {
   phase: WordPhase;
   /** Id del juego (cambia con «Juego nuevo»). */
   game: string;
-  mode: WordMode;
-  /** Título en el overlay (vacío = el del modo). */
+  /** Título en el overlay (vacío = «Adivina la palabra»). */
   title: string;
   /** Meta de puntos (null = termina cuando el dueño quiera). */
   target: number | null;
@@ -136,7 +132,6 @@ export type LiveOverlayWordGame = {
   active: boolean;
   phase: WordPhase;
   game: string;
-  mode: WordMode;
   title: string;
   target: number | null;
   /** Palabra N (de las que se han jugado, la actual incluida). */
@@ -165,7 +160,6 @@ export const createEmptyWordGame = (): WordGameState => ({
   active: false,
   phase: "idle",
   game: "",
-  mode: "free",
   title: "",
   target: null,
   showMask: true,
@@ -347,8 +341,7 @@ export function publicWordGame(game: WordGameState): LiveOverlayWordGame {
     active: game.active,
     phase: game.phase,
     game: game.game,
-    mode: game.mode,
-    title: game.title || WORD_MODE_META[game.mode].title,
+    title: game.title || WORD_GAME_TITLE,
     target: game.target,
     number: game.played.length + (playing ? 1 : 0),
     total: game.words.length,
@@ -378,12 +371,13 @@ const isRecord = (v: unknown): v is Record<string, unknown> => Boolean(v) && typ
 export function normalizeWordGameState(raw: unknown): WordGameState | null {
   if (!isRecord(raw)) return null;
   const base = createEmptyWordGame();
-  const mode = raw.mode === "draw" || raw.mode === "riddle" || raw.mode === "free" ? raw.mode : base.mode;
+  // `mode` (dibujo/adivinanza/palabra) ya no existe: lo guardado antes se ignora.
+  const { mode: _oldMode, ...rest } = raw;
+  void _oldMode;
   const phase = ["idle", "playing", "solved", "waiting", "finished"].includes(String(raw.phase)) ? (raw.phase as WordPhase) : base.phase;
   return {
     ...base,
-    ...(raw as Partial<WordGameState>),
-    mode,
+    ...(rest as Partial<WordGameState>),
     phase,
     words: Array.isArray(raw.words) ? (raw.words as WordEntry[]).filter((w) => isRecord(w) && Array.isArray(w.answers)) : [],
     played: Array.isArray(raw.played) ? (raw.played as string[]) : [],
@@ -401,7 +395,6 @@ export function normalizeWordGameSnapshot(raw: unknown): LiveOverlayWordGame | n
     active: raw.active === true,
     phase: ["idle", "playing", "solved", "waiting", "finished"].includes(String(raw.phase)) ? (raw.phase as WordPhase) : "idle",
     game: String(raw.game ?? ""),
-    mode: raw.mode === "draw" || raw.mode === "riddle" ? raw.mode : "free",
     title: String(raw.title ?? ""),
     target: typeof raw.target === "number" ? raw.target : null,
     number: typeof raw.number === "number" ? raw.number : 0,

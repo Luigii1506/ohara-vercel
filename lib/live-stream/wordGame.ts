@@ -17,7 +17,6 @@ import {
   type LiveOverlayWordGame,
   type WordEntry,
   type WordGameState,
-  type WordMode,
   type WordScore,
 } from "@/lib/live-overlay/wordGame";
 import { recordGameResult } from "./gameLog";
@@ -245,10 +244,9 @@ export async function setWordGameActive(token: string, active: boolean | "toggle
 
 export async function setWordGameSettings(
   token: string,
-  patch: { mode?: unknown; title?: unknown; target?: unknown; showMask?: unknown; autoHintSec?: unknown; autoNext?: unknown; defaultPoints?: unknown }
+  patch: { title?: unknown; target?: unknown; showMask?: unknown; autoHintSec?: unknown; autoNext?: unknown; defaultPoints?: unknown }
 ) {
   return updateWordGame(token, (game) => {
-    if (patch.mode === "draw" || patch.mode === "riddle" || patch.mode === "free") game.mode = patch.mode as WordMode;
     if (typeof patch.title === "string") game.title = patch.title.trim().slice(0, 40);
     if (patch.target !== undefined) {
       const n = Number(patch.target);
@@ -448,7 +446,7 @@ export async function resumeWordGame(token: string) {
 /** Borra puntos y vuelve a armar (la lista se queda). */
 export async function resetWordGame(token: string) {
   return updateWordGame(token, (game) => {
-    const keep = { words: game.words, mode: game.mode, title: game.title, target: game.target, showMask: game.showMask, autoHintSec: game.autoHintSec, autoNext: game.autoNext, defaultPoints: game.defaultPoints, active: game.active };
+    const keep = { words: game.words, title: game.title, target: game.target, showMask: game.showMask, autoHintSec: game.autoHintSec, autoNext: game.autoNext, defaultPoints: game.defaultPoints, active: game.active };
     Object.assign(game, createEmptyWordGame(), keep, { event: { id: newId(), kind: "reset", at: iso() } });
   });
 }

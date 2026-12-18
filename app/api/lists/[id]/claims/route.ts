@@ -7,7 +7,6 @@ import {
   ClaimError,
   OWNER_CLAIM_OPS,
   applyOwnerOp,
-  createClaim,
   getClaimsView,
   hashGuestKey,
   CLAIMS_ADMIN_ONLY,
@@ -18,11 +17,10 @@ import {
 import { parseCheckoutSettings, withCheckouts } from "@/lib/lists/checkout";
 
 /**
- * Apartados de una carpeta de venta.
+ * Venta desde una carpeta (ya no hay apartados: solo carrito y pagar).
  *
- *   GET    → estado de los apartados (público: quién tiene qué + lo mío;
- *            dueño: además compradores con contacto y totales)
- *   POST   { listCardId, name, contact? } → apartar (o entrar a la espera)
+ *   GET    → estado de la venta (público: qué está ocupado + lo mío;
+ *            dueño: además compradores con contacto, totales y quién compró)
  *   PATCH  (dueño) { claimsEnabled?, claimGuestLimit? } → ajustes
  *          (dueño) { op: "paid"|"unpaid"|"release", ids: number[] }
  *          (dueño) { checkoutPassFee? } → sumar la comisión de Mercado Pago al comprador
@@ -60,7 +58,7 @@ async function context(request: NextRequest, listIdParam: string) {
 
 type Ctx = Awaited<ReturnType<typeof context>>;
 
-/** Vista de apartados + links de pago. */
+/** Vista de la venta + links de pago. */
 const viewOf = async ({ list, isOwner, viewer }: Ctx, fresh?: { claimsEnabled: boolean; claimGuestLimit: number | null }) =>
   withCheckouts(
     await getClaimsView({ ...list, ...(fresh ?? {}) }, viewer, isOwner),
@@ -81,20 +79,6 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   try {
     const ctx = await context(request, params.id);
     return NextResponse.json(await viewOf(ctx), { headers: NO_STORE });
-  } catch (error) {
-    return fail(error);
-  }
-}
-
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
-  try {
-    const ctx = await context(request, params.id);
-    const body = await request.json().catch(() => ({}));
-    const listCardId = Number(body.listCardId);
-    if (!Number.isInteger(listCardId) || listCardId <= 0) throw new ClaimError("Falta la carta", 400);
-    const claim = await createClaim(ctx.list, listCardId, ctx.viewer, { name: body.name, contact: body.contact });
-    const view = await viewOf(ctx);
-    return NextResponse.json({ ok: true, claim, view }, { headers: NO_STORE });
   } catch (error) {
     return fail(error);
   }

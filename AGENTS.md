@@ -230,70 +230,59 @@ con sesión se ve «Tienes X de Y» de su colección (`lib/master-sets/viewer.ts
 
 ---
 
-## 🖐️ Apartados en carpetas de venta (`/lists/[id]`)
+## 🛒 Venta en carpetas (`/lists/[id]`)
 
-La gente del stream compra cartas de una carpeta pública. Dos caminos:
+La gente del stream compra cartas de una carpeta pública. **Solo se vende** (decisión del dueño 2026-12-18): ya NO hay
+«Apartar 72 h», lista de espera, «+72 h», «Mis apartados» ni links de pago del dueño por comprador. Lo que quedaba
+apartado (`kind: "claim"` que no es reserva) o esperando (`WAITING`) lo suelta `expireClaims` (`RELEASED`, cancela su
+link pendiente; nunca si hay un pago en proceso). El modelo sigue llamándose `UserListClaim` (= bloqueo/venta de una
+carta) y las filas viejas se quedan como historial.
 
 - **Carrito (con o sin cuenta)**: las cartas viven en el navegador (`ohara-cart-<carpeta>`) y nada se
   bloquea hasta «Pagar ahora»: `checkoutCart` (`lib/lists/checkout.ts`) → `holdCart` (`lib/lists/claims.ts`)
-  bloquea TODAS o ninguna (409 dice cuáles ya no) como apartados `kind: "cart"` y crea el link
+  bloquea TODAS o ninguna (409 dice cuáles ya no) como `kind: "cart"` y crea el link
   (`UserListCheckout.kind = "cart"`, tope `CART_HOLD_MS` 30 min, sin OXXO: `instantOnly` excluye ticket/atm).
-  Pedir otro carrito suelta el anterior sin pagar. Si ya tenía la carta apartada, se reutiliza su apartado.
+  Pedir otro carrito suelta el anterior sin pagar. Bloquear toma la fila de la carta (`FOR UPDATE`).
   **Solo bloquea mientras sigue pagando** (decisión del dueño 2026-12-15): `/pago` avisa a
   `POST /api/pago/<token>/presence` (`touchCartPresence`): `here` cada minuto = 5 min (`CART_PRESENCE_MS`), `mp` al
   abrir Mercado Pago = 15 min, `left` al salirse (sendBeacon en `pagehide`) = 45 s. Al volver a la carpeta,
   `useListClaims` manda `cancel` (`abandonCart`: primero pregunta a Mercado Pago; si no pagó, cancela el link y suelta
-  lo del carrito; lo apartado 72 h sigue) y le regresa sus cartas al carrito (`ohara-cart-pay-<carpeta>` guarda
-  `{token, ids}`) y lo abre. Lo vencido se suelta también al cotizar/pagar un carrito (`expireClaims`).
+  lo del carrito) y le regresa sus cartas al carrito (`ohara-cart-pay-<carpeta>` guarda `{token, ids}`) y lo abre.
 - **Sin traductor del navegador**: `<html translate="no">` + `meta google notranslate` en `app/layout.tsx`. El
   traductor de Chrome le cambiaba el DOM a React y la carpeta tronaba («Application error») al abrir el carrito.
   API: `POST /api/lists/[id]/cart` (paga) y `/cart/quote` (total en MXN, qué se puede comprar; no bloquea).
-- **Apartar 72 h (solo con cuenta)**: `createClaim` da 401 sin sesión. `kind: "claim"`, `expiresAt` = 72 h
-  (`CLAIM_TTL_MS`; también al subir de la espera). El dueño puede dar «+72 h» (`op: extend`).
-- Vencer: `expireClaims()` al abrir la carpeta + cron `/api/cron/list-claims` (cada 10 min) → `EXPIRED`,
-  cancela su link pendiente y sube al siguiente en espera. Nunca vence algo con pago en proceso
-  (`mpStatus` pending/in_process/authorized). Pago que llega tarde: `reviveExpiredForPayment` lo regresa a
-  `ACTIVE` si la carta sigue libre; si no, el cobro queda con nota para el dueño.
-  Carta vendida (pago, Mystery o a mano) = sus `WAITING` pasan a `RELEASED` (al pagar y en cada `expireClaims`); antes
-  se quedaban «Es el siguiente» para siempre.
+- Vencer: `expireClaims()` al abrir la carpeta, al cotizar/pagar + cron `/api/cron/list-claims` (cada 10 min) →
+  `EXPIRED`, cancela su link pendiente. Nunca vence algo con pago en proceso (`mpStatus` pending/in_process/authorized).
+  Pago que llega tarde: `reviveExpiredForPayment` lo regresa a `ACTIVE` si la carta sigue libre; si no, el cobro queda
+  con nota para el dueño.
 - **¿Quién la compró?** (dueño 2026-12-18): el dueño toca una vendida en `/lists/[id]` y el visor (`ClaimPanel` →
   `SoldBox`) dice a quién: Mystery (@usuario, pool, valor), pagó en la carpeta, o «sin comprador registrado» (a mano),
   con link a su ficha de Studio. Datos: `ClaimsView.sold` (`soldBuyersOf`, solo para el dueño). 2+ compradores = aviso.
-- `lib/lists/claims.ts` — lógica (`UserListClaim`): el primero aparta (`ACTIVE`), los demás
-  quedan en espera (`WAITING`) por orden; cancelar/liberar sube al siguiente. Una carta con
-  `quantity` N admite N apartados. El dueño marca pagada (`PAID` → la carta queda
-  `isSold` al precio apartado) o libera (`RELEASED`). Apartar bloquea la fila de la carta
-  (`FOR UPDATE`) con lo mínimo dentro de la transacción (20 a la vez → 1 apartada, 19 en espera).
 - Invitados: el navegador guarda una llave aleatoria (`x-claim-key`, solo se guarda su sha256) para su
-  carrito y sus compras; link personal `?apartados=<llave>` para otro dispositivo. `claimGuestLimit` ya no se usa.
-- API: `app/api/lists/[id]/claims` (GET vista, POST apartar, PATCH dueño: ajustes u
-  `op: paid|unpaid|release|extend`) y `claims/[claimId]` (DELETE: cancelar lo propio).
-  La vista pública no trae contacto; el dueño ve compradores con contacto y totales.
-- UI: `components/lists/claims/` (panel en el visor de la carta: carrito + apartar/login; franja
-  "Apartada"/"En tu carrito" en la carpeta/cuadrícula/tabla; `CartDrawer`; "Mis apartados" con lo que le
-  queda a cada uno; panel del dueño con «Pagando» y +72 h). El login regresa con `?callbackUrl=`. Se prende por carpeta
-  (`UserList.claimsEnabled`, apagado por defecto). Pensado para celular.
-- **Reservas del dueño** (cartas del pool de Mystery Pack): apartado `ACTIVE` con `guestKey` que empieza con
-  `reserved:` (`RESERVED_KEY_PREFIX`; no es sha256, nadie lo reclama ni lo paga). Nadie más la aparta ni entra a la
-  espera; la vista dice «Reservada para …». El dueño la libera o la marca pagada como cualquier apartado.
+  carrito y sus compras; link personal `?apartados=<llave>` (nombre viejo) para otro dispositivo.
+- API: `app/api/lists/[id]/claims` (GET vista, PATCH dueño: ajustes u `op: paid|unpaid|release`). `unpaid` regresa
+  la carta a la venta (una reserva vuelve a quedar reservada). La vista pública no trae contacto.
+- UI: `components/lists/claims/` (visor de la carta: «Agregar al carrito» / «Te la guardamos mientras pagas» /
+  «Pagada · ¡es tuya!»; franja «Vendiéndose» / «Reservada» / «En tu carrito» en carpeta/cuadrícula/tabla; `CartDrawer`;
+  «Mis compras» (`MyClaimsDrawer`: pagando ahora + pagadas + link personal); panel del dueño «Ventas»
+  (`OwnerClaimsDrawer`: En proceso · Vendidas · Ajustes). Se prende por carpeta (`UserList.claimsEnabled`). Pensado
+  para celular.
+- **Reservas del dueño** (cartas del pool de Mystery Pack): `ACTIVE` con `guestKey` que empieza con
+  `reserved:` (`RESERVED_KEY_PREFIX`; no es sha256, nadie lo reclama ni lo paga). Nadie más la compra; la vista dice
+  «Reservada». El dueño la libera o la marca pagada. `expireClaims` NUNCA las toca (ojo con `guestKey` null en Prisma).
 - **Solo carpetas de un ADMIN** (`claimsAllowedFor`): en las de otros usuarios el servidor rechaza todo
   (403) y la página no muestra nada (`claimsAvailable` en `GET /api/lists/[id]`; el rol no sale en la respuesta).
 - **Importar carpeta** (`app/api/lists/import`) copia SOLO cartas, cantidades y su lugar + la forma de la
-  carpeta: nada de precios, vendidas, notas, descripción, tipo Venta ni apartados (queda General, privada).
-- **Cobro con Mercado Pago** (`lib/lists/checkout.ts`, modelo `UserListCheckout`): en el panel del dueño,
-  "Generar link de pago" congela las cartas apartadas de un comprador (precio USD), el tipo de cambio
-  del día (`lib/fx/usdMxn.ts`: open.er-api.com gratis y diario; FIX de Banxico si hay `BANXICO_TOKEN`)
-  y el total en MXN. Vence en 72 h; uno pendiente por comprador. El comprador también paga solo:
-  "Mis apartados" es un carrito (`myQuote`: total en MXN con comisión) y "Pagar" llama
-  `POST /api/lists/[id]/claims/checkout` (`checkoutForViewer`: reutiliza su link si tiene las mismas
-  cartas o un pago en proceso, si no crea otro). El comprador paga en `/pago/<token>`
-  (Checkout Pro, `lib/payments/mercadopago.ts`, REST sin SDK). Webhook
-  `/api/payments/mercadopago/webhook` → se vuelve a pedir el pago a la API (nunca se confía en el aviso)
-  → aprobado por el total → cobro `PAID` y apartados pagados (`applyOwnerOp paid`). Al regresar de
-  Mercado Pago, `/api/pago/<token>?sync=1` confirma sin esperar al aviso. Liberar/cancelar un apartado
-  cancela el link pendiente. La comisión (3.49 % + $4 + IVA) la paga el comprador
-  por defecto (`UserList.checkoutPassFee`, se puede apagar por carpeta). Solo Mercado Pago (sin transferencia) y solo en carpetas de un ADMIN (el dinero llega a la
-  cuenta del token).
+  carpeta: nada de precios, vendidas, notas, descripción, tipo Venta ni ventas (queda General, privada).
+- **Cobro con Mercado Pago** (`lib/lists/checkout.ts`, modelo `UserListCheckout`): el link del carrito congela las
+  cartas (precio USD), el tipo de cambio del día (`lib/fx/usdMxn.ts`: open.er-api.com gratis y diario; FIX de Banxico
+  si hay `BANXICO_TOKEN`) y el total en MXN. El comprador paga en `/pago/<token>` (Checkout Pro,
+  `lib/payments/mercadopago.ts`, REST sin SDK). Webhook `/api/payments/mercadopago/webhook` → se vuelve a pedir el pago
+  a la API (nunca se confía en el aviso) → aprobado por el total → cobro `PAID` y cartas pagadas (`applyOwnerOp paid`).
+  Al regresar de Mercado Pago, `/api/pago/<token>?sync=1` confirma sin esperar al aviso. Los cobros viejos
+  `kind: "claims"` se siguen leyendo. La comisión (3.49 % + $4 + IVA) la paga el comprador por defecto
+  (`UserList.checkoutPassFee`, se puede apagar por carpeta). Solo Mercado Pago y solo en carpetas de un ADMIN (el dinero
+  llega a la cuenta del token).
 
 ---
 
@@ -540,7 +529,7 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   prueba, interruptores En OBS —videos, «quedan N», carrusel— y los videos de Ohara chan; `?tab=videos|probar` llegan aquí) · Ventas (buscador). Crear pool, buscar cartas (código/nombre, idioma), copias ±1, valor a mano, activar/pausar/cerrar, registro
   con «Devolver al pool» (cancelaciones). Un pool con sorteos no se borra (se cierra). Cada carta dice a quién le salió;
   cada fila del registro se abre con TODO de la compra (comprador e id, orden, pago/estado en Palmstreet, horas, si OBS
-  la mostró) y dónde está la carta en la carpeta: reservas `reserved:mystery-<poolId>` (ver Apartados).
+  la mostró) y dónde está la carta en la carpeta: reservas `reserved:mystery-<poolId>` (ver Venta en carpetas).
 - **Candados contra cartas que no existen** (se vendió dos veces una Mr.2 que la carpeta tenía en 2 filas y en físico era 1):
   - Desde la carpeta entra `AVAILABLE` (la carpeta es el inventario). Solo queda `UNVERIFIED` si la misma carta queda 2+
     veces en el pool (lo de Mr.2) o se agrega desde el catálogo: no sale en sorteos y el pool NO se activa (409) hasta

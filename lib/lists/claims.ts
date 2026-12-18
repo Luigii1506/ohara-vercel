@@ -1,44 +1,40 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import type { CheckoutQuote, CheckoutSettings, CheckoutSummary } from "@/lib/lists/checkoutTypes";
+import type { CheckoutSettings, CheckoutSummary } from "@/lib/lists/checkoutTypes";
 import { customerHrefForClaim, customerHrefForViewer } from "@/lib/customers/links";
 
 /**
- * Apartados y carrito de una carpeta de venta (se comparte en el stream).
+ * Venta desde una carpeta (se comparte en el stream). SOLO se vende: ya no hay
+ * apartados de 72 h ni lista de espera (decisión del dueño 2026-12-18; lo que
+ * quedaba apartado o esperando se suelta solo en `expireClaims`).
  *
- * - APARTAR es solo con cuenta. El primero se queda con la carta (ACTIVE) por
- *   72 h; los demás quedan en espera (WAITING) por orden de llegada. Si no paga
- *   a tiempo vence (EXPIRED) y sube el siguiente, con sus propias 72 h. Quien
- *   apartó la puede quitar (CANCELLED); el dueño la marca pagada (PAID → la
- *   carta queda vendida), la libera (RELEASED) o le da 72 h más.
- * - CARRITO (con o sin cuenta): junta cartas sin apartarlas; al tocar «Pagar»
+ * - CARRITO (con o sin cuenta): junta cartas en el navegador; al tocar «Pagar»
  *   se bloquean (ACTIVE, `kind: "cart"`) unos minutos mientras paga con
- *   Mercado Pago (lib/lists/checkout.ts). Si no paga, se sueltan solas.
+ *   Mercado Pago (lib/lists/checkout.ts). Si no paga, se sueltan solas. El
+ *   dueño puede marcarla pagada (PAID → la carta queda vendida) o soltarla.
  * - Lo vencido se suelta al leer la carpeta (`expireClaims`) y con el cron
  *   /api/cron/list-claims. Nada vence si su pago ya está en proceso.
- * - Una carta con `quantity` N admite N apartados a la vez.
+ * - Una carta con `quantity` N admite N bloqueos a la vez.
  * - Sin cuenta: el navegador guarda una llave aleatoria y aquí solo vive su
  *   sha256 (`guestKey`): con ella ve su carrito en pago y lo pagado.
  * - Con cuenta: por `userId` (y también lo que hizo antes como invitado en
  *   ese navegador).
- * - Reserva del dueño (p. ej. cartas del pool de Mystery Pack): un apartado
+ * - Reserva del dueño (p. ej. cartas del pool de Mystery Pack): un bloqueo
  *   ACTIVE con `guestKey` que empieza con `reserved:` (no es un sha256, así que
  *   ningún navegador lo puede reclamar ni pagar). Mientras exista, nadie más la
- *   aparta ni se anota en la espera. El dueño la libera o la marca pagada.
+ *   compra. El dueño la libera o la marca pagada.
  */
 
 export const CLAIM_STATUSES = ["ACTIVE", "WAITING", "PAID", "CANCELLED", "RELEASED", "EXPIRED"] as const;
 export type ClaimStatus = (typeof CLAIM_STATUSES)[number];
 /** Estados que ocupan la carta (cuentan contra la cantidad). */
 const HOLDING: ClaimStatus[] = ["ACTIVE", "PAID"];
-/** Estados abiertos (el comprador todavía la quiere y no ha pagado). */
+/** Estados abiertos (todavía no se paga). WAITING ya no se crea: solo filas viejas. */
 const OPEN: ClaimStatus[] = ["ACTIVE", "WAITING"];
 
 export const CLAIM_NAME_MAX = 40;
 
-/** Un apartado dura esto sin pagarse (y lo mismo al subir desde la espera). */
-export const CLAIM_TTL_MS = 72 * 60 * 60 * 1000;
 /** Tope del link de pago del carrito (y de lo que puede seguir bloqueado mientras se paga). */
 export const CART_HOLD_MS = 30 * 60 * 1000;
 /**
@@ -127,26 +123,23 @@ type ClaimRow = Prisma.UserListClaimGetPayload<{
 }>;
 
 export type ClaimCardState = {
-  /** Unidades ocupadas (apartadas + pagadas). */
+  /** Unidades ocupadas (pagándose, reservadas o pagadas). */
   held: number;
   quantity: number;
-  /** Nombres de quienes la tienen apartada. */
+  /** Nombres de las reservas del dueño (Mystery Pack…). */
   names: string[];
-  waiting: number;
-  /** Reservada por el dueño (Mystery Pack…): no se puede apartar ni esperar. */
+  /** Reservada por el dueño (Mystery Pack…): no está a la venta. */
   reserved?: boolean;
   /** Unidades bloqueadas porque alguien la está pagando ahorita (carrito). */
   paying?: number;
-  /** Lo del que mira: su estado y, en espera, su lugar. */
-  mine?: { id: number; status: ClaimStatus; position: number | null; kind: ClaimKind; expiresAt: string | null };
+  /** Lo del que mira: la está pagando o ya la pagó. */
+  mine?: { id: number; status: ClaimStatus; kind: ClaimKind; expiresAt: string | null };
 };
 
 export type ClaimItem = {
   id: number;
   listCardId: number;
   status: ClaimStatus;
-  /** En espera: su lugar en la fila de esa carta (1 = el siguiente). */
-  position: number | null;
   name: string;
   price: number | null;
   currency: string | null;
@@ -165,12 +158,11 @@ export type ClaimBuyer = {
   contact: string | null;
   isGuest: boolean;
   claims: (ClaimItem & { contact: string | null })[];
-  /** Por cobrar (apartadas). */
+  /** En proceso: pagándose ahorita (carrito) o reservadas por el dueño. */
   activeCount: number;
   /** Último cobro (link de pago) de este comprador. Lo agrega lib/lists/checkout.ts. */
   checkout?: CheckoutSummary | null;
   activeTotal: number;
-  waitingCount: number;
   paidCount: number;
   paidTotal: number;
 };
@@ -197,19 +189,17 @@ export type ClaimsView = {
   mine: ClaimItem[];
   /** Mi link de pago pendiente (o el último pagado). Lo agrega lib/lists/checkout.ts. */
   myCheckout?: CheckoutSummary | null;
-  /** Lo que llevo apartado en pesos (carrito). Lo agrega lib/lists/checkout.ts. */
-  myQuote?: CheckoutQuote | null;
   /** Solo el dueño. */
   buyers?: ClaimBuyer[];
   /** Solo el dueño: quién compró cada carta vendida (por id de la fila). */
   sold?: Record<number, SoldBuyer[]>;
   checkoutSettings?: CheckoutSettings;
-  summary?: { active: number; waiting: number; paid: number; activeTotal: number; paidTotal: number; buyers: number };
+  summary?: { active: number; paid: number; activeTotal: number; paidTotal: number; buyers: number };
 };
 
 /**
- * Precio del apartado: el de cuando se apartó (no cambia si TCGplayer sube o
- * baja). Si en ese momento la carta no tenía precio, el actual.
+ * Precio congelado al bloquear (no cambia si TCGplayer sube o baja). Si en ese
+ * momento la carta no tenía precio, el actual.
  */
 const claimPrice = (row: ClaimRow) => {
   const saved = toNumber(row.price);
@@ -217,11 +207,10 @@ const claimPrice = (row: ClaimRow) => {
   return priceOf(row.listCard);
 };
 
-const toItem = (row: ClaimRow, position: number | null): ClaimItem => ({
+const toItem = (row: ClaimRow): ClaimItem => ({
   id: row.id,
   listCardId: row.listCardId,
   status: row.status as ClaimStatus,
-  position,
   name: row.name,
   ...claimPrice(row),
   createdAt: row.createdAt.toISOString(),
@@ -240,11 +229,11 @@ const toItem = (row: ClaimRow, position: number | null): ClaimItem => ({
 });
 
 /**
- * Apartados: solo en carpetas de un ADMIN (las ventas del stream de Ohara).
- * Una carpeta de otro usuario —aunque sea copia importada de una de Ohara— no
- * puede prenderlos, ni recibir apartados, ni mostrar el panel.
+ * Venta desde la carpeta: solo en carpetas de un ADMIN (las ventas del stream
+ * de Ohara). Una carpeta de otro usuario —aunque sea copia importada de una de
+ * Ohara— no puede prenderla, ni vender, ni mostrar el panel.
  */
-export const CLAIMS_ADMIN_ONLY = "Los apartados solo están disponibles en carpetas de Ohara";
+export const CLAIMS_ADMIN_ONLY = "La venta solo está disponible en carpetas de Ohara";
 export const claimsAllowedFor = (ownerRole: string | null | undefined) => ownerRole === "ADMIN";
 
 export async function getClaimsView(
@@ -252,12 +241,12 @@ export async function getClaimsView(
   viewer: ClaimViewer,
   isOwner: boolean
 ): Promise<ClaimsView> {
-  // Lo vencido se suelta antes de mostrar (sube el siguiente en espera).
+  // Lo vencido (carritos que no se pagaron) se suelta antes de mostrar.
   await expireClaims(list.id).catch((error) => console.error("[list-claims] expire", error));
   const rows: ClaimRow[] = await prisma.userListClaim.findMany({
     where: {
       listId: list.id,
-      status: { in: ["ACTIVE", "WAITING", "PAID"] },
+      status: { in: ["ACTIVE", "PAID"] },
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     include: {
@@ -279,16 +268,6 @@ export async function getClaimsView(
     },
   });
 
-  // Lugar en la espera de cada carta (por orden de llegada).
-  const waitingRank = new Map<number, number>();
-  const waitingSeen = new Map<number, number>();
-  for (const row of rows) {
-    if (row.status !== "WAITING") continue;
-    const n = (waitingSeen.get(row.listCardId) ?? 0) + 1;
-    waitingSeen.set(row.listCardId, n);
-    waitingRank.set(row.id, n);
-  }
-
   const cards: Record<number, ClaimCardState> = {};
   const mine: ClaimItem[] = [];
   for (const row of rows) {
@@ -296,26 +275,22 @@ export async function getClaimsView(
       held: 0,
       quantity: Math.max(1, row.listCard.quantity),
       names: [],
-      waiting: 0,
     });
-    if (row.status === "ACTIVE" || row.status === "PAID") state.held += 1;
+    state.held += 1;
     if (row.status === "ACTIVE" && row.kind === "cart") state.paying = (state.paying ?? 0) + 1;
     else if (row.status === "ACTIVE") state.names.push(row.name);
     if (row.status === "ACTIVE" && isReservedKey(row.guestKey)) state.reserved = true;
-    if (row.status === "WAITING") state.waiting += 1;
     if (isMine(row, viewer)) {
-      const position = waitingRank.get(row.id) ?? null;
-      // Si tiene varias en la misma carta, gana la mejor (apartada > pagada > espera).
-      if (!state.mine || state.mine.status === "WAITING") {
+      // Si tiene varias en la misma carta, se queda la primera (pagándola > pagada).
+      if (!state.mine) {
         state.mine = {
           id: row.id,
           status: row.status as ClaimStatus,
-          position,
           kind: (row.kind === "cart" ? "cart" : "claim") as ClaimKind,
           expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
         };
       }
-      mine.push(toItem(row, position));
+      mine.push(toItem(row));
     }
   }
 
@@ -341,7 +316,6 @@ export async function getClaimsView(
           claims: [],
           activeCount: 0,
           activeTotal: 0,
-          waitingCount: 0,
           paidCount: 0,
           paidTotal: 0,
         } satisfies ClaimBuyer);
@@ -353,12 +327,11 @@ export async function getClaimsView(
       if (row.status === "ACTIVE") {
         buyer.activeCount += 1;
         buyer.activeTotal += price;
-      } else if (row.status === "WAITING") buyer.waitingCount += 1;
-      else if (row.status === "PAID") {
+      } else if (row.status === "PAID") {
         buyer.paidCount += 1;
         buyer.paidTotal += price;
       }
-      buyer.claims.push({ ...toItem(row, waitingRank.get(row.id) ?? null), contact: row.contact });
+      buyer.claims.push({ ...toItem(row), contact: row.contact });
     }
     const list = Array.from(buyers.values()).sort(
       (a, b) => b.activeCount - a.activeCount || b.activeTotal - a.activeTotal || a.name.localeCompare(b.name)
@@ -366,11 +339,10 @@ export async function getClaimsView(
     view.buyers = list;
     view.summary = {
       active: rows.filter((r) => r.status === "ACTIVE").length,
-      waiting: rows.filter((r) => r.status === "WAITING").length,
       paid: rows.filter((r) => r.status === "PAID").length,
       activeTotal: list.reduce((sum, b) => sum + b.activeTotal, 0),
       paidTotal: list.reduce((sum, b) => sum + b.paidTotal, 0),
-      buyers: list.filter((b) => b.activeCount + b.waitingCount > 0).length,
+      buyers: list.filter((b) => b.activeCount > 0).length,
     };
   }
   if (isOwner) {
@@ -458,13 +430,13 @@ export async function soldBuyersOf(listId: number): Promise<Record<number, SoldB
 
 type Tx = Prisma.TransactionClient;
 
-/** Bloquea la carta hasta el final de la transacción (dos apartados a la vez se forman). */
+/** Bloquea la carta hasta el final de la transacción (dos compras a la vez se forman). */
 const lockListCard = (tx: Tx, listCardId: number) =>
   tx.$queryRaw`SELECT id FROM "UserListCard" WHERE id = ${listCardId} FOR UPDATE`;
 
 /**
- * Un link de pago cubre apartados exactos: si alguno se libera o se cancela,
- * el link pendiente ya no sirve (el dueño genera otro).
+ * Un link de pago cubre cartas exactas: si alguna se libera o se cancela, el
+ * link pendiente ya no sirve.
  */
 async function voidPendingCheckouts(tx: Tx, listId: number, claimIds: number[], note: string) {
   if (!claimIds.length) return;
@@ -474,205 +446,112 @@ async function voidPendingCheckouts(tx: Tx, listId: number, claimIds: number[], 
   });
 }
 
-/** Mientras haya lugar, sube a los que esperan (el más antiguo primero). */
-async function promoteWaiting(tx: Tx, listCardId: number) {
-  const card = await tx.userListCard.findUnique({ where: { id: listCardId }, select: { quantity: true, isSold: true } });
-  if (!card || card.isSold) return;
-  const held = await tx.userListClaim.count({ where: { listCardId, status: { in: HOLDING } } });
-  const free = Math.max(1, card.quantity) - held;
-  if (free <= 0) return;
-  const next = await tx.userListClaim.findMany({
-    where: { listCardId, status: "WAITING" },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: free,
-    select: { id: true },
-  });
-  if (!next.length) return;
-  const now = Date.now();
-  await tx.userListClaim.updateMany({
-    where: { id: { in: next.map((c) => c.id) } },
-    data: { status: "ACTIVE", activatedAt: new Date(now), expiresAt: new Date(now + CLAIM_TTL_MS) },
-  });
-}
-
 /**
- * Suelta lo que venció sin pagarse (apartados de 72 h y carritos que no se
- * pagaron) y sube al siguiente en espera. Sin `listId`: todas las carpetas
- * (cron). Nada vence si su link de pago ya tiene un pago en proceso
- * (tarjeta en revisión, OXXO): Mercado Pago decide. Devuelve cuántos.
+ * Suelta lo que venció sin pagarse (carritos que no se pagaron). Sin `listId`:
+ * todas las carpetas (cron). Nada vence si su link de pago ya tiene un pago en
+ * proceso (tarjeta en revisión, OXXO): Mercado Pago decide. Devuelve cuántos.
+ *
+ * Ya no hay apartados ni espera (dueño 2026-12-18): lo que quedaba apartado
+ * (`kind: "claim"` que no es reserva del dueño) o esperando se libera aquí.
  */
 export async function expireClaims(listId?: number) {
   const now = new Date();
-  // Los que esperaban una carta que ya se vendió nunca van a subir: se cierran
-  // (venta a mano, Mystery o pago; antes se quedaban «Es el siguiente» para siempre).
-  await prisma.userListClaim.updateMany({
-    where: { status: "WAITING", listCard: { isSold: true }, ...(listId ? { listId } : {}) },
-    data: { status: "RELEASED", closedAt: now },
-  });
-  const due = await prisma.userListClaim.findMany({
-    where: { status: "ACTIVE", expiresAt: { lte: now }, ...(listId ? { listId } : {}) },
+  const scope = listId ? { listId } : {};
+  const leftovers = await prisma.userListClaim.findMany({
+    where: {
+      ...scope,
+      OR: [
+        { status: "WAITING" },
+        {
+          status: "ACTIVE",
+          kind: "claim",
+          // OJO: guestKey null (con cuenta) también es apartado, no reserva.
+          OR: [{ guestKey: null }, { NOT: { guestKey: { startsWith: RESERVED_KEY_PREFIX } } }],
+        },
+      ],
+    },
     select: { id: true, listId: true },
     take: 500,
   });
-  if (!due.length) return 0;
+  const due = await prisma.userListClaim.findMany({
+    where: { status: "ACTIVE", expiresAt: { lte: now }, ...scope },
+    select: { id: true, listId: true },
+    take: 500,
+  });
+  if (!leftovers.length && !due.length) return 0;
   const busy = await prisma.userListCheckout.findMany({
     where: {
       status: "PENDING",
       mpStatus: { in: PAYMENT_IN_PROGRESS },
-      claimIds: { hasSome: due.map((c) => c.id) },
+      claimIds: { hasSome: [...leftovers, ...due].map((c) => c.id) },
     },
     select: { claimIds: true },
   });
   const paying = new Set(busy.flatMap((c) => c.claimIds));
-  const ids = due.filter((c) => !paying.has(c.id)).map((c) => c.id);
-  if (!ids.length) return 0;
+  const free = leftovers.filter((c) => !paying.has(c.id)).map((c) => c.id);
+  const ids = due.filter((c) => !paying.has(c.id) && !free.includes(c.id)).map((c) => c.id);
+  if (!free.length && !ids.length) return 0;
+  /** Cancela los links pendientes que cubrían esas cartas (agrupados por carpeta). */
+  const voidAll = async (tx: Tx, rows: { id: number; listId: number }[], note: string) => {
+    const byList = new Map<number, number[]>();
+    for (const row of rows) byList.set(row.listId, [...(byList.get(row.listId) ?? []), row.id]);
+    for (const [id, claimIds] of Array.from(byList)) await voidPendingCheckouts(tx, id, claimIds, note);
+  };
   return prisma.$transaction(
     async (tx) => {
-      const rows = await tx.userListClaim.findMany({
-        where: { id: { in: ids }, status: "ACTIVE", expiresAt: { lte: now } },
-        select: { id: true, listId: true, listCardId: true },
-      });
-      for (const row of rows) await lockListCard(tx, row.listCardId);
-      await tx.userListClaim.updateMany({
-        where: { id: { in: rows.map((r) => r.id) }, status: "ACTIVE" },
-        data: { status: "EXPIRED", closedAt: now },
-      });
-      const byList = new Map<number, number[]>();
-      for (const row of rows) byList.set(row.listId, [...(byList.get(row.listId) ?? []), row.id]);
-      for (const [id, claimIds] of Array.from(byList)) await voidPendingCheckouts(tx, id, claimIds, "Venció sin pagarse");
-      for (const listCardId of Array.from(new Set(rows.map((r) => r.listCardId)))) await promoteWaiting(tx, listCardId);
-      return rows.length;
+      let changed = 0;
+      if (free.length) {
+        const rows = await tx.userListClaim.findMany({
+          where: { id: { in: free }, status: { in: OPEN } },
+          select: { id: true, listId: true },
+        });
+        const { count } = await tx.userListClaim.updateMany({
+          where: { id: { in: rows.map((r) => r.id) }, status: { in: OPEN } },
+          data: { status: "RELEASED", closedAt: now },
+        });
+        changed += count;
+        await voidAll(tx, rows, "Ya no hay apartados");
+      }
+      if (ids.length) {
+        const rows = await tx.userListClaim.findMany({
+          where: { id: { in: ids }, status: "ACTIVE", expiresAt: { lte: now } },
+          select: { id: true, listId: true, listCardId: true },
+        });
+        for (const row of rows) await lockListCard(tx, row.listCardId);
+        const { count } = await tx.userListClaim.updateMany({
+          where: { id: { in: rows.map((r) => r.id) }, status: "ACTIVE" },
+          data: { status: "EXPIRED", closedAt: now },
+        });
+        changed += count;
+        await voidAll(tx, rows, "Venció sin pagarse");
+      }
+      return changed;
     },
     { maxWait: 20_000, timeout: 30_000 }
   );
 }
 
-export async function createClaim(
-  list: { id: number; claimsEnabled: boolean; claimGuestLimit: number | null },
-  listCardId: number,
-  viewer: ClaimViewer,
-  input: { name: unknown; contact: unknown }
-) {
-  if (!list.claimsEnabled) throw new ClaimError("Esta carpeta no está aceptando apartados", 403);
-  // Apartar es solo con cuenta (sin cuenta: carrito y pagar al momento).
-  if (viewer.userId === null) throw new ClaimError("Inicia sesión para apartar. Sin cuenta puedes agregarla al carrito y pagar al momento.", 401);
-  const name = clean(input.name, CLAIM_NAME_MAX);
-  if (!name) throw new ClaimError("Escribe tu nombre para apartar", 400);
-  const contact = clean(input.contact, CLAIM_CONTACT_MAX) || null;
-  const who = viewerWhere(viewer)!;
-
-  // Validaciones sin candado (fallan rápido sin hacer fila detrás de la carta).
-  const [listCard, already, reservation] = await Promise.all([
-    prisma.userListCard.findFirst({
-      where: { id: listCardId, listId: list.id },
-      select: {
-        id: true,
-        isSold: true,
-        isMissing: true,
-        customPrice: true,
-        customCurrency: true,
-        card: { select: { midPrice: true, marketPrice: true, priceCurrency: true } },
-      },
-    }),
-    prisma.userListClaim.findFirst({
-      where: { listCardId, status: { in: OPEN }, ...who },
-      select: { status: true },
-    }),
-    prisma.userListClaim.findFirst({
-      where: { listCardId, status: "ACTIVE", guestKey: { startsWith: RESERVED_KEY_PREFIX } },
-      select: { name: true },
-    }),
-  ]);
-  if (!listCard) throw new ClaimError("Esa carta ya no está en la carpeta", 404);
-  if (reservation) throw new ClaimError(`Esta carta está reservada para ${reservation.name}`, 409);
-  if (listCard.isSold) throw new ClaimError("Esa carta ya se vendió", 409);
-  if (listCard.isMissing) throw new ClaimError("Esa carta no está disponible", 409);
-  if (already) {
-    throw new ClaimError(already.status === "ACTIVE" ? "Ya la tienes apartada" : "Ya estás en la lista de espera", 409);
-  }
-  const { price, currency } = priceOf(listCard);
-
-  // Con la carta bloqueada: 3 viajes a la base (bloquear+leer, contar, crear).
-  // Si llegan muchos a la vez se forman en orden; el primero se la queda.
-  return prisma.$transaction(
-    async (tx) => {
-      const [locked] = await tx.$queryRaw<{ quantity: number; isSold: boolean }[]>`
-        SELECT quantity, "isSold" FROM "UserListCard" WHERE id = ${listCardId} AND "listId" = ${list.id} FOR UPDATE`;
-      if (!locked) throw new ClaimError("Esa carta ya no está en la carpeta", 404);
-      if (locked.isSold) throw new ClaimError("Esa carta ya se vendió", 409);
-      const [counts] = await tx.$queryRaw<{ held: number; mine: number; reserved: number }[]>`
-        SELECT
-          COUNT(*) FILTER (WHERE status IN ('ACTIVE', 'PAID'))::int AS held,
-          COUNT(*) FILTER (WHERE status = 'ACTIVE' AND "guestKey" LIKE 'reserved:%')::int AS reserved,
-          COUNT(*) FILTER (
-            WHERE status IN ('ACTIVE', 'WAITING')
-              AND (("userId" IS NOT NULL AND "userId" = ${viewer.userId}) OR ("guestKey" IS NOT NULL AND "guestKey" = ${viewer.guestKey}))
-          )::int AS mine
-        FROM "UserListClaim" WHERE "listCardId" = ${listCardId}`;
-      // Doble toque: el primero ya la apartó.
-      if (counts.mine > 0) throw new ClaimError("Ya la tienes apartada", 409);
-      if (counts.reserved > 0) throw new ClaimError("Esta carta está reservada", 409);
-      const status: ClaimStatus = counts.held < Math.max(1, locked.quantity) ? "ACTIVE" : "WAITING";
-      return tx.userListClaim.create({
-        data: {
-          listId: list.id,
-          listCardId,
-          userId: viewer.userId,
-          // Con cuenta también se guarda la llave: si cierra sesión lo sigue viendo en ese navegador.
-          guestKey: viewer.guestKey,
-          name,
-          contact,
-          status,
-          price: price === null ? null : new Prisma.Decimal(price),
-          currency,
-          kind: "claim",
-          activatedAt: status === "ACTIVE" ? new Date() : null,
-          expiresAt: status === "ACTIVE" ? new Date(Date.now() + CLAIM_TTL_MS) : null,
-        },
-        select: { id: true, status: true },
-      });
-    },
-    { maxWait: 20_000, timeout: 20_000 }
-  );
-}
-
-// ─── Cancelar (quien apartó) ──────────────────────────────────────────────
-
-export async function cancelClaim(listId: number, claimId: number, viewer: ClaimViewer) {
-  return prisma.$transaction(async (tx) => {
-    const claim = await tx.userListClaim.findFirst({ where: { id: claimId, listId } });
-    if (!claim || !isMine(claim, viewer)) throw new ClaimError("Ese apartado no es tuyo", 404);
-    if (!OPEN.includes(claim.status as ClaimStatus)) throw new ClaimError("Ese apartado ya no se puede cancelar", 409);
-    await lockListCard(tx, claim.listCardId);
-    await tx.userListClaim.update({ where: { id: claim.id }, data: { status: "CANCELLED", closedAt: new Date() } });
-    await voidPendingCheckouts(tx, listId, [claim.id], "El comprador quitó una carta");
-    if (claim.status === "ACTIVE") await promoteWaiting(tx, claim.listCardId);
-    return { id: claim.id, status: "CANCELLED" as const };
-  }, { maxWait: 20_000, timeout: 20_000 });
-}
-
 // ─── Acciones del dueño ───────────────────────────────────────────────────
 
-export const OWNER_CLAIM_OPS = ["paid", "unpaid", "release", "extend"] as const;
+export const OWNER_CLAIM_OPS = ["paid", "unpaid", "release"] as const;
 export type OwnerClaimOp = (typeof OWNER_CLAIM_OPS)[number];
 
 /**
- * paid: apartada → pagada (si ya se pagaron todas las unidades, la carta queda
- *   vendida al precio apartado).
- * unpaid: deshace un pagado (la carta vuelve a estar a la venta).
- * release: suelta un apartado o una espera; sube el siguiente.
- * extend: le da 72 h más a un apartado (desde ahora o desde que vencía, lo que sea después).
+ * paid: en proceso (carrito pagándose o reserva) → pagada (si ya se pagaron
+ *   todas las unidades, la carta queda vendida a ese precio).
+ * unpaid: deshace un pagado: la carta vuelve a la venta (una reserva del dueño
+ *   vuelve a quedar reservada).
+ * release: suelta lo que está en proceso (la carta vuelve a la venta).
  */
 export async function applyOwnerOp(listId: number, claimIds: number[], op: OwnerClaimOp) {
   const ids = Array.from(new Set(claimIds.filter((id) => Number.isInteger(id) && id > 0))).slice(0, 500);
-  if (!ids.length) throw new ClaimError("No hay apartados que cambiar", 400);
+  if (!ids.length) throw new ClaimError("No hay cartas que cambiar", 400);
   return prisma.$transaction(
     async (tx) => {
       const claims = await tx.userListClaim.findMany({
         where: { id: { in: ids }, listId },
         orderBy: { id: "asc" },
       });
-      const touched = new Set<number>();
       let changed = 0;
       for (const claim of claims) {
         await lockListCard(tx, claim.listCardId);
@@ -686,7 +565,7 @@ export async function applyOwnerOp(listId: number, claimIds: number[], op: Owner
               card: { select: { midPrice: true, marketPrice: true, priceCurrency: true } },
             },
           });
-          // Se apartó sin precio: se cobra (y queda guardado) el precio actual.
+          // Se bloqueó sin precio: se cobra (y queda guardado) el precio actual.
           let price = claim.price;
           let currency = claim.currency;
           if (price === null && card) {
@@ -704,43 +583,28 @@ export async function applyOwnerOp(listId: number, claimIds: number[], op: Owner
               where: { id: claim.listCardId },
               data: { isSold: true, soldAt: new Date(), soldPrice: price },
             });
-            // Vendida: los que esperaban ya no la van a recibir.
-            await tx.userListClaim.updateMany({
-              where: { listCardId: claim.listCardId, status: "WAITING" },
-              data: { status: "RELEASED", closedAt: new Date() },
-            });
           }
           changed += 1;
         } else if (op === "unpaid" && claim.status === "PAID") {
-          // Vuelve a estar apartada, con 72 h para pagar (las reservas del dueño no vencen).
+          // Una reserva del dueño vuelve a quedar reservada; lo demás vuelve a la venta.
+          const reserved = isReservedKey(claim.guestKey);
           await tx.userListClaim.update({
             where: { id: claim.id },
-            data: {
-              status: "ACTIVE",
-              closedAt: null,
-              expiresAt: isReservedKey(claim.guestKey) ? null : new Date(Date.now() + CLAIM_TTL_MS),
-            },
+            data: reserved
+              ? { status: "ACTIVE", closedAt: null, expiresAt: null }
+              : { status: "RELEASED", closedAt: new Date() },
           });
           await tx.userListCard.update({
             where: { id: claim.listCardId },
             data: { isSold: false, soldAt: null, soldPrice: null },
           });
           changed += 1;
-        } else if (op === "extend" && claim.status === "ACTIVE" && claim.expiresAt) {
-          const from = Math.max(Date.now(), claim.expiresAt.getTime());
-          await tx.userListClaim.update({
-            where: { id: claim.id },
-            data: { expiresAt: new Date(from + CLAIM_TTL_MS), kind: "claim" },
-          });
-          changed += 1;
         } else if (op === "release" && OPEN.includes(claim.status as ClaimStatus)) {
           await tx.userListClaim.update({ where: { id: claim.id }, data: { status: "RELEASED", closedAt: new Date() } });
-          if (claim.status === "ACTIVE") touched.add(claim.listCardId);
           changed += 1;
         }
       }
       if (op === "release") await voidPendingCheckouts(tx, listId, claims.map((c) => c.id), "Se liberó una carta");
-      for (const listCardId of Array.from(touched)) await promoteWaiting(tx, listCardId);
       return { changed };
     },
     { maxWait: 20_000, timeout: 30_000 }
@@ -761,7 +625,7 @@ export type CartLine = {
 };
 
 const CART_BLOCKED: Record<Exclude<CartLineStatus, "ok" | "mine">, string> = {
-  held: "ya la apartó alguien",
+  held: "alguien más la está pagando",
   sold: "ya se vendió",
   reserved: "está reservada",
   missing: "no está disponible",
@@ -809,8 +673,8 @@ export async function cartLines(listId: number, viewer: ClaimViewer, rawIds: unk
 /**
  * «Pagar» del carrito: bloquea sus cartas (ACTIVE, `kind: "cart"`) por
  * CART_PRESENCE_MS (lo renueva la página de pago mientras sigue ahí). Todo o nada: si alguna ya no está libre, no
- * bloquea ninguna y dice cuáles. Lo que el comprador ya tiene apartado entra
- * tal cual. Un carrito nuevo suelta el anterior que no se pagó.
+ * bloquea ninguna y dice cuáles. Lo que ya está pagando (pago en proceso)
+ * entra tal cual. Un carrito nuevo suelta el anterior que no se pagó.
  */
 export async function holdCart(
   list: { id: number; claimsEnabled: boolean },
@@ -845,8 +709,6 @@ export async function holdCart(
       await prisma.$transaction(async (tx) => {
         await tx.userListClaim.updateMany({ where: { id: { in: drop }, status: "ACTIVE" }, data: { status: "CANCELLED", closedAt: new Date() } });
         await voidPendingCheckouts(tx, list.id, drop, "Lo reemplazó un carrito nuevo");
-        const cards = await tx.userListClaim.findMany({ where: { id: { in: drop } }, select: { listCardId: true } });
-        for (const listCardId of Array.from(new Set(cards.map((c) => c.listCardId)))) await promoteWaiting(tx, listCardId);
       });
     }
   }
@@ -927,14 +789,15 @@ async function cartLinesTx(tx: Tx, listId: number, viewer: ClaimViewer, ids: num
 export async function releaseCartHolds(claimIds: number[]) {
   if (!claimIds.length) return;
   await prisma.$transaction(async (tx) => {
-    const rows = await tx.userListClaim.findMany({ where: { id: { in: claimIds }, kind: "cart", status: "ACTIVE" }, select: { id: true, listCardId: true } });
-    await tx.userListClaim.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { status: "CANCELLED", closedAt: new Date() } });
-    for (const listCardId of Array.from(new Set(rows.map((r) => r.listCardId)))) await promoteWaiting(tx, listCardId);
+    await tx.userListClaim.updateMany({
+      where: { id: { in: claimIds }, kind: "cart", status: "ACTIVE" },
+      data: { status: "CANCELLED", closedAt: new Date() },
+    });
   });
 }
 
 /**
- * Se pagó (Mercado Pago aprobado) pero algún apartado ya había vencido: si la
+ * Se pagó (Mercado Pago aprobado) pero alguna carta ya se había soltado: si la
  * carta sigue libre, vuelve a ser suya para marcarla pagada. Devuelve cuántas
  * ya eran de alguien más (el dueño tiene que resolverlo).
  */

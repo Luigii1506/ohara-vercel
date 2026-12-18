@@ -256,7 +256,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                         </div>
                       )}
 
-                      {/* Apartada (carpeta de venta compartida en el stream) */}
+                      {/* Vendiéndose / reservada / en tu carrito (carpeta de venta compartida en el stream) */}
                       {cell.existing?.claimBadge && !cell.existing?.isSold && (
                         <ClaimRibbon badge={cell.existing.claimBadge} />
                       )}

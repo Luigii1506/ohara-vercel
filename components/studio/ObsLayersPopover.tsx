@@ -27,7 +27,7 @@ import type { Poll } from "@/components/live-stream/PollsPanel";
  *   - Fila de compras (Oculta / Mini / Lista / Avatares + lado + Tablero completo)
  *   - Contadores (ON / OFF)
  *   - Encuesta activa (ON / OFF + Arriba / Abajo)
- *   - Juegos (Duelo 1vs1 y Break de colores ON / OFF)
+ *   - Juegos (Duelo 1vs1, Break de colores y Adivina la palabra ON / OFF)
  *
  * Un solo lugar, un solo patrón de controles para saber en 1 segundo qué está en OBS.
  */
@@ -93,6 +93,8 @@ export default function ObsLayersPopover({
   onToggleDuel,
   colorBreakActive,
   onToggleColorBreak,
+  wordGameActive = false,
+  onToggleWordGame,
   queue,
   streamAct,
   streamBusy,
@@ -109,6 +111,8 @@ export default function ObsLayersPopover({
   onToggleDuel: () => void;
   colorBreakActive: boolean;
   onToggleColorBreak: () => void;
+  wordGameActive?: boolean;
+  onToggleWordGame?: () => void;
   queue: QueueInfo | null;
   streamAct?: Act;
   streamBusy?: string | null;
@@ -126,7 +130,8 @@ export default function ObsLayersPopover({
     (countersEnabled && countersCount > 0 ? 1 : 0) +
     (pollOnScreen ? 1 : 0) +
     (duelActive ? 1 : 0) +
-    (colorBreakActive ? 1 : 0);
+    (colorBreakActive ? 1 : 0) +
+    (wordGameActive ? 1 : 0);
 
   const position =
     queueView === "mini"
@@ -333,6 +338,16 @@ export default function ObsLayersPopover({
             disabled={actionLoading === "cb-active"}
             onToggle={onToggleColorBreak}
           />
+          {onToggleWordGame ? (
+            <SwitchRow
+              icon={Swords}
+              label="Adivina la palabra"
+              sub={wordGameActive ? "Mostrando juego en OBS" : "Oculto"}
+              checked={wordGameActive}
+              disabled={actionLoading === "word-active"}
+              onToggle={onToggleWordGame}
+            />
+          ) : null}
         </div>
       </PopoverContent>
     </Popover>

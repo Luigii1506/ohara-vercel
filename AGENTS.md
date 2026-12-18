@@ -430,6 +430,20 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (choque VS, ganador/empate con confeti) en `components/live-overlay/scenes/Duel.tsx`. Panel:
   Live Desk → pestaña "Duelo 1vs1" (`DuelPanel`; en celular: Contadores → ⚔️ Duelo); teclado: `duel_add|duel_undo|duel_pack|duel_toggle|duel_start|
   duel_finish|duel_next|duel_cancel|duel_rematch` (página "Ohara · Duelo", plugin v1.6).
+- **Adivina la palabra** (`lib/live-overlay/wordGame.ts` puro + `lib/live-stream/wordGame.ts` servidor; columna JSON
+  `LiveOverlayState.wordGame`; panel `components/live-overlay/WordGamePanel.tsx` en Live Desk → Juegos; overlay
+  `components/live-overlay/scenes/WordGame.tsx`). El dueño pega una lista (`respuesta / otra forma | puntos | pista`, una por
+  renglón, `#` = comentario; el primer número es el valor), modo Dibujo / Adivinanza / Palabra, meta de puntos opcional y
+  «Siguiente sola». El primero que la escribe en el chat gana sus puntos (`applyWordGuesses` en `ingest.ts`; sin importar
+  mayúsculas, acentos ni letras estiradas «LUFFYYY»; a 1 letra de distancia = aviso «¡@x casi!», sin puntos; respuestas de
+  4+ letras; la cuenta de la tienda no juega). Fases `idle → playing → solved (6.5 s) → siguiente | waiting → finished`; sin cron:
+  `settleWordGame` avanza al leer (overlay, panel, ingest). **Las respuestas NUNCA van al overlay ni al WebSocket**: el overlay
+  recibe `publicWordGame` (rayitas + letras de pista; la palabra solo ya resuelta); el panel las lee con GET `?wordGame=1`.
+  Pistas: «Dar letra» o una letra cada N s (máx. la mitad). Dueño: Pasar, Siguiente, Dársela a @x, ± puntos, Deshacer (regresa
+  la palabra), Terminar (gana el 1.º) / Seguir jugando, Mezclar, «Probar como si fuera el chat» (`word_test_guess`). Acciones
+  `word_*` de `actions.ts`. Overlay: barra arriba (casillas que voltean, pista, reloj) + tabla de puntos SOLO avatares a la
+  IZQUIERDA (corona, racha 🔥, +N; mientras sale, la fila de compras se va a la derecha y los contadores se ocultan) + escenas
+  (inicio, «¡@x la adivinó!» con confeti / nuevo líder / racha, «nadie la sacó», podio final); el HUD se oculta durante la escena.
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para

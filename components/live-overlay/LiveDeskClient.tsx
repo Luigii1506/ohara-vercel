@@ -37,6 +37,7 @@ import type { Poll } from "@/components/live-stream/PollsPanel";
 import { useSetsQuery } from "@/hooks/queries/useSetsQuery";
 import ColorBreakPanel from "@/components/live-overlay/ColorBreakPanel";
 import DuelPanel from "@/components/live-overlay/DuelPanel";
+import WordGamePanel from "@/components/live-overlay/WordGamePanel";
 import SandboxPanel from "@/components/live-overlay/SandboxPanel";
 import LiveCountersManager, {
   CountersMasterToggle,
@@ -145,6 +146,7 @@ const EMPTY_STATE: LiveOverlayState = {
   orderQueue: null,
   colorBreak: null,
   duel: null,
+  wordGame: null,
   mystery: null,
   updatedAt: new Date(0).toISOString(),
 };
@@ -354,7 +356,7 @@ const MODE_PRESETS: { label: string; emoji: string; accent: string }[] = [
 // (barra inferior) y los encabezados de cada sección.
 
 type DeskTab = "cards" | "polls" | "counters" | "games" | "scenes" | "orders";
-type GameTab = "duel" | "color_break";
+type GameTab = "duel" | "color_break" | "word";
 
 const DESK_TABS: {
   key: DeskTab;
@@ -2638,6 +2640,8 @@ export default function LiveDeskClient({
       onToggleColorBreak={() =>
         void runAction({ action: "color_break_active", active: !state.colorBreak?.active }, "cb-active")
       }
+      wordGameActive={Boolean(state.wordGame?.active)}
+      onToggleWordGame={() => void runAction({ action: "word_active", active: !state.wordGame?.active }, "word-active")}
       queue={streamQueue}
       streamAct={streamAct}
       streamBusy={streamBusy}
@@ -2686,7 +2690,8 @@ export default function LiveDeskClient({
               const active = desktopTab === tab.key;
               const anyGameLive =
                 Boolean(state.duel?.active) ||
-                Boolean(state.colorBreak?.active);
+                Boolean(state.colorBreak?.active) ||
+                Boolean(state.wordGame?.active);
               const countersLive = state.countersEnabled && state.counters.length > 0;
               const showPollLive = tab.key === "polls" && activePollVotes !== null;
               const showGameLive = tab.key === "games" && anyGameLive;
@@ -2846,6 +2851,11 @@ export default function LiveDeskClient({
                         label: "Break de colores",
                         dot: state.colorBreak?.active ? "bg-emerald-500 animate-pulse" : undefined,
                       },
+                      {
+                        value: "word",
+                        label: "Adivina la palabra",
+                        dot: state.wordGame?.active ? "bg-emerald-500 animate-pulse" : undefined,
+                      },
                     ]}
                   />
                   <span className="text-xs text-zinc-400">
@@ -2864,6 +2874,14 @@ export default function LiveDeskClient({
                       actionLoading={actionLoading}
                     />
                   </div>
+                ) : gameTab === "word" ? (
+                  <WordGamePanel
+                    variant="desktop"
+                    overlayToken={overlayToken}
+                    live={state.wordGame}
+                    runAction={runAction}
+                    actionLoading={actionLoading}
+                  />
                 ) : (
                   <ColorBreakPanel
                     variant="desktop"
@@ -3335,7 +3353,8 @@ export default function LiveDeskClient({
               onChange={setGameTab}
               options={[
                 { value: "duel", label: "Duelo 1vs1", dot: state.duel?.active ? "bg-emerald-500" : undefined },
-                { value: "color_break", label: "Break de colores", dot: state.colorBreak?.active ? "bg-emerald-500" : undefined },
+                { value: "color_break", label: "Break", dot: state.colorBreak?.active ? "bg-emerald-500" : undefined },
+                { value: "word", label: "Adivina", dot: state.wordGame?.active ? "bg-emerald-500" : undefined },
               ]}
             />
             {gameTab === "duel" ? (
@@ -3343,6 +3362,14 @@ export default function LiveDeskClient({
                 variant="mobile"
                 duel={state.duel}
                 queue={state.orderQueue}
+                runAction={runAction}
+                actionLoading={actionLoading}
+              />
+            ) : gameTab === "word" ? (
+              <WordGamePanel
+                variant="mobile"
+                overlayToken={overlayToken}
+                live={state.wordGame}
                 runAction={runAction}
                 actionLoading={actionLoading}
               />

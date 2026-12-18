@@ -36,6 +36,7 @@ import BracketView from "@/components/live-overlay/BracketView";
 import BattleArena from "@/components/live-overlay/BattleArena";
 import ColorBreakStage, { COLOR_BREAK_CENTER } from "@/components/live-overlay/scenes/ColorBreak";
 import { DUEL_BAR_H, DuelBar, DuelSplash } from "@/components/live-overlay/scenes/Duel";
+import { WORD_BAR_H, WORD_BOARD_W, WordGameBar, WordGameSplash, WordLeaderboard } from "@/components/live-overlay/scenes/WordGame";
 import MysteryReveal, { MYSTERY_BOARD_H, MysteryBoardStrip, useMysteryPlaying } from "@/components/live-overlay/scenes/MysteryReveal";
 import { MYSTERY_SHOWCASE_H, MysteryShowcase, MysteryVideoLayer } from "@/components/live-overlay/scenes/MysteryExtras";
 import { noteServerTime, overlayNow } from "@/lib/live-overlay/clock";
@@ -358,6 +359,7 @@ const EMPTY_STATE: LiveOverlayState = {
   orderQueue: null,
   colorBreak: null,
   duel: null,
+  wordGame: null,
   mystery: null,
   updatedAt: new Date(0).toISOString(),
 };
@@ -980,14 +982,22 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   const goalPct = Math.min(100, Math.round((goalCurrent / goalTarget) * 100));
 
   // ---- Escenario dentro de la zona segura (ver SAFE_ZONE) ----
+  // «Adivina la palabra»: franja arriba + tabla de avatares a la IZQUIERDA. Mientras dura, la fila de compras se
+  // pasa a la derecha y los contadores se esconden (no caben tres columnas).
+  const wordGame = state.wordGame;
+  const showWordBar = Boolean(wordGame?.active && wordGame.phase !== "idle");
+  const showWordBoard = showWordBar && Boolean(wordGame?.scores.length);
   // Interruptor general del Live Desk: apagado = no se muestra ningún contador.
-  const visibleCounters = state.countersEnabled
+  const visibleCounters = state.countersEnabled && !showWordBoard
     ? state.counters.filter((counter) => counter.visible)
     : [];
   const pollStripH = showPoll && poll ? pollStripHeight(poll) : 0;
   // Fila de órdenes: franja mini arriba, o columna a la izquierda — con
   // nombres ("list") o solo avatares ("avatars") — (solo si hay alguien).
-  const orderQueue = state.orderQueue;
+  const orderQueue =
+    showWordBoard && state.orderQueue && state.orderQueue.side !== "right"
+      ? { ...state.orderQueue, side: "right" as const }
+      : state.orderQueue;
   const showQueueMini = Boolean(orderQueue?.current) && orderQueue?.view === "mini";
   const showQueueList =
     Boolean(orderQueue?.current) && (orderQueue?.view === "list" || orderQueue?.view === "avatars");
@@ -1003,9 +1013,11 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   const mysteryShowcase = state.currentCard ? null : (state.mystery?.showcase ?? null);
   const mysteryPlaying = useMysteryPlaying(state.mystery);
   const hitPlaying = useHitPlaying(hitScene);
+  const [wordSplash, setWordSplash] = useState(false);
   const stageH =
     SAFE_ZONE.height -
     (showDuelBar ? DUEL_BAR_H + STAGE_GAP : 0) -
+    (showWordBar ? WORD_BAR_H + STAGE_GAP : 0) -
     (mysteryBoard ? MYSTERY_BOARD_H + STAGE_GAP : 0) -
     (mysteryShowcase ? MYSTERY_SHOWCASE_H + STAGE_GAP : 0) -
     (pollStripH ? pollStripH + STAGE_GAP : 0) -
@@ -1050,13 +1062,15 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   // fila de un lado, contadores del otro; sin fila, contadores en ambos).
   const countersW = hasCounters ? (splitCounters ? 2 : 1) * (COUNTER_COL_W + COUNTER_COL_GAP) : 0;
   const queueW = queueSideW + COUNTER_COL_GAP;
-  const leftW = !showQueueList
-    ? hasCounters
-      ? COUNTER_COL_W + COUNTER_COL_GAP
-      : 0
-    : queueOnRight
-      ? countersW
-      : queueW;
+  const leftW = showWordBoard
+    ? WORD_BOARD_W + COUNTER_COL_GAP
+    : !showQueueList
+      ? hasCounters
+        ? COUNTER_COL_W + COUNTER_COL_GAP
+        : 0
+      : queueOnRight
+        ? countersW
+        : queueW;
   const rightW = !showQueueList ? countersW : queueOnRight ? queueW : countersW;
   const centerW = SAFE_ZONE.width - SHADOW_ROOM - leftW - rightW;
   // Carta con contadores: va en el centro con la ficha encimada abajo.
@@ -1376,7 +1390,8 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
             gap: STAGE_GAP,
             // Mientras se revela un mystery pack, la escena usa toda la zona segura.
             // (y mientras sale un ¡HIT! del escáner).
-            opacity: mysteryPlaying || hitPlaying ? 0 : 1,
+            // (y mientras sale una escena de «Adivina la palabra»).
+            opacity: mysteryPlaying || hitPlaying || (wordSplash && Boolean(wordGame?.active)) ? 0 : 1,
             transition: "opacity 250ms ease",
           }}
         >
@@ -1390,6 +1405,11 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
           {/* Duelo 1vs1: barra compacta (peleadores, números, marcador, turno) */}
           {showDuelBar && duel ? <DuelBar duel={duel} width={SAFE_ZONE.width - SHADOW_ROOM + 10} /> : null}
+
+          {/* Adivina la palabra: la palabra tapada, la pista, puntos y reloj */}
+          {showWordBar && wordGame ? (
+            <WordGameBar game={wordGame} width={SAFE_ZONE.width - SHADOW_ROOM + 10} onDue={onPollExpired} />
+          ) : null}
 
           {/* Mystery packs: cuántos quedan y cuántos hits siguen dentro */}
           {mysteryBoard ? <MysteryBoardStrip board={mysteryBoard} width={SAFE_ZONE.width - SHADOW_ROOM} /> : null}
@@ -1412,6 +1432,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
           {/* Escenario: contadores a los costados + centro libre (carta) */}
           <div className="relative min-h-0 flex-1">
+            {showWordBoard && wordGame ? <WordLeaderboard game={wordGame} height={stageH - SHADOW_ROOM} /> : null}
             {showQueueList && orderQueue ? (
               orderQueue.view === "avatars" ? (
                 <QueueAvatars queue={orderQueue} height={stageH - SHADOW_ROOM} rightInset={SHADOW_ROOM} />
@@ -1497,7 +1518,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
               </>
             ) : null}
 
-            {state.currentCard && (hasCounters || showQueueList) ? (
+            {state.currentCard && (hasCounters || showQueueList || showWordBoard) ? (
               // Carta en el centro, entre las columnas; la ficha (código +
               // precio) se encima en la parte de abajo de la carta.
               <div
@@ -1647,6 +1668,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* Duelo 1vs1: choque VS al iniciar y ganador al final (unos segundos) */}
         {duel?.active ? <DuelSplash duel={duel} /> : null}
+
+        {/* Adivina la palabra: ¡A adivinar!, quién la atinó, nadie la sacó y el podio final */}
+        {wordGame?.active ? <WordGameSplash game={wordGame} className={hudFont.className} onPlaying={setWordSplash} /> : null}
 
         {/* Mystery packs: cada sobre comprado se revela solo, uno tras otro */}
         <MysteryReveal mystery={state.mystery} className={hudFont.className} onShown={onMysteryShown} />

@@ -635,6 +635,9 @@ bloque **Mystery** y uno **Carpeta**, cada uno con su botón («Empacar Mystery�
 cada una con su estado; llave `draw:<MysteryDraw.id>` que solo acepta `op: pack`, precio repartido entre los sobres). Siempre se puede corregir (dueño 2026-12-17): el estado de cada venta
 es un botón Pendiente ⇄ Empacada y tras cada cambio sale «Deshacer» 10 s. Sin stream, sin guías ni envíos (eso es
 Generar guía / Envíos J&T).
+**«Por comprador» | «Por carta»** (dueño 2026-12-18; `?view=cartas`): «Por carta» es TODO lo pendiente en una sola lista
+(cada carta con su comprador, lugar y estado), ordenada como la colección (`getPrefixIndex`: OP → EB → ST → P → PRB; código con
+números rellenos) y los premios que no son carta (`SaleItem.product` = sorteo con rareza «Sellado») al final, bajo «Productos».
 `SalesClient` sigue para la ficha del cliente (solo lectura).
 
 - `lib/sales/center.ts` (`loadSales`): junta **stream** (LiveStreamOrder de Palmstreet que no es Mystery; sin rechazadas,

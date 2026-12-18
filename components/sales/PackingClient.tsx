@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, FolderOpen, Gift, Loader2, PackageCheck, RefreshCw, Truck, Undo2 } from "lucide-react";
+import { Check, FolderOpen, Gift, Loader2, Package, PackageCheck, RefreshCw, Truck, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   StudioBadge,
@@ -18,6 +18,7 @@ import {
 } from "@/components/studio/ui";
 import { Avatar } from "@/components/shipping/board/ShippingBoardClient";
 import type { Sale, SaleBuyer } from "@/lib/sales/center";
+import { getPrefixIndex } from "@/lib/cards/sort";
 
 /**
  * Studio → Pedidos: control de EMPACADO de lo que se vende por Ohara (Mystery y Carpeta). Decisión del dueño
@@ -29,6 +30,8 @@ const API = "/api/admin/sales";
 /** Solo empacar (dueño 2026-12-17: «no quiero marcar todo dos veces»): lo enviado lo marca J&T y sale de aquí. */
 type Stage = "todo" | "packed";
 type Channel = "all" | "mystery" | "folder";
+/** Por comprador (para armar cada paquete) o por carta (dueño 2026-12-18: «todas las cartas a empacar, ordenadas»). */
+type View = "buyer" | "card";
 
 const PERIODS = [
   ["all", "Todo"],
@@ -69,12 +72,27 @@ const perCard = (sales: Sale[]): Sale[] =>
 const packable = (sale: Sale) => !(sale.channel === "mystery" && sale.items.length === 0);
 const stageOf = (sale: Sale): Stage => (sale.packedAt ? "packed" : "todo");
 
+/** Premio que no es carta (sobre sellado, caja…): al final de la lista por carta. */
+const isProduct = (sale: Sale) => sale.items.length > 0 && sale.items.every((item) => item.product);
+/**
+ * Orden de la lista por carta: el mismo de la colección (OP → EB → ST → P → PRB → otros), luego el código con los números
+ * rellenos (OP01-002 antes que OP01-010) y el nombre; los productos al final.
+ */
+const cardSortKey = (sale: Sale) => {
+  const code = (sale.items[0]?.code ?? "").toUpperCase().trim();
+  const name = norm(sale.items[0]?.name ?? sale.title);
+  if (isProduct(sale)) return `9|${code}|${name}`;
+  if (!code) return `8|${name}`;
+  return `${getPrefixIndex(code)}|${code.replace(/\d+/g, (m) => m.padStart(4, "0"))}|${name}`;
+};
+
 export default function PackingClient() {
   const [data, setData] = useState<{ sales: Sale[]; buyers: SaleBuyer[] } | null>(null);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState<string>("all");
   const [stage, setStage] = useState<Stage>("todo");
   const [channel, setChannel] = useState<Channel>("all");
+  const [view, setView] = useState<View>("buyer");
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +117,7 @@ export default function PackingClient() {
     if (ch === "mystery" || ch === "folder") setChannel(ch);
     const q = params.get("q");
     if (q) setQuery(q);
+    if (params.get("view") === "cartas") setView("card");
   }, []);
 
   const load = useCallback(async (quiet = false) => {
@@ -197,6 +216,15 @@ export default function PackingClient() {
       .sort((a, b) => (stage === "todo" ? a.oldest.localeCompare(b.oldest) : b.oldest.localeCompare(a.oldest)));
   }, [base, stage, buyersByKey, touched]);
 
+  // Por carta: todo lo visible en una sola lista, ordenada por código; los productos al final.
+  const cardRows = useMemo(() => {
+    const visible = base.filter((sale) => stageOf(sale) === stage || touched.has(sale.key));
+    return visible.map((sale) => ({ sale, sort: cardSortKey(sale) })).sort((a, b) => a.sort.localeCompare(b.sort)).map((row) => row.sale);
+  }, [base, stage, touched]);
+  const firstProduct = cardRows.findIndex(isProduct);
+  const buyerName = (sale: Sale) => buyersByKey.get(sale.buyerKey)?.name ?? "Comprador";
+  const empty = view === "card" ? cardRows.length === 0 : groups.length === 0;
+
   return (
     <StudioPage size="default">
       <StudioToolbar
@@ -250,6 +278,15 @@ export default function PackingClient() {
           />
           <StudioSegmented
             size="sm"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "buyer", label: "Por comprador" },
+              { value: "card", label: "Por carta" },
+            ]}
+          />
+          <StudioSegmented
+            size="sm"
             value={channel}
             onChange={setChannel}
             options={[
@@ -264,12 +301,41 @@ export default function PackingClient() {
           <div className="flex items-center justify-center gap-2 px-4 py-16 text-sm text-zinc-500">
             <Loader2 className="h-4 w-4 animate-spin" /> Cargando ventas…
           </div>
-        ) : groups.length === 0 ? (
+        ) : empty ? (
           <StudioEmpty
             icon={PackageCheck}
             title={stage === "todo" ? "Todo empacado" : stage === "packed" ? "Nada empacado por enviar" : "Nada por aquí"}
             description={query ? "Prueba con otro nombre, carta o código." : "Cambia el filtro o el periodo para ver más."}
           />
+        ) : view === "card" ? (
+          <>
+            <div className="border-b border-zinc-100 px-4 py-2 text-[11px] tabular-nums text-zinc-500">
+              {firstProduct === -1 ? cardRows.length : firstProduct} carta{(firstProduct === -1 ? cardRows.length : firstProduct) === 1 ? "" : "s"}
+              {firstProduct >= 0 ? ` · ${cardRows.length - firstProduct} producto${cardRows.length - firstProduct === 1 ? "" : "s"}` : ""} · ordenadas OP → EB → ST →
+              P, productos al final
+            </div>
+            <ul className="divide-y divide-zinc-100">
+              {cardRows.map((sale, index) => (
+                <li key={sale.key} className="list-none">
+                  {index === firstProduct ? (
+                    <div className="flex items-center gap-1.5 border-b border-zinc-100 bg-zinc-50 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                      <Package className="h-3.5 w-3.5" /> Productos
+                    </div>
+                  ) : null}
+                  <ul>
+                    <SaleLine
+                      sale={sale}
+                      buyer={buyerName(sale)}
+                      busy={busy === sale.key}
+                      onToggle={() =>
+                        pack([sale.key], !sale.packedAt, sale.key, `${buyerName(sale)}: ${sale.packedAt ? "regresada a por empacar" : "empacada"}`)
+                      }
+                    />
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : (
           <ul className="divide-y divide-zinc-100">
             {groups.map((group) => (
@@ -437,7 +503,7 @@ function ChannelGroup({
 
 /** Una venta: de dónde viene, cada carta con su lugar en la carpeta y su estado. El estado es un botón: Pendiente ⇄
  * Empacada (para corregir una equivocación en cualquier momento). Lo enviado ya no se mueve aquí. */
-function SaleLine({ sale, busy, onToggle }: { sale: Sale; busy: boolean; onToggle: () => void }) {
+function SaleLine({ sale, buyer, busy, onToggle }: { sale: Sale; buyer?: string; busy: boolean; onToggle: () => void }) {
   const packed = Boolean(sale.packedAt);
   const mystery = sale.channel === "mystery";
   const Icon = mystery ? Gift : FolderOpen;
@@ -447,7 +513,8 @@ function SaleLine({ sale, busy, onToggle }: { sale: Sale; busy: boolean; onToggl
     : [{ name: sale.items[0]?.name ?? sale.title, code: sale.items[0]?.code ?? null, spot: sale.spot, image: sale.items[0]?.imageUrl ?? sale.imageUrl, hit: false }];
 
   // «Live 12 dic» ya trae la fecha.
-  const meta = [sale.origin, sale.origin.startsWith("Live ") ? null : shortDate(sale.at), sale.kind === "cart" ? "carrito" : null, priceOf(sale) || null]
+  // En la lista por carta va primero de quién es.
+  const meta = [buyer ? `@${buyer.replace(/^@+/, "")}` : null, sale.origin, sale.origin.startsWith("Live ") ? null : shortDate(sale.at), sale.kind === "cart" ? "carrito" : null, priceOf(sale) || null]
     .filter(Boolean)
     .join(" · ");
 

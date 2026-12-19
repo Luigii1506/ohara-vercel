@@ -30,7 +30,6 @@ type Info = {
 };
 type Step = "summary" | "confirm" | "form" | "review" | "done";
 
-const OTHER = "__otra__";
 const MISSING_LABEL: Record<Missing, string> = {
   recipientName: "quién recibe",
   phone: "tu teléfono",
@@ -60,7 +59,12 @@ export default function PersonalEnvio({ token }: { token: string }) {
     }
     const personal = data as Info;
     setInfo(personal);
-    setExtra((prev) => ({ ...prev, colonia: prev.colonia || personal.suggestedColonia || "" }));
+    // Solo se elige de la lista oficial (dueño 2026-12-19): la sugerida sirve si es una de ellas.
+    const suggested =
+      personal.suggestedColonia && (!personal.colonias.length || personal.colonias.includes(personal.suggestedColonia))
+        ? personal.suggestedColonia
+        : "";
+    setExtra((prev) => ({ ...prev, colonia: prev.colonia || suggested }));
     return personal;
   }, [token]);
 
@@ -109,10 +113,10 @@ export default function PersonalEnvio({ token }: { token: string }) {
 
   const sendConfirm = () => {
     const local: AddressFieldErrors = {};
-    const colonia = extra.colonia === OTHER ? extra.coloniaOther.trim() : extra.colonia.trim();
+    const colonia = info?.colonias.length ? extra.colonia.trim() : extra.coloniaOther.trim() || extra.colonia.trim();
     if (info?.missing.includes("recipientName") && extra.recipientName.trim().length < 3) local.recipientName = "Escribe el nombre completo de quien recibe.";
     if (info?.missing.includes("phone") && normalizePhone(extra.phone).length !== 10) local.phone = "El teléfono debe tener 10 dígitos.";
-    if (info?.missing.includes("colonia") && !colonia) local.colonia = "Elige o escribe tu colonia.";
+    if (info?.missing.includes("colonia") && !colonia) local.colonia = info?.colonias.length ? "Elige tu colonia de la lista." : "Escribe tu colonia.";
     if (info?.missing.includes("street") && streetIncomplete(extra.street)) local.street = "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
     if (info?.missing.includes("email")) {
       if (!extra.email.trim()) local.email = "Escribe tu correo.";
@@ -320,17 +324,18 @@ export default function PersonalEnvio({ token }: { token: string }) {
                       {c}
                     </option>
                   ))}
-                  <option value={OTHER}>Otra (escribirla)</option>
                 </select>
               ) : null}
-              {!info.colonias.length || extra.colonia === OTHER ? (
+              {info.colonias.length ? (
+                <span className="mt-1 block text-xs text-slate-500">¿No aparece tu colonia? Escríbenos: puede que tu código postal esté mal.</span>
+              ) : (
                 <input
                   value={extra.coloniaOther}
                   onChange={(e) => setExtra({ ...extra, coloniaOther: e.target.value })}
                   placeholder="Escribe tu colonia"
                   className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-slate-900 sm:text-sm"
                 />
-              ) : null}
+              )}
             </Field>
           ) : null}
           {m && !m.interior ? (
@@ -375,7 +380,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
               Escribe tu dirección completa. Por seguridad, Ohara revisa los cambios antes de tu siguiente envío.
             </p>
           ) : null}
-          <AddressFields value={address} onChange={setAddress} errors={errors} emailRequired />
+          <AddressFields value={address} onChange={setAddress} errors={errors} emailRequired officialOnly />
           <div className="grid grid-cols-2 gap-2">
             {m ? (
               <button type="button" onClick={() => setStep("summary")} className="h-12 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-700">

@@ -253,7 +253,7 @@ function OpenEnvio() {
               </Field>
             </div>
           ) : (
-            <AddressFields value={address} onChange={setAddress} errors={errors} emailRequired />
+            <AddressFields value={address} onChange={setAddress} errors={errors} emailRequired officialOnly />
           )}
 
           {error ? <p className="rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">{error}</p> : null}

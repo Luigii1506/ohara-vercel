@@ -13,7 +13,19 @@ import { matchColonia } from "./colonia";
  * Calle: la de Palmstreet, salvo que allá no traiga número («Calle secundaria Luis») y la guardada (mismo
  * C.P.) sí: esa se la pidió su link o el formulario justo por eso. Igual el nombre si allá viene vacío.
  */
+/**
+ * C.P. que manda: el de Palmstreet, salvo que el dueño lo haya corregido para ESE C.P. de Palmstreet
+ * (`fixesPalmstreetCp`). Los que buscan colonias del catálogo deben usar este, no el del snapshot.
+ */
+export const effectivePostalCode = (snapshotCp: string, saved: AddressInput | null | undefined) =>
+  saved?.fixesPalmstreetCp && saved.fixesPalmstreetCp === snapshotCp ? saved.postalCode : snapshotCp;
+
 export function palmstreetFirst(snapshot: AddressInput, saved: AddressInput | null, catalog: string[] = []): AddressInput {
+  // El dueño corrigió el C.P. de Palmstreet: C.P., estado, ciudad y colonia los guardados (el resto, igual).
+  if (saved && effectivePostalCode(snapshot.postalCode, saved) !== snapshot.postalCode) {
+    const merged = palmstreetFirst({ ...snapshot, postalCode: saved.postalCode, state: saved.state, city: saved.city, colonia: saved.colonia }, { ...saved, fixesPalmstreetCp: null }, catalog);
+    return { ...merged, colonia: matchColonia(catalog, saved.colonia) ?? saved.colonia };
+  }
   const sameCp = Boolean(saved && saved.postalCode === snapshot.postalCode);
   const kept = sameCp ? saved : null;
   const colonia =

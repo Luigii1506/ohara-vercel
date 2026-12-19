@@ -891,6 +891,10 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     formularios del comprador (/envio, link personal, `AddressFields officialOnly`) ya NO dejan escribirla y el servidor
     (`officialColonia` en `lib/shipping/links.ts`) rechaza la que no es de su C.P.; solo se escribe si el C.P. no está en el
     catálogo. El panel del dueño sí puede escribirla. `/api/envio/cp/<cp>` es dinámica (CDN 1 día).
+  - **C.P. corregido por el dueño** (2026-12-19, luisbalsi escribió 45136 en Palmstreet y es 45117):
+    `ShippingAddress.fixesPalmstreetCp` = el C.P. de Palmstreet que se corrige. Mientras Palmstreet siga diciendo ese C.P.,
+    `palmstreetFirst` usa C.P., estado, ciudad y colonia de la guardada (`effectivePostalCode` para buscar colonias). Si
+    Palmstreet cambia, deja de aplicar solo. Hoy se pone a mano en la base (no hay botón).
   - **Calle completa** (`streetIncomplete`, `lib/shipping/address.ts`, la MISMA regla en tablero, links, formularios y
     ficha): letras + número exterior o «S/N» («Calle secundaria Luis», «72777», «Canal» = falta). Línea 2 «SN» de
     Palmstreet = «S/N» de la calle. Si la de Palmstreet no trae número y la guardada (mismo C.P.) sí, `palmstreetFirst` usa

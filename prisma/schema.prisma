@@ -2179,6 +2179,10 @@ model ShippingAddress {
   pendingReview Boolean   @default(false)
   /// La dirección de antes del cambio (para comparar en la revisión).
   previous      Json?
+  /// El dueño corrigió el C.P. que trae Palmstreet (dueño 2026-12-19, luisbalsi: 45136 mal escrito → 45117).
+  /// Mientras Palmstreet siga diciendo ESTE C.P., mandan el C.P., estado, ciudad y colonia guardados
+  /// (lib/shipping/merge.ts). Si Palmstreet cambia (lo corrigió o se mudó), deja de aplicar solo.
+  fixesPalmstreetCp String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

@@ -10,7 +10,7 @@ import type { AddressFieldErrors, AddressInput } from "@/lib/shipping/address";
  * público (/envio) y el panel del dueño.
  */
 
-export type AddressDraft = { [K in keyof AddressInput]-?: string };
+export type AddressDraft = { [K in Exclude<keyof AddressInput, "fixesPalmstreetCp">]-?: string };
 
 export const EMPTY_ADDRESS: AddressDraft = {
   recipientName: "",

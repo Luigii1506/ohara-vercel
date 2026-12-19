@@ -177,11 +177,26 @@ export function SalePricingDrawer({
   };
 
   const busy = running || saving;
+  // Mientras calcula o guarda, NADA cierra el panel (dueño 2026-12-19).
+  const safeClose = () => {
+    if (!busy) onClose();
+  };
+
+  // Recargar o salir de la página a mitad del cálculo lo cortaría: el navegador pregunta antes.
+  useEffect(() => {
+    if (!running) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [running]);
 
   return (
     <BaseDrawer
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={safeClose}
       preventClose={busy}
       maxHeight="90vh"
       desktopModal
@@ -200,7 +215,7 @@ export function SalePricingDrawer({
             </span>
           </span>
           <button
-            onClick={onClose}
+            onClick={safeClose}
             disabled={busy}
             className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
             aria-label="Cerrar"
@@ -377,7 +392,7 @@ export function SalePricingDrawer({
         <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-slate-100 bg-white px-4 pt-3 sm:-mx-6 sm:px-6">
           <button
             type="button"
-            onClick={onClose}
+            onClick={safeClose}
             disabled={busy}
             className="h-11 flex-1 rounded-lg bg-white text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50"
           >

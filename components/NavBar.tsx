@@ -33,6 +33,7 @@ import {
   FolderOpen,
   ShoppingBag,
   PackageCheck,
+  ArrowRightLeft,
   AlertTriangle,
   Calendar,
   RefreshCw,
@@ -213,6 +214,8 @@ const NavBar = () => {
     { href: "/master-sets", label: "Cameos", icon: Users, priority: 5 },
     // Cartas compradas en las carpetas (con cuenta, o buscando su usuario si compró sin cuenta).
     { href: "/compras", label: "Mis compras", icon: PackageCheck, priority: 5 },
+    // Dar cartas a otra persona del live (con sesión; también «!cambio» en el chat).
+    { href: "/intercambios", label: "Intercambios", icon: ArrowRightLeft, priority: 5 },
     { href: "/proxies", label: "Proxies", icon: Copy, priority: 5 },
     { href: "/products", label: "Products", icon: ShoppingBag, priority: 6 },
     // Mercado: análisis de mercado, solo admin.

@@ -122,3 +122,15 @@ export function toListCurrency(price: number, currency: string | null | undefine
   if (to === "USD" && rate) return { value: round2(price / rate), currency: "USD" };
   return { value: price, currency: from };
 }
+
+/**
+ * Un precio llevado a USD para SUMAR o COMPARAR cartas (totales, ordenar): un precio
+ * propio en pesos se divide entre el tipo de cambio de la carpeta. Sin tipo de
+ * cambio se queda igual (carpeta en dólares con un precio en pesos: no hay con qué).
+ */
+export function usdForTotals(value: number, currency: string | null | undefined, list: ListPricing | null | undefined): number {
+  const cur = (currency || "USD").toUpperCase();
+  if (cur === "USD") return value;
+  const rate = listRate(list);
+  return cur === "MXN" && rate ? value / rate : value;
+}

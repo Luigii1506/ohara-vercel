@@ -48,6 +48,8 @@ type Props<T extends TableListCard> = {
   /** Moneda de origen del precio de esa fila. */
   getCurrency: (listCard: T) => string | null | undefined;
   formatMoney: (value: number, currency?: string | null) => string;
+  /** Lleva un precio a USD para sumar y ordenar (precios en distintas monedas). Sin él, se suman tal cual. */
+  toUsd?: (price: number, currency?: string | null) => number;
   getTcgUrl: (card: CardWithCollectionData) => string | null;
   onCardClick: (card: CardWithCollectionData, listCard?: T) => void;
   onBack: () => void;
@@ -96,6 +98,7 @@ export default function ListTableView<T extends TableListCard>({
   isOrdered,
   cards,
   getPrice,
+  toUsd,
   getCurrency,
   formatMoney,
   getTcgUrl,
@@ -128,6 +131,9 @@ export default function ListTableView<T extends TableListCard>({
     [validCards]
   );
 
+  // Precio en USD para sumar y ordenar (un precio propio en pesos no se compara como dólares).
+  const usdOf = (listCard: T, price: number) => (toUsd ? toUsd(price, getCurrency(listCard)) : price);
+
   const rows = useMemo(() => {
     const q = normalize(query.trim());
     const min = minPrice.trim() === "" ? null : Number(minPrice);
@@ -158,7 +164,7 @@ export default function ListTableView<T extends TableListCard>({
           if (a.price === null && b.price === null) return 0;
           if (a.price === null) return 1;
           if (b.price === null) return -1;
-          return (a.price - b.price) * dir;
+          return (usdOf(a.listCard, a.price) - usdOf(b.listCard, b.price)) * dir;
         }
         case "name":
           return a.listCard.card.name.localeCompare(b.listCard.card.name) * dir;
@@ -175,7 +181,8 @@ export default function ListTableView<T extends TableListCard>({
       }
     });
     return filtered;
-  }, [validCards, query, status, minPrice, maxPrice, sortKey, sortDir, getPrice]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [validCards, query, status, minPrice, maxPrice, sortKey, sortDir, getPrice, toUsd]);
 
   const summary = useMemo(() => {
     let total = 0;
@@ -185,12 +192,17 @@ export default function ListTableView<T extends TableListCard>({
       const qty = listCard.quantity || 1;
       units += qty;
       if (price !== null) {
-        total += price * qty;
-        currency = getCurrency(listCard) || currency;
+        if (toUsd) {
+          total += usdOf(listCard, price) * qty;
+        } else {
+          total += price * qty;
+          currency = getCurrency(listCard) || currency;
+        }
       }
     }
-    return { total, units, currency };
-  }, [rows, getCurrency]);
+    return { total, units, currency: toUsd ? "USD" : currency };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, getCurrency, toUsd]);
 
   const hasFilters =
     query.trim() !== "" || status !== "all" || minPrice !== "" || maxPrice !== "";

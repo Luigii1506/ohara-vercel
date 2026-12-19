@@ -82,6 +82,7 @@ import {
   PRICE_SOURCES,
   listRate,
   minPriceOf,
+  usdForTotals,
   normalizePriceSource,
   salePrice,
   tcgPrice,
@@ -2594,11 +2595,9 @@ const AddCardsPage = () => {
           const priceValue = getListCardPriceValue(listCard);
           const quantity = listCard.quantity || 1;
           if (priceValue !== null) {
-            totalValue += priceValue * quantity;
-            currency =
-              listCard.customCurrency ||
-              listCard.card.priceCurrency ||
-              currency;
+            // Todo a USD antes de sumar: un precio propio en pesos no se suma como dólares.
+            totalValue +=
+              usdForTotals(priceValue, listCard.customCurrency || listCard.card.priceCurrency, pricing) * quantity;
           }
         }
       });
@@ -2609,11 +2608,8 @@ const AddCardsPage = () => {
           const priceValue = getListCardPriceValue(simpleCard);
           const quantity = simpleCard.quantity || 1;
           if (priceValue !== null) {
-            totalValue += priceValue * quantity;
-            currency =
-              simpleCard.customCurrency ||
-              simpleCard.card.priceCurrency ||
-              currency;
+            totalValue +=
+              usdForTotals(priceValue, simpleCard.customCurrency || simpleCard.card.priceCurrency, pricing) * quantity;
           }
         }
       });

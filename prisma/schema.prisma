@@ -2579,3 +2579,77 @@ model CardScanSample {
 
   @@index([createdAt])
 }
+
+/// Números de cada live según Palmstreet (Seller Hub → LIVE → «View summary»: /live/liveshows/{id}/summary/v2).
+/// La extensión 0.11.0 los manda (solo números); los lives de los últimos 3 días se vuelven a leer.
+/// Lo que el chat no da: vistas, pico de espectadores, seguidores nuevos, likes, compradores primerizos, comisiones.
+model PlatformLiveStats {
+  id                  Int       @id @default(autoincrement())
+  platform            String    @default("palmstreet")
+  liveId              String
+  title               String?
+  startedAt           DateTime?
+  endedAt             DateTime?
+  /// El resumen se leyó con el live al aire (números parciales).
+  isLive              Boolean   @default(false)
+  durationMs          Int?
+  viewers             Int?
+  maxConcurrent       Int?
+  newFollowers        Int?
+  comments            Int?
+  commentUsers        Int?
+  likes               Int?
+  shares              Int?
+  orders              Int?
+  buyers              Int?
+  firstTimeBuyers     Int?
+  cancels             Int?
+  unsold              Int?
+  subscribers         Int?
+  pushSent            Int?
+  /// Dinero en MXN (como lo da Palmstreet).
+  totalSales          Decimal?  @db.Decimal(12, 2)
+  netEarnings         Decimal?  @db.Decimal(12, 2)
+  sellingFee          Decimal?  @db.Decimal(12, 2)
+  sellingFeeDeduction Decimal?  @db.Decimal(12, 2)
+  processingFee       Decimal?  @db.Decimal(12, 2)
+  tax                 Decimal?  @db.Decimal(12, 2)
+  platformSubsidy     Decimal?  @db.Decimal(12, 2)
+  tipsAmount          Decimal?  @db.Decimal(12, 2)
+  tipsCount           Int?
+  /// Todo lo que mandó la extensión (números), por si después se ocupa otro.
+  raw                 Json?
+  fetchedAt           DateTime  @default(now())
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([platform, liveId])
+  @@index([startedAt])
+}
+
+/// Movimientos del saldo de Palmstreet (Earnings → Payout → Balance history): lo que de verdad te pagan por
+/// cada orden después de comisiones, propinas, retiros y reembolsos. Extensión 0.11.0, cada ~6 h.
+model PlatformBalanceEntry {
+  id          Int      @id @default(autoincrement())
+  platform    String   @default("palmstreet")
+  /// id del movimiento en Palmstreet.
+  externalId  String
+  /// Positivo = entra, negativo = sale (ya con `direction` aplicado), en MXN.
+  amount      Decimal  @db.Decimal(12, 2)
+  currency    String   @default("MXN")
+  /// order | tip | payout | refund | … (como lo da Palmstreet)
+  source      String?
+  direction   String?
+  description String?
+  orderNumber String?
+  /// sale | tip | payout | refund | other
+  kind        String   @default("other")
+  occurredAt  DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([platform, externalId])
+  @@index([occurredAt])
+  @@index([orderNumber])
+  @@index([kind, occurredAt])
+}

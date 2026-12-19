@@ -76,6 +76,31 @@
       send({ type: "recording", url: msg.url, title: str(msg.title), startedAt: str(msg.startedAt), endedAt: str(msg.endedAt) });
       return;
     }
+    // Números de cada live (resumen del Seller Hub): solo números, en cualquier página del portal.
+    if (msg.type === "show_stats") {
+      if (typeof msg.liveId !== "string" || !/^[A-Za-z0-9_-]{1,120}$/.test(msg.liveId)) return;
+      if (!msg.stats || typeof msg.stats !== "object" || !msg.money || typeof msg.money !== "object") return;
+      const str = (v) => (typeof v === "string" && v.length < 300 ? v : null);
+      const nums = (o) => Object.fromEntries(Object.entries(o).slice(0, 40).map(([k, v]) => [k, typeof v === "number" && Number.isFinite(v) ? v : null]));
+      send({
+        type: "show_stats",
+        liveId: msg.liveId,
+        title: str(msg.title),
+        startedAt: str(msg.startedAt),
+        endedAt: str(msg.endedAt),
+        isLive: msg.isLive === true,
+        stats: nums(msg.stats),
+        money: nums(msg.money),
+      });
+      return;
+    }
+    // Historial del saldo (Earnings → Payout): en cualquier página del portal.
+    if (msg.type === "balance") {
+      const rows = msg.data && Array.isArray(msg.data.rows) ? msg.data.rows : null;
+      if (!rows || rows.length > 5000) return;
+      send({ type: "balance", data: { rows, complete: msg.data.complete === true, start: msg.data.start, end: msg.data.end } });
+      return;
+    }
     // Stock de los productos (Listings): en cualquier página del portal.
     if (msg.type === "stock") {
       const products = msg.data && Array.isArray(msg.data.products) ? msg.data.products : null;

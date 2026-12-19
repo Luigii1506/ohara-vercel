@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { loadOrderQueue } from "@/lib/live-stream/orderQueue";
+import { liveStatsFor, type LiveStatsView } from "@/lib/palmstreet/liveStats";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { PLATFORM_VOID_RE, isPlatformVoided } from "@/lib/live-stream/types";
 import { PALMSTREET_SELLER_ID, getVipMatcher } from "@/lib/live-stream/vips";
@@ -18,6 +19,28 @@ import { ASSISTANT_PLATFORM } from "./types";
 const P = ASSISTANT_PLATFORM;
 const SYSTEM_UID = "live_show_system_uid";
 const mxn = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
+
+/** Lo que cuenta Palmstreet de un live (su resumen): lo que el chat no da. */
+function palmstreetLines(stats: LiveStatsView) {
+  const parts = [
+    stats.viewers != null ? `${stats.viewers} vistas` : null,
+    stats.maxConcurrent != null ? `pico de ${stats.maxConcurrent} viendo al mismo tiempo` : null,
+    stats.newFollowers != null ? `${stats.newFollowers} seguidores nuevos` : null,
+    stats.likes != null ? `${stats.likes} likes` : null,
+    stats.shares != null ? `${stats.shares} compartidos` : null,
+    stats.commentUsers != null ? `comentaron ${stats.commentUsers} personas` : null,
+    stats.firstTimeBuyers != null ? `${stats.firstTimeBuyers} compradores primerizos en Palmstreet` : null,
+  ].filter(Boolean);
+  const money = [
+    stats.netEarnings != null ? `te paga ${mxn(stats.netEarnings)} netos` : null,
+    stats.fees != null ? `comisiones ${mxn(stats.fees)}` : null,
+  ].filter(Boolean);
+  return [
+    "",
+    "## Según Palmstreet (su resumen del live)",
+    `${parts.join(" · ")}.${money.length ? ` Dinero: ${money.join(" · ")}.` : ""}`,
+  ];
+}
 
 type LiveRef = { liveId: string; firstSeenAt: Date; lastSeenAt: Date; online: boolean };
 
@@ -152,6 +175,20 @@ async function periodNumbers(periodo: string, top: number): Promise<string> {
     "(Contados por Ohara sobre TODOS los lives del periodo: úsalos tal cual, NO cuentes tú. Las ventas vienen desde el 18 nov; el chat y las propinas desde el 5 dic, cuando Ohara empezó a leer el live.)",
     `${plural(liveCount, "live", "lives")} en el periodo.`,
   ];
+
+  // Lo que cuenta Palmstreet (vistas, seguidores nuevos, neto) de los lives del periodo.
+  const periodIds = Array.from(new Set([...liveRows.map((r) => r.liveId), ...realRecordings.map((r) => r.liveId)]));
+  const periodStats = Array.from((await liveStatsFor(periodIds, P)).values()).filter((st) => !st.isLive);
+  if (periodStats.length) {
+    const sum = (pick: (st: LiveStatsView) => number | null) => periodStats.reduce((acc, st) => acc + (pick(st) ?? 0), 0);
+    const best = [...periodStats].sort((a, b) => (b.viewers ?? 0) - (a.viewers ?? 0))[0];
+    out.push(
+      "",
+      "## Según Palmstreet (sus resúmenes)",
+      `En ${plural(periodStats.length, "live", "lives")}: ${sum((st) => st.viewers)} vistas · ${sum((st) => st.newFollowers)} seguidores nuevos · ${sum((st) => st.likes)} likes · ${sum((st) => st.firstTimeBuyers)} compradores primerizos · te pagó ${mxn(sum((st) => st.netEarnings))} netos (comisiones ${mxn(sum((st) => st.fees))}).`,
+      best?.viewers ? `Live con más vistas: ${best.viewers} (pico de ${best.maxConcurrent ?? "?"} al mismo tiempo).` : ""
+    );
+  }
 
   const total = buyers.reduce((s, b) => s + b.mxn, 0);
   out.push("", "## Ventas");
@@ -318,6 +355,12 @@ export async function liveNumbers(args: { cual?: string; minutos?: number; top?:
   if (shares.length) out.push(`Compartieron el live: ${shares.map((s) => at(s.username ?? "?")).join(", ")}.`);
   const follows = byEv("live_follow");
   if (follows.length) out.push(`Nuevos seguidores: ${follows.map((s) => at(s.username ?? "?")).join(", ")}.`);
+
+  // ── Lo que cuenta Palmstreet (vistas, seguidores…): solo con el live terminado (su resumen se lee después).
+  if (!minutes && !live.online) {
+    const stats = (await liveStatsFor([liveId], P)).get(liveId);
+    if (stats && !stats.isLive) out.push(...palmstreetLines(stats));
+  }
 
   // ── Pendientes ──
   if (live.online && !args.cual) {

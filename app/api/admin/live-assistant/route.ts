@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import { liveStatsFor } from "@/lib/palmstreet/liveStats";
 import { DEFAULT_PERSONA, getAssistantConfig, revokeConnectorKey, rotateConnectorKey } from "@/lib/live-assistant/config";
 import { cardPrice, communityList, gossip, liveNow, searchChat, whatISaid, whoIs } from "@/lib/live-assistant/context";
 import { LIVE_ASSISTANT_MODEL } from "@/lib/live-assistant/llm";
@@ -267,7 +268,9 @@ export async function GET(request: NextRequest) {
 
     const liveIds = spans.map((s) => s.liveId);
     const liveIdsSql = Prisma.join(liveIds);
-    const [windows, digests, lives, buyers, talkers, backlogRows] = await Promise.all([
+    const [statsOf, windows, digests, lives, buyers, talkers, backlogRows] = await Promise.all([
+      // Números de Palmstreet de cada live (vistas, seguidores, comisiones…; extensión 0.11.0).
+      liveStatsFor(liveIds, P),
       prisma.$queryRaw<{ liveId: string; bucket: Date; n: number }[]>`
         SELECT "liveId", date_bin('10 minutes', "createdAt", timestamp '2000-01-01') AS bucket, count(*)::int AS n
         FROM "LiveStreamEvent"
@@ -375,15 +378,20 @@ export async function GET(request: NextRequest) {
         ? new Date(now)
         : rec?.endedAt ?? (w ? (w.endedAt < span.lastAt ? w.endedAt : span.lastAt) : span.lastAt);
       const fromExport = exportSales(startedAt, endedAt);
+      const stats = statsOf.get(span.liveId) ?? null;
       const sales =
         l?.platformOrderCount != null
           ? { orders: l.platformOrderCount, mxn: l.platformGmvCents ? l.platformGmvCents / 100 : fromExport?.mxn ?? null }
-          : fromExport;
+          : stats?.orders != null && !stats.isLive
+            ? { orders: stats.orders, mxn: stats.totalSales }
+            : fromExport;
       const summary = (l?.platformSummary ?? null) as { buyerCount?: number; tipsAmount?: number } | null;
       return {
         title: rec?.title ?? null,
-        buyers: summary?.buyerCount ?? buyerNamesOf.get(span.liveId)?.size ?? fromExport?.buyers ?? null,
-        tipsMxn: summary?.tipsAmount ?? null,
+        buyers: summary?.buyerCount ?? stats?.buyers ?? buyerNamesOf.get(span.liveId)?.size ?? fromExport?.buyers ?? null,
+        tipsMxn: summary?.tipsAmount ?? stats?.tipsAmount ?? null,
+        /** Lo que cuenta Palmstreet (vistas, pico, seguidores nuevos, likes, comisiones, neto); null = aún no llega. */
+        palmstreet: stats,
         unshipped: buyerNamesOf.has(span.liveId) ? unshippedOf.get(span.liveId) ?? 0 : null,
         recording: rec
           ? {

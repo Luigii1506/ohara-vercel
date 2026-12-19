@@ -6,6 +6,7 @@ import { saveRecordings } from "@/lib/live-stream/recordings";
 import { savePlatformAddresses } from "@/lib/shipping/platformImport";
 import { applyJtOrders } from "@/lib/shipping/board";
 import { importOrderExportFromUrl, OrderExportError } from "@/lib/palmstreet/orderExport";
+import { saveBalanceEntries, saveShowStats } from "@/lib/palmstreet/liveStats";
 import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types";
 
 /**
@@ -20,6 +21,9 @@ import { LIVE_STREAM_PLATFORMS, type IngestBody } from "@/lib/live-stream/types"
  *                                  o { platform, jtOrders: { records } } (guías OHARA-… de J&T, lib/shipping/board)
  *                                  o { platform, orderExport: { url } } (link firmado del export de órdenes del
  *                                    Seller Hub: el servidor lo baja; teléfonos + historial, lib/palmstreet/orderExport)
+ *                                  o { platform, showStats: [{ liveId, stats, money, … }] } (números de cada live,
+ *                                    lib/palmstreet/liveStats)
+ *                                  o { platform, balance: { rows } } (movimientos del saldo de Payout, lib/palmstreet/liveStats)
  *
  * Auth: `Authorization: Bearer <LIVE_STREAM_INGEST_KEY | LIVE_DEVICE_KEY>`.
  */
@@ -110,6 +114,25 @@ export async function POST(request: NextRequest) {
       if (error instanceof OrderExportError) return NextResponse.json({ error: error.message }, { status: error.status });
       console.error("[live-stream] order export failed:", error);
       return NextResponse.json({ error: "No se pudo guardar el export de órdenes" }, { status: 500 });
+    }
+  }
+
+  // Números de cada live y movimientos del saldo (Seller Hub, extensión 0.11.0).
+  const extra = body as { showStats?: unknown; balance?: unknown };
+  if (Array.isArray(extra.showStats)) {
+    try {
+      return NextResponse.json({ ok: true, showStats: await saveShowStats(body.platform, extra.showStats) });
+    } catch (error) {
+      console.error("[live-stream] show stats failed:", error);
+      return NextResponse.json({ error: "No se pudieron guardar los números de los lives" }, { status: 500 });
+    }
+  }
+  if (extra.balance && typeof extra.balance === "object") {
+    try {
+      return NextResponse.json({ ok: true, balance: await saveBalanceEntries(body.platform, extra.balance) });
+    } catch (error) {
+      console.error("[live-stream] balance failed:", error);
+      return NextResponse.json({ error: "No se pudo guardar el saldo" }, { status: 500 });
     }
   }
 

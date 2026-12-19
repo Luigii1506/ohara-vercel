@@ -271,9 +271,9 @@ export function LoginGate({ callbackUrl, title, text }: { callbackUrl: string; t
 
 /** Pastilla «🔒 Con cuenta». */
 export function NeedsLogin({ loggedIn }: { loggedIn: boolean }) {
-  return loggedIn ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[#34D399] px-2.5 py-0.5 text-[11px] font-black uppercase text-[#0E0E0E]">✓ Ya entraste</span>
-  ) : (
+  // Con sesión no se enseña nada (dueño 2026-12-19: «Ya entraste» sobraba).
+  if (loggedIn) return null;
+  return (
     <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-black uppercase text-[#0E0E0E]">🔒 Necesitas cuenta</span>
   );
 }

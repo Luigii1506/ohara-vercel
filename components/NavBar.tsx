@@ -13,6 +13,7 @@ import { lockBodyScroll, unlockBodyScroll } from "@/components/ui/BaseDrawer";
 import { Button } from "@/components/ui/button";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { messages } from "@/components/i18n/messages";
 import { useRegion } from "@/components/region/RegionProvider";
 import { DEFAULT_REGION } from "@/lib/regions";
 import {
@@ -33,8 +34,6 @@ import {
   FolderOpen,
   ShoppingBag,
   Store,
-  PackageCheck,
-  ArrowRightLeft,
   AlertTriangle,
   Calendar,
   RefreshCw,
@@ -79,6 +78,8 @@ const NavBar = () => {
 
   const { userId, role, loading } = useUser();
   const { t, lang, setLang, languages } = useI18n();
+  // El menú va siempre en español (decisión del dueño 2026-12-19), sin importar el idioma elegido.
+  const es = messages.es;
   const { region, selectedRegions, toggleRegion, regionOptions } = useRegion();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -161,33 +162,33 @@ const NavBar = () => {
       ],
     },
     {
-      category: "Cards & Sets",
+      category: "Cartas y sets",
       items: [
-        { href: "/admin/edit-card", label: "Edit Card", icon: Edit, description: "Modify existing cards" },
-        { href: "/admin/add-set", label: "Add Set", icon: Plus, description: "Create new card sets" },
-        { href: "/admin/upload-sets", label: "Upload Sets", icon: Upload, description: "Bulk upload card sets" },
-        { href: "/admin/add-rulings", label: "Add Rulings", icon: FileText, description: "Add card rulings" },
+        { href: "/admin/edit-card", label: "Editar carta", icon: Edit, description: "Modifica cartas existentes" },
+        { href: "/admin/add-set", label: "Agregar set", icon: Plus, description: "Crea sets nuevos" },
+        { href: "/admin/upload-sets", label: "Subir sets", icon: Upload, description: "Carga sets en bloque" },
+        { href: "/admin/add-rulings", label: "Agregar rulings", icon: FileText, description: "Agrega rulings a las cartas" },
         { href: "/admin/dons", label: "Admin Don!!", icon: Shield, description: "Gestiona Don base y alternos" },
-        { href: "/admin/region-alternates", label: "Region Alternates", icon: Images, description: "Sync alternateArt from US cards" },
-        { href: "/admin/card-groups", label: "Card Groups", icon: Layers, description: "Agrupa cartas por region" },
-        { href: "/admin/card-localizations", label: "Card Localizations", icon: Languages, description: "Revisa y aprueba traducciones por carta" },
-        { href: "/admin/master-sets", label: "Master Sets", icon: Users, description: "Configura relaciones carta-personaje" },
+        { href: "/admin/region-alternates", label: "Alternas por región", icon: Images, description: "Sincroniza alternateArt desde cartas US" },
+        { href: "/admin/card-groups", label: "Grupos de cartas", icon: Layers, description: "Agrupa cartas por region" },
+        { href: "/admin/card-localizations", label: "Traducciones", icon: Languages, description: "Revisa y aprueba traducciones por carta" },
+        { href: "/admin/master-sets", label: "Cameos", icon: Users, description: "Configura relaciones carta-personaje" },
       ],
     },
     {
-      category: "Events & Scraping",
+      category: "Eventos y scraping",
       items: [
-        { href: "/admin/events", label: "Events", icon: Calendar, description: "Aprueba y edita eventos" },
-        { href: "/admin/tournaments", label: "Tournament Insights", icon: Trophy, description: "Resultados y decklists sincronizados" },
-        { href: "/admin/missing-sets", label: "Missing Sets", icon: AlertTriangle, description: "Aprueba sets detectados" },
-        { href: "/admin/missing-cards", label: "Missing Cards", icon: AlertTriangle, description: "Aprueba cartas detectadas" },
-        { href: "/admin/missing-products", label: "Missing Products", icon: AlertTriangle, description: "Aprueba productos detectados" },
-        { href: "/admin/event-scraper", label: "Scraper Lab", icon: RefreshCw, description: "Dry-run tools para scraping" },
+        { href: "/admin/events", label: "Eventos", icon: Calendar, description: "Aprueba y edita eventos" },
+        { href: "/admin/tournaments", label: "Torneos", icon: Trophy, description: "Resultados y decklists sincronizados" },
+        { href: "/admin/missing-sets", label: "Sets faltantes", icon: AlertTriangle, description: "Aprueba sets detectados" },
+        { href: "/admin/missing-cards", label: "Cartas faltantes", icon: AlertTriangle, description: "Aprueba cartas detectadas" },
+        { href: "/admin/missing-products", label: "Productos faltantes", icon: AlertTriangle, description: "Aprueba productos detectados" },
+        { href: "/admin/event-scraper", label: "Laboratorio de scraping", icon: RefreshCw, description: "Pruebas de scraping sin guardar" },
         { href: "/admin/tcg-sync", label: "TCG Sync", icon: RefreshCw, description: "Sincroniza catálogos con TCGplayer" },
       ],
     },
     {
-      category: "Shop & Decks",
+      category: "Tienda y decks",
       items: [
         { href: "/admin/products", label: "Productos", icon: ShoppingBag, description: "Gestiona productos aprobados" },
         { href: "/admin/create-decks", label: "Crear Decks", icon: ShoppingBag, description: "Decks para la tienda" },
@@ -195,32 +196,26 @@ const NavBar = () => {
       ],
     },
     {
-      category: "Media",
+      category: "Imágenes",
       items: [
-        { href: "/admin/upload-image-r2", label: "Upload Images", icon: Images, description: "Sube imágenes a R2" },
+        { href: "/admin/upload-image-r2", label: "Subir imágenes", icon: Images, description: "Sube imágenes a R2" },
       ],
     },
   ];
 
   // Menú principal reorganizado por prioridad
   const mainMenuItems: MenuItem[] = [
-    { href: "/", label: t("nav.home"), icon: Home, priority: 1 },
-    // Todo lo de la tienda en un solo link: live, carpetas a la venta, Mystery, compras y envío.
+    { href: "/", label: es["nav.home"], icon: Home, priority: 1 },
+    // Todo lo de la tienda en un solo link: live, carpetas a la venta, Mystery, compras, intercambios y envío.
     { href: "/tienda", label: "Tienda", icon: Store, priority: 1 },
-    { href: "/deckbuilder", label: t("nav.deckbuilder"), icon: Layers, priority: 2 },
-    { href: "/events", label: t("nav.events"), icon: Calendar, priority: 3 },
-    { href: "/tournaments", label: t("nav.tournaments"), icon: Trophy, priority: 4 },
+    { href: "/events", label: es["nav.events"], icon: Calendar, priority: 3 },
   ];
 
-  // Items que van en el menú "More" en pantallas medianas
+  // Items que van en el menú "Más". Deckbuilder, Torneos, Decks, Cameos, Mis compras,
+  // Intercambios, Productos y Colección se ocultaron del menú (dueño 2026-12-19): las páginas siguen
+  // existiendo; Mis compras e Intercambios se encuentran en /tienda.
   const secondaryMenuItems: MenuItem[] = [
-    { href: "/master-sets", label: "Cameos", icon: Users, priority: 5 },
-    // Cartas compradas en las carpetas (con cuenta, o buscando su usuario si compró sin cuenta).
-    { href: "/compras", label: "Mis compras", icon: PackageCheck, priority: 5 },
-    // Dar cartas a otra persona del live (con sesión; también «!cambio» en el chat).
-    { href: "/intercambios", label: "Intercambios", icon: ArrowRightLeft, priority: 5 },
     { href: "/proxies", label: "Proxies", icon: Copy, priority: 5 },
-    { href: "/products", label: "Products", icon: ShoppingBag, priority: 6 },
     // Mercado: análisis de mercado, solo admin.
     ...(role === "ADMIN"
       ? [{ href: "/market", label: "Mercado", icon: Sparkles, priority: 7 }]
@@ -229,9 +224,7 @@ const NavBar = () => {
 
   // Items privados (solo usuarios logueados)
   const privateMenuItems: MenuItem[] = [
-    { href: "/lists", label: "My Folders", icon: List, priority: 1 },
-    { href: "/collection", label: t("nav.collection"), icon: FolderOpen, priority: 2 },
-    { href: "/decks", label: t("nav.decks"), icon: FolderOpen, priority: 3 },
+    { href: "/lists", label: "Mis carpetas", icon: List, priority: 1 },
   ];
 
   const showPrivateMenus = Boolean(userId);
@@ -309,7 +302,7 @@ const NavBar = () => {
             ))}
 
             {/* Private menu items - Compacto en pantallas medianas */}
-            {/* En md-lg no caben: van dentro de "More" */}
+            {/* En md-lg no caben: van dentro de "Más" */}
             {showPrivateMenus && (
               <div className="hidden xl:flex items-center gap-0.5 lg:gap-1">
                 <span className="text-gray-600 flex-shrink-0 mx-0.5 lg:mx-1">|</span>
@@ -329,7 +322,7 @@ const NavBar = () => {
               </div>
             )}
 
-            {/* Menú "More" para items secundarios (proxies, products) */}
+            {/* Menú "Más" para items secundarios */}
             {secondaryMenuItems.length > 0 && (
               <div className="relative" ref={moreMenuRef}>
                 <button
@@ -340,7 +333,7 @@ const NavBar = () => {
                       : "text-white hover:bg-white/5 hover:text-gray-300"
                   }`}
                 >
-                  <span className="font-medium">More</span>
+                  <span className="font-medium">Más</span>
                   <ChevronDown
                     size={14}
                     className={`transition-transform duration-200 ${isMoreMenuOpen ? "rotate-180" : ""}`}
@@ -408,7 +401,7 @@ const NavBar = () => {
                     }`}
                   >
                     <Shield className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-red-400" />
-                    <span className="font-medium text-xs lg:text-sm">{t("nav.admin")}</span>
+                    <span className="font-medium text-xs lg:text-sm">{es["nav.admin"]}</span>
                     <ChevronDown
                       size={14}
                       className={`transition-transform duration-200 ${isAdminMenuOpen ? "rotate-180" : ""}`}
@@ -418,7 +411,7 @@ const NavBar = () => {
                   {isAdminMenuOpen && (
                     <div className="absolute top-full mt-2 right-0 w-[600px] max-w-[90vw] bg-gray-900 border border-gray-800 rounded-lg shadow-xl overflow-hidden z-50">
                       <div className="p-3 border-b border-gray-800 bg-gray-900/50">
-                        <p className="text-xs text-white font-semibold px-2">{t("nav.adminTools")}</p>
+                        <p className="text-xs text-white font-semibold px-2">{es["nav.adminTools"]}</p>
                       </div>
                       <div className="p-3 grid grid-cols-2 gap-3 max-h-[70vh] overflow-y-auto">
                         {adminMenuCategories.map((category) => (
@@ -490,7 +483,7 @@ const NavBar = () => {
                 type="button"
                 onClick={() => setIsRegionModalOpen(true)}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-white/10 text-white text-xs font-semibold hover:bg-white/10 transition-colors"
-                aria-label="Region"
+                aria-label="Región"
               >
                 <MapPin size={14} />
                 <span className="uppercase hidden xl:inline">
@@ -504,7 +497,7 @@ const NavBar = () => {
                 type="button"
                 onClick={() => setIsLanguageModalOpen(true)}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-white/10 text-white text-xs font-semibold hover:bg-white/10 transition-colors"
-                aria-label="Language"
+                aria-label="Idioma"
               >
                 <Globe size={14} />
                 <span className="uppercase">{lang}</span>
@@ -517,7 +510,7 @@ const NavBar = () => {
                 type="button"
                 onClick={() => setIsRegionModalOpen(true)}
                 className="p-2 rounded-md border border-white/10 text-white hover:bg-white/10 transition-colors"
-                aria-label="Region"
+                aria-label="Región"
               >
                 <MapPin size={16} />
               </button>
@@ -525,7 +518,7 @@ const NavBar = () => {
                 type="button"
                 onClick={() => setIsLanguageModalOpen(true)}
                 className="p-2 rounded-md border border-white/10 text-white hover:bg-white/10 transition-colors"
-                aria-label="Language"
+                aria-label="Idioma"
               >
                 <Globe size={16} />
               </button>
@@ -573,7 +566,7 @@ const NavBar = () => {
                         className="w-full flex items-center gap-3 px-4 py-2.5 text-gray-300 hover:bg-white/5 hover:text-white transition-colors text-left"
                       >
                         <LogOutIcon size={16} />
-                        <span className="text-sm">Sign Out</span>
+                        <span className="text-sm">Cerrar sesión</span>
                       </button>
                     </>
                   ) : (
@@ -585,13 +578,13 @@ const NavBar = () => {
                       className="w-full flex items-center gap-3 px-4 py-2.5 text-gray-300 hover:bg-white/5 hover:text-white transition-colors text-left"
                     >
                       <UserIcon size={16} />
-                      <span className="text-sm">Sign In</span>
+                      <span className="text-sm">Iniciar sesión</span>
                     </button>
                   )}
 
                   {/* Social links - shown in user menu on smaller screens */}
                   <div className="2xl:hidden border-t border-gray-800 mt-1 pt-1">
-                    <p className="px-4 py-1.5 text-[10px] text-gray-500 uppercase tracking-wider">Follow Us</p>
+                    <p className="px-4 py-1.5 text-[10px] text-gray-500 uppercase tracking-wider">Síguenos</p>
                     <div className="flex items-center gap-1 px-3 pb-2">
                       {socialLinks.map(({ href, label, iconPath }) => (
                         <Link
@@ -619,7 +612,7 @@ const NavBar = () => {
               type="button"
               onClick={() => setIsRegionDrawerOpen(true)}
               className="p-2 rounded-md hover:bg-white/10 transition-colors"
-              aria-label="Region"
+              aria-label="Región"
             >
               <MapPin size={20} className="text-white" />
             </button>
@@ -627,7 +620,7 @@ const NavBar = () => {
               type="button"
               onClick={() => setIsLanguageDrawerOpen(true)}
               className="p-2 rounded-md hover:bg-white/10 transition-colors"
-              aria-label="Language"
+              aria-label="Idioma"
             >
               <Globe size={20} className="text-white" />
             </button>
@@ -637,7 +630,7 @@ const NavBar = () => {
                 e.stopPropagation();
                 setIsMobileMenuOpen(!isMobileMenuOpen);
               }}
-              aria-label="Toggle mobile menu"
+              aria-label="Abrir menú"
             >
               {isMobileMenuOpen ? <X size={24} className="text-white" /> : <Menu size={24} className="text-white" />}
             </button>
@@ -707,7 +700,7 @@ const NavBar = () => {
             {/* Private items */}
             {showPrivateMenus && (
               <div className="pt-4 border-t border-gray-800 space-y-1">
-                <p className="text-xs text-gray-400 font-medium px-4 mb-2">MY ACCOUNT</p>
+                <p className="text-xs text-gray-400 font-medium px-4 mb-2">MI CUENTA</p>
                 {privateMenuItems.map((item) => {
                   const Icon = item.icon;
                   const active = isItemActive(item.href);
@@ -731,7 +724,7 @@ const NavBar = () => {
             {/* Admin items */}
             {showAdminMenu && (
               <div className="pt-4 border-t border-gray-800">
-                <p className="text-xs text-white font-medium px-4 mb-3">ADMIN TOOLS</p>
+                <p className="text-xs text-white font-medium px-4 mb-3">HERRAMIENTAS ADMIN</p>
                 <div className="space-y-4">
                   {adminMenuCategories.map((category) => (
                     <div key={category.category} className="space-y-1">
@@ -763,7 +756,7 @@ const NavBar = () => {
 
             {/* Social links */}
             <div className="pt-4">
-              <p className="text-xs text-gray-400 font-medium px-1 mb-3">{t("nav.followUs")}</p>
+              <p className="text-xs text-gray-400 font-medium px-1 mb-3">{es["nav.followUs"]}</p>
               <div className="flex flex-wrap gap-2">
                 {socialLinks.map(({ href, label, iconPath }) => (
                   <Link
@@ -792,7 +785,7 @@ const NavBar = () => {
                 onClick={() => signOut({ callbackUrl: "/?from=logout" })}
               >
                 <LogOutIcon size={18} className="text-white" />
-                <span className="text-white">{t("auth.signOut")}</span>
+                <span className="text-white">{es["auth.signOut"]}</span>
               </Button>
             ) : (
               <Button
@@ -804,7 +797,7 @@ const NavBar = () => {
                 className="w-full h-11 bg-transparent border border-white hover:bg-white hover:text-black transition-all duration-300 rounded-md flex items-center justify-center gap-2"
               >
                 <UserIcon size={18} className="text-white" />
-                <span className="text-white">{t("auth.signIn")}</span>
+                <span className="text-white">{es["auth.signIn"]}</span>
               </Button>
             )}
           </div>
@@ -875,7 +868,7 @@ const NavBar = () => {
       {/* Region Drawer */}
       <BaseDrawer isOpen={isRegionDrawerOpen} onClose={() => setIsRegionDrawerOpen(false)} maxHeight="60vh">
         <div className="px-5 pb-4 flex flex-col">
-          <h3 className="text-lg font-semibold text-slate-900">Region</h3>
+          <h3 className="text-lg font-semibold text-slate-900">Región</h3>
           <p className="text-sm text-slate-500">Choose one or more regions for card data.</p>
         </div>
         <div className="px-3 pb-6 space-y-1">
@@ -914,7 +907,7 @@ const NavBar = () => {
       <Dialog open={isRegionModalOpen} onOpenChange={setIsRegionModalOpen}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl border-none bg-white p-6 shadow-2xl">
           <DialogHeader>
-            <DialogTitle>Region</DialogTitle>
+            <DialogTitle>Región</DialogTitle>
             <DialogDescription>Choose one or more regions for card data.</DialogDescription>
           </DialogHeader>
           <div className="mt-4 space-y-2">

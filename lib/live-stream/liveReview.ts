@@ -186,6 +186,15 @@ export async function loadLiveReview(liveId: string): Promise<LiveReview | null>
     });
   }
   feed.sort((a, b) => a.at.localeCompare(b.at) || a.id - b.id);
+  // «Chat en vivo» avanza por segundo del video y se detenía en el primer renglón
+  // sin segundo: la voz que se prende antes de que arranque el video (o lo dicho en
+  // un corte) dejaba toda la voz sin salir (2026-12-18). Sin segundo = el del renglón
+  // anterior (antes del video = 0:00).
+  let carry = 0;
+  for (const item of feed) {
+    if (item.sec === null) item.sec = carry;
+    else carry = item.sec;
+  }
 
   // ── Órdenes ──────────────────────────────────────────────────────────
   const liveOrders = await prisma.liveStreamOrder.findMany({

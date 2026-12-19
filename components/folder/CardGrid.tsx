@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
+import { SalePriceContext } from "./SalePriceContext";
 import { Plus, Check, DollarSign, ExternalLink, Tag, X, MoreVertical, Trash2, UserMinus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CardWithCollectionData } from "@/types";
@@ -100,6 +101,8 @@ export const CardGrid: React.FC<CardGridProps> = ({
 }) => {
   // Qué celda tiene su popover de "Opciones" abierto (una a la vez).
   const [openOptionsId, setOpenOptionsId] = useState<string | null>(null);
+  // Precio de venta de la carpeta (si la página lo da): lib/lists/pricing.ts.
+  const salePriceOf = useContext(SalePriceContext);
 
   return (
     <div
@@ -309,9 +312,13 @@ export const CardGrid: React.FC<CardGridProps> = ({
 
                         // La carpeta ya calculó el precio de venta (lib/lists/pricing.ts:
                         // precio propio, Median/Market/Blend y mínimo): ese manda.
-                        const hasSalePrice = cell.existing && "salePrice" in cell.existing;
+                        const hasSalePrice = Boolean(
+                          cell.existing && (salePriceOf || "salePrice" in cell.existing)
+                        );
                         const customPriceValue = hasSalePrice
-                          ? getNumericPrice(cell.existing.salePrice)
+                          ? salePriceOf
+                            ? salePriceOf(cell.existing)
+                            : getNumericPrice(cell.existing.salePrice)
                           : getNumericPrice(cell.existing?.customPrice);
                         // Si la carta no tiene el precio preferido (ej. midPrice
                         // sin poblar aún), caemos al otro campo de precio en vez

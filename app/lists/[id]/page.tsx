@@ -29,6 +29,8 @@ import {
   type PricedListCard,
 } from "@/lib/lists/pricing";
 import { SalePricingDrawer, type SalePricingStats } from "@/components/lists/SalePricingDrawer";
+import { SalePriceMenu } from "@/components/lists/SalePriceMenu";
+import { pricingStatsFor } from "@/lib/lists/pricingStats";
 import {
   CartDrawer,
   ClaimPanel,
@@ -294,57 +296,43 @@ const ListDetailPage = () => {
     return `${previewSource ? "Vista: " : ""}${short}${minText}`;
   })();
 
-  // Totales del panel de precio (lo que sigue a la venta) con cada fuente.
-  const pricingStats: SalePricingStats = useMemo(() => {
-    const forSale = (list?.cards ?? []).filter((c) => !c.isSold && !c.isMissing);
-    const total = (source: ListPriceSource) => {
-      const settings = pricing ? { ...pricing, priceSource: source } : null;
-      let sum = 0;
-      for (const c of forSale) {
-        const v = saleValueOf(c, settings);
-        if (v === null) continue;
-        const cur = (c.customCurrency || c.card.priceCurrency || "USD").toUpperCase();
-        // Precio propio en pesos (raro): se pasa a USD para sumarlo con el resto.
-        const rate = listRate(settings);
-        sum += (getNumericPrice(c.customPrice) !== null && cur === "MXN" && rate ? v / rate : v) * (c.quantity || 1);
-      }
-      return formatCurrency(sum, "USD");
-    };
-    return {
-      totals: { median: total("median"), market: total("market"), blend: total("blend") },
-      floored: forSale.filter((c) => salePrice(c as PricedListCard, pricing).from === "min").length,
-      withBlend: forSale.filter((c) => getNumericPrice(c.blendPrice) !== null).length,
-      withProduct: forSale.filter((c) => Boolean(c.card.tcgplayerProductId)).length,
-    };
+  // Números del panel de precio (totales con cada fuente y el mínimo que se esté eligiendo).
+  const pricingStats: SalePricingStats = useMemo(
+    () =>
+      pricingStatsFor(
+        list?.cards ?? [] as any[],
+        pricing,
+        (c, settings) => saleValueOf(c as any, settings),
+        (usd) => formatCurrency(usd, "USD")
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list, activeSource]);
+    [list, activeSource]
+  );
 
-  // El dueño guarda (autoguardado); otro admin solo lo prueba en su pantalla.
-  const updatePricing = async (patch: { priceSource?: ListPriceSource; minPrice?: number | null }) => {
-    if (!list) return;
+  // «Aceptar» del panel: el dueño guarda; otro admin solo lo prueba en su pantalla.
+  const [pricingDraftSource, setPricingDraftSource] = useState<ListPriceSource | null>(null);
+  const applyPricing = async (next: { priceSource: ListPriceSource; minPrice: number | null }): Promise<boolean> => {
+    if (!list) return false;
     if (!isOwner) {
-      if (patch.priceSource) setPreviewSource(patch.priceSource);
-      return;
+      setPreviewSource(next.priceSource);
+      return true;
     }
     const before = list;
-    setList({ ...list, ...patch });
+    setList({ ...list, priceSource: next.priceSource, minPrice: next.minPrice });
     try {
       const res = await fetch(`/api/lists/${list.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
+        body: JSON.stringify(next),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "No se pudo guardar");
-      toast.success(
-        patch.priceSource
-          ? `Ahora vende a ${PRICE_SOURCES.find((p) => p.value === patch.priceSource)?.label}`
-          : patch.minPrice
-            ? "Precio mínimo guardado"
-            : "Precio mínimo apagado"
-      );
+      const label = PRICE_SOURCES.find((p) => p.value === next.priceSource)?.label;
+      toast.success(`Listo: vende a ${label}${next.minPrice ? ` con mínimo de ${next.minPrice}` : ""}`);
+      return true;
     } catch (error) {
       setList(before);
       toast.error(error instanceof Error ? error.message : "No se pudo guardar");
+      return false;
     }
   };
 
@@ -903,16 +891,19 @@ const ListDetailPage = () => {
                 </Button>
               )}
               {isAdmin && (
-                <Button
-                  onClick={() => setShowPricing(true)}
-                  variant="default"
-                  size="sm"
-                  className="gap-2 text-xs font-semibold"
-                  title="Solo admin: precio de venta de la carpeta"
-                >
-                  <Tag className="h-3.5 w-3.5" />
-                  {pricingLabel}
-                </Button>
+                <SalePriceMenu
+                  label={pricingLabel}
+                  active={activeSource}
+                  isOwner={isOwner}
+                  onPick={(source) => {
+                            setPricingDraftSource(source);
+                            setShowPricing(true);
+                          }}
+                  onOpenSettings={() => {
+                            setPricingDraftSource(null);
+                            setShowPricing(true);
+                          }}
+                />
               )}
               {isAdmin && (
                 <Button
@@ -1186,16 +1177,19 @@ const ListDetailPage = () => {
                   </Button>
                 )}
                 {isAdmin && (
-                  <Button
-                    onClick={() => setShowPricing(true)}
-                    variant="default"
-                    size="sm"
-                    className="gap-2 text-xs font-semibold"
-                    title="Solo admin: precio de venta de la carpeta"
-                  >
-                    <Tag className="h-3.5 w-3.5" />
-                    {pricingLabel}
-                  </Button>
+                  <SalePriceMenu
+                    label={pricingLabel}
+                    active={activeSource}
+                    isOwner={isOwner}
+                    onPick={(source) => {
+                            setPricingDraftSource(source);
+                            setShowPricing(true);
+                          }}
+                    onOpenSettings={() => {
+                            setPricingDraftSource(null);
+                            setShowPricing(true);
+                          }}
+                  />
                 )}
                 {isAdmin && (
                   <Button
@@ -1362,7 +1356,10 @@ const ListDetailPage = () => {
       {isAdmin && list && !viewingSnapshotId ? (
         <SalePricingDrawer
           isOpen={showPricing}
-          onClose={() => setShowPricing(false)}
+          onClose={() => {
+            setShowPricing(false);
+            setPricingDraftSource(null);
+          }}
           listId={list.id}
           isOwner={isOwner}
           priceSource={activeSource}
@@ -1372,8 +1369,9 @@ const ListDetailPage = () => {
           exchangeRateAuto={Boolean(list.exchangeRateAuto)}
           blendCondition={list.blendCondition ?? null}
           blendUpdatedAt={list.blendUpdatedAt ?? null}
+          initialSource={pricingDraftSource}
           stats={pricingStats}
-          onChange={updatePricing}
+          onApply={applyPricing}
           onBlendDone={() => void fetchList()}
         />
       ) : null}

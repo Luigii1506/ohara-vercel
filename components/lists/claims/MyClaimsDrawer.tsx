@@ -190,6 +190,13 @@ export function MyClaimsDrawer({
             </div>
           ) : null}
 
+          <a
+            href="/compras"
+            className="flex h-10 items-center justify-center rounded-xl text-xs font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+          >
+            Ver todas mis compras de todas las carpetas →
+          </a>
+
           {claims.error ? <p className="text-center text-xs font-semibold text-red-600">{claims.error}</p> : null}
         </div>
       </div>

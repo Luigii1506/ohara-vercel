@@ -1351,6 +1351,7 @@ const ListDetailPage = () => {
           onClose={() => setShowOwnerClaims(false)}
           claims={claims}
           formatMoney={formatCurrency}
+          toUsd={(price, currency) => usdForTotals(price, currency, pricing)}
         />
       ) : null}
 

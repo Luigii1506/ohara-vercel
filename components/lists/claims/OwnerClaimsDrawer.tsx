@@ -12,6 +12,8 @@ import { CheckoutSettingsCard } from "./CheckoutPanel";
 import { PaymentLogCard } from "./PaymentLogCard";
 
 type Money = (value: number, currency?: string | null) => string;
+/** Suma precios de varias monedas en USD (un mínimo de $50 MXN no se suma como US$50). */
+type SumUsd = (items: Item[]) => number;
 type Tab = "active" | "paid" | "settings";
 type Item = ClaimItem & { contact: string | null };
 
@@ -40,16 +42,21 @@ export function OwnerClaimsDrawer({
   onClose,
   claims,
   formatMoney,
+  toUsd,
 }: {
   isOpen: boolean;
   onClose: () => void;
   claims: ListClaimsApi;
   formatMoney: Money;
+  /** Pasa un precio a USD con el tipo de cambio de la carpeta (para sumar). Sin él se suma tal cual. */
+  toUsd?: (value: number, currency?: string | null) => number;
 }) {
   const view = claims.view;
   const buyers = useMemo(() => view?.buyers ?? [], [view?.buyers]);
   const summary = view?.summary;
-  const currency = buyers.flatMap((b) => b.claims).find((c) => c.currency)?.currency ?? "USD";
+  const sumUsd: SumUsd = (items) =>
+    items.reduce((sum, c) => (c.price === null ? sum : sum + (toUsd ? toUsd(c.price, c.currency) : c.price)), 0);
+  const paidUsd = sumUsd(buyers.flatMap((b) => b.claims).filter((c) => c.status === "PAID"));
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab | null>(null);
 
@@ -88,7 +95,7 @@ export function OwnerClaimsDrawer({
                 <ShoppingCart className="h-5 w-5 text-emerald-600" /> Ventas
               </h2>
               <p className="text-xs text-slate-500">
-                {summary ? `Vendido ${formatMoney(summary.paidTotal, currency)}` : "Cargando…"}
+                {summary ? `Vendido ${formatMoney(paidUsd, "USD")}` : "Cargando…"}
                 {view && !view.enabled ? " · venta apagada" : ""}
               </p>
             </div>
@@ -162,9 +169,9 @@ export function OwnerClaimsDrawer({
             </div>
           ) : null}
           {current === "active" ? (
-            <ActiveTab buyers={buyers} claims={claims} formatMoney={formatMoney} matchItem={matchItem} enabled={Boolean(view?.enabled)} onJump={setTab} />
+            <ActiveTab buyers={buyers} claims={claims} formatMoney={formatMoney} sumUsd={sumUsd} matchItem={matchItem} enabled={Boolean(view?.enabled)} onJump={setTab} />
           ) : current === "paid" ? (
-            <PaidTab buyers={buyers} claims={claims} formatMoney={formatMoney} matchItem={matchItem} onJump={setTab} />
+            <PaidTab buyers={buyers} claims={claims} formatMoney={formatMoney} sumUsd={sumUsd} matchItem={matchItem} onJump={setTab} />
           ) : (
             <SettingsTab claims={claims} />
           )}
@@ -180,6 +187,7 @@ function ActiveTab({
   buyers,
   claims,
   formatMoney,
+  sumUsd,
   matchItem,
   enabled,
   onJump,
@@ -187,6 +195,7 @@ function ActiveTab({
   buyers: ClaimBuyer[];
   claims: ListClaimsApi;
   formatMoney: Money;
+  sumUsd: SumUsd;
   matchItem: (buyer: ClaimBuyer, item: Item) => boolean;
   enabled: boolean;
   onJump: (tab: Tab) => void;
@@ -200,7 +209,7 @@ function ActiveTab({
   return (
     <>
       {rows.map(({ buyer, items }) => (
-        <ActiveBuyer key={buyer.key} buyer={buyer} items={items} claims={claims} formatMoney={formatMoney} onJump={onJump} />
+        <ActiveBuyer key={buyer.key} buyer={buyer} items={items} claims={claims} formatMoney={formatMoney} sumUsd={sumUsd} onJump={onJump} />
       ))}
     </>
   );
@@ -211,18 +220,19 @@ function ActiveBuyer({
   items,
   claims,
   formatMoney,
+  sumUsd,
   onJump,
 }: {
   buyer: ClaimBuyer;
   items: Item[];
   claims: ListClaimsApi;
   formatMoney: Money;
+  sumUsd: SumUsd;
   onJump: (tab: Tab) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? items : items.slice(0, COLLAPSE_AFTER);
   const active = buyer.claims.filter((c) => c.status === "ACTIVE");
-  const currency = active.find((c) => c.currency)?.currency ?? "USD";
   const bulkKey = (op: string) => `${op}-buyer-${buyer.key}`;
   const reserved = buyer.key.startsWith("g:reserved:");
 
@@ -232,7 +242,7 @@ function ActiveBuyer({
         buyer={buyer}
         right={
           <span className="flex flex-col items-end">
-            <span className="text-lg font-black tabular-nums text-sky-700">{formatMoney(buyer.activeTotal, currency)}</span>
+            <span className="text-lg font-black tabular-nums text-sky-700">{formatMoney(sumUsd(active), "USD")}</span>
             <span className="text-[11px] text-slate-500">
               {reserved ? "reservada" : "pagando"} · {active.length} carta{active.length === 1 ? "" : "s"}
             </span>
@@ -331,12 +341,14 @@ function PaidTab({
   buyers,
   claims,
   formatMoney,
+  sumUsd,
   matchItem,
   onJump,
 }: {
   buyers: ClaimBuyer[];
   claims: ListClaimsApi;
   formatMoney: Money;
+  sumUsd: SumUsd;
   matchItem: (buyer: ClaimBuyer, item: Item) => boolean;
   onJump: (tab: Tab) => void;
 }) {
@@ -353,8 +365,7 @@ function PaidTab({
   return (
     <>
       {rows.map(({ buyer, items }) => {
-        const currency = items.find((c) => c.currency)?.currency ?? "USD";
-        const total = items.reduce((sum, c) => sum + (c.price ?? 0), 0);
+        const total = sumUsd(items);
         // Cada carrito pagado es un cobro aparte: se enseñan todos los que cubren
         // cartas de esta lista (antes solo salía el último y parecía que faltaba dinero).
         const allPaid = buyer.paidCheckouts ?? (buyer.checkout?.status === "PAID" ? [buyer.checkout] : []);
@@ -368,7 +379,7 @@ function PaidTab({
               buyer={buyer}
               right={
                 <span className="flex flex-col items-end">
-                  <span className="text-lg font-black tabular-nums text-emerald-600">{formatMoney(total, currency)}</span>
+                  <span className="text-lg font-black tabular-nums text-emerald-600">{formatMoney(total, "USD")}</span>
                   <span className="text-[11px] text-slate-500">
                     {items.length} carta{items.length === 1 ? "" : "s"} pagada{items.length === 1 ? "" : "s"}
                   </span>

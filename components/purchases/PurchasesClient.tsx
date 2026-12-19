@@ -2,24 +2,37 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, Search, X } from "lucide-react";
 import {
-  ArrowRight,
-  AtSign,
-  FolderOpen,
-  Loader2,
-  LogIn,
-  Search,
-  Sparkles,
-  ShoppingBag,
-  X,
-} from "lucide-react";
+  HelpButton,
+  HelpSheet,
+  INK,
+  LIME,
+  PANEL,
+  RED,
+  SKY,
+  SheetClose,
+  ShopEmpty,
+  ShopHero,
+  ShopSheet,
+  ShopShell,
+  ShopSkeleton,
+  ShopStat,
+  YELLOW,
+  btnDark,
+  btnInk,
+  btnLime,
+  display,
+  sticker,
+} from "@/components/shop/kit";
+import { HELP } from "@/components/tienda/help";
 import type { PurchaseCard, PurchaseFolder, PurchasesResult } from "@/lib/purchases/folderPurchases";
 
 /**
  * /compras — las cartas que cada cliente nos compró en las carpetas.
  * Con cuenta (o desde el navegador donde compró) ve las suyas de TODAS sus
  * cuentas unidas, con precio y guía. Sin cuenta escribe su usuario exacto
- * (sin montos ni guía). Celular primero.
+ * (sin montos ni guía). Celular primero. Estilo de la tienda (components/shop/kit.tsx).
  */
 
 const TZ = "America/Mexico_City";
@@ -111,47 +124,45 @@ export default function PurchasesClient() {
   const active: PurchasesResult | null = searched ? searched.result : hasMine ? mine : null;
   const searchVisible = !hasMine || showSearch || Boolean(searched);
 
-  return (
-    <div className="min-h-full w-full flex-1 self-start bg-[#f5f5f2] pb-16 text-zinc-900">
-      {/* Encabezado */}
-      <header className="relative overflow-hidden bg-[#0b0b0e] text-white">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-90"
-          style={{
-            background:
-              "radial-gradient(60% 80% at 85% -10%, rgba(244,180,90,0.28), transparent 60%), radial-gradient(50% 70% at 0% 110%, rgba(129,140,248,0.22), transparent 60%)",
-          }}
-        />
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-        <div className="relative mx-auto flex max-w-6xl flex-col gap-6 px-4 pb-8 pt-8 sm:px-6 sm:pb-10 sm:pt-12">
-          <div className="flex flex-col gap-2">
-            <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200/90 ring-1 ring-white/15">
-              <Sparkles className="h-3.5 w-3.5" /> Ohara TCG
-            </span>
-            <h1 className="font-spaceGrotesk text-3xl font-bold tracking-tight sm:text-5xl">
-              {searched ? (
-                <>
-                  Compras de <span className="text-amber-200">@{searched.result?.name ?? searched.user}</span>
-                </>
-              ) : hasMine ? (
-                <>
-                  Hola, <span className="text-amber-200">{mine?.name ?? "coleccionista"}</span>
-                </>
-              ) : (
-                "Mis compras"
-              )}
-            </h1>
-            <p className="max-w-xl text-sm text-white/65 sm:text-base">
-              {searched
-                ? "Las cartas que compró en nuestras carpetas."
-                : hasMine
-                  ? "Todas las cartas que nos has comprado en las carpetas, de todas tus cuentas,."
-                  : "Mira las cartas que nos compraste en las carpetas."}
-            </p>
-          </div>
+  const [help, setHelp] = useState(false);
+  const title = searched ? (
+    <>
+      <span style={{ color: "#fff" }}>COMPRAS DE</span>
+      <br />@{searched.result?.name ?? searched.user}
+    </>
+  ) : hasMine ? (
+    <>
+      <span style={{ color: "#fff" }}>HOLA,</span>
+      <br />
+      {(mine?.name ?? "coleccionista").toUpperCase()}
+    </>
+  ) : (
+    <>
+      MIS
+      <br />
+      <span style={{ color: "#fff" }}>COMPRAS</span>
+    </>
+  );
 
-          {active ? <Stats result={active} /> : null}
+  return (
+    <ShopShell className="pb-20">
+      <ShopHero
+        tag="OHARA TCG · MIS COMPRAS"
+        title={title}
+        compact
+        help={<HelpButton onClick={() => setHelp(true)} label="¿Cómo funciona Mis compras?" />}
+        subtitle={
+          <p>
+            {searched
+              ? "Las cartas que compró en nuestras carpetas."
+              : hasMine
+                ? "Todas las cartas que nos has comprado en las carpetas, de todas tus cuentas."
+                : "Mira las cartas que nos compraste en las carpetas."}
+          </p>
+        }
+      >
+        <div className="flex flex-col gap-5">
+          {active && active.totals.cards > 0 ? <Stats result={active} /> : null}
 
           {searchVisible ? (
             <form
@@ -161,12 +172,12 @@ export default function PurchasesClient() {
               }}
               className="flex w-full max-w-xl flex-col gap-2"
             >
-              <label htmlFor="usuario" className="text-xs font-semibold text-white/70">
-                {hasMine ? "Buscar compras sin cuenta" : "¿Compraste sin cuenta? Escribe tu usuario exacto y presiona Enter"}
+              <label htmlFor="usuario" className="text-sm font-black text-white/80">
+                {hasMine ? "Buscar compras sin cuenta" : "¿Compraste sin cuenta? Escribe tu usuario exacto"}
               </label>
-              <div className="flex items-stretch gap-2 rounded-2xl bg-white/[0.07] p-1.5 ring-1 ring-white/15 backdrop-blur focus-within:ring-amber-200/60">
-                <span className="flex items-center pl-2 text-white/50">
-                  <AtSign className="h-4 w-4" />
+              <div className="flex items-center gap-2 rounded-2xl bg-white p-1.5 pl-4" style={{ boxShadow: sticker(5, LIME) }}>
+                <span className="text-lg font-black text-neutral-400" aria-hidden>
+                  @
                 </span>
                 <input
                   id="usuario"
@@ -178,32 +189,32 @@ export default function PurchasesClient() {
                   autoCorrect="off"
                   spellCheck={false}
                   enterKeyHint="search"
-                  className="min-w-0 flex-1 bg-transparent py-2 text-base text-white placeholder:text-white/35 focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-base font-bold text-neutral-900 outline-none placeholder:text-neutral-400"
                 />
                 {searched ? (
                   <button
                     type="button"
                     onClick={clearSearch}
                     aria-label="Quitar búsqueda"
-                    className="flex items-center rounded-xl px-2 text-white/60 hover:text-white"
+                    className="shop-press grid h-9 w-9 place-items-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 ) : null}
-                <button
-                  type="submit"
-                  disabled={searching}
-                  className="flex items-center gap-1.5 rounded-xl bg-amber-200 px-4 text-sm font-bold text-zinc-950 transition hover:bg-amber-100 disabled:opacity-60"
-                >
-                  {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                <button type="submit" disabled={searching} className={`${btnInk} h-11 px-4`}>
+                  {searching ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}
                   <span className="hidden sm:inline">Buscar</span>
                 </button>
               </div>
-              <p className="text-[11px] text-white/45">
-                El mismo usuario de Palmstreet o el nombre que pusiste al pagar. Solo encuentra compras hechas sin cuenta y
-                enseña solo las cartas, nunca datos personales ni montos. ¿Tienes cuenta? Inicia sesión.
+              <p className="block text-xs font-bold text-white/50">
+                El mismo usuario de Palmstreet o el nombre que pusiste al pagar. Solo encuentra compras hechas sin cuenta y enseña
+                solo las cartas, nunca datos personales ni montos.
               </p>
-              {searchError ? <p className="text-xs font-semibold text-rose-300">{searchError}</p> : null}
+              {searchError ? (
+                <p className="block shop-pop self-start rounded-xl px-3 py-1.5 text-sm font-black" style={{ background: RED }}>
+                  {searchError}
+                </p>
+              ) : null}
             </form>
           ) : null}
 
@@ -215,63 +226,58 @@ export default function PurchasesClient() {
                   setShowSearch(true);
                   window.setTimeout(() => inputRef.current?.focus(), 50);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80 ring-1 ring-white/15 hover:bg-white/15"
+                className={`${btnDark} h-10`}
               >
-                <Search className="h-3.5 w-3.5" /> Buscar compras sin cuenta
+                <Search className="h-4 w-4" /> Buscar compras sin cuenta
               </button>
             ) : null}
             {searched && hasMine ? (
-              <button
-                type="button"
-                onClick={clearSearch}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/80 ring-1 ring-white/15 hover:bg-white/15"
-              >
+              <button type="button" onClick={clearSearch} className={`${btnDark} h-10`}>
                 ← Ver las mías
               </button>
             ) : null}
             {!loggedIn && !loadingMine ? (
-              <Link
-                href="/login?callbackUrl=/compras"
-                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-zinc-900 hover:bg-amber-50"
-              >
-                <LogIn className="h-3.5 w-3.5" /> Inicia sesión para ver las tuyas
+              <Link href="/login?callbackUrl=/compras" className={`${btnLime} h-10 text-base`} style={{ boxShadow: sticker(3, INK) }}>
+                Inicia sesión para ver las tuyas →
               </Link>
             ) : null}
           </div>
         </div>
-      </header>
+      </ShopHero>
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-5 px-4 pt-6 sm:px-6">
-        {loadingMine && !searched && !searching ? (
-          <Skeleton />
-        ) : searching ? (
+      <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pt-8 sm:px-8">
+        {(loadingMine && !searched) || searching ? (
           <Skeleton />
         ) : searched && !searched.result ? (
-          <Empty
+          <ShopEmpty
+            emoji="🔎"
             title={`No encontramos a @${searched.user}`}
             text="Revisa que esté escrito exactamente igual que en Palmstreet o como lo pusiste al pagar. Si compraste con tu cuenta de Ohara, inicia sesión: por tu seguridad, las compras con cuenta solo se ven así."
           />
         ) : active && active.totals.cards === 0 ? (
-          <Empty title="Todavía no hay compras" text="Cuando compres una carta en una carpeta, aparecerá aquí." />
+          <ShopEmpty emoji="🛒" title="Todavía no hay compras" text="Cuando compres una carta en una carpeta, aparecerá aquí.">
+            <Link href="/tienda#carpetas" className={`${btnLime} mt-2 h-11`}>
+              Ver carpetas a la venta →
+            </Link>
+          </ShopEmpty>
         ) : active ? (
-          <>
-            {active.folders.map((folder) => (
-              <FolderSection
-                key={folder.id}
-                folder={folder}
-                cards={folder.cards}
-                view={active.view}
-                onOpen={(card) => setOpen({ card, folder, view: active.view })}
-              />
-            ))}
-          </>
+          active.folders.map((folder, i) => (
+            <FolderSection
+              key={folder.id}
+              folder={folder}
+              index={i}
+              view={active.view}
+              onOpen={(card) => setOpen({ card, folder, view: active.view })}
+            />
+          ))
         ) : (
           <Intro />
         )}
       </main>
 
       {open ? <CardModal {...open} onClose={() => setOpen(null)} /> : null}
-    </div>
+      {help ? <HelpSheet content={HELP.compras({ priceMxn: null })} onClose={() => setHelp(false)} /> : null}
+    </ShopShell>
   );
 }
 
@@ -279,69 +285,55 @@ export default function PurchasesClient() {
 
 function Stats({ result }: { result: PurchasesResult }) {
   const { totals } = result;
-  const items: { label: string; value: string }[] = [
-    { label: totals.cards === 1 ? "Carta" : "Cartas", value: String(totals.cards) },
-    { label: totals.folders === 1 ? "Carpeta" : "Carpetas", value: String(totals.folders) },
-  ];
-  if (result.view === "private" && (totals.spentMxn || totals.spentUsd)) {
-    items.push({
-      label: "Pagado",
-      value: [totals.spentMxn ? mxn(totals.spentMxn) : null, totals.spentUsd ? usd(totals.spentUsd) : null].filter(Boolean).join(" + "),
-    });
-  }
+  const paid =
+    result.view === "private" && (totals.spentMxn || totals.spentUsd)
+      ? [totals.spentMxn ? mxn(totals.spentMxn) : null, totals.spentUsd ? usd(totals.spentUsd) : null].filter(Boolean).join(" + ")
+      : null;
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
-      {items.map((item) => (
-        <div
-          key={item.label}
-          className={`flex flex-col rounded-2xl bg-white/[0.06] px-3 py-2.5 ring-1 ring-white/10 sm:min-w-[120px] sm:px-4 sm:py-3 ${
-            item.label === "Pagado" ? "col-span-2 sm:col-span-1" : ""
-          }`}
-        >
-          <dt className="text-[11px] font-semibold uppercase tracking-wider text-white/50">{item.label}</dt>
-          <dd className="font-spaceGrotesk text-xl font-bold tabular-nums text-white sm:text-2xl">{item.value}</dd>
+    <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:gap-4">
+      <ShopStat label={totals.cards === 1 ? "Carta" : "Cartas"} value={String(totals.cards)} color={LIME} />
+      <ShopStat label={totals.folders === 1 ? "Carpeta" : "Carpetas"} value={String(totals.folders)} color="#fff" />
+      {paid ? (
+        <div className="col-span-2 sm:col-span-1">
+          <ShopStat label="Pagado" value={paid} color={YELLOW} />
         </div>
-      ))}
-    </dl>
+      ) : null}
+    </div>
   );
 }
 
 function FolderSection({
   folder,
-  cards,
+  index,
   view,
   onOpen,
 }: {
   folder: PurchaseFolder;
-  cards: PurchaseCard[];
+  index: number;
   view: PurchasesResult["view"];
   onOpen: (card: PurchaseCard) => void;
 }) {
   return (
-    <section className="overflow-hidden rounded-3xl bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] ring-1 ring-black/5">
-      <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5 sm:px-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-zinc-900 text-amber-200">
-            <FolderOpen className="h-5 w-5" />
-          </span>
-          <div className="flex min-w-0 flex-col">
-            <h2 className="truncate font-spaceGrotesk text-base font-bold sm:text-lg">{folder.name}</h2>
-            <p className="text-xs text-zinc-500">
-              {folder.cards.length} carta{folder.cards.length === 1 ? "" : "s"} · última compra {dayLabel(folder.lastAt)}
-            </p>
-          </div>
+    <section className="shop-rise" style={{ animationDelay: `${index * 80}ms` }}>
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className={`${display.className} truncate text-2xl leading-none sm:text-3xl`}>
+            <span className="mr-2" aria-hidden>
+              🗂️
+            </span>
+            {folder.name}
+          </h2>
+          <p className="block text-sm font-bold text-white/55">
+            {folder.cards.length} carta{folder.cards.length === 1 ? "" : "s"} · última compra {dayLabel(folder.lastAt)}
+          </p>
         </div>
-        <Link
-          href={`/lists/${folder.id}`}
-          className="flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-600 ring-1 ring-zinc-200 transition hover:bg-zinc-50 hover:text-zinc-900"
-        >
-          <span className="hidden sm:inline">Ver carpeta</span>
-          <ArrowRight className="h-3.5 w-3.5" />
+        <Link href={`/lists/${folder.id}`} className={`${btnDark} h-9 shrink-0 px-3 text-xs`}>
+          Ver carpeta →
         </Link>
       </div>
-      <ul className="grid grid-cols-3 gap-x-3 gap-y-4 p-4 sm:grid-cols-4 sm:gap-x-4 sm:p-5 md:grid-cols-5 lg:grid-cols-6">
-        {cards.map((card) => (
-          <li key={card.id}>
+      <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 sm:gap-x-5 md:grid-cols-5 lg:grid-cols-6">
+        {folder.cards.map((card, i) => (
+          <li key={card.id} className="shop-pop" style={{ animationDelay: `${index * 80 + Math.min(i, 12) * 35}ms` }}>
             <CardTile card={card} view={view} onOpen={() => onOpen(card)} />
           </li>
         ))}
@@ -353,17 +345,25 @@ function FolderSection({
 function CardTile({ card, view, onOpen }: { card: PurchaseCard; view: PurchasesResult["view"]; onOpen: () => void }) {
   const price = view === "private" ? (card.priceMxn ? mxn(card.priceMxn) : card.priceUsd ? usd(card.priceUsd) : null) : null;
   return (
-    <button type="button" onClick={onOpen} className="group flex w-full flex-col gap-2 text-left focus:outline-none">
-      <div className="relative w-full overflow-hidden rounded-xl bg-zinc-100 shadow-sm ring-1 ring-black/5 transition duration-300 group-hover:-translate-y-0.5 group-hover:shadow-lg group-focus-visible:ring-2 group-focus-visible:ring-amber-400">
+    <button type="button" onClick={onOpen} className="shop-tile group flex w-full flex-col gap-2 text-left focus:outline-none">
+      <div
+        className="relative w-full overflow-hidden rounded-xl bg-neutral-800 group-focus-visible:outline group-focus-visible:outline-4 group-focus-visible:outline-[#E0FF1A]"
+        style={{ boxShadow: `0 0 0 2.5px #fff, 4px 4px 0 2.5px ${INK}` }}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={card.src} alt={card.name} loading="lazy" className="aspect-[63/88] w-full object-cover" />
+        {price ? (
+          <span
+            className={`${display.className} absolute bottom-1.5 left-1.5 rounded-md px-1.5 py-0.5 text-[13px] leading-none`}
+            style={{ background: YELLOW, color: INK, boxShadow: `0 0 0 2px ${INK}` }}
+          >
+            {price}
+          </span>
+        ) : null}
       </div>
       <div className="flex min-w-0 flex-col gap-0.5 px-0.5">
-        <span className="truncate text-[13px] font-semibold leading-tight text-zinc-900">{card.name}</span>
-        <span className="flex items-center justify-between gap-1">
-          <span className="truncate font-mono text-[11px] text-zinc-500">{card.code}</span>
-          {price ? <span className="shrink-0 text-[11px] font-bold tabular-nums text-zinc-800">{price}</span> : null}
-        </span>
+        <span className="truncate text-[13px] font-black leading-tight">{card.name}</span>
+        <span className="truncate text-[11px] font-bold text-white/50">{card.code}</span>
       </div>
     </button>
   );
@@ -380,18 +380,6 @@ function CardModal({
   view: PurchasesResult["view"];
   onClose: () => void;
 }) {
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prev;
-    };
-  }, [onClose]);
-
   const price = view === "private" ? (card.priceMxn ? `${mxn(card.priceMxn)} MXN` : card.priceUsd ? usd(card.priceUsd) : null) : null;
   const rows = useMemo(
     () =>
@@ -405,79 +393,65 @@ function CardModal({
   );
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={card.name}>
-      <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 bg-zinc-950/70 backdrop-blur-sm" />
-      <div className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl md:flex-row">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Cerrar"
-          className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 text-zinc-600 shadow-sm ring-1 ring-black/5 hover:text-zinc-900"
-        >
-          <X className="h-4 w-4" />
-        </button>
-        <div className="flex shrink-0 items-center justify-center bg-gradient-to-b from-zinc-100 to-zinc-200/70 p-6 md:w-[46%] md:p-8">
+    <ShopSheet onClose={onClose} label={card.name} wide>
+      <div className="flex min-h-0 flex-col overflow-y-auto md:flex-row">
+        <div className="shop-halftone flex shrink-0 items-center justify-center p-6 md:w-[46%] md:p-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={card.src}
             alt={card.name}
-            className="aspect-[63/88] max-h-[44dvh] w-auto rounded-2xl object-cover shadow-[0_20px_40px_-12px_rgba(0,0,0,0.45)] md:max-h-[60dvh]"
+            className="shop-pop aspect-[63/88] max-h-[40dvh] w-auto -rotate-2 rounded-2xl object-cover md:max-h-[58dvh]"
+            style={{ boxShadow: `0 0 0 3px #fff, 8px 8px 0 3px ${LIME}` }}
           />
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5 sm:p-7">
-          <div className="flex flex-col gap-1 pr-8">
-            <span className="font-mono text-xs text-zinc-500">{card.code}</span>
-            <h3 className="font-spaceGrotesk text-2xl font-bold leading-tight">{card.name}</h3>
+        <div className="flex min-h-0 flex-1 flex-col gap-4 p-5 sm:p-7">
+          <div className="flex items-start gap-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-xs font-black text-neutral-500">{card.code}</span>
+              <h3 className={`${display.className} text-3xl leading-tight`}>{card.name}</h3>
+            </div>
+            <SheetClose onClose={onClose} />
           </div>
-
-          <dl className="flex flex-col divide-y divide-zinc-100 rounded-2xl ring-1 ring-zinc-200">
+          <dl className="flex flex-col divide-y divide-neutral-200 overflow-hidden rounded-2xl bg-neutral-100">
             {rows.map((row) => (
               <div key={row.label} className="flex flex-col gap-0.5 px-4 py-2.5">
-                <dt className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">{row.label}</dt>
-                <dd className="text-sm font-medium first-letter:uppercase text-zinc-900">{row.value}</dd>
+                <dt className="text-[11px] font-black uppercase tracking-wider text-neutral-500">{row.label}</dt>
+                <dd className="text-sm font-bold text-neutral-900 first-letter:uppercase">{row.value}</dd>
               </div>
             ))}
           </dl>
-
-          <Link
-            href={`/lists/${folder.id}`}
-            className="mt-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-zinc-900 px-4 py-3 text-sm font-bold text-white transition hover:bg-zinc-800"
-          >
-            Ver la carpeta <ArrowRight className="h-4 w-4" />
+          <Link href={`/lists/${folder.id}`} className={`${btnInk} mt-auto h-12`}>
+            Ver la carpeta →
           </Link>
         </div>
       </div>
-    </div>
-  );
-}
-
-function Empty({ title, text }: { title: string; text: string }) {
-  return (
-    <div className="flex flex-col items-center gap-3 rounded-3xl bg-white px-6 py-14 text-center ring-1 ring-black/5">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-400">
-        <Search className="h-6 w-6" />
-      </span>
-      <h2 className="font-spaceGrotesk text-lg font-bold">{title}</h2>
-      <p className="max-w-sm text-sm text-zinc-500">{text}</p>
-    </div>
+    </ShopSheet>
   );
 }
 
 function Intro() {
   const steps = [
-    { icon: LogIn, title: "Con tu cuenta", text: "Inicia sesión y aquí salen solas todas tus compras, de todas tus cuentas." },
-    { icon: AtSign, title: "Sin cuenta", text: "Si compraste sin cuenta, escribe arriba tu usuario exacto y presiona Enter." },
-    { icon: ShoppingBag, title: "Todo junto", text: "Todas tus cartas, ordenadas por carpeta, con la fecha en que las compraste." },
+    { emoji: "🔑", color: LIME, title: "Con tu cuenta", text: "Inicia sesión y aquí salen solas todas tus compras, de todas tus cuentas." },
+    { emoji: "@", color: SKY, title: "Sin cuenta", text: "Si compraste sin cuenta, escribe arriba tu usuario exacto y presiona Enter." },
+    { emoji: "🗂️", color: YELLOW, title: "Todo junto", text: "Todas tus cartas, ordenadas por carpeta, con la fecha en que las compraste." },
   ];
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      {steps.map((step) => (
-        <div key={step.title} className="flex flex-col gap-2 rounded-3xl bg-white p-5 ring-1 ring-black/5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-zinc-900 text-amber-200">
-            <step.icon className="h-5 w-5" />
+    <div className="grid gap-5 sm:grid-cols-3">
+      {steps.map((step, i) => (
+        <div
+          key={step.title}
+          className="shop-rise flex flex-col gap-2 rounded-2xl p-5"
+          style={{ background: PANEL, boxShadow: sticker(5, "#2e2e2e"), animationDelay: `${i * 80}ms` }}
+        >
+          <span
+            className={`${display.className} grid h-12 w-12 place-items-center rounded-xl text-2xl`}
+            style={{ background: step.color, color: INK, boxShadow: `0 0 0 2.5px ${INK}, 3px 3px 0 2.5px ${INK}` }}
+            aria-hidden
+          >
+            {step.emoji}
           </span>
-          <h3 className="font-spaceGrotesk text-base font-bold">{step.title}</h3>
-          <p className="text-sm text-zinc-500">{step.text}</p>
+          <h3 className={`${display.className} mt-1 text-xl`}>{step.title}</h3>
+          <p className="block text-sm font-bold text-white/65">{step.text}</p>
         </div>
       ))}
     </div>
@@ -486,19 +460,13 @@ function Intro() {
 
 function Skeleton() {
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-8">
       {[0, 1].map((i) => (
-        <div key={i} className="overflow-hidden rounded-3xl bg-white ring-1 ring-black/5">
-          <div className="flex items-center gap-3 border-b border-zinc-100 px-5 py-4">
-            <div className="h-10 w-10 animate-pulse rounded-2xl bg-zinc-100" />
-            <div className="flex flex-col gap-2">
-              <div className="h-4 w-40 animate-pulse rounded bg-zinc-100" />
-              <div className="h-3 w-24 animate-pulse rounded bg-zinc-100" />
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-4 p-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+        <div key={i} className="flex flex-col gap-4">
+          <ShopSkeleton className="h-8 w-56" />
+          <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
             {Array.from({ length: 6 }).map((_, j) => (
-              <div key={j} className="aspect-[63/88] animate-pulse rounded-xl bg-zinc-100" />
+              <ShopSkeleton key={j} className="aspect-[63/88]" />
             ))}
           </div>
         </div>

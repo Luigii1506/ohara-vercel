@@ -4,6 +4,8 @@ import { Lilita_One, Nunito } from "next/font/google";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MysteryResultBuyer, MysteryResultCard, MysteryResults } from "@/lib/live-stream/mysteryResults";
 import { isMysteryProduct } from "@/lib/live-overlay/mystery";
+import { BackToShop, HelpButton, HelpSheet } from "@/components/shop/kit";
+import { HELP } from "@/components/tienda/help";
 
 /**
  * /mystery — resultados públicos de los Mystery Packs del live.
@@ -46,6 +48,7 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
   const [open, setOpen] = useState<Pick | null>(null);
   const [fresh, setFresh] = useState<Set<number>>(new Set());
   const [loadingPool, setLoadingPool] = useState<number | null>(null);
+  const [help, setHelp] = useState(false);
   const known = useRef<Set<number>>(new Set(initial.buyers.flatMap((b) => b.cards.map((c) => c.id))));
   const poolId = data.pool?.id ?? null;
   const pinned = useRef<number | null>(null);
@@ -125,12 +128,14 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
   return (
     <div className={`${body.className} min-h-full w-full min-w-0 flex-1 overflow-x-hidden`} style={{ background: INK, color: "#fff" }}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      {help ? <HelpSheet content={HELP.mystery({ priceMxn: data.pool?.priceMxn ?? null })} onClose={() => setHelp(false)} /> : null}
 
       {/* ───────── Portada ───────── */}
       <header className="mr-halftone relative overflow-hidden px-4 pb-10 pt-8 sm:px-8 sm:pt-12">
         <div className="mr-rays pointer-events-none absolute -right-40 -top-40 h-[520px] w-[520px] opacity-30" aria-hidden />
         <div className="relative mx-auto max-w-6xl">
           <div className="flex flex-wrap items-center gap-2">
+            <BackToShop />
             <span
               className={`${display.className} -rotate-2 rounded-lg px-3 py-1 text-sm tracking-wide`}
               style={{ background: LIME, color: INK, boxShadow: sticker(4) }}
@@ -142,6 +147,9 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
                 <span className="mr-pulse h-2 w-2 rounded-full bg-white" /> Abriendo en vivo
               </span>
             ) : null}
+            <div className="ml-auto">
+              <HelpButton onClick={() => setHelp(true)} label="¿Qué es un Mystery Pack?" text="¿Qué es?" />
+            </div>
           </div>
           <h1
             className={`${display.className} mr-title mt-5 text-[54px] leading-[0.9] sm:text-[88px]`}

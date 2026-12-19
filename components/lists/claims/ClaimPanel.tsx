@@ -212,6 +212,14 @@ function SoldBox({ buyers }: { buyers: SoldBuyer[] }) {
               when(buyer.at),
               money(buyer.price, buyer.currency),
             ].filter(Boolean);
+            const packing =
+              buyer.packing === "pending"
+                ? { text: "Por empacar", cls: "bg-amber-400/20 text-amber-200 ring-amber-300/40" }
+                : buyer.packing === "packed"
+                  ? { text: "Empacada", cls: "bg-sky-400/20 text-sky-200 ring-sky-300/40" }
+                  : buyer.packing === "shipped"
+                    ? { text: "Enviada", cls: "bg-emerald-400/20 text-emerald-200 ring-emerald-300/40" }
+                    : null;
             return (
               <div key={i} className="flex flex-col items-center gap-0.5">
                 {buyer.href ? (
@@ -222,6 +230,9 @@ function SoldBox({ buyers }: { buyers: SoldBuyer[] }) {
                   <span className="text-base font-bold text-white/80">{buyer.name}</span>
                 )}
                 <span className="text-xs text-white/60">{meta.join(" · ")}</span>
+                {packing ? (
+                  <span className={`mt-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${packing.cls}`}>{packing.text}</span>
+                ) : null}
               </div>
             );
           })}

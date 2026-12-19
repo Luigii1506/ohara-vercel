@@ -1362,6 +1362,12 @@ const ListDetailPage = () => {
           claims={claims}
           formatMoney={formatCurrency}
           toUsd={(price, currency) => usdForTotals(price, currency, pricing)}
+          onOpenCard={(listCardId) => {
+            const listCard = list.cards.find((c) => c.id === listCardId);
+            if (!listCard) return;
+            setShowOwnerClaims(false);
+            handleCardClick(listCard.card, listCard);
+          }}
         />
       ) : null}
 

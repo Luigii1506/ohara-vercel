@@ -340,10 +340,10 @@ Cada cliente ve las cartas que compró en las carpetas (dueño 2026-12-19). `lib
 carpeta.
 
 - **Con cuenta** (sesión) o desde el navegador donde compró (`x-claim-key`): TODAS sus cuentas unidas en Clientes
-  (`siblingKeys`: `u:`, `g:`, `ps:`), por carpeta, con estado (Pagada · Empacada · Enviada, de `SaleFulfillment`
-  `folder:<claimId>`), lo que pagó y su guía.
-- **Sin cuenta**: escribe su usuario EXACTO (sin mayúsculas ni @) → `?usuario=`. Solo cartas, carpeta, fecha y estado (sin
-  montos ni guía), freno 20/min por IP. **Solo encuentra a quien NO tiene cuenta** (dueño 2026-12-19: «así protejo a mis
+  (`siblingKeys`: `u:`, `g:`, `ps:`), por carpeta, con lo que pagó. SIN estados de empaque/envío ni guía (dueño
+  2026-12-19: «que todo sea en uno solo»).
+- **Sin cuenta**: escribe su usuario EXACTO (sin mayúsculas ni @) → `?usuario=`. Solo cartas, carpeta y fecha (sin
+  montos), freno 20/min por IP. **Solo encuentra a quien NO tiene cuenta** (dueño 2026-12-19: «así protejo a mis
   usuarios»): si alguna de sus cuentas unidas es `u:`, responde igual que «no existe» y le pide iniciar sesión.
 - Crea al vuelo el cliente de compradores de carpeta que aún no tenían (`ensureFolderBuyers`, lo mismo que hace Ventas).
 

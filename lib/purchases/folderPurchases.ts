@@ -8,9 +8,10 @@ import { RESERVED_KEY_PREFIX } from "@/lib/lists/claims";
  * Un cliente = todas sus cuentas unidas en Clientes (`CustomerIdentity`): su
  * cuenta web (`u:`), los navegadores donde compró sin cuenta (`g:`) y su
  * usuario de Palmstreet (`ps:`). Se llega por:
- *  - su sesión (ve también precio y número de guía),
+ *  - su sesión (ve también lo que pagó),
  *  - la llave de invitado de su navegador (lo mismo),
- *  - o escribiendo EXACTAMENTE su usuario (sin montos ni guía: lo puede escribir cualquiera).
+ *  - o escribiendo EXACTAMENTE su usuario (sin montos: lo puede escribir cualquiera).
+ * Sin estados de empaque/envío (dueño 2026-12-19: «que todo sea en uno solo»).
  *    SOLO encuentra a quien NO tiene cuenta web (dueño 2026-12-19: «así protejo a mis usuarios»):
  *    si alguna de sus cuentas unidas es `u:`, responde igual que «no existe» y debe iniciar sesión.
  * Nunca sale contacto, dirección ni pagos de otros.
@@ -23,12 +24,9 @@ export type PurchaseCard = {
   src: string;
   rarity: string | null;
   boughtAt: string;
-  /** packed = empacada · shipped = enviada · paid = pagada, por preparar. */
-  stage: "paid" | "packed" | "shipped";
   /** Solo para el dueño de la cuenta (no en búsqueda por usuario). */
   priceMxn?: number | null;
   priceUsd?: number | null;
-  tracking?: string | null;
 };
 
 export type PurchaseFolder = {
@@ -45,7 +43,7 @@ export type PurchasesResult = {
   /** private = su sesión o su navegador (con montos) · public = búsqueda por usuario. */
   view: "private" | "public";
   folders: PurchaseFolder[];
-  totals: { cards: number; folders: number; shipped: number; packed: number; spentMxn: number | null; spentUsd: number | null };
+  totals: { cards: number; folders: number; spentMxn: number | null; spentUsd: number | null };
 };
 
 const SELECT = {
@@ -148,19 +146,13 @@ async function loadPurchases(keys: string[], customerIds: number[], view: "priva
       })
     : [];
 
-  const saleKeys = claims.map((claim) => `folder:${claim.id}`);
-  const [fulfillment, checkouts] = await Promise.all([
-    saleKeys.length
-      ? prisma.saleFulfillment.findMany({ where: { saleKey: { in: saleKeys } } })
-      : Promise.resolve([]),
+  const checkouts =
     view === "private" && claims.length
-      ? prisma.userListCheckout.findMany({
+      ? await prisma.userListCheckout.findMany({
           where: { status: "PAID", claimIds: { hasSome: claims.map((c) => c.id) } },
           select: { items: true },
         })
-      : Promise.resolve([]),
-  ]);
-  const stateOf = new Map(fulfillment.map((row) => [row.saleKey, row]));
+      : [];
   const paidMxn = new Map<number, number>();
   for (const row of checkouts) {
     for (const item of (row.items as { claimId?: number; mxn?: unknown }[]) ?? []) {
@@ -170,24 +162,17 @@ async function loadPurchases(keys: string[], customerIds: number[], view: "priva
   }
 
   const folders = new Map<number, PurchaseFolder>();
-  let shipped = 0;
-  let packed = 0;
   let spent = 0;
   let spentUsd = 0;
   for (const claim of claims) {
     const card = claim.listCard?.card;
     if (!card) continue;
-    const f = stateOf.get(`folder:${claim.id}`);
-    const stage: PurchaseCard["stage"] = f?.shippedAt ? "shipped" : f?.packedAt ? "packed" : "paid";
-    if (stage === "shipped") shipped += 1;
-    else if (stage === "packed") packed += 1;
     const at = (claim.closedAt ?? claim.updatedAt).toISOString();
-    const item: PurchaseCard = { id: claim.id, name: card.name, code: card.code, src: card.src, rarity: card.rarity ?? null, boughtAt: at, stage };
+    const item: PurchaseCard = { id: claim.id, name: card.name, code: card.code, src: card.src, rarity: card.rarity ?? null, boughtAt: at };
     if (view === "private") {
       const mxn = paidMxn.get(claim.id) ?? (claim.currency?.toUpperCase() === "MXN" && claim.price ? Number(claim.price) : null);
       item.priceMxn = mxn;
       item.priceUsd = mxn === null && claim.price && claim.currency?.toUpperCase() !== "MXN" ? Number(claim.price) : null;
-      item.tracking = f?.shippedAt ? f.trackingNumber ?? null : null;
       if (mxn !== null) spent += mxn;
       else if (item.priceUsd) spentUsd += item.priceUsd;
     }
@@ -204,7 +189,7 @@ async function loadPurchases(keys: string[], customerIds: number[], view: "priva
     avatarUrl: customer?.avatarUrl ?? null,
     view,
     folders: list,
-    totals: { cards, folders: list.length, shipped, packed, spentMxn: view === "private" ? Math.round(spent * 100) / 100 : null,
+    totals: { cards, folders: list.length, spentMxn: view === "private" ? Math.round(spent * 100) / 100 : null,
       spentUsd: view === "private" ? Math.round(spentUsd * 100) / 100 : null,
     },
   };
@@ -221,7 +206,7 @@ export async function purchasesForViewer(viewer: { userId: number | null; guestK
   return loadPurchases(Array.from(new Set([...seed, ...keys])), customerIds, "private");
 }
 
-/** Escribiendo su usuario exacto: cartas, carpeta, fecha y estado (sin montos ni guía). */
+/** Escribiendo su usuario exacto: cartas, carpeta y fecha (sin montos). */
 export async function purchasesForUsername(username: string) {
   const found = await keysForUsername(username);
   if (!found) return null;

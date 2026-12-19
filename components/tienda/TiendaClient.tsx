@@ -31,31 +31,19 @@ import {
  * y /envio. Celular primero.
  */
 
-const TZ = "America/Mexico_City";
 
-
-const lastLiveLabel = (iso: string | null) => {
-  if (!iso) return null;
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days <= 0) return "Último live: hoy";
-  if (days === 1) return "Último live: ayer";
-  if (days < 7) return `Último live: ${new Intl.DateTimeFormat("es-MX", { timeZone: TZ, weekday: "long" }).format(new Date(iso))}`;
-  return null;
-};
-
-export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData; palmstreetUrl: string | null }) {
+export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl?: string | null }) {
   const [help, setHelp] = useState<HelpKey | null>(null);
   const { status } = useSession();
   const loggedIn = status === "authenticated";
   const { live, folders, mystery } = data;
 
   const nav: { id: string; label: string }[] = [
-    { id: "live", label: live.online ? "🔴 En vivo" : "📺 Live" },
-    ...(folders.length ? [{ id: "carpetas", label: "🗂️ Carpetas" }] : []),
-    ...(mystery || data.hasMysteryResults ? [{ id: "mystery", label: "🎁 Mystery" }] : []),
     { id: "compras", label: "📦 Mis compras" },
     { id: "intercambios", label: "🔁 Intercambios" },
     { id: "envio", label: "🏠 Envío" },
+    ...(folders.length ? [{ id: "carpetas", label: "🗂️ Carpetas" }] : []),
+    ...(mystery || data.hasMysteryResults ? [{ id: "mystery", label: "🎁 Mystery" }] : []),
     { id: "dudas", label: "💬 Dudas" },
   ];
 
@@ -76,7 +64,7 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
         }
         subtitle={
           <p>
-            El live, nuestras carpetas, el Mystery Pack, tus compras, intercambios y tu envío. ¿Dudas? Toca el{" "}
+            Tus compras, intercambios, tu dirección, nuestras carpetas y el Mystery Pack. ¿Dudas? Toca el{" "}
             <span
               className="mx-0.5 inline-flex h-6 w-6 translate-y-[-1px] items-center justify-center rounded-full align-middle text-sm font-black"
               style={{ background: YELLOW, color: INK, boxShadow: `0 0 0 2px ${INK}` }}
@@ -106,44 +94,37 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
       </nav>
 
       <main className="mx-auto flex max-w-5xl flex-col gap-14 px-4 pb-24 pt-10 sm:px-8">
-        {/* ───────── Live ───────── */}
-        <Section id="live" emoji="📺" title="El live en Palmstreet" onHelp={() => setHelp("live")}>
-          <div
-            className="shop-rise relative overflow-hidden rounded-2xl p-5 sm:p-7"
-            style={{ background: live.online ? RED : "#1a1a1a", boxShadow: sticker(6, live.online ? "#fff" : "#2e2e2e") }}
-          >
-            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-col gap-1.5">
-                {live.online ? (
-                  <span className="flex items-center gap-2 text-xs font-black uppercase tracking-wider">
-                    <span className="shop-pulse h-2.5 w-2.5 rounded-full bg-white" /> Estamos en vivo ahorita
-                  </span>
-                ) : (
-                  <span className="text-xs font-black uppercase tracking-wider text-white/60">{lastLiveLabel(live.lastAt) ?? "Abrimos sobres en vivo"}</span>
-                )}
-                <p className={`block ${display.className} text-2xl leading-tight sm:text-3xl`}>
-                  {live.online ? "¡Entra! Estamos abriendo sobres" : "Sobres, Mystery Packs, breaks y juegos"}
-                </p>
-                <p className="block text-sm font-bold text-white/75">Compras en Palmstreet y abrimos tu compra en vivo, con tu nombre.</p>
-              </div>
-              {palmstreetUrl ? (
-                <a
-                  href={palmstreetUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${display.className} shop-press inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-lg`}
-                  style={{ background: live.online ? "#fff" : LIME, color: INK, boxShadow: sticker(4, INK) }}
-                >
-                  {live.online ? "Entrar al live" : "Seguir en Palmstreet"} →
-                </a>
-              ) : (
-                <span className="shrink-0 rounded-xl px-4 py-3 text-sm font-black" style={{ background: "#fff", color: INK }}>
-                  Búscanos como «Ohara TCG» en Palmstreet
-                </span>
-              )}
-            </div>
-          </div>
-        </Section>
+        {/* ───────── Mis compras · Intercambios · Envío ───────── */}
+        <div className="grid grid-cols-1 gap-14 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-12 lg:grid-cols-3">
+          <Section id="compras" emoji="📦" title="Mis compras" onHelp={() => setHelp("compras")} small>
+            <Tile
+              href="/compras"
+              color={SKY}
+              title="Ver lo que compré"
+              text="Las cartas que compraste en nuestras carpetas, con o sin cuenta."
+              cta="Abrir mis compras"
+            />
+          </Section>
+          <Section id="intercambios" emoji="🔁" title="Intercambios" onHelp={() => setHelp("intercambios")} small>
+            <Tile
+              href="/intercambios"
+              color={MINT}
+              title="Dar cartas a alguien"
+              text="¿Le regalaste o vendiste cartas a alguien del live? Dínoslo aquí y le llegan."
+              cta={loggedIn ? "Abrir intercambios" : "Entrar y dar cartas"}
+              badge={loggedIn ? null : <NeedsLogin loggedIn={false} />}
+            />
+          </Section>
+          <Section id="envio" emoji="🏠" title="Mi dirección" onHelp={() => setHelp("envio")} small>
+            <Tile
+              href="/envio"
+              color={YELLOW}
+              title="Dejar mi dirección"
+              text="Para mandarte lo que compraste por J&T. Toma un minuto."
+              cta="Llenar mi dirección"
+            />
+          </Section>
+        </div>
 
         {/* ───────── Carpetas ───────── */}
         {folders.length ? (
@@ -230,38 +211,6 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
             </div>
           </Section>
         ) : null}
-
-        {/* ───────── Mis compras · Intercambios · Envío ───────── */}
-        <div className="grid grid-cols-1 gap-14 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-12 lg:grid-cols-3">
-          <Section id="compras" emoji="📦" title="Mis compras" onHelp={() => setHelp("compras")} small>
-            <Tile
-              href="/compras"
-              color={SKY}
-              title="Ver lo que compré"
-              text="Las cartas que compraste en nuestras carpetas, con o sin cuenta."
-              cta="Abrir mis compras"
-            />
-          </Section>
-          <Section id="intercambios" emoji="🔁" title="Intercambios" onHelp={() => setHelp("intercambios")} small>
-            <Tile
-              href="/intercambios"
-              color={MINT}
-              title="Dar cartas a alguien"
-              text="¿Le regalaste o vendiste cartas a alguien del live? Dínoslo aquí y le llegan."
-              cta={loggedIn ? "Abrir intercambios" : "Entrar y dar cartas"}
-              badge={loggedIn ? null : <NeedsLogin loggedIn={false} />}
-            />
-          </Section>
-          <Section id="envio" emoji="🏠" title="Mi dirección" onHelp={() => setHelp("envio")} small>
-            <Tile
-              href="/envio"
-              color={YELLOW}
-              title="Dejar mi dirección"
-              text="Para mandarte lo que compraste por J&T. Toma un minuto."
-              cta="Llenar mi dirección"
-            />
-          </Section>
-        </div>
 
         {/* ───────── Dudas ───────── */}
         <Section id="dudas" emoji="💬" title="Preguntas rápidas">

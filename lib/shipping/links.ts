@@ -252,6 +252,23 @@ export const pickAddress = (row: AddressInput) => ({
   references: row.references ?? null,
 });
 
+/**
+ * Formularios del comprador: la colonia tiene que ser EXACTAMENTE una oficial de Correos de su C.P.
+ * (dueño 2026-12-19, caso luisbalsi: escribió «Parque de la castellana», que es del 45117, con C.P. 45136
+ * y J&T no la acepta). Regresa el nombre oficial, null = no es de ese C.P., undefined = el C.P. no está
+ * en el catálogo (no hay contra qué comparar: se acepta como la escribió).
+ */
+const COLONIA_NOT_OFFICIAL = "Elige tu colonia de la lista. Si no aparece, revisa tu código postal.";
+async function officialColonia(postalCode: string | null | undefined, colonia: string | null | undefined) {
+  const cp = String(postalCode ?? "").replace(/\D/g, "");
+  if (cp.length !== 5) return undefined;
+  const rows = await prisma.postalSettlement
+    .findMany({ where: { postalCode: cp }, select: { name: true } })
+    .catch(() => [] as { name: string }[]);
+  if (!rows.length) return undefined;
+  return matchColonia(rows.map((row) => row.name), colonia);
+}
+
 type SubmitResult =
   | { ok: true; kind: "personal" }
   | { ok: true; kind: "open"; code: string; token: string; confirmed?: boolean }
@@ -287,8 +304,13 @@ export async function submitPersonal(token: string, raw: Record<string, unknown>
         (key === "recipientName" && current.length < 3);
       if (value && fillable.has(key) && replaceable) merged[key] = value;
     }
-    // Colonia con su nombre oficial (la que acepta J&T); escrita a mano y fuera de la lista, el panel la marca.
+    // Colonia con su nombre oficial (la que acepta J&T); fuera de la lista de su C.P. no se acepta.
     merged.colonia = matchColonia(base.catalog, String(merged.colonia ?? "")) ?? merged.colonia;
+    if (!base.coloniaKnown) {
+      const official = await officialColonia(base.address.postalCode, String(merged.colonia ?? ""));
+      if (official === null) return { ok: false, errors: { colonia: COLONIA_NOT_OFFICIAL } };
+      if (official) merged.colonia = official;
+    }
     const valid = validateAddress(merged, { requireEmail: true });
     if (!valid.ok) return { ok: false, errors: valid.errors };
     await upsertAddress(buyer, valid.address, "link");
@@ -297,6 +319,9 @@ export async function submitPersonal(token: string, raw: Record<string, unknown>
     if (base?.fromPalmstreet) return { ok: false, error: "Tu dirección sale de tu pedido en Palmstreet: si te cambiaste, cámbiala allá y aquí se actualiza sola." };
     const valid = validateAddress(raw, { requireEmail: true });
     if (!valid.ok) return { ok: false, errors: valid.errors };
+    const official = await officialColonia(valid.address.postalCode, valid.address.colonia);
+    if (official === null) return { ok: false, errors: { colonia: COLONIA_NOT_OFFICIAL } };
+    if (official) valid.address.colonia = official;
     const changed = base?.source === "saved" && !sameAddress(base.address, valid.address);
     await upsertAddress(buyer, valid.address, "link", changed ? { previous: base.address } : null);
   }
@@ -514,6 +539,11 @@ export async function waitingExtras(buyerKeys: string[]) {
 export async function submitOpen(raw: Record<string, unknown>): Promise<SubmitResult> {
   const parsed = raw.mode === "extras" ? validateExtras(raw) : validateAddress(raw, { requireEmail: true });
   if (!parsed.ok) return { ok: false, errors: parsed.errors };
+  // Colonia: solo una oficial del C.P. que escribió (los registros viejos sin C.P. no se revisan).
+  const target = "extras" in parsed ? parsed.extras : parsed.address;
+  const official = await officialColonia(target.postalCode, target.colonia);
+  if (official === null) return { ok: false, errors: { colonia: COLONIA_NOT_OFFICIAL } };
+  if (official) target.colonia = official;
   const claimedUsername = String(raw.username ?? "").replace(/^@+/, "").trim().slice(0, 80);
   if (claimedUsername.length < 2) return { ok: false, errors: {}, error: "Escribe tu usuario de Palmstreet." };
 

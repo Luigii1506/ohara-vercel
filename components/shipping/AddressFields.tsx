@@ -38,6 +38,7 @@ export function AddressFields({
   errors,
   compact = false,
   emailRequired = false,
+  officialOnly = false,
 }: {
   value: AddressDraft;
   onChange: (next: AddressDraft) => void;
@@ -45,6 +46,8 @@ export function AddressFields({
   compact?: boolean;
   /** Formularios del comprador: el correo es obligatorio (el panel del dueño no lo pide). */
   emailRequired?: boolean;
+  /** Formularios del comprador: SOLO colonias oficiales de su C.P. (dueño 2026-12-19). El panel del dueño puede escribirla. */
+  officialOnly?: boolean;
 }) {
   const [colonias, setColonias] = useState<string[]>([]);
   const [lookup, setLookup] = useState<"idle" | "loading" | "found" | "none">("idle");
@@ -69,13 +72,20 @@ export function AddressFields({
         setLookup(info.found ? "found" : "none");
         const current = valueRef.current;
         const keepColonia = info.colonias?.some((c) => c.toLowerCase() === current.colonia.toLowerCase());
-        setManualColonia(!info.found || (Boolean(current.colonia) && !keepColonia));
+        const list = info.colonias ?? [];
+        setManualColonia(officialOnly ? !list.length : !info.found || (Boolean(current.colonia) && !keepColonia));
         onChange({
           ...current,
           state: info.state || current.state,
           // Ciudad del C.P. (si no la escribió ya): un dato menos que teclear.
           city: current.city || info.city || info.municipality || "",
-          colonia: keepColonia || !info.found ? current.colonia : info.colonias.length === 1 ? info.colonias[0] : current.colonia && !keepColonia ? current.colonia : "",
+          colonia: keepColonia || !info.found
+            ? current.colonia
+            : info.colonias.length === 1
+              ? info.colonias[0]
+              : current.colonia && !keepColonia && !(officialOnly && list.length)
+                ? current.colonia
+                : "",
         });
       })
       .catch(() => {
@@ -155,9 +165,13 @@ export function AddressFields({
                 {c}
               </option>
             ))}
-            <option value={OTHER}>Otra colonia (escribirla)</option>
+            {officialOnly ? null : <option value={OTHER}>Otra colonia (escribirla)</option>}
           </select>
-        ) : (
+        ) : null}
+        {colonias.length && !manualColonia && officialOnly ? (
+          <span className="mt-1 block text-xs text-slate-500">¿No aparece tu colonia? Revisa tu código postal.</span>
+        ) : null}
+        {colonias.length && !manualColonia ? null : (
           <div className="flex flex-col gap-1">
             <input
               value={value.colonia}
@@ -165,7 +179,7 @@ export function AddressFields({
               placeholder="Escríbela completa"
               className={inputCls(errors?.colonia)}
             />
-            {colonias.length ? (
+            {colonias.length && !officialOnly ? (
               <button type="button" onClick={() => setManualColonia(false)} className="self-start text-xs font-semibold text-sky-700 hover:underline">
                 Elegir de la lista
               </button>

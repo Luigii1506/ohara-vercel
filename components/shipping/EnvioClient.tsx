@@ -248,7 +248,7 @@ function OpenEnvio() {
               </Field>
             </div>
           ) : (
-            <AddressFields value={address} onChange={setAddress} errors={errors} emailRequired />
+            <AddressFields value={address} onChange={setAddress} errors={errors} emailRequired officialOnly />
           )}
 
           {error ? <p className="block shop-pop rounded-xl bg-[#FF3B3B] p-3 text-sm font-black text-white">{error}</p> : null}

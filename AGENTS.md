@@ -886,8 +886,11 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     redistribuirlo). `lookupPostalCode` lee el catálogo primero (GeoNames solo de respaldo, caché 1 h). `guessColonia`
     (Palmstreet) NUNCA adivina con la calle ni la ciudad: C.P. de una sola colonia, la línea 2, o un pedazo tras coma/«Col.»;
     si no, null y se pide. El tablero (`verifyColonias`) pone el nombre oficial o marca «falta colonia» (no entra al Excel).
-    /envio pide C.P. + colonia de una lista (`components/shipping/ColoniaPicker.tsx`, «No aparece mi colonia» = escrita,
-    el panel la revisa); el link personal la pide si la de la base no es oficial. `/api/envio/cp/<cp>` es dinámica (CDN 1 día).
+    /envio pide C.P. + colonia de una lista (`components/shipping/ColoniaPicker.tsx`); el link personal la pide si la de la
+    base no es oficial. **Solo colonias oficiales** (dueño 2026-12-19, caso luisbalsi: escribió una colonia de otro C.P.): los
+    formularios del comprador (/envio, link personal, `AddressFields officialOnly`) ya NO dejan escribirla y el servidor
+    (`officialColonia` en `lib/shipping/links.ts`) rechaza la que no es de su C.P.; solo se escribe si el C.P. no está en el
+    catálogo. El panel del dueño sí puede escribirla. `/api/envio/cp/<cp>` es dinámica (CDN 1 día).
   - **Calle completa** (`streetIncomplete`, `lib/shipping/address.ts`, la MISMA regla en tablero, links, formularios y
     ficha): letras + número exterior o «S/N» («Calle secundaria Luis», «72777», «Canal» = falta). Línea 2 «SN» de
     Palmstreet = «S/N» de la calle. Si la de Palmstreet no trae número y la guardada (mismo C.P.) sí, `palmstreetFirst` usa

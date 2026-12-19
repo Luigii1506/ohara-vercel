@@ -995,7 +995,7 @@ const ListDetailPage = () => {
                       {listCard.isSold && listCard.toPack && (
                         <>
                           <div className="pointer-events-none absolute inset-0 ring-4 ring-inset ring-amber-400" />
-                          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-amber-400 py-1 text-center text-[10px] font-black uppercase tracking-wider text-slate-950">
+                          <div className="pointer-events-none absolute inset-x-0 top-0 bg-amber-400 py-1 text-center text-[10px] font-black uppercase tracking-wider text-slate-950">
                             Por empacar
                           </div>
                         </>

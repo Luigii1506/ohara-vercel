@@ -263,7 +263,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                       {cell.existing?.isSold && cell.existing?.toPack && (
                         <>
                           <div className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] ring-[3px] ring-inset ring-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.55)]" />
-                          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-amber-400 py-0.5 text-center text-[9px] font-black uppercase tracking-wider text-slate-950">
+                          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-amber-400 py-0.5 text-center text-[9px] font-black uppercase tracking-wider text-slate-950">
                             Por empacar
                           </div>
                         </>

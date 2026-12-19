@@ -121,8 +121,12 @@ export async function paymentEventsSummary(): Promise<PaymentEventsSummary> {
   const webhook = { source: "webhook", createdAt: { gte: since } } as const;
   const [okRow, rejectedRow, ignoredRow, errorRow, paidGroups, events] = await Promise.all([
     prisma.paymentEvent.findFirst({ where: { ...webhook, outcome: { in: ACCEPTED } }, orderBy: { createdAt: "desc" } }),
-    prisma.paymentEvent.findFirst({ where: { ...webhook, outcome: "rejected" }, orderBy: { createdAt: "desc" } }),
-    prisma.paymentEvent.findFirst({ where: { ...webhook, outcome: "ignored" }, orderBy: { createdAt: "desc" } }),
+    // Copias en formato viejo (IPN: sin `action`, antes se rechazaban por firma) no cuentan: no son la clave mal.
+    prisma.paymentEvent.findFirst({ where: { ...webhook, outcome: "rejected", action: { not: null } }, orderBy: { createdAt: "desc" } }),
+    prisma.paymentEvent.findFirst({
+      where: { ...webhook, outcome: "ignored", NOT: { topic: { startsWith: "ipn:" } } },
+      orderBy: { createdAt: "desc" },
+    }),
     prisma.paymentEvent.findFirst({ where: { ...webhook, outcome: "error" }, orderBy: { createdAt: "desc" } }),
     prisma.paymentEvent.groupBy({ by: ["source"], where: { outcome: "paid", createdAt: { gte: since } }, _count: true }),
     prisma.paymentEvent.findMany({ where: { createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, take: 40 }),

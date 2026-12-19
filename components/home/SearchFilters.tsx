@@ -2,6 +2,7 @@
 
 import React from "react";
 import MultiSelect, { Option } from "../MultiSelect";
+import { oneLabel } from "../filterLabel";
 import DropdownSearch, { type DropdownSearchHandle } from "../DropdownSearch";
 import SingleSelect from "../SingleSelect";
 import {
@@ -198,9 +199,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedCodes}
               setSelected={setSelectedCodes}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Codes"
+                oneLabel(selected, setCodesOptions, "Códigos")
               }
-              searchPlaceholder="Search code..."
+              searchPlaceholder="Buscar código…"
               isSearchable={isDesktop}
             />
 
@@ -209,9 +210,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedSets}
               setSelected={setSelectedSets}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Sets"
+                oneLabel(selected, setOptions, "Sets")
               }
-              searchPlaceholder="Search set..."
+              searchPlaceholder="Buscar set…"
               isSearchable={isDesktop}
             />
             <MultiSelect
@@ -219,9 +220,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedAltArts}
               setSelected={setSelectedAltArts}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Alt Arts"
+                oneLabel(selected, altArtOptions, "Versiones")
               }
-              searchPlaceholder="Search alt art..."
+              searchPlaceholder="Buscar versión…"
               isSearchable={isDesktop}
             />
 
@@ -230,9 +231,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedCategories}
               setSelected={setSelectedCategories}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Type"
+                oneLabel(selected, categoryOptions, "Tipo")
               }
-              searchPlaceholder="Search type..."
+              searchPlaceholder="Buscar tipo…"
             />
 
             <MultiSelect
@@ -240,7 +241,7 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedColors}
               setSelected={setSelectedColors}
               buttonLabel="Color"
-              searchPlaceholder="Search color"
+              searchPlaceholder="Buscar color"
               displaySelectedAs={(selected) =>
                 selected.length === 1
                   ? selected[0] // Si es un solo elemento, mostrar el valor seleccionado
@@ -253,9 +254,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedCosts}
               setSelected={setSelectedCosts}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Cost"
+                oneLabel(selected, costOptions, "Costo")
               }
-              searchPlaceholder="Search cost..."
+              searchPlaceholder="Buscar costo…"
               isSearchable={isDesktop}
             />
 
@@ -264,9 +265,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedPower}
               setSelected={setSelectedPower}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Power"
+                oneLabel(selected, powerOptions, "Poder")
               }
-              searchPlaceholder="Search power..."
+              searchPlaceholder="Buscar poder…"
               isSearchable={isDesktop}
             />
 
@@ -283,9 +284,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedEffects}
               setSelected={setSelectedEffects}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Effects"
+                oneLabel(selected, effectsOptions, "Efectos")
               }
-              searchPlaceholder="Search effect..."
+              searchPlaceholder="Buscar efecto…"
               isSearchable={isDesktop}
             />
 
@@ -293,7 +294,7 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               options={triggerOptions}
               selected={selectedTrigger}
               setSelected={setSelectedTrigger}
-              buttonLabel="Trigger"
+              buttonLabel="Activador"
               isColor={false}
             />
             <MultiSelect
@@ -301,9 +302,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedRarities}
               setSelected={setSelectedRarities}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Rarity"
+                oneLabel(selected, rarityOptions, "Rareza")
               }
-              searchPlaceholder="Search rarity..."
+              searchPlaceholder="Buscar rareza…"
             />
 
             {setSelectedBlocks && (
@@ -346,9 +347,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedTypes}
               setSelected={setSelectedTypes}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Family"
+                oneLabel(selected, typesOptions, "Familia")
               }
-              searchPlaceholder="Search family..."
+              searchPlaceholder="Buscar familia…"
               isSearchable={isDesktop}
             />
 
@@ -357,9 +358,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedAttributes}
               setSelected={setSelectedAttributes}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Attribute"
+                oneLabel(selected, atributeOptions, "Atributo")
               }
-              searchPlaceholder="Search attribute..."
+              searchPlaceholder="Buscar atributo…"
             />
 
           </div>

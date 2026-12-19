@@ -208,19 +208,13 @@ const NavBar = () => {
     { href: "/", label: es["nav.home"], icon: Home, priority: 1 },
     // Todo lo de la tienda en un solo link: live, carpetas a la venta, Mystery, compras, intercambios y envío.
     { href: "/tienda", label: "Tienda", icon: Store, priority: 1 },
-    { href: "/events", label: es["nav.events"], icon: Calendar, priority: 3 },
+    { href: "/proxies", label: "Proxies", icon: Copy, priority: 2 },
   ];
 
-  // Items que van en el menú "Más". Deckbuilder, Torneos, Decks, Cameos, Mis compras,
-  // Intercambios, Productos y Colección se ocultaron del menú (dueño 2026-12-19): las páginas siguen
-  // existiendo; Mis compras e Intercambios se encuentran en /tienda.
-  const secondaryMenuItems: MenuItem[] = [
-    { href: "/proxies", label: "Proxies", icon: Copy, priority: 5 },
-    // Mercado: análisis de mercado, solo admin.
-    ...(role === "ADMIN"
-      ? [{ href: "/market", label: "Mercado", icon: Sparkles, priority: 7 }]
-      : []),
-  ];
+  // Sin menú «Más» (dueño 2026-12-19). Ocultos del menú: Eventos, Deckbuilder, Torneos,
+  // Decks, Colección, Cameos, Mis compras, Intercambios, Productos y Mercado. Las páginas
+  // siguen existiendo; Mis compras e Intercambios se encuentran en /tienda.
+  const secondaryMenuItems: MenuItem[] = [];
 
   // Items privados (solo usuarios logueados)
   const privateMenuItems: MenuItem[] = [
@@ -302,9 +296,9 @@ const NavBar = () => {
             ))}
 
             {/* Private menu items - Compacto en pantallas medianas */}
-            {/* En md-lg no caben: van dentro de "Más" */}
+            {/* Siempre visibles (ya no hay menú «Más») */}
             {showPrivateMenus && (
-              <div className="hidden xl:flex items-center gap-0.5 lg:gap-1">
+              <div className="flex items-center gap-0.5 lg:gap-1">
                 <span className="text-gray-600 flex-shrink-0 mx-0.5 lg:mx-1">|</span>
                 {privateMenuItems.map((item) => (
                   <Link

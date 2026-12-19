@@ -992,83 +992,83 @@ export const allCounters = [
 export const powerOptions = [
   {
     value: "0 Power",
-    label: "0 Power",
+    label: "Poder 0",
   },
   {
     value: "1000 Power",
-    label: "1000 Power",
+    label: "Poder 1000",
   },
   {
     value: "2000 Power",
-    label: "2000 Power",
+    label: "Poder 2000",
   },
   {
     value: "3000 Power",
-    label: "3000 Power",
+    label: "Poder 3000",
   },
   {
     value: "4000 Power",
-    label: "4000 Power",
+    label: "Poder 4000",
   },
   {
     value: "5000 Power",
-    label: "5000 Power",
+    label: "Poder 5000",
   },
 
   {
     value: "6000 Power",
-    label: "6000 Power",
+    label: "Poder 6000",
   },
   {
     value: "7000 Power",
-    label: "7000 Power",
+    label: "Poder 7000",
   },
   {
     value: "8000 Power",
-    label: "8000 Power",
+    label: "Poder 8000",
   },
   {
     value: "9000 Power",
-    label: "9000 Power",
+    label: "Poder 9000",
   },
   {
     value: "10000 Power",
-    label: "10000 Power",
+    label: "Poder 10000",
   },
   {
     value: "11000 Power",
-    label: "11000 Power",
+    label: "Poder 11000",
   },
   {
     value: "12000 Power",
-    label: "12000 Power",
+    label: "Poder 12000",
   },
   {
     value: "13000 Power",
-    label: "13000 Power",
+    label: "Poder 13000",
   },
 ];
 
 export const atributeOptions = [
   {
     value: "Slash",
-    label: "Slash",
+    label: "Corte (Slash)",
   },
   {
     value: "Strike",
-    label: "Strike",
+    label: "Golpe (Strike)",
   },
   {
     value: "Ranged",
-    label: "Ranged",
+    label: "A distancia (Ranged)",
   },
   {
     value: "Special",
-    label: "Special",
+    label: "Especial (Special)",
   },
   {
     value: "Wisdom",
-    label: "Wisdom",
+    label: "Sabiduría (Wisdom)",
   },
 ];
 // Terminados
@@ -1076,47 +1076,47 @@ export const atributeOptions = [
 export const costOptions = [
   {
     value: "0 Cost",
-    label: "0 Cost",
+    label: "Costo 0",
   },
   {
     value: "1 Cost",
-    label: "1 Cost",
+    label: "Costo 1",
   },
   {
     value: "2 Cost",
-    label: "2 Cost",
+    label: "Costo 2",
   },
   {
     value: "3 Cost",
-    label: "3 Cost",
+    label: "Costo 3",
   },
   {
     value: "4 Cost",
-    label: "4 Cost",
+    label: "Costo 4",
   },
   {
     value: "5 Cost",
-    label: "5 Cost",
+    label: "Costo 5",
   },
   {
     value: "6 Cost",
-    label: "6 Cost",
+    label: "Costo 6",
   },
   {
     value: "7 Cost",
-    label: "7 Cost",
+    label: "Costo 7",
   },
   {
     value: "8 Cost",
-    label: "8 Cost",
+    label: "Costo 8",
   },
   {
     value: "9 Cost",
-    label: "9 Cost",
+    label: "Costo 9",
   },
   {
     value: "10 Cost",
-    label: "10 Cost",
+    label: "Costo 10",
   },
 ];
 
@@ -1139,19 +1139,19 @@ export const alternateArtOptions = [
 export const categoryOptions = [
   {
     value: "Leader",
-    label: "Leader",
+    label: "Líder",
   },
   {
     value: "Character",
-    label: "Character",
+    label: "Personaje",
   },
   {
     value: "Event",
-    label: "Event",
+    label: "Evento",
   },
   {
     value: "Stage",
-    label: "Stage",
+    label: "Escenario",
   },
   {
     value: "DON",
@@ -1242,23 +1242,23 @@ export const conditionOptions = [];
 /// new contstats
 
 export const colorOptions = [
-  { value: "red", label: "Red" },
-  { value: "green", label: "Green" },
-  { value: "blue", label: "Blue" },
-  { value: "purple", label: "Purple" },
-  { value: "black", label: "Black" },
-  { value: "yellow", label: "Yellow" },
+  { value: "red", label: "Rojo" },
+  { value: "green", label: "Verde" },
+  { value: "blue", label: "Azul" },
+  { value: "purple", label: "Morado" },
+  { value: "black", label: "Negro" },
+  { value: "yellow", label: "Amarillo" },
 ];
 
 export const counterOptions = [
-  { value: "No counter", label: "No counter" },
+  { value: "No counter", label: "Sin counter" },
   { value: "+1000", label: "+1000" },
   { value: "+2000", label: "+2000" },
 ];
 
 export const triggerOptions = [
-  { value: "Trigger", label: "Trigger" },
-  { value: "No trigger", label: "No trigger" },
+  { value: "Trigger", label: "Con activador" },
+  { value: "No trigger", label: "Sin activador" },
 ];
 
 export const effectsOptions = [

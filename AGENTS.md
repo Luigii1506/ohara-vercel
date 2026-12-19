@@ -263,6 +263,12 @@ carta) y las filas viejas se quedan como historial.
   `EXPIRED`, cancela su link pendiente. Nunca vence algo con pago en proceso (`mpStatus` pending/in_process/authorized).
   Pago que llega tarde: `reviveExpiredForPayment` lo regresa a `ACTIVE` si la carta sigue libre; si no, el cobro queda
   con nota para el dueño.
+- **Varias cuentas de Mercado Pago** (dueño 2026-12-19; `mpAccounts` en `lib/payments/mercadopago.ts`): tokens SOLO en Vercel
+  (principal = `MERCADOPAGO_ACCESS_TOKEN`; extras `MERCADOPAGO_ACCOUNT_N_*`). La carpeta elige (`UserList.mpAccount`, null =
+  principal; «Editar carpeta», solo ADMIN). Cada cobro guarda la suya (`UserListCheckout.mpAccount`) y TODO lo de ese cobro
+  (link, cerrar link, revisar pago, cron) usa ESA cuenta aunque la carpeta cambie. El aviso llega con `?cuenta=N`: firma con
+  la clave de esa cuenta y el pago se pide con su token; un pago de otra cuenta no se aplica a un cobro ajeno. Registro de
+  pagos guarda la cuenta (`PaymentEvent.account`).
 - **Pagos cuyo aviso no llegó** (Jesus17686, 2026-12-17: pagó $327.30, no llegó el webhook ni regresó a `/pago`, se
   soltaron sus 14 cartas y 3 salieron en Mystery): un carrito que ya abrió Mercado Pago (`mpPreferenceId`) SOLO lo
   suelta el cron, y antes le pregunta a Mercado Pago (`syncDueCartCheckouts` → `expireClaims(…, { mpChecked: true })`).
@@ -1202,6 +1208,11 @@ LIVE_STREAM_INGEST_KEY # llave de la extensión de Chrome → /api/live/stream/i
 # Cobro de apartados con Mercado Pago (lib/lists/checkout.ts)
 MERCADOPAGO_ACCESS_TOKEN    # credencial de PRODUCCIÓN (APP_USR-…) de tu app en mercadopago.com.mx/developers
 MERCADOPAGO_WEBHOOK_SECRET  # clave secreta de Webhooks (valida x-signature); URL: /api/payments/mercadopago/webhook, evento "Pagos"
+MERCADOPAGO_LABEL           # opcional: nombre de la cuenta principal en el panel
+# Más cuentas (cada carpeta elige cuál recibe su dinero en «Editar carpeta»), N = 2…5:
+MERCADOPAGO_ACCOUNT_N_TOKEN   # APP_USR-… de esa cuenta
+MERCADOPAGO_ACCOUNT_N_SECRET  # clave del webhook de esa app; URL: /api/payments/mercadopago/webhook?cuenta=N
+MERCADOPAGO_ACCOUNT_N_LABEL   # nombre que se ve (ej. «Cuenta de Ana»)
 BANXICO_TOKEN               # opcional: FIX oficial de Banxico; sin él se usa open.er-api.com (gratis, diario)
 ```
 

@@ -739,6 +739,9 @@ model UserList {
   claimGuestLimit  Int?               @default(5)
   /// Cobro de apartados (lib/lists/checkout.ts): sumar la comisión de Mercado Pago al total del comprador (por defecto sí: la paga el comprador).
   checkoutPassFee  Boolean            @default(true)
+  /// Cuenta de Mercado Pago que recibe el dinero de esta carpeta (lib/payments/mercadopago.ts → mpAccounts):
+  /// null = la principal (MERCADOPAGO_ACCESS_TOKEN), "2" = MERCADOPAGO_ACCOUNT_2_TOKEN… Los tokens viven en Vercel, nunca aquí.
+  mpAccount        String?
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
   user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -831,6 +834,9 @@ model UserListCheckout {
   feeMxn         Decimal   @default(0)
   totalMxn       Decimal
   expiresAt      DateTime
+  /// Cuenta de Mercado Pago con la que se creó este cobro (null = la principal). Todo lo de este cobro
+  /// (link, avisos, revisión) usa ESTA cuenta aunque la carpeta cambie de cuenta después.
+  mpAccount      String?
   mpPreferenceId String?
   mpInitPoint    String?
   mpPaymentId    String?
@@ -870,6 +876,8 @@ model PaymentEvent {
   mpStatus   String?
   amount     Decimal?
   checkoutId Int?
+  /// Cuenta de Mercado Pago del aviso/pago (null = la principal).
+  account    String?
   detail     String?
 
   @@index([createdAt])

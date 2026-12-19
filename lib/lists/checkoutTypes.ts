@@ -28,6 +28,8 @@ export type CheckoutSettings = {
   /** Mercado Pago disponible para esta carpeta (configurado y carpeta del admin). */
   mercadoPago: boolean;
   mercadoPagoReason: string | null;
+  /** Nombre de la cuenta de Mercado Pago que recibe el dinero de esta carpeta. */
+  accountLabel?: string;
   /** Tipo de cambio del día (null si la API no respondió). */
   rate: { rate: number; source: string; date: string | null } | null;
 };

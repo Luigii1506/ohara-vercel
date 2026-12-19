@@ -6,6 +6,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  *   MERCADOPAGO_ACCESS_TOKEN    credencial de producción (APP_USR-…) de la app
  *                               en mercadopago.com.mx/developers → Tus integraciones
  *   MERCADOPAGO_WEBHOOK_SECRET  "clave secreta" de Webhooks (firma x-signature)
+ *   MERCADOPAGO_LABEL           (opcional) nombre de esa cuenta en el panel
+ *
+ * Más cuentas (cada carpeta elige cuál recibe su dinero, `UserList.mpAccount`):
+ *   MERCADOPAGO_ACCOUNT_2_TOKEN / _SECRET / _LABEL   … hasta la 5.
+ * Cada cobro guarda su cuenta (`UserListCheckout.mpAccount`) y TODO lo de ese
+ * cobro usa esa cuenta; el aviso llega con `?cuenta=<llave>`.
  *
  * Una cuenta de México cobra en pesos (currency_id "MXN"). Nunca confiamos en
  * lo que diga el aviso: siempre se vuelve a pedir el pago a la API con nuestro
@@ -20,13 +26,69 @@ export class MercadoPagoError extends Error {
   }
 }
 
-const accessToken = () => process.env.MERCADOPAGO_ACCESS_TOKEN?.trim() || null;
+// ─── Cuentas ──────────────────────────────────────────────────────────────
 
-export const isMercadoPagoConfigured = () => Boolean(accessToken());
+/** Llave de la cuenta principal (en la base se guarda como null). */
+export const MP_MAIN = "principal";
+const EXTRA_KEYS = ["2", "3", "4", "5"] as const;
 
-async function call<T>(path: string, init: RequestInit & { idempotencyKey?: string } = {}): Promise<T> {
-  const token = accessToken();
-  if (!token) throw new MercadoPagoError("Mercado Pago no está configurado", 503);
+export type MpAccount = { key: string; label: string; token: string | null; secret: string | null };
+
+const env = (name: string) => process.env[name]?.trim() || null;
+
+/** Todas las cuentas configuradas en Vercel (la principal primero). Los tokens NUNCA salen al navegador. */
+export function mpAccounts(): MpAccount[] {
+  const main: MpAccount = {
+    key: MP_MAIN,
+    label: env("MERCADOPAGO_LABEL") || "Principal",
+    token: env("MERCADOPAGO_ACCESS_TOKEN"),
+    secret: env("MERCADOPAGO_WEBHOOK_SECRET"),
+  };
+  const extra = EXTRA_KEYS.map((key) => ({
+    key,
+    label: env(`MERCADOPAGO_ACCOUNT_${key}_LABEL`) || `Cuenta ${key}`,
+    token: env(`MERCADOPAGO_ACCOUNT_${key}_TOKEN`),
+    secret: env(`MERCADOPAGO_ACCOUNT_${key}_SECRET`),
+  })).filter((account) => account.token);
+  return [main, ...extra];
+}
+
+/** Normaliza lo guardado (null / "principal" / "2"…) a una llave conocida, o null si no existe. */
+export function normalizeMpAccount(value: unknown): string | null {
+  if (value === null || value === undefined || value === "" || value === MP_MAIN) return MP_MAIN;
+  const key = String(value);
+  return (EXTRA_KEYS as readonly string[]).includes(key) ? key : null;
+}
+
+/** La cuenta de una carpeta o cobro (null = principal). Una llave que ya no existe en Vercel = sin token. */
+export function mpAccount(value: string | null | undefined): MpAccount {
+  const key = normalizeMpAccount(value);
+  const found = key ? mpAccounts().find((account) => account.key === key) : null;
+  return found ?? { key: String(value ?? MP_MAIN), label: `Cuenta ${value ?? ""}`.trim(), token: null, secret: null };
+}
+
+/** Lo que se guarda en la base: null para la principal. */
+export const storedMpAccount = (key: string | null | undefined) => (!key || key === MP_MAIN ? null : key);
+
+/** ¿Hay al menos una cuenta (o la de esa llave) lista para cobrar? */
+export const isMercadoPagoConfigured = (account?: string | null) =>
+  account === undefined ? mpAccounts().some((a) => a.token) : Boolean(mpAccount(account).token);
+
+/** Parámetro del aviso para cuentas que no son la principal (`?cuenta=2`). */
+export const webhookQuery = (account: string | null | undefined) => {
+  const key = storedMpAccount(account);
+  return key ? `?cuenta=${encodeURIComponent(key)}` : "";
+};
+
+async function call<T>(
+  path: string,
+  init: RequestInit & { idempotencyKey?: string; account?: string | null } = {}
+): Promise<T> {
+  const { account: accountKey, ...restInit } = init;
+  const account = mpAccount(accountKey ?? null);
+  const token = account.token;
+  if (!token) throw new MercadoPagoError(`Mercado Pago no está configurado (${account.label})`, 503);
+  init = restInit;
   const { idempotencyKey, ...rest } = init;
   const res = await fetch(`${API}${path}`, {
     ...rest,
@@ -81,6 +143,8 @@ export async function createPreference(input: {
   payerName?: string;
   /** Sin efectivo (OXXO, cajeros): pago al momento. */
   instantOnly?: boolean;
+  /** Cuenta que recibe el dinero (null = principal). */
+  account?: string | null;
 }) {
   const body = {
     items: input.items.map((item) => ({ ...item, currency_id: "MXN", category_id: "others" })),
@@ -100,6 +164,7 @@ export async function createPreference(input: {
     method: "POST",
     body: JSON.stringify(body),
     idempotencyKey: `pref-${input.externalReference}`,
+    account: input.account ?? null,
   });
   if (!pref?.id || !pref?.init_point) throw new MercadoPagoError("Mercado Pago no devolvió el link de pago");
   return { id: pref.id, initPoint: pref.init_point };
@@ -110,10 +175,11 @@ export async function createPreference(input: {
  * ahí. Se usa al cancelar un cobro, para que nadie pague cartas que ya se
  * soltaron.
  */
-export async function expirePreference(id: string) {
+export async function expirePreference(id: string, account: string | null = null) {
   await call<unknown>(`/checkout/preferences/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify({ expires: true, expiration_date_to: new Date().toISOString() }),
+    account,
   });
 }
 
@@ -129,13 +195,13 @@ export type MercadoPagoPayment = {
   date_approved?: string | null;
 };
 
-export const getPayment = (id: string | number) =>
-  call<MercadoPagoPayment>(`/v1/payments/${encodeURIComponent(String(id))}`);
+export const getPayment = (id: string | number, account: string | null = null) =>
+  call<MercadoPagoPayment>(`/v1/payments/${encodeURIComponent(String(id))}`, { account });
 
 /** Pagos de una referencia (más reciente primero): respaldo si el aviso se tarda. */
-export async function searchPaymentsByReference(externalReference: string) {
+export async function searchPaymentsByReference(externalReference: string, account: string | null = null) {
   const qs = new URLSearchParams({ external_reference: externalReference, sort: "date_created", criteria: "desc" });
-  const json = await call<{ results?: MercadoPagoPayment[] }>(`/v1/payments/search?${qs}`);
+  const json = await call<{ results?: MercadoPagoPayment[] }>(`/v1/payments/search?${qs}`, { account });
   return json.results ?? [];
 }
 
@@ -151,8 +217,10 @@ export function verifyWebhookSignature(input: {
   signature: string | null;
   requestId: string | null;
   dataId: string | null;
+  /** Cuenta del aviso (`?cuenta=`): cada app de Mercado Pago tiene su clave. */
+  account?: string | null;
 }): boolean | null {
-  const secret = process.env.MERCADOPAGO_WEBHOOK_SECRET?.trim();
+  const secret = mpAccount(input.account ?? null).secret;
   if (!secret) return null;
   if (!input.signature) return false;
   const parts = Object.fromEntries(

@@ -121,6 +121,12 @@ export function useListClaims(listId: number | null) {
   const [cartToken, setCartToken] = useState<string | null>(null);
   /** Sube cada vez que un pago abandonado regresa sus cartas al carrito (para abrirlo). */
   const [cartRestored, setCartRestored] = useState(0);
+  /**
+   * Qué pasó con su pago al volver a la carpeta, para decírselo claro:
+   * released = no se completó (no se cobró) y sus cartas volvieron al carrito ·
+   * review = Mercado Pago lo está revisando (no debe pagar otra vez) · paid = ya quedó.
+   */
+  const [paymentNotice, setPaymentNotice] = useState<"released" | "review" | "paid" | null>(null);
   const keyRef = useRef<string>("");
   const refreshRef = useRef<() => Promise<void>>(async () => {});
 
@@ -146,9 +152,13 @@ export function useListClaims(listId: number | null) {
         .then((res) => (res.ok ? res.json() : null))
         .then((json: { result?: string; listCardIds?: number[] } | null) => {
           if (!json?.result) return; // sin red: se intenta la próxima vez
-          if (json.result === "paying") return; // pago en revisión: "Volver al pago" sigue a la mano
+          if (json.result === "paying") {
+            setPaymentNotice("review"); // en revisión: "Volver al pago" sigue a la mano
+            return;
+          }
           clearCartPayment(listId);
           setCartToken(null);
+          if (json.result === "paid") setPaymentNotice("paid");
           if (json.result === "released") {
             const back = payment.ids.length ? payment.ids : json.listCardIds ?? [];
             if (back.length) {
@@ -159,6 +169,7 @@ export function useListClaims(listId: number | null) {
               } catch {
                 /* sin storage */
               }
+              setPaymentNotice("released");
               setCartRestored((n) => n + 1);
             }
           }
@@ -363,6 +374,8 @@ export function useListClaims(listId: number | null) {
     payCart,
     cartToken,
     cartRestored,
+    paymentNotice,
+    clearPaymentNotice: () => setPaymentNotice(null),
   };
 }
 
@@ -373,7 +386,7 @@ export type ClaimBadge = { label: string; tone: "held" | "mine" | "cart" };
 
 export function claimBadgeOf(state: ClaimCardState | undefined, inCart = false): ClaimBadge | null {
   if (state?.mine?.status === "PAID") return { label: "Tuya", tone: "mine" };
-  if (state?.mine?.status === "ACTIVE") return { label: "Pagando", tone: "mine" };
+  if (state?.mine?.status === "ACTIVE") return { label: state.review ? "En revisión" : "Pagando", tone: "mine" };
   if (state && state.held >= state.quantity) {
     if ((state.paying ?? 0) > 0) return { label: "Vendiéndose", tone: "held" };
     return { label: state.reserved ? "Reservada" : "No disponible", tone: "held" };

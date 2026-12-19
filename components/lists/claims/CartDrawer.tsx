@@ -116,6 +116,19 @@ export function CartDrawer({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-5 pb-4">
+          {claims.paymentNotice === "released" ? (
+            <div className="flex items-start gap-2 rounded-xl bg-sky-50 p-3 text-sky-900 ring-1 ring-sky-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span className="flex flex-1 flex-col gap-0.5 text-xs">
+                <b className="text-sm">Tu pago no se completó</b>
+                No se te cobró nada. Tus cartas regresaron a tu carrito: si siguen libres, toca <b>Pagar ahora</b> para
+                intentar otra vez (puedes usar otra tarjeta o tu saldo de Mercado Pago).
+              </span>
+              <button type="button" onClick={claims.clearPaymentNotice} aria-label="Cerrar aviso" className="text-sky-700">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          ) : null}
           {!cart.length ? (
             <div className="flex flex-col items-center gap-2 rounded-2xl bg-slate-50 px-4 py-8 text-center">
               <ShoppingCart className="h-8 w-8 text-fuchsia-400" />

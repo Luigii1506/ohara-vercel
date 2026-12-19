@@ -146,6 +146,12 @@ export type ClaimCardState = {
   reserved?: boolean;
   /** Unidades bloqueadas porque alguien la está pagando ahorita (carrito). */
   paying?: number;
+  /**
+   * De esas, cuántas ya tienen un pago que Mercado Pago está revisando (en revisión,
+   * pendiente): no se sueltan hasta que lo apruebe o lo rechace (puede tardar horas).
+   * Lo agrega lib/lists/checkout.ts.
+   */
+  review?: number;
   /** Lo del que mira: la está pagando o ya la pagó. */
   mine?: { id: number; status: ClaimStatus; kind: ClaimKind; expiresAt: string | null };
 };

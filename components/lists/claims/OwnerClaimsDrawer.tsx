@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, CheckCircle2, CreditCard, Loader2, Lock, RotateCcw, Search, Settings2, ShoppingCart, User, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Clock, CreditCard, Loader2, Lock, RotateCcw, Search, Settings2, ShoppingCart, User, X } from "lucide-react";
 import Link from "next/link";
 import { customerHref } from "@/lib/customers/links";
 import BaseDrawer from "@/components/ui/BaseDrawer";
@@ -256,13 +256,18 @@ function ActiveBuyer({
         {shown.map((item) => {
           const busy = claims.busy?.endsWith(`-${item.id}`) ?? false;
           const paying = item.kind === "cart";
+          const co = buyer.checkout;
+          const inReview =
+            co?.status === "PENDING" && co.claimIds.includes(item.id) && ["pending", "in_process", "authorized"].includes(co.mpStatus ?? "");
           return (
             <CardRow
               key={item.id}
               item={item}
               formatMoney={formatMoney}
               status={
-                paying ? (
+                paying && inReview ? (
+                  <StatusLine tone="amber" icon={<Clock className="h-3.5 w-3.5" />} text="Pago en revisión de Mercado Pago · no se suelta solo" />
+                ) : paying ? (
                   <StatusLine
                     tone="sky"
                     icon={<ShoppingCart className="h-3.5 w-3.5" />}
@@ -278,7 +283,15 @@ function ActiveBuyer({
                   <IconAction title="Marcar pagada (queda vendida)" busy={busy} onClick={() => claims.ownerOp("paid", [item.id], `paid-${item.id}`)}>
                     <Check className="h-4 w-4" />
                   </IconAction>
-                  <IconAction title="Soltar (vuelve a la venta)" danger busy={busy} onClick={() => claims.ownerOp("release", [item.id], `release-${item.id}`)}>
+                  <IconAction
+                    title="Soltar (vuelve a la venta)"
+                    danger
+                    busy={busy}
+                    onClick={() => {
+                      if (inReview && !window.confirm("Mercado Pago está revisando el pago de este comprador: si lo aprueba después, la carta ya estaría a la venta (o vendida a alguien más). Mejor cancela el pago en Mercado Pago y se suelta sola. ¿Soltarla de todos modos?")) return;
+                      void claims.ownerOp("release", [item.id], `release-${item.id}`);
+                    }}
+                  >
                     <X className="h-4 w-4" />
                   </IconAction>
                 </>
@@ -321,7 +334,10 @@ function ActiveBuyer({
           type="button"
           disabled={claims.busy === bulkKey("release")}
           onClick={() => {
-            if (window.confirm(`¿Soltar las ${active.length} cartas de ${buyer.name}? Vuelven a la venta.`)) {
+            const co = buyer.checkout;
+            const review = co?.status === "PENDING" && ["pending", "in_process", "authorized"].includes(co.mpStatus ?? "");
+            const warn = review ? "\n\nMercado Pago está revisando el pago de este comprador: si lo aprueba después, la carta ya estaría a la venta (o vendida a alguien más). Mejor cancela el pago en Mercado Pago y se suelta sola." : "";
+            if (window.confirm(`¿Soltar las ${active.length} cartas de ${buyer.name}? Vuelven a la venta.${warn}`)) {
               void claims.ownerOp("release", active.map((c) => c.id), bulkKey("release"));
             }
           }}

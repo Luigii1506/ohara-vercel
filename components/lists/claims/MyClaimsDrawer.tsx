@@ -41,7 +41,9 @@ export function MyClaimsDrawer({
   const payingNow = mine.filter((c) => c.status === "ACTIVE");
   const paid = mine.filter((c) => c.status === "PAID");
   const checkout = view?.myCheckout ?? null;
-  const inProgress = checkout?.status === "PENDING" && !checkout.expired && IN_PROGRESS.has(checkout.mpStatus ?? "");
+  // En revisión aunque ya pasó su tiempo: Mercado Pago puede tardar horas y las cartas siguen guardadas.
+  const inProgress = checkout?.status === "PENDING" && IN_PROGRESS.has(checkout.mpStatus ?? "");
+  const rejected = checkout?.status === "PENDING" && !checkout.expired && checkout.mpStatus === "rejected";
 
   const copyLink = async () => {
     try {
@@ -92,11 +94,28 @@ export function MyClaimsDrawer({
           ) : null}
 
           {inProgress && checkout ? (
-            <a href={`/pago/${checkout.token}`} className="flex gap-3 rounded-2xl bg-sky-50 p-3 text-sky-900 ring-1 ring-sky-200">
+            <a href={`/pago/${checkout.token}`} className="flex gap-3 rounded-2xl bg-amber-50 p-3 text-amber-900 ring-1 ring-amber-200">
               <Clock className="mt-0.5 h-5 w-5 shrink-0" />
-              <span className="flex flex-col">
-                <span className="text-sm font-bold">Tienes un pago en revisión</span>
-                <span className="text-xs">Cuando Mercado Pago lo confirme, tus cartas quedan pagadas solas. Toca para verlo.</span>
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-bold">Mercado Pago está revisando tu pago</span>
+                <span className="text-xs">
+                  <b>No pagues otra vez.</b> Si lo aprueba, tus cartas quedan pagadas solas; si lo rechaza, no se te cobra y
+                  las cartas vuelven a la venta. Normalmente tarda unos minutos, a veces hasta 2 días. Mientras, nadie más
+                  puede comprarlas.
+                </span>
+                <span className="text-xs font-semibold underline">Ver mi pago</span>
+              </span>
+            </a>
+          ) : rejected && checkout ? (
+            <a href={`/pago/${checkout.token}`} className="flex gap-3 rounded-2xl bg-red-50 p-3 text-red-900 ring-1 ring-red-200">
+              <Clock className="mt-0.5 h-5 w-5 shrink-0" />
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-bold">Tu tarjeta fue rechazada</span>
+                <span className="text-xs">
+                  No se te cobró nada. Tus cartas siguen guardadas {timeLeft(checkout.expiresAt) ?? "unos minutos"}: vuelve al
+                  pago e intenta con otra tarjeta o con tu saldo de Mercado Pago.
+                </span>
+                <span className="text-xs font-semibold underline">Volver al pago</span>
               </span>
             </a>
           ) : null}
@@ -107,9 +126,13 @@ export function MyClaimsDrawer({
                 Pagando ahora · {payingNow.length} carta{payingNow.length === 1 ? "" : "s"}
               </span>
               <span className="text-xs text-sky-900">
-                Te las guardamos {timeLeft(payingNow[0].expiresAt) ?? "unos minutos"} más mientras terminas el pago.
+                {inProgress
+                  ? "Te las guardamos hasta que Mercado Pago termine de revisar tu pago."
+                  : timeLeft(payingNow[0].expiresAt) === "vencido"
+                    ? "Estamos confirmando con Mercado Pago si alcanzó a pagarse."
+                    : `Te las guardamos ${timeLeft(payingNow[0].expiresAt) ?? "unos minutos"} más mientras terminas el pago.`}
               </span>
-              {claims.cartToken ? (
+              {claims.cartToken && !inProgress ? (
                 <a href={`/pago/${claims.cartToken}`} className="self-start rounded-lg bg-[#009EE3] px-3 py-1.5 text-xs font-bold text-white">
                   Volver al pago
                 </a>

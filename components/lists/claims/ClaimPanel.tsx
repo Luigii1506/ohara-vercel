@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { Check, Lock, ShoppingCart, X } from "lucide-react";
+import { Check, Clock, Lock, ShoppingCart, X } from "lucide-react";
 import type { ClaimCardState, SoldBuyer } from "@/lib/lists/claims";
 import { timeLeft, type ListClaimsApi } from "./useListClaims";
 
@@ -42,9 +42,11 @@ export function ClaimPanel({
         <p className="text-sm text-white/90">
           {state.reserved
             ? `Reservada para ${state.names[0] ?? "ti"}`
-            : state.paying
-              ? "Alguien la está pagando ahorita"
-              : "A la venta"}
+            : state.review
+              ? "Pagada: Mercado Pago está revisando el pago (no se suelta hasta que lo apruebe o lo rechace)"
+              : state.paying
+                ? "Alguien la está pagando ahorita"
+                : "A la venta"}
         </p>
       </Box>
     );
@@ -60,15 +62,41 @@ export function ClaimPanel({
     );
   }
 
+  // Mi pago quedó en revisión en Mercado Pago: que no pague otra vez.
+  if (mine?.status === "ACTIVE" && state?.review) {
+    const token = claims.cartToken ?? view.myCheckout?.token ?? null;
+    return (
+      <Box>
+        <p className="flex items-center justify-center gap-2 text-base font-bold text-amber-200">
+          <Clock className="h-5 w-5" /> Tu pago está en revisión
+        </p>
+        <p className="mt-0.5 text-xs text-white/80">
+          <b>No pagues otra vez.</b> Si Mercado Pago lo aprueba, la carta es tuya; si lo rechaza, no se te cobra y vuelve
+          a la venta. Mientras, nadie más puede comprarla.
+        </p>
+        {token ? (
+          <a href={`/pago/${token}`} className="mt-2 inline-block text-xs font-semibold text-white underline">
+            Ver mi pago
+          </a>
+        ) : null}
+      </Box>
+    );
+  }
+
   // La estoy pagando (carrito): se guarda unos minutos.
   if (mine?.status === "ACTIVE") {
     const left = timeLeft(mine.expiresAt);
+    const overdue = left === "vencido";
     return (
       <Box>
         <p className="flex items-center justify-center gap-2 text-base font-bold text-emerald-300">
           <Lock className="h-5 w-5" /> Te la guardamos mientras pagas
         </p>
-        {left ? <p className="mt-0.5 text-xs text-white/70">Quedan {left}; si no se paga, se libera.</p> : null}
+        {overdue ? (
+          <p className="mt-0.5 text-xs text-white/70">Estamos confirmando con Mercado Pago si alcanzó a pagarse.</p>
+        ) : left ? (
+          <p className="mt-0.5 text-xs text-white/70">Quedan {left}; si no se paga, se libera.</p>
+        ) : null}
         {claims.cartToken ? (
           <a
             href={`/pago/${claims.cartToken}`}
@@ -99,7 +127,11 @@ export function ClaimPanel({
   if (!available) {
     return (
       <Box>
-        <p className="text-sm text-amber-200">Alguien la está pagando ahorita. Si no termina, se libera en unos minutos.</p>
+        <p className="text-sm text-amber-200">
+          {state?.review
+            ? "Alguien ya la pagó y Mercado Pago está revisando el pago. Si no lo aprueba, vuelve a la venta."
+            : "Alguien la está pagando ahorita. Si no termina, se libera en unos minutos."}
+        </p>
         {inCart ? (
           <button
             type="button"

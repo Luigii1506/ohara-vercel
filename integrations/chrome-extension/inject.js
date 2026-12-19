@@ -41,6 +41,18 @@
  *     lo baja): es lo único que trae el teléfono del comprador y el historial
  *     completo. Nada de la sesión sale de aquí.
  *
+ *  8. Los números de cada live (el mismo /live/liveshows/{id}/summary/v2 del
+ *     punto 4: «Show performance» y «Show earnings»): vistas, pico de
+ *     espectadores, seguidores nuevos, comentarios, likes, compradores,
+ *     comisiones y neto. Solo números (nada de nombres ni ids de personas).
+ *     La primera vez todos los lives; después, los de los últimos 3 días
+ *     se vuelven a leer (cancelaciones) en cada repaso.
+ *
+ *  9. El historial del saldo (Earnings → Payout: POST
+ *     /folia/sfs/balance/list/completed, la misma que pide esa página), cada
+ *     ~6 h: por movimiento solo id, monto, tipo, descripción, fecha y número de
+ *     orden. Nada de cuentas de banco, direcciones ni datos del comprador.
+ *
  * Todo se pasa a content.js con window.postMessage.
  */
 (() => {
@@ -66,6 +78,11 @@
   const REC_SCAN_EVERY_MS = 6 * 3600000;
   const REC_MAX_AGE_MS = 75 * 86400000;
   const REC_STORE = "oharaRecordings";
+  // Repaso de lives pasados (link del video + números). Llave nueva en 0.11.0: el
+  // primer repaso tras actualizar corre ya (para traer los números de todos).
+  const LIVE_SCAN_AT = "oharaLiveScanAt";
+  const STATS_STORE = "oharaShowStats";
+  const STATS_REFRESH_MS = 3 * 86400000;
 
   const liveIdNow = () => {
     if (!location.pathname.includes("/broadcast")) return null;
@@ -171,6 +188,7 @@
           try {
             if (this.status === 200 && (this.responseType === "" || this.responseType === "text")) {
               forwardRecording(this.responseText, null);
+              forwardShowStats(this.responseText, null, SHOW_SUMMARY_RE.exec(String(url))[1]);
             }
           } catch (_) {}
         });
@@ -358,6 +376,74 @@
     return true;
   }
 
+  // ── 8. Números de cada live (del mismo resumen) ───────────────────────
+  const statsDone = () => {
+    try {
+      return JSON.parse(localStorage.getItem(STATS_STORE) || "{}") || {};
+    } catch (_) {
+      return {};
+    }
+  };
+  const markStats = (liveId) => {
+    try {
+      const sent = statsDone();
+      sent[liveId] = Date.now();
+      localStorage.setItem(STATS_STORE, JSON.stringify(sent));
+    } catch (_) {}
+  };
+  const STAT_KEYS = [
+    "order_count", "buyer_count", "first_time_buyer_count", "cancel_count", "listing_count", "listing_count_unique",
+    "live_duration", "subscriber_count", "push_send_count", "total_viewer_count", "new_follower_count",
+    "comment_user_count", "comment_count", "heart_hit_count", "max_concurrent_viewer_count", "share_count",
+    "unsold_listings_count",
+  ];
+  const MONEY_KEYS = [
+    "total_sales", "item_sales", "shipping_fee", "seller_coupon", "live_selling_fee", "live_selling_fee_rate",
+    "selling_fee_deduction", "third_party_processing_fee", "cash_back", "net_earnings", "tax", "platform_subsides",
+    "aov", "gmv_per_hour",
+  ];
+  /** Número que puede venir como texto ("19187.96"). */
+  const numOf = (value) => {
+    const n = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+    return Number.isFinite(n) ? n : null;
+  };
+
+  /** Del resumen de un live saca SOLO números (nada de nombres ni ids de personas). */
+  function forwardShowStats(textBody, show, urlLiveId) {
+    try {
+      if (!textBody || textBody.length > 2000000) return false;
+      const json = JSON.parse(textBody);
+      const d = json && json.data;
+      if (!d || typeof d !== "object") return false;
+      const liveId = (d.channel_info && d.channel_info.source_id) || urlLiveId;
+      if (!liveId || !/^[A-Za-z0-9_-]{1,120}$/.test(liveId)) return false;
+      if (show && show.live_id && show.live_id !== liveId) return false;
+      const stats = {};
+      for (const key of STAT_KEYS) stats[key] = numOf(d[key]);
+      const f = d.financial_metrics && typeof d.financial_metrics === "object" ? d.financial_metrics : {};
+      const money = {};
+      for (const key of MONEY_KEYS) money[key] = numOf(f[key]);
+      const tips = f.tips && typeof f.tips === "object" ? f.tips : {};
+      money.tips_amount = numOf(tips.total_amount);
+      money.tips_count = numOf(tips.total_count);
+      post({
+        type: "show_stats",
+        t: Date.now(),
+        liveId,
+        title: show ? text(show.name) : d.channel_info ? text(d.channel_info.live_title) : null,
+        startedAt: show ? text(show.actual_start_time) : null,
+        endedAt: show ? text(show.actual_end_time) : null,
+        isLive: d.is_live_on === true,
+        stats,
+        money,
+      });
+      markStats(liveId);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   const apiGetText = (path) =>
     new Promise((resolve) => {
       try {
@@ -377,12 +463,13 @@
   async function scanRecordings() {
     if (recScanning || !apiBase || !apiHeaders) return;
     try {
-      const last = Number(localStorage.getItem(REC_STORE + "At") || 0);
+      const last = Number(localStorage.getItem(LIVE_SCAN_AT) || 0);
       if (Date.now() - last < REC_SCAN_EVERY_MS) return;
     } catch (_) {}
     recScanning = true;
     try {
       const done = recDone();
+      const statsSent = statsDone();
       const shows = [];
       for (let page = 0; page < 5; page += 1) {
         const query = new URLSearchParams({ group: "past", query: "", page_index: String(page), page_size: "20" });
@@ -396,17 +483,19 @@
             old = true;
             continue;
           }
-          if (!done[show.live_id]) shows.push(show);
+          // Video que falta, números que faltan o live reciente (puede haber cancelaciones).
+          if (!done[show.live_id] || !statsSent[show.live_id] || Date.now() - end < STATS_REFRESH_MS) shows.push(show);
         }
         if (old || !res.has_more) break;
       }
       for (const show of shows) {
         if (!/^[A-Za-z0-9_-]{1,120}$/.test(show.live_id)) continue;
         const body = await apiGetText(`/live/liveshows/${encodeURIComponent(show.live_id)}/summary/v2`);
-        if (body) forwardRecording(body, show);
+        if (body && !done[show.live_id]) forwardRecording(body, show);
+        if (body) forwardShowStats(body, show, show.live_id);
         await new Promise((r) => setTimeout(r, 1500)); // sin prisa: no saturar su API
       }
-      localStorage.setItem(REC_STORE + "At", String(Date.now()));
+      localStorage.setItem(LIVE_SCAN_AT, String(Date.now()));
     } catch (_) {
     } finally {
       recScanning = false;
@@ -624,6 +713,77 @@
     }
   }
 
+  // ── 9. Historial del saldo (Earnings → Payout) ────────────────────────
+  const BAL_EVERY_MS = 6 * 3600000;
+  const BAL_DAYS = 60;
+  const BAL_PAGE = 20;
+  const BAL_MAX_PAGES = 150;
+  const BAL_STORE = "oharaBalance";
+  let balSyncing = false;
+
+  const balState = () => {
+    try {
+      return JSON.parse(localStorage.getItem(BAL_STORE) || "{}") || {};
+    } catch (_) {
+      return {};
+    }
+  };
+  const short = (value, max) => (typeof value === "string" && value ? value.slice(0, max) : null);
+
+  /** Un movimiento del saldo: solo id, monto, tipo, descripción, fecha y número de orden. */
+  const balanceRow = (rec) => {
+    if (!rec || typeof rec !== "object" || typeof rec.id !== "string") return null;
+    return {
+      id: rec.id.slice(0, 80),
+      amount: numOf(rec.amount),
+      currency: short(rec.currency, 8),
+      source: short(rec.source, 40),
+      direction: short(rec.direction, 20),
+      description: short(rec.description, 200),
+      createdAt: short(rec.created_at, 40),
+      orderNumber: rec.order && typeof rec.order === "object" ? short(rec.order.order_number, 40) : null,
+      payout: Boolean(rec.payout_id),
+      refund: Boolean(rec.refund_id),
+      tip: Boolean(rec.tip_order_id),
+    };
+  };
+
+  async function syncBalance() {
+    if (balSyncing || !apiBase || !apiHeaders) return;
+    const state = balState();
+    if (Date.now() - (Number(state.at) || 0) < BAL_EVERY_MS) return;
+    balSyncing = true;
+    try {
+      // Marca antes de pedir: aunque falle, no se repite en cada ciclo.
+      localStorage.setItem(BAL_STORE, JSON.stringify({ ...state, at: Date.now() }));
+      const end = Date.now();
+      // La primera vez, todo; después, los últimos 60 días (lo pendiente se completa después).
+      const start = state.full ? end - BAL_DAYS * 86400000 : Date.UTC(2025, 0, 1);
+      const rows = [];
+      let complete = false;
+      for (let page = 1; page <= BAL_MAX_PAGES; page += 1) {
+        const res = await apiPost("/folia/sfs/balance/list/completed", { page, page_size: BAL_PAGE, start, end, live_ids: [] });
+        const list = res && Array.isArray(res.data) ? res.data : null;
+        if (!list) return; // se reintenta en el siguiente repaso
+        for (const rec of list) {
+          const row = balanceRow(rec);
+          if (row) rows.push(row);
+        }
+        if (list.length < BAL_PAGE) {
+          complete = true;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 700)); // sin prisa: no saturar su API
+      }
+      if (!rows.length) return;
+      post({ type: "balance", t: Date.now(), data: { rows, complete, start, end } });
+      localStorage.setItem(BAL_STORE, JSON.stringify({ at: Date.now(), full: state.full || complete }));
+    } catch (_) {
+    } finally {
+      balSyncing = false;
+    }
+  }
+
   // Chrome frena los timers de pestañas en segundo plano a ~1/min: suficiente.
   setInterval(() => {
     if (Date.now() - lastSyncAt >= ORDERS_EVERY_MS) syncOrders();
@@ -631,5 +791,6 @@
     syncStock(); // se frena sola (1 vez cada 3 min)
     syncShipping(); // se frena sola (1 vez cada 10 min)
     syncOrderExport(); // se frena sola (1 vez cada 6 h)
+    syncBalance(); // se frena sola (1 vez cada 6 h)
   }, 30000);
 })();

@@ -246,6 +246,8 @@ async function heartbeat() {
     flush();
     flushRecordings();
     flushStock();
+    flushShowStats();
+    flushBalance();
   } finally {
     heartbeatRunning = false;
   }
@@ -414,6 +416,67 @@ async function flushRecordings() {
   }
 }
 
+// ── Números de cada live: pendientes en storage (uno por live) hasta que Ohara los recibe ──
+async function queueShowStats(message) {
+  const { statsPending = [] } = await chrome.storage.local.get("statsPending");
+  const item = {
+    liveId: message.liveId,
+    title: message.title || null,
+    startedAt: message.startedAt || null,
+    endedAt: message.endedAt || null,
+    isLive: message.isLive === true,
+    stats: message.stats,
+    money: message.money,
+  };
+  const next = statsPending.filter((r) => r.liveId !== item.liveId).concat(item).slice(-200);
+  await chrome.storage.local.set({ statsPending: next });
+  flushShowStats();
+}
+
+let statsFlushing = false;
+async function flushShowStats() {
+  if (statsFlushing) return;
+  statsFlushing = true;
+  try {
+    const { statsPending = [] } = await chrome.storage.local.get("statsPending");
+    if (!statsPending.length) return;
+    const batch = statsPending.slice(0, 50);
+    const result = await post({ showStats: batch });
+    if (!result.ok) return; // se reintenta en el siguiente latido
+    const sent = new Map(batch.map((r) => [r.liveId, r]));
+    const { statsPending: now = [] } = await chrome.storage.local.get("statsPending");
+    // Solo se quita si no llegó una lectura más nueva del mismo live mientras se mandaba.
+    await chrome.storage.local.set({ statsPending: now.filter((r) => JSON.stringify(r) !== JSON.stringify(sent.get(r.liveId))) });
+    await setStatus({ lastStatsAt: Date.now(), statsSent: ((await chrome.storage.local.get("status")).status?.statsSent || 0) + batch.length });
+  } finally {
+    statsFlushing = false;
+  }
+}
+
+// ── Historial del saldo: solo la lectura más reciente, hasta que Ohara la recibe ──
+async function queueBalance(data) {
+  await chrome.storage.local.set({ balancePending: { at: Date.now(), data } });
+  flushBalance();
+}
+
+let balanceFlushing = false;
+async function flushBalance() {
+  if (balanceFlushing) return;
+  balanceFlushing = true;
+  try {
+    const { balancePending } = await chrome.storage.local.get("balancePending");
+    if (!balancePending) return;
+    const result = await post({ balance: balancePending.data });
+    if (!result.ok) return; // se reintenta en el siguiente latido
+    const { balancePending: now } = await chrome.storage.local.get("balancePending");
+    if (now && now.at === balancePending.at) await chrome.storage.local.remove("balancePending");
+    const report = result.json && result.json.balance ? result.json.balance : null;
+    await setStatus({ lastBalanceAt: Date.now(), balanceRows: balancePending.data.rows.length, balanceNew: report ? report.created ?? 0 : 0 });
+  } finally {
+    balanceFlushing = false;
+  }
+}
+
 // ── Stock de los productos: solo la lectura más reciente, hasta que Ohara la recibe ──
 async function queueStock(data) {
   await chrome.storage.local.set({ stockPending: { at: Date.now(), data } });
@@ -525,6 +588,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Repetición de un live pasado (link del video): aparte de la cola del chat.
   if (message.type === "recording" && typeof message.url === "string" && sender.url?.startsWith("https://seller.palmstreet.com/")) {
     queueRecording(message).catch(() => {});
+    return false;
+  }
+  // Números de cada live (resumen del Seller Hub): aparte de la cola del chat.
+  if (message.type === "show_stats" && typeof message.liveId === "string" && sender.url?.startsWith("https://seller.palmstreet.com/")) {
+    getConfig().then((cfg) => {
+      if (cfg.enabled) queueShowStats(message).catch(() => {});
+    });
+    return false;
+  }
+  // Historial del saldo (Earnings → Payout): aparte de la cola del chat.
+  if (message.type === "balance" && message.data && Array.isArray(message.data.rows) && sender.url?.startsWith("https://seller.palmstreet.com/")) {
+    getConfig().then((cfg) => {
+      if (cfg.enabled) queueBalance(message.data).catch(() => {});
+    });
     return false;
   }
   // Stock de los productos (Listings del portal): aparte de la cola del chat.

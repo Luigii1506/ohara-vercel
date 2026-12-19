@@ -137,6 +137,20 @@ comprador y el historial de órdenes (`lib/palmstreet/orderExport.ts`). Solo lec
 En el popup: «Export de órdenes (teléfonos)» con la última vez. Para forzarlo ya: en la consola del Seller Hub
 `localStorage.removeItem("oharaOrderExport")` y espera ~30 s.
 
+## Números de cada live y saldo (v0.11.0)
+
+- **Números de cada live**: al repasar los lives pasados (el mismo `/live/liveshows/{id}/summary/v2` de las
+  repeticiones, el de «View summary») la extensión manda SOLO números: vistas, pico de espectadores, seguidores
+  nuevos, comentarios y cuántos comentaron, likes, compartidos, compradores (y primerizos), cancelaciones, sin
+  vender, suscriptores, notificaciones, ventas, comisiones, IVA, neto y propinas. La primera vez de todos los lives;
+  después los de los últimos 3 días se vuelven a leer en cada repaso (cada 6 h). También cuando abres un «View
+  summary». → `{ showStats: [...] }` → `PlatformLiveStats`.
+- **Saldo** (Earnings → Payout): cada ~6 h `POST /folia/sfs/balance/list/completed` (la primera vez todo, luego
+  60 días). Por movimiento solo id, monto, tipo, descripción, fecha y número de orden (nada de bancos ni
+  compradores). → `{ balance: { rows } }` → `PlatformBalanceEntry`.
+- En el popup: «Números de los lives» y «Saldo (Payout)». Forzar ya: en la consola del Seller Hub
+  `localStorage.removeItem("oharaLiveScanAt"); localStorage.removeItem("oharaBalance")` y espera ~30 s.
+
 ## Servidor
 
 | Pieza | Archivo |

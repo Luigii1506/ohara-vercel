@@ -861,6 +861,14 @@ historial completo (la tienda abrió el 18 nov 2026; Ohara lee el live desde el 
   del último pedido con envío (`seenAt` = fecha del pedido, para no parecer lectura fresca). Correos = reenvío
   `@privaterelay.palmstreet.com`: no se guardan.
 - Ficha del cliente → pestaña «Historial Palmstreet» (`platformHistoryOf`: órdenes, total de lista, fechas, estado).
+- **Números de cada live y saldo** (extensión 0.11.0, `lib/palmstreet/liveStats.ts`; dueño 2026-12-18: «obtén toda esa
+  info»): `PlatformLiveStats` (uno por live, del «View summary» = `/live/liveshows/{id}/summary/v2`: vistas, pico,
+  seguidores nuevos, comentarios/quién comentó, likes, compartidos, compradores y primerizos, sin vender, suscriptores,
+  ventas, comisiones, IVA, neto, propinas; los de < 3 días se releen) y `PlatformBalanceEntry` (Earnings → Payout: monto
+  firmado, `kind` sale | tip | payout | refund | other, número de orden). Solo números/ids: nada de bancos ni compradores.
+  Lo usan Historial de lives (`palmstreet` en `view=lives`; ventas/compradores/propinas de los lives sin resumen del
+  ledger) y `numeros_live` («Según Palmstreet», live terminado y por periodo). Los comentarios en sí ya están completos
+  en `LiveStreamEvent` desde el 5 dic (3,482 de 3,483 el 17 dic).
 
 ## 🤖 Asistente del live: "Ohara chan" en Muse (`/studio/muse`)
 

@@ -159,7 +159,9 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
       pointerCanDragRef.current =
         !scrollContainer || scrollContainer.scrollTop <= 0;
       dragStartRef.current = event.clientY;
-      event.currentTarget.setPointerCapture?.(event.pointerId);
+      // OJO: NO capturar el puntero aquí. Con la captura puesta desde el
+      // pointerdown, Chrome manda el clic al panel y no al botón: en escritorio
+      // ningún botón del panel respondía. Se captura solo al empezar a arrastrar.
     },
     [preventClose]
   );
@@ -179,6 +181,7 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
       if (!pointerCanDragRef.current) return;
       const delta = event.clientY - dragStartRef.current;
       if (delta <= 8) return;
+      event.currentTarget.setPointerCapture?.(event.pointerId);
       setIsDragging(true);
       setDragOffset(delta);
     },

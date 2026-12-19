@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, Check, Eye, Fingerprint, Flame, Layers, Loader2, ScanLine, Send, Sparkles, X } from "lucide-react";
-import { SCAN_EMBED_MODEL, searchIndex, type ScanIndexCard, type ScanMatch } from "@/lib/cards/scanEmbedding";
+import { SCAN_EMBED_MODEL, SCAN_SURE_MIN_SCORE, searchIndex, type ScanIndexCard, type ScanMatch } from "@/lib/cards/scanEmbedding";
 import { CardEmbedder, drawRectified } from "./embedder";
 import { decideVersion, resolveCode, warmFamilies, warmSets } from "./versionClient";
 import type { VersionPick } from "@/lib/cards/scanVersions";
@@ -546,7 +546,8 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
     let huellaCard: LiveScanCard | null = null;
     if (settings.current.huellaFirst) {
       const sh = await shadowP;
-      if (sh?.pick?.sure && sh.rectified) {
+      // Segura + enderezada + parecida de verdad a la oficial (SCAN_SURE_MIN_SCORE); si no, decide Claude.
+      if (sh?.pick?.sure && sh.rectified && (sh.top[0]?.raw ?? 0) >= SCAN_SURE_MIN_SCORE) {
         const ids = [sh.pick.card.id, ...sh.pick.alternatives.map((c) => c.id)].slice(0, 12);
         try {
           const res = await fetch(`/api/admin/live-card-scan?ids=${ids.join(",")}`);

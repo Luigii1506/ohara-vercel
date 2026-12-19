@@ -30,6 +30,8 @@ export type AddressInput = {
   street: string;
   interior?: string | null;
   references?: string | null;
+  /** Solo de una guardada: el C.P. de Palmstreet que el dueño corrigió (ver ShippingAddress.fixesPalmstreetCp). */
+  fixesPalmstreetCp?: string | null;
 };
 
 export type AddressFieldErrors = Partial<Record<keyof AddressInput, string>>;

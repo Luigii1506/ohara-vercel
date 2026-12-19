@@ -4,7 +4,7 @@ import { jtPayload, LIMITS, type AddressInput } from "./address";
 import { PLATFORM, pickAddress } from "./links";
 import { addressesFor, buildParcel } from "./shipments";
 import { lookupPostalCode, matchColonia } from "./postal";
-import { palmstreetAddress, palmstreetFirst } from "./merge";
+import { effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
 
 /**
  * Envíos desde Pedidos (Ohara Studio → /studio/pedidos): cada CLIENTE con su
@@ -144,7 +144,7 @@ export async function prepareSalesGuide(input: {
   const saved = info.address ? (pickAddress(info.address) as AddressInput) : null;
   const fromPlatform = await platformAddressOf(customer.identities);
   if (fromPlatform) {
-    const catalog = (await lookupPostalCode(fromPlatform.postalCode).catch(() => null))?.colonias ?? [];
+    const catalog = (await lookupPostalCode(effectivePostalCode(fromPlatform.postalCode, saved)).catch(() => null))?.colonias ?? [];
     address = palmstreetFirst(fromPlatform, saved, catalog);
     if (!saved) notes.push("Dirección de su pedido en Palmstreet (no la ha confirmado).");
     if (!address.phone) notes.push("Teléfono: no lo tenemos (falta el export de órdenes de Palmstreet), escríbelo tú.");

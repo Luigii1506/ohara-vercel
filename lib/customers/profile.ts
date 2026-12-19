@@ -10,7 +10,7 @@ import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./ind
 import { normalizeViewerProfile } from "@/lib/live-assistant/types";
 import type { AddressInput } from "@/lib/shipping/address";
 import { pickAddress } from "@/lib/shipping/links";
-import { palmstreetAddress, palmstreetFirst } from "@/lib/shipping/merge";
+import { effectivePostalCode, palmstreetAddress, palmstreetFirst } from "@/lib/shipping/merge";
 import { lookupPostalCode, matchColonia } from "@/lib/shipping/postal";
 
 /**
@@ -359,7 +359,7 @@ export async function customerProfile(id: number) {
   let guideAddress: AddressInput | null = savedAddress;
   let coloniaOfficial: boolean | null = null;
   if (snapshot) {
-    const catalog = (await lookupPostalCode(snapshot.postalCode).catch(() => null))?.colonias ?? [];
+    const catalog = (await lookupPostalCode(effectivePostalCode(snapshot.postalCode, savedAddress)).catch(() => null))?.colonias ?? [];
     guideAddress = palmstreetFirst(palmstreetAddress(snapshot), savedAddress, catalog);
     coloniaOfficial = catalog.length ? Boolean(matchColonia(catalog, guideAddress.colonia)) : null;
   } else if (savedAddress) {

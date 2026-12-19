@@ -6,7 +6,7 @@ import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { EMAIL_RE, LIMITS, normalizePhone, streetIncomplete, validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
 import { maskAddress } from "./mask";
 import { lookupPostalCode, matchColonia } from "./postal";
-import { palmstreetAddress, palmstreetFirst } from "./merge";
+import { effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
 
 /**
  * Cómo llega la dirección de cada comprador:
@@ -100,7 +100,7 @@ async function baseFor(buyerKey: string) {
     prisma.platformShippingSnapshot.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey } } }),
   ]);
   const savedAddress = saved ? (pickAddress(saved) as AddressInput) : null;
-  const postalCode = snap?.postalCode ?? savedAddress?.postalCode;
+  const postalCode = snap ? effectivePostalCode(snap.postalCode, savedAddress) : savedAddress?.postalCode;
   if (!postalCode) return null;
   const catalog = (await lookupPostalCode(postalCode).catch(() => null))?.colonias ?? [];
   let address: AddressInput;
@@ -250,6 +250,7 @@ export const pickAddress = (row: AddressInput) => ({
   street: row.street,
   interior: row.interior ?? null,
   references: row.references ?? null,
+  fixesPalmstreetCp: row.fixesPalmstreetCp ?? null,
 });
 
 /**

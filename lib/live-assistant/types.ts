@@ -92,7 +92,8 @@ export function normalizeViewerProfile(raw: unknown): LiveViewerProfile | null {
       })
       .filter((f) => f.text)
       .slice(0, 10),
-    avoid: strings(r.avoid, 5),
+    // El cumpleaños se guarda aparte (Customer.birthMonth/birthDay) y Muse SÍ felicita: fuera de «NO tocar» (dueño 2026-12-18).
+    avoid: strings(r.avoid, 5).filter((item) => !/cumple|birthday/i.test(item)),
   };
 }
 

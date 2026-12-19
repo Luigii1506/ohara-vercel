@@ -15,6 +15,8 @@ import { isPlatformVoided } from "@/lib/live-stream/types";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { getOverlayWordGame } from "@/lib/live-stream/wordGame";
 import { ago, at, clock, dayLabel, optOutKeys } from "./chat";
+import { birthdayLabel, birthdaySoon, daysUntilBirthday } from "@/lib/customers/birthday";
+import { birthdaysByViewerKey } from "@/lib/customers/birthdays";
 import { buyerTotals, firstTimeBuyers } from "./rankings";
 import { currentLive } from "./run";
 import { ASSISTANT_NAME, ASSISTANT_PLATFORM, ASSISTANT_VOICE_USERNAME, LORE_KIND_LABEL, normalizeDigestData, normalizeViewerProfile, type LoreKind } from "./types";
@@ -901,13 +903,25 @@ export async function prizeCandidates(): Promise<string> {
 export async function socialIdeas(people: { key: string; username: string; firstChat?: Date | null }[], now: Date, mentioned: (name: string) => boolean): Promise<string[]> {
   if (!people.length) return [];
   const keys = people.map((p) => p.key);
-  const [firsts, luck, viewers] = await Promise.all([
+  const [firsts, luck, viewers, birthdays] = await Promise.all([
     firstPurchases(keys),
     mysteryLuck({ keys }),
     prisma.liveViewer.findMany({ where: { platform: P, viewerKey: { in: keys } }, select: { viewerKey: true, firstSeenAt: true } }),
+    birthdaysByViewerKey(keys).catch(() => new Map()),
   ]);
   const chatFirst = new Map(viewers.map((v) => [v.viewerKey, v.firstSeenAt]));
   const out: string[] = [];
+  // Cumpleaños de verdad (lo dijeron en el chat o lo puso Ohara): hoy = felicitar; pronto = mencionarlo.
+  const bdays = people
+    .map((p) => ({ p, b: birthdays.get(p.key) }))
+    .filter((x): x is { p: (typeof people)[number]; b: NonNullable<typeof x.b> } => Boolean(x.b) && !mentioned(x.p.username))
+    .map((x) => ({ ...x, days: daysUntilBirthday(x.b, now) }))
+    .filter((x) => x.days <= 7)
+    .sort((a, b) => a.days - b.days);
+  const today = bdays.filter((x) => x.days === 0);
+  const soon = bdays.filter((x) => x.days > 0);
+  if (today.length) out.push(`- 🎉 HOY es su CUMPLEAÑOS: ${today.map((x) => at(x.p.username)).join(", ")} — felicítalos en voz (sin decir edad ni año).`);
+  if (soon.length) out.push(`- 🎂 Cumple pronto: ${soon.slice(0, 5).map((x) => `${at(x.p.username)} ${birthdaySoon(x.b, now)} (${birthdayLabel(x.b)})`).join(", ")}.`);
   const anniversaries = people.flatMap((p) => {
     if (mentioned(p.username)) return [];
     const line = anniversaryLine(firsts.get(p.key) ?? null, chatFirst.get(p.key) ?? null, now);
@@ -930,9 +944,22 @@ export async function socialIdeas(people: { key: string; username: string; first
 /** Cumplemeses + mala racha de UNA persona (para quien_es). */
 export async function personSocialLines(who: Who, viewer: LiveViewer, now: Date): Promise<string[]> {
   const keys = whoKeys(who);
-  const [firsts, luck] = await Promise.all([firstPurchases(keys), mysteryLuck({ keys })]);
+  const [firsts, luck, birthdays] = await Promise.all([
+    firstPurchases(keys),
+    mysteryLuck({ keys }),
+    birthdaysByViewerKey(keys).catch(() => new Map()),
+  ]);
   const firstBuy = Array.from(firsts.values()).sort((a, b) => +a - +b)[0] ?? null;
   const out: string[] = [];
+  const bday = keys.map((k) => birthdays.get(k)).find(Boolean);
+  if (bday) {
+    const soon = birthdaySoon(bday, now, 30);
+    out.push(
+      soon === "hoy"
+        ? `🎉 ¡HOY es su cumpleaños (${birthdayLabel(bday)})! Felicítalo (sin decir edad ni año).`
+        : `🎂 Cumpleaños: ${birthdayLabel(bday)}${soon ? ` (${soon})` : ""}.`
+    );
+  }
   const anniversary = anniversaryLine(firstBuy, viewer.firstSeenAt, now);
   if (firstBuy) {
     const days = Math.floor((now.getTime() - firstBuy.getTime()) / DAY);

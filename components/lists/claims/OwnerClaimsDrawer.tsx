@@ -355,7 +355,13 @@ function PaidTab({
       {rows.map(({ buyer, items }) => {
         const currency = items.find((c) => c.currency)?.currency ?? "USD";
         const total = items.reduce((sum, c) => sum + (c.price ?? 0), 0);
-        const paidCheckout = buyer.checkout?.status === "PAID" ? buyer.checkout : null;
+        // Cada carrito pagado es un cobro aparte: se enseñan todos los que cubren
+        // cartas de esta lista (antes solo salía el último y parecía que faltaba dinero).
+        const allPaid = buyer.paidCheckouts ?? (buyer.checkout?.status === "PAID" ? [buyer.checkout] : []);
+        const paidCheckouts = allPaid
+          .filter((co) => items.some((c) => co.claimIds.includes(c.id)))
+          .sort((a, b) => (a.paidAt ?? a.createdAt).localeCompare(b.paidAt ?? b.createdAt));
+        const paidMxnTotal = Math.round(paidCheckouts.reduce((sum, co) => sum + co.totalMxn, 0) * 100) / 100;
         return (
           <div key={buyer.key} className="flex flex-col gap-2.5 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
             <BuyerHeader
@@ -374,7 +380,7 @@ function PaidTab({
             <div className="flex flex-col gap-1.5">
               {items.map((item) => {
                 const busy = claims.busy?.endsWith(`-${item.id}`) ?? false;
-                const viaMp = paidCheckout?.claimIds.includes(item.id);
+                const viaMp = paidCheckouts.some((co) => co.paidVia === "mercadopago" && co.claimIds.includes(item.id));
                 return (
                   <CardRow
                     key={item.id}
@@ -398,15 +404,27 @@ function PaidTab({
                 );
               })}
             </div>
-            {paidCheckout && items.some((c) => paidCheckout.claimIds.includes(c.id)) ? (
-              <div className="flex flex-col gap-0.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900 ring-1 ring-emerald-200">
-                <span className="flex items-center gap-1.5 font-semibold">
-                  <CreditCard className="h-4 w-4" /> Pagó {mxn(paidCheckout.totalMxn)}
-                  {paidCheckout.paidVia === "mercadopago" ? " con Mercado Pago" : ""}
-                  {paidCheckout.paidAt ? ` · ${when(paidCheckout.paidAt)}` : ""}
-                </span>
+            {paidCheckouts.length ? (
+              <div className="flex flex-col gap-1 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900 ring-1 ring-emerald-200">
+                {paidCheckouts.length > 1 ? (
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <CreditCard className="h-4 w-4" /> Pagó {mxn(paidMxnTotal)} en {paidCheckouts.length} pagos
+                  </span>
+                ) : null}
+                {paidCheckouts.map((co) => (
+                  <span key={co.id} className="flex flex-col gap-0.5">
+                    <span className={paidCheckouts.length > 1 ? "flex items-center gap-1.5 pl-5" : "flex items-center gap-1.5 font-semibold"}>
+                      {paidCheckouts.length > 1 ? null : <CreditCard className="h-4 w-4" />}
+                      {paidCheckouts.length > 1 ? "" : "Pagó "}
+                      {mxn(co.totalMxn)}
+                      {co.paidVia === "mercadopago" ? " con Mercado Pago" : ""}
+                      {co.paidAt ? ` · ${when(co.paidAt)}` : ""}
+                      {paidCheckouts.length > 1 ? ` · ${co.itemCount} carta${co.itemCount === 1 ? "" : "s"}` : ""}
+                    </span>
+                    {co.note ? <span className="pl-5 text-amber-800">{co.note}</span> : null}
+                  </span>
+                ))}
                 <span className="text-[11px] text-emerald-800">Incluye la comisión de Mercado Pago si se la cobras al comprador.</span>
-                {paidCheckout.note ? <span className="text-amber-800">{paidCheckout.note}</span> : null}
               </div>
             ) : null}
           </div>

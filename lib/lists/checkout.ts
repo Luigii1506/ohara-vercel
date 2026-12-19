@@ -117,6 +117,15 @@ export async function withCheckouts(
   // El más reciente de cada comprador (pendiente gana a pagado si es más nuevo).
   const latest = new Map<string, CheckoutRow>();
   for (const row of rows) if (!latest.has(row.buyerKey)) latest.set(row.buyerKey, row);
+  // Todos los pagados de cada comprador: quien paga dos carritos tiene dos cobros
+  // y «Vendidas» debe enseñar los dos (antes solo salía el último).
+  const paidByBuyer = new Map<string, CheckoutRow[]>();
+  for (const row of rows) {
+    if (row.status !== "PAID") continue;
+    const list = paidByBuyer.get(row.buyerKey) ?? [];
+    list.push(row);
+    paidByBuyer.set(row.buyerKey, list);
+  }
 
   const mine = keys.map((k) => latest.get(k)).filter(Boolean) as CheckoutRow[];
   mine.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
@@ -125,7 +134,11 @@ export async function withCheckouts(
   if (isOwner) {
     next.buyers = view.buyers?.map((buyer) => {
       const row = latest.get(buyer.key);
-      return { ...buyer, checkout: row ? toSummary(row) : null };
+      return {
+        ...buyer,
+        checkout: row ? toSummary(row) : null,
+        paidCheckouts: (paidByBuyer.get(buyer.key) ?? []).map(toSummary),
+      };
     });
     next.checkoutSettings = await getCheckoutSettings(list.id, list.ownerRole ?? null);
     // Pagos que necesitan al dueño (últimos 14 días): pagó y alguna carta ya no

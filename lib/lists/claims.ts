@@ -162,6 +162,8 @@ export type ClaimBuyer = {
   activeCount: number;
   /** Último cobro (link de pago) de este comprador. Lo agrega lib/lists/checkout.ts. */
   checkout?: CheckoutSummary | null;
+  /** TODOS sus cobros pagados, del más nuevo al más viejo (cada carrito es un cobro aparte). */
+  paidCheckouts?: CheckoutSummary[];
   activeTotal: number;
   paidCount: number;
   paidTotal: number;

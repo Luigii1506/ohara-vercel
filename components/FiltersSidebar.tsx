@@ -29,6 +29,10 @@ interface FiltersSidebarProps {
   // backdrop ni botón de cerrar, para incrustar dentro de otro layout (ej. el
   // modal de Agregar cartas).
   variant?: "overlay" | "inline";
+  // Solo "inline": sin el encabezado «Filters / Clear» (quien lo usa pone el suyo) y
+  // clases para la lista de filtros (ej. dos columnas en escritorio).
+  hideHeader?: boolean;
+  contentClassName?: string;
   isOpen: boolean;
   setIsOpen: (isOpen: boolean) => void;
   search: string;
@@ -72,6 +76,8 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
   (
     {
       variant = "overlay",
+      hideHeader = false,
+      contentClassName,
       isOpen,
       setIsOpen,
       search,
@@ -337,6 +343,7 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
           className="flex h-full w-full flex-col bg-white border-r border-slate-200"
           ref={ref}
         >
+          {hideHeader ? null : (
           <div className="px-3 py-2.5 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
             <h2 className="text-sm font-semibold text-slate-700">Filters</h2>
             {hasActiveFilters && (
@@ -350,7 +357,8 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               </button>
             )}
           </div>
-          <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2">
+          )}
+          <div className={contentClassName ?? "flex-1 overflow-y-auto p-3 flex flex-col gap-2"}>
             {filtersContent}
           </div>
         </div>

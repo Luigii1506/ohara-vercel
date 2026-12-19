@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
-import type { TiendaCard, TiendaData, TiendaFolder } from "@/lib/tienda/hub";
+import type { TiendaData, TiendaFolder } from "@/lib/tienda/hub";
 import { HELP, FAQ, type HelpKey } from "@/components/tienda/help";
 import {
   HelpButton,
@@ -33,10 +33,6 @@ import {
 
 const TZ = "America/Mexico_City";
 
-const moneyOf = (value: number, currency: string) =>
-  currency === "MXN"
-    ? `$${Math.round(value).toLocaleString("es-MX")} MXN`
-    : `US$${value.toLocaleString("en-US", { minimumFractionDigits: value < 10 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 const lastLiveLabel = (iso: string | null) => {
   if (!iso) return null;
@@ -253,7 +249,7 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
               title="Dar cartas a alguien"
               text="¿Le regalaste o vendiste cartas a alguien del live? Dínoslo aquí y le llegan."
               cta={loggedIn ? "Abrir intercambios" : "Entrar y dar cartas"}
-              badge={<NeedsLogin loggedIn={loggedIn} />}
+              badge={loggedIn ? null : <NeedsLogin loggedIn={false} />}
             />
           </Section>
           <Section id="envio" emoji="🏠" title="Mi dirección" onHelp={() => setHelp("envio")} small>
@@ -415,9 +411,8 @@ function Fan({ cards, big = false }: { cards: { name: string; code: string; src:
 function FolderCard({ folder, index }: { folder: TiendaFolder; index: number }) {
   const accent = /^#[0-9a-f]{6}$/i.test(folder.color ?? "") ? folder.color! : LIME;
   return (
-    <Link
-      href={`/lists/${folder.id}`}
-      className="shop-rise shop-lift group flex flex-col overflow-hidden rounded-2xl"
+    <div
+      className="shop-rise shop-lift group relative flex flex-col overflow-hidden rounded-2xl text-white"
       style={{ background: PANEL, animationDelay: `${index * 70}ms`, boxShadow: sticker(6, "#2e2e2e") }}
     >
       <div className="relative flex h-44 items-end justify-center overflow-hidden pb-4" style={{ background: accent }}>
@@ -426,20 +421,12 @@ function FolderCard({ folder, index }: { folder: TiendaFolder; index: number }) 
       </div>
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex flex-col gap-1">
-          <p className={`block ${display.className} text-2xl leading-tight`}>{folder.name}</p>
+          <p className={`block ${display.className} text-2xl leading-tight text-white`}>{folder.name}</p>
           {folder.description ? <p className="line-clamp-2 text-sm font-bold text-white/60">{folder.description}</p> : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full px-2.5 py-1 text-xs font-black" style={{ background: "#262626" }}>
+          <p className="block text-sm font-bold text-white/60">
             {folder.available} {folder.available === 1 ? "carta disponible" : "cartas disponibles"}
-          </span>
-          {folder.from !== null ? (
-            <span className="rounded-full px-2.5 py-1 text-xs font-black" style={{ background: "#262626", color: LIME }}>
-              desde {moneyOf(folder.from, folder.currency)}
-            </span>
-          ) : null}
+          </p>
         </div>
-        <TopCard card={folder.preview[0]} />
         <span
           className={`${display.className} mt-auto inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-lg transition-transform group-hover:-translate-y-0.5`}
           style={{ background: LIME, color: INK, boxShadow: sticker(3, INK) }}
@@ -447,16 +434,22 @@ function FolderCard({ folder, index }: { folder: TiendaFolder; index: number }) 
           Ver carpeta →
         </span>
       </div>
-    </Link>
+      <StretchedLink href={`/lists/${folder.id}`} label={`Ver carpeta ${folder.name}`} />
+    </div>
   );
 }
 
-function TopCard({ card }: { card: TiendaCard | undefined }) {
-  if (!card || card.price === null) return null;
+/**
+ * Toda la tarjeta es clic, pero el texto NO va dentro del <a>: en iPhone con «Formas de
+ * botón» (y algunos navegadores) todo el texto de un link sale subrayado.
+ */
+function StretchedLink({ href, label }: { href: string; label: string }) {
   return (
-    <p className="block text-xs font-bold text-white/55">
-      La joya: <span className="text-white/85">{card.name}</span> · {moneyOf(card.price, card.currency)}
-    </p>
+    <Link
+      href={href}
+      aria-label={label}
+      className="absolute inset-0 z-10 rounded-2xl focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#E0FF1A]"
+    />
   );
 }
 
@@ -476,9 +469,8 @@ function Tile({
   badge?: ReactNode;
 }) {
   return (
-    <Link
-      href={href}
-      className="shop-rise shop-lift group flex min-h-[220px] flex-1 flex-col gap-3 rounded-2xl p-5 sm:p-6"
+    <div
+      className="shop-rise shop-lift group relative flex min-h-[220px] flex-1 flex-col gap-3 rounded-2xl p-5 sm:p-6"
       style={{ background: color, color: INK, boxShadow: sticker(6) }}
     >
       {badge ? <div>{badge}</div> : null}
@@ -490,7 +482,8 @@ function Tile({
       >
         {cta} →
       </span>
-    </Link>
+      <StretchedLink href={href} label={title} />
+    </div>
   );
 }
 

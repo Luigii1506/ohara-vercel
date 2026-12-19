@@ -198,7 +198,8 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
 
   const paid = checkout.status === "PAID";
   const dead = !paid && (checkout.status === "CANCELLED" || checkout.expired || checkout.stale);
-  const canPay = !paid && !dead && checkout.mercadoPago;
+  // Carrito con un pago en revisión: no se ofrece pagar otra vez (se cobraría dos veces).
+  const canPay = !paid && !dead && checkout.mercadoPago && !(checkout.kind === "cart" && inProgress);
   const count = checkout.items.length;
   const folderHref = `/lists/${checkout.listId}`;
   const payLabel = inProgress ? "Pagar de otra forma" : `Pagar ${mxn(checkout.totalMxn)}`;
@@ -291,13 +292,14 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
             <Notice tone="wait" icon={<Loader2 className="h-5 w-5 animate-spin" />} title={inProgress ? "Tu pago está en proceso" : "Confirmando tu pago…"}>
               {inProgress
                 ? checkout.kind === "cart"
-                  ? "Tu pago está en revisión: se marcará aquí solo en cuanto Mercado Pago lo confirme. Tus cartas siguen guardadas."
+                  ? "Mercado Pago está revisando tu pago. No pagues otra vez: si lo aprueba, se marca aquí solo y las cartas son tuyas; si lo rechaza, no se te cobra. Normalmente tarda unos minutos, a veces hasta 2 días. Tus cartas siguen guardadas."
                   : "Si pagaste en OXXO o tu pago está en revisión, se marcará aquí solo en cuanto Mercado Pago lo confirme. Tus cartas siguen guardadas."
                 : "Estamos revisando con Mercado Pago. Puede tardar unos segundos; no cierres esta página."}
             </Notice>
           ) : !paid && checkout.mpStatus === "rejected" ? (
             <Notice tone="bad" icon={<AlertTriangle className="h-5 w-5" />} title="El pago no pasó">
-              Mercado Pago lo rechazó y no se te cobró. Intenta de nuevo con otra tarjeta o método.
+              Mercado Pago lo rechazó y no se te cobró. Tus cartas siguen guardadas unos minutos: toca <b>Pagar</b> otra vez e
+              intenta con otra tarjeta o con tu saldo de Mercado Pago.
             </Notice>
           ) : null}
 

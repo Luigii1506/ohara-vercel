@@ -172,6 +172,24 @@ export async function withCheckouts(
   mine.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   const next: ClaimsView = { ...view, myCheckout: mine[0] ? toSummary(mine[0]) : null };
 
+  // Cartas con un pago en revisión de Mercado Pago: todos ven por qué siguen «Vendiéndose»
+  // (y su comprador, que no debe pagar otra vez). Sin nombres ni montos.
+  const reviewing = await prisma.userListCheckout.findMany({
+    where: { listId: list.id, status: "PENDING", mpStatus: { in: Array.from(IN_PROGRESS) } },
+    select: { items: true, claimIds: true },
+  });
+  if (reviewing.length) {
+    const cards = { ...next.cards };
+    for (const row of reviewing) {
+      for (const item of row.items as unknown as CheckoutItem[]) {
+        const state = cards[item.listCardId];
+        if (!state || !row.claimIds.includes(item.claimId)) continue;
+        cards[item.listCardId] = { ...state, review: Math.min((state.review ?? 0) + 1, state.paying ?? state.held) };
+      }
+    }
+    next.cards = cards;
+  }
+
   if (isOwner) {
     next.buyers = view.buyers?.map((buyer) => {
       const row = latest.get(buyer.key);
@@ -634,7 +652,9 @@ type ApplyResult =
 export async function applyMercadoPagoPayment(
   payment: MercadoPagoPayment,
   source: PaymentEventSource,
-  account: string | null = null
+  account: string | null = null,
+  /** Solo avisos: si la firma cuadró (ok) o no hay clave para revisarla (none). */
+  signature: "ok" | "none" | null = null
 ) {
   const result = await applyPaymentCore(payment, storedMpAccount(account));
   const outcome = !result.handled ? "ignored" : result.paid ? "paid" : result.changed ? "noted" : "seen";
@@ -643,6 +663,7 @@ export async function applyMercadoPagoPayment(
       source,
       outcome,
       topic: "payment",
+      signature,
       paymentId: String(payment.id),
       mpStatus: payment.status ?? null,
       amount: Number.isFinite(Number(payment.transaction_amount)) ? Number(payment.transaction_amount) : null,
@@ -723,9 +744,13 @@ async function applyPaymentCore(payment: MercadoPagoPayment, account: string | n
 }
 
 /** Avisos (webhook): llega solo el id; se pide el pago a la API. */
-export async function handleMercadoPagoPaymentId(paymentId: string, account: string | null = null) {
+export async function handleMercadoPagoPaymentId(
+  paymentId: string,
+  account: string | null = null,
+  signature: "ok" | "none" | null = null
+) {
   const payment = await getPayment(paymentId, account);
-  return applyMercadoPagoPayment(payment, "webhook", account);
+  return applyMercadoPagoPayment(payment, "webhook", account, signature);
 }
 
 /**

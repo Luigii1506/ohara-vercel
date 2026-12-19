@@ -183,6 +183,10 @@ const ListDetailPage = () => {
   useEffect(() => {
     if (claims.cartRestored > 0) setShowCart(true);
   }, [claims.cartRestored]);
+  // Su pago quedó en revisión o ya se pagó: se lo decimos en «Mis compras».
+  useEffect(() => {
+    if (claims.paymentNotice === "review" || claims.paymentNotice === "paid") setShowMyClaims(true);
+  }, [claims.paymentNotice]);
   const claimsView = claimsOn ? claims.view : null;
   // Con un panel de venta abierto, los botones flotantes se esconden (en
   // el celular quedarían encima de la hoja).
@@ -1307,7 +1311,10 @@ const ListDetailPage = () => {
       {claimsOn && !isOwner ? (
         <MyClaimsDrawer
           isOpen={showMyClaims}
-          onClose={() => setShowMyClaims(false)}
+          onClose={() => {
+            setShowMyClaims(false);
+            claims.clearPaymentNotice();
+          }}
           claims={claims}
           formatMoney={formatCurrency}
           isLoggedIn={isLoggedIn}
@@ -1322,7 +1329,10 @@ const ListDetailPage = () => {
       {claimsOn && !isOwner ? (
         <CartDrawer
           isOpen={showCart}
-          onClose={() => setShowCart(false)}
+          onClose={() => {
+            setShowCart(false);
+            if (claims.paymentNotice === "released") claims.clearPaymentNotice();
+          }}
           claims={claims}
           cardInfo={(listCardId) => {
             const listCard = list.cards.find((c) => c.id === listCardId);

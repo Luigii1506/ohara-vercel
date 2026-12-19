@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, ignored: true }); // merchant_order, pruebas, etc.
   }
   try {
-    const result = await handleMercadoPagoPaymentId(dataId, account); // queda en el registro adentro
+    const result = await handleMercadoPagoPaymentId(dataId, account, signature === null ? "none" : "ok"); // queda en el registro adentro
     return NextResponse.json({ ok: true, ...result });
   } catch (error) {
     console.error("[mercadopago webhook]", error);

@@ -274,6 +274,13 @@ carta) y las filas viejas se quedan como historial.
   suelta el cron, y antes le pregunta a Mercado Pago (`syncDueCartCheckouts` → `expireClaims(…, { mpChecked: true })`).
   Después `recheckCancelledCheckouts` revisa los cancelados que abrieron Mercado Pago (cada corrida las primeras 2 h,
   luego cada hora hasta 48 h) y aplica el pago tardío. A mano: `GET /api/pago/<token>?sync=1`.
+- **Mensajes claros al comprador** (dueño 2026-12-18, caso Che_ques: 2 tarjetas rechazadas + la 3.ª «en revisión»; veía
+  «Vendiéndose» sin saber por qué): `ClaimCardState.review` (lo pone `withCheckouts`: cobros `PENDING` con `mpStatus`
+  pending/in_process/authorized) → el comprador ve «Tu pago está en revisión · No pagues otra vez» (visor, «Mis compras»
+  aunque ya pasó su tiempo, etiqueta «En revisión») y `/pago` ya no ofrece pagar otra vez en un carrito en revisión; los
+  demás ven «Alguien ya la pagó y Mercado Pago está revisando». Al volver a la carpeta (`paymentNotice`): no se completó →
+  aviso en el carrito («no se te cobró»); en revisión o pagado → abre «Mis compras». Tarjeta rechazada con tiempo → «Volver al
+  pago». El dueño ve «Pago en revisión de Mercado Pago» y soltar esa carta pide confirmación.
 - **Avisos con www** (2026-12-18): el `notification_url` de cada link de Mercado Pago sale de `siteUrl()`, que fuerza
   `https://www.oharatcg.com`. Sin www, Vercel responde 307 y Mercado Pago no sigue redirecciones (en su panel sale «502»):
   hasta ese día NINGÚN aviso de pago llegó (solo los de `merchant_order`, que usan la URL del panel).

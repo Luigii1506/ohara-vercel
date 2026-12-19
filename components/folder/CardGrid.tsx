@@ -259,6 +259,16 @@ export const CardGrid: React.FC<CardGridProps> = ({
                         </div>
                       )}
 
+                      {/* Vendida y sin empacar (solo el dueño): borde amarillo + «Por empacar» */}
+                      {cell.existing?.isSold && cell.existing?.toPack && (
+                        <>
+                          <div className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] ring-[3px] ring-inset ring-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.55)]" />
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-amber-400 py-0.5 text-center text-[9px] font-black uppercase tracking-wider text-slate-950">
+                            Por empacar
+                          </div>
+                        </>
+                      )}
+
                       {/* Vendiéndose / reservada / en tu carrito (carpeta de venta compartida en el stream) */}
                       {cell.existing?.claimBadge && !cell.existing?.isSold && (
                         <ClaimRibbon badge={cell.existing.claimBadge} />

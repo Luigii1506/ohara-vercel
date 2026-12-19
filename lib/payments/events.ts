@@ -1,3 +1,4 @@
+import { mpAccount } from "@/lib/payments/mercadopago";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -30,6 +31,8 @@ export type PaymentEventInput = {
   mpStatus?: string | null;
   amount?: number | null;
   checkoutId?: number | null;
+  /** Cuenta de Mercado Pago (null o "principal" = la principal). */
+  account?: string | null;
   detail?: string | null;
 };
 
@@ -59,6 +62,7 @@ export async function logPaymentEvent(input: PaymentEventInput) {
         mpStatus: clip(input.mpStatus, 40),
         amount: input.amount ?? null,
         checkoutId: input.checkoutId ?? null,
+        account: input.account && input.account !== "principal" ? clip(input.account, 20) : null,
         detail: clip(input.detail, 300),
       },
     });
@@ -90,6 +94,8 @@ export type PaymentEventRow = {
   mpStatus: string | null;
   amount: number | null;
   checkoutId: number | null;
+  /** Nombre de la cuenta de Mercado Pago si no es la principal. */
+  accountLabel: string | null;
   detail: string | null;
 };
 
@@ -166,6 +172,7 @@ export async function paymentEventsSummary(): Promise<PaymentEventsSummary> {
       mpStatus: e.mpStatus,
       amount: e.amount === null ? null : Number(e.amount),
       checkoutId: e.checkoutId,
+      accountLabel: e.account ? mpAccount(e.account).label : null,
       detail: e.detail,
     })),
   };

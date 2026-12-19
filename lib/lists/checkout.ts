@@ -26,7 +26,10 @@ import {
   getPayment,
   grossUpForFee,
   isMercadoPagoConfigured,
+  mpAccount,
   searchPaymentsByReference,
+  storedMpAccount,
+  webhookQuery,
   type MercadoPagoPayment,
 } from "@/lib/payments/mercadopago";
 import {
@@ -103,11 +106,30 @@ export async function saleFxFor(listId: number): Promise<{ rate: number; source:
   return getUsdMxnRate();
 }
 
-/** Mercado Pago solo para carpetas del admin (el dinero llega a la cuenta del token). */
-export function mercadoPagoFor(ownerRole: string | null | undefined): { ok: boolean; reason: string | null } {
-  if (!isMercadoPagoConfigured()) return { ok: false, reason: "Falta configurar MERCADOPAGO_ACCESS_TOKEN" };
+/**
+ * Mercado Pago solo para carpetas del admin (el dinero llega a la cuenta del token).
+ * `account` = la cuenta de la carpeta o del cobro (null = la principal).
+ */
+export function mercadoPagoFor(
+  ownerRole: string | null | undefined,
+  account: string | null = null
+): { ok: boolean; reason: string | null } {
+  if (!isMercadoPagoConfigured(account)) {
+    return {
+      ok: false,
+      reason: account
+        ? `Falta el token de «${mpAccount(account).label}» en Vercel (MERCADOPAGO_ACCOUNT_${account}_TOKEN)`
+        : "Falta configurar MERCADOPAGO_ACCESS_TOKEN",
+    };
+  }
   if (ownerRole !== "ADMIN") return { ok: false, reason: "Mercado Pago solo está disponible en carpetas de Ohara" };
   return { ok: true, reason: null };
+}
+
+/** Cuenta de Mercado Pago de una carpeta (null = la principal). */
+async function listMpAccount(listId: number): Promise<string | null> {
+  const row = await prisma.userList.findUnique({ where: { id: listId }, select: { mpAccount: true } });
+  return storedMpAccount(row?.mpAccount ?? null);
 }
 
 /** Llaves de comprador del que mira (las mismas que usa el panel del dueño). */
@@ -188,9 +210,10 @@ export async function withCheckouts(
 export async function getCheckoutSettings(listId: number, ownerRole: string | null): Promise<CheckoutSettings> {
   const list = await prisma.userList.findUnique({
     where: { id: listId },
-    select: { checkoutPassFee: true },
+    select: { checkoutPassFee: true, mpAccount: true },
   });
-  const mp = mercadoPagoFor(ownerRole);
+  const account = storedMpAccount(list?.mpAccount ?? null);
+  const mp = mercadoPagoFor(ownerRole, account);
   let rate: CheckoutSettings["rate"] = null;
   try {
     rate = await saleFxFor(listId);
@@ -201,6 +224,7 @@ export async function getCheckoutSettings(listId: number, ownerRole: string | nu
     passFee: list?.checkoutPassFee ?? true,
     mercadoPago: mp.ok,
     mercadoPagoReason: mp.reason,
+    accountLabel: mpAccount(account).label,
     rate,
   };
 }
@@ -265,7 +289,7 @@ async function createCheckoutFor(
   const subtotalUsd = round2(priced.filter((p) => p.currency === "USD").reduce((sum, p) => sum + p.price, 0));
   const subtotalMxn = round2(items.reduce((sum, item) => sum + item.mxn, 0));
 
-  const settings = await prisma.userList.findUnique({ where: { id: list.id }, select: { checkoutPassFee: true } });
+  const settings = await prisma.userList.findUnique({ where: { id: list.id }, select: { checkoutPassFee: true, mpAccount: true } });
   // La comisión de Mercado Pago la paga el comprador (salvo que el dueño lo apague en la carpeta).
   const feeMxn = settings?.checkoutPassFee ?? true ? round2(grossUpForFee(subtotalMxn) - subtotalMxn) : 0;
   const totalMxn = round2(subtotalMxn + feeMxn);
@@ -293,6 +317,8 @@ async function createCheckoutFor(
         feeMxn: new Prisma.Decimal(feeMxn),
         totalMxn: new Prisma.Decimal(totalMxn),
         kind: opts.kind,
+        // La cuenta que recibe ESTE cobro (se queda aunque la carpeta cambie de cuenta).
+        mpAccount: storedMpAccount(settings?.mpAccount ?? null),
         expiresAt: new Date(Date.now() + opts.ttlMs),
       },
     });
@@ -346,7 +372,7 @@ export async function quoteCart(list: { id: number; ownerRole?: string | null },
     subtotalMxn,
     feeMxn,
     totalMxn,
-    canPay: mercadoPagoFor(list.ownerRole).ok && totalMxn !== null && buyable.length === lines.length,
+    canPay: mercadoPagoFor(list.ownerRole, await listMpAccount(list.id)).ok && totalMxn !== null && buyable.length === lines.length,
     holdMinutes: Math.round(CART_HOLD_MS / 60_000),
   };
 }
@@ -362,7 +388,7 @@ export async function checkoutCart(
   listCardIds: unknown,
   who: { name: unknown; contact: unknown }
 ) {
-  const mp = mercadoPagoFor(list.ownerRole ?? null);
+  const mp = mercadoPagoFor(list.ownerRole ?? null, await listMpAccount(list.id));
   if (!mp.ok) throw new ClaimError("El pago en línea no está disponible en esta carpeta: escríbele al vendedor", 503);
   const buyerKey = viewerBuyerKey(viewer);
   if (!buyerKey) throw new ClaimError("Falta la llave del navegador: recarga la página", 400);
@@ -426,7 +452,7 @@ export async function abandonCart(token: string): Promise<CartAbandonResult> {
     try {
       // Primero se cierra el link en Mercado Pago (ya no acepta pagos nuevos) y
       // luego se pregunta si alcanzó a pagar.
-      await expirePreference(row.mpPreferenceId);
+      await expirePreference(row.mpPreferenceId, row.mpAccount);
       await syncCheckoutFromMercadoPago(token, null, "leave");
     } catch (error) {
       // Sin poder confirmar con Mercado Pago no se suelta nada: el cron lo revisa.
@@ -504,7 +530,7 @@ export async function getPublicCheckout(token: string): Promise<PublicCheckout |
   const row = await loadByToken(token);
   if (!row) return null;
   const stale = await isStale(row);
-  const mp = mercadoPagoFor(row.list.user?.role);
+  const mp = mercadoPagoFor(row.list.user?.role, row.mpAccount);
   return {
     token: row.token,
     kind: row.kind === "cart" ? "cart" : "claims",
@@ -555,7 +581,7 @@ export async function startMercadoPago(token: string, origin?: string) {
     });
     throw new ClaimError(`Tu pedido cambió (una carta ya no está disponible): ${again}`, 409);
   }
-  const mp = mercadoPagoFor(row.list.user?.role);
+  const mp = mercadoPagoFor(row.list.user?.role, row.mpAccount);
   if (!mp.ok) throw new ClaimError("Este vendedor no acepta Mercado Pago", 503);
   // Carrito: mientras está en Mercado Pago se le guardan más minutos.
   await holdCartWhile(row, "mp").catch((error) => console.error("[pago] hold mp", error));
@@ -578,11 +604,13 @@ export async function startMercadoPago(token: string, origin?: string) {
     ],
     backUrl: `${base}/pago/${row.token}`,
     // Mercado Pago exige https: en local (http) no hay avisos; el regreso confirma el pago.
-    notificationUrl: base.startsWith("https://") ? `${base}/api/payments/mercadopago/webhook` : "",
+    // `?cuenta=2`: el aviso se valida con la clave de esa cuenta y el pago se pide con su token.
+    notificationUrl: base.startsWith("https://") ? `${base}/api/payments/mercadopago/webhook${webhookQuery(row.mpAccount)}` : "",
     expiresAt: row.expiresAt,
     payerName: row.buyerName,
     // Carrito: solo pago inmediato (una carta no se queda bloqueada días esperando OXXO).
     instantOnly: row.kind === "cart",
+    account: row.mpAccount,
   });
   await prisma.userListCheckout.update({
     where: { id: row.id },
@@ -603,8 +631,12 @@ type ApplyResult =
  * registro de dinero (`PaymentEvent`): todo aviso, y de los otros caminos solo
  * lo que cambió algo.
  */
-export async function applyMercadoPagoPayment(payment: MercadoPagoPayment, source: PaymentEventSource) {
-  const result = await applyPaymentCore(payment);
+export async function applyMercadoPagoPayment(
+  payment: MercadoPagoPayment,
+  source: PaymentEventSource,
+  account: string | null = null
+) {
+  const result = await applyPaymentCore(payment, storedMpAccount(account));
   const outcome = !result.handled ? "ignored" : result.paid ? "paid" : result.changed ? "noted" : "seen";
   if (source === "webhook" || outcome === "paid" || outcome === "noted") {
     await logPaymentEvent({
@@ -615,19 +647,28 @@ export async function applyMercadoPagoPayment(payment: MercadoPagoPayment, sourc
       mpStatus: payment.status ?? null,
       amount: Number.isFinite(Number(payment.transaction_amount)) ? Number(payment.transaction_amount) : null,
       checkoutId: result.checkoutId ?? null,
+      account: storedMpAccount(account),
       detail: result.reason,
     });
   }
   return result;
 }
 
-async function applyPaymentCore(payment: MercadoPagoPayment): Promise<ApplyResult> {
+async function applyPaymentCore(payment: MercadoPagoPayment, account: string | null): Promise<ApplyResult> {
   const ref = payment.external_reference ?? "";
   if (!ref.startsWith(REF_PREFIX)) return { handled: false, reason: "Pago de otra cosa (no es de una carpeta)" };
   const id = Number(ref.slice(REF_PREFIX.length));
   if (!Number.isInteger(id) || id <= 0) return { handled: false, reason: "Referencia inválida" };
   const row = await prisma.userListCheckout.findUnique({ where: { id } });
   if (!row) return { handled: false, reason: `Cobro #${id} no encontrado`, checkoutId: id };
+  // El pago se pidió con el token de `account`: solo vale para un cobro de esa misma cuenta.
+  if ((row.mpAccount ?? null) !== account) {
+    return {
+      handled: false,
+      reason: `El pago es de «${mpAccount(account).label}» y el cobro #${id} es de «${mpAccount(row.mpAccount).label}»`,
+      checkoutId: id,
+    };
+  }
 
   const paymentId = String(payment.id);
   const status = payment.status;
@@ -682,9 +723,9 @@ async function applyPaymentCore(payment: MercadoPagoPayment): Promise<ApplyResul
 }
 
 /** Avisos (webhook): llega solo el id; se pide el pago a la API. */
-export async function handleMercadoPagoPaymentId(paymentId: string) {
-  const payment = await getPayment(paymentId);
-  return applyMercadoPagoPayment(payment, "webhook");
+export async function handleMercadoPagoPaymentId(paymentId: string, account: string | null = null) {
+  const payment = await getPayment(paymentId, account);
+  return applyMercadoPagoPayment(payment, "webhook", account);
 }
 
 /**
@@ -698,27 +739,32 @@ export async function syncCheckoutFromMercadoPago(
   source: Extract<PaymentEventSource, "return" | "leave"> = "return"
 ) {
   const row = await loadByToken(token);
-  if (!row || row.status === "PAID" || !mercadoPagoFor(row.list.user?.role).ok) return;
+  if (!row || row.status === "PAID" || !mercadoPagoFor(row.list.user?.role, row.mpAccount).ok) return;
   const ref = `${REF_PREFIX}${row.id}`;
   if (paymentId && /^\d{1,24}$/.test(paymentId)) {
-    const payment = await getPayment(paymentId);
-    if (payment.external_reference === ref) await applyMercadoPagoPayment(payment, source);
+    const payment = await getPayment(paymentId, row.mpAccount);
+    if (payment.external_reference === ref) await applyMercadoPagoPayment(payment, source, row.mpAccount);
     return;
   }
   if (!row.mpPreferenceId) return; // nunca abrió Mercado Pago
-  const payments = await searchPaymentsByReference(ref);
+  const payments = await searchPaymentsByReference(ref, row.mpAccount);
   const best = payments.find((p) => p.status === "approved") ?? payments[0];
-  if (best) await applyMercadoPagoPayment(best, source);
+  if (best) await applyMercadoPagoPayment(best, source, row.mpAccount);
 }
 
 // ─── Pagos cuyo aviso no llegó ────────────────────────────────────────────
 
 /** Busca en Mercado Pago el pago de un cobro (por su referencia) y lo aplica. true si quedó pagado. */
-async function reconcileCheckout(id: number, source: Extract<PaymentEventSource, "cron" | "recheck">) {
-  const payments = await searchPaymentsByReference(`${REF_PREFIX}${id}`);
+async function reconcileCheckout(
+  id: number,
+  source: Extract<PaymentEventSource, "cron" | "recheck">,
+  account: string | null
+) {
+  if (!isMercadoPagoConfigured(account)) return false;
+  const payments = await searchPaymentsByReference(`${REF_PREFIX}${id}`, account);
   const best = payments.find((p) => p.status === "approved") ?? payments[0];
   if (!best) return false;
-  const result = await applyMercadoPagoPayment(best, source);
+  const result = await applyMercadoPagoPayment(best, source, account);
   return result.handled && result.paid;
 }
 
@@ -733,7 +779,7 @@ export async function syncDueCartCheckouts(now = new Date()) {
   if (!isMercadoPagoConfigured()) return 0;
   const rows = await prisma.userListCheckout.findMany({
     where: { status: "PENDING", mpPreferenceId: { not: null }, createdAt: { gte: new Date(now.getTime() - 48 * HOUR_MS) } },
-    select: { id: true, claimIds: true, expiresAt: true },
+    select: { id: true, claimIds: true, expiresAt: true, mpAccount: true },
     orderBy: { createdAt: "asc" },
     take: 25,
   });
@@ -747,7 +793,7 @@ export async function syncDueCartCheckouts(now = new Date()) {
   for (const row of rows) {
     if (row.expiresAt > now && !row.claimIds.some((id) => due.has(id))) continue;
     try {
-      if (await reconcileCheckout(row.id, "cron")) paid += 1;
+      if (await reconcileCheckout(row.id, "cron", row.mpAccount)) paid += 1;
     } catch (error) {
       console.error("[list-claims] mp sync", row.id, error);
     }
@@ -772,7 +818,7 @@ export async function recheckCancelledCheckouts(now = new Date()) {
       createdAt: { gte: new Date(now.getTime() - (hourly ? 48 : 2) * HOUR_MS) },
       OR: [{ mpStatus: null }, { mpStatus: { notIn: ["approved", "refunded", "charged_back", "cancelled"] } }],
     },
-    select: { id: true, mpPreferenceId: true, updatedAt: true },
+    select: { id: true, mpPreferenceId: true, updatedAt: true, mpAccount: true },
     orderBy: { createdAt: "desc" },
     take: 25,
   });
@@ -782,9 +828,9 @@ export async function recheckCancelledCheckouts(now = new Date()) {
       // Recién cancelado (carrito nuevo, el dueño lo soltó…): se cierra el link en
       // Mercado Pago para que ya no se pueda pagar. Se repite unas veces por si falla.
       if (row.mpPreferenceId && now.getTime() - row.updatedAt.getTime() < 10 * 60 * 1000) {
-        await expirePreference(row.mpPreferenceId).catch((error) => console.error("[list-claims] mp close", row.id, error));
+        await expirePreference(row.mpPreferenceId, row.mpAccount).catch((error) => console.error("[list-claims] mp close", row.id, error));
       }
-      if (await reconcileCheckout(row.id, "recheck")) paid += 1;
+      if (await reconcileCheckout(row.id, "recheck", row.mpAccount)) paid += 1;
     } catch (error) {
       console.error("[list-claims] mp recheck", row.id, error);
     }

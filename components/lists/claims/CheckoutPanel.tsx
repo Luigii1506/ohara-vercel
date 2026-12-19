@@ -25,6 +25,13 @@ export function CheckoutSettingsCard({ claims, settings }: { claims: ListClaimsA
           </span>
           <span className="text-xs text-slate-500">
             {settings.mercadoPago ? "Mercado Pago listo: al pagar, las cartas se marcan pagadas solas." : settings.mercadoPagoReason}
+            {settings.accountLabel ? (
+              <>
+                {" "}
+                El dinero llega a <span className="font-semibold text-slate-700">{settings.accountLabel}</span> (se cambia en
+                «Editar carpeta»).
+              </>
+            ) : null}
           </span>
         </span>
         {settings.rate ? (

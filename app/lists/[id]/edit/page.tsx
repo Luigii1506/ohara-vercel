@@ -64,6 +64,7 @@ interface UserList {
   exchangeRateAuto?: boolean;
   priceSource?: string;
   minPrice?: number | string | null;
+  mpAccount?: string | null;
   color: string | null;
   totalPages: number;
   maxRows: number | null;
@@ -127,6 +128,7 @@ const EditListPage = () => {
           priceSource: normalizePriceSource(data.list.priceSource),
           minPriceOn: min > 0,
           minPrice: min > 0 ? String(min) : "",
+          mpAccount: data.list.mpAccount ?? null,
         });
       } else {
         toast.error("Error al cargar la lista");

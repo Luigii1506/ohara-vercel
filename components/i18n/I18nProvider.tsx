@@ -30,10 +30,12 @@ type I18nContextValue = {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-const STORAGE_KEY = "ohara-lang";
+// Español por defecto (dueño 2026-12-19: «todo en español»). Llave nueva: la vieja
+// ("ohara-lang") guardaba "en" a todos aunque nunca lo hubieran elegido.
+const STORAGE_KEY = "ohara-lang-v2";
 
 export const I18nProvider = ({ children }: { children: React.ReactNode }) => {
-  const [lang, setLangState] = useState<SupportedLanguage>("en");
+  const [lang, setLangState] = useState<SupportedLanguage>("es");
 
   useEffect(() => {
     const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -41,7 +43,7 @@ export const I18nProvider = ({ children }: { children: React.ReactNode }) => {
       setLangState(stored);
       return;
     }
-    setLangState("en");
+    setLangState("es");
   }, []);
 
   useEffect(() => {

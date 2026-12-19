@@ -4,6 +4,7 @@ import React, { forwardRef } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import MultiSelect, { Option } from "./MultiSelect";
+import { oneLabel } from "./filterLabel";
 import SingleSelect from "./SingleSelect";
 import { FilterX, Check } from "lucide-react";
 import {
@@ -155,9 +156,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedCodes}
               setSelected={setSelectedCodes}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Codes"
+                oneLabel(selected, setCodesOptions, "Códigos")
               }
-              searchPlaceholder="Search code..."
+              searchPlaceholder="Buscar código…"
               isSearchable={true}
               isSolid={true}
             />
@@ -167,9 +168,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedSets}
               setSelected={setSelectedSets}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Sets"
+                oneLabel(selected, setOptions, "Sets")
               }
-              searchPlaceholder="Search set..."
+              searchPlaceholder="Buscar set…"
               isSearchable={true}
               isSolid={true}
             />
@@ -179,9 +180,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedAltArts}
               setSelected={setSelectedAltArts}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Alt arts"
+                oneLabel(selected, altArtOptions, "Versiones")
               }
-              searchPlaceholder="Search alt arts..."
+              searchPlaceholder="Buscar versión…"
               isSolid={true}
             />
 
@@ -190,9 +191,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedRarities}
               setSelected={setSelectedRarities}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Rarity"
+                oneLabel(selected, rarityOptions, "Rareza")
               }
-              searchPlaceholder="Search rarity..."
+              searchPlaceholder="Buscar rareza…"
               isSolid={true}
             />
 
@@ -239,9 +240,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedCategories}
               setSelected={setSelectedCategories}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Type"
+                oneLabel(selected, categoryOptions, "Tipo")
               }
-              searchPlaceholder="Search type..."
+              searchPlaceholder="Buscar tipo…"
               isSolid={true}
               disabledOptions={disabledTypes}
             />
@@ -251,9 +252,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedColors}
               setSelected={setSelectedColors}
               buttonLabel="Color"
-              searchPlaceholder="Search color"
+              searchPlaceholder="Buscar color"
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Color"
+                oneLabel(selected, colorOptions, "Color")
               }
               isColor={true}
               isSolid={true}
@@ -265,9 +266,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedCosts}
               setSelected={setSelectedCosts}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Cost"
+                oneLabel(selected, costOptions, "Costo")
               }
-              searchPlaceholder="Search cost..."
+              searchPlaceholder="Buscar costo…"
               isSearchable={true}
               isSolid={true}
             />
@@ -276,9 +277,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedPower}
               setSelected={setSelectedPower}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Power"
+                oneLabel(selected, powerOptions, "Poder")
               }
-              searchPlaceholder="Search power..."
+              searchPlaceholder="Buscar poder…"
               isSearchable={true}
               isSolid={true}
             />
@@ -296,9 +297,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedEffects}
               setSelected={setSelectedEffects}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Effects"
+                oneLabel(selected, effectsOptions, "Efectos")
               }
-              searchPlaceholder="Search effect..."
+              searchPlaceholder="Buscar efecto…"
               isSearchable={true}
               isSolid={true}
             />
@@ -307,7 +308,7 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               options={triggerOptions}
               selected={selectedTrigger}
               setSelected={setSelectedTrigger}
-              buttonLabel="Trigger"
+              buttonLabel="Activador"
               isColor={false}
               isSolid={true}
             />
@@ -317,9 +318,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedTypes}
               setSelected={setSelectedTypes}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Family"
+                oneLabel(selected, typesOptions, "Familia")
               }
-              searchPlaceholder="Search family..."
+              searchPlaceholder="Buscar familia…"
               isSearchable={true}
               isSolid={true}
             />
@@ -329,9 +330,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedAttributes}
               setSelected={setSelectedAttributes}
               displaySelectedAs={(selected) =>
-                selected.length === 1 ? selected[0] : "Attribute"
+                oneLabel(selected, atributeOptions, "Atributo")
               }
-              searchPlaceholder="Search attribute..."
+              searchPlaceholder="Buscar atributo…"
               isSolid={true}
             />
       </>
@@ -345,7 +346,7 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
         >
           {hideHeader ? null : (
           <div className="px-3 py-2.5 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
-            <h2 className="text-sm font-semibold text-slate-700">Filters</h2>
+            <h2 className="text-sm font-semibold text-slate-700">Filtros</h2>
             {hasActiveFilters && (
               <button
                 type="button"
@@ -353,7 +354,7 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
                 className="flex items-center gap-1 text-xs font-medium text-red-500 hover:text-red-600"
               >
                 <FilterX className="h-3.5 w-3.5" />
-                Clear
+                Quitar
               </button>
             )}
           </div>
@@ -377,7 +378,7 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
         >
           {/* Header */}
           <div className="p-4 border-b border-border flex items-center justify-between bg-black text-white">
-            <h2 className="text-xl font-semibold">Filters</h2>
+            <h2 className="text-xl font-semibold">Filtros</h2>
             <button
               type="button"
               className="hover:bg-accent hover:text-accent-foreground p-2 rounded-md"
@@ -404,7 +405,7 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               onClick={clearAll}
             >
               <FilterX className="h-4 w-4" />
-              Clear filters
+              Quitar filtros
             </Button>
             <Button
               className="w-full !bg-[#2463eb]"
@@ -412,7 +413,7 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               onClick={() => setIsOpen(false)}
             >
               <X className="h-4 w-4" />
-              Close
+              Cerrar
             </Button>
           </div>
         </div>

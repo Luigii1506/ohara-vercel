@@ -32,6 +32,7 @@ import {
   Copy,
   FolderOpen,
   ShoppingBag,
+  PackageCheck,
   AlertTriangle,
   Calendar,
   RefreshCw,
@@ -210,6 +211,8 @@ const NavBar = () => {
   // Items que van en el menú "More" en pantallas medianas
   const secondaryMenuItems: MenuItem[] = [
     { href: "/master-sets", label: "Cameos", icon: Users, priority: 5 },
+    // Cartas compradas en las carpetas (con cuenta, o buscando su usuario si compró sin cuenta).
+    { href: "/compras", label: "Mis compras", icon: PackageCheck, priority: 5 },
     { href: "/proxies", label: "Proxies", icon: Copy, priority: 5 },
     { href: "/products", label: "Products", icon: ShoppingBag, priority: 6 },
     // Mercado: análisis de mercado, solo admin.

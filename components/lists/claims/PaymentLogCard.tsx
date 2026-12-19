@@ -111,6 +111,7 @@ function EventRow({ e }: { e: PaymentEventRow }) {
       <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-slate-500">
         <span>{dateTime(e.at)}</span>
         {e.checkoutId ? <span>cobro #{e.checkoutId}</span> : null}
+        {e.accountLabel ? <span className="font-semibold text-[#009EE3]">{e.accountLabel}</span> : null}
         {e.amount !== null ? <span>{pesos(e.amount)}</span> : null}
         {e.mpStatus ? <span>MP: {e.mpStatus}</span> : null}
         {e.source === "webhook" && e.topic && e.topic !== "payment" ? <span>tipo: {e.topic.replace(/^ipn:/, "")}</span> : null}

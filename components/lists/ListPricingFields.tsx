@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DollarSign, Loader2, Tag } from "lucide-react";
+import { CreditCard, DollarSign, Loader2, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,6 +19,8 @@ export type ListPricingValue = {
   priceSource: ListPriceSource;
   minPriceOn: boolean;
   minPrice: string;
+  /** Cuenta de Mercado Pago que recibe el dinero (null = la principal). */
+  mpAccount: string | null;
 };
 
 export const DEFAULT_LIST_PRICING: ListPricingValue = {
@@ -28,6 +30,7 @@ export const DEFAULT_LIST_PRICING: ListPricingValue = {
   priceSource: "median",
   minPriceOn: false,
   minPrice: "",
+  mpAccount: null,
 };
 
 /** Lo que va al body de POST/PUT /api/lists. */
@@ -38,6 +41,7 @@ export function pricingPayload(value: ListPricingValue) {
     exchangeRateAuto: value.displayCurrency === "MXN" && value.exchangeRateAuto,
     priceSource: value.priceSource,
     minPrice: value.minPriceOn && Number(value.minPrice) > 0 ? Number(value.minPrice) : null,
+    mpAccount: value.mpAccount,
   };
 }
 
@@ -66,6 +70,23 @@ export function ListPricingFields({
   const set = (patch: Partial<ListPricingValue>) => onChange({ ...value, ...patch });
   const [today, setToday] = useState<{ rate: number; source: string; date: string | null } | null>(null);
   const [loadingRate, setLoadingRate] = useState(false);
+  const [accounts, setAccounts] = useState<
+    { key: string; value: string | null; label: string; ready: boolean; webhookSecret: boolean }[] | null
+  >(null);
+
+  // Cuentas de Mercado Pago configuradas en Vercel (solo nombres, nunca tokens).
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/mercadopago/accounts")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.accounts)) setAccounts(data.accounts);
+      })
+      .catch(() => null);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Tipo de cambio del día (para «Automático» y como sugerencia).
   useEffect(() => {
@@ -210,6 +231,54 @@ export function ListPricingFields({
             </div>
           ) : null}
         </div>
+      </div>
+
+      {/* Cuenta de Mercado Pago */}
+      <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <CreditCard className="h-4 w-4 text-[#009EE3]" />
+          <h3 className="font-medium text-gray-900">Cuenta de Mercado Pago</h3>
+        </div>
+        {accounts === null ? (
+          <p className="text-xs text-gray-500">Cargando cuentas…</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {accounts
+                .filter((account) => account.ready || account.value === value.mpAccount)
+                .map((account) => {
+                  const active = (value.mpAccount ?? null) === account.value;
+                  return (
+                    <Button
+                      key={account.key}
+                      type="button"
+                      variant={active ? "default" : "outline"}
+                      disabled={!account.ready}
+                      onClick={() => set({ mpAccount: account.value })}
+                      className={`h-auto min-h-12 flex-col items-start gap-0.5 whitespace-normal px-3 py-2 text-left ${
+                        active ? "bg-[#009EE3] text-white hover:bg-[#0089c7]" : "text-gray-700 hover:bg-gray-50"
+                      }`}
+                    >
+                      <span className="text-sm font-semibold">{account.label}</span>
+                      <span className={`text-[11px] font-normal ${active ? "text-sky-100" : "text-gray-500"}`}>
+                        {!account.ready
+                          ? "Sin token en Vercel"
+                          : account.webhookSecret
+                            ? account.value
+                              ? `Cuenta ${account.key}`
+                              : "Principal"
+                            : "Falta la clave del webhook"}
+                      </span>
+                    </Button>
+                  );
+                })}
+            </div>
+            <p className="text-xs text-gray-500">
+              El dinero de las ventas de esta carpeta llega a esta cuenta. Los cobros que ya se crearon se quedan
+              con la cuenta con la que se hicieron.
+            </p>
+          </>
+        )}
       </div>
     </div>
   );

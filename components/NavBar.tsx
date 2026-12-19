@@ -32,6 +32,7 @@ import {
   Copy,
   FolderOpen,
   ShoppingBag,
+  Store,
   PackageCheck,
   ArrowRightLeft,
   AlertTriangle,
@@ -204,6 +205,8 @@ const NavBar = () => {
   // Menú principal reorganizado por prioridad
   const mainMenuItems: MenuItem[] = [
     { href: "/", label: t("nav.home"), icon: Home, priority: 1 },
+    // Todo lo de la tienda en un solo link: live, carpetas a la venta, Mystery, compras y envío.
+    { href: "/tienda", label: "Tienda", icon: Store, priority: 1 },
     { href: "/deckbuilder", label: t("nav.deckbuilder"), icon: Layers, priority: 2 },
     { href: "/events", label: t("nav.events"), icon: Calendar, priority: 3 },
     { href: "/tournaments", label: t("nav.tournaments"), icon: Trophy, priority: 4 },

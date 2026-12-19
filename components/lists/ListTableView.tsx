@@ -32,6 +32,8 @@ export interface TableListCard {
   isSold?: boolean;
   /** Vendiéndose / reservada / tuya / en tu carrito (carpeta de venta). */
   claimBadge?: ClaimBadge | null;
+  /** Solo el dueño: vendida y todavía sin empacar. */
+  toPack?: boolean;
   card: CardWithCollectionData;
 }
 
@@ -264,7 +266,11 @@ export default function ListTableView<T extends TableListCard>({
   };
 
   const statusBadge = (listCard: T) =>
-    listCard.isSold ? (
+    listCard.isSold && listCard.toPack ? (
+      <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-950">
+        Vendida · Por empacar
+      </span>
+    ) : listCard.isSold ? (
       <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
         Vendida
       </span>

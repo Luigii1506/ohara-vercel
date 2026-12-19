@@ -70,6 +70,8 @@ interface ListCard {
   soldPrice?: number | string | null;
   /** Apartada / tuya / en espera (carpeta de venta). */
   claimBadge?: ClaimBadge | null;
+  /** Solo el dueño: vendida y todavía sin empacar (borde amarillo). */
+  toPack?: boolean;
   card: CardWithCollectionData;
 }
 
@@ -222,10 +224,12 @@ const ListDetailPage = () => {
   const displayedCards: ListCard[] = useMemo(() => {
     const base = viewingSnapshotId ? snapshotCards : list?.cards ?? [];
     const cartIds = new Set(claimsView?.isOwner ? [] : claims.cart);
+    const toPackIds = new Set((claimsView?.toPack ?? []).map((item) => item.listCardId));
     return base.map((listCard) => ({
       ...listCard,
       salePrice: saleValueOf(listCard),
       ...(claimsView ? { claimBadge: claimBadgeOf(claimsView.cards[listCard.id], cartIds.has(listCard.id)) } : {}),
+      ...(toPackIds.has(listCard.id) ? { toPack: true } : {}),
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewingSnapshotId, snapshotCards, list?.cards, claimsView, claims.cart, activeSource, list?.minPrice, list?.exchangeRate, list?.displayCurrency]);
@@ -987,6 +991,14 @@ const ListDetailPage = () => {
                         <div className="pointer-events-none absolute inset-x-[-15%] top-[38%] -rotate-[18deg] bg-slate-900/85 py-1 text-center text-[10px] font-black uppercase tracking-widest text-white shadow-md">
                           Vendida
                         </div>
+                      )}
+                      {listCard.isSold && listCard.toPack && (
+                        <>
+                          <div className="pointer-events-none absolute inset-0 ring-4 ring-inset ring-amber-400" />
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-amber-400 py-1 text-center text-[10px] font-black uppercase tracking-wider text-slate-950">
+                            Por empacar
+                          </div>
+                        </>
                       )}
                       {listCard.claimBadge && !listCard.isSold && (
                         <ClaimRibbon badge={listCard.claimBadge} />

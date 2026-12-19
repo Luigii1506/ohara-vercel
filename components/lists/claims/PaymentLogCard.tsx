@@ -90,8 +90,18 @@ function Health({ data }: { data: PaymentEventsSummary }) {
   }
 }
 
+/**
+ * Copia del aviso en el formato viejo de Mercado Pago (IPN, `?topic=…&id=…`): llega junto a cada aviso nuevo y se firma
+ * distinto. Antes se rechazaba (401, «la firma no coincide») y parecía que la clave estaba mal; no lo está.
+ */
+const isLegacyCopy = (e: PaymentEventRow) =>
+  e.source === "webhook" && ((e.topic ?? "").startsWith("ipn:") || (e.outcome === "rejected" && !e.action));
+
+const LEGACY = { label: "Copia (formato viejo)", className: "bg-slate-100 text-slate-500" };
+
 function EventRow({ e }: { e: PaymentEventRow }) {
-  const o = OUTCOME[e.outcome] ?? OUTCOME.seen;
+  const legacy = isLegacyCopy(e);
+  const o = legacy ? LEGACY : OUTCOME[e.outcome] ?? OUTCOME.seen;
   return (
     <li className="flex flex-col gap-1 rounded-lg bg-slate-50 px-2.5 py-2">
       <div className="flex items-center justify-between gap-2">
@@ -103,10 +113,14 @@ function EventRow({ e }: { e: PaymentEventRow }) {
         {e.checkoutId ? <span>cobro #{e.checkoutId}</span> : null}
         {e.amount !== null ? <span>{pesos(e.amount)}</span> : null}
         {e.mpStatus ? <span>MP: {e.mpStatus}</span> : null}
-        {e.source === "webhook" && e.topic && e.topic !== "payment" ? <span>tipo: {e.topic}</span> : null}
-        {e.httpStatus && e.httpStatus !== 200 ? <span>respondimos {e.httpStatus}</span> : null}
+        {e.source === "webhook" && e.topic && e.topic !== "payment" ? <span>tipo: {e.topic.replace(/^ipn:/, "")}</span> : null}
+        {e.httpStatus && e.httpStatus !== 200 && !legacy ? <span>respondimos {e.httpStatus}</span> : null}
       </div>
-      {e.detail ? <span className="text-[11px] text-slate-600">{e.detail}</span> : null}
+      {legacy ? (
+        <span className="text-[11px] text-slate-500">Mercado Pago manda cada aviso dos veces; esta copia no se usa (el aviso nuevo sí).</span>
+      ) : e.detail ? (
+        <span className="text-[11px] text-slate-600">{e.detail}</span>
+      ) : null}
     </li>
   );
 }

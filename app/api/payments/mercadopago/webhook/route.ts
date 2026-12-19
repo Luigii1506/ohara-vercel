@@ -16,7 +16,8 @@ import { logPaymentEvent } from "@/lib/payments/events";
  * Responde 200 rápido; si algo falla responde 500 para que Mercado Pago reintente.
  *
  * Cada aviso queda en el registro de dinero (`PaymentEvent`, «Ventas» → Ajustes):
- * aceptado, ignorado (otro tipo de aviso) o rechazado (firma), sin guardar la firma.
+ * aceptado, ignorado (otro tipo de aviso o copia en formato viejo IPN) o rechazado
+ * (firma), sin guardar la firma.
  */
 export async function POST(request: NextRequest) {
   const url = request.nextUrl;
@@ -27,6 +28,24 @@ export async function POST(request: NextRequest) {
     (body?.data as { id?: unknown } | undefined)?.id ?? url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? ""
   );
   const shortId = dataId.slice(0, 40) || null;
+
+  // Formato viejo (IPN): `?topic=payment&id=…` sin `type` ni `data.id`. Mercado Pago lo manda COPIA de cada aviso
+  // nuevo al notification_url del cobro y lo firma distinto (nuestra firma nunca le cuadra). No se procesa: el aviso
+  // nuevo del mismo pago sí trae firma válida (y si faltara, la revisión automática lo confirma). Solo queda anotado.
+  const legacyTopic = url.searchParams.get("topic") ?? (typeof body?.topic === "string" ? body.topic : null);
+  if (!body?.type && !url.searchParams.get("type") && !url.searchParams.get("data.id") && legacyTopic) {
+    await logPaymentEvent({
+      source: "webhook",
+      outcome: "ignored",
+      topic: `ipn:${legacyTopic}`.slice(0, 60),
+      action,
+      signature: null,
+      httpStatus: 200,
+      paymentId: shortId,
+      detail: "Copia en formato viejo de Mercado Pago (IPN): se usa el aviso nuevo, que sí trae firma",
+    });
+    return NextResponse.json({ ok: true, ignored: true, legacy: true });
+  }
 
   const signature = verifyWebhookSignature({
     signature: request.headers.get("x-signature"),

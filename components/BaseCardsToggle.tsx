@@ -111,7 +111,7 @@ export default function BaseCardsToggle({
 
         {/* Label - hidden on mobile, visible on sm+ */}
         <span className="hidden sm:inline whitespace-nowrap">
-          {isActive ? "Base" : "All"}
+          {isActive ? "Normales" : "Todas"}
         </span>
       </button>
     </div>

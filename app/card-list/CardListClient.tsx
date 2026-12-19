@@ -1983,7 +1983,7 @@ const CardListClient = ({
             }}
             disabled={isRefreshing || isSyncing}
             className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-all text-gray-700 font-medium text-sm group border border-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-label="Refresh cards"
+            aria-label="Actualizar cartas"
             title={
               lastUpdated
                 ? `Last updated: ${lastUpdated.toLocaleTimeString()}`
@@ -1998,7 +1998,7 @@ const CardListClient = ({
               }`}
             />
             <span className="hidden lg:inline">
-              {isSyncing ? "Syncing..." : "Refresh"}
+              {isSyncing ? "Actualizando…" : "Actualizar"}
             </span>
           </button>
 

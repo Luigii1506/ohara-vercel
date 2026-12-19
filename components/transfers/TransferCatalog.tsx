@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Loader2, Minus, Plus, Search, SlidersHorizontal, X, ZoomIn } from "lucide-react";
+import { ArrowUpDown, Check, ChevronDown, Layers, Loader2, Minus, Plus, Search, SlidersHorizontal, X, ZoomIn } from "lucide-react";
 import LazyImage from "@/components/LazyImage";
 import FiltersSidebar from "@/components/FiltersSidebar";
-import BaseCardsToggle from "@/components/BaseCardsToggle";
-import SortSelect, { type SortOption } from "@/components/SortSelect";
+import { ShopSheet, display } from "@/components/shop/kit";
 import { usePaginatedCards, useCardsCount } from "@/hooks/useCards";
 import { useRegion } from "@/components/region/RegionProvider";
 import { sortByCollectionOrder } from "@/lib/cards/sort";
@@ -23,7 +22,10 @@ export type CatalogTile = { id: number; code: string; name: string; src: string;
 
 const PAGE_SIZE = 60;
 
+type SortOption = { value: string; label: string; description: string };
+
 const SORT_OPTIONS: SortOption[] = [
+  { value: "", label: "Como la colección", description: "OP → EB → ST → promos" },
   { value: "code_asc", label: "Código ↑", description: "OP01-001 → …" },
   { value: "code_desc", label: "Código ↓", description: "… → OP01-001" },
   { value: "name_asc", label: "Nombre A-Z", description: "Por nombre" },
@@ -75,6 +77,7 @@ export default function TransferCatalog({
   const [selectedSort, setSelectedSort] = useState("");
   const [baseOnly, setBaseOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
   const [zoom, setZoom] = useState<CatalogTile | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
@@ -176,6 +179,8 @@ export default function TransferCatalog({
     selectedCodes.length +
     selectedAltArts.length;
 
+  const sortLabel = SORT_OPTIONS.find((option) => option.value === selectedSort)?.label ?? "Orden";
+
   const clearFilters = () => {
     setSelectedColors([]);
     setSelectedRarities([]);
@@ -197,14 +202,14 @@ export default function TransferCatalog({
   return (
     <section className="flex min-w-0 flex-col gap-3">
       {/* Buscar + filtros: se quedan arriba al bajar */}
-      <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2 border-b border-black/5 bg-[#f5f5f2]/95 px-4 pb-3 pt-3 backdrop-blur sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-2xl lg:border lg:bg-white/90 lg:px-3 lg:shadow-sm">
-        <div className="flex items-center gap-2 rounded-2xl bg-white px-3 ring-1 ring-black/10 focus-within:ring-2 focus-within:ring-zinc-900 lg:bg-zinc-50">
+      <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2 border-b border-white/10 bg-[#0E0E0E]/90 px-4 pb-3 pt-3 backdrop-blur sm:-mx-8 sm:px-8 lg:mx-0 lg:rounded-2xl lg:border-2 lg:border-[#2a2a2a] lg:bg-[#181818]/95 lg:px-3">
+        <div className="flex items-center gap-2 rounded-xl bg-white px-3 ring-2 ring-transparent transition focus-within:ring-[#E0FF1A]">
           <Search className="h-4 w-4 shrink-0 text-zinc-400" />
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Busca por nombre, código o efecto…"
-            className="h-11 min-w-0 flex-1 bg-transparent text-[15px] text-zinc-900 placeholder:text-zinc-400 focus:outline-none"
+            className="h-11 min-w-0 flex-1 bg-transparent text-[15px] font-bold text-neutral-900 placeholder:font-semibold placeholder:text-neutral-400 focus:outline-none"
             enterKeyHint="search"
           />
           {search ? (
@@ -217,29 +222,42 @@ export default function TransferCatalog({
           <button
             type="button"
             onClick={() => setFiltersOpen(true)}
-            className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold transition active:scale-95 ${
-              totalFilters ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+            className={`shop-press inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-black transition ${
+              totalFilters ? "bg-[#E0FF1A] text-[#0E0E0E]" : "bg-white/10 text-white hover:bg-white/15"
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
             Filtros
             {totalFilters ? (
-              <span className="grid h-5 min-w-[20px] place-items-center rounded-full bg-amber-300 px-1.5 text-[11px] font-bold text-zinc-950">
+              <span className="grid h-5 min-w-[20px] place-items-center rounded-full bg-[#0E0E0E] px-1.5 text-[11px] font-black text-[#E0FF1A]">
                 {totalFilters}
               </span>
             ) : null}
           </button>
-          {totalFilters ? (
-            <button type="button" onClick={clearFilters} className="text-xs font-semibold text-zinc-500 underline-offset-2 hover:underline">
-              Quitar
-            </button>
-          ) : null}
-          <BaseCardsToggle isActive={baseOnly} onToggle={() => setBaseOnly(!baseOnly)} />
-          <div className="ml-auto">
-            <SortSelect options={SORT_OPTIONS} selected={selectedSort} setSelected={setSelectedSort} buttonLabel="Orden" />
-          </div>
+          <button
+            type="button"
+            onClick={() => setBaseOnly(!baseOnly)}
+            aria-pressed={!baseOnly}
+            className={`shop-press inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-black transition ${
+              baseOnly ? "bg-white/10 text-white/70 hover:bg-white/15" : "bg-white/10 text-white hover:bg-white/15"
+            }`}
+            title={baseOnly ? "Solo se ven las versiones normales" : "Se ven normales y alternas"}
+          >
+            <Layers className="h-4 w-4" />
+            {baseOnly ? "Solo normales" : "Con alternas"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSortOpen(true)}
+            className="shop-press ml-auto inline-flex h-10 min-w-0 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-sm font-black text-white transition hover:bg-white/15"
+          >
+            <ArrowUpDown className="h-4 w-4 shrink-0" />
+            <span className="hidden truncate sm:inline">{sortLabel}</span>
+            <span className="sm:hidden">Orden</span>
+            <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
+          </button>
         </div>
-        <p className="text-[11px] font-medium text-zinc-500">
+        <p className="block text-xs font-bold text-white/55">
           {typeof total === "number" ? `${total.toLocaleString("es-MX")} cartas` : "Cargando cartas…"}
           {isFetching && !isLoading ? <Loader2 className="ml-1.5 inline h-3 w-3 animate-spin" /> : null}
         </p>
@@ -248,13 +266,14 @@ export default function TransferCatalog({
       {isLoading && !tiles.length ? (
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5">
           {Array.from({ length: 15 }).map((_, index) => (
-            <div key={index} className="aspect-[63/88] animate-pulse rounded-xl bg-zinc-200/80" />
+            <div key={index} className="shop-shimmer aspect-[63/88] rounded-xl" />
           ))}
         </div>
       ) : !tiles.length ? (
-        <div className="rounded-3xl bg-white px-6 py-14 text-center ring-1 ring-black/5">
-          <p className="text-sm font-semibold text-zinc-800">No hay cartas con esos filtros</p>
-          <p className="mt-1 text-xs text-zinc-500">Prueba con otro nombre o quita algún filtro.</p>
+        <div className="rounded-2xl bg-[#181818] px-6 py-14 text-center ring-2 ring-[#2a2a2a]">
+          <p className="text-4xl" aria-hidden>🔎</p>
+          <p className="block mt-2 text-base font-black text-white">No hay cartas con esos filtros</p>
+          <p className="block mt-1 text-sm font-bold text-white/55">Prueba con otro nombre o quita algún filtro.</p>
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5">
@@ -267,8 +286,8 @@ export default function TransferCatalog({
                   onClick={() => onAdd(tile)}
                   className={`block w-full overflow-hidden rounded-xl transition active:scale-[0.97] ${
                     picked
-                      ? "ring-[3px] ring-amber-400 ring-offset-2 ring-offset-[#f5f5f2]"
-                      : "shadow-sm ring-1 ring-black/5 hover:-translate-y-0.5 hover:shadow-md"
+                      ? "-translate-y-0.5 ring-[3px] ring-[#E0FF1A] ring-offset-2 ring-offset-[#0E0E0E]"
+                      : "ring-1 ring-white/10 hover:-translate-y-1"
                   }`}
                   aria-label={`Agregar ${tile.name} ${tile.code}`}
                 >
@@ -290,29 +309,29 @@ export default function TransferCatalog({
                   <ZoomIn className="h-3.5 w-3.5" />
                 </button>
                 {picked ? (
-                  <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between rounded-full bg-zinc-950/90 p-0.5 text-white shadow-lg backdrop-blur">
+                  <div className="shop-pop absolute inset-x-1.5 bottom-1.5 flex items-center justify-between rounded-full bg-[#E0FF1A] p-0.5 text-[#0E0E0E] shadow-lg">
                     <button
                       type="button"
                       onClick={() => onSetQty(tile.id, picked.quantity - 1)}
-                      className="grid h-7 w-7 place-items-center rounded-full hover:bg-white/15"
+                      className="grid h-7 w-7 place-items-center rounded-full hover:bg-black/10"
                       aria-label="Una menos"
                     >
                       <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="text-sm font-bold tabular-nums">{picked.quantity}</span>
+                    <span className="text-sm font-black tabular-nums">{picked.quantity}</span>
                     <button
                       type="button"
                       onClick={() => onSetQty(tile.id, Math.min(TRANSFER_MAX_QTY, picked.quantity + 1))}
-                      className="grid h-7 w-7 place-items-center rounded-full hover:bg-white/15"
+                      className="grid h-7 w-7 place-items-center rounded-full hover:bg-black/10"
                       aria-label="Una más"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 ) : null}
-                <p className="block mt-1 truncate px-0.5 text-[11px] font-semibold text-zinc-500">
+                <p className="mt-1.5 block truncate px-0.5 text-[11px] font-bold text-white/55">
                   {tile.code}
-                  {tile.alternateArt ? <span className="text-amber-600"> · {tile.alternateArt}</span> : null}
+                  {tile.alternateArt ? <span className="text-[#E0FF1A]"> · {tile.alternateArt}</span> : null}
                 </p>
               </div>
             );
@@ -320,42 +339,122 @@ export default function TransferCatalog({
         </div>
       )}
       <div ref={sentinel} className="flex h-16 items-center justify-center">
-        {isFetchingNextPage ? <Loader2 className="h-5 w-5 animate-spin text-zinc-400" /> : null}
+        {isFetchingNextPage ? <Loader2 className="h-5 w-5 animate-spin text-white/50" /> : null}
       </div>
 
       {filtersOpen ? (
-        <FiltersSidebar
-          isOpen={filtersOpen}
-          setIsOpen={setFiltersOpen}
-          search={search}
-          setSearch={setSearch}
-          selectedColors={selectedColors}
-          setSelectedColors={setSelectedColors}
-          selectedRarities={selectedRarities}
-          setSelectedRarities={setSelectedRarities}
-          selectedCategories={selectedCategories}
-          setSelectedCategories={setSelectedCategories}
-          selectedCounter={selectedCounter}
-          setSelectedCounter={setSelectedCounter}
-          selectedTrigger={selectedTrigger}
-          setSelectedTrigger={setSelectedTrigger}
-          selectedEffects={selectedEffects}
-          setSelectedEffects={setSelectedEffects}
-          selectedTypes={selectedTypes}
-          setSelectedTypes={setSelectedTypes}
-          selectedSets={selectedSets}
-          setSelectedSets={setSelectedSets}
-          selectedCosts={selectedCosts}
-          setSelectedCosts={setSelectedCosts}
-          selectedPower={selectedPower}
-          setSelectedPower={setSelectedPower}
-          selectedAttributes={selectedAttributes}
-          setSelectedAttributes={setSelectedAttributes}
-          selectedAltArts={selectedAltArts}
-          setSelectedAltArts={setSelectedAltArts}
-          selectedCodes={selectedCodes}
-          setSelectedCodes={setSelectedCodes}
-        />
+        <ShopSheet onClose={() => setFiltersOpen(false)} label="Filtros" wide panelClassName="sm:h-[80dvh]">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-neutral-200 px-5 pb-3 pt-3 sm:pt-5">
+            <p className={`block ${display.className} text-2xl leading-none`}>Filtros</p>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              className="grid h-9 w-9 place-items-center rounded-full bg-neutral-100 text-neutral-700 transition hover:bg-neutral-200"
+              aria-label="Cerrar"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <FiltersSidebar
+              variant="inline"
+              hideHeader
+              contentClassName="grid grid-cols-1 gap-2 p-4 sm:grid-cols-2 sm:p-5 [&>*]:min-w-0"
+              isOpen={filtersOpen}
+              setIsOpen={setFiltersOpen}
+              search={search}
+              setSearch={setSearch}
+              selectedColors={selectedColors}
+              setSelectedColors={setSelectedColors}
+              selectedRarities={selectedRarities}
+              setSelectedRarities={setSelectedRarities}
+              selectedCategories={selectedCategories}
+              setSelectedCategories={setSelectedCategories}
+              selectedCounter={selectedCounter}
+              setSelectedCounter={setSelectedCounter}
+              selectedTrigger={selectedTrigger}
+              setSelectedTrigger={setSelectedTrigger}
+              selectedEffects={selectedEffects}
+              setSelectedEffects={setSelectedEffects}
+              selectedTypes={selectedTypes}
+              setSelectedTypes={setSelectedTypes}
+              selectedSets={selectedSets}
+              setSelectedSets={setSelectedSets}
+              selectedCosts={selectedCosts}
+              setSelectedCosts={setSelectedCosts}
+              selectedPower={selectedPower}
+              setSelectedPower={setSelectedPower}
+              selectedAttributes={selectedAttributes}
+              setSelectedAttributes={setSelectedAttributes}
+              selectedAltArts={selectedAltArts}
+              setSelectedAltArts={setSelectedAltArts}
+              selectedCodes={selectedCodes}
+              setSelectedCodes={setSelectedCodes}
+            />
+          </div>
+          <div className="flex shrink-0 gap-2 border-t border-neutral-200 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <button
+              type="button"
+              onClick={clearFilters}
+              disabled={!totalFilters}
+              className="shop-press h-12 rounded-xl bg-neutral-100 px-4 text-sm font-black text-neutral-700 transition hover:bg-neutral-200 disabled:opacity-40"
+            >
+              Quitar filtros
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiltersOpen(false)}
+              className={`shop-press h-12 flex-1 rounded-xl text-lg ${display.className}`}
+              style={{ background: "#E0FF1A", color: "#0E0E0E", boxShadow: "0 0 0 2px #0E0E0E" }}
+            >
+              {typeof total === "number" ? `Ver ${total.toLocaleString("es-MX")} cartas` : "Ver cartas"}
+            </button>
+          </div>
+        </ShopSheet>
+      ) : null}
+
+      {sortOpen ? (
+        <ShopSheet onClose={() => setSortOpen(false)} label="Ordenar cartas">
+          <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-3 sm:pt-5">
+            <p className={`block ${display.className} text-2xl leading-none`}>Ordenar</p>
+            <button
+              type="button"
+              onClick={() => setSortOpen(false)}
+              className="grid h-9 w-9 place-items-center rounded-full bg-neutral-100 text-neutral-700 transition hover:bg-neutral-200"
+              aria-label="Cerrar"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="flex flex-col gap-1.5 overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1">
+            {SORT_OPTIONS.map((option) => {
+              const active = option.value === selectedSort;
+              return (
+                <button
+                  key={option.value || "collection"}
+                  type="button"
+                  onClick={() => {
+                    setSelectedSort(option.value);
+                    setSortOpen(false);
+                  }}
+                  className={`shop-press flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition ${
+                    active ? "bg-[#0E0E0E] text-white" : "hover:bg-neutral-100"
+                  }`}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-black">{option.label}</span>
+                    <span className={`block text-xs font-bold ${active ? "text-white/60" : "text-neutral-500"}`}>{option.description}</span>
+                  </span>
+                  {active ? (
+                    <span className="grid h-7 w-7 place-items-center rounded-full bg-[#E0FF1A] text-[#0E0E0E]">
+                      <Check className="h-4 w-4" />
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </ShopSheet>
       ) : null}
 
       {zoom ? (
@@ -367,10 +466,10 @@ export default function TransferCatalog({
         >
           <div className="flex max-h-full w-full max-w-sm flex-col items-center gap-4" onClick={(event) => event.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={zoom.src} alt={zoom.name} className="max-h-[65vh] w-auto rounded-2xl shadow-2xl" />
+            <img src={zoom.src} alt={zoom.name} className="shop-pop max-h-[65vh] w-auto rounded-2xl" style={{ boxShadow: "0 0 0 3px #fff, 8px 8px 0 3px #E0FF1A" }} />
             <div className="text-center text-white">
-              <p className="text-lg font-bold">{zoom.name}</p>
-              <p className="text-sm text-white/70">
+              <p className="block text-xl font-black">{zoom.name}</p>
+              <p className="block text-sm text-white/70">
                 {zoom.code}
                 {zoom.alternateArt ? ` · ${zoom.alternateArt}` : ""}
               </p>
@@ -382,7 +481,7 @@ export default function TransferCatalog({
                   onAdd(zoom);
                   setZoom(null);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-5 py-2.5 text-sm font-bold text-zinc-950 hover:bg-amber-200"
+                className="shop-press inline-flex items-center gap-1.5 rounded-xl bg-[#E0FF1A] px-5 py-2.5 text-sm font-black text-[#0E0E0E]"
               >
                 {selected.has(zoom.id) ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                 {selected.has(zoom.id) ? "Una más" : "Agregar"}
@@ -390,7 +489,7 @@ export default function TransferCatalog({
               <button
                 type="button"
                 onClick={() => setZoom(null)}
-                className="rounded-full bg-white/10 px-5 py-2.5 text-sm font-semibold text-white ring-1 ring-white/20 hover:bg-white/20"
+                className="shop-press rounded-xl bg-white/10 px-5 py-2.5 text-sm font-black text-white ring-2 ring-white/20 hover:bg-white/20"
               >
                 Cerrar
               </button>

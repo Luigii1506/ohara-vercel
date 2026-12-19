@@ -391,22 +391,22 @@ export default function MultiSelect({
                         getEffectsStyles(option.value) as React.CSSProperties
                       }
                     >
-                      {option.label === "Counter" && (
+                      {option.value === "Counter" && (
                         <RayoIcon color="#f2e847" size="20" />
                       )}
-                      {option.label === "Special" && (
+                      {option.value === "Special" && (
                         <SpecialIcon size="20" color="#b63d88" />
                       )}
-                      {option.label === "Ranged" && (
+                      {option.value === "Ranged" && (
                         <RangedIcons size="20" color="#d43f42" />
                       )}
-                      {option.label === "Wisdom" && (
+                      {option.value === "Wisdom" && (
                         <WisdomIcons size="20" color="#05a576" />
                       )}
-                      {option.label === "Slash" && (
+                      {option.value === "Slash" && (
                         <SlashIcon size="20" color="#0080a5" />
                       )}
-                      {option.label === "Strike" && (
+                      {option.value === "Strike" && (
                         <StrikeIcon size="20" color="#deaa08" />
                       )}
                       <span

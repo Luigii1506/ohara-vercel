@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { matchColonia } from "@/lib/shipping/colonia";
+import { fieldCls } from "@/components/shop/kit";
 
 /**
  * C.P. → colonias oficiales de Correos de México (/api/envio/cp). SOLO se elige de la lista (dueño
  * 2026-12-19: nada de «No aparece mi colonia»; J&T solo acepta las de su C.P.). Escribirla a mano solo
  * si el C.P. no está en el catálogo (no hay lista).
  */
-const inputCls = "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-slate-900 sm:text-sm";
+const inputCls = fieldCls;
 
 type CpInfo = { state: string; city?: string; municipality?: string; colonias: string[]; found: boolean };
 
@@ -76,7 +77,7 @@ export function ColoniaPicker({
         <select
           value={colonias.includes(value) ? value : ""}
           onChange={(e) => onChange(e.target.value)}
-          className={`${inputCls} ${error ? "border-rose-400" : ""}`}
+          className={`${inputCls} ${error ? "ring-[#FF3B3B]" : ""}`}
         >
           <option value="">Elige tu colonia ({colonias.length})…</option>
           {colonias.map((name) => (
@@ -87,11 +88,11 @@ export function ColoniaPicker({
         </select>
       ) : (
         <>
-          <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Escribe tu colonia" className={`${inputCls} ${error ? "border-rose-400" : ""}`} />
-          <span className="text-xs text-amber-700">No encontramos ese C.P. en el catálogo de Correos: revísalo.</span>
+          <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Escribe tu colonia" className={`${inputCls} ${error ? "ring-[#FF3B3B]" : ""}`} />
+          <span className="block text-xs text-amber-700">No encontramos ese C.P. en el catálogo de Correos: revísalo.</span>
         </>
       )}
-      {colonias.length ? <span className="text-xs text-slate-500">¿No aparece tu colonia? Revisa tu código postal.</span> : null}
+      {colonias.length ? <span className="text-xs font-bold text-neutral-500">¿No aparece tu colonia? Revisa tu código postal.</span> : null}
       {info?.found && (info.city || info.state) ? (
         <span className="flex items-center gap-1 text-xs text-slate-500">
           <Check className="h-3.5 w-3.5 text-emerald-600" />

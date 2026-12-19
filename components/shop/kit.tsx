@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Lilita_One, Nunito } from "next/font/google";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 /**
  * Kit visual de la tienda pública (dueño 2026-12-19: «todas las secciones con el
@@ -405,6 +406,7 @@ export function ShopSheet({
   label,
   wide = false,
   accent = LIME,
+  panelClassName = "",
 }: {
   children: ReactNode;
   onClose: () => void;
@@ -412,6 +414,7 @@ export function ShopSheet({
   label?: string;
   wide?: boolean;
   accent?: string;
+  panelClassName?: string;
 }) {
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -426,7 +429,10 @@ export function ShopSheet({
     };
   }, [onClose]);
 
-  return (
+  // Siempre en <body>: dentro de una barra con blur/transform el «fixed» se pegaba a la
+  // barra (el panel salía desde el botón y no desde abajo de la pantalla).
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div
       className={`${body.className} fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6`}
       role="dialog"
@@ -439,13 +445,14 @@ export function ShopSheet({
       <div
         className={`shop-sheet relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white text-neutral-900 sm:rounded-[28px] ${
           wide ? "sm:max-w-3xl" : "sm:max-w-lg"
-        }`}
+        } ${panelClassName}`}
         style={{ boxShadow: `0 0 0 3px ${INK}, 8px 8px 0 3px ${accent}` }}
       >
         <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-neutral-300 sm:hidden" aria-hidden />
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

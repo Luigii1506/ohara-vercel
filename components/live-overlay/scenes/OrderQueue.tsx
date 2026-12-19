@@ -478,7 +478,7 @@ export function useShoutouts(
     setShown(next);
     setPending(queue.current.length);
     onShowRef.current(next);
-    playOverlaySfx(next.kind === "sub" ? "levelup" : "coin");
+    playOverlaySfx(next.kind === "sub" ? "levelup" : next.kind === "trade" ? "ding" : "coin");
     timer.current = window.setTimeout(() => setShown(null), LIVE_OVERLAY_SHOUTOUT_MS);
   }, [shown, blocked, pending]);
 
@@ -490,6 +490,7 @@ const formatTip = (amount: number) =>
   `$${amount.toLocaleString("es-MX", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
 export function ShoutoutCard({ shoutout, className = "" }: { shoutout: LiveOverlayShoutout; className?: string }) {
+  if (shoutout.kind === "trade") return <TradeBanner shoutout={shoutout} className={className} />;
   const sub = shoutout.kind === "sub";
   return (
     // Centrada en la zona segura, igual que los avisos de la fila.
@@ -534,6 +535,66 @@ export function ShoutoutCard({ shoutout, className = "" }: { shoutout: LiveOverl
             </span>
           </>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Intercambio (/intercambios o «!cambio»): franja chica arriba de la zona segura,
+ * unos segundos, para que el dueño se entere en el live. «@a le dio a @b» + cartas.
+ */
+function TradeBanner({ shoutout, className = "" }: { shoutout: LiveOverlayShoutout; className?: string }) {
+  const cards = shoutout.cards ?? [];
+  const total = shoutout.cardCount ?? cards.reduce((sum, card) => sum + card.quantity, 0);
+  const first = cards[0];
+  const label = first
+    ? `${first.quantity > 1 ? `${first.quantity}× ` : ""}${first.code}${total > first.quantity ? ` +${total - first.quantity}` : ""}`
+    : `${total} carta${total === 1 ? "" : "s"}`;
+  return (
+    <div
+      className={`${className} pointer-events-none absolute z-[56] flex justify-center`}
+      style={{ left: SAFE_ZONE.left, top: SAFE_ZONE.top + 8, width: SAFE_ZONE.width }}
+    >
+      <div
+        key={shoutout.id}
+        className="flex max-w-full items-center gap-3 rounded-[20px] border-[4px] py-2 pl-2 pr-4"
+        style={{
+          background: PALM.ink,
+          borderColor: PALM.ink,
+          boxShadow: stickerShadow(6),
+          animation: `overlay-queue-announce ${LIVE_OVERLAY_SHOUTOUT_MS}ms cubic-bezier(0.34,1.4,0.5,1) forwards`,
+        }}
+      >
+        <div className="flex shrink-0 items-center">
+          <QueueAvatar item={shoutout} size={46} ring={PALM.lime} />
+          <span className="z-10 -mx-1.5 grid h-7 w-7 place-items-center rounded-full text-[16px] leading-none" style={{ background: PALM.lime, color: PALM.ink }}>
+            ➜
+          </span>
+          <QueueAvatar item={{ username: shoutout.to ?? "?", avatarUrl: shoutout.toAvatarUrl ?? null }} size={46} ring={VIP} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-[14px] uppercase leading-none tracking-wide" style={{ color: PALM.lime }}>
+            🔁 ¡Intercambio!
+          </span>
+          <span className="max-w-[300px] truncate text-[22px] leading-none" style={{ color: PALM.white, ...outlinedText(2, 2) }}>
+            {handle(shoutout.username)} <span style={{ color: PALM.lime }}>→</span> <span style={{ color: VIP }}>{handle(shoutout.to ?? "?")}</span>
+          </span>
+          <span className="max-w-[300px] truncate text-[16px] leading-none tabular-nums" style={{ color: PALM.white }}>
+            {label}
+            {first && total === first.quantity ? <span style={{ opacity: 0.75 }}> · {first.name}</span> : null}
+          </span>
+        </div>
+        {first?.src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={first.src}
+            alt=""
+            onError={(event) => (event.currentTarget.style.display = "none")}
+            className="h-[64px] w-auto shrink-0 rounded-[5px] border-2 object-cover"
+            style={{ borderColor: PALM.white }}
+          />
+        ) : null}
       </div>
     </div>
   );

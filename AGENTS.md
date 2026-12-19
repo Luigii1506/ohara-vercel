@@ -355,6 +355,29 @@ carpeta.
 
 ---
 
+## 🔁 Intercambios (`/intercambios` + «!cambio» en el chat)
+
+La gente del live se regala o se vende cartas entre sí (dueño 2026-12-19). **Solo es DAR cartas** (no hay ida y vuelta)
+y el que recibe **no confirma**. `lib/transfers/` (`index.ts` servidor, `command.ts` puro, `types.ts` compartido); modelos
+`CardTransfer` + `CardTransferItem` (clientes por id, sin relación: los unidos se resuelven con `liveCustomerId`).
+
+- **Página** (`components/transfers/TransfersClient.tsx` + `TransferCatalog.tsx`): SOLO con sesión. Todo el catálogo de
+  /card-list con todos sus filtros (mismo patrón que Proxies: `FiltersSidebar` + `usePaginatedCards`, base + alternas),
+  tocar = agregar, ± cantidad; «¿A quién se la das?» sugiere mientras escribes (`searchRecipients`: SOLO clientes con
+  cuenta de Palmstreet `ps:`, muestra su @ y foto; quien no está registrado no aparece y no se le puede dar). «Mis
+  intercambios»: los que di (cancelar mientras está Pendiente) y los que me dieron. API `GET/POST /api/intercambios`.
+- **Chat**: `!cambio OP12-004 @ozen` (varias cartas y cantidades: `2x OP12-004 ST03-013x3`; sin @ toma la palabra que no es
+  código). Procesador en `ingest.ts` → `createChatTransfer`: lo da quien lo escribe; el @ debe ser un cliente o alguien que
+  ya escribió en el chat (`recipientByHandle`); si no, se ignora. Código → la versión normal (sin alterna), de preferencia US.
+  Un mensaje repetido no duplica (`externalId = evt:<LiveStreamEvent.id>`).
+- **Overlay**: cada intercambio nuevo (web o chat) sale ~5 s como franja chica arriba de la zona segura (`announceShoutout`
+  `kind: "trade"` → `TradeBanner` en `scenes/OrderQueue.tsx`, sonido «ding», en cola con los agradecimientos).
+- **Registro del dueño**: Studio → Pedidos → **Intercambios** (`/studio/pedidos/intercambios`,
+  `components/transfers/TransfersOwnerClient.tsx`, `GET/POST /api/admin/transfers`): Pendiente → Aceptado → Empacado, o
+  Rechazado; siempre se puede regresar + «Deshacer» 10 s; nota privada que se guarda sola; links a la ficha del cliente.
+
+---
+
 ## 🎬 Ohara Studio (`/studio`, panel del stream)
 
 Todas las herramientas del stream viven en un panel aparte de la web de cartas. Tiene la misma sesión y solo

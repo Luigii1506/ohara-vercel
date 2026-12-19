@@ -43,13 +43,14 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     key: "pedidos",
     href: "/studio/pedidos",
     label: "Pedidos",
-    hint: "Empaque de Mystery y Carpeta, guías de J&T, paquetes y direcciones",
+    hint: "Empaque de Mystery y Carpeta, guías de J&T, paquetes, direcciones e intercambios",
     mobile: true,
     tabs: [
       { href: "/studio/pedidos", label: "Empaque" },
       { href: "/studio/pedidos/guias", label: "Envíos J&T" },
       { href: "/studio/pedidos/paquetes", label: "Paquetes" },
       { href: "/studio/pedidos/envios", label: "Direcciones" },
+      { href: "/studio/pedidos/intercambios", label: "Intercambios" },
     ],
   },
   // Cualquier cliente → su guía de J&T en un paso (decisión del dueño 2026-12-16).

@@ -631,6 +631,9 @@ export async function announceShoutout(
     avatarUrl: input.avatarUrl || null,
     amount: input.amount ?? null,
     plan: input.plan ?? null,
+    ...(input.kind === "trade"
+      ? { to: input.to ?? null, toAvatarUrl: input.toAvatarUrl ?? null, cards: input.cards ?? [], cardCount: input.cardCount ?? 0 }
+      : {}),
     at: new Date().toISOString(),
   };
   await updateControl(token, (control) => {

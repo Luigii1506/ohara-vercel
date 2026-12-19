@@ -13,6 +13,8 @@ import { claimColorBreakSeatsFromOrders } from "./colorBreak";
 import { drawMysteryForOrders, returnVoidedMysteryDraws } from "./mystery";
 import { applyDuelChatTargets, fillDuelSeats, type DuelChatMessage } from "./duel";
 import { applyWordGuesses, type WordGuessMessage } from "./wordGame";
+import { parseTransferCommand } from "@/lib/transfers/command";
+import { createChatTransfer } from "@/lib/transfers";
 import { parseDuelTarget } from "@/lib/live-overlay/duel";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import {
@@ -70,6 +72,8 @@ export type IngestResult = {
   mysteryDraws?: number;
   /** Cartas de mystery que regresaron al pool (orden cancelada/reembolsada). */
   mysteryReturned?: number;
+  /** Intercambios creados con «!cambio». */
+  transfers?: number;
   /** Lista de órdenes de la plataforma: leídas / creadas / actualizadas. */
   platformOrders?: { seen: number; backfilled: number; updated: number; voided: number };
 };
@@ -230,6 +234,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   const duelNumbers: DuelChatMessage[] = [];
   const wordGuesses: WordGuessMessage[] = [];
   let newVips = 0;
+  let overlayTrades = false;
   const shoutouts: Parameters<typeof announceShoutout>[1][] = [];
 
   let liveEnd: { liveId: string; at: Date } | null = null;
@@ -367,6 +372,27 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       }
     }
 
+    // ── Procesador: «!cambio OP12-004 @usuario» = intercambio (lib/transfers) ─
+    // Lo da quien lo escribe; solo a alguien que ya conocemos. Sale en el overlay.
+    if (event.kind === "chat" && event.username) {
+      const command = parseTransferCommand(event.text);
+      if (command) {
+        try {
+          const created = await createChatTransfer(
+            { userId: event.userId ?? null, username: event.username, avatarUrl: clip(event.avatarUrl, 1000) },
+            command,
+            { eventId: stored.id, liveId, text: clip(event.text, 300) ?? "", token: getLiveOverlayToken() }
+          );
+          if (created) {
+            result.transfers = (result.transfers ?? 0) + 1;
+            overlayTrades = true;
+          }
+        } catch (error) {
+          console.error("[live-stream] transfer command failed:", error);
+        }
+      }
+    }
+
     // ── Procesador: número del duelo (mensaje que es SOLO un número) ────────
     // Si ese mismo mensaje fue un voto ("1", "2"…) de una encuesta activa, no
     // cuenta como número del duelo.
@@ -381,7 +407,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   }
 
   // Votos nuevos → el overlay los ve al instante (WebSocket del worker).
-  let overlayDirty = false;
+  let overlayDirty = overlayTrades;
   if (votedPolls.size) {
     await bumpPolls(Array.from(votedPolls));
     overlayDirty = true;

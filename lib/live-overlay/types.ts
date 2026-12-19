@@ -577,13 +577,19 @@ export type LiveOverlayQueueAnnounce = {
  */
 export type LiveOverlayShoutout = {
   id: string;
-  kind: "sub" | "tip";
+  /** trade = intercambio entre dos del chat (/intercambios o «!cambio»): franja chica, sin confeti. */
+  kind: "sub" | "tip" | "trade";
   username: string;
   avatarUrl: string | null;
   /** Propina (en la moneda del live; Palmstreet MX = pesos). */
   amount: number | null;
   /** Suscripción: nombre del plan ("Tripulación VIP"). */
   plan: string | null;
+  /** Intercambio: a quién se las dio, las primeras cartas y cuántas en total. */
+  to?: string | null;
+  toAvatarUrl?: string | null;
+  cards?: { code: string; name: string; src: string; quantity: number }[];
+  cardCount?: number;
   at: string;
 };
 

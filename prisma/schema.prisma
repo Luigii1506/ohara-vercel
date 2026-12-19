@@ -2522,6 +2522,54 @@ model CustomerIdentity {
   @@index([customerId])
 }
 
+/// Intercambios (dueño 2026-12-19, /intercambios + chat «!cambio OP12-004 @usuario»): un cliente le DA
+/// cartas a otro (regalo o venta entre ellos en el live). Sin confirmación del que recibe; el dueño lo
+/// lleva en Studio → Pedidos → Intercambios (PENDING → ACCEPTED → PACKED, o REJECTED / CANCELLED).
+/// Los clientes se guardan por id (sin relación: un cliente unido se resuelve con liveCustomerId).
+model CardTransfer {
+  id             Int                @id @default(autoincrement())
+  /// "web" (página, con sesión) | "chat" (comando en el live).
+  source         String
+  status         String             @default("PENDING")
+  fromCustomerId Int
+  /// Cuenta con la que lo pidió (u:<userId> | ps:<viewerKey>).
+  fromKey        String
+  fromName       String
+  fromAvatarUrl  String?
+  toCustomerId   Int
+  toName         String
+  toAvatarUrl    String?
+  liveId         String?
+  /// Mensaje del chat que lo creó (no se repite si la extensión reenvía).
+  externalId     String?            @unique
+  /// Texto original del comando o nota del que da.
+  note           String?
+  ownerNote      String?
+  acceptedAt     DateTime?
+  packedAt       DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  items          CardTransferItem[]
+
+  @@index([status, createdAt])
+  @@index([fromCustomerId])
+  @@index([toCustomerId])
+}
+
+model CardTransferItem {
+  id         Int          @id @default(autoincrement())
+  transferId Int
+  transfer   CardTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  cardId     Int?
+  code       String
+  name       String
+  src        String
+  quantity   Int          @default(1)
+
+  @@index([transferId])
+}
+
 /// Historial de órdenes de Palmstreet (export del Seller Hub: Orders → Export, lib/palmstreet/orderExport.ts).
 /// Solo historial: NO entra a la fila del live, Mystery ni Pedidos (eso es LiveStreamOrder). Una fila por
 /// artículo de la orden. Precio = el de lista del export (en pesos aunque diga USD), no lo cobrado.

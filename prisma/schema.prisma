@@ -9,7 +9,7 @@ datasource db {
 }
 
 model Card {
-  id                    Int                 @id @default(autoincrement())
+  id                    Int                         @id @default(autoincrement())
   src                   String
   imageKey              String?
   name                  String
@@ -24,39 +24,39 @@ model Card {
   alternateArt          String?
   status                String?
   triggerCard           String?
-  disclaimer            String?             @db.Text // aviso de TCGplayer: pre-errata / no legal / reprint, etc.
+  disclaimer            String?                     @db.Text // aviso de TCGplayer: pre-errata / no legal / reprint, etc.
   regulationMark        Int? // bloque de regulación (1-5); null = sin marca / promo
   standardLegal         Boolean? // legal en el formato Standard
   code                  String
   setCode               String
   isFirstEdition        Boolean
-  uuid                  String              @unique @default(uuid())
-  createdAt             DateTime?           @default(now())
-  updatedAt             DateTime?           @updatedAt
-  tcgUrl                String?             @default("")
-  tcgplayerProductId    String?             @unique
+  uuid                  String                      @unique @default(uuid())
+  createdAt             DateTime?                   @default(now())
+  updatedAt             DateTime?                   @updatedAt
+  tcgUrl                String?                     @default("")
+  tcgplayerProductId    String?                     @unique
   tcgplayerLinkStatus   Boolean? // null = not attempted, false = marked missing, true = linked
   marketPrice           Decimal?
   midPrice              Decimal? // "Listed Median" de TCGplayer (mid price)
   lowPrice              Decimal?
   highPrice             Decimal?
-  priceCurrency         String?             @default("USD")
+  priceCurrency         String?                     @default("USD")
   priceUpdatedAt        DateTime?
-  isWatchlisted         Boolean             @default(false)
-  alias                 String?             @default("")
-  order                 String              @default("0")
+  isWatchlisted         Boolean                     @default(false)
+  alias                 String?                     @default("")
+  order                 String                      @default("0")
   officialVariantCode   String? // token oficial "p1"/"p2"/... para matching cross-región (officialSync). Nunca mostrar al usuario. null = desconocido / alterna curada a mano.
-  collectionOrder       String              @default("")
-  isPro                 Boolean             @default(false)
+  collectionOrder       String                      @default("")
+  isPro                 Boolean                     @default(false)
   region                String? // US, JP, CN, KR, TH, FR
   language              String? // en, ja, zh-Hans, zh-Hant, ko, th, fr
-  isRegionalExclusive   Boolean             @default(false)
+  isRegionalExclusive   Boolean                     @default(false)
   // true = `src` es el placeholder de dorso, TCGplayer todavía no tiene subida
   // la foto real de este producto (visto en listados recién agregados) — un
   // cron reintenta la subida real periódicamente y limpia esta marca al lograrlo.
-  pendingImage          Boolean             @default(false)
+  pendingImage          Boolean                     @default(false)
   baseCardId            Int? // NULL si es carta base, ID de la base si es alternativa
-  baseCard              Card?               @relation("CardAlternates", fields: [baseCardId], references: [id], onDelete: Cascade)
+  baseCard              Card?                       @relation("CardAlternates", fields: [baseCardId], references: [id], onDelete: Cascade)
   colors                CardColor[]
   conditions            CardCondition[]
   effects               CardEffect[]
@@ -70,14 +70,14 @@ model Card {
   alertLogs             CardPriceAlertLog[]
   adminNotifications    AdminNotification[]
   DeckCard              DeckCard[]
-  opponentGameLogs      GameLog[]           @relation("OpponentLeader")
+  opponentGameLogs      GameLog[]                   @relation("OpponentLeader")
   GameLogCard           GameLogCard[]
   userListCards         UserListCard[]
   buylistItems          BuylistItem[]
   collectionCards       CollectionCard[]
-  alternateCards        Card[]              @relation("CardAlternates") // Las alternativas de esta carta base
+  alternateCards        Card[]                      @relation("CardAlternates") // Las alternativas de esta carta base
   eventCards            EventCard[]
-  leaderTournamentDecks TournamentDeck[]    @relation("TournamentLeaderCard")
+  leaderTournamentDecks TournamentDeck[]            @relation("TournamentLeaderCard")
   productCards          ProductCard[]
   baseGroupLinks        CardGroupLink[]
   variantGroupLinks     CardVariantLink[]
@@ -86,12 +86,12 @@ model Card {
   sources               CardSource[]
   priceStat             CardPriceStat?
   tcgCatalogLinks       TcgCatalogProduct[]
+  scanEmbeddings        CardEmbedding[]
 
   @@index([baseCardId]) // Índice para búsquedas rápidas
   @@index([code, isFirstEdition]) // Índice compuesto para buscar cartas base por code
   @@index([code, region, isFirstEdition]) // Índice para cartas base por region
   @@index([collectionOrder])
-  scanEmbeddings        CardEmbedding[]
 }
 
 enum CharacterLinkRelationType {
@@ -122,16 +122,16 @@ enum CharacterSourceEntryStatus {
 }
 
 model CharacterEntity {
-  id          Int                 @id @default(autoincrement())
-  slug        String              @unique
-  name        String
-  description String?             @db.Text
-  aliases     String[]
-  isActive    Boolean             @default(true)
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
-  links       CardCharacterLink[]
-  sourceSheets CharacterSourceSheet[]
+  id            Int                         @id @default(autoincrement())
+  slug          String                      @unique
+  name          String
+  description   String?                     @db.Text
+  aliases       String[]
+  isActive      Boolean                     @default(true)
+  createdAt     DateTime                    @default(now())
+  updatedAt     DateTime                    @updatedAt
+  links         CardCharacterLink[]
+  sourceSheets  CharacterSourceSheet[]
   sourceEntries CharacterCameoSourceEntry[]
 
   @@index([name])
@@ -139,20 +139,20 @@ model CharacterEntity {
 }
 
 model CharacterSourceSheet {
-  id            Int                      @id @default(autoincrement())
+  id            Int                         @id @default(autoincrement())
   characterId   Int?
   spreadsheetId String
   gid           String
   sheetName     String
-  sheetType     CharacterSourceSheetType @default(CHARACTER)
+  sheetType     CharacterSourceSheetType    @default(CHARACTER)
   sourceUrl     String?
-  isActive      Boolean                  @default(true)
+  isActive      Boolean                     @default(true)
   lastSyncedAt  DateTime?
   lastRowCount  Int?
-  syncNotes     String?                  @db.Text
-  createdAt     DateTime                 @default(now())
-  updatedAt     DateTime                 @updatedAt
-  character     CharacterEntity?         @relation(fields: [characterId], references: [id], onDelete: SetNull)
+  syncNotes     String?                     @db.Text
+  createdAt     DateTime                    @default(now())
+  updatedAt     DateTime                    @updatedAt
+  character     CharacterEntity?            @relation(fields: [characterId], references: [id], onDelete: SetNull)
   entries       CharacterCameoSourceEntry[]
   links         CardCharacterLink[]
 
@@ -163,26 +163,26 @@ model CharacterSourceSheet {
 
 model CharacterCameoSourceEntry {
   id             Int                        @id @default(autoincrement())
-  sheetId         Int
-  characterId     Int?
-  rowNumber       Int
-  sourceCardName  String
-  sourceCardType  String?
-  sourceCardCode  String?
-  sourceVariant   String?
-  specialSet      String?
-  relationType    CharacterLinkRelationType @default(DEPICTED_IN_ART)
-  matchedCardId   Int?
-  status          CharacterSourceEntryStatus @default(PENDING)
-  isActive        Boolean                   @default(true)
-  notes           String?                   @db.Text
-  rawData         Json?
-  createdAt       DateTime                  @default(now())
-  updatedAt       DateTime                  @updatedAt
-  sheet           CharacterSourceSheet      @relation(fields: [sheetId], references: [id], onDelete: Cascade)
-  character       CharacterEntity?          @relation(fields: [characterId], references: [id], onDelete: SetNull)
-  matchedCard     Card?                     @relation("MatchedCameoCard", fields: [matchedCardId], references: [id], onDelete: SetNull)
-  links           CardCharacterLink[]
+  sheetId        Int
+  characterId    Int?
+  rowNumber      Int
+  sourceCardName String
+  sourceCardType String?
+  sourceCardCode String?
+  sourceVariant  String?
+  specialSet     String?
+  relationType   CharacterLinkRelationType  @default(DEPICTED_IN_ART)
+  matchedCardId  Int?
+  status         CharacterSourceEntryStatus @default(PENDING)
+  isActive       Boolean                    @default(true)
+  notes          String?                    @db.Text
+  rawData        Json?
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
+  sheet          CharacterSourceSheet       @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+  character      CharacterEntity?           @relation(fields: [characterId], references: [id], onDelete: SetNull)
+  matchedCard    Card?                      @relation("MatchedCameoCard", fields: [matchedCardId], references: [id], onDelete: SetNull)
+  links          CardCharacterLink[]
 
   @@unique([sheetId, rowNumber])
   @@index([characterId])
@@ -192,20 +192,20 @@ model CharacterCameoSourceEntry {
 }
 
 model CardCharacterLink {
-  id           Int                       @id @default(autoincrement())
-  cardId       Int
-  characterId  Int
-  relationType CharacterLinkRelationType
-  source       CharacterLinkSource       @default(AUTO)
+  id            Int                        @id @default(autoincrement())
+  cardId        Int
+  characterId   Int
+  relationType  CharacterLinkRelationType
+  source        CharacterLinkSource        @default(AUTO)
   sourceSheetId Int?
   sourceEntryId Int?
-  notes        String?                   @db.Text
-  createdAt    DateTime                  @default(now())
-  updatedAt    DateTime                  @updatedAt
-  card         Card                      @relation(fields: [cardId], references: [id], onDelete: Cascade)
-  character    CharacterEntity           @relation(fields: [characterId], references: [id], onDelete: Cascade)
-  sourceSheet  CharacterSourceSheet?     @relation(fields: [sourceSheetId], references: [id], onDelete: SetNull)
-  sourceEntry  CharacterCameoSourceEntry? @relation(fields: [sourceEntryId], references: [id], onDelete: SetNull)
+  notes         String?                    @db.Text
+  createdAt     DateTime                   @default(now())
+  updatedAt     DateTime                   @updatedAt
+  card          Card                       @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  character     CharacterEntity            @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  sourceSheet   CharacterSourceSheet?      @relation(fields: [sourceSheetId], references: [id], onDelete: SetNull)
+  sourceEntry   CharacterCameoSourceEntry? @relation(fields: [sourceEntryId], references: [id], onDelete: SetNull)
 
   @@unique([cardId, characterId, relationType], name: "unique_card_character_relation")
   @@index([characterId, relationType])
@@ -654,14 +654,14 @@ model User {
 // carpetas del dueño (no por carpeta individual), para no tener que
 // recrear a la misma persona en cada carpeta nueva.
 model Consignor {
-  id        Int      @id @default(autoincrement())
+  id        Int            @id @default(autoincrement())
   userId    Int
   name      String
   notes     String?
   color     String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   cards     UserListCard[]
 
   @@unique([userId, name])
@@ -706,38 +706,49 @@ model VerificationToken {
 }
 
 model UserList {
-  id              Int                @id @default(autoincrement())
-  userId          Int
-  name            String
-  description     String?
-  isOrdered       Boolean            @default(false)
-  isDeletable     Boolean            @default(true)
-  isCollection    Boolean            @default(false)
-  purpose         String             @default("GENERAL")
-  maxRows         Int?
-  maxColumns      Int?
-  totalPages      Int                @default(1)
-  color           String?
-  isPublic        Boolean            @default(false)
-  hideTcgLink     Boolean            @default(false)
-  displayCurrency String             @default("USD")
-  exchangeRate    Decimal?
+  id               Int                @id @default(autoincrement())
+  userId           Int
+  name             String
+  description      String?
+  isOrdered        Boolean            @default(false)
+  isDeletable      Boolean            @default(true)
+  isCollection     Boolean            @default(false)
+  purpose          String             @default("GENERAL")
+  maxRows          Int?
+  maxColumns       Int?
+  totalPages       Int                @default(1)
+  color            String?
+  isPublic         Boolean            @default(false)
+  hideTcgLink      Boolean            @default(false)
+  displayCurrency  String             @default("USD")
+  exchangeRate     Decimal?
+  /// Tipo de cambio automático (el del día, lib/fx/usdMxn.ts). `exchangeRate` guarda el último que se usó.
+  exchangeRateAuto Boolean            @default(false)
+  /// Precio de venta de las cartas sin precio propio (solo ADMIN, lib/lists/pricing.ts):
+  /// median = Listed Median · market = Market Price · blend = Avg + Low Blend (UserListCard.blendPrice).
+  priceSource      String             @default("median")
+  /// Precio mínimo de venta, en la moneda de la carpeta (displayCurrency). null = apagado. Solo sube el
+  /// precio de venta de las cartas sin precio propio; no toca Market/Median/Blend.
+  minPrice         Decimal?
+  /// Último cálculo del Avg + Low Blend de la carpeta (condición usada y cuándo).
+  blendCondition   String?
+  blendUpdatedAt   DateTime?
   /// Carpeta de venta: la gente (con o sin cuenta) puede apartar cartas.
-  claimsEnabled   Boolean            @default(false)
+  claimsEnabled    Boolean            @default(false)
   /// Máximo de cartas apartadas (o en espera) por invitado sin cuenta. null = sin límite.
-  claimGuestLimit Int?               @default(5)
+  claimGuestLimit  Int?               @default(5)
   /// Cobro de apartados (lib/lists/checkout.ts): sumar la comisión de Mercado Pago al total del comprador (por defecto sí: la paga el comprador).
-  checkoutPassFee     Boolean            @default(true)
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
-  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  cards           UserListCard[]
-  backcards       UserListBackcard[] // 🎴 Relación con backcards
-  snapshots       UserListSnapshot[]
-  buylistSources  BuylistSession[]   @relation("BuylistSourceList")
-  buylistResults  BuylistSession[]   @relation("BuylistResultList")
-  claims          UserListClaim[]
-  checkouts       UserListCheckout[]
+  checkoutPassFee  Boolean            @default(true)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cards            UserListCard[]
+  backcards        UserListBackcard[] // 🎴 Relación con backcards
+  snapshots        UserListSnapshot[]
+  buylistSources   BuylistSession[]   @relation("BuylistSourceList")
+  buylistResults   BuylistSession[]   @relation("BuylistResultList")
+  claims           UserListClaim[]
+  checkouts        UserListCheckout[]
 
   @@unique([userId, name])
   @@index([userId, isPublic])
@@ -746,10 +757,10 @@ model UserList {
 }
 
 model UserListCard {
-  id             Int       @id @default(autoincrement())
+  id             Int              @id @default(autoincrement())
   listId         Int
   cardId         Int
-  quantity       Int       @default(1)
+  quantity       Int              @default(1)
   sortOrder      Int?
   page           Int?
   row            Int?
@@ -758,18 +769,21 @@ model UserListCard {
   condition      String?
   customPrice    Decimal?
   customCurrency String?
-  isMissing      Boolean   @default(false)
-  isSold         Boolean   @default(false)
+  /// Avg + Low Blend en USD (promedio de las últimas ventas + el listado Gold Star más barato), lo
+  /// calcula «Calcular Blend» de la carpeta. null = sin ventas recientes (se usa el Listed Median).
+  blendPrice     Decimal?
+  isMissing      Boolean          @default(false)
+  isSold         Boolean          @default(false)
   soldAt         DateTime?
   soldPrice      Decimal?
   // Dueño de esta carta dentro de la carpeta (para venta en consignación).
   // null = es del dueño de la carpeta ("Yo"), sin necesidad de asignarlo.
   consignorId    Int?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  card           Card      @relation(fields: [cardId], references: [id], onDelete: Cascade)
-  list           UserList  @relation(fields: [listId], references: [id], onDelete: Cascade)
-  consignor      Consignor? @relation(fields: [consignorId], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  card           Card             @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  list           UserList         @relation(fields: [listId], references: [id], onDelete: Cascade)
+  consignor      Consignor?       @relation(fields: [consignorId], references: [id], onDelete: SetNull)
   claims         UserListClaim[]
   mysteryCard    MysteryPoolCard?
 
@@ -952,31 +966,31 @@ enum BuylistSourceType {
 }
 
 model BuylistSession {
-  id             Int                  @id @default(autoincrement())
-  userId         Int
-  sourceListId   Int?
-  resultListId   Int?
-  title          String
-  customerName   String?
-  sourceType     BuylistSourceType    @default(MIXED)
-  status         BuylistSessionStatus @default(DRAFT)
-  currency       String               @default("USD")
-  notes          String?              @db.Text
-  totalItems     Int                  @default(0)
-  totalQuantity  Int                  @default(0)
-  totalPaid      Decimal              @default(0)
-  totalMarket    Decimal              @default(0)
-  totalMedian    Decimal              @default(0)
-  totalMarket70  Decimal              @default(0)
-  totalMarket80  Decimal              @default(0)
-  totalMedian70  Decimal              @default(0)
-  totalMedian80  Decimal              @default(0)
-  createdAt      DateTime             @default(now())
-  updatedAt      DateTime             @updatedAt
-  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sourceList     UserList?            @relation("BuylistSourceList", fields: [sourceListId], references: [id], onDelete: SetNull)
-  resultList     UserList?            @relation("BuylistResultList", fields: [resultListId], references: [id], onDelete: SetNull)
-  items          BuylistItem[]
+  id            Int                  @id @default(autoincrement())
+  userId        Int
+  sourceListId  Int?
+  resultListId  Int?
+  title         String
+  customerName  String?
+  sourceType    BuylistSourceType    @default(MIXED)
+  status        BuylistSessionStatus @default(DRAFT)
+  currency      String               @default("USD")
+  notes         String?              @db.Text
+  totalItems    Int                  @default(0)
+  totalQuantity Int                  @default(0)
+  totalPaid     Decimal              @default(0)
+  totalMarket   Decimal              @default(0)
+  totalMedian   Decimal              @default(0)
+  totalMarket70 Decimal              @default(0)
+  totalMarket80 Decimal              @default(0)
+  totalMedian70 Decimal              @default(0)
+  totalMedian80 Decimal              @default(0)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceList    UserList?            @relation("BuylistSourceList", fields: [sourceListId], references: [id], onDelete: SetNull)
+  resultList    UserList?            @relation("BuylistResultList", fields: [resultListId], references: [id], onDelete: SetNull)
+  items         BuylistItem[]
 
   @@index([userId, status, updatedAt])
   @@index([sourceListId])
@@ -1519,41 +1533,41 @@ model OfficialSyncItem {
 }
 
 model LiveOverlayState {
-  token          String   @id
+  token           String    @id
   /// Último aviso del overlay "principal" (OBS: página de arriba, no un
   /// iframe de vista previa). Salud del live 24/7.
-  mainSeenAt     DateTime?
-  currentCard    Json?
+  mainSeenAt      DateTime?
+  currentCard     Json?
   /// LiveOverlayCounter[] (contadores dinámicos). La columna conserva su
   /// nombre histórico; filas viejas traen { AA, SR, 💩 } y se migran al leer.
-  counters       Json     @map("rarityCounters")
+  counters        Json      @map("rarityCounters")
   /// Interruptor general: false oculta TODOS los contadores en el overlay
   /// (sin tocar la visibilidad individual de cada uno).
-  countersEnabled Boolean @default(true)
-  scenes         Json?
-  bracket        Json?
-  videoClips     Json?
-  chatFeed       Json?
-  likeCount      Int      @default(0)
-  topLikers      Json?
-  topGifters     Json?
-  likerTallies   Json?
-  gifterTallies  Json?
-  viewerCount    Int      @default(0)
-  battle         Json?
-  battleRoster   Json?
-  battleVersion  Int      @default(0)
+  countersEnabled Boolean   @default(true)
+  scenes          Json?
+  bracket         Json?
+  videoClips      Json?
+  chatFeed        Json?
+  likeCount       Int       @default(0)
+  topLikers       Json?
+  topGifters      Json?
+  likerTallies    Json?
+  gifterTallies   Json?
+  viewerCount     Int       @default(0)
+  battle          Json?
+  battleRoster    Json?
+  battleVersion   Int       @default(0)
   /// Fila de órdenes del stream en el overlay: { view, lastView, announce, undo }.
   /// Las órdenes en sí salen de LiveStreamOrder (ver lib/live-stream/orderQueue.ts).
-  orderQueue     Json?
+  orderQueue      Json?
   /// Break de colores: { active, seats, packs, fullAt, event, round, usedOrderIds }.
   /// Ver lib/live-stream/colorBreak.ts.
-  colorBreak     Json?
+  colorBreak      Json?
   /// Duelo 1vs1: { active, phase, a, b, log, result, event… }. Ver lib/live-stream/duel.ts.
-  duel           Json?
+  duel            Json?
   /// «Adivina la palabra»: lista, palabra en juego, puntos… (trae respuestas). Ver lib/live-stream/wordGame.ts.
-  wordGame       Json?
-  updatedAt      DateTime @updatedAt
+  wordGame        Json?
+  updatedAt       DateTime  @updatedAt
 }
 
 // ─── Live Stream (chat de plataformas de venta: Palmstreet…) ────────────────
@@ -1599,28 +1613,28 @@ enum LiveStreamOrderStatus {
 
 /// Cola de compras detectadas en el chat (el_primo purchased "Sobre Test").
 model LiveStreamOrder {
-  id          Int                   @id @default(autoincrement())
-  platform    String
-  liveId      String?
-  eventId     Int?
-  event       LiveStreamEvent?      @relation(fields: [eventId], references: [id], onDelete: SetNull)
-  username    String
-  userId      String?
-  avatarUrl   String?
-  productName String
-  quantity    Int                   @default(1)
+  id               Int                   @id @default(autoincrement())
+  platform         String
+  liveId           String?
+  eventId          Int?
+  event            LiveStreamEvent?      @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  username         String
+  userId           String?
+  avatarUrl        String?
+  productName      String
+  quantity         Int                   @default(1)
   /// Id de la orden en la plataforma (Palmstreet order_id). Dedupe real.
-  externalOrderId String?
+  externalOrderId  String?
   /// Id del producto en la plataforma (product_id).
-  productId   String?
+  productId        String?
   /// Precio de la orden en centavos (order_price_amount) y moneda.
-  priceCents  Int?
-  currency    String?
+  priceCents       Int?
+  currency         String?
   /// Primera compra del cliente con este vendedor.
-  firstPurchase Boolean?
+  firstPurchase    Boolean?
   /// De dónde salió: "live" (aviso del socket), "backfill" (lista de órdenes
   /// de la plataforma; la extensión no estaba leyendo) o "manual".
-  origin      String                @default("live")
+  origin           String                @default("live")
   /// Datos de la lista de órdenes de la plataforma (se sincroniza cada ~2 min):
   /// número de orden, estado de la orden y del pago (cancelaciones/reembolsos).
   orderNumber      String?
@@ -1630,22 +1644,22 @@ model LiveStreamOrder {
   /// Orden saneada de la plataforma (artículos, montos; sin dirección ni tarjeta).
   platformData     Json?
   platformSyncedAt DateTime?
-  status      LiveStreamOrderStatus @default(PENDING)
+  status           LiveStreamOrderStatus @default(PENDING)
   /// [{ status, at, by? }] — cada cambio de estado (quién y cuándo).
-  statusHistory Json?
-  note        String?
+  statusHistory    Json?
+  note             String?
   /// Orden manual dentro de la cola (menor = antes). Por defecto = id.
-  position    Int?
+  position         Int?
   /// Sobres ya abiertos (0..quantity). Al llegar a quantity la orden pasa a OPENED.
-  openedCount  Int                  @default(0)
+  openedCount      Int                   @default(0)
   /// Cuándo se abrió el último sobre (el botón 🔥 Hit celebra a ese comprador).
-  lastOpenedAt DateTime?
+  lastOpenedAt     DateTime?
   /// Lugar puesto a mano en la fila (arrastrar en el panel). Misma escala que la
   /// llave automática (ver autoQueueKey en lib/live-stream/orderQueue.ts);
   /// null = automático (VIP → el que compró primero).
-  queueKey    Float?
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
+  queueKey         Float?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
 
   @@unique([eventId])
   @@unique([platform, externalOrderId])
@@ -1680,30 +1694,30 @@ enum LiveStreamPollStatus {
 
 /// Encuesta por chat: cada opción se vota con emojis o palabras clave.
 model LiveStreamPoll {
-  id          Int                  @id @default(autoincrement())
-  platform    String
-  liveId      String?
-  question    String
+  id              Int                  @id @default(autoincrement())
+  platform        String
+  liveId          String?
+  question        String
   /// LiveStreamPollOption[]: { key, label, emojis: string[], keywords: string[] }
-  options     Json
+  options         Json
   /// true = si alguien vuelve a votar, cuenta su último voto.
-  allowChange Boolean              @default(true)
-  status      LiveStreamPollStatus @default(ACTIVE)
-  createdAt   DateTime             @default(now())
-  closedAt    DateTime?
+  allowChange     Boolean              @default(true)
+  status          LiveStreamPollStatus @default(ACTIVE)
+  createdAt       DateTime             @default(now())
+  closedAt        DateTime?
   /// Temporizador: duración elegida y cuándo se cierra sola (null = manual).
-  durationSec Int?
-  endsAt      DateTime?
+  durationSec     Int?
+  endsAt          DateTime?
   /// Se ve en el overlay del stream (/overlay/[token]).
-  showOnOverlay Boolean            @default(false)
+  showOnOverlay   Boolean              @default(false)
   /// Posición de la franja en la zona segura: "top" | "bottom".
-  overlayPosition String           @default("top")
+  overlayPosition String               @default("top")
   /// Hasta cuándo se ve en el overlay ya cerrada (revelación del ganador).
   /// null = se queda hasta ocultarla.
-  overlayUntil DateTime?
+  overlayUntil    DateTime?
   /// Sube con cada voto/cambio: firma para el overlay (polling condicional).
-  version     Int                  @default(0)
-  updatedAt   DateTime             @default(now()) @updatedAt
+  version         Int                  @default(0)
+  updatedAt       DateTime             @default(now()) @updatedAt
 
   votes LiveStreamPollVote[]
 
@@ -1750,32 +1764,32 @@ model LiveStreamPollVote {
 /// Un live que la extensión está (o estuvo) leyendo: salud y conciliación.
 /// Uno por live, así dos lives abiertos a la vez no se pisan.
 model LiveStreamLive {
-  platform          String
-  liveId            String
-  firstSeenAt       DateTime  @default(now())
+  platform           String
+  liveId             String
+  firstSeenAt        DateTime  @default(now())
   /// Último latido de la extensión (cada ~30 s mientras la pestaña esté abierta).
-  lastSeenAt        DateTime  @default(now())
+  lastSeenAt         DateTime  @default(now())
   /// Último frame real del socket de la plataforma.
-  lastFrameAt       DateTime?
+  lastFrameAt        DateTime?
   /// Palmstreet avisó que el live terminó (broadcast "live_end"). Desde aquí ya
   /// no cuenta como al aire aunque la pestaña siga abierta mandando latidos.
-  endedAt           DateTime?
-  viewerCount       Int?
+  endedAt            DateTime?
+  viewerCount        Int?
   /// Pestañas del broadcast abiertas para este live / cuántas dormidas.
-  tabCount          Int?
-  tabsDiscarded     Int?
-  extVersion        String?
-  stats             Json?
+  tabCount           Int?
+  tabsDiscarded      Int?
+  extVersion         String?
+  stats              Json?
   /// Resumen de ventas de la plataforma (Palmstreet ledger summary) para
   /// conciliar contra las órdenes registradas.
-  platformSummary   Json?
-  platformSummaryAt DateTime?
+  platformSummary    Json?
+  platformSummaryAt  DateTime?
   /// Lista de órdenes de la plataforma (última lectura completa): cuántas y
   /// monto total, para conciliar orden por orden.
   platformOrderCount Int?
   platformGmvCents   Int?
   platformOrdersAt   DateTime?
-  updatedAt         DateTime  @updatedAt
+  updatedAt          DateTime  @updatedAt
 
   @@id([platform, liveId])
   @@index([platform, lastSeenAt])
@@ -1786,22 +1800,22 @@ model LiveStreamLive {
 /// `anchors` = [[horaReal ms, segundo del video], …] por tramo continuo: así una
 /// hora (compra, apertura, frase) se convierte en un segundo del video.
 model LiveStreamRecording {
-  platform    String
-  liveId      String
-  url         String
-  title       String?
+  platform         String
+  liveId           String
+  url              String
+  title            String?
   /// Inicio/fin según la plataforma (actual_start_time / actual_end_time).
-  startedAt   DateTime?
-  endedAt     DateTime?
+  startedAt        DateTime?
+  endedAt          DateTime?
   /// Hora real del primer segundo del video y duración (del playlist).
-  videoStartAt DateTime?
-  durationSec Float?
-  anchors     Json?
+  videoStartAt     DateTime?
+  durationSec      Float?
+  anchors          Json?
   /// Aprox.: Palmstreet borra la repetición ~71 días después del live.
-  expiresAt   DateTime?
+  expiresAt        DateTime?
   /// El playlist ya no existe (caducó o se borró).
-  goneAt      DateTime?
-  checkedAt   DateTime?
+  goneAt           DateTime?
+  checkedAt        DateTime?
   /// Respaldo en R2 (privado: se sirve con links firmados). Carpeta con sufijo
   /// aleatorio; se copian los segmentos tal cual + index.m3u8.
   archiveKey       String?
@@ -1812,8 +1826,8 @@ model LiveStreamRecording {
   archiveError     String?
   /// Candado para que dos corridas del cron no copien lo mismo.
   archiveLockUntil DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@id([platform, liveId])
   @@index([platform, startedAt])
@@ -2201,25 +2215,25 @@ model PlatformShippingSnapshot {
 /// Con buyerKey = link personal. Sin buyerKey = formulario abierto: la dirección queda
 /// en `draft` hasta que escriba "!envio <code>" en el chat del live (o el dueño la confirme).
 model ShippingLink {
-  id          Int       @id @default(autoincrement())
-  platform    String    @default("palmstreet")
-  tokenHash   String    @unique
-  buyerKey    String?
-  username    String?
-  userId      String?
+  id              Int       @id @default(autoincrement())
+  platform        String    @default("palmstreet")
+  tokenHash       String    @unique
+  buyerKey        String?
+  username        String?
+  userId          String?
   /// Usuario de Palmstreet que escribió quien llenó el formulario abierto (sin verificar).
   claimedUsername String?
-  code        String?
-  draft       Json?
-  submittedAt DateTime?
-  confirmedAt DateTime?
-  expiresAt   DateTime
+  code            String?
+  draft           Json?
+  submittedAt     DateTime?
+  confirmedAt     DateTime?
+  expiresAt       DateTime
   /// Link personal: cuántas veces y cuándo se abrió (se ve en el panel).
-  openCount    Int       @default(0)
-  lastOpenedAt DateTime?
+  openCount       Int       @default(0)
+  lastOpenedAt    DateTime?
   /// Se generó otro link para el mismo comprador: este ya no sirve.
-  revokedAt    DateTime?
-  createdAt   DateTime  @default(now())
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
 
   @@index([code])
   @@index([platform, buyerKey])
@@ -2230,36 +2244,36 @@ model ShippingLink {
 /// Una guía: las compras de un comprador en un live, con la dirección y el paquete
 /// tal como se mandaron a la paquetería.
 model Shipment {
-  id             Int       @id @default(autoincrement())
-  platform       String    @default("palmstreet")
-  buyerKey       String
-  username       String
-  liveId         String?
-  orderIds       Int[]
+  id              Int       @id @default(autoincrement())
+  platform        String    @default("palmstreet")
+  buyerKey        String
+  username        String
+  liveId          String?
+  orderIds        Int[]
   /// Ventas del paquete (lib/sales/center: "stream:<id>" | "mystery:<id>" | "folder:<id>"). Guía hecha desde
   /// Ohara Studio → Pedidos: al guardar el número de guía esas ventas quedan enviadas.
-  saleKeys       String[]  @default([])
-  carrier        String    @default("jt")
-  address        Json
-  parcel         Json
+  saleKeys        String[]  @default([])
+  carrier         String    @default("jt")
+  address         Json
+  parcel          Json
   /// "prepared" (caja y ventas listas, falta mandarla a J&T) | "opened" (ya se llenó en J&T, falta su número)
   /// | "created" (ya tiene guía) | "cancelled". Ver lib/shipping/board.ts.
-  status         String    @default("opened")
-  trackingNumber String?
+  status          String    @default("opened")
+  trackingNumber  String?
   /// Cliente (lib/customers) de Pedidos → Envíos.
-  customerId     Int?
+  customerId      Int?
   /// null = desde Pedidos (ventas) · "direct" = Studio → Generar guía (cualquier cliente; puede ir sin ventas).
-  origin         String?
+  origin          String?
   /// Lo que dice J&T («Pedidos en línea», lo lee la extensión 0.9.0): wait_print | printed | picked | cancelled.
-  carrierStatus  String?
+  carrierStatus   String?
   carrierSyncedAt DateTime?
-  printedAt      DateTime?
-  pickedAt       DateTime?
+  printedAt       DateTime?
+  pickedAt        DateTime?
   /// Costo total de la guía según J&T (MXN).
-  freightMxn     Float?
-  createdBy      String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  freightMxn      Float?
+  createdBy       String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@index([platform, buyerKey])
   @@index([platform, buyerKey, status])
@@ -2272,7 +2286,7 @@ model Shipment {
 /// («asentamiento»). Lo carga `npm run postal:import` (el archivo NO va en el repo: su licencia no deja
 /// redistribuirlo). Fuente de verdad de colonias por C.P. para /envio y las guías de J&T.
 model PostalSettlement {
-  id           Int    @id @default(autoincrement())
+  id           Int     @id @default(autoincrement())
   postalCode   String
   /// Colonia / fraccionamiento / barrio… (d_asenta).
   name         String
@@ -2299,25 +2313,25 @@ model ShippingSettings {
 
 /// Un pool de cartas reales a sortear. Solo uno ACTIVE a la vez.
 model MysteryPool {
-  id           Int       @id @default(autoincrement())
+  id           Int               @id @default(autoincrement())
   name         String
   /// Texto que trae el nombre del producto en Palmstreet ("Mystery Pack").
   productMatch String
   /// Precio del sobre en MXN (para la etiqueta y para decidir qué es un "hit").
-  priceMxn     Int       @default(100)
+  priceMxn     Int               @default(100)
   /// DRAFT | ACTIVE | CLOSED
-  status       String    @default("DRAFT")
+  status       String            @default("DRAFT")
   /// Desde cuándo cuenta (las órdenes de antes no sacan carta).
   activatedAt  DateTime?
   /// Tablerito "quedan N" en el overlay (para el live 24/7).
-  showBoard    Boolean   @default(false)
+  showBoard    Boolean           @default(false)
   /// Carrusel infinito de las cartas que se pueden ganar (entre compras).
-  showShowcase Boolean   @default(false)
+  showShowcase Boolean           @default(false)
   /// Se pausó solo porque se acabaron las cartas. Las compras que lleguen
   /// después quedan registradas "sin carta" (reembolso) y el overlay lo avisa.
   soldOutAt    DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
   cards        MysteryPoolCard[]
   draws        MysteryDraw[]
 
@@ -2327,77 +2341,77 @@ model MysteryPool {
 
 /// Una copia física dentro del pool (2 copias = 2 filas).
 model MysteryPoolCard {
-  id        Int          @id @default(autoincrement())
-  poolId    Int
-  pool      MysteryPool  @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  id           Int           @id @default(autoincrement())
+  poolId       Int
+  pool         MysteryPool   @relation(fields: [poolId], references: [id], onDelete: Cascade)
   /// Carta de la base (para precio e imagen). Se copia lo que se ve por si cambia.
-  cardId    Int?
-  name      String
-  code      String
-  imageUrl  String?
-  rarity    String?
+  cardId       Int?
+  name         String
+  code         String
+  imageUrl     String?
+  rarity       String?
   alternateArt String?
   /// Valor puesto a mano en MXN (manda sobre el Market Price).
-  valueMxn  Int?
+  valueMxn     Int?
   /// UNVERIFIED (cargada, falta revisarla en físico: no sale en sorteos) |
   /// AVAILABLE (revisada, puede salir) | DRAWN (ya salió).
-  status    String       @default("UNVERIFIED")
+  status       String        @default("UNVERIFIED")
   /// El lugar exacto en la carpeta (una fila = una copia física). Único: el
   /// mismo lugar nunca está dos veces en un pool.
-  listCardId Int?        @unique
-  listCard  UserListCard? @relation(fields: [listCardId], references: [id], onDelete: SetNull)
+  listCardId   Int?          @unique
+  listCard     UserListCard? @relation(fields: [listCardId], references: [id], onDelete: SetNull)
   /// Cuándo el dueño confirmó que la tiene en la mano.
-  verifiedAt DateTime?
-  createdAt DateTime     @default(now())
-  draws     MysteryDraw[]
+  verifiedAt   DateTime?
+  createdAt    DateTime      @default(now())
+  draws        MysteryDraw[]
 
   @@index([poolId, status])
 }
 
 /// Lo que le salió a cada sobre de cada orden (el registro).
 model MysteryDraw {
-  id         Int              @id @default(autoincrement())
-  poolId     Int
-  pool       MysteryPool      @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  id           Int              @id @default(autoincrement())
+  poolId       Int
+  pool         MysteryPool      @relation(fields: [poolId], references: [id], onDelete: Cascade)
   /// null = el pool ya estaba vacío (hay que resolverlo con el comprador).
-  poolCardId Int?
-  poolCard   MysteryPoolCard? @relation(fields: [poolCardId], references: [id], onDelete: SetNull)
+  poolCardId   Int?
+  poolCard     MysteryPoolCard? @relation(fields: [poolCardId], references: [id], onDelete: SetNull)
   /// Copia de la carta que salió (el registro no depende del pool).
-  cardName   String?
-  cardCode   String?
-  imageUrl   String?
-  rarity     String?
+  cardName     String?
+  cardCode     String?
+  imageUrl     String?
+  rarity       String?
   alternateArt String?
-  orderId    Int
+  orderId      Int
   /// 0..quantity-1
-  packIndex  Int
-  platform   String
-  liveId     String?
-  username   String
-  userId     String?
-  avatarUrl  String?
+  packIndex    Int
+  platform     String
+  liveId       String?
+  username     String
+  userId       String?
+  avatarUrl    String?
   /// Valor al sacarla (MXN) y nivel del efecto: normal | good | hit.
-  valueMxn   Int?
-  tier       String           @default("normal")
+  valueMxn     Int?
+  tier         String           @default("normal")
   /// Cuándo la revela el overlay (en fila: una tras otra).
-  revealAt   DateTime
+  revealAt     DateTime
   /// Devuelta al pool (orden cancelada / a mano) o reembolsada (sin carta).
-  returnedAt DateTime?
+  returnedAt   DateTime?
   /// cancelada | manual | reembolsada
   returnReason String?
   /// El overlay de OBS confirmó que la mostró (hasta que sale la carta).
   /// Sin confirmación NO se repite (cada sobre sale una sola vez): sale en el
   /// panel de salud. `replays` = historial de cuando sí se repetían.
-  shownAt    DateTime?
-  replays    Int              @default(0)
+  shownAt      DateTime?
+  replays      Int              @default(0)
   /// El dueño ya la separó/empacó para el comprador (lista de empaque).
-  packedAt   DateTime?
+  packedAt     DateTime?
   /// Tiempos de su revelado, fijados al sortearlo (dependen de los videos):
   /// video «venta» hasta introMs, la carta sale en cardMs, termina en durationMs.
-  introMs    Int              @default(0)
-  cardMs     Int              @default(3800)
-  durationMs Int              @default(11000)
-  createdAt  DateTime         @default(now())
+  introMs      Int              @default(0)
+  cardMs       Int              @default(3800)
+  durationMs   Int              @default(11000)
+  createdAt    DateTime         @default(now())
 
   @@unique([orderId, packIndex])
   @@index([poolCardId])
@@ -2504,8 +2518,8 @@ model CustomerIdentity {
 /// Solo historial: NO entra a la fila del live, Mystery ni Pedidos (eso es LiveStreamOrder). Una fila por
 /// artículo de la orden. Precio = el de lista del export (en pesos aunque diga USD), no lo cobrado.
 model PlatformOrderRecord {
-  id               Int       @id @default(autoincrement())
-  platform         String    @default("palmstreet")
+  id               Int      @id @default(autoincrement())
+  platform         String   @default("palmstreet")
   orderNumber      String
   itemTitle        String
   username         String
@@ -2513,10 +2527,10 @@ model PlatformOrderRecord {
   /// identidades (ps:<buyerKey>), así sigue a las uniones.
   buyerKey         String
   orderedAt        DateTime
-  quantity         Int       @default(1)
+  quantity         Int      @default(1)
   /// Precio de lista por pieza, en centavos de MXN.
   priceCents       Int
-  shippingFeeCents Int       @default(0)
+  shippingFeeCents Int      @default(0)
   /// "Shipping" | "Pickup"
   shipmentMethod   String?
   /// Estado en Palmstreet: Ready to Ship, Label Created, Delivered, Ready to pickup, Canceled…
@@ -2530,14 +2544,13 @@ model PlatformOrderRecord {
   sellerNote       String?
   /// LiveStreamOrder con el mismo número de orden (null = no la vimos en vivo).
   liveOrderId      Int?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   @@unique([platform, orderNumber, itemTitle])
   @@index([platform, buyerKey, orderedAt])
   @@index([orderedAt])
 }
-
 
 /// Huella de imagen de una carta US para el escáner (`lib/cards/scanEmbedding.ts`): embedding del modelo
 /// `model` (p. ej. "dinov2-small@224-mask1"), L2-normalizado y cuantizado a int8 (×127). Se calcula desde la

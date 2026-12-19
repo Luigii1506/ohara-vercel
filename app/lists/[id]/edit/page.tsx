@@ -3,6 +3,14 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useUser } from "@/app/context/UserContext";
+import {
+  DEFAULT_LIST_PRICING,
+  ListPricingFields,
+  pricingError,
+  pricingPayload,
+  type ListPricingValue,
+} from "@/components/lists/ListPricingFields";
+import { normalizePriceSource } from "@/lib/lists/pricing";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,6 +61,9 @@ interface UserList {
   hideTcgLink: boolean;
   displayCurrency: string;
   exchangeRate: number | string | null;
+  exchangeRateAuto?: boolean;
+  priceSource?: string;
+  minPrice?: number | string | null;
   color: string | null;
   totalPages: number;
   maxRows: number | null;
@@ -80,12 +91,12 @@ const EditListPage = () => {
     purpose: "GENERAL" as ListPurpose,
     isPublic: false,
     hideTcgLink: false,
-    displayCurrency: "USD" as "USD" | "MXN",
-    exchangeRate: "",
     color: "#3b82f6",
     maxRows: 3,
     maxColumns: 3,
   });
+  // Moneda y precio de venta (solo admin): components/lists/ListPricingFields.tsx
+  const [pricing, setPricing] = useState<ListPricingValue>(DEFAULT_LIST_PRICING);
   const creatablePurposes = getCreatableListPurposesForRole(role);
 
   useEffect(() => {
@@ -104,13 +115,18 @@ const EditListPage = () => {
           purpose: data.list.purpose || "GENERAL",
           isPublic: data.list.isPublic,
           hideTcgLink: data.list.hideTcgLink || false,
-          displayCurrency:
-            data.list.displayCurrency === "MXN" ? "MXN" : "USD",
-          exchangeRate:
-            data.list.exchangeRate != null ? String(data.list.exchangeRate) : "",
           color: data.list.color || "#3b82f6",
           maxRows: data.list.maxRows || 3,
           maxColumns: data.list.maxColumns || 3,
+        });
+        const min = data.list.minPrice != null ? Number(data.list.minPrice) : 0;
+        setPricing({
+          displayCurrency: data.list.displayCurrency === "MXN" ? "MXN" : "USD",
+          exchangeRate: data.list.exchangeRate != null ? String(Number(data.list.exchangeRate)) : "",
+          exchangeRateAuto: Boolean(data.list.exchangeRateAuto),
+          priceSource: normalizePriceSource(data.list.priceSource),
+          minPriceOn: min > 0,
+          minPrice: min > 0 ? String(min) : "",
         });
       } else {
         toast.error("Error al cargar la lista");
@@ -155,8 +171,6 @@ const EditListPage = () => {
       ...prev,
       purpose: "GENERAL",
       hideTcgLink: false,
-      displayCurrency: "USD",
-      exchangeRate: "",
     }));
   }, [isAdmin]);
 
@@ -168,11 +182,9 @@ const EditListPage = () => {
       return;
     }
 
-    if (
-      formData.displayCurrency !== "USD" &&
-      !(Number(formData.exchangeRate) > 0)
-    ) {
-      toast.error("Ingresa un tipo de cambio válido");
+    const pricingProblem = isAdmin ? pricingError(pricing) : null;
+    if (pricingProblem) {
+      toast.error(pricingProblem);
       return;
     }
 
@@ -183,7 +195,7 @@ const EditListPage = () => {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, ...(isAdmin ? pricingPayload(pricing) : {}) }),
       });
 
       if (response.ok) {
@@ -779,87 +791,11 @@ const EditListPage = () => {
                   </Card>
                 ) : null}
 
-                {/* Moneda de precios */}
+                {/* Moneda y precio de venta (solo admin) */}
                 {isAdmin ? (
                   <Card className="border border-slate-200 shadow-sm">
                     <CardContent className="p-6">
-                      <div className="space-y-4">
-                        <div className="flex items-center gap-3">
-                          <DollarSign className="h-5 w-5 text-emerald-600" />
-                          <h3 className="text-lg font-semibold text-slate-900">
-                            Moneda de precios
-                          </h3>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <Button
-                            type="button"
-                            variant={
-                              formData.displayCurrency === "USD"
-                                ? "default"
-                                : "outline"
-                            }
-                            onClick={() =>
-                              setFormData((prev) => ({
-                                ...prev,
-                                displayCurrency: "USD",
-                              }))
-                            }
-                            className={`h-12 touch-manipulation ${
-                              formData.displayCurrency === "USD"
-                                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                : "text-slate-700 hover:bg-slate-50"
-                            }`}
-                          >
-                            Dólares (USD)
-                          </Button>
-                          <Button
-                            type="button"
-                            variant={
-                              formData.displayCurrency === "MXN"
-                                ? "default"
-                                : "outline"
-                            }
-                            onClick={() =>
-                              setFormData((prev) => ({
-                                ...prev,
-                                displayCurrency: "MXN",
-                              }))
-                            }
-                            className={`h-12 touch-manipulation ${
-                              formData.displayCurrency === "MXN"
-                                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                : "text-slate-700 hover:bg-slate-50"
-                            }`}
-                          >
-                            Pesos (MXN)
-                          </Button>
-                        </div>
-                        {formData.displayCurrency === "MXN" && (
-                          <div>
-                            <Label className="text-sm font-medium text-slate-700 mb-1 block">
-                              Tipo de cambio (1 USD = ? MXN)
-                            </Label>
-                            <Input
-                              type="number"
-                              inputMode="decimal"
-                              step="0.01"
-                              min="0"
-                              placeholder="Ej. 18.50"
-                              value={formData.exchangeRate}
-                              onChange={(e) =>
-                                setFormData((prev) => ({
-                                  ...prev,
-                                  exchangeRate: e.target.value,
-                                }))
-                              }
-                            />
-                            <p className="mt-1 text-xs text-slate-500">
-                              Los precios de las cartas (en USD) se mostrarán
-                              convertidos a pesos con este tipo de cambio.
-                            </p>
-                          </div>
-                        )}
-                      </div>
+                      <ListPricingFields value={pricing} onChange={setPricing} />
                     </CardContent>
                   </Card>
                 ) : null}

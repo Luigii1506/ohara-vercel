@@ -7,6 +7,8 @@ import {
   handleAuthError,
   validateListOwnership,
 } from "@/lib/auth-helpers";
+import { parsePricingSettings } from "@/lib/lists/pricingSettings";
+import { refreshAutoRate } from "@/lib/lists/listRate";
 import {
   isListPurposeAllowedForRole,
   normalizeListPurpose,
@@ -68,6 +70,9 @@ export async function GET(
         isPublic: true,
       };
     }
+
+    // Carpeta en pesos con tipo de cambio automático: el del día (se guarda en exchangeRate).
+    await refreshAutoRate(listId);
 
     // Verificar que la lista existe y el usuario tiene acceso
     const list = await prisma.userList.findFirst({
@@ -287,8 +292,6 @@ export async function PUT(
       isPublic,
       hideTcgLink,
       purpose,
-      displayCurrency,
-      exchangeRate,
       maxRows,
       maxColumns,
       totalPages,
@@ -333,31 +336,10 @@ export async function PUT(
     const normalizedPurpose =
       purpose !== undefined ? normalizeListPurpose(purpose) : undefined;
 
-    // Moneda de despliegue de precios: USD (default, sin conversión) o
-    // cualquier otra (ej. MXN) con un tipo de cambio fijo requerido.
-    let normalizedDisplayCurrency: string | undefined;
-    let normalizedExchangeRate: number | null | undefined;
-    if (displayCurrency !== undefined) {
-      normalizedDisplayCurrency =
-        typeof displayCurrency === "string" && displayCurrency.trim()
-          ? displayCurrency.trim().toUpperCase()
-          : "USD";
-
-      if (normalizedDisplayCurrency !== "USD") {
-        const rate = Number(exchangeRate);
-        if (!Number.isFinite(rate) || rate <= 0) {
-          return NextResponse.json(
-            {
-              error:
-                "Se requiere un tipo de cambio válido para usar una moneda distinta a USD",
-            },
-            { status: 400 }
-          );
-        }
-        normalizedExchangeRate = rate;
-      } else {
-        normalizedExchangeRate = null;
-      }
+    // Moneda, tipo de cambio y precio de venta (lib/lists/pricingSettings.ts).
+    const pricing = await parsePricingSettings(body, user.role, true);
+    if ("error" in pricing) {
+      return NextResponse.json({ error: pricing.error }, { status: 400 });
     }
 
     if (
@@ -523,8 +505,7 @@ export async function PUT(
         hideTcgLink:
           typeof hideTcgLink === "boolean" ? hideTcgLink : undefined,
         purpose: normalizedPurpose,
-        displayCurrency: normalizedDisplayCurrency,
-        exchangeRate: normalizedExchangeRate,
+        ...pricing.data,
         maxRows: maxRows || undefined,
         maxColumns: maxColumns || undefined,
         totalPages: totalPages !== undefined ? totalPages : undefined,

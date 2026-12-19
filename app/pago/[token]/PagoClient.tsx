@@ -39,6 +39,8 @@ const day = (iso: string) =>
 const SOURCE_LABEL: Record<string, string> = {
   "open-er-api": "ExchangeRate-API",
   "banxico-fix": "FIX de Banxico",
+  folder: "tipo de cambio de la carpeta",
+  "folder-auto": "tipo de cambio del día",
 };
 const IN_PROGRESS = new Set(["pending", "in_process", "authorized"]);
 

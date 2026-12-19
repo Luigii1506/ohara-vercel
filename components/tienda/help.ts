@@ -4,20 +4,16 @@
  * (pago, envío, Mystery), cambiar aquí también.
  */
 
-export type HelpKey = "live" | "carpetas" | "mystery" | "compras" | "envio";
+import type { HelpContent } from "@/components/shop/kit";
 
-export type HelpContent = {
-  title: string;
-  intro: string;
-  steps: string[];
-  terms?: { label: string; text: string; color?: string; dark?: boolean }[];
-  notes?: string[];
-};
+export type HelpKey = "live" | "carpetas" | "mystery" | "compras" | "envio" | "intercambios";
 
 const LIME = "#E0FF1A";
 const YELLOW = "#FFE600";
 const RED = "#FF3B3B";
 const PURPLE = "#A855F7";
+const SKY = "#38BDF8";
+const MINT = "#34D399";
 
 export const HELP: Record<HelpKey, (ctx: { priceMxn: number | null }) => HelpContent> = {
   live: () => ({
@@ -97,6 +93,28 @@ export const HELP: Record<HelpKey, (ctx: { priceMxn: number | null }) => HelpCon
     ],
   }),
 
+  intercambios: () => ({
+    title: "Intercambios",
+    intro: "Dale cartas a otra persona del live (regalo o venta entre ustedes).",
+    steps: [
+      "Inicia sesión en Ohara con Google o Discord. Así sabemos quién da las cartas.",
+      "Elige las cartas que vas a dar. Está todo el catálogo, con los mismos filtros que la lista de cartas.",
+      "Escribe el usuario del live de quien las recibe y elígelo de la lista.",
+      "Presiona «Dar». La otra persona no tiene que confirmar: nos llega a nosotros y sale en el live.",
+      "En «Mis intercambios» ves los que diste, los que te dieron y en qué van.",
+    ],
+    terms: [
+      { label: "Pendiente", text: "Ya nos llegó y todavía no lo revisamos. Mientras, lo puedes cancelar.", color: YELLOW, dark: true },
+      { label: "Aceptado", text: "Lo revisamos y va a salir con las compras de quien recibe.", color: SKY, dark: true },
+      { label: "Empacado", text: "Ya está en el paquete de quien recibe.", color: MINT, dark: true },
+      { label: "Rechazado", text: "No se pudo hacer. Escríbenos si tienes dudas.", color: RED },
+    ],
+    notes: [
+      "En el live también puedes escribir en el chat: !cambio OP12-004 @usuario",
+      "Solo puedes darle cartas a quien ya está registrado en Ohara (ha comprado o platicado en el live).",
+    ],
+  }),
+
   envio: () => ({
     title: "Mi dirección de envío",
     intro: "Te enviamos por J&T Express.",
@@ -126,6 +144,10 @@ export const FAQ: { q: string; a: string }[] = [
   {
     q: "¿Pagué en una carpeta y no veo mi carta pagada?",
     a: "A veces Mercado Pago tarda unos minutos en confirmar. Revisa «Mis compras». Si después de un rato no aparece, escríbenos con tu comprobante.",
+  },
+  {
+    q: "¿Le puedo dar una carta a otra persona del live?",
+    a: "Sí, en «Intercambios» (necesitas iniciar sesión) o escribiendo en el chat del live: !cambio OP12-004 @usuario. La otra persona no tiene que confirmar.",
   },
   {
     q: "¿El Mystery Pack es al azar de verdad?",

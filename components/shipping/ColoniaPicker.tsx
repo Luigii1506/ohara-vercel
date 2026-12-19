@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { matchColonia } from "@/lib/shipping/colonia";
+import { fieldCls } from "@/components/shop/kit";
 
 /**
  * C.P. → colonias oficiales de Correos de México (/api/envio/cp). Se elige de la lista (casi imposible
@@ -10,7 +11,7 @@ import { matchColonia } from "@/lib/shipping/colonia";
  */
 
 const OTHER = "__otra__";
-const inputCls = "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base outline-none focus:border-slate-900 sm:text-sm";
+const inputCls = fieldCls;
 
 type CpInfo = { state: string; city?: string; municipality?: string; colonias: string[]; found: boolean };
 
@@ -82,7 +83,7 @@ export function ColoniaPicker({
               onChange("");
             } else onChange(e.target.value);
           }}
-          className={`${inputCls} ${error ? "border-rose-400" : ""}`}
+          className={`${inputCls} ${error ? "ring-[#FF3B3B]" : ""}`}
         >
           <option value="">Elige tu colonia ({colonias.length})…</option>
           {colonias.map((name) => (
@@ -94,9 +95,9 @@ export function ColoniaPicker({
         </select>
       ) : (
         <>
-          <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Escribe tu colonia" className={`${inputCls} ${error ? "border-rose-400" : ""}`} />
+          <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Escribe tu colonia" className={`${inputCls} ${error ? "ring-[#FF3B3B]" : ""}`} />
           {colonias.length ? (
-            <button type="button" onClick={() => (setManual(false), onChange(""))} className="self-start text-xs font-bold text-sky-700 hover:underline">
+            <button type="button" onClick={() => (setManual(false), onChange(""))} className="self-start text-xs font-black text-neutral-900 underline decoration-[#E0FF1A] decoration-4 underline-offset-4">
               Mejor elegirla de la lista
             </button>
           ) : (

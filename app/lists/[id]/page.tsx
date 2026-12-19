@@ -21,6 +21,7 @@ import {
   PRICE_SOURCES,
   listRate,
   minPriceOf,
+  usdForTotals,
   normalizePriceSource,
   salePrice,
   tcgPrice,
@@ -271,9 +272,9 @@ const ListDetailPage = () => {
       const priceValue = getListCardPriceValue(listCard);
       const quantity = listCard.quantity || 1;
       if (priceValue !== null) {
-        totalValue += priceValue * quantity;
-        currency =
-          listCard.customCurrency || listCard.card.priceCurrency || currency;
+        // Todo a USD antes de sumar: un precio propio en pesos no se suma como dólares.
+        totalValue +=
+          usdForTotals(priceValue, listCard.customCurrency || listCard.card.priceCurrency, pricing) * quantity;
       }
     });
 
@@ -1148,6 +1149,7 @@ const ListDetailPage = () => {
             getCurrency={(listCard) =>
               listCard.customCurrency || listCard.card.priceCurrency
             }
+            toUsd={(price, currency) => usdForTotals(price, currency, pricing)}
             formatMoney={formatCurrency}
             getTcgUrl={getTcgUrl}
             onCardClick={handleCardClick}
@@ -1349,6 +1351,7 @@ const ListDetailPage = () => {
           onClose={() => setShowOwnerClaims(false)}
           claims={claims}
           formatMoney={formatCurrency}
+          toUsd={(price, currency) => usdForTotals(price, currency, pricing)}
         />
       ) : null}
 

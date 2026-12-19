@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2, Gift, ShoppingBag, ShoppingCart } from "lucide-react";
+import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2, Gift, ShoppingBag, ShoppingCart, Tag } from "lucide-react";
 import Link from "next/link";
 import { toast } from "react-toastify";
 import { MainContentSkeleton } from "@/components/skeletons";
@@ -17,6 +17,18 @@ import { CollectionReportDrawer } from "@/components/lists/report";
 import { SnapshotsDrawer } from "@/components/lists/snapshots";
 import ListTableView from "@/components/lists/ListTableView";
 import { convertForListDisplay } from "@/lib/lists/currency";
+import {
+  PRICE_SOURCES,
+  listRate,
+  minPriceOf,
+  normalizePriceSource,
+  salePrice,
+  tcgPrice,
+  type ListPriceSource,
+  type ListPricing,
+  type PricedListCard,
+} from "@/lib/lists/pricing";
+import { SalePricingDrawer, type SalePricingStats } from "@/components/lists/SalePricingDrawer";
 import {
   CartDrawer,
   ClaimPanel,
@@ -45,6 +57,10 @@ interface ListCard {
   column: number | null;
   customPrice?: number | string | null;
   customCurrency?: string | null;
+  /** Avg + Low Blend guardado (USD). */
+  blendPrice?: number | string | null;
+  /** Precio de venta ya calculado (lib/lists/pricing.ts) para CardGrid. */
+  salePrice?: number | null;
   isMissing?: boolean;
   isSold?: boolean;
   soldAt?: string | null;
@@ -68,6 +84,11 @@ interface UserList {
   claimsAvailable?: boolean;
   displayCurrency?: string | null;
   exchangeRate?: number | string | null;
+  exchangeRateAuto?: boolean;
+  priceSource?: string | null;
+  minPrice?: number | string | null;
+  blendCondition?: string | null;
+  blendUpdatedAt?: string | null;
   totalPages: number;
   maxRows: number | null;
   maxColumns: number | null;
@@ -112,8 +133,10 @@ const ListDetailPage = () => {
   const [shareUrl, setShareUrl] = useState("");
   const [isOwner, setIsOwner] = useState(false);
   const [importing, setImporting] = useState(false);
-  // Listed Median (midPrice) se muestra por default; admin puede alternar a Market Price.
-  const [showListedMedian, setShowListedMedian] = useState(true);
+  // Precio de venta (lib/lists/pricing.ts): lo decide la carpeta (solo ADMIN). Un
+  // admin que no es el dueño puede probar otro en su pantalla (previewSource).
+  const [showPricing, setShowPricing] = useState(false);
+  const [previewSource, setPreviewSource] = useState<ListPriceSource | null>(null);
 
   // Cartas congeladas del snapshot, adaptadas al mismo shape que usa la
   // página para el estado en vivo (ListCard[]), para reusar el mismo grid,
@@ -164,15 +187,41 @@ const ListDetailPage = () => {
   const claimsDrawerOpen = showMyClaims || showOwnerClaims || showCart;
   const myClaims = claimsView?.mine ?? [];
 
+  const activeSource: ListPriceSource = previewSource ?? normalizePriceSource(list?.priceSource);
+  const pricing: ListPricing | null = list
+    ? {
+        priceSource: activeSource,
+        minPrice: list.minPrice,
+        displayCurrency: list.displayCurrency,
+        exchangeRate: list.exchangeRate,
+      }
+    : null;
+
+  /**
+   * Precio de venta de una carta en el número que espera formatCurrency: el
+   * precio propio en su moneda, o USD (el mínimo en pesos se regresa a USD con el
+   * tipo de cambio de la carpeta para que al mostrarse salga exacto: $50.00 MXN).
+   */
+  const saleValueOf = (listCard: ListCard, settings: ListPricing | null = pricing): number | null => {
+    const sale = salePrice(listCard as PricedListCard, settings);
+    if (sale.price === null) return null;
+    if (sale.from === "min" && sale.currency !== "USD") {
+      const rate = listRate(settings);
+      return rate ? sale.price / rate : sale.price;
+    }
+    return sale.price;
+  };
+
   const displayedCards: ListCard[] = useMemo(() => {
     const base = viewingSnapshotId ? snapshotCards : list?.cards ?? [];
-    if (!claimsView) return base;
-    const cartIds = new Set(claimsView.isOwner ? [] : claims.cart);
+    const cartIds = new Set(claimsView?.isOwner ? [] : claims.cart);
     return base.map((listCard) => ({
       ...listCard,
-      claimBadge: claimBadgeOf(claimsView.cards[listCard.id], cartIds.has(listCard.id)),
+      salePrice: saleValueOf(listCard),
+      ...(claimsView ? { claimBadge: claimBadgeOf(claimsView.cards[listCard.id], cartIds.has(listCard.id)) } : {}),
     }));
-  }, [viewingSnapshotId, snapshotCards, list?.cards, claimsView, claims.cart]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewingSnapshotId, snapshotCards, list?.cards, claimsView, claims.cart, activeSource, list?.minPrice, list?.exchangeRate, list?.displayCurrency]);
 
   // Helper functions for price handling
   const getNumericPrice = (value: any) => {
@@ -181,24 +230,12 @@ const ListDetailPage = () => {
     return Number.isFinite(numberValue) ? numberValue : null;
   };
 
-  const getCardPriceValue = (card: CardWithCollectionData) => {
-    // Listed Median (midPrice) es el default para todos; solo un admin puede
-    // alternar a Market Price con el toggle.
-    if (isAdmin && !showListedMedian) {
-      return getNumericPrice(card.marketPrice) ?? null;
-    }
-    return (
-      getNumericPrice((card as any).midPrice) ??
-      getNumericPrice(card.marketPrice) ??
-      null
-    );
-  };
+  /** Precio de TCGplayer de una carta suelta (sin su fila de la carpeta), según el precio de venta. */
+  const getCardPriceValue = (card: CardWithCollectionData) =>
+    tcgPrice({ card: card as PricedListCard["card"] }, activeSource).price;
 
-  const getListCardPriceValue = (listCard: ListCard) => {
-    return (
-      getNumericPrice(listCard.customPrice) ?? getCardPriceValue(listCard.card)
-    );
-  };
+  const getListCardPriceValue = (listCard: ListCard) =>
+    listCard.salePrice !== undefined ? listCard.salePrice : saleValueOf(listCard);
 
   // Si la carpeta tiene una moneda de despliegue distinta a USD (ej. MXN con
   // un tipo de cambio fijo), convertimos aquí antes de formatear — así todos
@@ -239,7 +276,7 @@ const ListDetailPage = () => {
     });
 
     return { totalValue, currency };
-  }, [displayedCards, showListedMedian, isAdmin]);
+  }, [displayedCards]);
 
   // En modo snapshot usamos el total ya congelado (usa el precio real de
   // venta de las cartas vendidas, no el precio de lista) en vez de
@@ -248,6 +285,68 @@ const ListDetailPage = () => {
     viewingSnapshotId && snapshotData
       ? formatCurrency(Number(snapshotData.totalValue), snapshotData.currency)
       : formatCurrency(folderTotalValue.totalValue, folderTotalValue.currency);
+
+  // Botón del admin: «Median», «Market · mín $50»…
+  const pricingLabel = (() => {
+    const short = PRICE_SOURCES.find((p) => p.value === activeSource)?.short ?? "Median";
+    const min = minPriceOf(pricing);
+    const minText = min ? ` · mín ${min.currency === "MXN" ? "$" : "US$"}${min.amount}` : "";
+    return `${previewSource ? "Vista: " : ""}${short}${minText}`;
+  })();
+
+  // Totales del panel de precio (lo que sigue a la venta) con cada fuente.
+  const pricingStats: SalePricingStats = useMemo(() => {
+    const forSale = (list?.cards ?? []).filter((c) => !c.isSold && !c.isMissing);
+    const total = (source: ListPriceSource) => {
+      const settings = pricing ? { ...pricing, priceSource: source } : null;
+      let sum = 0;
+      for (const c of forSale) {
+        const v = saleValueOf(c, settings);
+        if (v === null) continue;
+        const cur = (c.customCurrency || c.card.priceCurrency || "USD").toUpperCase();
+        // Precio propio en pesos (raro): se pasa a USD para sumarlo con el resto.
+        const rate = listRate(settings);
+        sum += (getNumericPrice(c.customPrice) !== null && cur === "MXN" && rate ? v / rate : v) * (c.quantity || 1);
+      }
+      return formatCurrency(sum, "USD");
+    };
+    return {
+      totals: { median: total("median"), market: total("market"), blend: total("blend") },
+      floored: forSale.filter((c) => salePrice(c as PricedListCard, pricing).from === "min").length,
+      withBlend: forSale.filter((c) => getNumericPrice(c.blendPrice) !== null).length,
+      withProduct: forSale.filter((c) => Boolean(c.card.tcgplayerProductId)).length,
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list, activeSource]);
+
+  // El dueño guarda (autoguardado); otro admin solo lo prueba en su pantalla.
+  const updatePricing = async (patch: { priceSource?: ListPriceSource; minPrice?: number | null }) => {
+    if (!list) return;
+    if (!isOwner) {
+      if (patch.priceSource) setPreviewSource(patch.priceSource);
+      return;
+    }
+    const before = list;
+    setList({ ...list, ...patch });
+    try {
+      const res = await fetch(`/api/lists/${list.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "No se pudo guardar");
+      toast.success(
+        patch.priceSource
+          ? `Ahora vende a ${PRICE_SOURCES.find((p) => p.value === patch.priceSource)?.label}`
+          : patch.minPrice
+            ? "Precio mínimo guardado"
+            : "Precio mínimo apagado"
+      );
+    } catch (error) {
+      setList(before);
+      toast.error(error instanceof Error ? error.message : "No se pudo guardar");
+    }
+  };
 
   const getTcgUrl = (card: CardWithCollectionData) => {
     if (list?.hideTcgLink) return null;
@@ -740,7 +839,7 @@ const ListDetailPage = () => {
             getCardsForPage={getCardsForPage}
             isEditing={false}
             onCardClick={handleCardClick}
-            priceField={isAdmin && !showListedMedian ? "marketPrice" : "midPrice"}
+            priceField={activeSource === "market" ? "marketPrice" : "midPrice"}
             displayCurrency={list.displayCurrency}
             exchangeRate={list.exchangeRate}
             showInteriorPage={true} // page.tsx shows interior page on desktop
@@ -805,13 +904,14 @@ const ListDetailPage = () => {
               )}
               {isAdmin && (
                 <Button
-                  onClick={() => setShowListedMedian((v) => !v)}
-                  variant={showListedMedian ? "default" : "outline"}
+                  onClick={() => setShowPricing(true)}
+                  variant="default"
                   size="sm"
                   className="gap-2 text-xs font-semibold"
-                  title="Solo admin: alternar entre Listed Median y Market Price"
+                  title="Solo admin: precio de venta de la carpeta"
                 >
-                  {showListedMedian ? "Listed Median" : "Market Price"}
+                  <Tag className="h-3.5 w-3.5" />
+                  {pricingLabel}
                 </Button>
               )}
               {isAdmin && (
@@ -1087,13 +1187,14 @@ const ListDetailPage = () => {
                 )}
                 {isAdmin && (
                   <Button
-                    onClick={() => setShowListedMedian((v) => !v)}
-                    variant={showListedMedian ? "default" : "outline"}
+                    onClick={() => setShowPricing(true)}
+                    variant="default"
                     size="sm"
                     className="gap-2 text-xs font-semibold"
-                    title="Solo admin: alternar entre Listed Median y Market Price"
+                    title="Solo admin: precio de venta de la carpeta"
                   >
-                    {showListedMedian ? "Listed Median" : "Market Price"}
+                    <Tag className="h-3.5 w-3.5" />
+                    {pricingLabel}
                   </Button>
                 )}
                 {isAdmin && (
@@ -1151,7 +1252,11 @@ const ListDetailPage = () => {
               />
               <div className="text-white text-lg font-[400] text-center px-5">
                 {(() => {
-                  const priceValue = getCardPriceValue(selectedCard);
+                  const selectedListCard =
+                    selectedListCardId !== null ? displayedCards.find((c) => c.id === selectedListCardId) : null;
+                  const priceValue = selectedListCard
+                    ? getListCardPriceValue(selectedListCard)
+                    : getCardPriceValue(selectedCard);
                   const tcgUrl = getTcgUrl(selectedCard);
                   if (priceValue !== null) {
                     return (
@@ -1159,7 +1264,7 @@ const ListDetailPage = () => {
                         <span className="inline-block mt-3 px-6 py-3 bg-emerald-600 text-white text-xl font-bold rounded-lg shadow-lg">
                           {formatCurrency(
                             priceValue,
-                            selectedCard.priceCurrency
+                            selectedListCard?.customCurrency || selectedCard.priceCurrency
                           )}
                         </span>
                         {tcgUrl && (
@@ -1253,6 +1358,26 @@ const ListDetailPage = () => {
         />
       ) : null}
 
+      {/* Precio de venta (solo admin) */}
+      {isAdmin && list && !viewingSnapshotId ? (
+        <SalePricingDrawer
+          isOpen={showPricing}
+          onClose={() => setShowPricing(false)}
+          listId={list.id}
+          isOwner={isOwner}
+          priceSource={activeSource}
+          minPrice={getNumericPrice(list.minPrice)}
+          displayCurrency={list.displayCurrency || "USD"}
+          exchangeRate={getNumericPrice(list.exchangeRate)}
+          exchangeRateAuto={Boolean(list.exchangeRateAuto)}
+          blendCondition={list.blendCondition ?? null}
+          blendUpdatedAt={list.blendUpdatedAt ?? null}
+          stats={pricingStats}
+          onChange={updatePricing}
+          onBlendDone={() => void fetchList()}
+        />
+      ) : null}
+
       {/* Admin Report Drawer */}
       {list && (
         <CollectionReportDrawer
@@ -1329,15 +1454,12 @@ const ListDetailPage = () => {
           )}
           {isAdmin && (
             <button
-              onClick={() => setShowListedMedian((v) => !v)}
-              className={`rounded-full px-4 py-2.5 text-sm font-semibold shadow-lg transition-all hover:scale-105 ${
-                showListedMedian
-                  ? "bg-sky-600 text-white hover:bg-sky-700"
-                  : "bg-white text-slate-700 hover:bg-slate-100"
-              }`}
-              title="Solo admin: alternar entre Listed Median y Market Price"
+              onClick={() => setShowPricing(true)}
+              className="flex items-center gap-1.5 rounded-full bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-all hover:scale-105 hover:bg-sky-700"
+              title="Solo admin: precio de venta de la carpeta"
             >
-              {showListedMedian ? "Listed Median" : "Market Price"}
+              <Tag className="h-4 w-4" />
+              {pricingLabel}
             </button>
           )}
           {/* Modo lista/tabla: para todos (buscar, filtrar, ordenar). */}

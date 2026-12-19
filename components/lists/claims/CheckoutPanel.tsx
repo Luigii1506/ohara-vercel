@@ -29,7 +29,7 @@ export function CheckoutSettingsCard({ claims, settings }: { claims: ListClaimsA
         </span>
         {settings.rate ? (
           <span className="flex shrink-0 flex-col items-end">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Dólar hoy</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{settings.rate.source === "folder" ? "Dólar de la carpeta" : "Dólar hoy"}</span>
             <span className="text-sm font-bold tabular-nums text-slate-900">{mxn(settings.rate.rate)}</span>
           </span>
         ) : (

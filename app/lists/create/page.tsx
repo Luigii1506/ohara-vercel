@@ -32,6 +32,13 @@ import { FolderContainer } from "@/components/folder";
 import { GridCard } from "@/components/folder/types";
 import { useFolderDimensions } from "@/hooks/useFolderDimensions";
 import {
+  DEFAULT_LIST_PRICING,
+  ListPricingFields,
+  pricingError,
+  pricingPayload,
+  type ListPricingValue,
+} from "@/components/lists/ListPricingFields";
+import {
   getCreatableListPurposesForRole,
   LIST_PURPOSE_LABELS,
   normalizeListPurpose,
@@ -48,13 +55,13 @@ function CreateFolderPageContent() {
     purpose: "GENERAL" as ListPurpose,
     isPublic: false,
     hideTcgLink: false,
-    displayCurrency: "USD" as "USD" | "MXN",
-    exchangeRate: "",
     color: "#10B981", // Verde por defecto para carpetas
     maxRows: 3,
     maxColumns: 3,
   });
 
+  // Moneda y precio de venta (solo admin): components/lists/ListPricingFields.tsx
+  const [pricing, setPricing] = useState<ListPricingValue>(DEFAULT_LIST_PRICING);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [windowSize, setWindowSize] = useState({ width: 1920, height: 1080 });
   const [currentPage, setCurrentPage] = useState(1);
@@ -89,9 +96,8 @@ function CreateFolderPageContent() {
       ...prev,
       purpose: "GENERAL",
       hideTcgLink: false,
-      displayCurrency: "USD",
-      exchangeRate: "",
     }));
+    setPricing(DEFAULT_LIST_PRICING);
   }, [isAdmin]);
 
   // Use the shared hook for folder dimensions
@@ -140,11 +146,9 @@ function CreateFolderPageContent() {
       return;
     }
 
-    if (
-      formData.displayCurrency !== "USD" &&
-      !(Number(formData.exchangeRate) > 0)
-    ) {
-      showErrorToast("Ingresa un tipo de cambio válido");
+    const pricingProblem = isAdmin ? pricingError(pricing) : null;
+    if (pricingProblem) {
+      showErrorToast(pricingProblem);
       return;
     }
 
@@ -157,6 +161,7 @@ function CreateFolderPageContent() {
         },
         body: JSON.stringify({
           ...formData,
+          ...(isAdmin ? pricingPayload(pricing) : {}),
           isOrdered: true, // Las carpetas siempre son ordenadas
         }),
       });
@@ -573,82 +578,8 @@ function CreateFolderPageContent() {
                 </div>
               ) : null}
 
-              {/* Moneda de precios */}
-              {isAdmin ? (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <DollarSign className="h-4 w-4 text-emerald-600" />
-                    <h3 className="font-medium text-gray-900">
-                      Moneda de precios
-                    </h3>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Button
-                      type="button"
-                      variant={
-                        formData.displayCurrency === "USD" ? "default" : "outline"
-                      }
-                      onClick={() =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          displayCurrency: "USD",
-                        }))
-                      }
-                      className={`h-12 ${
-                        formData.displayCurrency === "USD"
-                          ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                          : "text-gray-700 hover:bg-gray-50"
-                      }`}
-                    >
-                      Dólares (USD)
-                    </Button>
-                    <Button
-                      type="button"
-                      variant={
-                        formData.displayCurrency === "MXN" ? "default" : "outline"
-                      }
-                      onClick={() =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          displayCurrency: "MXN",
-                        }))
-                      }
-                      className={`h-12 ${
-                        formData.displayCurrency === "MXN"
-                          ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                          : "text-gray-700 hover:bg-gray-50"
-                      }`}
-                    >
-                      Pesos (MXN)
-                    </Button>
-                  </div>
-                  {formData.displayCurrency === "MXN" && (
-                    <div>
-                      <Label className="text-sm font-medium text-gray-700 mb-1 block">
-                        Tipo de cambio (1 USD = ? MXN)
-                      </Label>
-                      <Input
-                        type="number"
-                        inputMode="decimal"
-                        step="0.01"
-                        min="0"
-                        placeholder="Ej. 18.50"
-                        value={formData.exchangeRate}
-                        onChange={(e) =>
-                          setFormData((prev) => ({
-                            ...prev,
-                            exchangeRate: e.target.value,
-                          }))
-                        }
-                      />
-                      <p className="mt-1 text-xs text-gray-500">
-                        Los precios de las cartas (en USD) se mostrarán
-                        convertidos a pesos con este tipo de cambio.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              ) : null}
+              {/* Moneda y precio de venta (solo admin) */}
+              {isAdmin ? <ListPricingFields value={pricing} onChange={setPricing} /> : null}
 
               {/* Selector de color */}
               <div className="space-y-3">

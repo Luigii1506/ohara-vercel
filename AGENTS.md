@@ -248,6 +248,14 @@ carta) y las filas viejas se quedan como historial.
   abrir Mercado Pago = 15 min, `left` al salirse (sendBeacon en `pagehide`) = 45 s. Al volver a la carpeta,
   `useListClaims` manda `cancel` (`abandonCart`: primero pregunta a Mercado Pago; si no pagó, cancela el link y suelta
   lo del carrito) y le regresa sus cartas al carrito (`ohara-cart-pay-<carpeta>` guarda `{token, ids}`) y lo abre.
+- **Precio de venta de la carpeta** (dueño 2026-12-18, solo ADMIN; `lib/lists/pricing.ts`, puro, lo usan la página, el
+  carrito y el cobro: lo que se ve es lo que se cobra): precio propio de la carta → si no, `UserList.priceSource`
+  (`median` Listed Median · `market` Market Price · `blend` Avg + Low Blend = `UserListCard.blendPrice`; si falta se cae a
+  Median) → `UserList.minPrice` (en la moneda de la carpeta: en pesos sale en MXN exactos; NO aplica a precio propio ni a
+  cartas sin precio). Nunca toca Market/Median/Blend guardados. «Calcular Blend» (panel «Precio de venta» de la carpeta →
+  `POST /api/lists/[id]/blend-prices`, tandas de 12 productos, misma fórmula del reporte en `lib/tcgplayer/salesBlend.ts`;
+  sin ventas recientes = null). Moneda: `exchangeRateAuto` (MXN) guarda el del día en `exchangeRate` (`refreshAutoRate` al
+  abrir la carpeta y al cobrar). Una carpeta en pesos COBRA con su tipo de cambio (`saleFxFor`); en dólares, con el del día.
 - **Sin traductor del navegador**: `<html translate="no">` + `meta google notranslate` en `app/layout.tsx`. El
   traductor de Chrome le cambiaba el DOM a React y la carpeta tronaba («Application error») al abrir el carrito.
   API: `POST /api/lists/[id]/cart` (paga) y `/cart/quote` (total en MXN, qué se puede comprar; no bloquea).

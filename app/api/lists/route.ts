@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from "next/server";
+import { parsePricingSettings } from "@/lib/lists/pricingSettings";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, handleAuthError } from "@/lib/auth-helpers";
 import {
@@ -103,31 +104,13 @@ export async function POST(request: NextRequest) {
       isCollection = false, // Agregar este campo por seguridad
       purpose = DEFAULT_LIST_PURPOSE,
       hideTcgLink = false,
-      displayCurrency = "USD",
-      exchangeRate,
     } = body;
     const normalizedPurpose = normalizeListPurpose(purpose);
 
-    // Moneda de despliegue de precios: USD (default, sin conversión) o
-    // cualquier otra (ej. MXN) con un tipo de cambio fijo requerido.
-    const normalizedDisplayCurrency =
-      typeof displayCurrency === "string" && displayCurrency.trim()
-        ? displayCurrency.trim().toUpperCase()
-        : "USD";
-
-    let normalizedExchangeRate: number | null = null;
-    if (normalizedDisplayCurrency !== "USD") {
-      const rate = Number(exchangeRate);
-      if (!Number.isFinite(rate) || rate <= 0) {
-        return NextResponse.json(
-          {
-            error:
-              "Se requiere un tipo de cambio válido para usar una moneda distinta a USD",
-          },
-          { status: 400 }
-        );
-      }
-      normalizedExchangeRate = rate;
+    // Moneda, tipo de cambio y precio de venta (lib/lists/pricingSettings.ts).
+    const pricing = await parsePricingSettings(body, user.role, false);
+    if ("error" in pricing) {
+      return NextResponse.json({ error: pricing.error }, { status: 400 });
     }
 
     // Validación adicional: nunca permitir crear listas de colección manualmente
@@ -223,8 +206,7 @@ export async function POST(request: NextRequest) {
           color: color || null,
           isPublic,
           hideTcgLink: hideTcgLink === true,
-          displayCurrency: normalizedDisplayCurrency,
-          exchangeRate: normalizedExchangeRate,
+          ...pricing.data,
           isDeletable: true,
           isCollection: false, // Siempre false para listas normales
           purpose: normalizedPurpose,
@@ -271,8 +253,7 @@ export async function POST(request: NextRequest) {
               color: color || null,
               isPublic,
               hideTcgLink: hideTcgLink === true,
-              displayCurrency: normalizedDisplayCurrency,
-              exchangeRate: normalizedExchangeRate,
+              ...pricing.data,
               isDeletable: true,
               isCollection: false,
               purpose: normalizedPurpose,

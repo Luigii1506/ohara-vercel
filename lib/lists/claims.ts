@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { CheckoutSettings, CheckoutSummary } from "@/lib/lists/checkoutTypes";
+import { salePrice, type ListPricing } from "@/lib/lists/pricing";
 import { customerHrefForClaim, customerHrefForViewer } from "@/lib/customers/links";
 
 /**
@@ -85,16 +86,27 @@ const toNumber = (value: Prisma.Decimal | number | string | null | undefined) =>
   return Number.isFinite(n) ? n : null;
 };
 
-/** Precio que ve el público: precio propio, si no Listed Median, si no Market Price. */
+/** Lo que necesita priceOf de la carpeta (precio de venta, mínimo y tipo de cambio). */
+export const LIST_PRICING_SELECT = {
+  priceSource: true,
+  minPrice: true,
+  displayCurrency: true,
+  exchangeRate: true,
+} as const;
+
+/**
+ * Precio de venta (lib/lists/pricing.ts): precio propio, si no el que eligió la
+ * carpeta (Median / Market / Blend) con el mínimo de la carpeta.
+ */
 export function priceOf(listCard: {
   customPrice: Prisma.Decimal | null;
   customCurrency: string | null;
+  blendPrice?: Prisma.Decimal | null;
   card: { midPrice: Prisma.Decimal | null; marketPrice: Prisma.Decimal | null; priceCurrency: string | null };
+  list?: ListPricing | null;
 }) {
-  const custom = toNumber(listCard.customPrice);
-  if (custom !== null) return { price: custom, currency: listCard.customCurrency || "USD" };
-  const tcg = toNumber(listCard.card.midPrice) ?? toNumber(listCard.card.marketPrice);
-  return { price: tcg, currency: listCard.card.priceCurrency || "USD" };
+  const { price, currency } = salePrice(listCard, listCard.list);
+  return { price, currency };
 }
 
 const clean = (value: unknown, max: number) =>
@@ -114,6 +126,8 @@ type ClaimRow = Prisma.UserListClaimGetPayload<{
         isSold: true;
         customPrice: true;
         customCurrency: true;
+        blendPrice: true;
+        list: { select: typeof LIST_PRICING_SELECT };
         card: {
           select: { id: true; name: true; code: true; src: true; midPrice: true; marketPrice: true; priceCurrency: true };
         };
@@ -273,6 +287,8 @@ export async function getClaimsView(
           isSold: true,
           customPrice: true,
           customCurrency: true,
+          blendPrice: true,
+          list: { select: LIST_PRICING_SELECT },
           card: {
             select: { id: true, name: true, code: true, src: true, midPrice: true, marketPrice: true, priceCurrency: true },
           },
@@ -589,6 +605,8 @@ export async function applyOwnerOp(listId: number, claimIds: number[], op: Owner
               quantity: true,
               customPrice: true,
               customCurrency: true,
+              blendPrice: true,
+              list: { select: LIST_PRICING_SELECT },
               card: { select: { midPrice: true, marketPrice: true, priceCurrency: true } },
             },
           });
@@ -673,6 +691,8 @@ export async function cartLines(listId: number, viewer: ClaimViewer, rawIds: unk
       isMissing: true,
       customPrice: true,
       customCurrency: true,
+      blendPrice: true,
+      list: { select: LIST_PRICING_SELECT },
       card: { select: { name: true, code: true, src: true, midPrice: true, marketPrice: true, priceCurrency: true } },
       claims: { where: { status: { in: HOLDING } }, select: { userId: true, guestKey: true, status: true, price: true, currency: true } },
     },
@@ -789,6 +809,8 @@ async function cartLinesTx(tx: Tx, listId: number, viewer: ClaimViewer, ids: num
       isMissing: true,
       customPrice: true,
       customCurrency: true,
+      blendPrice: true,
+      list: { select: LIST_PRICING_SELECT },
       card: { select: { name: true, code: true, src: true, midPrice: true, marketPrice: true, priceCurrency: true } },
       claims: { where: { status: { in: HOLDING } }, select: { id: true, userId: true, guestKey: true, status: true } },
     },

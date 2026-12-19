@@ -10,6 +10,7 @@ import {
   cartLines,
   expireClaims,
   holdCart,
+  LIST_PRICING_SELECT,
   priceOf,
   releaseCartHolds,
   reviveExpiredForPayment,
@@ -17,6 +18,8 @@ import {
   type ClaimsView,
 } from "@/lib/lists/claims";
 import { getUsdMxnRate } from "@/lib/fx/usdMxn";
+import { refreshAutoRate } from "@/lib/lists/listRate";
+import { listRate } from "@/lib/lists/pricing";
 import {
   createPreference,
   expirePreference,
@@ -82,6 +85,22 @@ export function toSummary(row: CheckoutRow): CheckoutSummary {
     mpStatus: row.mpStatus,
     note: row.note,
   };
+}
+
+/**
+ * Tipo de cambio con el que se cobra: una carpeta en pesos cobra con SU tipo de
+ * cambio (fijo, o el del día si es automático), el mismo con el que enseña los
+ * precios; una en dólares, con el del día (como siempre).
+ */
+export async function saleFxFor(listId: number): Promise<{ rate: number; source: string; date: string | null }> {
+  await refreshAutoRate(listId);
+  const list = await prisma.userList.findUnique({
+    where: { id: listId },
+    select: { displayCurrency: true, exchangeRate: true, exchangeRateAuto: true },
+  });
+  const folderRate = listRate(list);
+  if (folderRate) return { rate: folderRate, source: list?.exchangeRateAuto ? "folder-auto" : "folder", date: null };
+  return getUsdMxnRate();
 }
 
 /** Mercado Pago solo para carpetas del admin (el dinero llega a la cuenta del token). */
@@ -174,7 +193,7 @@ export async function getCheckoutSettings(listId: number, ownerRole: string | nu
   const mp = mercadoPagoFor(ownerRole);
   let rate: CheckoutSettings["rate"] = null;
   try {
-    rate = await getUsdMxnRate();
+    rate = await saleFxFor(listId);
   } catch {
     rate = null;
   }
@@ -211,6 +230,8 @@ async function createCheckoutFor(
           id: true,
           customPrice: true,
           customCurrency: true,
+          blendPrice: true,
+          list: { select: LIST_PRICING_SELECT },
           card: { select: { name: true, code: true, src: true, midPrice: true, marketPrice: true, priceCurrency: true } },
         },
       },
@@ -229,7 +250,7 @@ async function createCheckoutFor(
     return { claim, price, currency: cur };
   });
 
-  const fx = priced.some((p) => p.currency === "USD") ? await getUsdMxnRate() : null;
+  const fx = priced.some((p) => p.currency === "USD") ? await saleFxFor(list.id) : null;
   const rate = fx ? fx.rate : 1;
   const items: CheckoutItem[] = priced.map(({ claim, price, currency }) => ({
     claimId: claim.id,
@@ -298,7 +319,7 @@ export async function quoteCart(list: { id: number; ownerRole?: string | null },
   const subtotalUsd = round2(priced.filter((p) => p.currency === "USD").reduce((sum, p) => sum + (p.price ?? 0), 0));
   let rate: number | null = null;
   try {
-    rate = (await getUsdMxnRate()).rate;
+    rate = (await saleFxFor(list.id)).rate;
   } catch {
     rate = null;
   }

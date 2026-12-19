@@ -201,6 +201,25 @@ export type SoldBuyer = {
   href: string | null;
   /** Mystery: número de pool. */
   poolId?: number;
+  /**
+   * Empaque (misma regla que Pedidos → Empaque, lib/sales/packing.ts): pending = falta empacar ·
+   * packed = empacada · shipped = ya se envió. Sin valor = vendida a mano (no se empaca aquí).
+   */
+  packing?: "pending" | "packed" | "shipped";
+};
+
+/** Carta vendida que falta empacar (solo el dueño), en el orden de la carpeta. */
+export type ToPackItem = {
+  listCardId: number;
+  name: string;
+  code: string;
+  src: string;
+  page: number | null;
+  row: number | null;
+  column: number | null;
+  buyer: string;
+  via: "mystery" | "carpeta";
+  at: string | null;
 };
 
 export type ClaimsView = {
@@ -215,6 +234,8 @@ export type ClaimsView = {
   buyers?: ClaimBuyer[];
   /** Solo el dueño: quién compró cada carta vendida (por id de la fila). */
   sold?: Record<number, SoldBuyer[]>;
+  /** Solo el dueño: vendidas que faltan por empacar, ordenadas por página / fila / columna. */
+  toPack?: ToPackItem[];
   checkoutSettings?: CheckoutSettings;
   /** Solo el dueño: cobros que hay que revisar (pagó tarde y una carta ya no estaba, pagó de menos…). */
   alerts?: { checkoutId: number; buyerName: string; totalMxn: number; note: string; at: string }[];
@@ -381,10 +402,12 @@ export async function getClaimsView(
     };
   }
   if (isOwner) {
-    view.sold = await soldBuyersOf(list.id).catch((error) => {
+    const sold = await soldBuyersOf(list.id).catch((error) => {
       console.error("[list-claims] sold", error);
-      return {};
+      return null;
     });
+    view.sold = sold?.byCard ?? {};
+    view.toPack = sold?.toPack ?? [];
   }
   return view;
 }
@@ -393,7 +416,9 @@ export async function getClaimsView(
  * Quién compró cada carta vendida: el sorteo de Mystery (sin devueltos, sin
  * pruebas ni sandbox), el pago en la carpeta, o «a mano» si no hay registro.
  */
-export async function soldBuyersOf(listId: number): Promise<Record<number, SoldBuyer[]>> {
+export async function soldBuyersOf(
+  listId: number
+): Promise<{ byCard: Record<number, SoldBuyer[]>; toPack: ToPackItem[] }> {
   const rows = await prisma.userListCard.findMany({
     where: { listId, isSold: true },
     select: {
@@ -401,9 +426,13 @@ export async function soldBuyersOf(listId: number): Promise<Record<number, SoldB
       soldAt: true,
       soldPrice: true,
       customCurrency: true,
+      page: true,
+      row: true,
+      column: true,
+      card: { select: { name: true, code: true, src: true } },
       claims: {
         where: { status: "PAID" },
-        select: { name: true, userId: true, guestKey: true, closedAt: true, price: true, currency: true },
+        select: { id: true, name: true, userId: true, guestKey: true, closedAt: true, price: true, currency: true },
       },
       mysteryCard: {
         select: {
@@ -414,17 +443,38 @@ export async function soldBuyersOf(listId: number): Promise<Record<number, SoldB
               platform: { notIn: ["test", "test-obs"] },
               OR: [{ liveId: null }, { liveId: { not: "sandbox-local" } }],
             },
-            select: { username: true, userId: true, createdAt: true, valueMxn: true },
+            select: { username: true, userId: true, createdAt: true, valueMxn: true, orderId: true, packedAt: true },
           },
         },
       },
     },
   });
+  // Empacada / enviada: igual que Pedidos (carpeta = SaleFulfillment folder:<claim>; Mystery = la carta del
+  // sorteo, `MysteryDraw.packedAt`, y la orden enviada = SaleFulfillment mystery:<orden>).
+  const saleKeys = rows.flatMap((row) => [
+    ...row.claims.filter((c) => !isReservedKey(c.guestKey)).map((c) => `folder:${c.id}`),
+    ...(row.mysteryCard?.draws ?? []).map((d) => `mystery:${d.orderId}`),
+  ]);
+  const fulfillment = saleKeys.length
+    ? await prisma.saleFulfillment.findMany({
+        where: { saleKey: { in: Array.from(new Set(saleKeys)) } },
+        select: { saleKey: true, packedAt: true, shippedAt: true },
+      })
+    : [];
+  const stateOf = new Map(fulfillment.map((f) => [f.saleKey, f]));
+
   const out: Record<number, SoldBuyer[]> = {};
+  const toPack: ToPackItem[] = [];
   for (const row of rows) {
     const buyers: SoldBuyer[] = [];
+    const spot = { listCardId: row.id, ...row.card, page: row.page, row: row.row, column: row.column };
     for (const draw of row.mysteryCard?.draws ?? []) {
+      const packing = stateOf.get(`mystery:${draw.orderId}`)?.shippedAt ? "shipped" : draw.packedAt ? "packed" : "pending";
+      if (packing === "pending") {
+        toPack.push({ ...spot, buyer: `@${draw.username}`, via: "mystery", at: draw.createdAt.toISOString() });
+      }
       buyers.push({
+        packing,
         name: `@${draw.username}`,
         via: "mystery",
         at: draw.createdAt.toISOString(),
@@ -437,7 +487,13 @@ export async function soldBuyersOf(listId: number): Promise<Record<number, SoldB
     for (const claim of row.claims) {
       // La reserva del pool ya salió arriba con el sorteo.
       if (isReservedKey(claim.guestKey)) continue;
+      const f = stateOf.get(`folder:${claim.id}`);
+      const packing = f?.shippedAt ? "shipped" : f?.packedAt ? "packed" : "pending";
+      if (packing === "pending") {
+        toPack.push({ ...spot, buyer: claim.name, via: "carpeta", at: claim.closedAt ? claim.closedAt.toISOString() : null });
+      }
       buyers.push({
+        packing,
         name: claim.name,
         via: "carpeta",
         at: claim.closedAt ? claim.closedAt.toISOString() : null,
@@ -458,7 +514,16 @@ export async function soldBuyersOf(listId: number): Promise<Record<number, SoldB
     }
     out[row.id] = buyers;
   }
-  return out;
+  // Como se sacan de la carpeta: página → fila → columna (sin lugar, al final).
+  const big = Number.MAX_SAFE_INTEGER;
+  toPack.sort(
+    (a, b) =>
+      (a.page ?? big) - (b.page ?? big) ||
+      (a.row ?? big) - (b.row ?? big) ||
+      (a.column ?? big) - (b.column ?? big) ||
+      a.code.localeCompare(b.code)
+  );
+  return { byCard: out, toPack };
 }
 
 // ─── Apartar ──────────────────────────────────────────────────────────────

@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, CheckCircle2, Clock, CreditCard, Loader2, Lock, RotateCcw, Search, Settings2, ShoppingCart, User, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, Clock, CreditCard, Loader2, Lock, Package, RotateCcw, Search, Settings2, ShoppingCart, User, X } from "lucide-react";
 import Link from "next/link";
 import { customerHref } from "@/lib/customers/links";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Switch } from "@/components/ui/switch";
-import type { ClaimBuyer, ClaimItem } from "@/lib/lists/claims";
+import type { ClaimBuyer, ClaimItem, ToPackItem } from "@/lib/lists/claims";
 import { timeLeft, type ListClaimsApi } from "./useListClaims";
 import { CheckoutSettingsCard } from "./CheckoutPanel";
 import { PaymentLogCard } from "./PaymentLogCard";
@@ -14,7 +14,7 @@ import { PaymentLogCard } from "./PaymentLogCard";
 type Money = (value: number, currency?: string | null) => string;
 /** Suma precios de varias monedas en USD (un mínimo de $50 MXN no se suma como US$50). */
 type SumUsd = (items: Item[]) => number;
-type Tab = "active" | "paid" | "settings";
+type Tab = "active" | "paid" | "pack" | "settings";
 type Item = ClaimItem & { contact: string | null };
 
 const mxn = (value: number) =>
@@ -43,11 +43,14 @@ export function OwnerClaimsDrawer({
   claims,
   formatMoney,
   toUsd,
+  onOpenCard,
 }: {
   isOpen: boolean;
   onClose: () => void;
   claims: ListClaimsApi;
   formatMoney: Money;
+  /** Abre la carta en el visor de la carpeta (desde «Por empacar»). */
+  onOpenCard?: (listCardId: number) => void;
   /** Pasa un precio a USD con el tipo de cambio de la carpeta (para sumar). Sin él se suma tal cual. */
   toUsd?: (value: number, currency?: string | null) => number;
 }) {
@@ -60,9 +63,11 @@ export function OwnerClaimsDrawer({
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab | null>(null);
 
+  const toPack = useMemo(() => view?.toPack ?? [], [view?.toPack]);
   const counts = {
     active: summary?.active ?? 0,
     paid: summary?.paid ?? 0,
+    pack: toPack.length,
   };
   // Al abrir: la primera pestaña con algo (no se mueve sola después).
   const firstTab: Tab = counts.active ? "active" : counts.paid ? "paid" : "settings";
@@ -78,6 +83,7 @@ export function OwnerClaimsDrawer({
   const tabs: { key: Tab; label: string; count?: number }[] = [
     { key: "active", label: "En proceso", count: counts.active },
     { key: "paid", label: "Vendidas", count: counts.paid },
+    { key: "pack", label: "Por empacar", count: counts.pack },
     { key: "settings", label: "Ajustes" },
   ];
 
@@ -104,7 +110,7 @@ export function OwnerClaimsDrawer({
             </button>
           </div>
 
-          <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+          <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
             {tabs.map((t) => (
               <button
                 key={t.key}
@@ -122,7 +128,9 @@ export function OwnerClaimsDrawer({
                       t.count
                         ? t.key === "active"
                           ? "bg-sky-100 text-sky-700"
-                          : "bg-emerald-100 text-emerald-700"
+                          : t.key === "pack"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-emerald-100 text-emerald-700"
                         : "bg-slate-200 text-slate-500"
                     }`}
                   >
@@ -172,6 +180,12 @@ export function OwnerClaimsDrawer({
             <ActiveTab buyers={buyers} claims={claims} formatMoney={formatMoney} sumUsd={sumUsd} matchItem={matchItem} enabled={Boolean(view?.enabled)} onJump={setTab} />
           ) : current === "paid" ? (
             <PaidTab buyers={buyers} claims={claims} formatMoney={formatMoney} sumUsd={sumUsd} matchItem={matchItem} onJump={setTab} />
+          ) : current === "pack" ? (
+            <PackTab
+              items={toPack.filter((item) => !q || norm(`${item.buyer} ${item.name} ${item.code}`).includes(q))}
+              total={toPack.length}
+              onOpenCard={onOpenCard}
+            />
           ) : (
             <SettingsTab claims={claims} />
           )}
@@ -348,6 +362,84 @@ function ActiveBuyer({
       </div>
       )}
     </div>
+  );
+}
+
+// ─── Por empacar ───────────────────────────────────────────────────────────
+
+/**
+ * Vendidas de ESTA carpeta que faltan por empacar (carpeta y Mystery), en el orden en que se sacan:
+ * página → fila → columna. Solo se ve: empacar se hace en Pedidos → Empaque (un solo lugar).
+ */
+function PackTab({
+  items,
+  total,
+  onOpenCard,
+}: {
+  items: ToPackItem[];
+  total: number;
+  onOpenCard?: (listCardId: number) => void;
+}) {
+  if (!total) return <Empty text="Todo lo vendido de esta carpeta ya está empacado." />;
+  const pages = new Map<string, ToPackItem[]>();
+  for (const item of items) {
+    const key = item.page ? `Página ${item.page}` : "Sin lugar en la carpeta";
+    pages.set(key, [...(pages.get(key) ?? []), item]);
+  }
+  return (
+    <>
+      <div className="flex items-start justify-between gap-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200">
+        <span>
+          <b>{total}</b> carta{total === 1 ? "" : "s"} vendida{total === 1 ? "" : "s"} sin empacar, en el orden de la carpeta.
+          Se marcan empacadas en Pedidos.
+        </span>
+        <Link
+          href="/studio/pedidos"
+          className="flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 font-semibold text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100"
+        >
+          Empaque <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
+      {!items.length ? <Empty text="Nada coincide con la búsqueda." /> : null}
+      {Array.from(pages.entries()).map(([page, rows]) => (
+        <div key={page} className="flex flex-col gap-1.5">
+          <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
+            <Package className="h-3.5 w-3.5" /> {page} · {rows.length}
+          </h3>
+          {rows.map((item, i) => (
+            <button
+              key={`${item.listCardId}-${i}`}
+              type="button"
+              onClick={() => onOpenCard?.(item.listCardId)}
+              className="flex items-center gap-3 rounded-xl bg-white p-2 text-left ring-1 ring-slate-200 hover:bg-slate-50"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={item.src} alt="" className="h-14 w-10 shrink-0 rounded object-cover" />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate text-sm font-semibold text-slate-900">{item.name}</span>
+                <span className="truncate text-[11px] text-slate-500">
+                  <span className="font-mono">{item.code}</span> · {item.buyer}
+                  {item.at ? ` · ${when(item.at)}` : ""}
+                </span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
+                  {item.row ? `F${item.row}` : "—"}
+                  {item.column ? ` · C${item.column}` : ""}
+                </span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                    item.via === "mystery" ? "bg-fuchsia-50 text-fuchsia-700" : "bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  {item.via === "mystery" ? "Mystery" : "Carpeta"}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </>
   );
 }
 

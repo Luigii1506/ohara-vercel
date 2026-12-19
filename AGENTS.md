@@ -302,6 +302,11 @@ carta) y las filas viejas se quedan como historial.
   - «Pagos por revisar» (`ClaimsView.alerts`, 14 días): pagó y alguna carta ya no estaba, pagó de menos u otra moneda →
     caja roja en «Ventas» y ⚠ en el botón.
   - `getClaimsView` limpia vencidos una vez cada 4 s por carpeta (cada visitante pregunta cada 5 s).
+- **Por empacar en la carpeta** (dueño 2026-12-19): panel «Ventas» → pestaña «Por empacar» = vendidas de ESA carpeta sin
+  empacar (carpeta y Mystery), en orden página → fila → columna para sacarlas; tocar una abre la carta. `ClaimsView.toPack`
+  (lo arma `soldBuyersOf`, misma regla que Pedidos: carpeta = `SaleFulfillment folder:<claim>`, Mystery = `MysteryDraw.packedAt`
+  y la orden enviada = `SaleFulfillment mystery:<orden>`). Solo se VE: empacar sigue en Pedidos → Empaque. El visor de una
+  vendida dice «Por empacar / Empacada / Enviada» (`SoldBuyer.packing`).
 - **¿Quién la compró?** (dueño 2026-12-18): el dueño toca una vendida en `/lists/[id]` y el visor (`ClaimPanel` →
   `SoldBox`) dice a quién: Mystery (@usuario, pool, valor), pagó en la carpeta, o «sin comprador registrado» (a mano),
   con link a su ficha de Studio. Datos: `ClaimsView.sold` (`soldBuyersOf`, solo para el dueño). 2+ compradores = aviso.

@@ -6,7 +6,8 @@ import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 
 /**
  * Ranking de la semana en /tienda (dueño 2026-12-19): los que más compraron de lunes a domingo (hora de México),
- * con títulos de One Piece. Cada lunes empieza de cero. Cuenta TODO lo de la tienda por cliente (live, Mystery y
+ * con títulos de One Piece. Se muestra la ÚLTIMA SEMANA COMPLETA (la que va a la mitad no cuenta): cada lunes sale
+ * la que acaba de terminar. Cuenta TODO lo de la tienda por cliente (live, Mystery y
  * carpetas; las cuentas unidas en Clientes suman juntas) con `loadSales`.
  *
  * Público: SOLO el orden, el @ de Palmstreet y su foto. Nunca montos, órdenes ni nada que diga cuánto gastó.
@@ -19,7 +20,7 @@ export type RankTitle = "king" | "yonko";
 export type RankEntry = { title: RankTitle; username: string; avatarUrl: string | null };
 
 export type TiendaRanking = {
-  /** Lunes 00:00 de esta semana (hora de México), ISO. */
+  /** Lunes 00:00 de la semana que se muestra (la última completa, hora de México), ISO. */
   weekStart: string;
   /** Rey de los Piratas + los 4 Yonko, en orden. */
   entries: RankEntry[];
@@ -36,11 +37,16 @@ export function weekStartMx(now = Date.now()): Date {
   return new Date(Date.UTC(mx.getUTCFullYear(), mx.getUTCMonth(), mx.getUTCDate() - sinceMonday) + MX_OFFSET_MS);
 }
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
 async function computeRanking(): Promise<TiendaRanking> {
-  const start = weekStartMx();
+  // La última semana completa: del lunes pasado-pasado 00:00 al lunes de esta semana 00:00.
+  const end = weekStartMx();
+  const start = new Date(end.getTime() - WEEK_MS);
   const startIso = start.toISOString();
+  const endIso = end.toISOString();
   const [{ sales, buyers }, rate, hidden] = await Promise.all([
-    loadSales(8, { includeShipping: false }),
+    loadSales(15, { includeShipping: false }),
     getUsdMxnRate()
       .then((r) => r.rate)
       .catch(() => null),
@@ -49,7 +55,7 @@ async function computeRanking(): Promise<TiendaRanking> {
 
   const spent = new Map<string, number>();
   for (const sale of sales) {
-    if (sale.at < startIso) continue;
+    if (sale.at < startIso || sale.at >= endIso) continue;
     const mxn = sale.amountMxn ?? (sale.amountUsd !== null && rate ? sale.amountUsd * rate : 0);
     if (mxn > 0) spent.set(sale.buyerKey, (spent.get(sale.buyerKey) ?? 0) + mxn);
   }
@@ -77,6 +83,6 @@ async function computeRanking(): Promise<TiendaRanking> {
   return { weekStart: startIso, entries };
 }
 
-/** Cada 5 min como mucho (la página es pública y `loadSales` es pesado). La llave lleva la semana: el lunes empieza limpio. */
+/** Cada 5 min como mucho (la página es pública y `loadSales` es pesado). La llave lleva la semana: el lunes cambia sola. */
 export const getTiendaRanking = () =>
-  unstable_cache(computeRanking, ["tienda-ranking-v2", weekStartMx().toISOString()], { revalidate: 300 })();
+  unstable_cache(computeRanking, ["tienda-ranking-v3", weekStartMx().toISOString()], { revalidate: 300 })();

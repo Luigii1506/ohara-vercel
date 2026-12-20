@@ -102,7 +102,6 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
             id="ranking"
             emoji="👑"
             title="Ranking de la semana"
-            subtitle="Los que más compraron esta semana se ganan su título. Cada lunes se reinicia."
             onHelp={() => setHelp("ranking")}
           >
             <Ranking ranking={data.ranking} />
@@ -519,24 +518,15 @@ function Ranking({ ranking }: { ranking: TiendaRanking }) {
             {king ? (
               <p className={`block ${display.className} truncate text-2xl leading-tight`}>@{king.username}</p>
             ) : (
-              <p className={`block ${display.className} text-2xl leading-tight opacity-70`}>El trono está vacío… ¿serás tú?</p>
+              <p className={`block ${display.className} text-2xl leading-tight opacity-70`}>El trono quedó vacío… ¿serás tú?</p>
             )}
-            <p className="block max-w-xl text-sm font-bold leading-snug opacity-80">
-              El título máximo entre los piratas: solo quien conquista la Grand Line y llega a Laugh Tale. Esta semana, la corona es de quien
-              más compró en Ohara.
-            </p>
           </div>
         </div>
       </div>
 
       {/* Los Cuatro Emperadores */}
       <div className="flex flex-col gap-3">
-        <div className="flex flex-col gap-1">
-          <p className={`block ${display.className} text-2xl leading-none`}>Los Cuatro Emperadores · Yonko</p>
-          <p className="block text-sm font-bold text-white/65">
-            Los cuatro capitanes más poderosos, que gobiernan el Nuevo Mundo como auténticos monarcas.
-          </p>
-        </div>
+        <p className={`block ${display.className} text-2xl leading-none`}>Los Cuatro Emperadores · Yonko</p>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {seats.map((entry, i) =>
             entry ? (
@@ -568,7 +558,7 @@ function Ranking({ ranking }: { ranking: TiendaRanking }) {
       </div>
 
       <p className="block text-center text-xs font-black uppercase tracking-wider text-white/50">
-        {weekLabel(ranking.weekStart)} · se reinicia el lunes
+        {weekLabel(ranking.weekStart)} · el lunes sale el nuevo
       </p>
     </div>
   );

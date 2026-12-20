@@ -117,14 +117,14 @@ export const HELP: Record<HelpKey, (ctx: { priceMxn: number | null }) => HelpCon
 
   ranking: () => ({
     title: "Ranking de la semana",
-    intro: "Los que más compraron esta semana en Ohara se ganan un título de One Piece.",
+    intro: "Los que más compraron la semana pasada en Ohara se ganan un título de One Piece.",
     steps: [
       "Cuenta todo lo que compras con nosotros de lunes a domingo: en el live de Palmstreet, Mystery Packs y carpetas.",
       "Quien más compró es el Rey de los Piratas. Los cuatro siguientes son los Yonko.",
-      "Cada lunes el ranking empieza de cero: cualquiera puede ganarse la corona.",
+      "Cada lunes sale el ranking de la semana que acaba de terminar. Lo que compras esta semana cuenta para el del próximo lunes.",
     ],
     terms: [
-      { label: "Rey de los Piratas", text: "El primer lugar de la semana. Solo hay uno.", color: YELLOW, dark: true },
+      { label: "Rey de los Piratas", text: "El que más compró en la semana. Solo hay uno.", color: YELLOW, dark: true },
       { label: "Yonko", text: "Los Cuatro Emperadores: del 2.º al 5.º lugar.", color: RED },
     ],
     notes: [

@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+/** Noir & Oro (docs/DESIGN_NOIR_ORO.md): tokens `oh-*` = variables CSS de :root (Marfil) / [data-theme="noche"]. */
+const oh = (v: string) => `rgb(var(--oh-${v}) / <alpha-value>)`;
 /** Ohara Studio v2 (docs/STUDIO_DESIGN_SYSTEM.md): tokens `st-*` = variables CSS de [data-studio] (Marfil / Noche). */
 const st = (v: string) => `rgb(var(--st-${v}) / <alpha-value>)`;
 const stState = (s: string) => ({ ink: st(`${s}-ink`), soft: st(`${s}-soft`), line: st(`${s}-line`), dot: st(`${s}-dot`), strong: st(`${s}-strong`) });
@@ -12,6 +14,29 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        oh: {
+          bg: oh("bg"),
+          surface: oh("surface"),
+          raised: oh("raised"),
+          muted: oh("muted"),
+          border: oh("border"),
+          ink: oh("ink"),
+          subtle: oh("subtle"),
+          faint: oh("faint"),
+          primary: oh("primary"),
+          "on-primary": oh("on-primary"),
+          gold: oh("gold"),
+          "gold-ink": oh("gold-ink"),
+          "gold-soft": oh("gold-soft"),
+          "on-gold": oh("on-gold"),
+          live: oh("live"),
+          "live-soft": oh("live-soft"),
+          ok: oh("ok"),
+          "ok-soft": oh("ok-soft"),
+          warn: oh("warn"),
+          "warn-soft": oh("warn-soft"),
+          shadow: oh("shadow"),
+        },
         st: {
           canvas: st("canvas"),
           sidebar: st("sidebar"),
@@ -94,6 +119,10 @@ module.exports = {
       },
       boxShadow: {
         xs: "0px 1px 2px 0px rgba(16, 24, 40, 0.05)",
+        "oh-xs": "0 1px 2px rgb(var(--oh-shadow) / var(--oh-shadow-a, 0.06))",
+        "oh-card": "0 12px 32px -14px rgb(var(--oh-shadow) / var(--oh-shadow-b, 0.28))",
+        "oh-pop": "0 24px 60px -20px rgb(var(--oh-shadow) / var(--oh-shadow-c, 0.45))",
+        "oh-glow": "0 0 0 1px rgb(var(--oh-gold) / 0.35), 0 24px 60px -24px rgb(var(--oh-gold) / 0.55)",
         "st-xs": "0 1px 2px rgb(var(--st-shadow) / 0.06)",
         "st-card": "0 10px 30px -12px rgb(var(--st-shadow) / 0.25)",
         "st-pop": "0 12px 32px -12px rgb(var(--st-shadow) / 0.3)",
@@ -104,6 +133,9 @@ module.exports = {
       fontFamily: {
         inter: ["Inter", "sans-serif"],
         spaceGrotesk: ["Space Grotesk", "sans-serif"],
+        "oh-display": ["var(--font-oh-display)", "Georgia", "serif"],
+        "oh-sans": ["var(--font-geist-sans)", "var(--font-oh-jp)", "system-ui", "sans-serif"],
+        "oh-mono": ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
         "st-sans": ["var(--font-geist-sans)", "system-ui", "sans-serif"],
         "st-mono": ["var(--font-geist-mono)", "ui-monospace", "monospace"],
       },
@@ -119,6 +151,9 @@ module.exports = {
       },
       height: {
         "calc-custom": "calc(100vw * 259 / 595)",
+      },
+      transitionTimingFunction: {
+        oh: "cubic-bezier(.2,.7,.2,1)",
       },
       screens: {
         "3xl": "1920px", // A partir de 1920px se aplicará el breakpoint "3xl"

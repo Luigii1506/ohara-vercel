@@ -33,7 +33,7 @@ export default function BaseCardsToggle({
     }
 
     // Set message based on new state
-    setTooltipMessage(isActive ? "Alternates hidden" : "Showing all variants");
+    setTooltipMessage(isActive ? "Solo versiones normales" : "Todas las versiones");
     setShowTooltip(true);
 
     // Hide tooltip after 2 seconds
@@ -61,10 +61,8 @@ export default function BaseCardsToggle({
       >
         <div
           className={cn(
-            "relative px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shadow-lg",
-            isActive
-              ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white"
-              : "bg-slate-800 text-white"
+            "relative whitespace-nowrap rounded-full px-3 py-1.5 font-oh-sans text-xs font-semibold shadow-oh-pop",
+            isActive ? "bg-oh-gold text-oh-on-gold" : "bg-oh-ink text-oh-bg"
           )}
         >
           {tooltipMessage}
@@ -72,7 +70,7 @@ export default function BaseCardsToggle({
           <div
             className={cn(
               "absolute top-full left-1/2 -translate-x-1/2 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[6px] border-l-transparent border-r-transparent",
-              isActive ? "border-t-orange-500" : "border-t-slate-800"
+              isActive ? "border-t-oh-gold" : "border-t-oh-ink"
             )}
           />
         </div>
@@ -82,11 +80,13 @@ export default function BaseCardsToggle({
       <button
         type="button"
         onClick={onToggle}
+        aria-pressed={isActive}
+        title={isActive ? "Mostrando solo normales" : "Mostrando todas las versiones"}
         className={cn(
-          "relative inline-flex items-center gap-1.5 px-2.5 h-[42px] rounded-lg font-medium text-xs transition-all duration-200 ease-out active:scale-95",
+          "oh-press relative inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold",
           isActive
-            ? "bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-orange-200"
-            : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50",
+            ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+            : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30",
           className
         )}
       >
@@ -109,8 +109,7 @@ export default function BaseCardsToggle({
           </div>
         </div>
 
-        {/* Label - hidden on mobile, visible on sm+ */}
-        <span className="hidden sm:inline whitespace-nowrap">
+        <span className="whitespace-nowrap">
           {isActive ? "Normales" : "Todas"}
         </span>
       </button>

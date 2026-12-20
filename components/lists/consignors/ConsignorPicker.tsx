@@ -2,8 +2,10 @@
 
 import { useState, useCallback } from "react";
 import { Loader2, User, Check, Pencil, Trash2 } from "lucide-react";
+import { Slot } from "@radix-ui/react-slot";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Input } from "@/components/ui/input";
+import { Sheet, Skeleton, useIsDesktop } from "@/components/oh";
+import { cn } from "@/lib/utils";
 import { toast } from "react-toastify";
 
 export interface Consignor {
@@ -160,124 +162,190 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
     }
   }, []);
 
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (open) fetchConsignors();
+  };
+
+  // Celular: hoja que sube desde abajo, con toques grandes. Escritorio: menú desplegable compacto.
+  const desktop = useIsDesktop();
+  const rowPad = desktop ? "min-h-10 px-2.5" : "min-h-12 px-3";
+
+  const body = (
+    <div className="flex flex-col gap-1">
+      <button
+        type="button"
+        onClick={() => !busy && assign(null, null)}
+        className={cn(
+          "oh-press flex w-full items-center gap-2.5 rounded-xl text-left text-sm font-semibold text-oh-ink hover:bg-oh-muted",
+          rowPad
+        )}
+      >
+        <User className="h-4 w-4 text-oh-subtle" aria-hidden />
+        <span>Yo (quitar asignación)</span>
+      </button>
+
+      <div className="my-1 border-t border-oh-border" />
+
+      <div className={cn("overflow-y-auto", desktop ? "max-h-48" : "max-h-[40dvh]")}>
+        {loading ? (
+          <div className="flex flex-col gap-1.5 py-1" aria-busy>
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Skeleton key={i} className="h-9 w-full rounded-xl" />
+            ))}
+          </div>
+        ) : consignors.length === 0 ? (
+          <p className="block px-2.5 py-2 text-[13px] text-oh-subtle">
+            Aún no tienes consignatarios — crea uno abajo.
+          </p>
+        ) : (
+          consignors.map((c) =>
+            editingId === c.id ? (
+              <div key={c.id} className="flex items-center gap-1.5 px-1 py-1.5">
+                <input
+                  autoFocus
+                  value={editingName}
+                  onChange={(e) => setEditingName(e.target.value)}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleRename(c.id, e);
+                    if (e.key === "Escape") setEditingId(null);
+                  }}
+                  className={INPUT}
+                />
+                <button
+                  type="button"
+                  onClick={(e) => handleRename(c.id, e)}
+                  disabled={busy}
+                  className="oh-press h-10 shrink-0 rounded-full bg-oh-ok-soft px-3.5 text-[13px] font-semibold text-oh-ok disabled:opacity-45"
+                >
+                  OK
+                </button>
+              </div>
+            ) : (
+              <div
+                key={c.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => !busy && assign(c.id, c)}
+                onKeyDown={(e) => {
+                  if ((e.key === "Enter" || e.key === " ") && !busy) assign(c.id, c);
+                }}
+                className={cn(
+                  "oh-press group flex cursor-pointer items-center gap-2.5 rounded-xl text-sm text-oh-ink outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold",
+                  rowPad
+                )}
+              >
+                {/* El color del consignatario es un dato (lo elige el dueño), no un color de UI. */}
+                <span
+                  className="h-3 w-3 shrink-0 rounded-full ring-1 ring-oh-border"
+                  style={{ backgroundColor: c.color || "#94a3b8" }}
+                />
+                <span className="flex-1 truncate font-semibold">{c.name}</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingId(c.id);
+                    setEditingName(c.name);
+                  }}
+                  className={cn(
+                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-raised hover:text-oh-ink",
+                    desktop && "opacity-0 focus:opacity-100 group-hover:opacity-100"
+                  )}
+                  title="Renombrar"
+                  aria-label={`Renombrar a ${c.name}`}
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => handleDelete(c.id, c.name, e)}
+                  className={cn(
+                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live",
+                    desktop && "opacity-0 focus:opacity-100 group-hover:opacity-100"
+                  )}
+                  title="Eliminar"
+                  aria-label={`Eliminar a ${c.name}`}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </div>
+            )
+          )
+        )}
+      </div>
+
+      <div className="my-1 border-t border-oh-border" />
+
+      <div className="flex gap-1.5 px-1 pt-1">
+        <input
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") handleCreateAndAssign();
+          }}
+          placeholder="Nuevo consignatario…"
+          className={INPUT}
+          disabled={busy}
+        />
+        <button
+          type="button"
+          onClick={handleCreateAndAssign}
+          disabled={busy || !newName.trim()}
+          className="oh-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-oh-primary text-oh-on-primary disabled:opacity-45"
+          title="Crear y asignar"
+          aria-label="Crear y asignar"
+        >
+          {busy ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <Check className="h-4 w-4" aria-hidden />
+          )}
+        </button>
+      </div>
+    </div>
+  );
+
+  const title = `Asignar ${selectedListCardIds.length} carta(s) a…`;
+
+  if (!desktop) {
+    return (
+      <>
+        <Slot
+          onClick={() => {
+            if (!disabled) handleOpenChange(true);
+          }}
+        >
+          {trigger}
+        </Slot>
+        <Sheet open={isOpen} onOpenChange={handleOpenChange} title={title}>
+          {body}
+        </Sheet>
+      </>
+    );
+  }
+
   return (
-    <Popover
-      open={isOpen}
-      onOpenChange={(open) => {
-        setIsOpen(open);
-        if (open) fetchConsignors();
-      }}
-    >
+    <Popover open={isOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild disabled={disabled}>
         {trigger}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-2">
-        <p className="px-1 pb-1.5 text-xs font-semibold text-slate-500">
-          Asignar {selectedListCardIds.length} carta(s) a…
+      <PopoverContent
+        align="end"
+        className="w-72 rounded-2xl border-oh-border bg-oh-raised p-2 font-oh-sans text-oh-ink shadow-oh-pop"
+      >
+        <p className="block px-2.5 pb-1.5 pt-1 text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">
+          {title}
         </p>
-
-        <div
-          onClick={() => !busy && assign(null, null)}
-          className="flex items-center gap-2 px-2 py-2 rounded-md text-sm text-slate-700 hover:bg-slate-100 cursor-pointer"
-        >
-          <User className="h-3.5 w-3.5 text-slate-400" />
-          <span>Yo (quitar asignación)</span>
-        </div>
-
-        <div className="border-t border-slate-100 my-1" />
-
-        <div className="max-h-40 overflow-y-auto">
-          {loading ? (
-            <div className="flex justify-center py-3">
-              <Loader2 className="h-4 w-4 animate-spin text-slate-300" />
-            </div>
-          ) : consignors.length === 0 ? (
-            <p className="px-2 py-1.5 text-xs text-slate-400">
-              Aún no tienes consignatarios — crea uno abajo.
-            </p>
-          ) : (
-            consignors.map((c) =>
-              editingId === c.id ? (
-                <div key={c.id} className="flex items-center gap-1 px-2 py-1.5">
-                  <Input
-                    autoFocus
-                    value={editingName}
-                    onChange={(e) => setEditingName(e.target.value)}
-                    onClick={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleRename(c.id, e);
-                      if (e.key === "Escape") setEditingId(null);
-                    }}
-                    className="h-7 text-xs"
-                  />
-                  <button
-                    onClick={(e) => handleRename(c.id, e)}
-                    disabled={busy}
-                    className="shrink-0 text-xs font-semibold text-emerald-600 px-1"
-                  >
-                    OK
-                  </button>
-                </div>
-              ) : (
-                <div
-                  key={c.id}
-                  onClick={() => !busy && assign(c.id, c)}
-                  className="group flex items-center gap-2 px-2 py-2 rounded-md text-sm text-slate-700 hover:bg-slate-100 cursor-pointer"
-                >
-                  <span
-                    className="h-2.5 w-2.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: c.color || "#94a3b8" }}
-                  />
-                  <span className="truncate flex-1">{c.name}</span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setEditingId(c.id);
-                      setEditingName(c.name);
-                    }}
-                    className="shrink-0 p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-slate-200 text-slate-400 hover:text-slate-700"
-                    title="Renombrar"
-                  >
-                    <Pencil className="h-3 w-3" />
-                  </button>
-                  <button
-                    onClick={(e) => handleDelete(c.id, c.name, e)}
-                    className="shrink-0 p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-red-50 text-slate-400 hover:text-red-600"
-                    title="Eliminar"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              )
-            ))}
-        </div>
-
-        <div className="border-t border-slate-100 my-1" />
-
-        <div className="flex gap-1.5 px-1 pt-1">
-          <Input
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") handleCreateAndAssign();
-            }}
-            placeholder="Nuevo consignatario…"
-            className="h-8 text-xs"
-            disabled={busy}
-          />
-          <button
-            type="button"
-            onClick={handleCreateAndAssign}
-            disabled={busy || !newName.trim()}
-            className="shrink-0 h-8 w-8 flex items-center justify-center rounded-md bg-slate-900 text-white disabled:opacity-40"
-            title="Crear y asignar"
-          >
-            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
-          </button>
-        </div>
+        {body}
       </PopoverContent>
     </Popover>
   );
 };
+
+/** Campo píldora (16 px: iOS no hace zoom). */
+const INPUT =
+  "h-10 w-full min-w-0 flex-1 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30 disabled:opacity-45";
 
 export default ConsignorPicker;

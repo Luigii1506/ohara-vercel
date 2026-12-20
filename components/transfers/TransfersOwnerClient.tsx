@@ -8,10 +8,10 @@ import {
   StudioBanner,
   StudioButton,
   StudioCard,
+  StudioChips,
   StudioEmpty,
   StudioPage,
   StudioSearchInput,
-  StudioSegmented,
   StudioSelect,
   StudioStat,
   StudioToolbar,
@@ -151,10 +151,9 @@ export default function TransfersOwnerClient() {
         sticky
         left={
           <>
-            <StudioSegmented<Filter>
+            <StudioChips<Filter>
               value={filter}
               onChange={setFilter}
-              size="sm"
               options={[
                 { value: "PENDING", label: "Pendientes", count: counts.PENDING },
                 { value: "ACCEPTED", label: "Aceptados", count: counts.ACCEPTED },
@@ -289,7 +288,7 @@ function TransferCard({
               <StudioButton size="sm" variant="secondary" onClick={() => onStatus("ACCEPTED")}>
                 <Check className="h-3.5 w-3.5" /> Aceptar
               </StudioButton>
-              <StudioButton size="sm" variant="primary" onClick={() => onStatus("PACKED")}>
+              <StudioButton size="sm" variant="secondary" onClick={() => onStatus("PACKED")}>
                 <Package className="h-3.5 w-3.5" /> Empacado
               </StudioButton>
             </>
@@ -298,7 +297,7 @@ function TransferCard({
               <StudioButton size="sm" variant="ghost" onClick={() => onStatus("PENDING")}>
                 <RotateCcw className="h-3.5 w-3.5" /> Pendiente
               </StudioButton>
-              <StudioButton size="sm" variant="primary" onClick={() => onStatus("PACKED")}>
+              <StudioButton size="sm" variant="secondary" onClick={() => onStatus("PACKED")}>
                 <Package className="h-3.5 w-3.5" /> Empacado
               </StudioButton>
             </>

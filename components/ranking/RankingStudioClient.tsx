@@ -716,7 +716,7 @@ function RuleEditor({
         </StudioField>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <StudioButton size="xs" variant="primary" onClick={() => onTest("preview")}>
+          <StudioButton size="xs" variant="secondary" onClick={() => onTest("preview")}>
             <Play className="h-3.5 w-3.5" /> Probar
           </StudioButton>
           <StudioButton

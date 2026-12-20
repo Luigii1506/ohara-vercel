@@ -2,22 +2,25 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Ban, ChevronDown, ChevronRight, Crown, Link2, FolderOpen, MapPin, Radio, RefreshCw, Sparkles, StickyNote, Users } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Ban, ChevronRight, Crown, Link2, FolderOpen, MapPin, Radio, RefreshCw, Sparkles, StickyNote, Users } from "lucide-react";
 import { Avatar } from "@/components/live-stream/ui";
 import VipDrawer from "@/components/customers/VipDrawer";
 import MergeCompareDrawer, { type MergeCandidates } from "@/components/customers/MergeCompareDrawer";
 import {
-  StudioBadge,
+  STUDIO_TD,
+  STUDIO_TH,
+  STUDIO_TR,
   StudioBanner,
   StudioButton,
   StudioCard,
+  StudioChips,
   StudioEmpty,
   StudioIconButton,
   StudioPage,
   StudioSearchInput,
-  StudioSegmented,
   StudioSelect,
-  StudioToolbar,
+  StudioTable,
 } from "@/components/studio/ui";
 import type { CustomerListItem, CustomerVip } from "@/lib/customers/profile";
 
@@ -129,6 +132,7 @@ export default function CustomersClient() {
   const [vipBusy, setVipBusy] = useState<string | null>(null);
   const [notSame, setNotSame] = useState<Set<string>>(new Set());
   const [review, setReview] = useState<MergeCandidates | null>(null);
+  const [dupOpen, setDupOpen] = useState(false);
   useEffect(() => {
     try {
       setNotSame(new Set(JSON.parse(localStorage.getItem(NOT_SAME_KEY) ?? "[]")));
@@ -254,50 +258,21 @@ export default function CustomersClient() {
         </StudioBanner>
       )}
 
-      {groups.length > 0 && (
-        <DuplicatesCard
-          groups={groups}
-          onReview={(group) => setReview({ key: group.key, customers: [group.main, ...group.others], mainId: group.main.id })}
-          onDismiss={dismissGroup}
-        />
-      )}
       <MergeCompareDrawer group={review} onClose={() => setReview(null)} onMerge={mergeInto} />
 
-      {/* Barra sticky de búsqueda, filtros y acciones */}
-      <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2.5 border-b border-st-border/80 bg-st-canvas/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6">
-        <StudioToolbar>
+      {/* UNA barra (v2.1): buscar + filtros en chips; a la derecha «misma persona», VIPs, orden y recargar. */}
+      <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 border-b border-st-border bg-st-canvas/95 px-4 py-2.5 backdrop-blur sm:-mx-7 sm:px-7">
+        <div className="flex flex-wrap items-center gap-2">
           <StudioSearchInput
+            controlSize="sm"
             value={query}
             onChange={setQuery}
             onClear={() => setQuery("")}
             placeholder="Buscar por nombre o @usuario…"
-            containerClassName="min-w-[200px] flex-1"
+            containerClassName="w-full sm:w-64"
           />
-          <StudioButton variant="secondary" onClick={() => setShowVips(true)} aria-label="Gestionar VIPs">
-            <Crown className="h-3.5 w-3.5 text-st-warn-ink" />
-            <span>Gestionar VIPs</span>
-            <StudioBadge tone="warning">{vips.filter((v) => v.active).length}</StudioBadge>
-          </StudioButton>
-          <StudioSelect
-            value={sort}
-            onChange={(event) => setSort(event.target.value as Sort)}
-            aria-label="Ordenar"
-            className="w-36"
-          >
-            {SORTS.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </StudioSelect>
-          <StudioIconButton variant="secondary" onClick={load} aria-label="Actualizar" title="Actualizar">
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          </StudioIconButton>
-        </StudioToolbar>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <StudioSegmented
-            size="sm"
+          <StudioChips
+            label="Filtrar clientes"
             value={filter}
             onChange={setFilter}
             options={FILTERS.filter((f) => f.key !== "optout" || counts.optout > 0 || filter === "optout").map((f) => ({
@@ -306,18 +281,57 @@ export default function CustomersClient() {
               count: counts[f.key],
             }))}
           />
-          {items ? (
-            <span className="text-xs tabular-nums text-st-subtle">
-              {visible.length === counts.all ? `${counts.all} personas` : `${visible.length} de ${counts.all}`}
-            </span>
-          ) : null}
+          <div className="ml-auto flex items-center gap-1.5">
+            {groups.length > 0 ? (
+              <StudioButton
+                size="sm"
+                variant={dupOpen ? "gold" : "ghost"}
+                onClick={() => setDupOpen((v) => !v)}
+                aria-expanded={dupOpen}
+                title="Fichas distintas con el mismo nombre: compara antes de unir (nada se une solo)"
+              >
+                <Link2 className="h-3.5 w-3.5 text-st-info-ink" />
+                <span className="hidden sm:inline">¿Misma persona?</span>
+                <span className="font-st-mono text-[11px] text-st-info-ink">{groups.length}</span>
+              </StudioButton>
+            ) : null}
+            <StudioButton size="sm" variant="ghost" onClick={() => setShowVips(true)} aria-label="Gestionar VIPs" title="Gestionar VIPs">
+              <Crown className="h-3.5 w-3.5 text-st-warn-ink" />
+              <span className="hidden sm:inline">VIPs</span>
+              <span className="font-st-mono text-[11px] text-st-subtle">{vips.filter((v) => v.active).length}</span>
+            </StudioButton>
+            <StudioSelect
+              controlSize="sm"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as Sort)}
+              aria-label="Ordenar"
+              className="w-36"
+            >
+              {SORTS.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
+            </StudioSelect>
+            <StudioIconButton variant="ghost" onClick={load} aria-label="Actualizar" title="Actualizar">
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            </StudioIconButton>
+          </div>
         </div>
       </div>
 
+      {dupOpen && groups.length > 0 ? (
+        <DuplicatesCard
+          groups={groups}
+          onReview={(group) => setReview({ key: group.key, customers: [group.main, ...group.others], mainId: group.main.id })}
+          onDismiss={dismissGroup}
+        />
+      ) : null}
+
       {!items && loading ? (
-        <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-          {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className="h-[76px] animate-pulse rounded-xl border border-st-border bg-st-surface" />
+        <div className="flex flex-col gap-1.5">
+          {Array.from({ length: 10 }, (_, i) => (
+            <div key={i} className="h-12 animate-pulse rounded-st bg-st-muted" />
           ))}
         </div>
       ) : visible.length === 0 ? (
@@ -330,7 +344,12 @@ export default function CustomersClient() {
         </StudioCard>
       ) : (
         <>
-          <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+          <p className="-mb-2 text-xs tabular-nums text-st-subtle">
+            {visible.length === counts.all ? `${counts.all} personas` : `${visible.length} de ${counts.all} personas`}
+          </p>
+          {/* Escritorio: tabla (los números se comparan en columnas). Celular: lista. */}
+          <CustomersTable customers={visible.slice(0, limit)} />
+          <ul className="flex flex-col gap-2 md:hidden">
             {visible.slice(0, limit).map((c) => (
               <li key={c.id}>
                 <CustomerRow customer={c} />
@@ -361,21 +380,14 @@ function DuplicatesCard({
   onReview: (group: DupGroup) => void;
   onDismiss: (key: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <section className="overflow-hidden rounded-xl border border-st-info-line bg-st-info-soft/50">
-      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2.5 px-4 py-3 text-left">
-        <Link2 className="h-4 w-4 shrink-0 text-st-info-ink" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <b className="text-sm font-semibold text-st-info-ink">¿Son la misma persona? · {groups.length}</b>
-          <span className="text-xs text-st-info-ink/80">
-            Fichas distintas con el mismo nombre. «Comparar» te enseña cada una antes de unir; nada se une solo.
-          </span>
-        </span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-st-info-ink transition ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && (
-        <ul className="divide-y divide-st-info-line border-t border-st-info-line/70 bg-st-surface">
+    <section className="overflow-hidden rounded-st-lg border border-st-info-line bg-st-surface">
+      <div className="flex items-center gap-2 border-b border-st-info-line/70 bg-st-info-soft/60 px-4 py-2 text-[13px] text-st-info-ink">
+        <Link2 className="h-4 w-4 shrink-0" />
+        <b className="font-semibold">¿Son la misma persona? · {groups.length}</b>
+        <span className="hidden truncate text-xs opacity-80 sm:inline">«Comparar» te enseña cada ficha antes de unir; nada se une solo.</span>
+      </div>
+      <ul className="divide-y divide-st-border-soft">
           {groups.map((group) => {
             const all = [group.main, ...group.others];
             return (
@@ -400,18 +412,17 @@ function DuplicatesCard({
                   </span>
                 </span>
                 <span className="flex shrink-0 gap-2">
-                  <StudioButton size="sm" variant="secondary" onClick={() => onDismiss(group.key)}>
+                  <StudioButton size="sm" variant="ghost" onClick={() => onDismiss(group.key)}>
                     No son la misma
                   </StudioButton>
-                  <StudioButton size="sm" variant="primary" onClick={() => onReview(group)}>
+                  <StudioButton size="sm" variant="secondary" onClick={() => onReview(group)}>
                     <Link2 className="h-3.5 w-3.5" /> Comparar y unir
                   </StudioButton>
                 </span>
               </li>
             );
           })}
-        </ul>
-      )}
+      </ul>
     </section>
   );
 }
@@ -423,7 +434,7 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
   return (
     <Link
       href={`/studio/clientes/${c.id}`}
-      className="flex h-full items-center gap-3 rounded-xl border border-st-border bg-st-surface px-4 py-3 transition-colors hover:border-st-subtle/40 hover:bg-st-hover/50"
+      className="flex h-full items-center gap-3 rounded-st-lg border border-st-border bg-st-surface px-4 py-3 transition-colors hover:border-st-subtle/40 hover:bg-st-hover/50"
     >
       <span className="relative shrink-0">
         <Avatar name={c.name} url={c.avatarUrl} size={40} />
@@ -489,5 +500,87 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
       )}
       <ChevronRight className="h-4 w-4 shrink-0 text-st-faint" />
     </Link>
+  );
+}
+
+/** Clientes en tabla (≥ md): una fila por persona, la fila entera abre su ficha. */
+function CustomersTable({ customers }: { customers: CustomerListItem[] }) {
+  const router = useRouter();
+  return (
+    <StudioTable className="hidden md:block" minWidth={860}>
+      <thead>
+        <tr>
+          <th className={STUDIO_TH}>Cliente</th>
+          <th className={`${STUDIO_TH} w-24`}>Último</th>
+          <th className={`${STUDIO_TH} w-24 text-right`}>Mensajes</th>
+          <th className={`${STUDIO_TH} w-20 text-right`}>Lives</th>
+          <th className={`${STUDIO_TH} w-28 text-right`}>Gastado</th>
+          <th className={`${STUDIO_TH} w-28 text-right`}>Por enviar</th>
+          <th className={`${STUDIO_TH} w-10`}>
+            <span className="sr-only">Abrir</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {customers.map((c) => {
+          const href = `/studio/clientes/${c.id}`;
+          const onPalmstreet = c.identities.some((i) => i.kind === "ps");
+          const onFolder = c.identities.some((i) => i.kind !== "ps");
+          return (
+            <tr key={c.id} className={`${STUDIO_TR} cursor-pointer`} onClick={() => router.push(href)}>
+              <td className={STUDIO_TD}>
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="relative shrink-0">
+                    <Avatar name={c.name} url={c.avatarUrl} size={32} />
+                    {c.vip ? (
+                      <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-st-warn-soft ring-2 ring-st-surface">
+                        <Crown className="h-2.5 w-2.5 text-st-warn-ink" />
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <Link href={href} onClick={(e) => e.stopPropagation()} className="truncate font-semibold text-st-ink hover:underline">
+                        {c.name}
+                      </Link>
+                      {onPalmstreet ? <Radio className="h-3 w-3 shrink-0 text-st-live-ink" aria-label="Palmstreet" /> : null}
+                      {onFolder ? <FolderOpen className="h-3 w-3 shrink-0 text-st-info-ink" aria-label="Carpeta" /> : null}
+                      {c.hasMuse ? <Sparkles className="h-3 w-3 shrink-0 text-st-subtle" aria-label="Perfil de Muse" /> : null}
+                      {c.hasAddress ? <MapPin className="h-3 w-3 shrink-0 text-st-ok-ink" aria-label="Tiene dirección" /> : null}
+                      {c.hasNotes || c.museNotes ? <StickyNote className="h-3 w-3 shrink-0 text-st-warn-ink" aria-label="Tiene notas" /> : null}
+                    </span>
+                    {c.optOut ? (
+                      <span className="flex items-center gap-1 text-xs text-st-live-ink">
+                        <Ban className="h-3 w-3 shrink-0" /> Pidió !olvidame
+                      </span>
+                    ) : c.museSummary ? (
+                      <span className="max-w-[560px] truncate text-xs text-st-subtle">{c.museSummary}</span>
+                    ) : null}
+                  </span>
+                </span>
+              </td>
+              <td className={`${STUDIO_TD} whitespace-nowrap text-xs text-st-subtle`}>{ago(c.stats.lastSaleAt ?? c.lastSeenAt) ?? "—"}</td>
+              <td className={`${STUDIO_TD} text-right font-st-mono text-xs tabular-nums text-st-text`}>
+                {c.messages > 0 ? c.messages.toLocaleString("es-MX") : "—"}
+              </td>
+              <td className={`${STUDIO_TD} text-right font-st-mono text-xs tabular-nums text-st-text`}>{c.lives > 0 ? c.lives : "—"}</td>
+              <td className={`${STUDIO_TD} text-right font-semibold tabular-nums text-st-ink`}>
+                {c.stats.salesCount > 0 ? mxn(c.stats.totalMxn) : <span className="font-normal text-st-subtle">—</span>}
+              </td>
+              <td className={`${STUDIO_TD} text-right tabular-nums`}>
+                {c.stats.toShip > 0 ? (
+                  <span className="font-semibold text-st-warn-ink">{c.stats.toShip}</span>
+                ) : (
+                  <span className="text-st-subtle">—</span>
+                )}
+              </td>
+              <td className={`${STUDIO_TD} text-right`}>
+                <ChevronRight className="ml-auto h-4 w-4 text-st-faint" />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </StudioTable>
   );
 }

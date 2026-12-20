@@ -1,0 +1,204 @@
+"use client";
+
+import { ArrowLeft, MoreHorizontal, Users } from "lucide-react";
+import { ActionMenu, DisplayTitle, Eyebrow, IconButton, Segmented, type ActionItem } from "@/components/oh";
+import { cn } from "@/lib/utils";
+
+export type FolderView = "binder" | "grid" | "table";
+
+export type FolderViewOption = { value: FolderView; label: string; icon: React.ReactNode };
+
+/**
+ * Encabezado de la carpeta (Noir & Oro). Dos versiones, las dos en el HTML y CSS esconde una (md = 768 px):
+ *   · Escritorio: título grande en Fraunces + meta a la izquierda; vistas, acciones principales y ⋯ a la derecha.
+ *   · Celular: fila compacta (volver · título · ⋯), meta + vistas solo con ícono, y `mobileExtra` (precio de venta).
+ * Las acciones de venta del público (carrito, «Mis compras») van abajo en celular (FolderSaleBar).
+ */
+export function FolderHeader({
+  title,
+  kindLabel,
+  color,
+  cardCount,
+  valueLabel,
+  shared,
+  pageLabel,
+  onBack,
+  view,
+  views,
+  onViewChange,
+  desktopActions,
+  mobileExtra,
+  menuItems,
+  mobileMenuItems = [],
+}: {
+  title: string;
+  /** «Carpeta» / «Lista». */
+  kindLabel: string;
+  /** Color que eligió el dueño (dato de la carpeta). */
+  color?: string | null;
+  cardCount: number;
+  /** Valor total ya formateado (null = no se enseña: vista pública). */
+  valueLabel?: string | null;
+  /** Carpeta compartida contigo: «de <dueño> · <permiso>». */
+  shared?: { ownerName: string | null; roleLabel: string | null } | null;
+  /** «Página 2 de 10» (carpeta en celular). */
+  pageLabel?: string | null;
+  onBack: () => void;
+  view: FolderView;
+  views: FolderViewOption[];
+  onViewChange: (view: FolderView) => void;
+  desktopActions?: React.ReactNode;
+  mobileExtra?: React.ReactNode;
+  /** ⋯ en los dos (reporte, snapshots…). */
+  menuItems: ActionItem[];
+  /** Solo en el ⋯ del celular: lo que en escritorio va como botón (compartir, importar). */
+  mobileMenuItems?: ActionItem[];
+}) {
+  const sharedText = shared
+    ? `${shared.ownerName ? `de ${shared.ownerName.split(" ")[0]} · ` : ""}${shared.roleLabel ?? ""}`
+    : null;
+
+  const meta = (
+    <>
+      <span className="tabular-nums">
+        <span className="text-oh-ink">{cardCount}</span> cartas
+      </span>
+      {valueLabel ? (
+        <>
+          <span aria-hidden className="text-oh-faint">
+            ·
+          </span>
+          <span className="font-semibold tabular-nums text-oh-gold-ink">{valueLabel}</span>
+        </>
+      ) : null}
+    </>
+  );
+
+  const sharedChip = sharedText ? (
+    <span
+      className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full bg-oh-muted px-2.5 font-oh-sans text-xs font-semibold text-oh-ink"
+      title="Carpeta compartida contigo"
+    >
+      <Users className="h-3.5 w-3.5 shrink-0 text-oh-subtle" aria-hidden />
+      <span className="truncate">{sharedText}</span>
+    </span>
+  ) : null;
+
+  const menuOf = (items: ActionItem[]) =>
+    items.length ? (
+      <ActionMenu
+        title="Más opciones"
+        items={items}
+        trigger={
+          <IconButton aria-label="Más opciones">
+            <MoreHorizontal className="h-5 w-5" aria-hidden />
+          </IconButton>
+        }
+      />
+    ) : null;
+
+  const kind = (
+    <span className="flex items-center gap-2">
+      {color ? (
+        <span
+          aria-hidden
+          className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-oh-border"
+          style={{ backgroundColor: color }}
+        />
+      ) : null}
+      <Eyebrow>{kindLabel}</Eyebrow>
+    </span>
+  );
+
+  return (
+    <>
+      {/* ─── Celular ─── */}
+      <header className="oh-rise flex shrink-0 flex-col gap-2.5 border-b border-oh-border/70 px-4 pb-3 pt-2.5 md:hidden">
+        <div className="flex items-center gap-2">
+          <IconButton aria-label="Volver a mis carpetas" tone="ghost" onClick={onBack} className="-ml-2">
+            <ArrowLeft className="h-5 w-5" aria-hidden />
+          </IconButton>
+          <div className="flex min-w-0 flex-1 flex-col">
+            {kind}
+            <DisplayTitle className="truncate text-[24px] leading-tight">{title}</DisplayTitle>
+          </div>
+          {menuOf([...mobileMenuItems, ...menuItems])}
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 font-oh-mono text-[13px] text-oh-subtle">
+            {pageLabel ? (
+              <>
+                <span className="text-oh-ink">{pageLabel}</span>
+                <span aria-hidden className="text-oh-faint">
+                  ·
+                </span>
+              </>
+            ) : null}
+            {meta}
+          </div>
+          {views.length > 1 ? (
+            <Segmented<FolderView>
+              ariaLabel="Cómo ver la carpeta"
+              value={view}
+              onChange={onViewChange}
+              className="shrink-0"
+              options={views.map((option) => ({
+                value: option.value,
+                label: (
+                  <>
+                    {option.icon}
+                    <span className="sr-only">{option.label}</span>
+                  </>
+                ),
+              }))}
+            />
+          ) : null}
+        </div>
+        {sharedChip || mobileExtra ? (
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            {sharedChip ?? <span />}
+            {mobileExtra}
+          </div>
+        ) : null}
+      </header>
+
+      {/* ─── Escritorio ─── */}
+      <header className="oh-rise hidden shrink-0 items-end justify-between gap-6 px-6 pb-5 pt-6 md:flex lg:px-10">
+        <div className="flex min-w-0 items-start gap-3">
+          <IconButton aria-label="Volver a mis carpetas" onClick={onBack} className="mt-1">
+            <ArrowLeft className="h-5 w-5" aria-hidden />
+          </IconButton>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            {kind}
+            <DisplayTitle className="truncate text-4xl lg:text-[44px]">{title}</DisplayTitle>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-oh-mono text-sm text-oh-subtle">
+              {meta}
+              {sharedChip ? <span className="ml-1">{sharedChip}</span> : null}
+            </div>
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+          {views.length > 1 ? (
+            <Segmented<FolderView>
+              ariaLabel="Cómo ver la carpeta"
+              value={view}
+              onChange={onViewChange}
+              options={views.map((option) => ({
+                value: option.value,
+                label: (
+                  <>
+                    {option.icon}
+                    <span className={cn("hidden xl:inline")}>{option.label}</span>
+                    <span className="sr-only xl:hidden">{option.label}</span>
+                  </>
+                ),
+              }))}
+            />
+          ) : null}
+          {desktopActions}
+          {menuOf(menuItems)}
+        </div>
+      </header>
+    </>
+  );
+}

@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronsUpDown, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronDown, X } from "lucide-react";
 import {
   Command,
   CommandEmpty,
@@ -285,11 +284,16 @@ export default function MultiSelect({
   }, [options, searchValue]);
 
   const content = (
-    <Command shouldFilter={false}>
+    <Command
+      shouldFilter={false}
+      className="rounded-none bg-transparent font-oh-sans text-oh-ink [&_[cmdk-input-wrapper]]:border-oh-border [&_[cmdk-input-wrapper]_svg]:text-oh-subtle [&_[cmdk-input-wrapper]_svg]:opacity-100"
+    >
       {isSearchable && (
         <div
           className={`flex items-center ${
-            isSolid ? "border mt-2 rounded-lg mb-1" : "border-b px-3"
+            isSolid
+              ? "mx-2 mb-1 mt-2 overflow-hidden rounded-full border border-oh-border bg-oh-surface [&_[cmdk-input-wrapper]]:border-b-0"
+              : "border-b border-oh-border px-1"
           }`}
         >
           <CommandInput
@@ -299,8 +303,8 @@ export default function MultiSelect({
             value={searchValue}
             onValueChange={setSearchValue}
             className={`flex ${
-              isSolid ? "h-10 text-sm" : "h-14 text-lg"
-            } w-full rounded-md bg-transparent py-3 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50`}
+              isSolid ? "h-10 text-sm" : "h-12 text-[15px]"
+            } w-full bg-transparent py-3 text-oh-ink outline-none placeholder:text-oh-faint disabled:cursor-not-allowed disabled:opacity-50`}
           />
         </div>
       )}
@@ -309,20 +313,21 @@ export default function MultiSelect({
       {selected.length > 0 && (
         <div
           className={`${
-            isSolid ? "px-3 py-2" : "px-4 py-3"
-          } border-b bg-gray-50`}
+            isSolid ? "px-3 py-2.5" : "px-3.5 py-3"
+          } border-b border-oh-border bg-oh-muted/50`}
         >
-          <div className="text-xs text-gray-600 mb-2 font-medium">
-            Seleccionados ({selected.length}):
+          <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-oh-subtle">
+            Seleccionados{" "}
+            <span className="font-oh-mono tabular-nums">({selected.length})</span>
           </div>
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5">
             {selected.map((selectedValue) => {
               const option = options.find((opt) => opt.value === selectedValue);
               return (
                 <Badge
                   key={selectedValue}
                   variant="secondary"
-                  className="text-xs px-2 py-1 bg-blue-100 text-blue-800 hover:bg-blue-200 cursor-pointer flex items-center gap-1"
+                  className="oh-press flex cursor-pointer items-center gap-1 rounded-full border-transparent bg-oh-gold-soft px-2.5 py-1 text-xs font-semibold text-oh-gold-ink hover:bg-oh-gold-soft hover:brightness-95"
                   onClick={(e) => {
                     e.stopPropagation();
                     if (!isDisabled) {
@@ -336,7 +341,7 @@ export default function MultiSelect({
                   <span className="truncate max-w-[120px]">
                     {option?.label || selectedValue}
                   </span>
-                  <X className="h-3 w-3 hover:text-blue-600" />
+                  <X className="h-3 w-3 opacity-70" />
                 </Badge>
               );
             })}
@@ -345,11 +350,14 @@ export default function MultiSelect({
       )}
 
       <CommandList>
-        <CommandEmpty>No se encontró ningún resultado.</CommandEmpty>
-        <CommandGroup className="max-h-[300px] overflow-auto p-2">
+        <CommandEmpty className="py-6 text-center text-sm text-oh-subtle">
+          No se encontró ningún resultado.
+        </CommandEmpty>
+        <CommandGroup className="max-h-[300px] overflow-auto p-1.5 text-oh-ink">
           {filteredOptions?.map((option: Option) => {
             // Verifica si la opción está deshabilitada
             const isOptionDisabled = disabledOptions.includes(option.value);
+            const isChecked = selected.includes(option.value);
 
             return (
               <CommandItem
@@ -364,15 +372,15 @@ export default function MultiSelect({
 
                   setSelected(newSelected);
                 }}
-                className={`flex items-center gap-4 px-2 py-3 rounded-xl ${
+                className={`flex min-h-[40px] items-center gap-3 rounded-xl px-2.5 py-2 transition-colors duration-200 data-[selected=true]:bg-oh-muted data-[selected=true]:text-oh-ink ${
                   isOptionDisabled
-                    ? "opacity-50 cursor-not-allowed"
-                    : "cursor-pointer hover:bg-muted/50"
-                }`}
+                    ? "opacity-45 cursor-not-allowed"
+                    : "cursor-pointer hover:bg-oh-muted"
+                } ${isChecked ? "font-semibold" : ""}`}
               >
                 <Checkbox
-                  checked={selected.includes(option.value)}
-                  className="h-5 w-5"
+                  checked={isChecked}
+                  className="h-[18px] w-[18px] rounded-[5px] border-oh-border bg-oh-surface shadow-none data-[state=checked]:border-oh-primary data-[state=checked]:bg-oh-primary data-[state=checked]:text-oh-on-primary"
                   disabled={isOptionDisabled || isDisabled}
                 />
 
@@ -380,9 +388,11 @@ export default function MultiSelect({
                   <div className="flex items-center gap-2 flex-1">
                     <div
                       style={{ backgroundColor: getColors(option.value) }}
-                      className="w-4 h-4 rounded-full"
+                      className="h-4 w-4 rounded-full ring-1 ring-oh-border"
                     />
-                    <p className="text-base">{option.label}</p>
+                    <p className={isSolid ? "text-[13px]" : "text-sm"}>
+                      {option.label}
+                    </p>
                   </div>
                 ) : (
                   <div className="flex-1">
@@ -410,7 +420,7 @@ export default function MultiSelect({
                         <StrikeIcon size="20" color="#deaa08" />
                       )}
                       <span
-                        className={`${isSolid ? "text-[13px]" : "text-base"}`}
+                        className={`${isSolid ? "text-[13px]" : "text-sm"}`}
                       >
                         {option.label}
                       </span>
@@ -419,8 +429,8 @@ export default function MultiSelect({
                 )}
 
                 {option.count !== undefined && (
-                  <span className="text-muted-foreground">
-                    ({option.count})
+                  <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">
+                    {option.count}
                   </span>
                 )}
               </CommandItem>
@@ -431,51 +441,63 @@ export default function MultiSelect({
     </Command>
   );
 
+  const hasSelection = selected?.length > 0;
+  const triggerTone = hasSelection
+    ? "border-transparent bg-oh-gold-soft text-oh-gold-ink hover:brightness-95"
+    : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30 hover:bg-oh-muted/60";
+
+  const clearButton = hasSelection && !isDisabled && (
+    <span
+      onClick={(e) => {
+        e.stopPropagation();
+        setSelected([]);
+      }}
+      aria-label="Quitar selección"
+      className="-ml-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-200 hover:bg-oh-gold/25"
+    >
+      <X size={15} className="text-oh-gold-ink" />
+    </span>
+  );
+
+  const countBadge = (selected?.length ?? 0) > 1 && (
+    <span className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full bg-oh-gold-ink px-1.5 font-oh-mono text-[11px] font-bold tabular-nums text-oh-bg">
+      {selected?.length}
+    </span>
+  );
+
   if (isSolid) {
     return (
       <div className="w-full">
-        <Button
+        <button
           ref={buttonRef}
-          variant="outline"
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             setOpen(!open);
           }}
           disabled={isDisabled}
-          className={`group w-full justify-between bg-white hover:bg-gray-100 h-[50px] ${
-            selected?.length > 0 &&
-            "border-[#2463eb] hover:bg-[#2463eb] text-[#2463eb] hover:text-white"
-          }`}
+          aria-expanded={open}
+          className={`oh-press group flex h-11 w-full items-center justify-between gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
         >
-          <div className="flex gap-2 items-center">
-            {selected.length > 0 && !isDisabled && (
-              <span
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelected([]);
-                }}
-                className="cursor-pointer group-hover:block"
-              >
-                <X
-                  size={20}
-                  className="text-[#2463eb] group-hover:text-white"
-                />
-              </span>
-            )}
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {clearButton}
 
-            <span className="font-bold truncate overflow-hidden whitespace-nowrap w-full">
+            <span className="truncate overflow-hidden whitespace-nowrap text-left">
               {renderSelected.charAt(0).toUpperCase() + renderSelected.slice(1)}
             </span>
-            {selected?.length > 1 && (
-              <Badge className="ml-2 bg-[#2463eb] text-white">
-                {selected?.length}
-              </Badge>
-            )}
+            {countBadge}
           </div>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+              hasSelection ? "text-oh-gold-ink" : "text-oh-faint"
+            } ${open ? "rotate-180" : ""}`}
+          />
+        </button>
         {open && (
-          <div ref={dropdownRef} className="mt-2 relative z-[10000]">
+          <div
+            ref={dropdownRef}
+            className="oh-fade relative z-[10000] mt-2 overflow-hidden rounded-2xl border border-oh-border bg-oh-raised shadow-oh-xs"
+          >
             {content}
           </div>
         )}
@@ -487,54 +509,38 @@ export default function MultiSelect({
     <div className="">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <button
+            type="button"
             role="combobox"
             aria-expanded={open}
             disabled={isDisabled}
-            className={`group ${
+            className={`oh-press group inline-flex ${
               isFullWidth ? "w-full" : "w-max"
-            } justify-between bg-white hover:bg-gray-100 h-full ${
-              selected?.length > 0 &&
-              "border-[#2463eb] hover:bg-[#2463eb] text-[#2463eb] hover:text-white"
-            }`}
+            } h-full min-h-10 items-center justify-between gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
           >
             <div className="flex gap-2 items-center w-full">
-              {selected.length > 0 && !isDisabled && (
-                <span
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelected([]);
-                  }}
-                  className="cursor-pointer group-hover:block"
-                >
-                  <X
-                    size={20}
-                    className="text-[#2463eb] group-hover:text-white"
-                  />
-                </span>
-              )}
+              {clearButton}
 
               {/* Aplicamos restricciones de ancho al texto */}
-              <span className="font-bold truncate overflow-hidden whitespace-nowrap flex-1">
+              <span className="truncate overflow-hidden whitespace-nowrap flex-1 text-left">
                 {renderSelected.charAt(0).toUpperCase() +
                   renderSelected.slice(1)}
               </span>
 
-              {selected?.length > 1 && (
-                <Badge className="bg-[#2463eb] text-white group-hover:bg-white group-hover:text-[#2463eb]">
-                  {selected?.length}
-                </Badge>
-              )}
+              {countBadge}
             </div>
 
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                hasSelection ? "text-oh-gold-ink" : "text-oh-faint"
+              } ${open ? "rotate-180" : ""}`}
+            />
+          </button>
         </PopoverTrigger>
         <PopoverContent
-          className="w-max p-0 z-[10000]"
+          className="z-[10000] w-max min-w-[240px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-oh-border bg-oh-raised p-0 font-oh-sans text-oh-ink shadow-oh-pop"
           align="start"
-          sideOffset={5}
+          sideOffset={6}
           style={{ zIndex: 10000, pointerEvents: "auto" }}
         >
           {content}

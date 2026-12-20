@@ -5,14 +5,16 @@ import {
   X,
   ChevronRight,
   ChevronLeft,
-  Search,
   Check,
   FilterX,
   SlidersHorizontal,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import {
+  Button as OhButton,
+  Chip,
+  IconButton,
+  SearchField,
+} from "@/components/oh/primitives";
 import { getColors } from "@/helpers/functions";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { useI18n } from "@/components/i18n/I18nProvider";
@@ -503,28 +505,31 @@ const MobileFiltersDrawer: React.FC<MobileFiltersDrawerProps> = ({
     );
   }, [activeFilterConfig, searchQuery]);
 
+  const eyebrow =
+    "text-[11px] font-bold uppercase tracking-[0.14em] text-oh-subtle";
+
   return (
     <BaseDrawer isOpen={isOpen} onClose={onClose}>
       {/* Content - Switch between main view and filter detail */}
       {!activeFilter ? (
         /* Main View - Filter List */
         <div
-          className="flex flex-col"
+          className="flex flex-col font-oh-sans text-oh-ink"
           style={{ maxHeight: "calc(92vh - 24px)" }}
         >
           {/* Header */}
-          <div className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 pb-4 pt-1">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center">
-                  <SlidersHorizontal className="h-5 w-5 text-slate-600" />
-                </div>
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
+          <div className="sticky top-0 z-10 border-b border-oh-border bg-oh-raised px-5 pb-4 pt-1">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink">
+                  <SlidersHorizontal className="h-5 w-5" aria-hidden />
+                </span>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <h2 className="font-oh-display text-[26px] leading-none tracking-[-0.01em] text-oh-ink">
                     {t("filters.title")}
                   </h2>
                   {totalActiveFilters > 0 && (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-[13px] text-oh-subtle">
                       {t("filters.applied", {
                         count: totalActiveFilters,
                       })}
@@ -532,67 +537,77 @@ const MobileFiltersDrawer: React.FC<MobileFiltersDrawerProps> = ({
                   )}
                 </div>
               </div>
-              <button
+              <IconButton
+                aria-label="Cerrar"
+                tone="ghost"
+                className="bg-oh-muted text-oh-ink"
                 onClick={onClose}
-                className="flex-shrink-0 rounded-full border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-50 active:scale-95"
               >
-                <X className="h-5 w-5" />
-              </button>
+                <X className="h-5 w-5" aria-hidden />
+              </IconButton>
             </div>
           </div>
 
           {/* Filter List - Scrollable */}
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto overscroll-contain">
             {filters.map((filter) => {
               const selected = getSelectedValues(filter.id);
               const hasSelection = selected.length > 0;
 
               return (
-                <div key={filter.id} className="border-b border-slate-100">
+                <div
+                  key={filter.id}
+                  className="border-b border-oh-border/70 last:border-b-0"
+                >
                   {/* Filter row - clickable to open detail */}
                   <button
+                    type="button"
                     onClick={() => setActiveFilter(filter.id)}
-                    className="w-full flex items-center justify-between px-4 py-3 active:bg-slate-50 transition-colors"
+                    className="flex min-h-[56px] w-full items-center justify-between gap-3 px-5 py-3 text-left transition-colors duration-200 active:bg-oh-muted"
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-slate-900">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={`text-[15px] text-oh-ink ${
+                          hasSelection ? "font-semibold" : "font-medium"
+                        }`}
+                      >
                         {filter.label}
                       </span>
                       {hasSelection && (
-                        <Badge className="bg-blue-100 text-blue-700 text-xs font-semibold">
+                        <span className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-oh-gold-soft px-2 font-oh-mono text-xs font-bold tabular-nums text-oh-gold-ink">
                           {selected.length}
-                        </Badge>
+                        </span>
                       )}
                     </div>
-                    <ChevronRight className="h-5 w-5 text-slate-400" />
+                    <ChevronRight
+                      className="h-5 w-5 shrink-0 text-oh-faint"
+                      aria-hidden
+                    />
                   </button>
 
-                  {/* Selected values as removable badges */}
+                  {/* Selected values as removable chips (scroll horizontal) */}
                   {hasSelection && (
-                    <div className="px-4 pb-3 -mt-1">
-                      <div className="flex flex-wrap gap-1.5">
-                        {selected.map((value) => (
-                          <button
-                            key={value}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              toggleSelection(filter.id, value, filter.isMulti);
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-600 text-white text-xs font-medium rounded-full active:bg-blue-700 transition-colors"
-                          >
-                            {filter.isColor && (
-                              <span
-                                className="w-3 h-3 rounded-full border border-white/40"
-                                style={{ backgroundColor: getColors(value) }}
-                              />
-                            )}
-                            <span className="max-w-[100px] truncate">
-                              {value}
-                            </span>
-                            <X className="h-3 w-3 flex-shrink-0" />
-                          </button>
-                        ))}
-                      </div>
+                    <div className="oh-scroll-x -mt-1 flex gap-2 px-5 pb-3.5">
+                      {selected.map((value) => (
+                        <Chip
+                          key={value}
+                          active
+                          onRemove={() =>
+                            toggleSelection(filter.id, value, filter.isMulti)
+                          }
+                          className="h-9 px-3 text-[13px]"
+                        >
+                          {filter.isColor && (
+                            <span
+                              className="h-3.5 w-3.5 rounded-full ring-1 ring-oh-gold-ink/30"
+                              style={{ backgroundColor: getColors(value) }}
+                            />
+                          )}
+                          <span className="max-w-[140px] truncate">
+                            {value}
+                          </span>
+                        </Chip>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -601,53 +616,54 @@ const MobileFiltersDrawer: React.FC<MobileFiltersDrawerProps> = ({
           </div>
 
           {/* Footer */}
-          <div className="sticky bottom-0 bg-white border-t border-slate-200 p-4 shadow-lg">
-            <div className="flex gap-2">
+          <div className="oh-safe-b sticky bottom-0 shrink-0 border-t border-oh-border bg-oh-raised px-5 pt-3">
+            <div className="flex gap-2 pb-3">
               {hasActiveFilters && (
-                <Button
-                  variant="outline"
+                <OhButton
+                  variant="secondary"
                   size="lg"
-                  className="flex-1 h-12 text-red-600 border-2 border-red-200 hover:bg-red-50 font-semibold rounded-xl"
+                  className="flex-1 px-4"
                   onClick={clearAllFilters}
                 >
-                  <FilterX className="h-4 w-4 mr-1.5" />
+                  <FilterX className="h-4 w-4" aria-hidden />
                   {t("common.clear")}
-                </Button>
+                </OhButton>
               )}
-              <Button
+              <OhButton
+                variant="primary"
                 size="lg"
-                className={`${
-                  hasActiveFilters ? "flex-1" : "w-full"
-                } h-12 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl`}
+                className={`${hasActiveFilters ? "flex-[1.4]" : "w-full"} px-4`}
                 onClick={onClose}
               >
                 {t("common.showResults")}
-              </Button>
+              </OhButton>
             </div>
           </div>
         </div>
       ) : (
         /* Filter Detail View */
         <div
-          className="flex flex-col"
+          className="flex flex-col font-oh-sans text-oh-ink"
           style={{ maxHeight: "calc(92vh - 24px)" }}
         >
           {/* Header */}
-          <div className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 pb-4 pt-1">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <button
+          <div className="sticky top-0 z-10 border-b border-oh-border bg-oh-raised px-5 pb-4 pt-1">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <IconButton
+                  aria-label="Volver"
+                  tone="ghost"
+                  className="-ml-1 bg-oh-muted text-oh-ink"
                   onClick={() => setActiveFilter(null)}
-                  className="flex-shrink-0 rounded-full border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-50 active:scale-95"
                 >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
+                  <ChevronLeft className="h-5 w-5" aria-hidden />
+                </IconButton>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <h2 className="truncate font-oh-display text-[24px] leading-none tracking-[-0.01em] text-oh-ink">
                     {activeFilterConfig?.label}
                   </h2>
                   {getSelectedValues(activeFilter).length > 0 && (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-[13px] text-oh-subtle">
                       {t("filters.selected", {
                         count: getSelectedValues(activeFilter).length,
                       })}
@@ -657,8 +673,9 @@ const MobileFiltersDrawer: React.FC<MobileFiltersDrawerProps> = ({
               </div>
               {getSelectedValues(activeFilter).length > 0 && (
                 <button
+                  type="button"
                   onClick={() => clearFilter(activeFilter)}
-                  className="text-sm text-red-600 font-semibold px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors"
+                  className="oh-press flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold text-oh-live transition-colors duration-200 active:bg-oh-live-soft"
                 >
                   {t("common.clear")}
                 </button>
@@ -667,39 +684,27 @@ const MobileFiltersDrawer: React.FC<MobileFiltersDrawerProps> = ({
 
             {/* Search (if searchable) */}
             {activeFilterConfig?.isSearchable && (
-              <div className="mt-3">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                  <Input
-                    ref={searchInputRef}
-                    type="text"
-                    placeholder={`${t("common.searchPlaceholder")}`}
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="pl-10 h-11 bg-slate-50 border-slate-200 rounded-xl"
-                  />
-                  {searchQuery && (
-                    <button
-                      onClick={() => setSearchQuery("")}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-slate-200 rounded-full transition-colors"
-                    >
-                      <X className="h-4 w-4 text-slate-400" />
-                    </button>
-                  )}
-                </div>
-              </div>
+              <SearchField
+                ref={searchInputRef}
+                placeholder={`${t("common.searchPlaceholder")}`}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onClear={() => setSearchQuery("")}
+                wrapperClassName="mt-3 h-11 border-transparent bg-oh-muted shadow-none"
+              />
             )}
           </div>
 
           {/* Selected items pills */}
           {getSelectedValues(activeFilter).length > 0 && (
-            <div className="px-4 py-3 bg-blue-50 border-b border-blue-100">
-              <div className="flex flex-wrap gap-2">
+            <div className="border-b border-oh-border bg-oh-muted/50 py-3">
+              <p className={`${eyebrow} mb-2 px-5`}>Elegidos</p>
+              <div className="oh-scroll-x flex gap-2 px-5">
                 {getSelectedValues(activeFilter).map((value) => (
-                  <Badge
+                  <Chip
                     key={value}
-                    className="bg-blue-600 text-white cursor-pointer flex items-center gap-1.5 py-1.5 px-3 rounded-full hover:bg-blue-700 transition-colors"
-                    onClick={() =>
+                    active
+                    onRemove={() =>
                       toggleSelection(
                         activeFilter,
                         value,
@@ -709,22 +714,21 @@ const MobileFiltersDrawer: React.FC<MobileFiltersDrawerProps> = ({
                   >
                     {activeFilterConfig?.isColor && (
                       <span
-                        className="w-3 h-3 rounded-full border border-white/50"
+                        className="h-3.5 w-3.5 rounded-full ring-1 ring-oh-gold-ink/30"
                         style={{ backgroundColor: getColors(value) }}
                       />
                     )}
-                    <span className="text-sm font-medium">{value}</span>
-                    <X className="h-3 w-3" />
-                  </Badge>
+                    <span className="max-w-[180px] truncate">{value}</span>
+                  </Chip>
                 ))}
               </div>
             </div>
           )}
 
           {/* Options List - Scrollable */}
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto overscroll-contain">
             {filteredOptions.length === 0 ? (
-              <div className="px-4 py-12 text-center text-slate-500">
+              <div className="px-5 py-12 text-center text-[15px] text-oh-subtle">
                 {t("filters.noResults")}
               </div>
             ) : (
@@ -738,7 +742,9 @@ const MobileFiltersDrawer: React.FC<MobileFiltersDrawerProps> = ({
 
                 return (
                   <button
+                    type="button"
                     key={option.value}
+                    aria-pressed={isSelected}
                     onClick={() => {
                       if (!isDisabled) {
                         toggleSelection(
@@ -749,38 +755,43 @@ const MobileFiltersDrawer: React.FC<MobileFiltersDrawerProps> = ({
                       }
                     }}
                     disabled={isDisabled}
-                    className={`w-full flex items-center justify-between px-4 py-3.5 border-b border-slate-100 transition-colors ${
+                    className={`flex min-h-[52px] w-full items-center justify-between gap-3 border-b border-oh-border/70 px-5 py-3 text-left transition-colors duration-200 ${
                       isDisabled
-                        ? "opacity-40 cursor-not-allowed bg-slate-50"
+                        ? "cursor-not-allowed opacity-40"
                         : isSelected
-                        ? "bg-blue-50"
-                        : "active:bg-slate-50"
+                        ? "bg-oh-gold-soft/60 active:bg-oh-gold-soft"
+                        : "active:bg-oh-muted"
                     }`}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       {activeFilterConfig?.isColor && (
                         <span
-                          className="w-6 h-6 rounded-full border border-slate-200 shadow-sm"
+                          className="h-6 w-6 shrink-0 rounded-full shadow-oh-xs ring-1 ring-oh-border"
                           style={{
                             backgroundColor: getColors(option.value),
                           }}
                         />
                       )}
                       <span
-                        className={`text-base ${
+                        className={`text-[15px] ${
                           isSelected
-                            ? "font-semibold text-blue-700"
-                            : "text-slate-900"
+                            ? "font-semibold text-oh-gold-ink"
+                            : "text-oh-ink"
                         }`}
                       >
                         {option.label}
                       </span>
                     </div>
-                    {isSelected && (
-                      <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center shadow-sm">
-                        <Check className="h-4 w-4 text-white" />
-                      </div>
-                    )}
+                    <span
+                      aria-hidden
+                      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors duration-200 ${
+                        isSelected
+                          ? "bg-oh-gold text-oh-on-gold"
+                          : "border-2 border-oh-border"
+                      }`}
+                    >
+                      {isSelected && <Check className="h-4 w-4" />}
+                    </span>
                   </button>
                 );
               })
@@ -788,19 +799,22 @@ const MobileFiltersDrawer: React.FC<MobileFiltersDrawerProps> = ({
           </div>
 
           {/* Done Button */}
-          <div className="sticky bottom-0 bg-white border-t border-slate-200 p-4 shadow-lg">
-            <Button
-              size="lg"
-              className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl"
-              onClick={() => setActiveFilter(null)}
-            >
-              {t("common.done")}
-              {getSelectedValues(activeFilter).length > 0 && (
-                <span className="ml-1">
-                  ({getSelectedValues(activeFilter).length})
-                </span>
-              )}
-            </Button>
+          <div className="oh-safe-b sticky bottom-0 shrink-0 border-t border-oh-border bg-oh-raised px-5 pt-3">
+            <div className="pb-3">
+              <OhButton
+                variant="primary"
+                size="lg"
+                block
+                onClick={() => setActiveFilter(null)}
+              >
+                {t("common.done")}
+                {getSelectedValues(activeFilter).length > 0 && (
+                  <span className="font-oh-mono tabular-nums opacity-80">
+                    ({getSelectedValues(activeFilter).length})
+                  </span>
+                )}
+              </OhButton>
+            </div>
           </div>
         </div>
       )}

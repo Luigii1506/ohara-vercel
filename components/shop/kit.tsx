@@ -1,63 +1,86 @@
 "use client";
 
 import Link from "next/link";
-import { Lilita_One, Nunito } from "next/font/google";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { ArrowLeft, ArrowRight, Gift, Inbox, Lightbulb, Lock, Search, ShoppingBag, Sparkles, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button, Dialog, DisplayTitle, Sheet, useIsDesktop } from "@/components/oh";
 
 /**
- * Kit visual de la tienda pública (dueño 2026-12-19: «todas las secciones con el
- * mismo estilo»): /tienda, /mystery, /compras, /intercambios y /envio.
- * Mismo lenguaje que el overlay del stream: tinta + lima, stickers con borde y
- * sombra dura, Lilita One + Nunito, animaciones cortas. Celular primero.
- * Las carpetas (/lists) NO usan esto: se quedan como están.
+ * Kit de la tienda pública: /tienda, /mystery, /compras, /intercambios y /envio.
+ * Desde 2026-12-20 va en **Noir & Oro** (docs/DESIGN_NOIR_ORO.md): tokens `oh-*` (Marfil claro / Noche oscuro),
+ * Fraunces en títulos, Geist en lo demás, hoja desde abajo en celular y diálogo al centro en escritorio.
+ * Las exportaciones y sus props son las mismas de antes (las páginas que lo usan siguen funcionando); lo
+ * marcado `@deprecated` queda solo por compatibilidad: en vistas nuevas usar `@/components/oh`.
  */
 
-export const display = Lilita_One({ weight: "400", subsets: ["latin"], display: "swap" });
-export const body = Nunito({ weight: ["600", "700", "800", "900"], subsets: ["latin"], display: "swap" });
+/** Antes Lilita One: ahora Fraunces (solo títulos ≥ 20 px). Se usa como `display.className`. */
+export const display = { className: "font-oh-display font-normal tracking-[-0.01em]" } as const;
+/** Antes Nunito: ahora la letra de la web (Geist). */
+export const body = { className: "font-oh-sans" } as const;
 
-export const INK = "#0E0E0E";
-export const LIME = "#E0FF1A";
-export const YELLOW = "#FFE600";
+/**
+ * Colores del kit viejo. Ahora apuntan a los tokens que cumplen el mismo papel en los dos modos:
+ * INK = tinta oscura fija, LIME/YELLOW = oro de relleno, PANEL = superficie de tarjeta.
+ * @deprecated usar clases `oh-*`.
+ */
+export const INK = "rgb(var(--oh-on-gold))";
+/** @deprecated usar `bg-oh-gold` / `text-oh-gold-ink`. */
+export const LIME = "rgb(var(--oh-gold))";
+/** @deprecated usar `bg-oh-gold` / `bg-oh-gold-soft`. */
+export const YELLOW = "rgb(var(--oh-gold))";
+/** @deprecated tono de estado del kit viejo (usar `oh-live`). */
 export const RED = "#FF3B3B";
+/** @deprecated tono de estado del kit viejo. */
 export const PURPLE = "#A855F7";
+/** @deprecated tono de estado del kit viejo. */
 export const SKY = "#38BDF8";
+/** @deprecated tono de estado del kit viejo (usar `oh-ok`). */
 export const MINT = "#34D399";
-export const PANEL = "#181818";
+/** @deprecated usar `bg-oh-surface`. */
+export const PANEL = "rgb(var(--oh-surface))";
 
-/** Sombra de sticker: aro + sombra dura desplazada. */
-export const sticker = (offset = 6, ring = "#fff") => `0 0 0 3px ${ring}, ${offset}px ${offset}px 0 3px ${INK}`;
-/** Contorno grueso para títulos. */
-export const outline = (w: number, drop: number) =>
-  `${w}px ${w}px 0 ${INK}, -${w}px ${w}px 0 ${INK}, ${w}px -${w}px 0 ${INK}, -${w}px -${w}px 0 ${INK}, 0 ${drop}px 0 ${INK}`;
+/**
+ * Antes: sombra dura de sticker. Ahora: borde de 1 px + sombra suave (Marfil) — los argumentos se ignoran.
+ * @deprecated usar `border border-oh-border shadow-oh-card`.
+ */
+export const sticker = (_offset = 6, _ring?: string) =>
+  "0 0 0 1px rgb(var(--oh-border)), 0 12px 32px -14px rgb(var(--oh-shadow) / var(--oh-shadow-b, 0.28))";
+/** @deprecated los títulos ya no llevan contorno. */
+export const outline = (_w: number, _drop: number) => "none";
 
 // ─── Clases compartidas (botones y campos) ─────────────────────────────────
 
-/** Botón principal: tinta con letra lima (sobre panel blanco). */
-export const btnInk = `${display.className} shop-press inline-flex items-center justify-center gap-2 rounded-xl bg-[#0E0E0E] px-5 text-lg text-[#E0FF1A] transition disabled:cursor-not-allowed disabled:opacity-40`;
-/** Botón lima (sobre fondo oscuro). */
-export const btnLime = `${display.className} shop-press inline-flex items-center justify-center gap-2 rounded-xl bg-[#E0FF1A] px-5 text-lg text-[#0E0E0E] transition disabled:cursor-not-allowed disabled:opacity-40`;
-/** Botón secundario sobre panel blanco. */
-export const btnGhost =
-  "shop-press inline-flex items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-black text-[#0E0E0E] ring-2 ring-[#0E0E0E] transition hover:bg-neutral-50";
-/** Botón secundario sobre fondo oscuro. */
-export const btnDark =
-  "shop-press inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-4 text-sm font-black text-white ring-2 ring-white/20 transition hover:bg-white/15";
-/** Campo de texto sobre panel blanco. */
-export const fieldCls =
-  "h-12 w-full rounded-xl bg-neutral-100 px-3.5 text-base font-bold text-neutral-900 outline-none ring-2 ring-transparent transition placeholder:font-semibold placeholder:text-neutral-400 focus:bg-white focus:ring-[#0E0E0E] sm:text-[15px]";
+const BTN_BASE =
+  "oh-press inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg disabled:cursor-not-allowed disabled:opacity-45";
 
-export const stickerPanelStyle = (accent = LIME): CSSProperties => ({ boxShadow: `0 0 0 3px ${INK}, 7px 7px 0 3px ${accent}` });
+/** Botón principal (tinta en Marfil, oro en Noche). La altura la pone quien lo usa (h-11 / h-12). */
+export const btnInk = `${BTN_BASE} bg-oh-primary px-5 text-[15px] text-oh-on-primary hover:brightness-110`;
+/** Botón principal sobre el fondo de la página (mismo que `btnInk`). */
+export const btnLime = btnInk;
+/** Botón secundario (borde fino). */
+export const btnGhost = `${BTN_BASE} border border-oh-border bg-oh-surface px-4 text-sm text-oh-ink hover:border-oh-ink/30`;
+/** Botón secundario sobre el fondo de la página (mismo que `btnGhost`). */
+export const btnDark = btnGhost;
+/** Campo de texto / select. 16 px de letra (iOS no hace zoom). `ring-*` libre para marcar error. */
+export const fieldCls =
+  "h-12 w-full rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none ring-2 ring-transparent transition-[border-color,box-shadow] placeholder:text-oh-subtle focus:border-oh-gold focus:ring-oh-gold/30";
+
+/** @deprecated el panel ya no lleva sombra de color; se ignora `accent`. */
+export const stickerPanelStyle = (_accent?: string): CSSProperties => ({});
+
+// (RegExp con «u» por constructor: el tsconfig apunta a ES5 y no deja escribir el flag literal.)
+const LEADING_EMOJI = new RegExp("^(?:[\\p{Extended_Pictographic}\\uFE0F\\u200D]+\\s*)+", "u");
+/** Quita el emoji del principio de una etiqueta vieja («🎁 Dar cartas» → «Dar cartas»): no usamos emojis como íconos. */
+const stripEmoji = (label: string) => label.replace(LEADING_EMOJI, "");
 
 // ─── Marco ───────────────────────────────────────────────────────────────
 
-/** Página completa: fondo tinta, letra Nunito y las animaciones del kit. */
+/** Página completa: fondo `oh-bg`, letra Geist y las animaciones del kit. */
 export function ShopShell({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div
-      className={`${body.className} min-h-full w-full min-w-0 flex-1 self-start overflow-x-clip ${className}`}
-      style={{ background: INK, color: "#fff" }}
-    >
+    <div className={cn("min-h-full w-full min-w-0 flex-1 self-start overflow-x-clip bg-oh-bg font-oh-sans text-oh-ink", className)}>
       <style dangerouslySetInnerHTML={{ __html: SHOP_CSS }} />
       {children}
     </div>
@@ -69,14 +92,18 @@ export function BackToShop({ className = "" }: { className?: string }) {
   return (
     <Link
       href="/tienda"
-      className={`shop-press inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-black text-white/85 ring-1 ring-white/15 transition hover:bg-white hover:text-black ${className}`}
+      className={cn(
+        "oh-press inline-flex h-10 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface pl-3 pr-4 text-[13px] font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold",
+        className,
+      )}
     >
-      ← Tienda
+      <ArrowLeft className="h-4 w-4" aria-hidden />
+      Tienda
     </Link>
   );
 }
 
-/** Portada de cada página (sticker + título enorme + texto + lo que se agregue abajo). */
+/** Portada de cada página: etiqueta en mono, título en Fraunces, texto y lo que se agregue abajo. */
 export function ShopHero({
   tag,
   title,
@@ -90,10 +117,10 @@ export function ShopHero({
 }: {
   tag: string;
   title: ReactNode;
-  /** Segunda línea del título, en blanco. */
+  /** Segunda línea del título, en oro. */
   accent?: ReactNode;
   subtitle?: ReactNode;
-  /** Algo a la derecha del sticker (estado en vivo, etc.). */
+  /** Algo junto a la etiqueta (estado en vivo, etc.). */
   aside?: ReactNode;
   /** Botón «?» de la página. */
   help?: ReactNode;
@@ -102,20 +129,23 @@ export function ShopHero({
   /** La propia /tienda: sin «← Tienda». */
   home?: boolean;
 }) {
+  const prefix = "OHARA TCG · ";
   return (
-    <header className={`shop-halftone relative overflow-hidden px-4 sm:px-8 ${compact ? "pb-7 pt-6 sm:pb-9 sm:pt-9" : "pb-9 pt-7 sm:pb-12 sm:pt-11"}`}>
-      <div className="shop-rays pointer-events-none absolute -right-48 -top-48 h-[560px] w-[560px] opacity-25" aria-hidden />
+    <header
+      className={cn("relative overflow-hidden px-4 md:px-8", compact ? "pb-7 pt-5 md:pb-10 md:pt-10" : "pb-8 pt-6 md:pb-12 md:pt-12")}
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-24 -top-32 h-72 w-72 rounded-full bg-oh-gold/15 blur-3xl md:h-[420px] md:w-[420px]"
+      />
       <div className="relative mx-auto max-w-5xl">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="oh-rise flex flex-wrap items-center gap-2.5">
           {home ? null : <BackToShop />}
-          <span
-            className={`${display.className} -rotate-2 rounded-lg px-3 py-1 text-sm tracking-wide`}
-            style={{ background: LIME, color: INK, boxShadow: sticker(4) }}
-          >
-            {tag.startsWith("OHARA TCG · ") && !home ? (
+          <span className="font-oh-mono text-[12px] font-medium uppercase tracking-[0.16em] text-oh-gold-ink">
+            {tag.startsWith(prefix) && !home ? (
               <>
-                <span className="hidden sm:inline">OHARA TCG · </span>
-                {tag.slice("OHARA TCG · ".length)}
+                <span className="hidden md:inline">{prefix}</span>
+                {tag.slice(prefix.length)}
               </>
             ) : (
               tag
@@ -124,41 +154,51 @@ export function ShopHero({
           {aside}
           {help ? <div className="ml-auto">{help}</div> : null}
         </div>
-        <h1
-          className={`${display.className} shop-title mt-5 leading-[0.92] ${compact ? "text-[42px] sm:text-[64px]" : "text-[48px] sm:text-[80px]"}`}
-          style={{ color: LIME, textShadow: outline(4, 7) }}
+        <DisplayTitle
+          className={cn("oh-rise mt-4 break-words", compact ? "text-[38px] md:text-[56px]" : "text-[42px] md:text-[68px]")}
+          style={{ "--i": 1 } as CSSProperties}
         >
           {title}
           {accent ? (
             <>
               <br />
-              <span style={{ color: "#fff" }}>{accent}</span>
+              <span className="italic text-oh-gold-ink">{accent}</span>
             </>
           ) : null}
-        </h1>
-        {subtitle ? <div className="mt-4 max-w-2xl text-base font-bold text-white/80 sm:text-lg">{subtitle}</div> : null}
-        {children ? <div className="mt-6">{children}</div> : null}
+        </DisplayTitle>
+        {subtitle ? (
+          <div
+            className="oh-rise mt-3 max-w-2xl text-[15px] leading-relaxed text-oh-subtle md:text-lg"
+            style={{ "--i": 2 } as CSSProperties}
+          >
+            {subtitle}
+          </div>
+        ) : null}
+        {children ? (
+          <div className="oh-rise mt-6" style={{ "--i": 3 } as CSSProperties}>
+            {children}
+          </div>
+        ) : null}
       </div>
     </header>
   );
 }
 
-/** Cifra grande en sticker (portadas). */
-export function ShopStat({ label, value, sub, color = "#fff", dark = true }: { label: string; value: string; sub?: string; color?: string; dark?: boolean }) {
+/** Cifra en tarjeta (portadas). `color` / `dark` quedan por compatibilidad: ya no pintan el fondo. */
+export function ShopStat({ label, value, sub }: { label: string; value: string; sub?: string; color?: string; dark?: boolean }) {
   return (
-    <div className="shop-pop flex min-w-0 flex-col rounded-2xl px-4 py-3" style={{ background: color, color: dark ? INK : "#fff", boxShadow: sticker(5) }}>
-      <span className="text-[11px] font-black uppercase tracking-wider opacity-70">{label}</span>
-      <span className={`${display.className} truncate text-2xl leading-tight sm:text-3xl`}>{value}</span>
-      {sub ? <span className="text-xs font-bold opacity-70">{sub}</span> : null}
+    <div className="oh-rise flex min-w-0 flex-col gap-0.5 rounded-2xl border border-oh-border bg-oh-surface px-4 py-3 shadow-oh-xs">
+      <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">{label}</span>
+      <span className="truncate font-oh-mono text-2xl font-semibold tabular-nums text-oh-ink md:text-3xl">{value}</span>
+      {sub ? <span className="text-xs text-oh-subtle">{sub}</span> : null}
     </div>
   );
 }
 
-/** Panel blanco tipo sticker (formularios, listas) sobre el fondo oscuro. */
+/** Panel de tarjeta (formularios, listas). `accent` queda por compatibilidad. */
 export function StickerPanel({
   children,
   className = "",
-  accent = LIME,
   style,
 }: {
   children: ReactNode;
@@ -167,30 +207,25 @@ export function StickerPanel({
   style?: CSSProperties;
 }) {
   return (
-    <div className={`shop-rise rounded-[22px] bg-white text-neutral-900 ${className}`} style={{ ...stickerPanelStyle(accent), ...style }}>
+    <div className={cn("oh-rise rounded-2xl border border-oh-border bg-oh-surface text-oh-ink shadow-oh-card", className)} style={style}>
       {children}
     </div>
   );
 }
 
-/** Título de sección en la página. */
-export function ShopSectionTitle({ emoji, children, right }: { emoji?: string; children: ReactNode; right?: ReactNode }) {
+/** Título de sección en la página. (`emoji` queda por compatibilidad: no se pinta.) */
+export function ShopSectionTitle({ children, right }: { emoji?: string; children: ReactNode; right?: ReactNode }) {
   return (
     <div className="mb-4 flex items-center justify-between gap-3">
-      <h2 className={`${display.className} text-2xl leading-none sm:text-3xl`}>
-        {emoji ? (
-          <span className="mr-2" aria-hidden>
-            {emoji}
-          </span>
-        ) : null}
+      <DisplayTitle as="h2" className="text-2xl md:text-3xl">
         {children}
-      </h2>
+      </DisplayTitle>
       {right}
     </div>
   );
 }
 
-/** Pestañas tipo sticker (segmentado). */
+/** Pestañas en píldora (segmentado). */
 export function ShopTabs<T extends string>({
   value,
   onChange,
@@ -201,7 +236,7 @@ export function ShopTabs<T extends string>({
   items: { value: T; label: string; badge?: number | null }[];
 }) {
   return (
-    <div className="inline-flex gap-1 rounded-2xl bg-white/10 p-1 ring-1 ring-white/15" role="tablist">
+    <div className="oh-scroll-x inline-flex max-w-full gap-1 rounded-full bg-oh-muted p-1" role="tablist">
       {items.map((item) => {
         const active = item.value === value;
         return (
@@ -211,13 +246,19 @@ export function ShopTabs<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(item.value)}
-            className={`shop-press inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-black transition ${
-              active ? "bg-[#E0FF1A] text-[#0E0E0E]" : "text-white/75 hover:text-white"
-            }`}
+            className={cn(
+              "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+              active ? "bg-oh-primary text-oh-on-primary shadow-oh-xs" : "text-oh-ink hover:bg-oh-surface/60",
+            )}
           >
-            {item.label}
+            {stripEmoji(item.label)}
             {item.badge ? (
-              <span className={`grid h-5 min-w-[20px] place-items-center rounded-full px-1.5 text-[11px] ${active ? "bg-[#0E0E0E] text-[#E0FF1A]" : "bg-[#E0FF1A] text-[#0E0E0E]"}`}>
+              <span
+                className={cn(
+                  "grid h-5 min-w-[20px] place-items-center rounded-full px-1.5 font-oh-mono text-[11px] tabular-nums",
+                  active ? "bg-oh-on-primary/20 text-oh-on-primary" : "bg-oh-gold text-oh-on-gold",
+                )}
+              >
                 {item.badge}
               </span>
             ) : null}
@@ -228,15 +269,20 @@ export function ShopTabs<T extends string>({
   );
 }
 
-/** Caja vacía / aviso grande. */
+const EMPTY_ICON: Record<string, typeof Gift> = { "🎁": Gift, "📭": Inbox, "🛒": ShoppingBag, "🔍": Search, "🔎": Search };
+
+/** Caja vacía / aviso grande: ícono, texto claro y una acción. */
 export function ShopEmpty({ emoji, title, text, children }: { emoji: string; title: string; text?: ReactNode; children?: ReactNode }) {
+  const Icon = EMPTY_ICON[emoji] ?? Sparkles;
   return (
-    <div className="shop-rise flex flex-col items-center gap-3 rounded-2xl px-6 py-12 text-center" style={{ background: PANEL, boxShadow: "0 0 0 2px #2a2a2a" }}>
-      <span className="shop-float text-5xl" aria-hidden>
-        {emoji}
+    <div className="oh-rise flex flex-col items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface px-6 py-12 text-center shadow-oh-xs">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
+        <Icon className="h-6 w-6" />
       </span>
-      <p className={`block ${display.className} text-2xl leading-tight`}>{title}</p>
-      {text ? <div className="max-w-md text-sm font-bold text-white/65">{text}</div> : null}
+      <DisplayTitle as="h3" className="text-2xl">
+        {title}
+      </DisplayTitle>
+      {text ? <div className="max-w-md text-[15px] leading-relaxed text-oh-subtle">{text}</div> : null}
       {children}
     </div>
   );
@@ -244,139 +290,181 @@ export function ShopEmpty({ emoji, title, text, children }: { emoji: string; tit
 
 /** Esqueleto con brillo (cargando). */
 export function ShopSkeleton({ className = "" }: { className?: string }) {
-  return <div className={`shop-shimmer rounded-xl ${className}`} />;
+  return <div aria-hidden className={cn("oh-skeleton rounded-xl", className)} />;
 }
 
 /** Aviso de «necesitas cuenta» (Intercambios, etc.). */
 export function LoginGate({ callbackUrl, title, text }: { callbackUrl: string; title: string; text: ReactNode }) {
   return (
-    <StickerPanel className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-9 text-center" accent={YELLOW}>
-      <span
-        className="shop-float grid h-16 w-16 place-items-center rounded-2xl text-3xl"
-        style={{ background: YELLOW, boxShadow: `0 0 0 3px ${INK}, 3px 3px 0 3px ${INK}` }}
-        aria-hidden
-      >
-        🔒
+    <StickerPanel className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-9 text-center md:px-8">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
+        <Lock className="h-6 w-6" />
       </span>
       <div className="flex flex-col gap-1.5">
-        <p className={`block ${display.className} text-2xl leading-tight`}>{title}</p>
-        <div className="text-sm font-semibold leading-snug text-neutral-600">{text}</div>
+        <DisplayTitle as="h2" className="text-2xl">
+          {title}
+        </DisplayTitle>
+        <div className="text-[15px] leading-relaxed text-oh-subtle">{text}</div>
       </div>
-      <Link href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} className={`${btnInk} h-12 w-full`}>
-        Iniciar sesión →
+      <Link href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} className={cn(btnInk, "h-12 w-full")}>
+        Iniciar sesión
+        <ArrowRight className="h-4 w-4" aria-hidden />
       </Link>
-      <p className="block text-xs font-bold text-neutral-400">Con Google o Discord. Es gratis y toma 10 segundos.</p>
+      <p className="block text-xs text-oh-subtle">Con Google o Discord. Es gratis y toma 10 segundos.</p>
     </StickerPanel>
   );
 }
 
-/** Pastilla «🔒 Con cuenta». */
+/** Pastilla «Necesitas cuenta». */
 export function NeedsLogin({ loggedIn }: { loggedIn: boolean }) {
   // Con sesión no se enseña nada (dueño 2026-12-19: «Ya entraste» sobraba).
   if (loggedIn) return null;
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-black uppercase text-[#0E0E0E]">🔒 Necesitas cuenta</span>
+    <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full bg-oh-gold-soft px-2.5 text-xs font-semibold text-oh-gold-ink">
+      <Lock className="h-3 w-3" aria-hidden />
+      Necesitas cuenta
+    </span>
   );
 }
 
 // ─── Ayuda «?» ────────────────────────────────────────────────────────────
 
+export type HelpTone = "neutral" | "gold" | "live" | "ok" | "warn";
+
 export type HelpContent = {
   title: string;
   intro: string;
   steps: string[];
-  terms?: { label: string; text: string; color?: string; dark?: boolean }[];
+  /** `tone` pinta la etiqueta; `color`/`dark` son del kit viejo (se traducen a un tono). */
+  terms?: { label: string; text: string; tone?: HelpTone; color?: string; dark?: boolean }[];
   notes?: string[];
 };
 
-/** El círculo «?» que abre la explicación. */
-export function HelpButton({ onClick, label, text = "¿Cómo funciona?" }: { onClick: () => void; label: string; text?: string }) {
+const TERM_TONE: Record<HelpTone, string> = {
+  neutral: "bg-oh-muted text-oh-ink",
+  gold: "bg-oh-gold-soft text-oh-gold-ink",
+  live: "bg-oh-live-soft text-oh-live",
+  ok: "bg-oh-ok-soft text-oh-ok",
+  warn: "bg-oh-warn-soft text-oh-warn",
+};
+const LEGACY_TONE: Record<string, HelpTone> = {
+  "#ff3b3b": "live",
+  "#34d399": "ok",
+  "#ffe600": "warn",
+  "#e0ff1a": "gold",
+  "#38bdf8": "neutral",
+  "#a855f7": "neutral",
+};
+
+/** El círculo «?» que abre la explicación. `tone="onPrimary"` = sobre una tarjeta `bg-oh-primary`. */
+export function HelpButton({
+  onClick,
+  label,
+  text = "¿Cómo funciona?",
+  tone = "default",
+  className,
+}: {
+  onClick: () => void;
+  label: string;
+  text?: string;
+  tone?: "default" | "onPrimary";
+  className?: string;
+}) {
+  const onPrimary = tone === "onPrimary";
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
-      title={text}
-      className="shop-help group flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-1 sm:pr-3"
-      style={{ background: "#1e1e1e", boxShadow: "0 0 0 2px #333" }}
+      title={text || label}
+      className={cn(
+        "oh-press group inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full p-1.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+        text ? "md:pr-4" : null,
+        onPrimary
+          ? "text-oh-on-primary hover:bg-oh-on-primary/10"
+          : "border border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30",
+        className,
+      )}
     >
       <span
-        className={`${display.className} flex h-9 w-9 items-center justify-center rounded-full text-xl leading-none text-[#0E0E0E] transition-transform group-hover:rotate-12 group-active:scale-90`}
-        style={{ background: YELLOW, boxShadow: `0 0 0 2.5px ${INK}, 2px 2px 0 2.5px ${INK}` }}
+        className={cn(
+          "flex h-8 w-8 items-center justify-center rounded-full font-oh-display text-[17px] leading-none transition-transform duration-300 group-hover:rotate-12",
+          onPrimary ? "bg-oh-on-primary/15 text-oh-on-primary" : "bg-oh-gold-soft text-oh-gold-ink",
+        )}
+        aria-hidden
       >
         ?
       </span>
-      <span className="hidden text-sm font-black text-white sm:inline">{text}</span>
+      {text ? <span className="hidden md:inline">{text}</span> : null}
     </button>
   );
 }
 
-/** Ventana de ayuda: hoja desde abajo en celular, al centro en escritorio. */
+/** Ventana de ayuda: hoja desde abajo en celular, diálogo al centro en escritorio. */
 export function HelpSheet({ content, onClose }: { content: HelpContent; onClose: () => void }) {
+  const desktop = useIsDesktop();
+  // Se monta al abrir: espera un cuadro para saber si es escritorio (sin pintar primero la hoja de celular).
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const Modal = desktop ? Dialog : Sheet;
   return (
-    <ShopSheet onClose={onClose} labelledBy="shop-help-title">
-      <div className="flex items-start gap-3 px-6 pb-3 pt-4 sm:pt-6">
-        <span
-          className={`${display.className} flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-2xl`}
-          style={{ background: YELLOW, boxShadow: `0 0 0 2.5px ${INK}, 2px 2px 0 2.5px ${INK}` }}
-          aria-hidden
-        >
-          ?
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h3 id="shop-help-title" className={`${display.className} text-2xl leading-tight`}>
-            {content.title}
-          </h3>
-          <p className="block text-sm font-bold text-neutral-500">{content.intro}</p>
-        </div>
-        <SheetClose onClose={onClose} />
-      </div>
+    <Modal
+      open={ready}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={content.title}
+      description={content.intro}
+      footer={
+        <Button block size="lg" onClick={onClose}>
+          ¡Entendido!
+        </Button>
+      }
+    >
+      <ol className="flex flex-col gap-3.5 pt-1">
+        {content.steps.map((step, i) => (
+          <li key={i} className="oh-rise flex gap-3" style={{ "--i": i + 1 } as CSSProperties}>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-oh-gold-soft font-oh-mono text-[13px] font-semibold tabular-nums text-oh-gold-ink">
+              {i + 1}
+            </span>
+            <p className="block pt-0.5 text-[15px] leading-relaxed text-oh-ink">{step}</p>
+          </li>
+        ))}
+      </ol>
 
-      <div className="overflow-y-auto px-6 pb-7">
-        <ol className="flex flex-col gap-3.5">
-          {content.steps.map((step, i) => (
-            <li key={i} className="shop-rise flex gap-3" style={{ animationDelay: `${80 + i * 45}ms` }}>
-              <span className={`${display.className} flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-lg`} style={{ background: INK, color: LIME }}>
-                {i + 1}
-              </span>
-              <p className="block pt-1 text-[15px] font-semibold leading-snug">{step}</p>
-            </li>
-          ))}
-        </ol>
-
-        {content.terms?.length ? (
-          <div className="mt-6 flex flex-col gap-2 rounded-2xl bg-neutral-100 p-4">
-            <p className="block text-xs font-black uppercase tracking-wider text-neutral-500">Lo que vas a ver</p>
-            {content.terms.map((term) => (
-              <p key={term.label} className="text-sm font-semibold leading-snug">
+      {content.terms?.length ? (
+        <div className="mt-6 flex flex-col gap-2.5 rounded-2xl bg-oh-muted p-4">
+          <p className="block text-xs font-semibold uppercase tracking-[0.14em] text-oh-subtle">Lo que vas a ver</p>
+          {content.terms.map((term) => {
+            const tone = term.tone ?? LEGACY_TONE[(term.color ?? "").toLowerCase()] ?? "neutral";
+            return (
+              <p key={term.label} className="text-sm leading-relaxed text-oh-ink">
                 <span
-                  className="mr-1.5 inline-block rounded-md px-1.5 py-0.5 text-xs font-black"
-                  style={{ background: term.color ?? INK, color: term.dark ? INK : "#fff" }}
+                  className={cn(
+                    "mr-1.5 inline-flex h-6 items-center rounded-full px-2.5 align-middle text-xs font-semibold",
+                    TERM_TONE[tone],
+                  )}
                 >
-                  {term.label}
+                  {stripEmoji(term.label)}
                 </span>
                 {term.text}
               </p>
-            ))}
-          </div>
-        ) : null}
+            );
+          })}
+        </div>
+      ) : null}
 
-        {content.notes?.length ? (
-          <ul className="mt-5 flex flex-col gap-2">
-            {content.notes.map((note) => (
-              <li key={note} className="flex gap-2 text-sm font-semibold leading-snug text-neutral-600">
-                <span aria-hidden>💡</span>
-                {note}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-
-        <button type="button" onClick={onClose} className={`${btnInk} mt-7 h-12 w-full`}>
-          ¡Entendido!
-        </button>
-      </div>
-    </ShopSheet>
+      {content.notes?.length ? (
+        <ul className="mt-5 flex flex-col gap-2.5">
+          {content.notes.map((note) => (
+            <li key={note} className="flex gap-2.5 text-sm leading-relaxed text-oh-subtle">
+              <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
+              {note}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Modal>
   );
 }
 
@@ -390,22 +478,24 @@ export function SheetClose({ onClose, autoFocus = true }: { onClose: () => void;
       ref={ref}
       type="button"
       onClick={onClose}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-lg font-black text-neutral-900 transition hover:bg-neutral-200"
+      className="oh-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-oh-muted text-oh-ink outline-none hover:bg-oh-border focus-visible:ring-2 focus-visible:ring-oh-gold"
       aria-label="Cerrar"
     >
-      ✕
+      <X className="h-[18px] w-[18px]" aria-hidden />
     </button>
   );
 }
 
-/** Hoja/modal blanco del kit (Escape cierra, bloquea el scroll de atrás). */
+/**
+ * Hoja/modal del kit (Escape cierra, bloquea el scroll de atrás): desde abajo en celular (se cierra
+ * deslizando el jalador), al centro en escritorio. El contenido pone su propio encabezado.
+ */
 export function ShopSheet({
   children,
   onClose,
   labelledBy,
   label,
   wide = false,
-  accent = LIME,
   panelClassName = "",
 }: {
   children: ReactNode;
@@ -429,26 +519,60 @@ export function ShopSheet({
     };
   }, [onClose]);
 
+  // Deslizar el jalador hacia abajo para cerrar (celular).
+  const [drag, setDrag] = useState(0);
+  const start = useRef<number | null>(null);
+  const onPointerDown = (event: React.PointerEvent) => {
+    start.current = event.clientY;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  };
+  const onPointerMove = (event: React.PointerEvent) => {
+    if (start.current !== null) setDrag(Math.max(0, event.clientY - start.current));
+  };
+  const onPointerUp = () => {
+    if (start.current === null) return;
+    start.current = null;
+    if (drag > 110) onClose();
+    setDrag(0);
+  };
+
   // Siempre en <body>: dentro de una barra con blur/transform el «fixed» se pegaba a la
   // barra (el panel salía desde el botón y no desde abajo de la pantalla).
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
-      className={`${body.className} fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6`}
+      className="fixed inset-0 z-[100] flex items-end justify-center font-oh-sans md:items-center md:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby={labelledBy}
       aria-label={label}
     >
       <style dangerouslySetInnerHTML={{ __html: SHOP_CSS }} />
-      <button type="button" className="shop-fade absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} aria-label="Cerrar" tabIndex={-1} />
+      <button
+        type="button"
+        className="shop-fade absolute inset-0 bg-black/45 backdrop-blur-[3px]"
+        onClick={onClose}
+        aria-label="Cerrar"
+        tabIndex={-1}
+      />
       <div
-        className={`shop-sheet relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white text-neutral-900 sm:rounded-[28px] ${
-          wide ? "sm:max-w-3xl" : "sm:max-w-lg"
-        } ${panelClassName}`}
-        style={{ boxShadow: `0 0 0 3px ${INK}, 8px 8px 0 3px ${accent}` }}
+        className={cn(
+          "shop-sheet relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-b-0 border-oh-border bg-oh-raised text-oh-ink shadow-oh-pop md:rounded-3xl md:border-b",
+          wide ? "md:max-w-3xl" : "md:max-w-lg",
+          panelClassName,
+        )}
+        style={drag ? { transform: `translateY(${drag}px)`, animation: "none", transition: "none" } : undefined}
       >
-        <div className="mx-auto mt-2.5 h-1.5 w-12 shrink-0 rounded-full bg-neutral-300 sm:hidden" aria-hidden />
+        <div
+          className="flex shrink-0 cursor-grab touch-none justify-center pb-1 pt-2.5 md:hidden"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          aria-hidden
+        >
+          <span className="h-1.5 w-10 rounded-full bg-oh-border" />
+        </div>
         {children}
       </div>
     </div>,
@@ -458,62 +582,53 @@ export function ShopSheet({
 
 // ─── Animaciones ──────────────────────────────────────────────────────────
 
+/**
+ * Clases `shop-*` que todavía usan las páginas del kit (/compras, /intercambios, /envio). Mismo movimiento que
+ * Noir & Oro (`--oh-ease`, presionar = scale .97, sin bucles salvo el punto «en vivo»).
+ */
 export const SHOP_CSS = `
 .shop-halftone {
-  background-color: ${INK};
-  background-image:
-    radial-gradient(circle at 85% 10%, rgba(224,255,26,.22), transparent 45%),
-    radial-gradient(rgba(224,255,26,.16) 1.3px, transparent 1.6px);
-  background-size: 100% 100%, 14px 14px;
+  background-color: rgb(var(--oh-muted));
+  background-image: radial-gradient(rgb(var(--oh-gold) / .28) 1px, transparent 1.4px);
+  background-size: 14px 14px;
 }
-.shop-dots { background-image: radial-gradient(rgba(255,255,255,.22) 1.2px, transparent 1.5px); background-size: 12px 12px; }
-.shop-rays {
-  background: repeating-conic-gradient(from 0deg, ${YELLOW} 0deg 9deg, transparent 9deg 18deg);
-  border-radius: 9999px;
-  -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 68%);
-  mask-image: radial-gradient(circle, #000 20%, transparent 68%);
-  animation: shop-spin 40s linear infinite;
+.shop-dots { background-image: radial-gradient(rgb(var(--oh-gold) / .22) 1px, transparent 1.4px); background-size: 12px 12px; }
+.shop-rays { display: none; }
+.shop-title { animation: shop-rise .45s var(--oh-ease) both; }
+.shop-rise { animation: shop-rise .45s var(--oh-ease) both; }
+.shop-pop { animation: shop-pop .35s var(--oh-ease) both; }
+.shop-float { animation: none; }
+.shop-pulse { animation: shop-pulse 1.6s ease-in-out infinite; }
+.shop-help { animation: none; }
+.shop-press { transition: transform .15s var(--oh-ease), background-color .2s, border-color .2s, color .2s, opacity .2s; }
+.shop-press:active:not(:disabled) { transform: scale(.97); }
+@media (hover: hover) {
+  .shop-lift, .shop-tile { transition: transform .3s var(--oh-ease), box-shadow .3s var(--oh-ease); }
+  .shop-lift:hover, .shop-tile:hover { transform: translateY(-4px); }
 }
-.shop-title { animation: shop-in .6s cubic-bezier(.34,1.56,.64,1) both; transform-origin: left bottom; }
-.shop-rise { animation: shop-rise .45s cubic-bezier(.22,1,.36,1) both; }
-.shop-pop { animation: shop-pop .45s cubic-bezier(.34,1.56,.64,1) both; }
-.shop-float { animation: shop-float 3.2s ease-in-out infinite; }
-.shop-pulse { animation: shop-pulse 1.2s ease-in-out infinite; }
-.shop-help { animation: shop-nudge 4.5s ease-in-out 1.2s 2; }
-.shop-press { transition: transform .12s ease, background-color .15s ease, color .15s ease, opacity .15s ease; }
-.shop-press:active:not(:disabled) { transform: translate(2px, 2px) scale(.98); }
-.shop-lift { transition: transform .2s cubic-bezier(.22,1,.36,1); }
-.shop-lift:hover { transform: translateY(-4px); }
-.shop-lift:active { transform: translateY(-1px) scale(.985); transition-duration: .08s; }
-.shop-tile { transition: transform .22s cubic-bezier(.34,1.56,.64,1); }
-.shop-tile:hover { transform: translateY(-4px) rotate(-1.2deg); }
-.shop-tile:active { transform: translateY(-1px) rotate(-.6deg) scale(.98); transition-duration: .08s; }
+.shop-lift:active, .shop-tile:active { transform: scale(.98); transition-duration: .12s; }
 .shop-shimmer {
-  background: linear-gradient(100deg, #1c1c1c 30%, #2a2a2a 50%, #1c1c1c 70%);
-  background-size: 300% 100%;
-  animation: shop-shimmer 1.3s linear infinite;
+  background: linear-gradient(90deg, rgb(var(--oh-muted)) 0%, rgb(var(--oh-gold) / .12) 50%, rgb(var(--oh-muted)) 100%);
+  background-size: 200% 100%;
+  animation: shop-shimmer 1.4s ease-in-out infinite;
 }
-.shop-fade { animation: shop-fade .2s ease-out both; }
-.shop-sheet { animation: shop-up .34s cubic-bezier(.22,1.2,.36,1) both; }
-@media (min-width: 640px) { .shop-sheet { animation-name: shop-zoom; } }
+.shop-fade { animation: shop-fade .25s ease-out both; }
+.shop-sheet { animation: shop-up .38s cubic-bezier(.32,.72,0,1) both; }
+@media (min-width: 768px) { .shop-sheet { animation: shop-zoom .28s var(--oh-ease) both; } }
 .shop-scroll { scrollbar-width: none; }
 .shop-scroll::-webkit-scrollbar { display: none; }
 .shop-faq summary::-webkit-details-marker { display: none; }
-@keyframes shop-spin { to { transform: rotate(360deg); } }
-@keyframes shop-in { from { opacity: 0; transform: scale(.8) rotate(-4deg); } to { opacity: 1; transform: none; } }
 /* La entrada mueve «translate» (no «transform»): con fill-mode both, un transform se quedaba fijo y le ganaba al
    :hover de .shop-lift/.shop-tile, por eso las tarjetas nunca se levantaban. */
-@keyframes shop-rise { from { opacity: 0; translate: 0 16px; } to { opacity: 1; translate: none; } }
-@keyframes shop-pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
-@keyframes shop-float { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
-@keyframes shop-pulse { 50% { opacity: .25; } }
-@keyframes shop-nudge { 0%, 88%, 100% { transform: none; } 91% { transform: rotate(-10deg) scale(1.08); } 94% { transform: rotate(10deg) scale(1.08); } 97% { transform: rotate(-4deg); } }
+@keyframes shop-rise { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: none; } }
+@keyframes shop-pop { from { opacity: 0; scale: .94; } to { opacity: 1; scale: none; } }
+@keyframes shop-pulse { 50% { opacity: .3; } }
 @keyframes shop-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @keyframes shop-fade { from { opacity: 0; } }
 @keyframes shop-up { from { transform: translateY(100%); } }
-@keyframes shop-zoom { from { opacity: 0; transform: scale(.92) translateY(8px); } }
+@keyframes shop-zoom { from { opacity: 0; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) {
-  .shop-rays, .shop-title, .shop-rise, .shop-pop, .shop-float, .shop-pulse, .shop-help, .shop-sheet, .shop-fade, .shop-shimmer { animation: none !important; }
+  .shop-title, .shop-rise, .shop-pop, .shop-pulse, .shop-sheet, .shop-fade, .shop-shimmer { animation: none !important; }
   .shop-press, .shop-lift, .shop-tile { transition: none !important; }
 }
 `;

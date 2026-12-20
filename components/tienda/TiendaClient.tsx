@@ -3,38 +3,24 @@
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Anchor, ArrowLeftRight, ArrowRight, Crown, Flame, FolderOpen, MapPin, Package, Plus, type LucideIcon } from "lucide-react";
 import { useUser } from "@/app/context/UserContext";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
+import { cn } from "@/lib/utils";
 import type { TiendaData, TiendaFolder } from "@/lib/tienda/hub";
 import type { RankEntry, TiendaRanking } from "@/lib/tienda/ranking";
 import { HELP, FAQ, type HelpKey } from "@/components/tienda/help";
-import {
-  HelpButton,
-  HelpSheet,
-  INK,
-  LIME,
-  MINT,
-  NeedsLogin,
-  PANEL,
-  PURPLE,
-  RED,
-  SKY,
-  ShopHero,
-  ShopShell,
-  ShopSkeleton,
-  ShopTabs,
-  YELLOW,
-  display,
-  sticker,
-} from "@/components/shop/kit";
+import { HelpButton, HelpSheet, NeedsLogin, ShopShell, btnGhost, btnInk } from "@/components/shop/kit";
+import { Badge, DisplayTitle, Price, Segmented, Skeleton } from "@/components/oh";
 
 /**
  * /tienda — todos los links de Ohara en un solo lugar, cada sección con su
- * círculo «?» que explica cómo funciona (dueño 2026-12-19). Usa el kit de la
- * tienda (components/shop/kit.tsx), igual que /mystery, /compras, /intercambios
- * y /envio. Celular primero.
+ * círculo «?» que explica cómo funciona (dueño 2026-12-19). Noir & Oro
+ * (docs/DESIGN_NOIR_ORO.md): celular primero; en escritorio el ranking va a la
+ * derecha del título, los accesos en fila y las carpetas en cuadrícula.
  */
 
+const rise = (i: number) => ({ "--i": i }) as CSSProperties;
 
 export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl?: string | null }) {
   const [help, setHelp] = useState<HelpKey | null>(null);
@@ -42,226 +28,191 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
   const loggedIn = status === "authenticated";
   const isAdmin = useUser().role === "ADMIN";
   const { live, folders, mystery } = data;
+  const showFolders = folders.length > 0 || isAdmin;
+  const showMystery = Boolean(mystery || data.hasMysteryResults);
 
   const nav: { id: string; label: string }[] = [
-    ...(data.ranking ? [{ id: "ranking", label: "👑 Ranking" }] : []),
-    { id: "compras", label: "📦 Mis compras" },
-    { id: "intercambios", label: "🔁 Intercambios" },
-    { id: "envio", label: "🏠 Envío" },
-    ...(folders.length || isAdmin ? [{ id: "carpetas", label: "🗂️ Carpetas" }] : []),
-    ...(mystery || data.hasMysteryResults ? [{ id: "mystery", label: "🎁 Mystery" }] : []),
-    { id: "dudas", label: "💬 Dudas" },
+    ...(data.ranking ? [{ id: "ranking", label: "Ranking" }] : []),
+    { id: "compras", label: "Mis compras" },
+    ...(showFolders ? [{ id: "carpetas", label: "Carpetas" }] : []),
+    ...(showMystery ? [{ id: "mystery", label: "Mystery" }] : []),
+    { id: "dudas", label: "Dudas" },
   ];
 
   return (
     <ShopShell>
-      <style dangerouslySetInnerHTML={{ __html: FAN_CSS }} />
-      <ShopHero
-        tag="OHARA TCG · TIENDA"
-        title="TODO OHARA"
-        accent="EN UN LUGAR"
-        home
-        aside={
-          live.online ? (
-            <span className="flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black uppercase" style={{ background: RED }}>
-              <span className="shop-pulse h-2 w-2 rounded-full bg-white" /> En vivo
-            </span>
-          ) : null
-        }
-        subtitle={
-          <p>
-            Tus compras, intercambios, tu dirección, nuestras carpetas y el Mystery Pack. ¿Dudas? Toca el{" "}
-            <span
-              className="mx-0.5 inline-flex h-6 w-6 translate-y-[-1px] items-center justify-center rounded-full align-middle text-sm font-black"
-              style={{ background: YELLOW, color: INK, boxShadow: `0 0 0 2px ${INK}` }}
-              aria-hidden
-            >
-              ?
-            </span>{" "}
-            de cada sección y te lo explicamos.
-          </p>
-        }
-      />
+      <style dangerouslySetInnerHTML={{ __html: TD_CSS }} />
+      <div className="relative">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-24 -top-40 h-80 w-80 rounded-full bg-oh-gold/15 blur-3xl md:h-[520px] md:w-[520px]"
+        />
 
-      {/* ───────── Atajos ───────── */}
-      <nav className="sticky top-0 z-30 border-b border-white/10 backdrop-blur" style={{ background: "rgba(14,14,14,.86)" }} aria-label="Secciones">
-        <div className="shop-scroll mx-auto flex max-w-5xl gap-2 overflow-x-auto px-4 py-3 sm:px-8">
-          {nav.map((item) => (
-            <a
-              key={item.id}
-              href={`#${item.id}`}
-              className="shop-press shrink-0 rounded-full px-3.5 py-1.5 text-sm font-black transition-colors hover:bg-white hover:text-black"
-              style={{ boxShadow: "0 0 0 2px rgba(255,255,255,.22)" }}
-            >
-              {item.label}
-            </a>
-          ))}
-        </div>
-      </nav>
-
-      <main className="mx-auto flex max-w-5xl flex-col gap-14 px-4 pb-24 pt-10 sm:px-8">
-        {/* ───────── Ranking de la semana ───────── */}
-        {data.ranking ? (
-          <Section
-            id="ranking"
-            emoji="👑"
-            title="Ranking de la semana"
-            onHelp={() => setHelp("ranking")}
+        <main className="relative mx-auto flex max-w-6xl flex-col gap-12 px-4 pb-24 pt-6 md:gap-16 md:px-8 md:pt-12">
+          {/* ───────── Portada + ranking ───────── */}
+          <section
+            className={cn(
+              "flex flex-col gap-7",
+              data.ranking &&
+                "md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,380px)] md:items-center md:gap-10 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-14",
+            )}
+            aria-labelledby="tienda-title"
           >
-            <Ranking ranking={data.ranking} />
-          </Section>
-        ) : null}
-
-        {/* ───────── Mis compras · Intercambios · Envío ───────── */}
-        <div className="grid grid-cols-1 gap-14 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-12 lg:grid-cols-3">
-          <Section id="compras" emoji="📦" title="Mis compras" onHelp={() => setHelp("compras")} small>
-            <Tile
-              href="/compras"
-              color={SKY}
-              title="Ver lo que compré"
-              text="Las cartas que compraste en nuestras carpetas, con o sin cuenta."
-              cta="Abrir mis compras"
-            />
-          </Section>
-          <Section id="intercambios" emoji="🔁" title="Intercambios" onHelp={() => setHelp("intercambios")} small>
-            <Tile
-              href="/intercambios"
-              color={MINT}
-              title="Dar cartas a alguien"
-              text="¿Le regalaste o vendiste cartas a alguien del live? Dínoslo aquí y le llegan."
-              cta={loggedIn ? "Abrir intercambios" : "Entrar y dar cartas"}
-              badge={loggedIn ? null : <NeedsLogin loggedIn={false} />}
-            />
-          </Section>
-          <Section id="envio" emoji="🏠" title="Mi dirección" onHelp={() => setHelp("envio")} small>
-            <Tile
-              href="/envio"
-              color={YELLOW}
-              title="Dejar mi dirección"
-              text="Para mandarte lo que compraste por J&T. Toma un minuto."
-              cta="Llenar mi dirección"
-            />
-          </Section>
-        </div>
-
-        {/* ───────── Carpetas ───────── */}
-        {folders.length || isAdmin ? (
-          <Section
-            id="carpetas"
-            emoji="🗂️"
-            title="Carpetas a la venta"
-            subtitle="Nuestras carpetas reales: elige tus cartas y paga con Mercado Pago."
-            onHelp={() => setHelp("carpetas")}
-          >
-            <Folders folders={folders} isAdmin={isAdmin} />
-          </Section>
-        ) : null}
-
-        {/* ───────── Mystery ───────── */}
-        {mystery || data.hasMysteryResults ? (
-          <Section id="mystery" emoji="🎁" title="Mystery Pack" subtitle="1 carta real al azar en cada sobre." onHelp={() => setHelp("mystery")}>
-            <div className="shop-rise overflow-hidden rounded-2xl" style={{ background: PURPLE, boxShadow: sticker(6) }}>
-              <div className="shop-dots grid gap-6 p-5 sm:grid-cols-[1fr_auto] sm:items-center sm:p-7">
-                <div className="flex min-w-0 flex-col gap-3">
-                  {mystery ? (
-                    <>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`${display.className} -rotate-2 rounded-lg px-3 py-1 text-2xl leading-none`}
-                          style={{ background: YELLOW, color: INK, boxShadow: sticker(3) }}
-                        >
-                          ${mystery.priceMxn} MXN
-                        </span>
-                        <span className="text-sm font-black text-white/85">el sobre</span>
-                        {mystery.selling && !mystery.soldOut ? (
-                          <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-black uppercase" style={{ color: PURPLE }}>
-                            Disponible
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-black/40 px-2.5 py-0.5 text-xs font-black uppercase">
-                            {mystery.soldOut ? "Agotado por ahora" : "En pausa"}
-                          </span>
-                        )}
-                      </div>
-                      <p className={`block ${display.className} text-2xl leading-tight sm:text-3xl`}>{mystery.name}</p>
-                      {mystery.remaining > 0 ? (
-                        <div className="flex flex-wrap gap-3">
-                          <Pill value={String(mystery.remaining)} label={mystery.remaining === 1 ? "carta queda" : "cartas quedan"} />
-                          <Pill value={`🔥 ${mystery.hitsLeft}`} label={mystery.hitsLeft === 1 ? "hit adentro" : "hits adentro"} />
-                        </div>
-                      ) : (
-                        <p className="block text-sm font-bold text-white/85">
-                          Ya salieron las {mystery.total} cartas de este pool. Avisamos en el live cuando haya uno nuevo.
-                        </p>
-                      )}
-                    </>
-                  ) : (
-                    <p className={`block ${display.className} text-2xl leading-tight sm:text-3xl`}>Mira lo que ya salió</p>
-                  )}
-                  <div className="mt-1 flex flex-wrap gap-3">
-                    <Link
-                      href="/mystery"
-                      className={`${display.className} shop-press inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-lg`}
-                      style={{ background: LIME, color: INK, boxShadow: sticker(4, INK) }}
-                    >
-                      ¿Qué le tocó a cada quien? →
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => setHelp("mystery")}
-                      className="shop-press inline-flex items-center gap-2 rounded-xl bg-black/30 px-4 py-2.5 text-sm font-black"
-                    >
-                      ¿Cómo lo compro?
-                    </button>
-                  </div>
-                </div>
-                {mystery?.preview.length ? (
-                  <div className="flex flex-col items-center gap-2">
-                    <Fan cards={mystery.preview.map((c) => ({ name: c.name, code: c.code, src: c.src }))} big />
-                    <span className="text-xs font-black uppercase tracking-wider text-white/80">Algunos premios que siguen adentro</span>
-                  </div>
+            <div className="flex min-w-0 flex-col gap-4 md:gap-5">
+              <div className="oh-rise flex flex-wrap items-center gap-2.5">
+                <span className="font-oh-mono text-[12px] font-medium uppercase tracking-[0.16em] text-oh-gold-ink">
+                  OHARA TCG · TIENDA
+                </span>
+                {live.online ? (
+                  <Badge tone="live">
+                    <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-live" aria-hidden />
+                    En vivo
+                  </Badge>
                 ) : null}
               </div>
-            </div>
-          </Section>
-        ) : null}
-
-        {/* ───────── Dudas ───────── */}
-        <Section id="dudas" emoji="💬" title="Preguntas rápidas">
-          <div className="flex flex-col gap-3">
-            {FAQ.map((item, i) => (
-              <details
-                key={item.q}
-                className="shop-faq shop-rise group rounded-2xl px-5 py-4"
-                style={{ background: PANEL, boxShadow: "0 0 0 2px #2a2a2a", animationDelay: `${i * 50}ms` }}
-              >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-black">
-                  {item.q}
+              <DisplayTitle id="tienda-title" className="oh-rise text-[40px] md:text-5xl lg:text-[64px]" style={rise(1)}>
+                Todo Ohara <span className="italic text-oh-gold-ink">en un lugar</span>
+              </DisplayTitle>
+              <p className="oh-rise max-w-xl text-[15px] leading-relaxed text-oh-subtle md:text-lg" style={rise(2)}>
+                Tus compras, intercambios, tu dirección, nuestras carpetas y el Mystery Pack.
+                <span className="hidden md:inline">
+                  {" "}
+                  ¿Dudas? Toca el{" "}
                   <span
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-lg leading-none transition-transform duration-300 group-open:rotate-45"
-                    style={{ background: LIME, color: INK }}
+                    className="mx-0.5 inline-flex h-6 w-6 -translate-y-px items-center justify-center rounded-full bg-oh-gold-soft align-middle font-oh-display text-sm text-oh-gold-ink"
                     aria-hidden
                   >
-                    +
-                  </span>
-                </summary>
-                <p className="block mt-3 text-[15px] font-semibold leading-relaxed text-white/80">{item.a}</p>
-              </details>
-            ))}
+                    ?
+                  </span>{" "}
+                  de cada sección y te lo explicamos.
+                </span>
+              </p>
+              <nav
+                aria-label="Secciones"
+                className="oh-rise oh-scroll-x -mx-4 flex gap-2 px-4 md:mx-0 md:flex-wrap md:px-0"
+                style={rise(3)}
+              >
+                {nav.map((item) => (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    className="oh-press inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-full border border-oh-border bg-oh-surface px-4 text-sm font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+            </div>
+
+            {data.ranking ? (
+              <div id="ranking" className="oh-rise scroll-mt-24" style={rise(4)}>
+                <Ranking ranking={data.ranking} onHelp={() => setHelp("ranking")} />
+              </div>
+            ) : null}
+          </section>
+
+          {/* ───────── Mis compras · Intercambios · Mi dirección ───────── */}
+          <section aria-label="Accesos" className="grid grid-cols-3 gap-2.5 md:gap-5">
+            <Shortcut
+              id="compras"
+              href="/compras"
+              icon={Package}
+              title="Mis compras"
+              text="Las cartas que compraste en nuestras carpetas, con o sin cuenta."
+              cta="Abrir mis compras"
+              linkLabel="Ver lo que compré"
+              onHelp={() => setHelp("compras")}
+              index={0}
+            />
+            <Shortcut
+              id="intercambios"
+              href="/intercambios"
+              icon={ArrowLeftRight}
+              title="Intercambios"
+              text="¿Le regalaste o vendiste cartas a alguien del live? Dínoslo aquí y le llegan."
+              cta={loggedIn ? "Abrir intercambios" : "Entrar y dar cartas"}
+              linkLabel="Dar cartas a alguien"
+              locked={!loggedIn}
+              onHelp={() => setHelp("intercambios")}
+              index={1}
+            />
+            <Shortcut
+              id="envio"
+              href="/envio"
+              icon={MapPin}
+              title="Mi dirección"
+              text="Para mandarte lo que compraste por J&T. Toma un minuto."
+              cta="Llenar mi dirección"
+              linkLabel="Dejar mi dirección"
+              onHelp={() => setHelp("envio")}
+              index={2}
+            />
+          </section>
+
+          {/* ───────── Carpetas ───────── */}
+          {showFolders ? (
+            <section id="carpetas" className="flex scroll-mt-24 flex-col" aria-labelledby="carpetas-title">
+              <Folders folders={folders} isAdmin={isAdmin} onHelp={() => setHelp("carpetas")} />
+            </section>
+          ) : null}
+
+          {/* ───────── Mystery · Dudas ───────── */}
+          <div className={cn("grid gap-12", showMystery && "lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:items-start lg:gap-10")}>
+            {showMystery ? (
+              <section id="mystery" className="flex scroll-mt-24 flex-col" aria-labelledby="mystery-title">
+                <SectionHead
+                  id="mystery-title"
+                  title="Mystery Pack"
+                  subtitle="1 carta real al azar en cada sobre."
+                  help={<HelpButton onClick={() => setHelp("mystery")} label="¿Cómo funciona Mystery Pack?" />}
+                />
+                <MysteryCard mystery={mystery} onHelp={() => setHelp("mystery")} />
+              </section>
+            ) : null}
+
+            <section id="dudas" className="flex scroll-mt-24 flex-col" aria-labelledby="dudas-title">
+              <SectionHead id="dudas-title" title="Preguntas rápidas" />
+              <div className="oh-rise overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs">
+                {FAQ.map((item, i) => (
+                  <details key={item.q} className={cn("group", i > 0 && "border-t border-oh-border")}>
+                    <summary className="oh-press flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-[15px] font-semibold text-oh-ink outline-none hover:bg-oh-muted/50 focus-visible:bg-oh-muted [&::-webkit-details-marker]:hidden">
+                      {item.q}
+                      <span
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-oh-muted text-oh-ink transition-transform duration-300 group-open:rotate-45 group-open:bg-oh-gold-soft group-open:text-oh-gold-ink"
+                        aria-hidden
+                      >
+                        <Plus className="h-4 w-4" />
+                      </span>
+                    </summary>
+                    <p className="block px-5 pb-5 text-[15px] leading-relaxed text-oh-subtle">{item.a}</p>
+                  </details>
+                ))}
+              </div>
+              <p className="mt-5 block text-center text-sm text-oh-subtle lg:text-left">
+                ¿Otra duda? Escríbenos por{" "}
+                <a
+                  href="https://www.instagram.com/ohara.tcg"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-oh-gold-ink underline decoration-oh-gold/50 underline-offset-4 hover:decoration-oh-gold"
+                >
+                  Instagram
+                </a>{" "}
+                o{" "}
+                <a
+                  href="https://discord.com/invite/BJYGaAuadB"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-oh-gold-ink underline decoration-oh-gold/50 underline-offset-4 hover:decoration-oh-gold"
+                >
+                  Discord
+                </a>
+                .
+              </p>
+            </section>
           </div>
-          <p className="block mt-6 text-center text-sm font-bold text-white/60">
-            ¿Otra duda? Escríbenos por{" "}
-            <a href="https://www.instagram.com/ohara.tcg" target="_blank" rel="noopener noreferrer" className="underline" style={{ color: LIME }}>
-              Instagram
-            </a>{" "}
-            o{" "}
-            <a href="https://discord.com/invite/BJYGaAuadB" target="_blank" rel="noopener noreferrer" className="underline" style={{ color: LIME }}>
-              Discord
-            </a>
-            .
-          </p>
-        </Section>
-      </main>
+        </main>
+      </div>
 
       {help ? <HelpSheet content={HELP[help]({ priceMxn: mystery?.priceMxn ?? null })} onClose={() => setHelp(null)} /> : null}
     </ShopShell>
@@ -270,48 +221,113 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
 
 // ─── Piezas ───────────────────────────────────────────────────────────────
 
-function Section({
+function SectionHead({
   id,
-  emoji,
   title,
   subtitle,
-  onHelp,
-  small = false,
-  children,
+  help,
+  right,
 }: {
   id: string;
-  emoji: string;
   title: string;
   subtitle?: string;
-  onHelp?: () => void;
-  small?: boolean;
-  children: ReactNode;
+  help?: ReactNode;
+  right?: ReactNode;
 }) {
   return (
-    <section id={id} className="flex scroll-mt-20 flex-col" aria-labelledby={`${id}-title`}>
-      <div className="mb-5 flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 id={`${id}-title`} className={`${display.className} leading-none ${small ? "text-[28px]" : "text-3xl sm:text-4xl"}`}>
-            <span className="mr-2" aria-hidden>
-              {emoji}
-            </span>
-            {title}
-          </h2>
-          {subtitle ? <p className="block text-sm font-bold text-white/65">{subtitle}</p> : null}
-        </div>
-        {onHelp ? <HelpButton onClick={onHelp} label={`¿Cómo funciona ${title}?`} text={small ? "" : "¿Cómo funciona?"} /> : null}
+    <div className="mb-5 flex items-start justify-between gap-3 md:mb-6">
+      <div className="flex min-w-0 flex-col gap-1">
+        <DisplayTitle as="h2" id={id} className="text-[28px] md:text-4xl">
+          {title}
+        </DisplayTitle>
+        {subtitle ? <p className="block text-[15px] leading-relaxed text-oh-subtle">{subtitle}</p> : null}
       </div>
-      {children}
-    </section>
+      {help || right ? (
+        <div className="flex shrink-0 items-center gap-2">
+          {right}
+          {help}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
-function Pill({ value, label }: { value: string; label: string }) {
+/** Ícono de lucide en un mosaico oro suave (en lugar de emojis). */
+function IconTile({ icon: Icon, className }: { icon: LucideIcon; className?: string }) {
   return (
-    <span className="flex flex-col rounded-xl bg-black/30 px-3 py-1.5">
-      <span className={`${display.className} text-xl leading-none`}>{value}</span>
-      <span className="text-[11px] font-black uppercase tracking-wide text-white/75">{label}</span>
+    <span className={cn("flex shrink-0 items-center justify-center rounded-xl bg-oh-gold-soft text-oh-gold-ink", className)} aria-hidden>
+      <Icon className="h-5 w-5" />
     </span>
+  );
+}
+
+/**
+ * Toda la tarjeta es clic, pero el texto NO va dentro del <a>: en iPhone con «Formas de
+ * botón» (y algunos navegadores) todo el texto de un link sale subrayado.
+ */
+function StretchedLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      className="absolute inset-0 z-10 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg"
+    />
+  );
+}
+
+/** Acceso: celular = mosaico chico (ícono + título); escritorio = tarjeta con texto y botón. */
+function Shortcut({
+  id,
+  href,
+  icon,
+  title,
+  text,
+  cta,
+  linkLabel,
+  locked = false,
+  onHelp,
+  index,
+}: {
+  id: string;
+  href: string;
+  icon: LucideIcon;
+  title: string;
+  text: string;
+  cta: string;
+  linkLabel: string;
+  locked?: boolean;
+  onHelp: () => void;
+  index: number;
+}) {
+  return (
+    // oh-rise va afuera: su animación deja fijo «transform» y le ganaría al levantar/presionar de la tarjeta.
+    <div id={id} className="oh-rise flex scroll-mt-24" style={rise(index)}>
+      <div className="oh-press oh-lift group relative flex min-h-[124px] w-full flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3 shadow-oh-xs md:min-h-[236px] md:gap-4 md:p-6">
+        <div className="flex items-start justify-between gap-1">
+          <IconTile icon={icon} className="h-10 w-10 md:h-12 md:w-12" />
+          <HelpButton
+            onClick={onHelp}
+            label={`¿Cómo funciona ${title}?`}
+            text=""
+            className="relative z-20 -mr-1.5 -mt-1.5 md:mr-0 md:mt-0"
+          />
+        </div>
+        <div className="mt-auto flex min-w-0 flex-col gap-1.5 md:mt-0">
+          {locked ? (
+            <span className="hidden md:block">
+              <NeedsLogin loggedIn={false} />
+            </span>
+          ) : null}
+          <p className="block text-[13px] font-semibold leading-tight text-oh-ink md:font-oh-display md:text-2xl md:font-normal">{title}</p>
+          <p className="hidden text-[15px] leading-relaxed text-oh-subtle md:block">{text}</p>
+        </div>
+        <span className="mt-auto hidden items-center gap-1.5 text-sm font-semibold text-oh-gold-ink md:inline-flex">
+          {cta}
+          <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden />
+        </span>
+        <StretchedLink href={href} label={linkLabel} />
+      </div>
+    </div>
   );
 }
 
@@ -319,7 +335,9 @@ function CardImg({ card, className }: { card: { name: string; code: string; src:
   const [broken, setBroken] = useState(false);
   if (!card.src || broken) {
     return (
-      <div className={`flex items-center justify-center bg-neutral-800 p-2 text-center text-[11px] font-black text-white/70 ${className ?? ""}`}>
+      <div
+        className={cn("flex items-center justify-center bg-oh-muted p-2 text-center text-[12px] font-semibold text-oh-subtle", className)}
+      >
         {card.name}
       </div>
     );
@@ -332,7 +350,7 @@ function CardImg({ card, className }: { card: { name: string; code: string; src:
       loading="lazy"
       decoding="async"
       onError={() => setBroken(true)}
-      className={`object-cover ${className ?? ""}`}
+      className={cn("object-cover", className)}
     />
   );
 }
@@ -341,7 +359,7 @@ function CardImg({ card, className }: { card: { name: string; code: string; src:
 function Fan({ cards, big = false }: { cards: { name: string; code: string; src: string | null }[]; big?: boolean }) {
   const shown = cards.slice(0, 4);
   const mid = (shown.length - 1) / 2;
-  const w = big ? 92 : 78;
+  const w = big ? 92 : 74;
   return (
     <div className="td-fan relative flex items-end justify-center" style={{ height: w * 1.45, width: w + (shown.length - 1) * (w * 0.42) }}>
       {shown.map((card, i) => {
@@ -349,14 +367,13 @@ function Fan({ cards, big = false }: { cards: { name: string; code: string; src:
         return (
           <div
             key={`${card.code}-${i}`}
-            className="td-fan-card absolute bottom-0 overflow-hidden rounded-lg"
+            className="td-fan-card absolute bottom-0 overflow-hidden rounded-[8px] bg-oh-muted"
             style={
               {
                 width: w,
                 aspectRatio: "63 / 88",
                 left: i * (w * 0.42),
                 zIndex: i,
-                boxShadow: `0 0 0 2.5px #fff, 3px 3px 0 2.5px ${INK}`,
                 "--r": `${offset * 7}deg`,
                 "--y": `${Math.abs(offset) * 6}px`,
                 animationDelay: `${120 + i * 70}ms`,
@@ -374,11 +391,13 @@ function Fan({ cards, big = false }: { cards: { name: string; code: string; src:
 /**
  * Carpetas de venta. Un ADMIN además tiene el interruptor «Master sets» (dueño 2026-12-19): las carpetas de cada
  * set OP/EB con su playset (lib/tienda/masterSets.ts), que solo él ve; se piden a /api/admin al prenderlo.
+ * Celular: tarjetas que se deslizan de lado («Ver todas» las pone en lista). Escritorio: cuadrícula de 3–4.
  */
-function Folders({ folders, isAdmin }: { folders: TiendaFolder[]; isAdmin: boolean }) {
+function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmin: boolean; onHelp: () => void }) {
   const [view, setView] = useState<"sale" | "master">("sale");
   const [master, setMaster] = useState<TiendaFolder[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   useEffect(() => {
     if (!isAdmin || view !== "master" || master) return;
     fetch("/api/admin/tienda/master-sets")
@@ -387,131 +406,190 @@ function Folders({ folders, isAdmin }: { folders: TiendaFolder[]; isAdmin: boole
       .catch(() => setFailed(true));
   }, [isAdmin, view, master]);
   const shown = isAdmin && view === "master" ? master : folders;
+
+  const rail = cn(
+    "gap-3 md:grid md:grid-cols-3 md:gap-5 xl:grid-cols-4",
+    expanded ? "flex flex-col" : "oh-scroll-x -mx-4 flex snap-x snap-mandatory px-4 pb-2 md:mx-0 md:overflow-visible md:px-0 md:pb-0",
+  );
+  const item = expanded ? "w-full md:w-auto" : "w-[76%] max-w-[300px] shrink-0 snap-start md:w-auto md:max-w-none";
+
   return (
-    <div className="flex flex-col gap-5">
-      {isAdmin ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <ShopTabs
-            value={view}
-            onChange={(next) => {
-              setFailed(false);
-              setView(next);
-            }}
-            items={[
-              { value: "sale", label: "🛒 A la venta" },
-              { value: "master", label: "📚 Master sets" },
-            ]}
-          />
-          <span className="text-xs font-black uppercase tracking-wider text-white/45">Solo tú lo ves</span>
-        </div>
-      ) : null}
-      {shown === null ? (
-        failed ? (
-          <p className="block text-sm font-bold text-white/65">No se pudieron cargar los master sets. Recarga la página.</p>
-        ) : (
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            {[0, 1].map((i) => (
-              <ShopSkeleton key={i} className="h-72" />
+    <>
+      <SectionHead
+        id="carpetas-title"
+        title="Carpetas a la venta"
+        subtitle="Nuestras carpetas reales: elige tus cartas y paga con Mercado Pago."
+        help={<HelpButton onClick={onHelp} label="¿Cómo funciona Carpetas a la venta?" />}
+        right={
+          shown && shown.length > 1 ? (
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="oh-press inline-flex h-11 items-center rounded-full px-3 text-sm font-semibold text-oh-gold-ink outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold md:hidden"
+            >
+              {expanded ? "Ver menos" : "Ver todas"}
+            </button>
+          ) : null
+        }
+      />
+      <div className="flex flex-col gap-5">
+        {isAdmin ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmented
+              ariaLabel="Qué carpetas ver"
+              value={view}
+              onChange={(next) => {
+                setFailed(false);
+                setView(next);
+              }}
+              options={[
+                { value: "sale", label: "A la venta" },
+                { value: "master", label: "Master sets" },
+              ]}
+            />
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-oh-subtle">Solo tú lo ves</span>
+          </div>
+        ) : null}
+        {shown === null ? (
+          failed ? (
+            <p className="block text-[15px] text-oh-subtle">No se pudieron cargar los master sets. Recarga la página.</p>
+          ) : (
+            <div className={rail}>
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className={cn("h-72 rounded-2xl", item)} />
+              ))}
+            </div>
+          )
+        ) : shown.length ? (
+          <div className={rail}>
+            {shown.map((folder, i) => (
+              <FolderCard key={folder.id} folder={folder} index={i} className={item} />
             ))}
           </div>
-        )
-      ) : shown.length ? (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-          {shown.map((folder, i) => (
-            <FolderCard key={folder.id} folder={folder} index={i} />
-          ))}
-        </div>
-      ) : (
-        <p className="block text-sm font-bold text-white/65">
-          {view === "master" ? "Aún no hay carpetas Master Set." : "No hay carpetas a la venta ahorita."}
-        </p>
-      )}
-    </div>
+        ) : (
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-oh-border px-6 py-10 text-center">
+            <IconTile icon={FolderOpen} className="h-12 w-12" />
+            <p className="block text-[15px] text-oh-subtle">
+              {view === "master" ? "Aún no hay carpetas Master Set." : "No hay carpetas a la venta ahorita."}
+            </p>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
-function FolderCard({ folder, index }: { folder: TiendaFolder; index: number }) {
-  const accent = /^#[0-9a-f]{6}$/i.test(folder.color ?? "") ? folder.color! : LIME;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function FolderCard({ folder, index, className }: { folder: TiendaFolder; index: number; className?: string }) {
+  // El color lo elige el dueño por carpeta (dato, no diseño): solo tiñe la portada y la muestra.
+  const color = HEX.test(folder.color ?? "") ? folder.color! : null;
+  const swatch = color ?? "rgb(var(--oh-gold))";
+  const wash = color
+    ? `radial-gradient(120% 90% at 50% 110%, ${color}59, transparent 70%)`
+    : "radial-gradient(120% 90% at 50% 110%, rgb(var(--oh-gold) / .35), transparent 70%)";
   return (
-    <div
-      className="shop-rise shop-lift group relative flex flex-col overflow-hidden rounded-2xl text-white"
-      style={{ background: PANEL, animationDelay: `${index * 70}ms`, boxShadow: sticker(6, "#2e2e2e") }}
-    >
-      <div className="relative flex h-44 items-end justify-center overflow-hidden pb-4" style={{ background: accent }}>
-        <div className="shop-dots absolute inset-0 opacity-60" aria-hidden />
-        {folder.preview.length ? <Fan cards={folder.preview} /> : <span className="relative text-5xl">🗂️</span>}
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="flex flex-col gap-1">
-          <p className={`block ${display.className} text-2xl leading-tight text-white`}>{folder.name}</p>
-          {folder.description ? <p className="line-clamp-2 text-sm font-bold text-white/60">{folder.description}</p> : null}
-          <p className="block text-sm font-bold text-white/60">
+    <div className={cn("oh-rise flex", className)} style={rise(index)}>
+      <div className="oh-press oh-lift group relative flex w-full flex-col overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs">
+        <div
+          className="relative flex h-40 items-end justify-center overflow-hidden bg-oh-muted pb-3 md:h-44"
+          style={{ backgroundImage: wash }}
+        >
+          <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: swatch }} />
+          {folder.preview.length ? <Fan cards={folder.preview} /> : <IconTile icon={FolderOpen} className="mb-10 h-14 w-14 rounded-2xl" />}
+        </div>
+        <div className="flex flex-1 flex-col gap-2 p-4 md:p-5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span aria-hidden className="h-3 w-3 shrink-0 rounded-full ring-1 ring-oh-border" style={{ background: swatch }} />
+            <p className="block truncate font-oh-display text-xl leading-tight text-oh-ink">{folder.name}</p>
+          </div>
+          {folder.description ? <p className="line-clamp-2 text-sm leading-relaxed text-oh-subtle">{folder.description}</p> : null}
+          <p className="block font-oh-mono text-[13px] tabular-nums text-oh-subtle">
             {folder.meta ?? `${folder.available} ${folder.available === 1 ? "carta disponible" : "cartas disponibles"}`}
           </p>
+          <span className="mt-auto inline-flex items-center gap-1.5 pt-2 text-sm font-semibold text-oh-gold-ink">
+            Ver carpeta
+            <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden />
+          </span>
         </div>
-        <span
-          className={`${display.className} mt-auto inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-lg transition-transform group-hover:-translate-y-0.5`}
-          style={{ background: LIME, color: INK, boxShadow: sticker(3, INK) }}
-        >
-          Ver carpeta →
-        </span>
+        <StretchedLink href={`/lists/${folder.id}`} label={`Ver carpeta ${folder.name}`} />
       </div>
-      <StretchedLink href={`/lists/${folder.id}`} label={`Ver carpeta ${folder.name}`} />
     </div>
   );
 }
 
-/**
- * Toda la tarjeta es clic, pero el texto NO va dentro del <a>: en iPhone con «Formas de
- * botón» (y algunos navegadores) todo el texto de un link sale subrayado.
- */
-function StretchedLink({ href, label }: { href: string; label: string }) {
+function MysteryCard({ mystery, onHelp }: { mystery: TiendaData["mystery"]; onHelp: () => void }) {
+  const available = Boolean(mystery?.selling && !mystery.soldOut);
   return (
-    <Link
-      href={href}
-      aria-label={label}
-      className="absolute inset-0 z-10 rounded-2xl focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#E0FF1A]"
-    />
+    <div className="oh-rise flex flex-col overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-card">
+      {mystery?.preview.length ? (
+        <div
+          className="flex flex-col items-center gap-3 bg-oh-muted px-5 pb-4 pt-6"
+          style={{ backgroundImage: "radial-gradient(120% 90% at 50% 115%, rgb(var(--oh-gold) / .35), transparent 70%)" }}
+        >
+          <Fan cards={mystery.preview.map((c) => ({ name: c.name, code: c.code, src: c.src }))} big />
+          <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">Algunos premios que siguen adentro</span>
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-4 p-5 md:p-6">
+        {mystery ? (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <Price className="text-2xl md:text-[28px]">${mystery.priceMxn} MXN</Price>
+              <span className="text-sm text-oh-subtle">el sobre</span>
+              {available ? (
+                <Badge tone="ok">Disponible</Badge>
+              ) : (
+                <Badge tone={mystery.soldOut ? "live" : "warn"}>{mystery.soldOut ? "Agotado por ahora" : "En pausa"}</Badge>
+              )}
+            </div>
+            <p className="block font-oh-display text-2xl leading-tight text-oh-ink md:text-3xl">{mystery.name}</p>
+            {mystery.remaining > 0 ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                <MiniStat value={String(mystery.remaining)} label={mystery.remaining === 1 ? "carta queda" : "cartas quedan"} />
+                <MiniStat
+                  value={String(mystery.hitsLeft)}
+                  label={mystery.hitsLeft === 1 ? "hit adentro" : "hits adentro"}
+                  icon={<Flame className="h-4 w-4 text-oh-gold-ink" aria-hidden />}
+                />
+              </div>
+            ) : (
+              <p className="block text-[15px] leading-relaxed text-oh-subtle">
+                Ya salieron las {mystery.total} cartas de este pool. Avisamos en el live cuando haya uno nuevo.
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="block font-oh-display text-2xl leading-tight text-oh-ink md:text-3xl">Mira lo que ya salió</p>
+        )}
+        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap">
+          <Link href="/mystery" className={cn(btnInk, "h-12")}>
+            ¿Qué le tocó a cada quien?
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+          <button type="button" onClick={onHelp} className={cn(btnGhost, "h-12")}>
+            ¿Cómo lo compro?
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
-function Tile({
-  href,
-  color,
-  title,
-  text,
-  cta,
-  badge,
-}: {
-  href: string;
-  color: string;
-  title: string;
-  text: string;
-  cta: string;
-  badge?: ReactNode;
-}) {
+function MiniStat({ value, label, icon }: { value: string; label: string; icon?: ReactNode }) {
   return (
-    <div
-      className="shop-rise shop-lift group relative flex min-h-[220px] flex-1 flex-col gap-3 rounded-2xl p-5 sm:p-6"
-      style={{ background: color, color: INK, boxShadow: sticker(6) }}
-    >
-      {badge ? <div>{badge}</div> : null}
-      <p className={`block ${display.className} text-2xl leading-tight`}>{title}</p>
-      <p className="block text-[15px] font-bold leading-snug opacity-80">{text}</p>
-      <span
-        className={`${display.className} mt-auto inline-flex w-fit items-center gap-2 rounded-xl px-4 py-2.5 text-lg text-white transition-transform group-hover:-translate-y-0.5`}
-        style={{ background: INK }}
-      >
-        {cta} →
+    <span className="flex flex-col gap-0.5 rounded-xl bg-oh-muted px-3.5 py-2.5">
+      <span className="flex items-center gap-1.5 font-oh-mono text-xl font-semibold tabular-nums text-oh-ink">
+        {icon}
+        {value}
       </span>
-      <StretchedLink href={href} label={title} />
-    </div>
+      <span className="text-[12px] font-semibold text-oh-subtle">{label}</span>
+    </span>
   );
 }
 
 // ─── Ranking ──────────────────────────────────────────────────────────────
 
-const GOLD = "#FFC83D";
 const TZ = "America/Mexico_City";
 
 const weekLabel = (iso: string) => {
@@ -525,12 +603,17 @@ const weekLabel = (iso: string) => {
     : `Semana del ${day.format(start)} de ${month.format(start).replace(".", "")} al ${day.format(end)} de ${month.format(end).replace(".", "")}`;
 };
 
-function Avatar({ entry, size }: { entry: RankEntry; size: number }) {
+function Avatar({ entry, size, className }: { entry: RankEntry; size: number; className?: string }) {
   const [broken, setBroken] = useState(false);
-  const ring = { width: size, height: size, boxShadow: `0 0 0 3px ${INK}` };
   if (!entry.avatarUrl || broken) {
     return (
-      <span className={`${display.className} flex shrink-0 items-center justify-center rounded-full bg-white`} style={{ ...ring, color: INK, fontSize: size * 0.45 }}>
+      <span
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-full bg-oh-on-primary/15 font-oh-display text-oh-on-primary",
+          className,
+        )}
+        style={{ width: size, height: size, fontSize: size * 0.42 }}
+      >
         {entry.username.charAt(0).toUpperCase()}
       </span>
     );
@@ -543,92 +626,97 @@ function Avatar({ entry, size }: { entry: RankEntry; size: number }) {
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setBroken(true)}
-      className="shrink-0 rounded-full bg-white object-cover"
-      style={ring}
+      className={cn("shrink-0 rounded-full bg-oh-on-primary/15 object-cover", className)}
+      style={{ width: size, height: size }}
     />
   );
 }
 
-function Ranking({ ranking }: { ranking: TiendaRanking }) {
+/** Tarjeta premium: tinta en Marfil, oro en Noche. Solo orden, @ y foto: NUNCA montos. */
+function Ranking({ ranking, onHelp }: { ranking: TiendaRanking; onHelp: () => void }) {
   const king = ranking.entries.find((e) => e.title === "king") ?? null;
   const yonko = ranking.entries.filter((e) => e.title === "yonko");
   const seats = Array.from({ length: 4 }, (_, i) => yonko[i] ?? null);
   return (
-    <div className="flex flex-col gap-6">
-      {/* Rey de los Piratas */}
-      <div className="shop-rise relative overflow-hidden rounded-2xl" style={{ background: GOLD, color: INK, boxShadow: sticker(6) }}>
-        <div className="shop-dots absolute inset-0 opacity-40" aria-hidden />
-        <div className="relative flex flex-col items-center gap-4 p-6 text-center sm:flex-row sm:p-8 sm:text-left">
-          <div className="relative shrink-0">
-            <span className="absolute -top-7 left-1/2 -translate-x-1/2 text-4xl" aria-hidden>
-              👑
-            </span>
-            {king ? (
-              <Avatar entry={king} size={104} />
-            ) : (
-              <span className="flex h-[104px] w-[104px] items-center justify-center rounded-full bg-black/15 text-4xl" style={{ boxShadow: `0 0 0 3px ${INK}` }}>
-                🏴‍☠️
-              </span>
-            )}
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-xs font-black uppercase tracking-[0.2em] opacity-70">Kaizoku-Ō</span>
-            <p className={`block ${display.className} text-3xl leading-none sm:text-4xl`}>Rey de los Piratas</p>
-            {king ? (
-              <p className={`block ${display.className} truncate text-2xl leading-tight`}>@{king.username}</p>
-            ) : (
-              <p className={`block ${display.className} text-2xl leading-tight opacity-70`}>El trono quedó vacío… ¿serás tú?</p>
-            )}
-          </div>
-        </div>
+    <div className="td-rank relative overflow-hidden rounded-[28px] bg-oh-primary p-5 text-oh-on-primary shadow-oh-card md:p-7">
+      <Crown aria-hidden className="pointer-events-none absolute -right-8 -top-8 h-44 w-44 rotate-12 opacity-[0.07]" strokeWidth={1.25} />
+
+      <div className="relative flex items-center justify-between gap-3">
+        <span className="font-oh-mono text-[12px] font-medium uppercase tracking-[0.16em] opacity-75">Ranking de la semana</span>
+        <HelpButton onClick={onHelp} label="¿Cómo funciona Ranking de la semana?" text="" tone="onPrimary" className="-my-2 -mr-2" />
       </div>
 
-      {/* Los Cuatro Emperadores */}
-      <div className="flex flex-col gap-3">
-        <p className={`block ${display.className} text-2xl leading-none`}>Los Cuatro Emperadores · Yonko</p>
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {seats.map((entry, i) =>
-            entry ? (
-              <div
-                key={entry.username}
-                className="shop-rise flex flex-col items-center gap-3 rounded-2xl p-4 text-center"
-                style={{ background: RED, boxShadow: sticker(5), animationDelay: `${80 + i * 60}ms` }}
-              >
-                <Avatar entry={entry} size={64} />
-                <div className="flex w-full min-w-0 flex-col gap-0.5">
-                  <p className={`block ${display.className} truncate text-lg leading-tight`}>@{entry.username}</p>
-                  <span className="text-[11px] font-black uppercase tracking-wider text-white/80">Yonko</span>
-                </div>
-              </div>
-            ) : (
-              <div
-                key={`free-${i}`}
-                className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/25 p-4 text-center"
-              >
-                <span className="text-3xl opacity-60" aria-hidden>
-                  ⚓
-                </span>
-                <p className={`block ${display.className} text-lg leading-tight text-white/70`}>Lugar libre</p>
-                <span className="text-[11px] font-black uppercase tracking-wider text-white/45">¿Serás tú?</span>
-              </div>
-            )
+      {/* Rey de los Piratas */}
+      <div className="relative mt-4 flex items-center gap-4">
+        <div className="relative shrink-0">
+          {king ? (
+            <Avatar entry={king} size={76} className="ring-2 ring-oh-on-primary/30 ring-offset-2 ring-offset-oh-primary" />
+          ) : (
+            <span className="flex h-[76px] w-[76px] items-center justify-center rounded-full border-2 border-dashed border-oh-on-primary/35">
+              <Anchor className="h-7 w-7 opacity-60" aria-hidden />
+            </span>
+          )}
+          <span
+            className="absolute -right-1 -top-1 flex h-8 w-8 items-center justify-center rounded-full bg-oh-on-primary text-oh-primary shadow-oh-xs"
+            aria-hidden
+          >
+            <Crown className="h-4 w-4" />
+          </span>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="font-oh-mono text-[12px] font-medium uppercase tracking-[0.2em] opacity-70">Kaizoku-Ō</span>
+          <p className="block font-oh-display text-[26px] leading-none md:text-3xl">Rey de los Piratas</p>
+          {king ? (
+            <p className="block truncate text-[15px] font-semibold opacity-85">@{king.username}</p>
+          ) : (
+            <p className="block text-sm opacity-75">El trono quedó vacío… ¿serás tú?</p>
           )}
         </div>
       </div>
 
-      <p className="block text-center text-xs font-black uppercase tracking-wider text-white/50">
+      <div aria-hidden className="relative my-5 h-px bg-oh-on-primary/15" />
+
+      {/* Los Cuatro Emperadores */}
+      <p className="relative block text-[12px] font-semibold uppercase tracking-[0.14em] opacity-70">Los Cuatro Emperadores · Yonko</p>
+      <ol className="relative mt-3 grid grid-cols-4 gap-2">
+        {seats.map((entry, i) =>
+          entry ? (
+            <li key={entry.username} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+              <Avatar entry={entry} size={52} className="ring-1 ring-oh-on-primary/25" />
+              <span className="block w-full truncate text-[12px] font-semibold">@{entry.username}</span>
+              <span className="text-[12px] opacity-65">Yonko</span>
+            </li>
+          ) : (
+            <li key={`free-${i}`} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
+              <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full border border-dashed border-oh-on-primary/35">
+                <Anchor className="h-5 w-5 opacity-55" aria-hidden />
+              </span>
+              <span className="block w-full truncate text-[12px] font-semibold opacity-80">Lugar libre</span>
+              <span className="text-[12px] opacity-60">¿Serás tú?</span>
+            </li>
+          ),
+        )}
+      </ol>
+
+      <p className="relative mt-5 block border-t border-oh-on-primary/15 pt-4 font-oh-mono text-[12px] opacity-70">
         {weekLabel(ranking.weekStart)} · el lunes sale el nuevo
       </p>
     </div>
   );
 }
 
-const FAN_CSS = `
+const TD_CSS = `
 .td-fan-card {
   transform: translateY(var(--y)) rotate(var(--r));
   transform-origin: bottom center;
-  transition: transform .25s cubic-bezier(.34,1.56,.64,1);
+  box-shadow: 0 0 0 2px rgb(var(--oh-surface)), 0 10px 22px -10px rgb(var(--oh-shadow) / .45);
+  transition: transform .3s var(--oh-ease);
 }
-.group:hover .td-fan-card, .td-fan:hover .td-fan-card { transform: translateY(calc(var(--y) - 8px)) rotate(calc(var(--r) * 1.6)); }
+@media (hover: hover) {
+  .group:hover .td-fan-card, .td-fan:hover .td-fan-card { transform: translateY(calc(var(--y) - 8px)) rotate(calc(var(--r) * 1.6)); }
+}
+:root[data-theme="noche"] .td-rank {
+  box-shadow: 0 0 0 1px rgb(var(--oh-gold) / .35), 0 24px 60px -24px rgb(var(--oh-gold) / .55);
+}
 @media (prefers-reduced-motion: reduce) { .td-fan-card { transition: none !important; } }
 `;

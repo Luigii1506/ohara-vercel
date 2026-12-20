@@ -5,39 +5,35 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast } from "react-toastify";
 import {
-  Plus,
-  Package,
-  Filter,
-  Loader2,
-  Globe,
-  Lock,
-  Trash2,
-  FolderOpen,
-  Copy,
-  Share2,
   Check,
-  X,
+  Copy,
+  Download,
+  FolderOpen,
+  Globe,
+  Loader2,
+  Lock,
+  Share2,
+  SlidersHorizontal,
+  Trash2,
   Users,
+  X,
 } from "lucide-react";
 import { ShareDrawer } from "@/components/lists/sharing/ShareDrawer";
 import type { ListInvite } from "@/lib/lists/sharing";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Badge,
+  Button,
+  EmptyState as OhEmptyState,
+  Eyebrow,
+  IconButton,
+  ResponsiveModal,
+  SearchField,
+  Segmented,
+  Skeleton,
+} from "@/components/oh";
 import { UserList, UserListCard } from "@/types";
 import { convertForListDisplay } from "@/lib/lists/currency";
-import DropdownSearch from "@/components/DropdownSearch";
 import ListsFiltersSidebar from "@/components/ListsFiltersSidebar";
-import BaseDrawer from "@/components/ui/BaseDrawer";
 import LazyImage from "@/components/LazyImage";
 import { CollectionCard } from "@/components/lists/CollectionCard";
 import { EmptyState } from "@/components/lists/EmptyState";
@@ -64,6 +60,16 @@ const SECTIONS: { key: Section; label: string; hint: string }[] = [
   { key: "sale", label: "Venta", hint: "Las carpetas a la venta: tuyas y las que te compartieron." },
   { key: "master", label: "Master Set", hint: "Una por set, 4 de cada carta. Siempre existen y no se borran." },
 ];
+
+const SECTION_EYEBROW: Record<Section, string> = {
+  general: "Tuyas y compartidas",
+  sale: "A la venta",
+  master: "Una por set",
+};
+
+/** Campo de texto Noir & Oro (píldora, 16 px para que iOS no haga zoom). */
+const OH_INPUT =
+  "h-12 w-full min-w-0 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none transition-colors placeholder:text-oh-faint focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
 
 const sectionOf = (list: UserList): Section =>
   list.section ?? (list.purpose === "INVENTORY" ? "sale" : "general");
@@ -101,7 +107,6 @@ export function ListsWorkspace({
   const [shareAccess, setShareAccess] = useState<UserList | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
-  const [isInputClear, setIsInputClear] = useState(false);
   const [selectedType, setSelectedType] = useState("all");
   const [selectedPurpose, setSelectedPurpose] = useState<string>(
     lockedPurpose ?? defaultPurpose
@@ -343,7 +348,6 @@ export function ListsWorkspace({
 
   const clearAllFilters = () => {
     setSearchTerm("");
-    setIsInputClear(true);
     setSelectedType("all");
     setSelectedPurpose(purposeBaseline);
     setSelectedVisibility("all");
@@ -439,43 +443,34 @@ export function ListsWorkspace({
     }
   };
 
+  const createHref = (purpose?: string | null) => {
+    const params = new URLSearchParams();
+    if (purpose) params.set("purpose", purpose);
+    return `/lists/create${params.toString() ? `?${params.toString()}` : ""}`;
+  };
+
   if (loading) {
     return (
-      <div className="min-h-dvh bg-slate-50 w-full">
-        <div className="bg-white border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-slate-200 animate-pulse" />
-              <div>
-                <div className="w-48 h-6 sm:h-8 bg-slate-200 rounded animate-pulse mb-2" />
-                <div className="w-24 h-4 bg-slate-200 rounded animate-pulse" />
-              </div>
-            </div>
+      <div className="min-h-dvh w-full bg-oh-bg font-oh-sans text-oh-ink">
+        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 pb-10 pt-6 md:px-8 md:pt-10">
+          <div className="flex items-end justify-between gap-3">
+            <Skeleton className="h-10 w-44 md:h-12 md:w-64" />
+            <Skeleton className="h-11 w-28 rounded-full" />
           </div>
-        </div>
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
+          <Skeleton className="h-12 w-full rounded-full md:w-96" />
+          <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-5 lg:grid-cols-3 2xl:grid-cols-4">
             {Array.from({ length: 6 }).map((_, index) => (
-              <Card key={index} className="border border-slate-200 bg-white shadow-sm">
-                <CardContent className="p-4 sm:p-5">
-                  <div className="flex items-start gap-3 mb-4">
-                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-100 animate-pulse" />
-                    <div className="flex-1">
-                      <div className="w-32 h-5 bg-slate-100 rounded animate-pulse mb-2" />
-                      <div className="w-20 h-4 bg-slate-100 rounded animate-pulse" />
-                    </div>
-                  </div>
-                  <div className="flex gap-2 mb-4">
-                    <div className="w-24 h-8 bg-slate-100 rounded-full animate-pulse" />
-                    <div className="w-20 h-8 bg-slate-100 rounded-full animate-pulse" />
-                  </div>
-                  <div className="flex gap-2">
-                    <div className="flex-1 h-10 bg-slate-100 rounded-xl animate-pulse" />
-                    <div className="flex-1 h-10 bg-slate-100 rounded-xl animate-pulse" />
-                  </div>
-                </CardContent>
-              </Card>
+              <div
+                key={index}
+                className="flex items-center gap-3.5 rounded-2xl border border-oh-border bg-oh-surface p-3.5 md:flex-col md:items-start md:gap-4 md:p-5"
+              >
+                <Skeleton className="h-12 w-12 shrink-0" />
+                <div className="flex min-w-0 flex-1 flex-col gap-2 md:w-full">
+                  <Skeleton className="h-4 w-2/3 md:h-6" />
+                  <Skeleton className="h-3.5 w-1/2" />
+                  <Skeleton className="hidden h-5 w-24 md:block" />
+                </div>
+              </div>
             ))}
           </div>
         </div>
@@ -483,156 +478,162 @@ export function ListsWorkspace({
     );
   }
 
-  return (
-    <div className="min-h-dvh w-full">
-      <ListsHeader
-        title={title}
-        createLabel={createLabel}
-        count={filteredAndSortedLists.length}
-        totalCount={lists.length}
-        hasFilters={hasActiveFilters}
-        onCreateCollection={() => {
-          const params = new URLSearchParams();
-          if (activeTab === "sale") params.set("purpose", "INVENTORY");
-          else if (purposeBaseline !== "all") params.set("purpose", purposeBaseline);
-          router.push(`/lists/create${params.toString() ? `?${params.toString()}` : ""}`);
-        }}
-        onImport={() => setImportModalOpen(true)}
-        onOpenFilters={() => setShowFiltersSidebar(true)}
-        activeFilterCount={activeFilterCount}
-      />
+  const visibleSections = SECTIONS.filter((section) => section.key === "general" || tabCounts[section.key] > 0);
+  const showTabs = tabCounts.sale > 0 || tabCounts.master > 0;
+  const tabOptions = visibleSections.map((section) => ({
+    value: section.key,
+    label: section.label,
+    count: tabCounts[section.key],
+  }));
+  const activeSection = SECTIONS.find((section) => section.key === activeTab);
 
-      <div className="sticky top-0 z-20 bg-slate-50/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
-          <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
-            <div className="w-full sm:max-w-md lg:max-w-lg">
-              <DropdownSearch
-                search={searchTerm}
-                setSearch={setSearchTerm}
-                placeholder={searchPlaceholder}
-                isInputClear={isInputClear}
-                setIsInputClear={setIsInputClear}
-              />
+  // Invitaciones a carpetas compartidas: tarjeta dorada arriba. Celular: botones abajo a lo ancho;
+  // escritorio: a la derecha.
+  const invitesBlock = invites.length ? (
+    <div className="flex flex-col gap-2.5">
+      {invites.map((invite, index) => (
+        <div
+          key={invite.listId}
+          className="oh-rise flex flex-col gap-3.5 rounded-2xl border border-oh-gold/40 bg-oh-gold-soft p-4 md:flex-row md:items-center md:gap-5 md:px-5"
+          style={{ "--i": index } as React.CSSProperties}
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span
+              aria-hidden
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
+                invite.color ? "text-white" : "bg-oh-gold text-oh-on-gold"
+              }`}
+              style={invite.color ? { backgroundColor: invite.color } : undefined}
+            >
+              <Users className="h-5 w-5" />
+            </span>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <p className="text-[15px] leading-snug text-oh-ink">
+                <b className="font-semibold">{invite.owner.name}</b> te invitó a{" "}
+                <b className="font-semibold">«{invite.listName}»</b>
+              </p>
+              <p className="text-[13px] text-oh-gold-ink">
+                {invite.sale ? "Carpeta de venta" : "Carpeta"} · Permiso:{" "}
+                <b className="font-semibold">{invite.roleLabel}</b>
+              </p>
             </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                variant={activeFilterCount > 0 ? "default" : "outline"}
-                size="sm"
-                onClick={() => setShowFiltersSidebar(true)}
-                className="hidden sm:flex h-10 px-4 rounded-xl"
-              >
-                <Filter className="w-4 h-4 mr-2" />
-                Filtros
-                {activeFilterCount > 0 && (
-                  <Badge variant="secondary" className="ml-2 bg-white text-slate-900 text-xs">
-                    {activeFilterCount}
-                  </Badge>
-                )}
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setImportModalOpen(true)}
-                className="sm:hidden h-10 px-3 rounded-xl"
-              >
-                <Package className="w-4 h-4" />
-              </Button>
-
-              {hasActiveFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearAllFilters}
-                  className="h-10 text-rose-600 hover:text-rose-700 hover:bg-rose-50 sm:hidden"
-                >
-                  Limpiar
-                </Button>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <Button
+              variant="secondary"
+              disabled={inviteBusy !== null}
+              onClick={() => answerInvite(invite, false)}
+              className="flex-1 md:flex-none"
+            >
+              <X className="h-4 w-4" aria-hidden />
+              Rechazar
+            </Button>
+            <Button
+              disabled={inviteBusy !== null}
+              onClick={() => answerInvite(invite, true)}
+              className="flex-1 md:flex-none"
+            >
+              {inviteBusy === invite.listId ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                <Check className="h-4 w-4" aria-hidden />
               )}
-            </div>
+              Aceptar
+            </Button>
           </div>
         </div>
-      </div>
+      ))}
+    </div>
+  ) : null;
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        {invites.length ? (
-          <div className="mb-6 flex flex-col gap-2">
-            {invites.map((invite) => (
-              <div
-                key={invite.listId}
-                className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:p-4"
+  return (
+    <div className="min-h-dvh w-full bg-oh-bg font-oh-sans text-oh-ink">
+      <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 pb-12 pt-6 md:gap-6 md:px-8 md:pt-10">
+        <ListsHeader
+          title={title}
+          createLabel={createLabel}
+          count={filteredAndSortedLists.length}
+          totalCount={lists.length}
+          hasFilters={hasActiveFilters}
+          onCreateCollection={() =>
+            router.push(
+              createHref(activeTab === "sale" ? "INVENTORY" : purposeBaseline !== "all" ? purposeBaseline : null)
+            )
+          }
+          onImport={() => setImportModalOpen(true)}
+          onOpenFilters={() => setShowFiltersSidebar(true)}
+          activeFilterCount={activeFilterCount}
+        />
+
+        {/* Pestañas + buscador. Celular: apilados (pestañas a lo ancho). Escritorio: una fila. */}
+        <div className="oh-rise flex flex-col gap-3" style={{ "--i": 1 } as React.CSSProperties}>
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
+            {showTabs ? (
+              <>
+                <Segmented
+                  ariaLabel="Secciones de carpetas"
+                  options={tabOptions}
+                  value={activeTab}
+                  onChange={setTab}
+                  full
+                  className="md:hidden"
+                />
+                <Segmented
+                  ariaLabel="Secciones de carpetas"
+                  options={tabOptions}
+                  value={activeTab}
+                  onChange={setTab}
+                  className="hidden md:inline-flex"
+                />
+              </>
+            ) : null}
+
+            {showTabs ? (
+              <p className="text-[13px] text-oh-subtle md:hidden">{activeSection?.hint}</p>
+            ) : null}
+
+            {invitesBlock ? <div className="md:hidden">{invitesBlock}</div> : null}
+
+            <div className="flex items-center gap-2 md:ml-auto md:w-[26rem]">
+              <SearchField
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                onClear={() => setSearchTerm("")}
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
+                wrapperClassName="min-w-0 flex-1"
+              />
+              <IconButton
+                aria-label={activeFilterCount > 0 ? `Filtros (${activeFilterCount})` : "Filtros"}
+                onClick={() => setShowFiltersSidebar(true)}
+                className={`relative h-12 w-12 md:hidden ${
+                  activeFilterCount > 0 ? "border-transparent bg-oh-gold-soft text-oh-gold-ink" : ""
+                }`}
               >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white"
-                    style={{ backgroundColor: invite.color || "#0f172a" }}
-                  >
-                    <Users className="h-5 w-5" />
+                <SlidersHorizontal className="h-[18px] w-[18px]" />
+                {activeFilterCount > 0 ? (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-oh-primary px-1 font-oh-mono text-[11px] font-semibold tabular-nums text-oh-on-primary">
+                    {activeFilterCount}
                   </span>
-                  <div className="flex min-w-0 flex-col">
-                    <p className="truncate text-sm text-slate-700">
-                      <b className="font-semibold text-slate-900">{invite.owner.name}</b> te compartió{" "}
-                      <b className="font-semibold text-slate-900">«{invite.listName}»</b>
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {invite.sale ? "Carpeta de venta" : "Carpeta"} · como <b className="font-semibold">{invite.roleLabel}</b>
-                    </p>
-                  </div>
-                </div>
-                <div className="flex shrink-0 gap-2">
-                  <button
-                    type="button"
-                    disabled={inviteBusy !== null}
-                    onClick={() => answerInvite(invite, false)}
-                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50 disabled:opacity-50 sm:flex-none"
-                  >
-                    <X className="h-4 w-4" /> Rechazar
-                  </button>
-                  <button
-                    type="button"
-                    disabled={inviteBusy !== null}
-                    onClick={() => answerInvite(invite, true)}
-                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 sm:flex-none"
-                  >
-                    {inviteBusy === invite.listId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                    Aceptar
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : null}
-
-        {tabCounts.sale > 0 || tabCounts.master > 0 ? (
-          <div className="mb-6 flex flex-col gap-2">
-            <div className="flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 sm:w-fit">
-              {SECTIONS.filter((section) => section.key === "general" || tabCounts[section.key] > 0).map((section) => {
-                const active = activeTab === section.key;
-                return (
-                  <button
-                    key={section.key}
-                    type="button"
-                    onClick={() => setTab(section.key)}
-                    className={`inline-flex h-9 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-semibold transition sm:flex-none ${
-                      active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
-                    }`}
-                  >
-                    {section.label}
-                    <span
-                      className={`rounded-full px-1.5 py-px text-[11px] tabular-nums ${
-                        active ? "bg-slate-900 text-white" : "bg-slate-200 text-slate-600"
-                      }`}
-                    >
-                      {tabCounts[section.key]}
-                    </span>
-                  </button>
-                );
-              })}
+                ) : null}
+              </IconButton>
+              <Button
+                variant={activeFilterCount > 0 ? "primary" : "secondary"}
+                onClick={() => setShowFiltersSidebar(true)}
+                className="hidden h-12 md:inline-flex"
+              >
+                <SlidersHorizontal className="h-4 w-4" aria-hidden />
+                Filtros
+                {activeFilterCount > 0 ? (
+                  <span className="font-oh-mono text-xs tabular-nums opacity-80">{activeFilterCount}</span>
+                ) : null}
+              </Button>
             </div>
-            <p className="text-xs text-slate-500">{SECTIONS.find((section) => section.key === activeTab)?.hint}</p>
           </div>
-        ) : null}
+          {showTabs ? <p className="hidden text-sm text-oh-subtle md:block">{activeSection?.hint}</p> : null}
+        </div>
+
+        {invitesBlock ? <div className="hidden md:block">{invitesBlock}</div> : null}
 
         <ActiveFilters
           searchTerm={searchTerm}
@@ -648,9 +649,7 @@ export function ListsWorkspace({
           onClearPurpose={() => setSelectedPurpose(purposeBaseline)}
           onClearVisibility={() => setSelectedVisibility("all")}
           onClearStatus={() => setSelectedStatus("all")}
-          onClearColor={(color) =>
-            setSelectedColors((prev) => prev.filter((c) => c !== color))
-          }
+          onClearColor={(color) => setSelectedColors((prev) => prev.filter((c) => c !== color))}
           onClearCardsRange={() => setSelectedCardsRange("all")}
           onClearSort={() => setSortBy("date-desc")}
           onClearAll={clearAllFilters}
@@ -660,11 +659,7 @@ export function ListsWorkspace({
           <EmptyState
             hasFilters={hasActiveFilters}
             onClearFilters={clearAllFilters}
-            onCreateCollection={() => {
-              const params = new URLSearchParams();
-              if (purposeBaseline !== "all") params.set("purpose", purposeBaseline);
-              router.push(`/lists/create${params.toString() ? `?${params.toString()}` : ""}`);
-            }}
+            onCreateCollection={() => router.push(createHref(purposeBaseline !== "all" ? purposeBaseline : null))}
             emptyTitle={emptyTitle}
             emptyDescription={emptyDescription}
             filteredEmptyTitle={filteredEmptyTitle}
@@ -672,47 +667,52 @@ export function ListsWorkspace({
             createLabel={createLabel}
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
-            {filteredAndSortedLists.map((list) => (
-              <CollectionCard
-                key={list.id}
-                list={list}
-                onView={(value) => router.push(`/lists/${value.id}`)}
-                onAddCards={(value) => router.push(`/lists/${value.id}/add-cards`)}
-                onEdit={(value) => router.push(`/lists/${value.id}/edit`)}
-                onShare={(value) => setShareModal({ open: true, list: value })}
-                onDelete={(value) => setDeleteModal({ open: true, list: value })}
-                onShareAccess={(value) => setShareAccess(value)}
-                onLeave={leaveList}
-                onPreview={async (value) => {
-                  setPreviewDrawer({
-                    open: true,
-                    list: value,
-                    cards: [],
-                    loading: true,
-                  });
-                  try {
-                    const response = await fetch(`/api/lists/${value.id}`);
-                    if (!response.ok) {
-                      throw new Error("Error al cargar las cartas");
-                    }
-                    const data = await response.json();
+          <section className="flex flex-col gap-3 md:gap-4" aria-label={activeSection?.label}>
+            <Eyebrow>{SECTION_EYEBROW[activeTab]}</Eyebrow>
+            {/* Celular: lista de una columna. Escritorio: cuadrícula de 2–4. */}
+            <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-5 lg:grid-cols-3 2xl:grid-cols-4">
+              {filteredAndSortedLists.map((list, index) => (
+                <CollectionCard
+                  key={list.id}
+                  index={index}
+                  list={list}
+                  onView={(value) => router.push(`/lists/${value.id}`)}
+                  onAddCards={(value) => router.push(`/lists/${value.id}/add-cards`)}
+                  onEdit={(value) => router.push(`/lists/${value.id}/edit`)}
+                  onShare={(value) => setShareModal({ open: true, list: value })}
+                  onDelete={(value) => setDeleteModal({ open: true, list: value })}
+                  onShareAccess={(value) => setShareAccess(value)}
+                  onLeave={leaveList}
+                  onPreview={async (value) => {
                     setPreviewDrawer({
                       open: true,
                       list: value,
-                      cards: data.cards || [],
-                      loading: false,
+                      cards: [],
+                      loading: true,
                     });
-                  } catch (error) {
-                    console.error("Error fetching list cards:", error);
-                    toast.error("Error al cargar las cartas");
-                    setPreviewDrawer((prev) => ({ ...prev, loading: false }));
-                  }
-                }}
-                formatCurrency={formatCurrency}
-              />
-            ))}
-          </div>
+                    try {
+                      const response = await fetch(`/api/lists/${value.id}`);
+                      if (!response.ok) {
+                        throw new Error("Error al cargar las cartas");
+                      }
+                      const data = await response.json();
+                      setPreviewDrawer({
+                        open: true,
+                        list: value,
+                        cards: data.cards || [],
+                        loading: false,
+                      });
+                    } catch (error) {
+                      console.error("Error fetching list cards:", error);
+                      toast.error("Error al cargar las cartas");
+                      setPreviewDrawer((prev) => ({ ...prev, loading: false }));
+                    }
+                  }}
+                  formatCurrency={formatCurrency}
+                />
+              ))}
+            </div>
+          </section>
         )}
       </div>
 
@@ -746,36 +746,23 @@ export function ListsWorkspace({
         sortBy={sortBy}
         setSortBy={setSortBy}
         lockedPurpose={lockedPurpose}
+        resultCount={filteredAndSortedLists.length}
       />
 
-      <Dialog open={importModalOpen} onOpenChange={setImportModalOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Package className="w-5 h-5 text-blue-500" />
-              Importar carpeta
-            </DialogTitle>
-            <DialogDescription>
-              Pega el URL de una carpeta de Ohara para crear una copia en tu cuenta.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <Input
-              value={importUrl}
-              onChange={(e) => setImportUrl(e.target.value)}
-              placeholder="https://www.oharatcg.com/lists/34"
-              className="h-11"
-            />
-            <p className="text-xs text-slate-500">
-              También puedes ingresar solo el número ID de la carpeta.
-            </p>
-          </div>
-          <DialogFooter className="gap-2">
+      {/* Importar carpeta: hoja en celular, diálogo en escritorio. */}
+      <ResponsiveModal
+        open={importModalOpen}
+        onOpenChange={setImportModalOpen}
+        size="sm"
+        title="Importar carpeta"
+        description="Pega el URL de una carpeta de Ohara para crear una copia en tu cuenta."
+        footer={
+          <div className="flex gap-3 md:justify-end">
             <Button
-              variant="outline"
+              variant="secondary"
               onClick={() => setImportModalOpen(false)}
               disabled={isImporting}
-              className="h-11"
+              className="flex-1 md:flex-none"
             >
               Cancelar
             </Button>
@@ -813,110 +800,65 @@ export function ListsWorkspace({
                 }
               }}
               disabled={isImporting || !importUrl.trim()}
-              className="h-11"
+              className="flex-1 md:flex-none"
             >
               {isImporting ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                   Importando...
                 </>
               ) : (
                 <>
-                  <Plus className="w-4 h-4 mr-2" />
+                  <Download className="h-4 w-4" aria-hidden />
                   Importar
                 </>
               )}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-2">
+          <input
+            value={importUrl}
+            onChange={(e) => setImportUrl(e.target.value)}
+            placeholder="https://www.oharatcg.com/lists/34"
+            aria-label="URL o ID de la carpeta"
+            inputMode="url"
+            className={OH_INPUT}
+          />
+          <p className="px-1 text-[13px] text-oh-subtle">También puedes ingresar solo el número ID de la carpeta.</p>
+        </div>
+      </ResponsiveModal>
 
-      <Dialog
+      {/* Enlace público de la carpeta. */}
+      <ResponsiveModal
         open={shareModal.open}
         onOpenChange={(open) => setShareModal({ open, list: null })}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              {shareModal.list?.isPublic ? (
-                <>
-                  <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center">
-                    <Globe className="w-4 h-4 text-emerald-600" />
-                  </div>
-                  Compartir lista
-                </>
-              ) : (
-                <>
-                  <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center">
-                    <Lock className="w-4 h-4 text-amber-600" />
-                  </div>
-                  Lista privada
-                </>
-              )}
-            </DialogTitle>
-            <DialogDescription>
-              {shareModal.list?.isPublic
-                ? `Comparte "${shareModal.list?.name}" con otros usuarios`
-                : "Esta lista es privada. Cámbiala a pública para compartirla."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            {shareModal.list?.isPublic ? (
-              <div className="space-y-3">
-                <p className="text-sm text-slate-600">
-                  Cualquiera con este enlace puede ver la lista.
-                </p>
-                <div className="flex items-center gap-2">
-                  <Input
-                    readOnly
-                    value={shareUrl}
-                    onFocus={(e) => e.currentTarget.select()}
-                    className="h-11 font-mono text-xs"
-                    aria-label="Enlace de la lista"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={copyShareUrl}
-                    className="h-11 shrink-0"
-                    aria-label="Copiar enlace"
-                  >
-                    <Copy className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="p-4 bg-amber-50 rounded-xl border border-amber-200">
-                <p className="text-sm text-amber-800 mb-2">Esta lista es privada</p>
-                <p className="text-xs text-amber-600">
-                  Edita la lista y márcala como pública para poder compartirla.
-                </p>
-              </div>
-            )}
-          </div>
-          <DialogFooter className="gap-2">
+        size="sm"
+        title={shareModal.list?.isPublic ? "Compartir lista" : "Lista privada"}
+        description={
+          shareModal.list?.isPublic
+            ? `Comparte "${shareModal.list?.name}" con otros usuarios`
+            : "Esta lista es privada. Cámbiala a pública para compartirla."
+        }
+        footer={
+          <div className="flex gap-3 md:justify-end">
             <Button
-              variant="outline"
+              variant="secondary"
               onClick={() => setShareModal({ open: false, list: null })}
-              className="h-11"
+              className="flex-1 md:flex-none"
             >
               Cerrar
             </Button>
             {shareModal.list?.isPublic ? (
               canNativeShare ? (
-                <Button
-                  onClick={nativeShare}
-                  className="h-11 bg-blue-500 hover:bg-blue-600"
-                >
-                  <Share2 className="w-4 h-4 mr-2" />
+                <Button onClick={nativeShare} className="flex-1 md:flex-none">
+                  <Share2 className="h-4 w-4" aria-hidden />
                   Compartir
                 </Button>
               ) : (
-                <Button
-                  onClick={copyShareUrl}
-                  className="h-11 bg-blue-500 hover:bg-blue-600"
-                >
-                  <Copy className="w-4 h-4 mr-2" />
+                <Button onClick={copyShareUrl} className="flex-1 md:flex-none">
+                  <Copy className="h-4 w-4" aria-hidden />
                   Copiar enlace
                 </Button>
               )
@@ -928,146 +870,154 @@ export function ListsWorkspace({
                     setShareModal({ open: false, list: null });
                     if (id) router.push(`/lists/${id}/edit`);
                   }}
-                  className="h-11"
+                  className="flex-1 md:flex-none"
                 >
                   Editar lista
                 </Button>
               )
             )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        }
+      >
+        {shareModal.list?.isPublic ? (
+          <div className="flex flex-col gap-3">
+            <p className="flex items-center gap-2 text-sm text-oh-subtle">
+              <Globe className="h-4 w-4 text-oh-ok" aria-hidden />
+              Cualquiera con este enlace puede ver la lista.
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                readOnly
+                value={shareUrl}
+                onFocus={(e) => e.currentTarget.select()}
+                className={`${OH_INPUT} font-oh-mono text-sm`}
+                aria-label="Enlace de la lista"
+              />
+              <IconButton aria-label="Copiar enlace" onClick={copyShareUrl} className="h-12 w-12">
+                <Copy className="h-[18px] w-[18px]" />
+              </IconButton>
+            </div>
+          </div>
+        ) : (
+          <div className="flex gap-3 rounded-2xl bg-oh-warn-soft p-4 text-oh-warn">
+            <Lock className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
+            <div className="flex flex-col gap-1">
+              <p className="text-sm font-semibold">Esta lista es privada</p>
+              <p className="text-[13px] leading-relaxed">Edita la lista y márcala como pública para poder compartirla.</p>
+            </div>
+          </div>
+        )}
+      </ResponsiveModal>
 
-      <Dialog
+      {/* Confirmar borrado. */}
+      <ResponsiveModal
         open={deleteModal.open}
         onOpenChange={(open) => setDeleteModal({ open, list: null })}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
-              <Trash2 className="w-5 h-5" />
-              Eliminar lista
-            </DialogTitle>
-            <DialogDescription>
-              {deleteModal.list
-                ? `Esta acción eliminará "${deleteModal.list.name}" permanentemente.`
-                : "Esta acción eliminará la lista permanentemente."}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2">
+        size="sm"
+        title="Eliminar lista"
+        description={
+          deleteModal.list
+            ? `Esta acción eliminará "${deleteModal.list.name}" permanentemente.`
+            : "Esta acción eliminará la lista permanentemente."
+        }
+        footer={
+          <div className="flex gap-3 md:justify-end">
             <Button
-              variant="outline"
+              variant="secondary"
               onClick={() => setDeleteModal({ open: false, list: null })}
-              className="h-11"
+              className="flex-1 md:flex-none"
             >
               Cancelar
             </Button>
-            <Button
-              onClick={confirmDelete}
-              className="h-11 bg-red-600 hover:bg-red-700 text-white"
-            >
+            <Button variant="danger" onClick={confirmDelete} className="flex-1 md:flex-none">
+              <Trash2 className="h-4 w-4" aria-hidden />
               Eliminar
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <BaseDrawer
-        isOpen={previewDrawer.open}
-        onClose={() =>
-          setPreviewDrawer({ open: false, list: null, cards: [], loading: false })
+          </div>
         }
-        maxHeight="90vh"
-        desktopModal
-        desktopMaxWidth="max-w-4xl"
-      >
-        <div className="bg-white rounded-t-3xl lg:rounded-2xl border border-slate-200 w-full max-h-[90vh] flex flex-col">
-          <div className="p-4 sm:p-6 border-b border-slate-200">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-lg sm:text-xl font-semibold text-slate-900 truncate">
-                  {previewDrawer.list?.name || "Vista rápida"}
-                </h2>
-                <p className="text-sm text-slate-500 mt-1">
-                  {previewDrawer.cards.length} cartas en la lista
-                </p>
-              </div>
-              {previewDrawer.list?.color && (
-                <div
-                  className="w-8 h-8 rounded-full border-4 border-white shadow-lg flex-shrink-0"
-                  style={{ backgroundColor: previewDrawer.list.color }}
-                />
-              )}
-            </div>
-          </div>
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-            {previewDrawer.loading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                {Array.from({ length: 8 }).map((_, index) => (
-                  <Card key={index} className="border border-slate-200">
-                    <CardContent className="p-3">
-                      <div className="aspect-[0.7] bg-slate-100 rounded-lg animate-pulse mb-3" />
-                      <div className="w-3/4 h-4 bg-slate-100 rounded animate-pulse mb-2" />
-                      <div className="w-1/2 h-3 bg-slate-100 rounded animate-pulse" />
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            ) : previewDrawer.cards.length === 0 ? (
-              <div className="text-center py-12">
-                <FolderOpen className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-                <h3 className="text-lg font-medium text-slate-900 mb-2">
-                  Lista vacía
-                </h3>
-                <p className="text-slate-500">
-                  Esta lista no tiene cartas para previsualizar
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                {previewDrawer.cards.slice(0, 12).map((item) => (
-                  <Card key={item.id} className="border border-slate-200 overflow-hidden">
-                    <CardContent className="p-0">
-                      <div className="relative aspect-[0.7] bg-slate-50">
-                        <LazyImage
-                          src={item.card?.src || ""}
-                          fallbackSrc={item.card?.src || ""}
-                          alt={item.card?.name || "Carta"}
-                          className="h-full"
-                          objectFit="contain"
-                        />
-                      </div>
-                      <div className="p-3">
-                        <h4 className="font-medium text-slate-900 text-sm line-clamp-1 mb-1">
-                          {item.card?.name}
-                        </h4>
-                        <p className="text-xs text-slate-500 line-clamp-1">
-                          {item.card?.code}
-                        </p>
-                        {item.quantity > 1 && (
-                          <Badge
-                            variant="secondary"
-                            className="mt-2 text-xs bg-blue-100 text-blue-700"
-                          >
-                            x{item.quantity}
-                          </Badge>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-          </div>
-          {previewDrawer.cards.length > 12 && !previewDrawer.loading && (
-            <div className="p-4 border-t border-slate-200 bg-slate-50">
-              <p className="text-sm text-slate-500 text-center">
-                Mostrando 12 de {previewDrawer.cards.length} cartas
+      />
+
+      {/* Vista rápida: hoja completa en celular, diálogo grande en escritorio. */}
+      <ResponsiveModal
+        open={previewDrawer.open}
+        onOpenChange={(open) => {
+          if (!open) setPreviewDrawer({ open: false, list: null, cards: [], loading: false });
+        }}
+        size="lg"
+        fullOnMobile
+        title={
+          <span className="flex min-w-0 items-center gap-3">
+            {previewDrawer.list?.color ? (
+              <span
+                aria-hidden
+                className="h-3.5 w-3.5 shrink-0 rounded-full"
+                style={{ backgroundColor: previewDrawer.list.color }}
+              />
+            ) : null}
+            <span className="truncate">{previewDrawer.list?.name || "Vista rápida"}</span>
+          </span>
+        }
+        description={
+          previewDrawer.loading ? "Cargando cartas…" : `${previewDrawer.cards.length} cartas en la lista`
+        }
+        footer={
+          previewDrawer.cards.length > 12 && !previewDrawer.loading ? (
+            <div className="flex items-center justify-center">
+              <p className="text-[13px] text-oh-subtle">
+                Mostrando <span className="font-oh-mono tabular-nums">12</span> de{" "}
+                <span className="font-oh-mono tabular-nums">{previewDrawer.cards.length}</span> cartas
               </p>
             </div>
-          )}
-        </div>
-      </BaseDrawer>
+          ) : undefined
+        }
+      >
+        {previewDrawer.loading ? (
+          <div className="grid grid-cols-3 gap-3 md:grid-cols-4 md:gap-4">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <div key={index} className="flex flex-col gap-2">
+                <Skeleton className="aspect-[0.716] w-full rounded-[10px]" />
+                <Skeleton className="h-3.5 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+            ))}
+          </div>
+        ) : previewDrawer.cards.length === 0 ? (
+          <OhEmptyState
+            icon={<FolderOpen className="h-6 w-6" aria-hidden />}
+            title="Lista vacía"
+            description="Esta lista no tiene cartas para previsualizar"
+          />
+        ) : (
+          <div className="grid grid-cols-3 gap-3 md:grid-cols-4 md:gap-4">
+            {previewDrawer.cards.slice(0, 12).map((item, index) => (
+              <div
+                key={item.id}
+                className="oh-rise group flex min-w-0 flex-col gap-1.5"
+                style={{ "--i": index } as React.CSSProperties}
+              >
+                <div className="oh-sheen relative aspect-[0.716] overflow-hidden rounded-[10px] bg-oh-muted">
+                  <LazyImage
+                    src={item.card?.src || ""}
+                    fallbackSrc={item.card?.src || ""}
+                    alt={item.card?.name || "Carta"}
+                    className="h-full"
+                    objectFit="contain"
+                  />
+                  {item.quantity > 1 ? (
+                    <Badge tone="solid" className="absolute right-1.5 top-1.5 h-5 px-1.5 font-oh-mono text-[11px] tabular-nums">
+                      ×{item.quantity}
+                    </Badge>
+                  ) : null}
+                </div>
+                <div className="flex min-w-0 flex-col px-0.5">
+                  <h4 className="truncate text-[13px] font-semibold text-oh-ink">{item.card?.name}</h4>
+                  <p className="truncate font-oh-mono text-xs text-oh-subtle">{item.card?.code}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </ResponsiveModal>
     </div>
   );
 }

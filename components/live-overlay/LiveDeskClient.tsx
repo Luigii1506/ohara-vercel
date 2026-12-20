@@ -2316,93 +2316,81 @@ export default function LiveDeskClient({
   const visibleTotalCount =
     searchMode === "cards" ? totalCount : productTotalCount;
 
+  // v2.1: la carta ES la tarjeta (sin caja alrededor). Precio sobre la imagen; abajo nombre y «código · versión».
+  const fmtPrice = (value: number, currency?: string | null) =>
+    new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
   const resultsGrid = (
-    <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
+    <div className="grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
       {renderedResults.map((item) => {
         const isLive = liveCardId === item.id;
         const busy =
           actionLoading === `show-${item.id}` ||
           actionLoading === `clear-${item.id}`;
+        const version = item.alternateArt || item.setTitle;
         return (
-          <div key={`${item.baseId}-${item.id}`} className="relative">
-          <button
-            type="button"
-            onClick={() => toggleCard(item)}
-            className={`group relative w-full overflow-hidden rounded-xl border bg-st-surface text-left shadow-sm transition ${
-              isLive
-                ? "border-st-live-dot ring-2 ring-st-live-dot"
-                : "border-st-border hover:-translate-y-0.5 hover:shadow-md"
-            }`}
-          >
-            <div className="relative aspect-[2.5/3.5] bg-st-muted">
-              {item.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={item.imageUrl}
-                  alt={item.name}
-                  className="h-full w-full object-cover"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-[10px] uppercase tracking-wide text-st-subtle">
-                  Sin imagen
-                </div>
-              )}
-              {isLive ? (
-                <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-st-live-strong px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-st-on-strong shadow">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-st-surface" />
-                  En vivo
-                </span>
-              ) : null}
-              {busy ? (
-                <div className="absolute inset-0 grid place-items-center bg-black/30">
-                  <Loader2 className="h-5 w-5 animate-spin text-white" />
-                </div>
-              ) : null}
-            </div>
-            <div className="p-1.5">
-              <div className="truncate text-[10px] font-semibold uppercase tracking-wide text-st-subtle">
-                {item.code}
-              </div>
-              <div className="truncate text-[11px] font-medium text-st-ink">
-                {item.name}
-              </div>
-              {item.alternateArt ? (
-                <div className="truncate text-[10px] text-st-subtle">
-                  {item.alternateArt}
-                </div>
-              ) : item.setTitle ? (
-                <div className="truncate text-[10px] text-st-subtle">
-                  {item.setTitle}
-                </div>
-              ) : null}
-              {item.price != null ? (
-                <div className="mt-0.5 truncate text-[10px] font-semibold tabular-nums text-st-ok-ink">
-                  {new Intl.NumberFormat("en-US", {
-                    style: "currency",
-                    currency: item.priceCurrency || "USD",
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  }).format(item.price)}
-                </div>
-              ) : null}
-            </div>
-          </button>
-          {/* TCGplayer: abre en otra pestaña SIN mostrar la carta en el stream
-              (es hermano del botón, no hijo, así que su clic no lo activa). */}
-          {item.tcgUrl ? (
-            <a
-              href={item.tcgUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              title="Abrir en TCGplayer"
-              aria-label={`Abrir ${item.name} en TCGplayer`}
-              className="absolute right-1.5 top-1.5 z-10 inline-flex h-7 items-center gap-1 rounded-lg border border-st-warn-line bg-st-surface/95 px-1.5 shadow-sm transition hover:bg-st-warn-soft"
+          <div key={`${item.baseId}-${item.id}`} className="group relative min-w-0">
+            <button
+              type="button"
+              onClick={() => toggleCard(item)}
+              aria-pressed={isLive}
+              title={isLive ? "Quitar del stream" : "Mostrar en el stream"}
+              className="flex w-full min-w-0 flex-col gap-1.5 rounded-st text-left focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-st-focus/35"
             >
-              <TcgplayerLogo className="h-3.5 w-auto" />
-              <ExternalLink className="h-3 w-3 text-st-warn-ink" />
-            </a>
-          ) : null}
+              <div
+                className={`relative aspect-[2.5/3.5] w-full overflow-hidden rounded-[10px] bg-st-muted transition ${
+                  isLive
+                    ? "ring-[3px] ring-st-live-dot ring-offset-2 ring-offset-st-canvas"
+                    : "shadow-st-xs group-hover:-translate-y-0.5 group-hover:shadow-st-card"
+                }`}
+              >
+                {item.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" loading="lazy" />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-[10px] uppercase tracking-wide text-st-subtle">
+                    Sin imagen
+                  </div>
+                )}
+                {isLive ? (
+                  <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-st-live-strong px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-st-on-strong">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-st-on-strong" />
+                    En vivo
+                  </span>
+                ) : null}
+                {item.price != null ? (
+                  <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 font-st-mono text-[11px] font-medium tabular-nums text-white">
+                    {fmtPrice(item.price, item.priceCurrency)}
+                  </span>
+                ) : null}
+                {busy ? (
+                  <div className="absolute inset-0 grid place-items-center bg-black/30">
+                    <Loader2 className="h-5 w-5 animate-spin text-white" />
+                  </div>
+                ) : null}
+              </div>
+              <span className="flex min-w-0 flex-col px-0.5">
+                <span className="truncate text-[12.5px] font-semibold text-st-ink">{item.name}</span>
+                <span className="truncate text-[11.5px] text-st-subtle">
+                  <span className="font-st-mono">{item.code}</span>
+                  {version ? ` · ${version}` : ""}
+                </span>
+              </span>
+            </button>
+            {/* TCGplayer: abre en otra pestaña SIN mostrar la carta en el stream (hermano del botón, no hijo).
+                Discreto: en escritorio aparece al pasar el mouse. */}
+            {item.tcgUrl ? (
+              <a
+                href={item.tcgUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Abrir en TCGplayer"
+                aria-label={`Abrir ${item.name} en TCGplayer`}
+                className="absolute right-1.5 top-1.5 z-10 inline-flex h-7 items-center gap-1 rounded-md bg-white/95 px-1.5 shadow-sm transition hover:bg-white focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+              >
+                <TcgplayerLogo className="h-3.5 w-auto" />
+                <ExternalLink className="h-3 w-3 text-neutral-700" />
+              </a>
+            ) : null}
           </div>
         );
       })}
@@ -2481,7 +2469,7 @@ export default function LiveDeskClient({
           ]}
         />
         <StudioButton
-          variant={anyFilter ? "primary" : "secondary"}
+          variant={anyFilter ? "gold" : "secondary"}
           size="sm"
           onClick={() => setShowFilters((v) => !v)}
           disabled={searchMode !== "cards"}
@@ -2783,7 +2771,7 @@ export default function LiveDeskClient({
                     ]}
                   />
                   <StudioButton
-                    variant={fColors.length + fRarities.length + fCategories.length + fAltArts.length > 0 ? "primary" : "secondary"}
+                    variant={fColors.length + fRarities.length + fCategories.length + fAltArts.length > 0 ? "gold" : "secondary"}
                     size="md"
                     onClick={() => setShowFilters((v) => !v)}
                     disabled={searchMode !== "cards"}

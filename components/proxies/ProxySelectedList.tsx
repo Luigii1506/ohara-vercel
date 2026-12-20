@@ -1,0 +1,146 @@
+"use client";
+
+import { Eye, Minus, Plus } from "lucide-react";
+import type { DeckCard } from "@/types";
+import { cn } from "@/lib/utils";
+import { getOptimizedImageUrl } from "@/lib/imageOptimization";
+import { Segmented } from "@/components/oh";
+import type { PrintLanguage } from "@/store/printQueueStore";
+
+/**
+ * Piezas compartidas de la lista de proxies elegidas (Noir & Oro, F4): la usan el panel lateral de escritorio
+ * (ProxySelectedPanel) y la hoja de celular (ProxiesDrawer). Misma forma en los dos: solo cambian de tamaño.
+ */
+
+/** El PDF pone 9 cartas por hoja tamaño carta (lib/print/generateProxySheetPdf.ts). */
+export const PROXIES_PER_SHEET = 9;
+
+export function sheetsFor(totalCards: number): number {
+  return Math.ceil(totalCards / PROXIES_PER_SHEET);
+}
+
+export function cardsLabel(totalCards: number): string {
+  return `${totalCards} ${totalCards === 1 ? "carta" : "cartas"}`;
+}
+
+export function sheetsLabel(totalCards: number): string {
+  const sheets = sheetsFor(totalCards);
+  return `${sheets} ${sheets === 1 ? "hoja" : "hojas"} tamaño carta`;
+}
+
+/** Idioma en el que se imprimen las cartas (mismo valor que el store de la cola de impresión). */
+export function PrintLanguageSegmented({
+  value,
+  onChange,
+  size = "sm",
+  full,
+  className,
+}: {
+  value: PrintLanguage;
+  onChange: (value: PrintLanguage) => void;
+  size?: "sm" | "md";
+  full?: boolean;
+  className?: string;
+}) {
+  return (
+    <Segmented<PrintLanguage>
+      ariaLabel="Idioma de las cartas impresas"
+      size={size}
+      full={full}
+      value={value}
+      onChange={onChange}
+      className={className}
+      options={[
+        { value: "en", label: "English" },
+        { value: "es", label: "Español" },
+      ]}
+    />
+  );
+}
+
+/** Fila de una carta elegida: miniatura (ver en grande), código, nombre y −/N/+. */
+export function ProxySelectedRow({
+  proxy,
+  index = 0,
+  touch,
+  onOpen,
+  onPreview,
+  onQuantityChange,
+}: {
+  proxy: DeckCard;
+  index?: number;
+  /** Celular: botones de 44 px. */
+  touch?: boolean;
+  onOpen: () => void;
+  onPreview: () => void;
+  onQuantityChange: (cardId: number, quantity: number) => void;
+}) {
+  const stepSize = touch ? "h-11 w-11" : "h-9 w-9";
+  return (
+    <li
+      className="oh-rise flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-2 pr-2.5 shadow-oh-xs transition-colors hover:border-oh-ink/20"
+      style={{ "--i": index } as React.CSSProperties}
+    >
+      <button
+        type="button"
+        onClick={onPreview}
+        aria-label={`Ver ${proxy.name} en grande`}
+        className="group/thumb oh-press oh-sheen relative w-12 shrink-0 overflow-hidden rounded-[10px] bg-oh-muted outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={getOptimizedImageUrl(proxy.src, "small")}
+          alt=""
+          className="aspect-[5/7] w-full object-cover"
+          loading={index < 12 ? "eager" : "lazy"}
+          draggable={false}
+        />
+        <span className="absolute inset-0 flex items-center justify-center bg-oh-ink/0 text-oh-bg opacity-0 transition-all duration-200 group-hover/thumb:bg-oh-ink/35 group-hover/thumb:opacity-100">
+          <Eye className="h-4 w-4" aria-hidden />
+        </span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left outline-none focus-visible:underline"
+      >
+        <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">{proxy.code}</span>
+        <span className="line-clamp-1 text-[15px] font-semibold leading-snug text-oh-ink md:text-sm">{proxy.name}</span>
+        {proxy.set ? <span className="line-clamp-1 text-xs text-oh-subtle">{proxy.set}</span> : null}
+      </button>
+
+      <div className="flex shrink-0 items-center gap-1 rounded-full bg-oh-muted p-0.5">
+        <button
+          type="button"
+          onClick={() => onQuantityChange(proxy.cardId, Math.max(0, proxy.quantity - 1))}
+          aria-label={proxy.quantity <= 1 ? `Quitar ${proxy.name}` : `Una copia menos de ${proxy.name}`}
+          className={cn(
+            "oh-press flex items-center justify-center rounded-full text-oh-ink outline-none hover:bg-oh-surface focus-visible:ring-2 focus-visible:ring-oh-gold",
+            stepSize,
+          )}
+        >
+          <Minus className="h-4 w-4" aria-hidden />
+        </button>
+        <span
+          key={proxy.quantity}
+          aria-live="polite"
+          className="min-w-[1.75rem] text-center font-oh-mono text-sm font-semibold tabular-nums text-oh-ink animate-in fade-in zoom-in-75 duration-200 motion-reduce:animate-none"
+        >
+          {proxy.quantity}
+        </span>
+        <button
+          type="button"
+          onClick={() => onQuantityChange(proxy.cardId, proxy.quantity + 1)}
+          aria-label={`Una copia más de ${proxy.name}`}
+          className={cn(
+            "oh-press flex items-center justify-center rounded-full bg-oh-primary text-oh-on-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+            stepSize,
+          )}
+        >
+          <Plus className="h-4 w-4" aria-hidden />
+        </button>
+      </div>
+    </li>
+  );
+}

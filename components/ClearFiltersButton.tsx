@@ -1,5 +1,4 @@
 import { FilterX } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
@@ -24,27 +23,25 @@ export default function ClearFiltersButton({
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
-            variant="outline"
-            className={`gap-2 transition-all 
-
-              ${isMobile && "h-[40px]"}
-              
-              ${
-                isTouchable
-                  ? "cursor-pointer border-[#ef4444] opacity-1 hover:bg-destructive hover:text-destructive-foreground bg-[#ef4444] text-white"
-                  : "cursor-not-allowed opacity-[0.5]"
-              }
-              `}
+          <button
+            type="button"
+            aria-label={isMobile ? t("filters.clear") : undefined}
+            className={`oh-press inline-flex shrink-0 items-center justify-center gap-2 rounded-full border text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold ${
+              isMobile ? "h-10 w-10" : "h-10 px-4"
+            } ${
+              isTouchable
+                ? "cursor-pointer border-transparent bg-oh-live-soft text-oh-live hover:brightness-95"
+                : "cursor-not-allowed border-oh-border bg-oh-surface text-oh-faint"
+            }`}
             onClick={() => {
               clearFilters();
             }}
           >
-            <FilterX className="h-4 w-4" />
+            <FilterX className="h-4 w-4" aria-hidden />
             {!isMobile && <span>{t("filters.clear")}</span>}
-          </Button>
+          </button>
         </TooltipTrigger>
-        <TooltipContent>
+        <TooltipContent className="font-oh-sans">
           <p>{t("filters.clearHint")}</p>
         </TooltipContent>
       </Tooltip>

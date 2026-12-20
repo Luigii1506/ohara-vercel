@@ -1,0 +1,138 @@
+"use client";
+
+import { Eye, FolderOpen, Globe, Lock, LogOut, Pencil, Plus, Share2, Trash2, UserPlus } from "lucide-react";
+import type { ActionItem } from "@/components/oh";
+import { cn } from "@/lib/utils";
+import type { UserList } from "@/types";
+import { getListPurposeLabel } from "@/lib/lists/purpose";
+
+/**
+ * Lo que comparten la tarjeta de carpeta de celular y la de escritorio (CollectionCard.tsx elige):
+ * permisos (qué acciones salen), el menú ⋯ y piezas chicas (muestra de color, «de Ana · Editor»).
+ */
+
+export interface CollectionCardProps {
+  list: UserList;
+  onView: (list: UserList) => void;
+  onAddCards: (list: UserList) => void;
+  onEdit: (list: UserList) => void;
+  onShare: (list: UserList) => void;
+  onDelete: (list: UserList) => void;
+  /** Dar acceso a otra persona (solo el dueño). */
+  onShareAccess?: (list: UserList) => void;
+  /** Salir de una carpeta que me compartieron. */
+  onLeave?: (list: UserList) => void;
+  onPreview: (list: UserList) => void;
+  formatCurrency: (value: number, currency?: string | null, listForCurrency?: UserList | null) => string;
+  /** Posición en la lista: entrada escalonada (oh-rise). */
+  index?: number;
+}
+
+export function useCollectionCardModel(props: CollectionCardProps) {
+  const { list, onAddCards, onEdit, onShare, onDelete, onShareAccess, onLeave, onPreview, formatCurrency } = props;
+  // Mía o compartida (lib/lists/access.ts): qué botones salen. El servidor lo vuelve a revisar.
+  const role = list.access?.role ?? "OWNER";
+  const isMine = role === "OWNER";
+  const canEditCards = role === "OWNER" || role === "ADMIN" || role === "EDIT";
+  const canEditSettings = role === "OWNER" || role === "ADMIN";
+  const sharedBy = !isMine ? list.access?.owner ?? null : null;
+  const cardCount = list._count?.cards || 0;
+  const hasValue = list.totalValue !== undefined && list.totalValue > 0;
+  const value = hasValue ? formatCurrency(list.totalValue!, list.currency, list) : null;
+
+  const items: ActionItem[] = [
+    { label: "Vista rápida", icon: <Eye className="h-[18px] w-[18px]" />, onSelect: () => onPreview(list) },
+  ];
+  if (canEditCards) {
+    items.push({ label: "Agregar cartas", icon: <Plus className="h-[18px] w-[18px]" />, onSelect: () => onAddCards(list) });
+  }
+  if (isMine && onShareAccess && !list.isCollection) {
+    items.push({
+      label: "Dar acceso",
+      hint: "Invitar por correo",
+      icon: <UserPlus className="h-[18px] w-[18px]" />,
+      onSelect: () => onShareAccess(list),
+    });
+  }
+  items.push({
+    label: "Copiar enlace",
+    hint: list.isPublic ? undefined : "Privada",
+    icon: <Share2 className="h-[18px] w-[18px]" />,
+    onSelect: () => onShare(list),
+  });
+  if (canEditSettings) {
+    items.push({ label: "Editar", icon: <Pencil className="h-[18px] w-[18px]" />, onSelect: () => onEdit(list) });
+  }
+  if (!isMine && onLeave && !list.masterSetCode) {
+    items.push({
+      label: "Salir de la carpeta",
+      tone: "danger",
+      icon: <LogOut className="h-[18px] w-[18px]" />,
+      onSelect: () => onLeave(list),
+    });
+  }
+  if (isMine && list.isDeletable) {
+    items.push({
+      label: "Eliminar",
+      tone: "danger",
+      icon: <Trash2 className="h-[18px] w-[18px]" />,
+      onSelect: () => onDelete(list),
+    });
+  }
+
+  return {
+    isMine,
+    canEditCards,
+    sharedBy,
+    cardCount,
+    value,
+    purposeLabel: getListPurposeLabel(list.purpose),
+    items,
+  };
+}
+
+/** Muestra de color de la carpeta con el ícono de carpeta encima. */
+export function FolderSwatch({ color, className }: { color?: string | null; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl",
+        color ? "text-white" : "bg-oh-gold-soft text-oh-gold-ink",
+        className,
+      )}
+      style={color ? { backgroundColor: color } : undefined}
+    >
+      {color ? <span className="absolute inset-0 bg-gradient-to-br from-white/25 via-transparent to-black/15" /> : null}
+      <FolderOpen className="relative h-[22px] w-[22px]" strokeWidth={2} />
+    </span>
+  );
+}
+
+export function VisibilityBadgeIcon({ isPublic }: { isPublic: boolean }) {
+  return isPublic ? <Globe className="h-3 w-3" aria-hidden /> : <Lock className="h-3 w-3" aria-hidden />;
+}
+
+/** «de Ana · Editor» de una carpeta que me compartieron. */
+export function SharedByLine({
+  owner,
+  roleLabel,
+  className,
+}: {
+  owner: { name: string; image: string | null };
+  roleLabel?: string;
+  className?: string;
+}) {
+  return (
+    <span className={cn("flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-oh-gold-ink", className)}>
+      {owner.image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={owner.image} alt="" className="h-4 w-4 shrink-0 rounded-full object-cover" />
+      ) : null}
+      <span className="truncate">
+        de <b className="font-semibold">{owner.name.split(" ")[0]}</b>
+        {roleLabel ? ` · ${roleLabel}` : ""}
+      </span>
+    </span>
+  );
+}

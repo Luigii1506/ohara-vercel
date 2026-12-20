@@ -1,26 +1,22 @@
 "use client";
 
-import { X, Layers, RotateCcw, Printer, Minus, Plus, Eye } from "lucide-react";
-import { useState, useRef } from "react";
-import { Button } from "@/components/ui/button";
-import { Oswald } from "next/font/google";
+import { Layers, Printer, RotateCcw } from "lucide-react";
+import { useState } from "react";
 import { DeckCard, CardWithCollectionData } from "@/types";
-import { getOptimizedImageUrl } from "@/lib/imageOptimization";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Button, EmptyState, Sheet } from "@/components/oh";
 import ProxyCardPreviewDrawer from "./ProxyCardPreviewDrawer";
-import BaseDrawer from "@/components/ui/BaseDrawer";
-import PrintLanguageToggle from "@/components/print-queue/PrintLanguageToggle";
 import { usePrintQueueStore } from "@/store/printQueueStore";
+import {
+  PrintLanguageSegmented,
+  ProxySelectedRow,
+  cardsLabel,
+  sheetsLabel,
+} from "./ProxySelectedList";
 
-const oswald = Oswald({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-});
+/**
+ * Lista de proxies elegidas en CELULAR (Noir & Oro, F4): hoja de pantalla completa que se abre desde la barra
+ * fija de abajo. En escritorio esto es el panel lateral (ProxySelectedPanel).
+ */
 
 interface ProxiesDrawerProps {
   isOpen: boolean;
@@ -39,14 +35,12 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
   onGeneratePDF,
   allCards = [],
 }) => {
-  const [showLargeImage, setShowLargeImage] = useState(false);
   const [selectedCard, setSelectedCard] = useState<DeckCard | null>(null);
   const [selectedFullCard, setSelectedFullCard] =
     useState<CardWithCollectionData | null>(null);
   const [selectedBaseCard, setSelectedBaseCard] =
     useState<CardWithCollectionData | null>(null);
   const [isCardPreviewOpen, setIsCardPreviewOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
   const printLanguage = usePrintQueueStore((state) => state.printLanguage);
   const setPrintLanguage = usePrintQueueStore(
     (state) => state.setPrintLanguage
@@ -107,203 +101,83 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
     setIsCardPreviewOpen(true);
   };
 
+  const empty = proxies.length === 0;
+
   return (
     <>
-      <BaseDrawer isOpen={isOpen} onClose={onClose} maxHeight="92vh">
-          {/* Header */}
-          <div className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 pb-4 pt-1">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-purple-100 flex-shrink-0">
-                    <Layers className="w-6 h-6 text-purple-600" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h2 className="truncate text-base font-bold text-slate-900">
-                      Proxy Builder
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      {totalCards} {totalCards === 1 ? "card" : "cards"}{" "}
-                      selected
-                    </p>
-                  </div>
-                </div>
-              </div>
-              <button
-                onClick={onClose}
-                className="flex-shrink-0 rounded-full border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-50 active:scale-95"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {/* Stats Bar */}
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-3">
-                {/* Total Cards */}
-                <div className="flex items-center gap-1.5 bg-purple-100 px-2.5 py-1.5 rounded-lg">
-                  <Layers className="h-4 w-4 text-purple-600" />
-                  <span className="text-sm font-bold text-purple-700">
-                    {totalCards}
-                  </span>
-                  <span className="text-xs text-purple-500">proxies</span>
-                </div>
-
-                {/* Pages estimate */}
-                <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-lg">
-                  <span className="text-sm font-bold text-slate-700">
-                    {Math.ceil(totalCards / 9)}
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    {Math.ceil(totalCards / 9) === 1 ? "page" : "pages"}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <PrintLanguageToggle
+      <Sheet
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        full
+        title="Tus proxies"
+        description={
+          <span className="font-oh-mono tabular-nums">
+            {cardsLabel(totalCards)} · {sheetsLabel(totalCards)}
+          </span>
+        }
+        footer={
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() => setProxies([])}
+              disabled={empty}
+              className="flex-1"
+            >
+              <RotateCcw className="h-[18px] w-[18px]" aria-hidden />
+              Vaciar
+            </Button>
+            <Button
+              size="lg"
+              onClick={() => {
+                onClose();
+                setTimeout(onGeneratePDF, 350);
+              }}
+              disabled={empty}
+              className="flex-[1.6]"
+            >
+              <Printer className="h-[18px] w-[18px]" aria-hidden />
+              Generar PDF
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-semibold text-oh-subtle">Idioma de impresión</span>
+            <PrintLanguageSegmented
               value={printLanguage}
               onChange={setPrintLanguage}
-              className="mt-3"
+              size="md"
+              full
             />
           </div>
 
-          {/* Scrollable Content */}
-          <div
-            className="overflow-y-auto overflow-x-hidden px-4 pb-4"
-            style={{ maxHeight: "calc(92vh - 250px)" }}
-            ref={containerRef}
-          >
-            {proxies.length === 0 ? (
-              <div className="flex items-center justify-center py-8">
-                <div className="max-w-sm mx-auto text-center p-8">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-purple-100 flex items-center justify-center">
-                    <Layers className="h-8 w-8 text-purple-600" />
-                  </div>
-                  <h3 className="text-lg font-bold text-slate-900 mb-2">
-                    No Proxies Yet
-                  </h3>
-                  <p className="text-sm text-slate-500 leading-relaxed">
-                    Click on cards to add them to your proxy list for printing.
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                {proxies.map((proxy, index) => (
-                  <div
-                    key={`${proxy.cardId}-${index}`}
-                    onClick={() => openCardPreview(proxy)}
-                    className="cursor-pointer"
-                  >
-                    <div className="rounded-xl shadow-sm bg-white border border-slate-100 p-1.5 relative transition-all hover:shadow-md active:scale-[0.98]">
-                      <div className="aspect-[3/4] relative overflow-hidden rounded-lg">
-                        <img
-                          src={getOptimizedImageUrl(proxy.src, "small")}
-                          alt={proxy.name}
-                          className="w-full h-full object-cover"
-                          loading={index < 12 ? "eager" : "lazy"}
-                        />
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openCardPreview(proxy);
-                          }}
-                          className="absolute top-0 right-0 bg-white/90 backdrop-blur-sm text-gray-600 rounded-tr-lg rounded-bl-lg p-1.5 z-10 border-l border-b border-gray-200 hover:bg-white hover:text-gray-900 active:scale-95 transition-all"
-                          aria-label="View card details"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                      {/* <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <div className="mt-1.5 text-center">
-                              <span
-                                className={`${oswald.className} text-[10px] font-medium text-slate-700`}
-                              >
-                                {proxy.code}
-                              </span>
-                            </div>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>{proxy.set}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider> */}
-
-                      {/* Quantity Control Bar - CardWithBadges style */}
-                      <div className="mt-1.5">
-                        <div className="flex items-center justify-between bg-gray-900 text-white rounded-lg px-2 py-1">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleQuantityChange(
-                                proxy.cardId,
-                                proxy.quantity - 1
-                              );
-                            }}
-                            className="h-7 w-7 rounded-md bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all"
-                          >
-                            <Minus className="h-4 w-4" />
-                          </button>
-
-                          <div className="flex items-center justify-center">
-                            <span className="text-white font-bold text-base">
-                              {proxy.quantity}
-                            </span>
-                          </div>
-
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleQuantityChange(
-                                proxy.cardId,
-                                proxy.quantity + 1
-                              );
-                            }}
-                            className="h-7 w-7 rounded-md bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all"
-                          >
-                            <Plus className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Footer with action buttons */}
-          <div className="sticky bottom-0 bg-white border-t border-gray-200 p-4 shadow-lg">
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="lg"
-                type="button"
-                className="flex-1 h-12 text-red-600 border-2 border-red-300 hover:bg-red-50 font-semibold rounded-xl"
-                onClick={() => setProxies([])}
-                disabled={proxies.length === 0}
-              >
-                <RotateCcw className="h-4 w-4 mr-1.5" />
-                Clear
-              </Button>
-
-              <Button
-                onClick={() => {
-                  onClose();
-                  setTimeout(onGeneratePDF, 350);
-                }}
-                disabled={proxies.length === 0}
-                size="lg"
-                className="flex-1 h-12 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl disabled:opacity-50"
-              >
-                <Printer className="h-4 w-4 mr-1.5" />
-                Generate PDF
-              </Button>
-            </div>
-          </div>
-      </BaseDrawer>
+          {empty ? (
+            <EmptyState
+              icon={<Layers className="h-6 w-6" aria-hidden />}
+              title="Aún no eliges cartas"
+              description="Toca cartas del catálogo para sumarlas a tu hoja de impresión."
+            />
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {proxies.map((proxy, index) => (
+                <ProxySelectedRow
+                  key={proxy.cardId}
+                  proxy={proxy}
+                  index={index}
+                  touch
+                  onOpen={() => openCardPreview(proxy)}
+                  onPreview={() => openCardPreview(proxy)}
+                  onQuantityChange={handleQuantityChange}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      </Sheet>
 
       {/* Card Preview Drawer */}
       <ProxyCardPreviewDrawer

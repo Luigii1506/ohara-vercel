@@ -481,7 +481,13 @@ las 10 páginas sueltas en /admin eran confusas.
     Nunca `zinc-*`, `dark:`, `text-white` ni hex sueltos (salvo colores del juego y lo que va sobre video `bg-black`).
     Dentro de `bg-st-primary` todo va en `st-on-primary` (en Noche la tinta es clara).
   - **Prohibido en `/studio`**: `rounded-3xl`, inputs/selects `rounded-full`, `max-w-3xl` para tablas/listas, gradientes de fondo, emojis como íconos, o repetir `<h1>` dentro de la página (`StudioShell` es dueño del encabezado).
-  - Usar siempre las primitivas de `@/components/studio/ui` (`StudioPage`, `StudioToolbar`, `StudioCard`, `StudioButton`, `StudioInput`, `StudioSearchInput`, `StudioSelect`, `StudioSegmented`, `StudioTabs`, `StudioBadge`, `StudioBanner`, `StudioStat`, `StudioEmpty`).
+  - **v2.1 = el layout** (dueño 2026-12-20, tras comparar «Hoy» vs «Propuesta» vista por vista; doc §6.1): encabezado de UNA
+    línea (título · pestañas con raya oro · píldoras; la descripción va de tooltip); un solo estilo de pestañas (raya oro);
+    filtros en UNA barra = buscador → `StudioChips` con conteo → a la derecha vista (`StudioSegmented`)/orden/refrescar;
+    UN solo `primary` por pantalla (en filas `secondary`/`ghost`); seleccionado = borde oro + halo (variante `gold`),
+    nunca relleno de tinta; avisos con `StudioAlerts` (uno + «+N avisos»; lo que dice una píldora no se repite); cifras en
+    `StudioStatStrip`; números comparables en `StudioTable`. Sin «← Volver» ni pestañas propias en la vista.
+  - Usar siempre las primitivas de `@/components/studio/ui` (`StudioPage`, `StudioToolbar`, `StudioCard`, `StudioButton`, `StudioInput`, `StudioSearchInput`, `StudioSelect`, `StudioChips`, `StudioSegmented`, `StudioTabs`, `StudioBadge`, `StudioBanner`, `StudioAlerts`, `StudioStat`, `StudioStatStrip`, `StudioTable`, `StudioDivider`, `StudioEmpty`).
 - **Marco** (`components/studio/StudioShell.tsx`, `app/studio/layout.tsx`):
   - Barra lateral en escritorio; abajo en celular, con «Más» para el resto.
   - SIN el NavBar de cartas: `ClientLayout` lo salta en `/studio`.
@@ -494,7 +500,7 @@ las 10 páginas sueltas en /admin eran confusas.
   - En escritorio la mesa de control (`LiveDeskClient embedded`) va al centro con 5 pestañas limpias: **Cartas** (carga directa ordenada como `/card-list` + selector de set + filtros), **Encuestas** (compositor rápido + chips 1-clic + historial plegable), **Contadores**, **Juegos** (`Duelo 1vs1` y `Break de colores`) y **Efectos** (efectos en pantalla, sonidos rápidos y clips propios).
   - Al lado va el riel colapsable `LiveQueueRail` (en `LiveStreamClient.tsx`) dedicado 100% a la **Fila de compras**, con vista rápida del chat bajo demanda desde el botón «Chat».
   - En celular y tablet hay un selector simple de 2 vistas: **Fila de compras** · **En pantalla**. Las partes quedan montadas.
-  - La sección es «immersive»: la barra lateral queda solo con íconos y en celular hay menú ⋯ en vez de barra de abajo,
+  - La sección es «immersive»: encabezado compacto (la barra lateral NO se colapsa sola: abierta o colapsada la decide el dueño y se recuerda en `localStorage["ohara-studio-sidebar-collapsed"]`, dueño 2026-12-20) y en celular hay menú ⋯ en vez de barra de abajo,
     porque la mesa trae la suya.
 - **Links viejos**: `/admin/live-desk`, `/admin/live-stream` (→ la pantalla del live), `/admin/mystery`, `/admin/ventas`, `/admin/clientes`,
   `/admin/live-assistant`, `/admin/live-voz` y `/admin/live-scan` redirigen a su lugar en `next.config.mjs`.
@@ -711,7 +717,8 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   Pestañas en el orden de trabajo (`?tab=`, al abrir se elige sola; el botón «Empaque» de la barra lleva a Pedidos → Empaque
   `?channel=mystery`, dueño 2026-12-17: un solo lugar para empacar; `?tab=empaque` redirige): Agregar (carpeta | catálogo | **Sobres y productos**:
   premio que no es carta —sobre sellado OP13, EB05…— con nombre, código (OPCIONAL desde 2026-12-19: sin él no se pinta el
-  recuadro del código), imagen por link, valor MXN y cantidad; `op: add_product`
+  recuadro del código), imagen por link, valor MXN (OPCIONAL desde 2026-12-20: sin valor no sale «Vale ≈ $» en el overlay
+  ni en /mystery y cuenta como normal) y cantidad; `op: add_product`
   → `addMysteryProduct`: filas sin `cardId` ni carpeta, `rarity = MYSTERY_PRODUCT_RARITY` ("Sellado"), entran `AVAILABLE`, sin
   avisos de repetidas; overlay, carrusel y /mystery pintan su imagen completa (`object-contain`); `?folder=…#armar`) ·
   Cartas (filtros, «La tengo») · **Overlay** (TODO lo de pantalla, decisión del dueño 2026-12-15: vista previa + compras de

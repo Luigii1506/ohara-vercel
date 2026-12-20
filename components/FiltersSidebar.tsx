@@ -2,7 +2,7 @@
 
 import React, { forwardRef } from "react";
 import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button as OhButton, IconButton } from "@/components/oh/primitives";
 import MultiSelect, { Option } from "./MultiSelect";
 import { oneLabel } from "./filterLabel";
 import SingleSelect from "./SingleSelect";
@@ -215,22 +215,25 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
             {setStandardLegalOnly && (
               <button
                 type="button"
+                aria-pressed={!!standardLegalOnly}
                 onClick={() => setStandardLegalOnly(!standardLegalOnly)}
                 className={
-                  "flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors " +
+                  "oh-press flex h-11 items-center gap-2.5 rounded-full border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold " +
                   (standardLegalOnly
-                    ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-300"
-                    : "border-white/15 bg-white/5 text-white/70 hover:bg-white/10")
+                    ? "border-transparent bg-oh-gold-soft text-oh-gold-ink hover:brightness-95"
+                    : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30 hover:bg-oh-muted/60")
                 }
               >
                 <span
                   className={
-                    "h-3.5 w-3.5 rounded border " +
+                    "flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-200 " +
                     (standardLegalOnly
-                      ? "border-emerald-400 bg-emerald-400"
-                      : "border-white/40")
+                      ? "border-oh-primary bg-oh-primary text-oh-on-primary"
+                      : "border-oh-border bg-oh-surface")
                   }
-                />
+                >
+                  {standardLegalOnly ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
+                </span>
                 Solo legal (Standard)
               </button>
             )}
@@ -341,19 +344,19 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
     if (variant === "inline") {
       return (
         <div
-          className="flex h-full w-full flex-col bg-white border-r border-slate-200"
+          className="flex h-full w-full flex-col border-r border-oh-border bg-oh-surface font-oh-sans text-oh-ink"
           ref={ref}
         >
           {hideHeader ? null : (
-          <div className="px-3 py-2.5 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
-            <h2 className="text-sm font-semibold text-slate-700">Filtros</h2>
+          <div className="flex h-12 flex-shrink-0 items-center justify-between border-b border-oh-border px-4">
+            <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-oh-subtle">Filtros</h2>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={clearAll}
-                className="flex items-center gap-1 text-xs font-medium text-red-500 hover:text-red-600"
+                className="oh-press -mr-2 flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-oh-live transition-colors duration-200 hover:bg-oh-live-soft"
               >
-                <FilterX className="h-3.5 w-3.5" />
+                <FilterX className="h-3.5 w-3.5" aria-hidden />
                 Quitar
               </button>
             )}
@@ -368,53 +371,56 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
 
     return (
       <div
-        className="fixed inset-0 flex w-screen items-center justify-center p-4 backdrop-blur-md z-[99999]"
+        className="oh-fade fixed inset-0 z-[99999] flex w-screen items-center justify-center bg-black/40 p-4 backdrop-blur-[4px]"
         ref={ref}
         onClick={() => setIsOpen(false)}
       >
         <div
-          className="fixed inset-y-0 left-0 w-full max-w-[350px] bg-background border-border flex flex-col"
+          className="fixed inset-y-0 left-0 flex w-full max-w-[350px] flex-col border-r border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="p-4 border-b border-border flex items-center justify-between bg-black text-white">
-            <h2 className="text-xl font-semibold">Filtros</h2>
-            <button
-              type="button"
-              className="hover:bg-accent hover:text-accent-foreground p-2 rounded-md"
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-oh-border px-5 pb-4 pt-5">
+            <h2 className="font-oh-display text-[26px] leading-none tracking-[-0.01em] text-oh-ink">
+              Filtros
+            </h2>
+            <IconButton
+              aria-label="Cerrar"
+              tone="ghost"
+              size="sm"
+              className="bg-oh-muted text-oh-ink"
               onClick={() => setIsOpen(false)}
             >
-              <X className="h-7 w-7" />
-            </button>
+              <X className="h-[18px] w-[18px]" aria-hidden />
+            </IconButton>
           </div>
 
           {/* Contenedor de filtros con scroll */}
-          <div className="overflow-y-auto p-4 flex gap-4 justify-start flex-wrap items-center">
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-4 py-4">
             {filtersContent}
           </div>
 
           {/* Footer fijo */}
-          <div className="p-4 border-t border-border flex gap-2 flex-col flex-1 justify-end">
-            <Button
-              className={`w-full ${
+          <div className="flex shrink-0 gap-2 border-t border-oh-border bg-oh-raised px-4 py-4">
+            <OhButton
+              variant="secondary"
+              className={`flex-1 ${
                 hasActiveFilters
-                  ? "!bg-[#ef4444] opacity-1 cursor-pointer"
-                  : "opacity-[0.5] cursor-not-allowed"
+                  ? "text-oh-live"
+                  : "cursor-not-allowed opacity-45"
               }`}
-              size="lg"
               onClick={clearAll}
             >
-              <FilterX className="h-4 w-4" />
+              <FilterX className="h-4 w-4" aria-hidden />
               Quitar filtros
-            </Button>
-            <Button
-              className="w-full !bg-[#2463eb]"
-              size="lg"
+            </OhButton>
+            <OhButton
+              variant="primary"
+              className="flex-1"
               onClick={() => setIsOpen(false)}
             >
-              <X className="h-4 w-4" />
               Cerrar
-            </Button>
+            </OhButton>
           </div>
         </div>
       </div>

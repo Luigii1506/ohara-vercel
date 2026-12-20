@@ -533,7 +533,7 @@ function AddressPanel({
               {row.link?.alive && !row.link.confirmedAt ? <StudioBadge>Vence {shortDate(row.link.expiresAt)}</StudioBadge> : null}
             </div>
             <div className="flex flex-wrap gap-2">
-              <StudioButton size="sm" variant="primary" onClick={onCopy} disabled={busy === `copy:${row.customerId}`}>
+              <StudioButton size="sm" variant="secondary" onClick={onCopy} disabled={busy === `copy:${row.customerId}`}>
                 {busy === `copy:${row.customerId}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
                 Copiar link
               </StudioButton>

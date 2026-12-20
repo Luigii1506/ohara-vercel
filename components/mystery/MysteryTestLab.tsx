@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Flame, Loader2, MonitorPlay, Package, Play, RotateCcw, Search, ShoppingBag, Trash2, Zap } from "lucide-react";
-import { StudioBanner, StudioSegmented, studioButtonClass } from "@/components/studio/ui";
+import { StudioBanner, studioButtonClass, StudioChips, StudioSegmented } from "@/components/studio/ui";
 
 /**
  * Pestaña Overlay de /studio/mystery: vista previa del overlay (`<token>-sandbox`,
@@ -385,15 +385,14 @@ function CardPicker({ cards, busy, onPick }: { cards: TestLabCard[]; busy: strin
             className="h-8 w-full rounded-lg border border-st-border bg-st-surface pl-8 pr-2.5 text-xs text-st-ink outline-none transition focus:border-st-subtle/40 focus:ring-2 focus:ring-st-focus/10"
           />
         </div>
-        <StudioSegmented
-          size="xs"
+        <StudioChips
           value={filter}
           onChange={setFilter}
           options={[
-            { value: "all", label: `Todas ${count("all")}` },
-            { value: "hit", label: `Hits ${count("hit")}` },
-            { value: "good", label: `Buenas ${count("good")}` },
-            { value: "normal", label: `Normales ${count("normal")}` },
+            { value: "all", label: "Todas", count: count("all") },
+            { value: "hit", label: "Hits", count: count("hit") },
+            { value: "good", label: "Buenas", count: count("good") },
+            { value: "normal", label: "Normales", count: count("normal") },
           ]}
         />
       </div>

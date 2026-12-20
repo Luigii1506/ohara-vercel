@@ -1,27 +1,38 @@
+import { Badge } from "@/components/oh";
+import { cn } from "@/lib/utils";
 import type { ClaimBadge } from "./useListClaims";
 
-const TONE: Record<ClaimBadge["tone"], string> = {
-  held: "bg-amber-400 text-slate-950",
-  mine: "bg-emerald-500 text-white",
-  cart: "bg-fuchsia-500 text-white",
-};
+type Tone = "gold" | "ok" | "warn" | "neutral";
 
-/** Franja a media carta (carpeta / cuadrícula): no choca con el precio ni las esquinas. */
-export function ClaimRibbon({ badge }: { badge: ClaimBadge }) {
+/**
+ * Noir & Oro: el estado de venta va como insignia (no franja de color).
+ * En tu carrito / Pagando = oro · Tuya (pagada) = ok · Reservada / En revisión / Vendiéndose = warn.
+ */
+export function claimToneOf(badge: ClaimBadge): Tone {
+  if (badge.tone === "cart") return "gold";
+  if (badge.tone === "mine") {
+    if (badge.label === "En revisión") return "warn";
+    if (badge.label === "Pagando") return "gold";
+    return "ok";
+  }
+  if (badge.label === "No disponible") return "neutral";
+  return "warn";
+}
+
+/** Insignia de estado sobre la carta (carpeta / cuadrícula). Antes: franja a media carta. */
+export function ClaimRibbon({ badge, className }: { badge: ClaimBadge; className?: string }) {
   return (
-    <div
-      className={`pointer-events-none absolute inset-x-0 top-1/2 z-10 -translate-y-1/2 truncate px-1 py-1 text-center text-[10px] font-black uppercase leading-none tracking-[0.12em] shadow-md ${TONE[badge.tone]}`}
-    >
-      {badge.label}
-    </div>
+    <span className={cn("pointer-events-none absolute inset-x-0 top-1/2 z-10 flex -translate-y-1/2 justify-center px-1", className)}>
+      <ClaimChip badge={badge} className="max-w-full shadow-oh-card" />
+    </span>
   );
 }
 
-/** Chip chico (tabla / filas). */
-export function ClaimChip({ badge }: { badge: ClaimBadge }) {
+/** Chip (tabla / filas / esquinas de la carta). */
+export function ClaimChip({ badge, className }: { badge: ClaimBadge; className?: string }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${TONE[badge.tone]}`}>
-      {badge.label}
-    </span>
+    <Badge tone={claimToneOf(badge)} className={cn("h-5 min-w-0 overflow-hidden px-2 text-[10.5px]", className)}>
+      <span className="truncate">{badge.label}</span>
+    </Badge>
   );
 }

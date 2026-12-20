@@ -2,17 +2,9 @@
 
 import { useEffect } from "react";
 import { useSession } from "next-auth/react";
-import Image from "next/image";
+import type React from "react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import Logo from "@/public/assets/images/new_logo.png";
+import { ResponsiveModal } from "@/components/oh/overlays";
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -58,34 +50,38 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
     }
   }, [session, status, onClose]);
 
+  // Celular: hoja de abajo. Escritorio: diálogo chico al centro (ResponsiveModal).
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl border-none bg-white p-6 shadow-2xl sm:max-w-md sm:rounded-3xl sm:p-8">
-        <div className="flex flex-col items-center text-center">
-          <Image
-            src={Logo || "/placeholder.svg"}
-            height={120}
-            width={120}
-            alt="logo"
-            className="h-auto w-[80px] sm:w-[100px]"
-          />
-        </div>
+    <ResponsiveModal
+      open={isOpen}
+      onOpenChange={(open) => !open && onClose()}
+      title="Entrar a Ohara"
+      hideTitle
+      size="sm"
+    >
+      <div className="flex flex-col items-center px-1 pb-2 pt-2 text-center md:pt-4">
+        <span className="oh-rise font-oh-display text-[28px] font-semibold tracking-[0.18em] text-oh-ink">
+          OHARA<span className="text-oh-gold">.</span>
+        </span>
+        <h2
+          className="oh-rise mt-5 font-oh-display text-[26px] font-semibold leading-tight tracking-[-0.01em] text-oh-ink"
+          style={{ "--i": 1 } as React.CSSProperties}
+        >
+          Bienvenido a Ohara
+        </h2>
+        <p
+          className="oh-rise mt-2 max-w-xs text-[15px] leading-relaxed text-oh-subtle"
+          style={{ "--i": 2 } as React.CSSProperties}
+        >
+          Inicia sesión para guardar tus carpetas, tu colección y tus compras.
+        </p>
 
-        <DialogHeader className="space-y-2 pt-2">
-          <DialogTitle className="text-xl font-bold text-slate-900 text-center sm:text-2xl">
-            Bienvenido a OharaTCG
-          </DialogTitle>
-          <DialogDescription className="text-sm text-slate-500 text-center">
-            Inicia sesión para acceder a todas las funciones
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="pt-4">
-          <Button
-            variant="outline"
-            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-6 text-base font-semibold text-slate-900 shadow-sm transition-all hover:bg-slate-50 hover:shadow-md active:scale-[0.98] flex items-center justify-center gap-3"
-            onClick={() => popupCenter("/googleSignIn", "Sample Sign In")}
-          >
+        <button
+          type="button"
+          className="oh-press oh-rise mt-7 flex h-14 w-full items-center justify-center gap-3 rounded-full border border-oh-border bg-oh-surface px-5 text-base font-semibold text-oh-ink shadow-oh-xs outline-none transition-colors hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
+          style={{ "--i": 3 } as React.CSSProperties}
+          onClick={() => popupCenter("/googleSignIn", "Sample Sign In")}
+        >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               height="24"
@@ -111,14 +107,11 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
               />
               <path d="M1 1h22v22H1z" fill="none" />
             </svg>
-            Continuar con Google
-          </Button>
-        </div>
+          Continuar con Google
+        </button>
 
-        <p className="pt-4 text-center text-xs text-slate-400">
-          Al iniciar sesión, aceptas nuestros términos y condiciones
-        </p>
-      </DialogContent>
-    </Dialog>
+        <p className="mt-5 text-xs text-oh-faint">Al iniciar sesión, aceptas nuestros términos y condiciones</p>
+      </div>
+    </ResponsiveModal>
   );
 }

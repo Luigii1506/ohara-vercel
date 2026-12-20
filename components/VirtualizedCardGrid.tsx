@@ -9,9 +9,8 @@ import React, {
 } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CardWithCollectionData } from "@/types";
-import LazyImage from "@/components/LazyImage";
+import { CardTile, versionTag } from "@/components/card-list/CardTile";
 import { smartPrefetch } from "@/lib/imageOptimization";
-import { Plus, Check } from "lucide-react";
 
 interface VirtualizedCardGridProps {
   cards: Array<{
@@ -134,13 +133,14 @@ const VirtualizedCardGrid: React.FC<VirtualizedCardGridProps> = ({
   // Plus info section height (~44px for stacked code/price)
   const rowHeight = useMemo(() => {
     if (containerWidth === 0) return 200;
-    const gap = 8; // gap-2 = 8px
-    const cardWidth = (containerWidth - gap * (columns - 1)) / columns;
+    const gapX = 10; // gap-x-2.5
+    const rowGap = 16; // pb-4 entre filas
+    const cardWidth = (containerWidth - gapX * (columns - 1)) / columns;
     // aspect-[2.5/3.5] means width/height = 2.5/3.5, so height = width * (3.5/2.5) = width * 1.4
     const imageHeight = cardWidth * 1.4;
-    const infoSectionHeight = 44; // px-2 py-1.5 with stacked text-xs lines
+    const infoSectionHeight = 58; // CardTile: nombre + precio + código apilados
     const cardHeight = imageHeight + infoSectionHeight;
-    return Math.ceil(cardHeight + gap);
+    return Math.ceil(cardHeight + rowGap);
   }, [containerWidth, columns]);
 
   const rowVirtualizer = useVirtualizer({
@@ -187,71 +187,30 @@ const VirtualizedCardGrid: React.FC<VirtualizedCardGridProps> = ({
 
       const cardKey = String(card.id);
       const isInCollection = collectionCardIds?.has(cardKey);
-      const collectionQty = collectionCardIds?.get(cardKey);
-      const isAdding = addingToCollection?.has(cardKey);
 
       return (
-        <div
+        <CardTile
           key={card._id || card.id}
-          onClick={() => onCardClick(card, baseCard)}
-          onMouseEnter={() =>
-            card.src && smartPrefetch(card.src, "large", true)
+          src={card.src}
+          name={baseCard.name ?? card.name}
+          code={baseCard.code}
+          price={priceValue !== null ? priceText : null}
+          tag={card.id !== baseCard.id ? versionTag(card.alternateArt) : null}
+          priority={globalIndex < priorityLimit}
+          imageSize={imageSize}
+          index={globalIndex}
+          inCollection={Boolean(isInCollection)}
+          onToggleCollection={
+            onAddToCollection ? (event) => onAddToCollection(String(card.id), event) : undefined
           }
+          onClick={() => onCardClick(card, baseCard)}
+          onMouseEnter={() => card.src && smartPrefetch(card.src, "large", true)}
           onTouchStart={() => {
             card.src && smartPrefetch(card.src, "large", true);
             setTouchedCardId(card.id);
           }}
           onTouchEnd={() => setTouchedCardId(null)}
-          onTouchCancel={() => setTouchedCardId(null)}
-          onContextMenu={(e) => e.preventDefault()}
-          className="w-full cursor-pointer max-w-[450px]"
-        >
-          <div className="border rounded-lg shadow bg-white justify-center items-center flex flex-col overflow-hidden">
-            <div className="relative w-full">
-              <LazyImage
-                src={card.src}
-                fallbackSrc="/assets/images/backcard.webp"
-                alt={card.name}
-                className="w-full"
-                priority={globalIndex < priorityLimit}
-                size={imageSize}
-              />
-              {/* Collection toggle button  aqui*/}
-              {onAddToCollection && (
-                <button
-                  onClick={(e) => onAddToCollection(String(card.id), e)}
-                  className={`absolute bottom-1 right-1 w-6 h-6 rounded-full flex items-center justify-center transition-all duration-150 shadow-md ${
-                    isInCollection
-                      ? "bg-emerald-500 text-white"
-                      : "bg-black/50 text-white/90 active:scale-90"
-                  }`}
-                >
-                  {isInCollection ? (
-                    <Check className="w-3.5 h-3.5" />
-                  ) : (
-                    <Plus className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              )}
-            </div>
-
-            {/* Info section - Code and Price (stacked, centered) */}
-            <div className="w-full px-2 py-2 flex flex-col items-center justify-center text-center flex-1">
-              {baseCard.code && (
-                <span className="text-xs font-bold text-gray-800 truncate max-w-full leading-tight">
-                  {baseCard.code}
-                </span>
-              )}
-              <span
-                className={`text-xs font-semibold leading-tight ${
-                  priceValue !== null ? "text-emerald-600" : "text-transparent"
-                }`}
-              >
-                {priceText}
-              </span>
-            </div>
-          </div>
-        </div>
+        />
       );
     },
     [
@@ -292,7 +251,7 @@ const VirtualizedCardGrid: React.FC<VirtualizedCardGridProps> = ({
               }}
             >
               <div
-                className="grid gap-2 pb-2"
+                className="grid gap-x-2.5 pb-4"
                 style={{
                   gridTemplateColumns: `repeat(${columns}, 1fr)`,
                 }}

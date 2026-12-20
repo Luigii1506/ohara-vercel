@@ -2,29 +2,44 @@
 import { usePathname } from "next/navigation";
 
 import React from "react";
-import { useState } from "react";
-import NavBar from "@/components/NavBar";
 import { I18nProvider } from "@/components/i18n/I18nProvider";
 import AnnouncementGate from "@/components/announcements/AnnouncementGate";
 import { RegionProvider } from "@/components/region/RegionProvider";
 import PrintQueueFab from "@/components/print-queue/PrintQueueFab";
+import { ThemeProvider } from "@/components/oh/theme";
+import { BottomTabs, TopBars, useShellState } from "@/components/oh/shell/AppShell";
 
 export default function ClientLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const pathname = usePathname() ?? "";
+  const shell = useShellState();
   // Verificar si la ruta actual es `/login`, cualquier ruta del seller o user-store
   const isLoginPage = pathname === "/login";
   const isSellerPage = pathname.startsWith("/seller");
   const isUserStorePage = pathname.startsWith("/user-store");
   const isOverlayPage = pathname.startsWith("/overlay");
-  // Ohara Studio trae su propio marco (barra lateral): sin el NavBar de cartas.
+  const isCheckoutPage = pathname.startsWith("/pago/");
+  // /admin: herramientas internas con su estilo de siempre → siempre en claro (en Noche se verían cajas blancas).
+  const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
+  // Ohara Studio trae su propio marco (barra lateral): sin la navegación de cartas.
   const isStudioPage = pathname === "/studio" || pathname.startsWith("/studio/");
 
-  if (isLoginPage || isSellerPage || isUserStorePage || isOverlayPage || isStudioPage) {
+  const outsideTheme = isLoginPage || isSellerPage || isUserStorePage || isOverlayPage || isStudioPage;
+  // Al navegar SIN recargar de una página pública en Noche a Studio/overlay, el tema se quedaría puesto en <html>:
+  // se quita aquí (ThemeProvider lo vuelve a poner al regresar).
+  // /login sí lleva el tema (es del diseño nuevo); seller/user-store/Studio/overlay no.
+  const clearTheme = outsideTheme && !isLoginPage;
+  React.useEffect(() => {
+    if (!clearTheme) return;
+    const root = document.documentElement;
+    root.removeAttribute("data-theme");
+    root.style.colorScheme = "";
+  }, [clearTheme]);
+
+  if (outsideTheme) {
     return (
       <RegionProvider>
         <I18nProvider>{children}</I18nProvider>
@@ -32,22 +47,27 @@ export default function ClientLayout({
     ); // Renderiza directamente los hijos si es login, seller o user-store
   }
 
+  // Noir & Oro (docs/DESIGN_NOIR_ORO.md F1): barra arriba (escritorio o celular), contenido que se desplaza
+  // y, en celular, pestañas abajo. Fondo, letra y color van aquí (no en <body>: el overlay de OBS es transparente).
   return (
-    <RegionProvider>
-      <I18nProvider>
-        <AnnouncementGate />
-        <main className={"h-[100dvh] w-full flex flex-col min-h-0"}>
-          <NavBar />
-
-          <section className="min-h-0 flex-1 flex flex-col-reverse md:flex-1 md:h-0 md:flex md:flex-row w-full">
-            {/* <SideNav /> */}
-            <section className="overflow-auto flex-1 flex min-h-0 w-full min-w-0 bg-[#f0ecdc]">
-              {children}
-            </section>
-          </section>
-        </main>
-        <PrintQueueFab />
-      </I18nProvider>
-    </RegionProvider>
+    <ThemeProvider paused={isAdminPage}>
+      <RegionProvider>
+        <I18nProvider>
+          <AnnouncementGate />
+          <main
+            data-oh-app=""
+            className="flex h-[100dvh] min-h-0 w-full flex-col bg-oh-bg font-oh-sans text-oh-ink antialiased"
+          >
+            <TopBars shell={shell} />
+            <section className="flex min-h-0 w-full min-w-0 flex-1 overflow-auto">{children}</section>
+            {/* En el pago no hay pestañas: la barra «Pagar» va abajo y nada distrae. */}
+            {isCheckoutPage ? null : (
+              <BottomTabs onMore={() => shell.setMoreOpen(true)} onLogin={() => shell.setLoginOpen(true)} />
+            )}
+          </main>
+          <PrintQueueFab />
+        </I18nProvider>
+      </RegionProvider>
+    </ThemeProvider>
   );
 }

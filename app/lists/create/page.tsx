@@ -1,11 +1,8 @@
 "use client";
 
 import React, { Suspense, useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { useUser } from "@/app/context/UserContext";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Button, DisplayTitle, IconButton } from "@/components/oh";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -16,17 +13,13 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  ChevronLeft,
-  ChevronRight,
   Plus,
   Minus,
   Lock,
   Globe,
   Check,
-  DollarSign,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { toast } from "react-toastify";
 import { showSuccessToast, showErrorToast } from "@/lib/toastify";
 import { FolderContainer } from "@/components/folder";
 import { GridCard } from "@/components/folder/types";
@@ -187,12 +180,12 @@ function CreateFolderPageContent() {
   };
 
   const colorOptions = [
-    { value: "#10B981", name: "Verde", bg: "bg-green-500" },
-    { value: "#3B82F6", name: "Azul", bg: "bg-blue-500" },
-    { value: "#8B5CF6", name: "Púrpura", bg: "bg-purple-500" },
-    { value: "#F59E0B", name: "Naranja", bg: "bg-orange-500" },
-    { value: "#EF4444", name: "Rojo", bg: "bg-red-500" },
-    { value: "#6B7280", name: "Gris", bg: "bg-gray-500" },
+    { value: "#10B981", name: "Verde" },
+    { value: "#3B82F6", name: "Azul" },
+    { value: "#8B5CF6", name: "Púrpura" },
+    { value: "#F59E0B", name: "Naranja" },
+    { value: "#EF4444", name: "Rojo" },
+    { value: "#6B7280", name: "Gris" },
   ];
 
   const purposeMeta: Record<
@@ -261,436 +254,367 @@ function CreateFolderPageContent() {
     return []; // No hay cartas en el preview
   };
 
+  const slotsPerPage = (formData.maxRows || 1) * (formData.maxColumns || 1);
+
+  const stepper = (
+    label: string,
+    name: "maxRows" | "maxColumns",
+    unit: [string, string],
+  ) => {
+    const value = formData[name];
+    return (
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-medium text-oh-ink">{label}</span>
+        <div className="flex items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface p-1">
+          <IconButton
+            aria-label={`Menos ${unit[1]}`}
+            tone="ghost"
+            onClick={() => handleNumberChange(name, Math.max(1, value - 1))}
+            disabled={value <= 1}
+          >
+            <Minus className="h-4 w-4" />
+          </IconButton>
+          <span className="min-w-[5.5rem] text-center text-sm text-oh-subtle" aria-live="polite">
+            <span className="font-oh-mono text-base font-semibold tabular-nums text-oh-ink">{value}</span>{" "}
+            {value === 1 ? unit[0] : unit[1]}
+          </span>
+          <IconButton
+            aria-label={`Más ${unit[1]}`}
+            tone="ghost"
+            onClick={() => handleNumberChange(name, Math.min(4, value + 1))}
+            disabled={value >= 4}
+          >
+            <Plus className="h-4 w-4" />
+          </IconButton>
+        </div>
+      </div>
+    );
+  };
+
+  const actions = (
+    <div className="flex gap-3">
+      <Button
+        variant="secondary"
+        className="flex-1"
+        onClick={() => router.push("/lists")}
+        disabled={isSubmitting}
+      >
+        Cancelar
+      </Button>
+      <Button
+        onClick={handleSubmit}
+        disabled={isSubmitting || !formData.name.trim()}
+        className="flex-[1.4]"
+      >
+        {isSubmitting ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            Creando...
+          </>
+        ) : (
+          <>
+            <FolderOpen className="h-4 w-4" aria-hidden />
+            Crear carpeta
+          </>
+        )}
+      </Button>
+    </div>
+  );
+
   return (
-    <div className="bg-gradient-to-br from-slate-50 to-slate-100 w-full">
-      <div className="flex h-full overflow-hidden">
-        {/* 📝 SIDEBAR IZQUIERDO - Formulario */}
-        <div className="bg-white w-[300px] md:w-[300px] lg:w-[400px] xl:w-[450px] flex-shrink-0 border-r border-slate-200 min-h-0 flex flex-col">
-          {/* Header del sidebar */}
-          <div className="border-b border-[#f5f5f5] py-4 px-5">
-            <div className="flex items-center gap-3">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => router.push("/lists")}
-                className="text-gray-600 hover:bg-gray-100 rounded-full w-10 h-10 p-0"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-              <div>
-                <h1 className="text-lg font-semibold text-gray-900">
-                  {currentPurposeMeta.pageTitle}
-                </h1>
-                <p className="text-xs text-gray-500">
-                  {currentPurposeMeta.pageSubtitle}
-                </p>
-              </div>
-            </div>
+    <div className="flex min-h-full w-full flex-col bg-oh-bg font-oh-sans text-oh-ink md:h-full md:flex-row md:overflow-hidden">
+      {/* Formulario. Celular: página completa con la barra de acciones fija abajo. Escritorio: panel a la izquierda. */}
+      <div className="flex min-h-0 w-full flex-col md:w-[400px] md:shrink-0 md:border-r md:border-oh-border md:bg-oh-surface lg:w-[440px]">
+        <div className="oh-rise flex items-center gap-3 px-4 pb-2 pt-5 md:border-b md:border-oh-border md:px-6 md:py-5">
+          <IconButton aria-label="Volver a carpetas" onClick={() => router.push("/lists")}>
+            <ArrowLeft className="h-5 w-5" />
+          </IconButton>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <DisplayTitle className="truncate text-[28px] md:text-[26px]">{currentPurposeMeta.pageTitle}</DisplayTitle>
+            <p className="text-[13px] text-oh-subtle">{currentPurposeMeta.pageSubtitle}</p>
           </div>
+        </div>
 
-          {/* Contenido del formulario */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-6">
-            {/* Información básica */}
-            <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <FolderOpen className="h-4 w-4 text-green-600" />
-                <h3 className="font-medium text-gray-900">
-                  Información Básica
-                </h3>
-              </div>
+        <div className="flex-1 space-y-7 px-4 py-5 md:overflow-y-auto md:px-6">
+          {/* Vista previa chica (solo celular): color, nombre y tamaño de página. */}
+          <MiniPreview
+            name={formData.name || currentPurposeMeta.previewName}
+            color={formData.color || "#10B981"}
+            rows={formData.maxRows || 3}
+            columns={formData.maxColumns || 3}
+          />
 
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="name"
-                    className="text-sm font-medium text-gray-700"
-                  >
-                    {currentPurposeMeta.nameLabel}
-                  </Label>
-                  <Input
-                    id="name"
-                    name="name"
-                    value={formData.name}
-                    onChange={handleInputChange}
-                    placeholder={currentPurposeMeta.namePlaceholder}
-                    required
-                    className="h-10"
-                  />
-                </div>
+          {/* Información básica */}
+          <FormSection icon={<FolderOpen className="h-4 w-4" />} title="Información básica" index={1}>
+            <label className="flex flex-col gap-2" htmlFor="name">
+              <span className="text-sm font-medium text-oh-ink">{currentPurposeMeta.nameLabel}</span>
+              <input
+                id="name"
+                name="name"
+                value={formData.name}
+                onChange={handleInputChange}
+                placeholder={currentPurposeMeta.namePlaceholder}
+                required
+                className={OH_FIELD}
+              />
+            </label>
 
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="description"
-                    className="text-sm font-medium text-gray-700"
-                  >
-                    Descripción (opcional)
-                  </Label>
-                  <Textarea
-                    id="description"
-                    name="description"
-                    value={formData.description}
-                    onChange={handleInputChange}
-                    placeholder={currentPurposeMeta.descriptionPlaceholder}
-                    className="min-h-[80px] resize-none"
-                    rows={3}
-                  />
-                </div>
+            <label className="flex flex-col gap-2" htmlFor="description">
+              <span className="text-sm font-medium text-oh-ink">Descripción (opcional)</span>
+              <textarea
+                id="description"
+                name="description"
+                value={formData.description}
+                onChange={handleInputChange}
+                placeholder={currentPurposeMeta.descriptionPlaceholder}
+                rows={3}
+                className="min-h-[96px] w-full resize-none rounded-2xl border border-oh-border bg-oh-surface px-4 py-3 text-base text-oh-ink outline-none transition-colors placeholder:text-oh-faint focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
+              />
+            </label>
 
-                {isAdmin ? (
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-gray-700">
-                      Propósito
-                    </Label>
-                    <div className="grid gap-2">
-                    {creatablePurposes.map((purpose) => (
-                        <Button
-                          key={purpose}
-                          type="button"
-                          variant={
-                            formData.purpose === purpose ? "default" : "outline"
-                          }
-                          onClick={() =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              purpose,
-                            }))
-                          }
-                          className={`h-11 justify-between ${
-                            formData.purpose === purpose
-                              ? "bg-slate-900 hover:bg-slate-800 text-white"
-                              : "text-slate-700 hover:bg-slate-50"
-                          }`}
-                        >
-                          <span>{LIST_PURPOSE_LABELS[purpose]}</span>
-                          {formData.purpose === purpose && (
-                            <Check className="h-4 w-4" />
-                          )}
-                        </Button>
-                      ))}
-                    </div>
-                    <p className="text-xs text-gray-500">
-                      General para binders, master sets y faltantes. Venta para
-                      stock comercial y seguimiento de cartas vendidas.
-                    </p>
-                  </div>
-                ) : null}
-              </div>
-            </div>
-
-            {/* Configuración del Grid */}
-            <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <LayoutGrid className="h-4 w-4 text-blue-600" />
-                <h3 className="font-medium text-gray-900">Tamaño de Páginas</h3>
-              </div>
-
-              <div className="space-y-4">
-                {/* Filas */}
-                <div className="space-y-3">
-                  <Label className="text-sm font-medium text-gray-700">
-                    Filas por página
-                  </Label>
-                  <div className="flex items-center gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        handleNumberChange(
-                          "maxRows",
-                          Math.max(1, formData.maxRows - 1)
-                        )
-                      }
-                      disabled={formData.maxRows <= 1}
-                      className="h-9 w-9 p-0 rounded-full"
-                    >
-                      <Minus className="h-4 w-4" />
-                    </Button>
-
-                    <div className="flex-1 text-center">
-                      <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
-                        <span className="text-lg font-semibold text-gray-900">
-                          {formData.maxRows}
-                        </span>
-                        <span className="text-sm text-gray-600 ml-1">
-                          {formData.maxRows === 1 ? "fila" : "filas"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        handleNumberChange(
-                          "maxRows",
-                          Math.min(4, formData.maxRows + 1)
-                        )
-                      }
-                      disabled={formData.maxRows >= 4}
-                      className="h-9 w-9 p-0 rounded-full"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Columnas */}
-                <div className="space-y-3">
-                  <Label className="text-sm font-medium text-gray-700">
-                    Columnas por página
-                  </Label>
-                  <div className="flex items-center gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        handleNumberChange(
-                          "maxColumns",
-                          Math.max(1, formData.maxColumns - 1)
-                        )
-                      }
-                      disabled={formData.maxColumns <= 1}
-                      className="h-9 w-9 p-0 rounded-full"
-                    >
-                      <Minus className="h-4 w-4" />
-                    </Button>
-
-                    <div className="flex-1 text-center">
-                      <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
-                        <span className="text-lg font-semibold text-gray-900">
-                          {formData.maxColumns}
-                        </span>
-                        <span className="text-sm text-gray-600 ml-1">
-                          {formData.maxColumns === 1 ? "columna" : "columnas"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        handleNumberChange(
-                          "maxColumns",
-                          Math.min(4, formData.maxColumns + 1)
-                        )
-                      }
-                      disabled={formData.maxColumns >= 4}
-                      className="h-9 w-9 p-0 rounded-full"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Resumen del Grid */}
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">
-                      <LayoutGrid className="h-5 w-5 text-white" />
-                    </div>
-                    <div>
-                      <div className="text-sm font-medium text-blue-900">
-                        Grid {formData.maxRows}×{formData.maxColumns}
-                      </div>
-                      <div className="text-xs text-blue-700">
-                        {(formData.maxRows || 1) * (formData.maxColumns || 1)}{" "}
-                        cartas por página
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Configuración adicional */}
-            <div className="space-y-6">
-              {/* Visibilidad */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <Globe className="h-4 w-4 text-blue-600" />
-                  <h3 className="font-medium text-gray-900">Visibilidad</h3>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <Button
-                    type="button"
-                    variant={formData.isPublic ? "default" : "outline"}
-                    onClick={() => handleSwitchChange("isPublic", true)}
-                    className={`flex items-center gap-2 h-12 ${
-                      formData.isPublic
-                        ? "bg-blue-600 hover:bg-blue-700 text-white"
-                        : "text-gray-700 hover:bg-gray-50"
-                    }`}
-                  >
-                    <Globe className="h-4 w-4" />
-                    <span className="font-medium">Pública</span>
-                    {formData.isPublic && <Check className="h-4 w-4 ml-auto" />}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={!formData.isPublic ? "default" : "outline"}
-                    onClick={() => handleSwitchChange("isPublic", false)}
-                    className={`flex items-center gap-2 h-12 ${
-                      !formData.isPublic
-                        ? "bg-gray-600 hover:bg-gray-700 text-white"
-                        : "text-gray-700 hover:bg-gray-50"
-                    }`}
-                  >
-                    <Lock className="h-4 w-4" />
-                    <span className="font-medium">Privada</span>
-                    {!formData.isPublic && (
-                      <Check className="h-4 w-4 ml-auto" />
-                    )}
-                  </Button>
-                </div>
-                <div className="text-xs text-gray-600 text-center bg-gray-50 rounded-lg py-2">
-                  {formData.isPublic
-                    ? "✨ Visible para toda la comunidad"
-                    : "🔒 Solo visible para ti"}
-                </div>
-              </div>
-
-              {/* Carpeta de venta: ocultar link de TCGplayer */}
-              {isAdmin ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between rounded-lg border border-gray-200 p-3">
-                    <div className="space-y-0.5 pr-3">
-                      <Label className="text-sm font-medium text-gray-900">
-                        Ocultar link de TCGplayer
-                      </Label>
-                      <p className="text-xs text-gray-500">
-                        Muestra solo tu precio, sin redirigir a TCGplayer. Ideal
-                        para carpetas de venta.
-                      </p>
-                    </div>
-                    <Switch
-                      checked={formData.hideTcgLink}
-                      onCheckedChange={(checked) =>
-                        handleSwitchChange("hideTcgLink", checked)
-                      }
-                      className="touch-manipulation"
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Moneda y precio de venta (solo admin) */}
-              {isAdmin ? <ListPricingFields value={pricing} onChange={setPricing} /> : null}
-
-              {/* Selector de color */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <Palette className="h-4 w-4 text-purple-600" />
-                  <Label className="text-sm font-medium text-gray-700">
-                    {currentPurposeMeta.colorLabel}
-                  </Label>
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  {colorOptions.map((color) => (
-                    <button
-                      key={color.value}
-                      type="button"
+            {isAdmin ? (
+              <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-oh-ink">Propósito</span>
+                <div role="radiogroup" aria-label="Propósito" className="grid gap-2">
+                  {creatablePurposes.map((purpose) => (
+                    <OptionTile
+                      key={purpose}
+                      active={formData.purpose === purpose}
                       onClick={() =>
                         setFormData((prev) => ({
                           ...prev,
-                          color: color.value,
+                          purpose,
                         }))
                       }
-                      className={`w-full h-12 rounded-lg border-2 flex items-center justify-center transition-all ${
-                        color.bg
-                      } ${
-                        formData.color === color.value
-                          ? "border-gray-900 scale-105 shadow-lg ring-2 ring-offset-2 ring-gray-900"
-                          : "border-gray-300 hover:border-gray-400 hover:scale-[1.02]"
-                      }`}
-                      title={color.name}
                     >
-                      {formData.color === color.value && (
-                        <Check className="h-6 w-6 text-white drop-shadow-sm" />
-                      )}
-                    </button>
+                      {LIST_PURPOSE_LABELS[purpose]}
+                    </OptionTile>
                   ))}
                 </div>
-                <div className="text-xs text-gray-600 text-center bg-gray-50 rounded-lg py-2">
-                  🎨 Selecciona el color que represente tu carpeta
-                </div>
+                <p className="text-[13px] leading-relaxed text-oh-subtle">
+                  General para binders, master sets y faltantes. Venta para stock comercial y seguimiento de cartas
+                  vendidas.
+                </p>
+              </div>
+            ) : null}
+          </FormSection>
+
+          {/* Tamaño de página */}
+          <FormSection icon={<LayoutGrid className="h-4 w-4" />} title="Tamaño de páginas" index={2}>
+            {stepper("Filas por página", "maxRows", ["fila", "filas"])}
+            {stepper("Columnas por página", "maxColumns", ["columna", "columnas"])}
+            <div className="flex items-center gap-3 rounded-2xl bg-oh-gold-soft p-3.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oh-gold text-oh-on-gold">
+                <LayoutGrid className="h-5 w-5" aria-hidden />
+              </span>
+              <div className="flex flex-col">
+                <span className="text-sm font-semibold text-oh-gold-ink">
+                  Grid <span className="font-oh-mono tabular-nums">{formData.maxRows}×{formData.maxColumns}</span>
+                </span>
+                <span className="text-[13px] text-oh-subtle">
+                  <span className="font-oh-mono tabular-nums">{slotsPerPage}</span> cartas por página
+                </span>
               </div>
             </div>
-          </div>
+          </FormSection>
 
-          {/* Botones de acción */}
-          <div className="border-t border-gray-200 p-5">
-            <div className="flex gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                className="flex-1"
-                onClick={() => router.push("/lists")}
-                disabled={isSubmitting}
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="button"
-                onClick={handleSubmit}
-                disabled={isSubmitting || !formData.name.trim()}
-                className="flex-1 bg-green-600 hover:bg-green-700"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Creando...
-                  </>
-                ) : (
-                  <>
-                    <FolderOpen className="h-4 w-4 mr-2" />
-                    Crear Carpeta
-                  </>
-                )}
-              </Button>
+          {/* Visibilidad */}
+          <FormSection icon={<Globe className="h-4 w-4" />} title="Visibilidad" index={3}>
+            <div role="radiogroup" aria-label="Visibilidad" className="grid grid-cols-2 gap-2">
+              <OptionTile active={formData.isPublic} onClick={() => handleSwitchChange("isPublic", true)}>
+                <Globe className="h-4 w-4" aria-hidden />
+                Pública
+              </OptionTile>
+              <OptionTile active={!formData.isPublic} onClick={() => handleSwitchChange("isPublic", false)}>
+                <Lock className="h-4 w-4" aria-hidden />
+                Privada
+              </OptionTile>
             </div>
-          </div>
-        </div>
+            <p className="flex items-center gap-2 text-[13px] text-oh-subtle">
+              {formData.isPublic ? (
+                <>
+                  <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden /> Visible para toda la comunidad
+                </>
+              ) : (
+                <>
+                  <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden /> Solo visible para ti
+                </>
+              )}
+            </p>
+          </FormSection>
 
-        {/* 📁 PREVIEW DERECHO - Carpeta en tiempo real */}
-        <div className="flex-1 min-h-0 flex flex-col">
-          <div className="flex-1 p-2 sm:p-4 sm:pt-0 sm:pl-0 sm:pr-0 sm:pb-4 flex flex-col">
-            <div className="flex-1 flex flex-col min-h-0">
-              {/* Preview de la carpeta */}
-              <div className="flex-1 min-h-0 flex items-center justify-center">
-                <div className="w-full h-full flex items-center justify-center">
-                  <FolderContainer
-                    name={formData.name || currentPurposeMeta.previewName}
-                    color={formData.color || "#10B981"}
-                    dimensions={folderDimensions}
-                    currentPage={currentPage}
-                    totalPages={0} // No hay páginas existentes en preview
-                    maxRows={formData.maxRows || 3}
-                    maxColumns={formData.maxColumns || 3}
-                    cardCount={0} // No hay cartas en preview
-                    createGrid={createGrid}
-                    getCardsForPage={getCardsForPage}
-                    isEditing={false} // Es solo preview
-                    onCardClick={() => {}} // No hay acciones en preview
-                    onPositionClick={() => {}} // No hay acciones en preview
-                    onDragHandlers={{
-                      onDragOver: () => {},
-                      onDragEnter: () => {},
-                      onDragLeave: () => {},
-                      onDrop: () => {},
-                    }}
-                    dragOverPosition={null}
-                    showInteriorPage={false}
-                  />
-                </div>
+          {/* Carpeta de venta: ocultar link de TCGplayer */}
+          {isAdmin ? (
+            <div className="flex items-center justify-between gap-4 rounded-2xl border border-oh-border bg-oh-surface p-4">
+              <div className="flex flex-col gap-1">
+                <Label className="text-sm font-semibold text-oh-ink">Ocultar link de TCGplayer</Label>
+                <p className="text-[13px] leading-relaxed text-oh-subtle">
+                  Muestra solo tu precio, sin redirigir a TCGplayer. Ideal para carpetas de venta.
+                </p>
               </div>
+              <Switch
+                checked={formData.hideTcgLink}
+                onCheckedChange={(checked) => handleSwitchChange("hideTcgLink", checked)}
+                className="touch-manipulation data-[state=checked]:bg-oh-primary data-[state=unchecked]:bg-oh-muted"
+              />
             </div>
+          ) : null}
+
+          {/* Moneda y precio de venta (solo admin) */}
+          {isAdmin ? <ListPricingFields value={pricing} onChange={setPricing} /> : null}
+
+          {/* Color */}
+          <FormSection icon={<Palette className="h-4 w-4" />} title={currentPurposeMeta.colorLabel} index={4}>
+            <div role="radiogroup" aria-label={currentPurposeMeta.colorLabel} className="flex flex-wrap gap-3">
+              {colorOptions.map((color) => {
+                const active = formData.color === color.value;
+                return (
+                  <button
+                    key={color.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={color.name}
+                    title={color.name}
+                    onClick={() =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        color: color.value,
+                      }))
+                    }
+                    className={`oh-press flex h-12 w-12 items-center justify-center rounded-full outline-none ring-offset-2 ring-offset-oh-bg focus-visible:ring-2 focus-visible:ring-oh-gold md:ring-offset-oh-surface ${
+                      active ? "scale-105 ring-2 ring-oh-ink" : "ring-1 ring-oh-border"
+                    }`}
+                    style={{ backgroundColor: color.value }}
+                  >
+                    {active ? <Check className="h-5 w-5 text-white drop-shadow-sm" strokeWidth={3} aria-hidden /> : null}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[13px] text-oh-subtle">Selecciona el color que represente tu carpeta</p>
+          </FormSection>
+        </div>
+
+        {/* Acciones: fijas abajo en celular, al pie del panel en escritorio. */}
+        <div className="oh-safe-b sticky bottom-0 z-10 border-t border-oh-border bg-oh-bg/90 backdrop-blur-xl md:static md:bg-oh-surface md:backdrop-blur-0">
+          <div className="px-4 py-3 md:px-6 md:py-4">{actions}</div>
+        </div>
+      </div>
+
+      {/* Vista previa en tiempo real (escritorio). */}
+      <div className="hidden min-h-0 flex-1 flex-col md:flex">
+        <div className="flex min-h-0 flex-1 items-center justify-center p-4 pl-0 pr-0 pt-0">
+          <div className="flex h-full w-full items-center justify-center">
+            <FolderContainer
+              name={formData.name || currentPurposeMeta.previewName}
+              color={formData.color || "#10B981"}
+              dimensions={folderDimensions}
+              currentPage={currentPage}
+              totalPages={0} // No hay páginas existentes en preview
+              maxRows={formData.maxRows || 3}
+              maxColumns={formData.maxColumns || 3}
+              cardCount={0} // No hay cartas en preview
+              createGrid={createGrid}
+              getCardsForPage={getCardsForPage}
+              isEditing={false} // Es solo preview
+              onCardClick={() => {}} // No hay acciones en preview
+              onPositionClick={() => {}} // No hay acciones en preview
+              onDragHandlers={{
+                onDragOver: () => {},
+                onDragEnter: () => {},
+                onDragLeave: () => {},
+                onDrop: () => {},
+              }}
+              dragOverPosition={null}
+              showInteriorPage={false}
+            />
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Campo de texto Noir & Oro (píldora, 16 px para que iOS no haga zoom). */
+const OH_FIELD =
+  "h-12 w-full rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none transition-colors placeholder:text-oh-faint focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
+
+function FormSection({
+  icon,
+  title,
+  index,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  index: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="oh-rise flex flex-col gap-3.5" style={{ "--i": index } as React.CSSProperties}>
+      <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">
+        <span aria-hidden>{icon}</span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function OptionTile({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={onClick}
+      className={`oh-press flex h-12 items-center gap-2 rounded-2xl border px-4 text-left text-[15px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold ${
+        active
+          ? "border-oh-gold bg-oh-gold-soft text-oh-gold-ink"
+          : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
+      }`}
+    >
+      {children}
+      {active ? <Check className="ml-auto h-4 w-4" aria-hidden /> : null}
+    </button>
+  );
+}
+
+/** Celular: en vez de la carpeta grande, una muestra chica con el color y la cuadrícula de la página. */
+function MiniPreview({ name, color, rows, columns }: { name: string; color: string; rows: number; columns: number }) {
+  return (
+    <div className="oh-rise flex items-center gap-4 rounded-2xl border border-oh-border bg-oh-surface p-4 shadow-oh-xs md:hidden">
+      <div
+        aria-hidden
+        className="grid h-[104px] w-[78px] shrink-0 gap-1 rounded-xl p-1.5 shadow-oh-card"
+        style={{
+          backgroundColor: color,
+          gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+          gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+        }}
+      >
+        {Array.from({ length: rows * columns }).map((_, index) => (
+          <span key={index} className="rounded-[3px] bg-white/30" />
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">Vista previa</span>
+        <span className="truncate font-oh-display text-xl leading-tight text-oh-ink">{name}</span>
+        <span className="text-[13px] text-oh-subtle">
+          <span className="font-oh-mono tabular-nums">
+            {rows}×{columns}
+          </span>{" "}
+          · <span className="font-oh-mono tabular-nums">{rows * columns}</span> cartas por página
+        </span>
       </div>
     </div>
   );
@@ -700,9 +624,9 @@ export default function CreateFolderPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
-          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm text-slate-600 shadow-sm">
-            <Loader2 className="h-4 w-4 animate-spin" />
+        <div className="flex min-h-[60vh] items-center justify-center bg-oh-bg font-oh-sans">
+          <div className="flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface px-5 py-4 text-sm text-oh-subtle shadow-oh-xs">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             Cargando creador de carpeta...
           </div>
         </div>

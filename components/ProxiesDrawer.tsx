@@ -1,61 +1,9 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { X, Check, Printer, FileDown } from "lucide-react";
 import { showSuccessToast, showErrorToast } from "@/lib/toastify";
-import BaseDrawer from "@/components/ui/BaseDrawer";
-
-// Simple Modal wrapper for desktop (avoids drag handler issues)
-const DesktopModal: React.FC<{
-  isOpen: boolean;
-  onClose: () => void;
-  children: React.ReactNode;
-  preventClose?: boolean;
-}> = ({ isOpen, onClose, children, preventClose }) => {
-  const [shouldRender, setShouldRender] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    if (isOpen) {
-      setShouldRender(true);
-      setTimeout(() => setIsVisible(true), 10);
-      document.body.style.overflow = "hidden";
-    } else {
-      setIsVisible(false);
-      setTimeout(() => setShouldRender(false), 300);
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
-
-  if (!shouldRender) return null;
-
-  return (
-    <>
-      {/* Backdrop */}
-      <div
-        className={`fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${
-          isVisible ? "opacity-100" : "opacity-0"
-        }`}
-        onClick={() => !preventClose && onClose()}
-      />
-      {/* Modal */}
-      <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 pointer-events-none">
-        <div
-          className={`w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl pointer-events-auto transition-all duration-300 ${
-            isVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
-          }`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {children}
-        </div>
-      </div>
-    </>
-  );
-};
+import { Button, ResponsiveModal } from "@/components/oh";
 
 // Declare jsPDF type for window
 declare global {
@@ -389,227 +337,174 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
 
   const isLoading = status === "loading";
 
-  // Content shared between mobile and desktop
+  const iconBubble = (tone: "gold" | "ok" | "live", icon: React.ReactNode) => (
+    <span
+      className={
+        "mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl " +
+        (tone === "gold"
+          ? "bg-oh-gold-soft text-oh-gold-ink"
+          : tone === "ok"
+            ? "bg-oh-ok-soft text-oh-ok"
+            : "bg-oh-live-soft text-oh-live")
+      }
+    >
+      {icon}
+    </span>
+  );
+
+  // Mismo contenido en celular (hoja que sube) y escritorio (diálogo centrado).
   const content = (
-    <div className="pt-3">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 pb-2">
-        <h2 className="text-xl font-bold text-slate-900">
-          Generar Proxies
-        </h2>
-        <button
-          onClick={handleClose}
-          disabled={isLoading}
-          className="p-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors disabled:opacity-50"
-        >
-          <X className="h-5 w-5" />
-        </button>
+    <div className="flex flex-col gap-4">
+      {/* Datos del mazo */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full bg-oh-muted px-3">
+          <span className="text-xs font-semibold text-oh-subtle">Mazo</span>
+          <span className="max-w-[180px] truncate text-[13px] font-semibold text-oh-ink sm:max-w-none">
+            {deckName}
+          </span>
+        </span>
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-oh-muted px-3">
+          <span className="text-xs font-semibold text-oh-subtle">Cartas</span>
+          <span className="font-oh-mono text-[13px] font-semibold tabular-nums text-oh-ink">
+            {totalCards}
+          </span>
+        </span>
       </div>
 
-      {/* Stats Bar */}
-      <div className="px-4 pb-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-lg">
-              <span className="text-xs font-semibold text-slate-500">Deck</span>
-              <span className="text-sm font-bold text-slate-900 truncate max-w-[180px] sm:max-w-none">
-                {deckName}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-lg">
-              <span className="text-xs font-semibold text-slate-500">
-                Cartas
-              </span>
-              <span className="text-sm font-bold text-slate-900 tabular-nums">
-                {totalCards}
-              </span>
-            </div>
-          </div>
+      {/* Sin generar */}
+      {status === "idle" && (
+        <div className="oh-rise py-6 text-center">
+          {iconBubble("gold", <Printer className="h-7 w-7" aria-hidden />)}
+          <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">PDF de proxies</h3>
+          <p className="block mx-auto mb-6 max-w-xs text-[15px] leading-relaxed text-oh-subtle">
+            Genera un PDF con todas las cartas listas para imprimir como proxies.
+          </p>
+          <Button onClick={generatePDF} size="lg" block>
+            <FileDown className="h-5 w-5" aria-hidden />
+            Generar PDF ({totalCards} cartas)
+          </Button>
         </div>
-      </div>
+      )}
 
-      {/* Content */}
-      <div className="px-4 pb-6">
-        {/* Idle state - Start button */}
-        {status === "idle" && (
-          <div className="text-center py-8">
-            <div className="w-20 h-20 mx-auto bg-violet-100 rounded-full flex items-center justify-center mb-4">
-              <Printer className="w-10 h-10 text-violet-600" />
-            </div>
-            <h3 className="text-lg font-semibold text-slate-900 mb-2">
-              PDF de Proxies
-            </h3>
-            <p className="text-sm text-slate-500 mb-6 max-w-xs mx-auto">
-              Genera un PDF con todas las cartas listas para imprimir como proxies.
-            </p>
-            <Button
-              onClick={generatePDF}
-              className="w-full h-12 bg-violet-500 hover:bg-violet-600 text-white font-semibold rounded-xl"
-            >
-              <FileDown className="w-5 h-5 mr-2" />
-              Generar PDF ({totalCards} cartas)
-            </Button>
+      {/* Generando */}
+      {status === "loading" && (
+        <div className="py-6 text-center">
+          <div className="relative mx-auto mb-4 h-16 w-16">
+            <div className="absolute inset-0 rounded-full border-4 border-oh-muted" />
+            <div
+              className="absolute inset-0 animate-spin rounded-full border-4 border-oh-gold"
+              style={{ borderTopColor: "transparent", borderRightColor: "transparent" }}
+            />
           </div>
-        )}
-
-        {/* Loading state */}
-        {status === "loading" && (
-          <div className="text-center py-8">
-            <div className="w-20 h-20 mx-auto mb-4 relative">
-              <div className="absolute inset-0 border-4 border-violet-100 rounded-full" />
-              <div
-                className="absolute inset-0 border-4 border-violet-500 rounded-full animate-spin"
-                style={{ borderTopColor: "transparent", borderRightColor: "transparent" }}
-              />
-            </div>
-            <h3 className="text-lg font-semibold text-slate-900 mb-2">
-              Generando PDF...
-            </h3>
-            <p className="text-sm text-slate-500 mb-4">
-              {progress.message}
-            </p>
-            {progress.total > 0 && (
-              <div className="max-w-xs mx-auto">
-                <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-violet-500 transition-all duration-300"
-                    style={{
-                      width: `${(progress.current / progress.total) * 100}%`,
-                    }}
-                  />
-                </div>
-                <p className="text-xs text-slate-400 mt-2">
-                  {progress.current} / {progress.total}
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Ready state - Download/Print buttons */}
-        {status === "ready" && (
-          <div className="text-center py-6">
-            {/* Desktop: Show PDF preview in iframe */}
-            {!isMobile && pdfUrl && (
-              <div className="mb-4">
-                <iframe
-                  id="pdf-preview-iframe"
-                  src={pdfUrl}
-                  className="w-full h-[400px] border border-slate-200 rounded-lg bg-white"
-                  title="PDF Preview"
+          <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">Generando PDF…</h3>
+          <p className="block mb-4 text-[15px] text-oh-subtle">{progress.message}</p>
+          {progress.total > 0 && (
+            <div className="mx-auto max-w-xs">
+              <div className="h-2 overflow-hidden rounded-full bg-oh-muted">
+                <div
+                  className="h-full rounded-full bg-oh-gold transition-all duration-300"
+                  style={{
+                    width: `${(progress.current / progress.total) * 100}%`,
+                  }}
                 />
               </div>
+              <p className="block mt-2 font-oh-mono text-xs tabular-nums text-oh-subtle">
+                {progress.current} / {progress.total}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Listo: descargar / imprimir */}
+      {status === "ready" && (
+        <div className="oh-rise text-center">
+          {/* Escritorio: vista previa del PDF */}
+          {!isMobile && pdfUrl && (
+            <div className="mb-4 overflow-hidden rounded-2xl border border-oh-border bg-oh-muted">
+              <iframe
+                id="pdf-preview-iframe"
+                src={pdfUrl}
+                className="h-[400px] w-full"
+                title="Vista previa del PDF"
+              />
+            </div>
+          )}
+
+          {/* Celular: aviso de listo */}
+          {isMobile && (
+            <div className="py-4">
+              {iconBubble("ok", <Check className="h-7 w-7" aria-hidden />)}
+              <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">¡PDF listo!</h3>
+              <p className="block mb-6 text-[15px] text-oh-subtle">
+                Tu PDF está listo. Descárgalo o imprímelo directamente.
+              </p>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2.5 md:flex-row-reverse">
+            {/* Escritorio: imprimir primero (principal) */}
+            {!isMobile && (
+              <Button onClick={printPDF} size="lg" block className="md:flex-1">
+                <Printer className="h-5 w-5" aria-hidden />
+                Imprimir PDF
+              </Button>
             )}
 
-            {/* Mobile: Show success message */}
-            {isMobile && (
-              <>
-                <div className="w-20 h-20 mx-auto bg-green-100 rounded-full flex items-center justify-center mb-4">
-                  <Check className="w-10 h-10 text-green-600" />
-                </div>
-                <h3 className="text-lg font-semibold text-slate-900 mb-2">
-                  PDF Listo!
-                </h3>
-                <p className="text-sm text-slate-500 mb-6">
-                  Tu PDF está listo. Descárgalo o imprímelo directamente.
-                </p>
-              </>
-            )}
-
-            <div className="space-y-3">
-              {/* Desktop: Print button first */}
-              {!isMobile && (
-                <Button
-                  onClick={printPDF}
-                  className="w-full h-12 bg-violet-500 hover:bg-violet-600 text-white font-semibold rounded-xl"
-                >
-                  <Printer className="w-5 h-5 mr-2" />
-                  Imprimir PDF
-                </Button>
-              )}
-
-              <Button
-                onClick={downloadPDF}
-                className={`w-full h-12 font-semibold rounded-xl ${
-                  isMobile
-                    ? "bg-violet-500 hover:bg-violet-600 text-white"
-                    : "border-2 border-slate-200 text-slate-700 hover:bg-slate-50 bg-white"
-                }`}
-                variant={isMobile ? "default" : "outline"}
-              >
-                <FileDown className="w-5 h-5 mr-2" />
-                Descargar PDF
-              </Button>
-
-              {/* Mobile: Print button second */}
-              {isMobile && (
-                <Button
-                  onClick={printPDF}
-                  variant="outline"
-                  className="w-full h-12 border-2 border-slate-200 text-slate-700 font-semibold rounded-xl hover:bg-slate-50"
-                >
-                  <Printer className="w-5 h-5 mr-2" />
-                  Imprimir
-                </Button>
-              )}
-
-              <Button
-                onClick={resetState}
-                variant="ghost"
-                className="w-full h-10 text-slate-500 text-sm"
-              >
-                Generar de nuevo
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Error state */}
-        {status === "error" && (
-          <div className="text-center py-8">
-            <div className="w-20 h-20 mx-auto bg-red-100 rounded-full flex items-center justify-center mb-4">
-              <X className="w-10 h-10 text-red-600" />
-            </div>
-            <h3 className="text-lg font-semibold text-slate-900 mb-2">
-              Error
-            </h3>
-            <p className="text-sm text-slate-500 mb-6">
-              Hubo un error al generar el PDF. Inténtalo de nuevo.
-            </p>
             <Button
-              onClick={generatePDF}
-              className="w-full h-12 bg-violet-500 hover:bg-violet-600 text-white font-semibold rounded-xl"
+              onClick={downloadPDF}
+              size="lg"
+              block
+              variant={isMobile ? "primary" : "secondary"}
+              className="md:flex-1"
             >
-              Reintentar
+              <FileDown className="h-5 w-5" aria-hidden />
+              Descargar PDF
             </Button>
+
+            {/* Celular: imprimir después */}
+            {isMobile && (
+              <Button onClick={printPDF} size="lg" block variant="secondary">
+                <Printer className="h-5 w-5" aria-hidden />
+                Imprimir
+              </Button>
+            )}
           </div>
-        )}
-      </div>
+
+          <Button onClick={resetState} variant="ghost" block className="mt-2 text-oh-subtle">
+            Generar de nuevo
+          </Button>
+        </div>
+      )}
+
+      {/* Error */}
+      {status === "error" && (
+        <div className="oh-rise py-6 text-center">
+          {iconBubble("live", <X className="h-7 w-7" aria-hidden />)}
+          <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">Algo salió mal</h3>
+          <p className="block mb-6 text-[15px] text-oh-subtle">
+            Hubo un error al generar el PDF. Inténtalo de nuevo.
+          </p>
+          <Button onClick={generatePDF} size="lg" block>
+            Reintentar
+          </Button>
+        </div>
+      )}
     </div>
   );
 
-  // Use DesktopModal on desktop, BaseDrawer on mobile
-  if (isMobile) {
-    return (
-      <BaseDrawer
-        isOpen={isOpen}
-        onClose={handleClose}
-        preventClose={isLoading}
-        maxHeight="90vh"
-      >
-        {content}
-      </BaseDrawer>
-    );
-  }
-
+  // Hoja en celular, diálogo en escritorio. Mientras genera no se puede cerrar.
   return (
-    <DesktopModal
-      isOpen={isOpen}
-      onClose={handleClose}
-      preventClose={isLoading}
+    <ResponsiveModal
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !isLoading) handleClose();
+      }}
+      title="Generar proxies"
+      size="lg"
     >
       {content}
-    </DesktopModal>
+    </ResponsiveModal>
   );
 };
 

@@ -30,8 +30,6 @@ import MultiSelect from "@/components/MultiSelect";
 import DropdownSearch from "@/components/DropdownSearch";
 import type { DropdownSearchHandle } from "@/components/DropdownSearch";
 import { rarityFormatter } from "@/helpers/formatters";
-import AlternatesWhite from "@/public/assets/images/variantsICON_VERTICAL_white.svg";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import BaseDrawer from "@/components/ui/BaseDrawer";
@@ -62,6 +60,7 @@ import {
   SlidersHorizontal,
   X,
   HelpCircle,
+  AlertCircle,
 } from "lucide-react";
 import ClearFiltersButton from "@/components/ClearFiltersButton";
 import { useSession } from "next-auth/react";
@@ -71,6 +70,13 @@ import {
   cardMatchesActiveFilters,
 } from "@/lib/cardFilters";
 import LazyImage from "@/components/LazyImage";
+import {
+  Chip as OhChip,
+  EmptyState as OhEmptyState,
+  IconButton as OhIconButton,
+  Skeleton as OhSkeleton,
+} from "@/components/oh/primitives";
+import { CardTile, versionTag } from "@/components/card-list/CardTile";
 import CardPreviewDialog from "@/components/deckbuilder/CardPreviewDialog";
 import VirtualizedCardGrid from "@/components/VirtualizedCardGrid";
 import {
@@ -170,41 +176,6 @@ const isEditableElement = (target: EventTarget | null) => {
   return Boolean(target.closest("[contenteditable='true']"));
 };
 
-// Componente PriceTag memoizado - fuera del componente principal
-const PriceTag = React.memo(
-  ({
-    card,
-    className = "",
-    priceField,
-  }: {
-    card: CardWithCollectionData;
-    className?: string;
-    priceField: PriceField;
-  }) => {
-    const priceValue = getCardPriceValueStatic(card, priceField);
-    if (priceValue === null) {
-      return (
-        <div
-          className={`mt-1 text-xs font-medium uppercase tracking-wide text-amber-600 ${className}`}
-        >
-          Precio no disponible
-        </div>
-      );
-    }
-
-    const currency =
-      card.priceCurrency ?? card.alternates?.[0]?.priceCurrency ?? "USD";
-
-    return (
-      <div
-        className={`mt-1 text-sm font-semibold text-emerald-600 ${className}`}
-      >
-        {formatCurrencyStatic(priceValue, currency)}
-      </div>
-    );
-  }
-);
-PriceTag.displayName = "PriceTag";
 
 type CardListClientProps = {
   initialData: CardsPage;
@@ -699,26 +670,12 @@ const CardListClient = ({
   };
 
   // Detectar viewport para optimizaciones - inicializar con valor correcto
-  const [priorityLimit, setPriorityLimit] = useState(() => {
-    if (typeof window !== "undefined") {
-      return calculatePriorityLimit(window.innerWidth);
-    }
-    return 6; // SSR fallback
-  });
-
-  const [isDesktop, setIsDesktop] = useState(() => {
-    if (typeof window !== "undefined") {
-      return window.innerWidth >= 768;
-    }
-    return false; // SSR fallback
-  });
-
-  const [imageSize, setImageSize] = useState<"thumb" | "small">(() => {
-    if (typeof window !== "undefined") {
-      return getImageSize(window.innerWidth);
-    }
-    return "thumb"; // SSR fallback - mobile-first
-  });
+  // Arrancan IGUAL que en el servidor (celular) y se ajustan al montar: leer window aquí hacía que el HTML del
+  // servidor no coincidiera en escritorio. Mientras no se mide (viewportReady) se ven los esqueletos.
+  const [priorityLimit, setPriorityLimit] = useState(6);
+  const [isDesktop, setIsDesktop] = useState(false);
+  const [imageSize, setImageSize] = useState<"thumb" | "small">("thumb");
+  const [viewportReady, setViewportReady] = useState(false);
 
   useEffect(() => {
     const updateViewport = () => {
@@ -730,6 +687,7 @@ const CardListClient = ({
     };
 
     updateViewport();
+    setViewportReady(true);
     window.addEventListener("resize", updateViewport);
     return () => window.removeEventListener("resize", updateViewport);
   }, []);
@@ -1388,7 +1346,7 @@ const CardListClient = ({
     totalCount ??
     filteredCards.length;
   const showInitialOverlay =
-    dataSource.length === 0 && (isLoading || isFetching);
+    (dataSource.length === 0 && (isLoading || isFetching)) || !viewportReady;
 
   useEffect(() => {
     if (!showInitialOverlay) return;
@@ -1458,17 +1416,16 @@ const CardListClient = ({
   // Mostrar error si falla la carga
   if (cardsError) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="text-center">
-          <h2 className="text-xl font-bold text-red-600 mb-2">
-            Error al cargar cartas
-          </h2>
-          <p className="text-gray-600">
-            {cardsError instanceof Error
+      <div className="flex min-h-[70dvh] items-center justify-center bg-oh-bg px-4">
+        <OhEmptyState
+          icon={<AlertCircle className="h-6 w-6" aria-hidden />}
+          title="Error al cargar cartas"
+          description={
+            cardsError instanceof Error
               ? cardsError.message
-              : "Unexpected error"}
-          </p>
-        </div>
+              : "Ocurrió un error inesperado"
+          }
+        />
       </div>
     );
   }
@@ -1504,12 +1461,12 @@ const CardListClient = ({
   const hasNextCard = currentCardIndex < filteredCards.length - 1;
 
   return (
-    <div className="bg-[#f2eede] flex-1 min-h-0 overflow-hidden flex flex-col">
-      {/* Header y filtros... */}
-      <div className="bg-white w-full">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-oh-bg">
+      {/* Header y filtros (Noir & Oro: celular = título + buscador + fila de chips; escritorio = filtros + barra) */}
+      <div className="w-full bg-oh-bg">
         {/* Filtros desktop - Colapsables */}
         <div
-          className={`justify-center border-b border-[#f5f5f5] px-5 hidden md:flex gap-5 transition-all duration-300 ease-in-out ${
+          className={`justify-center border-b border-oh-border/70 px-6 hidden md:flex gap-5 transition-all duration-300 ease-in-out ${
             isFiltersCollapsed
               ? "max-h-0 py-0 overflow-hidden"
               : "max-h-[500px] py-3 overflow-visible"
@@ -1557,7 +1514,24 @@ const CardListClient = ({
           />
         </div>
 
-        <div className="flex md:hidden p-3 flex-col gap-3 border-b border-[#f5f5f5]">
+        <div className="flex flex-col gap-3 border-b border-oh-border/70 px-4 pb-3 pt-3 md:hidden">
+          <div className="oh-rise flex items-baseline justify-between gap-3">
+            <h1 className="font-oh-display text-[30px] font-semibold leading-none tracking-[-0.02em] text-oh-ink">
+              Cartas
+            </h1>
+            <span className="flex items-center gap-2 font-oh-mono text-[12px] tabular-nums text-oh-subtle">
+              {(isFetching || isFetchingNextPage || isCounting) && (
+                <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
+              )}
+              {t("cardList.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
+              {typeof valueData?.value === "number" && valueData.value > 0 && (
+                <span className="font-semibold text-oh-gold-ink">
+                  ·{" "}
+                  {valueData.value.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })}
+                </span>
+              )}
+            </span>
+          </div>
           <div className="flex items-center gap-2">
             <div className="flex-1">
               <DropdownSearch
@@ -1574,24 +1548,23 @@ const CardListClient = ({
                 onSearchInputChange={handleSearchInputChange}
               />
             </div>
-            <button
-              type="button"
+            <OhIconButton
               onClick={() => setShowSearchHelp(true)}
-              className="h-11 w-11 rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm active:scale-95"
+              aria-label={t("cardList.search.helpButton")}
+              className="text-oh-subtle"
             >
-              <HelpCircle className="h-5 w-5 mx-auto" />
-              <span className="sr-only">{t("cardList.search.helpButton")}</span>
-            </button>
+              <HelpCircle className="h-5 w-5" aria-hidden />
+            </OhIconButton>
           </div>
 
           {/* {showSearchTips && !showSearchModal && (
-            <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-sm text-slate-700">
+            <div className="rounded-xl border border-oh-border bg-oh-gold-soft p-3 text-sm text-oh-ink">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex flex-col">
-                  <p className="font-semibold text-slate-900">
+                  <p className="font-semibold text-oh-ink">
                     {t("cardList.search.bannerTitle")}
                   </p>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-oh-subtle">
                     {t("cardList.search.bannerDescription")}
                   </p>
                 </div>
@@ -1601,7 +1574,7 @@ const CardListClient = ({
                     setShowSearchTips(false);
                     markSearchTipsSeen();
                   }}
-                  className="h-7 w-7 rounded-full border border-blue-100 bg-white text-slate-500 hover:text-slate-700"
+                  className="h-7 w-7 rounded-full border border-oh-border bg-oh-surface text-oh-subtle hover:text-oh-ink"
                 >
                   <X className="h-4 w-4 mx-auto" />
                   <span className="sr-only">{t("cardList.search.close")}</span>
@@ -1626,13 +1599,13 @@ const CardListClient = ({
           {showSearchChips ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-oh-subtle">
                   {t("cardList.search.chipsTitle")}
                 </p>
                 <button
                   type="button"
                   onClick={() => setShowSearchChips(false)}
-                  className="text-xs font-semibold text-slate-400 hover:text-slate-600"
+                  className="text-xs font-semibold text-oh-subtle hover:text-oh-ink"
                 >
                   {t("cardList.search.chipsHide")}
                 </button>
@@ -1643,7 +1616,7 @@ const CardListClient = ({
                     key={example.label}
                     type="button"
                     onClick={() => handleSearchExample(example.label)}
-                    className="whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm active:scale-95"
+                    className="whitespace-nowrap rounded-full border border-oh-border bg-oh-surface px-3 py-1.5 text-xs font-semibold text-oh-ink shadow-oh-xs active:scale-95"
                   >
                     {example.label}
                   </button>
@@ -1654,31 +1627,23 @@ const CardListClient = ({
             <button
               type="button"
               onClick={() => setShowSearchChips(true)}
-              className="self-start text-xs font-semibold text-slate-500"
+              className="self-start text-xs font-semibold text-oh-subtle"
             >
               {t("cardList.search.chipsShow")}
             </button>
           )} */}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(true)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 h-[42px] text-sm font-medium transition-all active:scale-95 ${
-                  totalFilters > 0
-                    ? "border-blue-300 bg-blue-50 text-blue-700"
-                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                <SlidersHorizontal className="h-4 w-4" />
+          <div className="oh-scroll-x -mx-4 flex items-center gap-2 px-4">
+            <div className="flex shrink-0 gap-2">
+              <OhChip active={totalFilters > 0} onClick={() => setIsModalOpen(true)}>
+                <SlidersHorizontal className="h-4 w-4" aria-hidden />
                 <span>{t("common.filters")}</span>
                 {totalFilters > 0 && (
-                  <span className="bg-blue-600 text-white text-xs font-bold rounded-full min-w-[20px] h-5 flex items-center justify-center px-1.5">
+                  <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-oh-gold-ink px-1.5 font-oh-mono text-[11px] font-bold text-oh-bg">
                     {totalFilters}
                   </span>
                 )}
-              </button>
+              </OhChip>
 
               <BaseCardsToggle
                 isActive={showOnlyBaseCards}
@@ -1692,7 +1657,7 @@ const CardListClient = ({
               )}
             </div>
 
-            <div className="flex-1 flex justify-end">
+            <div className="flex shrink-0 flex-1 justify-end">
               {/* <ViewSwitch
                 viewSelected={viewSelected}
                 setViewSelected={setViewSelected}
@@ -1752,21 +1717,21 @@ const CardListClient = ({
           desktopMaxWidth="max-w-lg"
           showHandle={false}
         >
-          <div className="bg-white rounded-t-2xl lg:rounded-2xl border border-slate-200">
+          <div className="rounded-t-[28px] border border-oh-border bg-oh-surface font-oh-sans text-oh-ink lg:rounded-2xl">
             <div className="p-5 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-semibold text-slate-900">
+                  <h3 className="font-oh-display text-xl font-semibold tracking-[-0.01em] text-oh-ink">
                     {t("cardList.search.modalTitle")}
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-oh-subtle">
                     {t("cardList.search.modalDescription")}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleCloseSearchModal(true)}
-                  className="h-8 w-8 rounded-full border border-slate-200 text-slate-500"
+                  className="oh-press h-9 w-9 rounded-full border border-oh-border text-oh-subtle hover:text-oh-ink"
                 >
                   <X className="h-4 w-4 mx-auto" />
                   <span className="sr-only">{t("cardList.search.close")}</span>
@@ -1777,12 +1742,12 @@ const CardListClient = ({
                 {searchExamples.slice(0, 4).map((example) => (
                   <div
                     key={`modal-${example.label}`}
-                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"
+                    className="rounded-xl border border-oh-border bg-oh-muted px-3 py-2"
                   >
-                    <div className="text-sm font-semibold text-slate-900">
+                    <div className="text-sm font-semibold text-oh-ink">
                       {example.label}
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-oh-subtle">
                       {example.description}
                     </div>
                   </div>
@@ -1821,28 +1786,28 @@ const CardListClient = ({
           onClose={() => setShowSearchHelp(false)}
           maxHeight="85vh"
         >
-          <div className="bg-white rounded-t-2xl lg:rounded-2xl border border-slate-200">
+          <div className="rounded-t-[28px] border border-oh-border bg-oh-surface font-oh-sans text-oh-ink lg:rounded-2xl">
             <div className="p-4 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-semibold text-slate-900">
+                  <h3 className="font-oh-display text-xl font-semibold tracking-[-0.01em] text-oh-ink">
                     {t("cardList.search.helpTitle")}
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-oh-subtle">
                     {t("cardList.search.helpSubtitle")}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowSearchHelp(false)}
-                  className="h-8 w-8 rounded-full border border-slate-200 text-slate-500"
+                  className="oh-press h-9 w-9 rounded-full border border-oh-border text-oh-subtle hover:text-oh-ink"
                 >
                   <X className="h-4 w-4 mx-auto" />
                   <span className="sr-only">{t("cardList.search.close")}</span>
                 </button>
               </div>
 
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-oh-subtle">
                 {t("cardList.search.helpHint")}
               </p>
 
@@ -1852,12 +1817,12 @@ const CardListClient = ({
                     key={`help-${example.label}`}
                     type="button"
                     onClick={() => handleSearchExample(example.label)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm transition hover:bg-slate-50"
+                    className="oh-press w-full rounded-xl border border-oh-border bg-oh-surface px-4 py-3 text-left transition-colors hover:border-oh-ink/30"
                   >
-                    <div className="text-sm font-semibold text-slate-900">
+                    <div className="text-sm font-semibold text-oh-ink">
                       {example.label}
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-oh-subtle">
                       {example.description}
                     </div>
                   </button>
@@ -1919,14 +1884,14 @@ const CardListClient = ({
         </div>
       </div>
 
-      <div className="py-2 px-4 border-b bg-white flex justify-between items-center">
+      <div className="hidden items-center justify-between border-b border-oh-border/70 bg-oh-bg px-6 py-2.5 md:flex">
         <div className="flex items-center gap-3">
-          <p className="text-xs text-slate-500">
+          <p className="font-oh-mono text-[12.5px] tabular-nums text-oh-subtle">
             {t("cardList.cardsFound", {
               count: totalResults?.toLocaleString() ?? "0",
             })}
             {typeof valueData?.value === "number" && valueData.value > 0 && (
-              <span className="ml-2 font-semibold text-emerald-600">
+              <span className="ml-2 font-semibold text-oh-gold-ink">
                 ·{" "}
                 {valueData.value.toLocaleString(undefined, {
                   style: "currency",
@@ -1936,14 +1901,17 @@ const CardListClient = ({
               </span>
             )}
             {(isFetching || isFetchingNextPage || isCounting) && (
-              <span className="ml-2 text-blue-600">{t("common.loading")}</span>
+              <span className="ml-2 inline-flex items-center gap-1.5 text-oh-gold-ink">
+                <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
+                {t("common.loading")}
+              </span>
             )}
           </p>
 
           {/* Botón para colapsar/expandir filtros - Solo visible en desktop */}
           <button
             onClick={() => setIsFiltersCollapsed(!isFiltersCollapsed)}
-            className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-all text-gray-700 font-medium text-sm group border border-gray-200"
+            className="oh-press hidden md:flex h-9 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink transition-colors hover:border-oh-ink/30 group"
             aria-label={
               isFiltersCollapsed ? t("filters.show") : t("filters.hide")
             }
@@ -1953,7 +1921,7 @@ const CardListClient = ({
                 <ChevronDown className="h-4 w-4 group-hover:translate-y-0.5 transition-transform" />
                 <span className="hidden lg:inline">{t("common.filters")}</span>
                 {totalFilters > 0 && (
-                  <Badge className="!bg-[#2463eb] !text-white font-bold text-xs min-w-[20px] h-5 flex items-center justify-center">
+                  <Badge className="flex h-5 min-w-[20px] items-center justify-center !rounded-full !border-0 !bg-oh-gold-ink px-1.5 font-oh-mono text-[11px] font-bold !text-oh-bg">
                     {totalFilters}
                   </Badge>
                 )}
@@ -1963,7 +1931,7 @@ const CardListClient = ({
                 <ChevronUp className="h-4 w-4 group-hover:-translate-y-0.5 transition-transform" />
                 <span className="hidden lg:inline">{t("common.filters")}</span>
                 {totalFilters > 0 && (
-                  <Badge className="!bg-[#2463eb] !text-white font-bold text-xs min-w-[20px] h-5 flex items-center justify-center">
+                  <Badge className="flex h-5 min-w-[20px] items-center justify-center !rounded-full !border-0 !bg-oh-gold-ink px-1.5 font-oh-mono text-[11px] font-bold !text-oh-bg">
                     {totalFilters}
                   </Badge>
                 )}
@@ -1982,8 +1950,9 @@ const CardListClient = ({
               }
             }}
             disabled={isRefreshing || isSyncing}
-            className="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-gray-100 transition-all text-gray-700 font-medium text-sm group border border-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="oh-press hidden md:flex h-9 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink transition-colors hover:border-oh-ink/30 group disabled:opacity-50 disabled:cursor-not-allowed"
             aria-label="Actualizar cartas"
+            suppressHydrationWarning
             title={
               lastUpdated
                 ? `Last updated: ${lastUpdated.toLocaleTimeString()}`
@@ -2004,17 +1973,17 @@ const CardListClient = ({
 
           {/* Indicador de sincronización en background */}
           {isSyncing && !isRefreshing && (
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-sm animate-pulse">
-              <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-              <span className="text-xs font-medium">Updating...</span>
+            <div className="hidden md:flex h-9 items-center gap-2 rounded-full bg-oh-gold-soft px-3 text-oh-gold-ink">
+              <span className="oh-live-dot h-2 w-2 rounded-full bg-oh-gold" aria-hidden />
+              <span className="text-xs font-semibold">Actualizando…</span>
             </div>
           )}
 
           {/* Indicador de estado offline */}
           {!isOnline && (
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-orange-50 text-orange-700 text-sm">
-              <WifiOff className="h-4 w-4" />
-              <span className="text-xs font-medium">Offline Mode</span>
+            <div className="hidden md:flex h-9 items-center gap-2 rounded-full bg-oh-warn-soft px-3 text-oh-warn">
+              <WifiOff className="h-4 w-4" aria-hidden />
+              <span className="text-xs font-semibold">Sin conexión</span>
             </div>
           )}
         </div>
@@ -2040,7 +2009,8 @@ const CardListClient = ({
               />
             </div>
           )}
-          {isDesktop &&
+          {/* Escritorio: se oculta con CSS (no con isDesktop) para que el HTML del servidor coincida. */}
+          <div className="hidden md:block">
             <MultiSelect
               options={sortOptionsForSelect}
               selected={selectedSort ? [selectedSort] : []}
@@ -2056,7 +2026,7 @@ const CardListClient = ({
                 return current?.label || t("common.sort");
               }}
             />
-          }
+          </div>
 
           
 
@@ -2070,28 +2040,23 @@ const CardListClient = ({
       </div>
 
       <div
-        className="p-3 md:p-5 overflow-y-auto flex-1 min-h-0 relative touch-pan-y overscroll-y-contain"
+        className="relative min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain px-4 pb-6 pt-4 md:px-6 md:pt-5"
         ref={scrollContainerRef}
         onScroll={handleScroll}
       >
         {showInitialOverlay && (
-          <div className="absolute inset-0 z-10 bg-[#f2eede] p-5">
+          <div className="absolute inset-0 z-10 bg-oh-bg px-4 pt-4 md:px-6 md:pt-5">
             <div
-              className="grid gap-2 sm:gap-3"
+              className="grid gap-x-2.5 gap-y-5 md:gap-x-4 md:gap-y-6"
               style={{
                 gridTemplateColumns: `repeat(${skeletonLayout.columns}, minmax(0, 1fr))`,
               }}
             >
               {Array.from({ length: skeletonLayout.count }).map((_, index) => (
-                <div
-                  key={`skeleton-card-${index}`}
-                  className="w-full border rounded-lg shadow p-3 bg-white animate-pulse"
-                >
-                  <div className="w-full aspect-[2.5/3.5] rounded bg-gray-200 mb-3" />
-                  <div className="space-y-2">
-                    <div className="h-3 bg-gray-200 rounded w-3/4" />
-                    <div className="h-3 bg-gray-200 rounded w-1/2" />
-                  </div>
+                <div key={`skeleton-card-${index}`} className="flex w-full flex-col gap-2">
+                  <OhSkeleton className="aspect-[2.5/3.5] w-full !rounded-[10px]" />
+                  <OhSkeleton className="h-3 w-3/4 !rounded-full" />
+                  <OhSkeleton className="h-3 w-1/2 !rounded-full" />
                 </div>
               ))}
             </div>
@@ -2108,9 +2073,11 @@ const CardListClient = ({
           {showFab && <FAB onClick={handleScrollToTop} />}
 
           {!showInitialOverlay && filteredCards.length === 0 ? (
-            <div className="flex items-center justify-center text-center text-muted-foreground h-full">
-              {t("cardList.noResults")}
-            </div>
+            <OhEmptyState
+              icon={<SlidersHorizontal className="h-6 w-6" aria-hidden />}
+              title="Sin cartas"
+              description={t("cardList.noResults")}
+            />
           ) : (
             <>
               {viewSelected === "list" && (
@@ -2141,160 +2108,46 @@ const CardListClient = ({
                     />
                   )}
 
-                  {/* Desktop: Regular Grid */}
+                  {/* Desktop: Regular Grid (CardTile, Noir & Oro) */}
                   {isDesktop && (
-                    <div className="grid gap-2 md:gap-3 grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 3xl:grid-cols-[repeat(auto-fit,_minmax(250px,_1fr))] justify-items-center">
+                    <div className="grid grid-cols-3 gap-x-4 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8 3xl:grid-cols-[repeat(auto-fill,_minmax(220px,_1fr))]">
                       {visibleCardsData.map(
-                        ({
-                          card,
-                          filteredAlts,
-                          isBaseMatch,
-                          baseCardIndex,
-                          cardIndex,
-                        }) => (
-                          <Fragment key={card._id || card.id}>
-                            {isBaseMatch && (
-                              <div
-                                onClick={() => {
-                                  handleOpenCard(card, card);
-                                }}
-                                onMouseEnter={() =>
-                                  card.src &&
-                                  smartPrefetch(card.src, "large", true)
+                        ({ card, filteredAlts, isBaseMatch, baseCardIndex }) => {
+                          const tileFor = (item: any, globalIndex: number, isAlt: boolean) => {
+                            const value = getCardPriceValue(item);
+                            const id = String(item.id);
+                            return (
+                              <CardTile
+                                key={item._id || item.id}
+                                src={item.src}
+                                name={card.name}
+                                code={card.code}
+                                price={value !== null ? formatCurrency(value, item.priceCurrency) : null}
+                                tag={isAlt ? versionTag(item.alternateArt) : null}
+                                priority={globalIndex < priorityLimit}
+                                imageSize={imageSize}
+                                index={globalIndex}
+                                inCollection={collectionCardIds.has(id)}
+                                onToggleCollection={
+                                  showCollectionToggle ? (event) => handleToggleCollection(id, event) : undefined
                                 }
+                                onClick={() => handleOpenCard(item, card)}
+                                onMouseEnter={() => item.src && smartPrefetch(item.src, "large", true)}
                                 onTouchStart={() => {
-                                  card.src &&
-                                    smartPrefetch(card.src, "large", true);
-                                  setTouchedCardId(card.id);
+                                  item.src && smartPrefetch(item.src, "large", true);
+                                  setTouchedCardId(item.id);
                                 }}
                                 onTouchEnd={() => setTouchedCardId(null)}
-                                onTouchCancel={() => setTouchedCardId(null)}
-                                onContextMenu={(e) => e.preventDefault()}
-                                className="w-full cursor-pointer max-w-[450px]"
-                              >
-                                <div className="border rounded-lg shadow bg-white justify-center items-center flex flex-col overflow-hidden">
-                                  <div className="relative w-full">
-                                    <LazyImage
-                                      src={card.src}
-                                      fallbackSrc="/assets/images/backcard.webp"
-                                      alt={card.name}
-                                      className="w-full"
-                                      priority={baseCardIndex < priorityLimit}
-                                      size={imageSize}
-                                    />
-                                    {/* Collection toggle button */}
-                                    {showCollectionToggle && (
-                                      <button
-                                        onClick={(e) =>
-                                          handleToggleCollection(String(card.id), e)
-                                        }
-                                        className={`absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 shadow-md ${
-                                          collectionCardIds.has(String(card.id))
-                                            ? "bg-emerald-500 text-white scale-100"
-                                            : "bg-black/50 text-white/90 hover:bg-black/70 active:scale-90"
-                                        }`}
-                                      >
-                                        {collectionCardIds.has(String(card.id)) ? (
-                                          <Check className="w-4 h-4" />
-                                        ) : (
-                                          <Plus className="w-4 h-4" />
-                                        )}
-                                      </button>
-                                    )}
-                                  </div>
-
-                                  {/* Info section - Code and Price */}
-                                  <div className="w-full px-2 py-1.5 flex items-center justify-between gap-1">
-                                    {card.code && (
-                                      <span className="text-xs font-bold text-gray-800 truncate">
-                                        {card.code}
-                                      </span>
-                                    )}
-                                    {getCardPriceValue(card) !== null && (
-                                      <span className="text-xs font-bold text-emerald-600 whitespace-nowrap">
-                                        {formatCurrency(
-                                          getCardPriceValue(card)!,
-                                          card.priceCurrency
-                                        )}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-
-                            {filteredAlts.map((alt: any) => (
-                              <div
-                                key={alt._id || alt.id}
-                                onClick={() => {
-                                  handleOpenCard(alt, card);
-                                }}
-                                onMouseEnter={() =>
-                                  alt.src &&
-                                  smartPrefetch(alt.src, "large", true)
-                                }
-                                onTouchStart={() => {
-                                  alt.src &&
-                                    smartPrefetch(alt.src, "large", true);
-                                  setTouchedCardId(alt.id);
-                                }}
-                                onTouchEnd={() => setTouchedCardId(null)}
-                                onTouchCancel={() => setTouchedCardId(null)}
-                                onContextMenu={(e) => e.preventDefault()}
-                                className="w-full cursor-pointer max-w-[450px]"
-                              >
-                                <div className="border rounded-lg shadow bg-white justify-center items-center flex flex-col overflow-hidden">
-                                  <div className="relative w-full">
-                                    <LazyImage
-                                      src={alt.src}
-                                      fallbackSrc="/assets/images/backcard.webp"
-                                      alt={alt.name}
-                                      className="w-full"
-                                      priority={alt._globalIndex < priorityLimit}
-                                      size={imageSize}
-                                    />
-                                    {/* Collection toggle button */}
-                                    {showCollectionToggle && (
-                                      <button
-                                        onClick={(e) =>
-                                          handleToggleCollection(String(alt.id), e)
-                                        }
-                                        className={`absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 shadow-md ${
-                                          collectionCardIds.has(String(alt.id))
-                                            ? "bg-emerald-500 text-white scale-100"
-                                            : "bg-black/50 text-white/90 hover:bg-black/70 active:scale-90"
-                                        }`}
-                                      >
-                                        {collectionCardIds.has(String(alt.id)) ? (
-                                          <Check className="w-4 h-4" />
-                                        ) : (
-                                          <Plus className="w-4 h-4" />
-                                        )}
-                                      </button>
-                                    )}
-                                  </div>
-
-                                  {/* Info section - Code and Price */}
-                                  <div className="w-full px-2 py-1.5 flex items-center justify-between gap-1">
-                                    {card.code && (
-                                      <span className="text-xs font-bold text-gray-800 truncate">
-                                        {card.code}
-                                      </span>
-                                    )}
-                                    {getCardPriceValue(alt) !== null && (
-                                      <span className="text-xs font-bold text-emerald-600 whitespace-nowrap">
-                                        {formatCurrency(
-                                          getCardPriceValue(alt)!,
-                                          alt.priceCurrency
-                                        )}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                            ))}
-                          </Fragment>
-                        )
+                              />
+                            );
+                          };
+                          return (
+                            <Fragment key={card._id || card.id}>
+                              {isBaseMatch && tileFor(card, baseCardIndex, false)}
+                              {filteredAlts.map((alt: any) => tileFor(alt, alt._globalIndex ?? baseCardIndex, true))}
+                            </Fragment>
+                          );
+                        }
                       )}
                     </div>
                   )}
@@ -2302,15 +2155,17 @@ const CardListClient = ({
               )}
 
               {viewSelected === "text" && (
-                <div className="grid gap-3 lg:gap-5 grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4 3xl:grid-cols-[repeat(auto-fit,_minmax(350px,_1fr))] justify-items-center">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 xl:grid-cols-3 2xl:grid-cols-4">
                   {filteredCards?.slice(0, visibleCount).map((card, index) => {
                     const handleCardClick = () => {
                       handleOpenCard(card, card);
                     };
 
                     return (
-                      <div key={card._id || card.id} onClick={handleCardClick}>
+                      <div key={card._id || card.id} onClick={handleCardClick} className="min-w-0">
                         <StoreCard
+                          look="public"
+                          index={index}
                           card={card}
                           searchTerm={search}
                           viewSelected={viewSelected}
@@ -2328,181 +2183,76 @@ const CardListClient = ({
               )}
 
               {viewSelected === "alternate" && (
-                <div className="flex flex-col lg:px-5 lg:py-5 gap-5">
-                  {visibleCardsData.map(
-                    ({
-                      card,
-                      filteredAlts,
-                      isBaseMatch,
-                      baseCardIndex,
-                      cardIndex,
-                    }) => (
-                      <div
+                <div className="flex flex-col gap-10 lg:gap-12">
+                  {visibleCardsData.map(({ card, filteredAlts, isBaseMatch, baseCardIndex }, familyIndex) => {
+                    const variants = (card?.alternates?.length ?? 0) + 1;
+                    const setTitle = (item: any) => item?.sets?.[0]?.set?.title ?? null;
+                    const tile = (item: any, label: string | null, globalIndex: number, isBase: boolean) => {
+                      const value = getCardPriceValue(item);
+                      const id = String(item.id);
+                      return (
+                        <CardTile
+                          key={item._id || item.id}
+                          src={item.src}
+                          name={label ?? (isBase ? "Base" : card.name)}
+                          code={setTitle(item) ?? card.code}
+                          price={value !== null ? formatCurrency(value, item.priceCurrency) : null}
+                          tag={isBase ? null : versionTag(item.alternateArt)}
+                          priority={globalIndex < priorityLimit}
+                          imageSize={imageSize}
+                          inCollection={collectionCardIds.has(id)}
+                          onToggleCollection={
+                            showCollectionToggle ? (event) => handleToggleCollection(id, event) : undefined
+                          }
+                          onClick={() => handleOpenCard(item, card)}
+                          onMouseEnter={() => item.src && smartPrefetch(item.src, "large", true)}
+                          onTouchStart={() => item.src && smartPrefetch(item.src, "large", true)}
+                        />
+                      );
+                    };
+                    return (
+                      <section
                         key={card._id || card.id}
-                        className="flex flex-col gap-5"
+                        className={familyIndex < 8 ? "oh-rise flex flex-col gap-4" : "flex flex-col gap-4"}
+                        style={familyIndex < 8 ? ({ "--i": familyIndex } as React.CSSProperties) : undefined}
                       >
-                        <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 3xl:grid-cols-[repeat(auto-fit,_minmax(250px,250px))] mb-3">
-                          <Card>
-                            <CardContent className="p-5 h-full bg-black rounded-lg text-white justify-start">
-                              <div className="h-full flex flex-col justify-around items-center relative">
-                                <div className="flex items-center justify-between flex-col mt-4">
-                                  <h2 className="text-lg font-black break-normal mb-2 text-center leading-tight line-clamp-2">
-                                    {highlightText(card?.name, search)}
-                                  </h2>
-                                  <p
-                                    className={`${oswald.className} text-md text-white leading-[16px] mb-4 font-[400]`}
-                                  >
-                                    {card.category === "DON"
-                                      ? card.sets?.[0]?.set?.title
-                                      : highlightText(card?.code, search)}
-                                  </p>
-                                  <div className="flex justify-between items-end flex-col gap-1 mb-1 mr-1">
-                                    <Badge
-                                      variant="secondary"
-                                      className="text-sm !bg-white text-black rounded-full min-w-[41px] text-center border border-[#000]"
-                                    >
-                                      <span className="text-center w-full font-black leading-[16px] mb-[2px]">
-                                        {card?.rarity
-                                          ? rarityFormatter(card.rarity)
-                                          : card.category === "DON"
-                                          ? "DON!!"
-                                          : ""}
-                                      </span>
-                                    </Badge>
-                                  </div>
-                                  <div className="flex flex-col mt-2">
-                                    {card?.types.map((type) => (
-                                      <span
-                                        key={type.type}
-                                        className="text-[13px] leading-[15px] font-[200] text-center"
-                                      >
-                                        {highlightText(type.type, search)}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                <div className="flex items-center gap-1 mt-3">
-                                  <img
-                                    src={AlternatesWhite.src}
-                                    alt="eye"
-                                    className="w-[35px] h-[35px] mt-1"
-                                  />
-                                  <div className="flex items-center flex-col">
-                                    <span className="font-bold text-2xl text-white leading-[30px]">
-                                      {(card?.alternates?.length ?? 0) + 1}
-                                    </span>
-                                    <span className="text-sm text-white leading-[13px]">
-                                      {card?.alternates?.length === 0
-                                        ? "variant"
-                                        : "variants"}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-
-                          {isBaseMatch && (
-                            <Card
-                              onClick={() => {
-                                handleOpenCard(card, card);
-                              }}
-                              onMouseEnter={() =>
-                                card.src &&
-                                smartPrefetch(card.src, "large", true)
-                              }
-                              onTouchStart={() =>
-                                card.src &&
-                                smartPrefetch(card.src, "large", true)
-                              }
-                              className="cursor-pointer"
-                            >
-                              <CardContent className="flex items-center pb-4 pl-0 pt-0 pr-0 flex-col h-full">
-                                <div className="relative flex justify-center items-center w-full">
-                                  <LazyImage
-                                    src={card?.src}
-                                    fallbackSrc="/assets/images/backcard.webp"
-                                    alt={card?.name}
-                                    className="w-[80%] m-auto"
-                                    priority={baseCardIndex < priorityLimit}
-                                    size={imageSize}
-                                  />
-                                </div>
-                                <div>
-                                  <div className="text-center font-bold mt-2">
-                                    Base
-                                  </div>
-                                  {card.sets?.map((set) => (
-                                    <p
-                                      key={set.set.title}
-                                      className="text-[13px] leading-[15px] font-[200] text-center line-clamp-2"
-                                    >
-                                      {highlightText(set.set.title, search)}
-                                    </p>
-                                  ))}
-                                </div>
-                                <PriceTag
-                                  card={card}
-                                  className="mt-2"
-                                  priceField={priceField}
-                                />
-                              </CardContent>
-                            </Card>
+                        <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-oh-border/70 pb-3">
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-oh-subtle">
+                              {[
+                                card.category === "DON" ? "DON!!" : card?.rarity ? rarityFormatter(card.rarity) : null,
+                                card?.types?.map((type) => type.type).join(" · ") || null,
+                              ]
+                                .filter(Boolean)
+                                .join("  ·  ")}
+                            </span>
+                            <h2 className="truncate font-oh-display text-2xl font-semibold leading-tight tracking-[-0.01em] text-oh-ink">
+                              {highlightText(card?.name, search)}
+                            </h2>
+                          </div>
+                          <div className="flex items-center gap-3 font-oh-mono text-[13px] tabular-nums text-oh-subtle">
+                            <span>
+                              {card.category === "DON" ? card.sets?.[0]?.set?.title : highlightText(card?.code, search)}
+                            </span>
+                            <span className="rounded-full bg-oh-gold-soft px-2.5 py-0.5 font-semibold text-oh-gold-ink">
+                              {variants} {variants === 1 ? "versión" : "versiones"}
+                            </span>
+                          </div>
+                        </header>
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 3xl:grid-cols-[repeat(auto-fill,_minmax(220px,_1fr))]">
+                          {isBaseMatch && tile(card, "Base", baseCardIndex, true)}
+                          {filteredAlts.map((alt: any) =>
+                            tile(
+                              alt,
+                              card.category === "DON" ? alt?.alias ?? null : alt?.alternateArt ?? null,
+                              alt._globalIndex ?? baseCardIndex,
+                              false,
+                            ),
                           )}
-
-                          {filteredAlts.map((alt: any) => (
-                            <Card
-                              key={alt._id || alt.id}
-                              onClick={() => {
-                                handleOpenCard(alt, card);
-                              }}
-                              onMouseEnter={() =>
-                                alt.src && smartPrefetch(alt.src, "large", true)
-                              }
-                              onTouchStart={() =>
-                                alt.src && smartPrefetch(alt.src, "large", true)
-                              }
-                              className="cursor-pointer"
-                            >
-                              <CardContent className="flex items-center pb-4 pl-0 pt-0 pr-0 flex-col h-full">
-                                <div className="relative flex justify-center items-center w-full">
-                                  <LazyImage
-                                    src={alt?.src}
-                                    fallbackSrc="/assets/images/backcard.webp"
-                                    alt={alt?.name}
-                                    className="w-[80%] m-auto"
-                                    priority={alt._globalIndex < priorityLimit}
-                                    size={imageSize}
-                                  />
-                                </div>
-                                <div>
-                                  <div className="text-center font-bold mt-2">
-                                    {card.category === "DON"
-                                      ? alt?.alias
-                                      : alt?.alternateArt}
-                                  </div>
-                                  {alt?.sets?.map((set: any) => (
-                                    <p
-                                      key={set.set.title}
-                                      className="text-[13px] leading-[15px] font-[200] text-center line-clamp-2"
-                                    >
-                                      {highlightText(set.set.title, search)}
-                                    </p>
-                                  ))}
-                                </div>
-                                <PriceTag
-                                  card={alt}
-                                  className="mt-2"
-                                  priceField={priceField}
-                                />
-                              </CardContent>
-                            </Card>
-                          ))}
                         </div>
-                      </div>
-                    )
-                  )}
+                      </section>
+                    );
+                  })}
                 </div>
               )}
             </>
@@ -2537,7 +2287,7 @@ const CardListClient = ({
           ref={modalRef}
         >
           <div
-            className="fixed inset-0 flex w-screen items-center justify-center p-4 transition-all duration-500 ease-in-out bg-black/60"
+            className="oh-overlay fixed inset-0 flex w-screen items-center justify-center bg-black/55 p-4 font-oh-sans text-oh-ink backdrop-blur-[6px]"
             onClick={(e) => {
               // Solo cerrar si se hace click en el backdrop, no en los botones o el DialogPanel
               if (e.target === e.currentTarget && !showLargeImage) {
@@ -2549,8 +2299,8 @@ const CardListClient = ({
             {hasPreviousCard && (
               <button
                 type="button"
-                className="flex lg:hidden absolute left-0 top-1/2 -translate-y-1/2 z-[60] p-3 bg-white/95 hover:bg-white text-black rounded-full h-14 w-14 shadow-xl items-center justify-center border-2 border-gray-300 transition-all active:scale-95 focus:outline-none"
-                aria-label="Previous card"
+                className="oh-press absolute left-2 top-1/2 z-[60] flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-oh-border bg-oh-surface/95 text-oh-ink shadow-oh-pop backdrop-blur lg:hidden"
+                aria-label="Carta anterior"
                 onPointerDown={(e) => {
                   e.stopPropagation();
                 }}
@@ -2559,15 +2309,15 @@ const CardListClient = ({
                   handleNavigatePrevious();
                 }}
               >
-                <ChevronLeft className="h-8 w-8" />
+                <ChevronLeft className="h-6 w-6" aria-hidden />
               </button>
             )}
 
             {hasNextCard && (
               <button
                 type="button"
-                className="flex lg:hidden absolute right-0 top-1/2 -translate-y-1/2 z-[60] p-3 bg-white/95 hover:bg-white text-black rounded-full h-14 w-14 shadow-xl items-center justify-center border-2 border-gray-300 transition-all active:scale-95 focus:outline-none"
-                aria-label="Next card"
+                className="oh-press absolute right-2 top-1/2 z-[60] flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-oh-border bg-oh-surface/95 text-oh-ink shadow-oh-pop backdrop-blur lg:hidden"
+                aria-label="Carta siguiente"
                 onPointerDown={(e) => {
                   e.stopPropagation();
                 }}
@@ -2576,7 +2326,7 @@ const CardListClient = ({
                   handleNavigateNext();
                 }}
               >
-                <ChevronRight className="h-8 w-8" />
+                <ChevronRight className="h-6 w-6" aria-hidden />
               </button>
             )}
 
@@ -2586,8 +2336,8 @@ const CardListClient = ({
               {hasPreviousCard && (
                 <button
                   type="button"
-                  className="hidden lg:flex absolute -left-20 top-1/2 -translate-y-1/2 z-[60] bg-white hover:bg-gray-100 text-black rounded-full p-0 h-16 w-16 shadow-2xl items-center justify-center border-2 border-gray-200 transition-all hover:scale-110 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  aria-label="Previous card"
+                  className="oh-press absolute -left-[72px] top-1/2 z-[60] hidden h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full border border-oh-border bg-oh-surface text-oh-ink shadow-oh-pop outline-none transition-colors hover:border-oh-gold/60 hover:text-oh-gold-ink focus-visible:ring-2 focus-visible:ring-oh-gold lg:flex"
+                  aria-label="Carta anterior"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                   }}
@@ -2596,15 +2346,15 @@ const CardListClient = ({
                     handleNavigatePrevious();
                   }}
                 >
-                  <ChevronLeft className="h-9 w-9" />
+                  <ChevronLeft className="h-7 w-7" aria-hidden />
                 </button>
               )}
 
               {hasNextCard && (
                 <button
                   type="button"
-                  className="hidden lg:flex absolute -right-20 top-1/2 -translate-y-1/2 z-[60] bg-white hover:bg-gray-100 text-black rounded-full p-0 h-16 w-16 shadow-2xl items-center justify-center border-2 border-gray-200 transition-all hover:scale-110 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  aria-label="Next card"
+                  className="oh-press absolute -right-[72px] top-1/2 z-[60] hidden h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full border border-oh-border bg-oh-surface text-oh-ink shadow-oh-pop outline-none transition-colors hover:border-oh-gold/60 hover:text-oh-gold-ink focus-visible:ring-2 focus-visible:ring-oh-gold lg:flex"
+                  aria-label="Carta siguiente"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                   }}
@@ -2613,20 +2363,20 @@ const CardListClient = ({
                     handleNavigateNext();
                   }}
                 >
-                  <ChevronRight className="h-9 w-9" />
+                  <ChevronRight className="h-7 w-7" aria-hidden />
                 </button>
               )}
 
               <TransitionChild
                 as={Fragment}
-                enter="ease-out duration-300"
-                enterFrom="opacity-0 scale-95"
-                enterTo="opacity-100 scale-100"
+                enter="transition duration-300 ease-oh"
+                enterFrom="opacity-0 translate-y-2 scale-[0.97]"
+                enterTo="opacity-100 translate-y-0 scale-100"
                 leave=""
                 leaveFrom=""
                 leaveTo=""
               >
-                <DialogPanel className="w-full space-y-4 bg-white shadow-xl border transform transition-all rounded-lg">
+                <DialogPanel className="w-full transform space-y-4 overflow-hidden rounded-[24px] border border-oh-border bg-oh-surface text-oh-ink shadow-oh-pop">
                   {activeBaseCard ? (
                     isDonModal ? (
                       <DonModal
@@ -2665,7 +2415,7 @@ const CardListClient = ({
 
       {showLargeImage && selectedCard && (
         <div
-          className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-75 z-[999999] px-5 overflow-auto cursor-pointer"
+          className="oh-overlay fixed inset-0 z-[999999] flex cursor-zoom-out items-center justify-center overflow-auto bg-black/85 px-5 font-oh-sans backdrop-blur-md"
           onClick={() => setShowLargeImage(false)}
           onTouchEnd={(e) => {
             e.preventDefault();
@@ -2673,21 +2423,21 @@ const CardListClient = ({
           }}
         >
           <div className="w-full max-w-3xl pointer-events-none">
-            <div className="text-white text-xl lg:text-2xl font-[400] text-center py-2 px-5">
-              Tap to close
+            <div className="px-5 py-2 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-white/60">
+              Toca para cerrar
             </div>
             <div className="flex flex-col items-center gap-3 px-5 mb-3">
               <img
                 src={getOptimizedImageUrl(selectedCard.src, "large")}
-                className="max-w-full max-h-[calc(100dvh-130px)] object-contain"
+                className="oh-fade max-h-[calc(100dvh-130px)] max-w-full rounded-[18px] object-contain shadow-oh-pop"
                 alt={selectedCard.name}
               />
-              <div className="text-white text-lg font-[400] text-center px-5">
-                <span className={`${oswald.className} font-[500]`}>
+              <div className="px-5 text-center text-white/90">
+                <span className="font-oh-mono text-base font-semibold tracking-wide text-oh-gold">
                   {selectedCard.code}
                 </span>
                 <br />
-                <span>{selectedCard.set}</span>
+                <span className="text-sm text-white/60">{selectedCard.set}</span>
               </div>
             </div>
           </div>

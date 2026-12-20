@@ -32,13 +32,13 @@ export default function PriceFieldToggle({
         <TooltipTrigger asChild>
           <div
             className={cn(
-              "inline-flex w-fit items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 h-[42px] text-xs font-medium text-slate-700 shadow-sm",
+              "inline-flex h-10 w-fit shrink-0 items-center gap-2 rounded-full border border-oh-border bg-oh-surface px-3.5 text-xs font-medium text-oh-subtle",
               className
             )}
           >
-            <BadgeDollarSign className="h-4 w-4 text-slate-500" />
+            <BadgeDollarSign className="h-4 w-4 text-oh-gold-ink" aria-hidden />
             <span
-              className={cn(!isMedian && "font-semibold text-slate-900")}
+              className={cn(!isMedian && "font-semibold text-oh-ink")}
             >
               Market
             </span>
@@ -50,7 +50,7 @@ export default function PriceFieldToggle({
               aria-label="Cambiar entre Market Price y Listed Median"
             />
             <span
-              className={cn(isMedian && "font-semibold text-slate-900")}
+              className={cn(isMedian && "font-semibold text-oh-ink")}
             >
               Median
             </span>

@@ -3,41 +3,18 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
-// Mapa de colores por ruta
-const THEME_COLORS: Record<string, string> = {
-  "/": "#1a1a1a", // Home - Negro
-  "/card-list": "#2c1810", // Cards - Marrón oscuro (mapas)
-  "/deckbuilder": "#1e3a8a", // Deck builder - Azul
-  "/collection": "#065f46", // Collection - Verde
-  "/market": "#7c2d12", // Market - Naranja oscuro
-  "/tier-list": "#7e22ce", // Tier list - Púrpura
-  "/login": "#1a1a1a", // Login - Negro
-  "/profile": "#1e293b", // Profile - Gris azulado
-  "/seller": "#991b1b", // Seller - Rojo oscuro
-};
+import { THEME_COLOR } from "@/components/oh/themeScript";
 
-// Color por defecto
+// Noir & Oro: la web pública usa el fondo de su modo (Marfil / Noche); Studio y el overlay, negro.
 const DEFAULT_COLOR = "#1a1a1a";
 
 export function DynamicThemeColor() {
   const pathname = usePathname();
 
   useEffect(() => {
-    // Obtener el color basado en la ruta
-    let themeColor = DEFAULT_COLOR;
-
-    // Buscar coincidencia exacta primero
-    if (pathname && THEME_COLORS[pathname]) {
-      themeColor = THEME_COLORS[pathname];
-    } else if (pathname) {
-      // Buscar coincidencia por prefijo (para rutas dinámicas)
-      const matchedRoute = Object.keys(THEME_COLORS).find((route) =>
-        pathname.startsWith(route)
-      );
-      if (matchedRoute) {
-        themeColor = THEME_COLORS[matchedRoute];
-      }
-    }
+    const isPublic = !(pathname?.startsWith("/studio") || pathname?.startsWith("/overlay"));
+    const mode = document.documentElement.getAttribute("data-theme") === "noche" ? "noche" : "marfil";
+    const themeColor = isPublic ? THEME_COLOR[mode] : DEFAULT_COLOR;
 
     // Actualizar meta tag theme-color
     let metaThemeColor = document.querySelector('meta[name="theme-color"]');

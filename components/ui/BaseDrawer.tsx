@@ -330,7 +330,7 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
       <>
         {/* Backdrop */}
         <div
-          className={`fixed inset-0 ${fullScreenMobile ? "z-[100]" : "z-40"} bg-slate-900/40 backdrop-blur-sm transition-opacity duration-300 ${
+          className={`fixed inset-0 ${fullScreenMobile ? "z-[100]" : "z-40"} bg-black/45 backdrop-blur-[3px] transition-opacity duration-300 ${
             isVisible ? "opacity-100" : "opacity-0"
           }`}
           onClick={handleBackdropClick}
@@ -343,11 +343,11 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
         >
           <div
             ref={drawerRef}
-            className={`w-full overflow-hidden bg-white shadow-2xl ${
-              fullScreenMobile ? "h-full" : "rounded-t-3xl border border-slate-200"
+            className={`w-full overflow-hidden bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop ${
+              fullScreenMobile ? "h-full" : "rounded-t-[28px] border border-b-0 border-oh-border"
             } ${
               isDragging ? "transition-none" : "transition-all duration-300"
-            } ease-out md:max-h-[85vh] ${desktopMaxWidthClass} md:rounded-3xl md:border md:border-slate-200 ${
+            } ease-[cubic-bezier(0.32,0.72,0,1)] md:max-h-[85vh] ${desktopMaxWidthClass} md:rounded-3xl md:border md:border-b md:border-oh-border ${
               isVisible
                 ? "translate-y-0 md:translate-y-0 md:scale-100 md:opacity-100"
                 : "translate-y-full md:translate-y-0 md:scale-95 md:opacity-0"
@@ -369,8 +369,8 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
           >
             {/* Handle - mobile only */}
             {showHandle && (
-              <div className="flex justify-center py-3 lg:hidden">
-                <div className="h-1.5 w-12 rounded-full bg-slate-300" />
+              <div className="flex cursor-grab justify-center pb-1.5 pt-2.5 md:hidden">
+                <div className="h-1.5 w-10 rounded-full bg-oh-border" />
               </div>
             )}
 
@@ -389,7 +389,7 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
     <>
       {/* Backdrop */}
       <div
-        className={`fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-300 ${
+        className={`fixed inset-0 z-40 bg-black/45 backdrop-blur-[3px] transition-opacity duration-300 ${
           isVisible ? "opacity-100" : "opacity-0"
         }`}
         onClick={handleBackdropClick}
@@ -400,9 +400,9 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
       <div className="fixed inset-0 z-50 flex items-end pointer-events-none">
         <div
           ref={drawerRef}
-          className={`w-full overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl ${
+          className={`w-full overflow-hidden rounded-t-[28px] border border-b-0 border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop ${
             isDragging ? "transition-none" : "transition-all duration-300"
-          } ease-out ${isVisible ? "translate-y-0" : "translate-y-full"} ${
+          } ease-[cubic-bezier(0.32,0.72,0,1)] ${isVisible ? "translate-y-0" : "translate-y-full"} ${
             isVisible ? "pointer-events-auto" : "pointer-events-none"
           }`}
           style={{ maxHeight, ...drawerStyle }}
@@ -416,8 +416,8 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
         >
           {/* Handle for mobile */}
           {showHandle && (
-            <div className="flex justify-center py-3">
-              <div className="h-1.5 w-12 rounded-full bg-slate-300" />
+            <div className="flex cursor-grab justify-center pb-1.5 pt-2.5">
+              <div className="h-1.5 w-10 rounded-full bg-oh-border" />
             </div>
           )}
 

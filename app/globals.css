@@ -1128,6 +1128,239 @@ input[type="number"] {
   z-index: 51 !important;
 }
 
+/* ── Noir & Oro: web pública (docs/DESIGN_NOIR_ORO.md) ──
+   Marfil (claro) en :root, Noche (oscuro) con data-theme="noche" en <html>. Canales RGB para la opacidad
+   de Tailwind (bg-oh-gold/20). Studio usa su propio sistema (--st-*) dentro de [data-studio]. */
+@layer base {
+  :root {
+    --oh-bg: 250 247 240;
+    --oh-surface: 255 255 255;
+    --oh-raised: 255 255 255;
+    --oh-muted: 241 236 226;
+    --oh-border: 230 223 210;
+    --oh-ink: 23 20 12;
+    --oh-subtle: 98 91 78;
+    --oh-faint: 142 134 118;
+    --oh-primary: 23 20 12;
+    --oh-on-primary: 250 247 240;
+    --oh-gold: 226 194 117;
+    --oh-gold-ink: 122 92 20;
+    --oh-gold-soft: 244 231 196;
+    --oh-on-gold: 23 20 12;
+    --oh-live: 180 35 53;
+    --oh-live-soft: 251 230 232;
+    --oh-ok: 31 122 77;
+    --oh-ok-soft: 227 244 234;
+    --oh-warn: 138 90 0;
+    --oh-warn-soft: 251 240 217;
+    --oh-shadow: 23 20 12;
+    --oh-shadow-a: 0.06;
+    --oh-shadow-b: 0.22;
+    --oh-shadow-c: 0.35;
+    --oh-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --oh-tabbar-h: 64px;
+  }
+  /* .oh-noche: una sección siempre oscura (p. ej. el panel de marca de /login), en cualquier tema. */
+  :root[data-theme="noche"],
+  .oh-noche {
+    --oh-bg: 11 10 13;
+    --oh-surface: 21 19 26;
+    --oh-raised: 29 26 34;
+    --oh-muted: 31 28 37;
+    --oh-border: 42 38 49;
+    --oh-ink: 244 239 230;
+    --oh-subtle: 163 158 147;
+    --oh-faint: 111 106 98;
+    --oh-primary: 226 194 117;
+    --oh-on-primary: 23 20 12;
+    --oh-gold: 226 194 117;
+    --oh-gold-ink: 226 194 117;
+    --oh-gold-soft: 43 38 24;
+    --oh-on-gold: 23 20 12;
+    --oh-live: 255 138 152;
+    --oh-live-soft: 42 21 25;
+    --oh-ok: 74 222 155;
+    --oh-ok-soft: 18 38 28;
+    --oh-warn: 247 194 92;
+    --oh-warn-soft: 42 34 18;
+    --oh-shadow: 0 0 0;
+    --oh-shadow-a: 0.4;
+    --oh-shadow-b: 0.55;
+    --oh-shadow-c: 0.7;
+    color-scheme: dark;
+  }
+  /* shadcn (dialog, popover, select…) sigue el modo en la web pública; Studio tiene el suyo. */
+  :root[data-theme="noche"] body:not([data-studio]) {
+    --background: 255 14% 9%;
+    --foreground: 37 35% 93%;
+    --card: 255 14% 9%;
+    --card-foreground: 37 35% 93%;
+    --popover: 263 13% 12%;
+    --popover-foreground: 37 35% 93%;
+    --primary: 43 64% 67%;
+    --primary-foreground: 43 31% 7%;
+    --secondary: 263 14% 13%;
+    --secondary-foreground: 37 35% 93%;
+    --muted: 263 14% 13%;
+    --muted-foreground: 40 7% 61%;
+    --accent: 263 14% 13%;
+    --accent-foreground: 37 35% 93%;
+    --border: 263 13% 18%;
+    --input: 263 13% 18%;
+    --ring: 43 64% 67%;
+  }
+  /* Fondo, letra y color van en el marco (ClientLayout), NO en <body>: el overlay de OBS necesita
+     <body> transparente y con su propia letra. Los portales (hojas, menús) ponen font-oh-sans ellos mismos. */
+  [data-oh-app] ::selection {
+    background: rgb(var(--oh-gold) / 0.35);
+  }
+}
+
+@layer components {
+  /* Entrada: sube y aparece. Escalonada con style={{ "--i": n }} (40 ms por elemento). */
+  .oh-rise {
+    animation: oh-rise 0.45s var(--oh-ease) both;
+    animation-delay: calc(min(var(--i, 0), 12) * 40ms);
+  }
+  .oh-fade {
+    animation: oh-fade 0.3s var(--oh-ease) both;
+  }
+  /* Presionar (todas las pantallas) + levantar (solo con mouse). */
+  .oh-press {
+    transition: transform 0.15s var(--oh-ease), box-shadow 0.25s var(--oh-ease), background-color 0.2s, border-color 0.2s, color 0.2s;
+  }
+  .oh-press:active {
+    transform: scale(0.97);
+  }
+  @media (hover: hover) {
+    .oh-lift {
+      transition: transform 0.3s var(--oh-ease), box-shadow 0.3s var(--oh-ease), border-color 0.3s;
+    }
+    .oh-lift:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 18px 40px -18px rgb(var(--oh-shadow) / var(--oh-shadow-b));
+    }
+    :root[data-theme="noche"] .oh-lift:hover {
+      border-color: rgb(var(--oh-gold) / 0.35);
+      box-shadow: 0 0 0 1px rgb(var(--oh-gold) / 0.2), 0 24px 50px -24px rgb(var(--oh-gold) / 0.45);
+    }
+    /* Brillo que cruza una carta al pasar el mouse (envuelve la imagen con .oh-sheen). */
+    .oh-sheen::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.32) 50%, transparent 70%);
+      transform: translateX(-120%);
+    }
+    .group:hover .oh-sheen::after,
+    .oh-sheen:hover::after {
+      animation: oh-sheen 0.9s var(--oh-ease);
+    }
+  }
+  .oh-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  /* Esqueleto que brilla. */
+  .oh-skeleton {
+    background: linear-gradient(90deg, rgb(var(--oh-muted)) 0%, rgb(var(--oh-gold) / 0.12) 50%, rgb(var(--oh-muted)) 100%);
+    background-size: 200% 100%;
+    animation: oh-shimmer 1.4s ease-in-out infinite;
+  }
+  /* Cambio de tema: los colores se funden 250 ms (solo mientras cambia). */
+  .oh-theme-fade,
+  .oh-theme-fade * {
+    transition: background-color 0.25s, border-color 0.25s, color 0.25s, fill 0.25s !important;
+  }
+  /* Hojas (celular) y diálogos (escritorio). */
+  .oh-sheet[data-state="open"] {
+    animation: oh-sheet-in 0.38s cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  .oh-sheet[data-state="closed"] {
+    animation: oh-sheet-out 0.22s ease-in both;
+  }
+  .oh-dialog[data-state="open"] {
+    animation: oh-dialog-in 0.28s var(--oh-ease) both;
+  }
+  .oh-dialog[data-state="closed"] {
+    animation: oh-dialog-out 0.16s ease-in both;
+  }
+  .oh-overlay[data-state="open"] {
+    animation: oh-fade 0.25s ease-out both;
+  }
+  .oh-overlay[data-state="closed"] {
+    animation: oh-fade-out 0.2s ease-in both;
+  }
+  .oh-live-dot {
+    animation: oh-pulse 1.6s ease-in-out infinite;
+  }
+  .oh-scroll-x {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .oh-scroll-x::-webkit-scrollbar {
+    display: none;
+  }
+  .oh-safe-b {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  @keyframes oh-rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes oh-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes oh-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  @keyframes oh-sheen {
+    from { transform: translateX(-120%); }
+    to { transform: translateX(120%); }
+  }
+  @keyframes oh-shimmer {
+    from { background-position: 100% 0; }
+    to { background-position: -100% 0; }
+  }
+  @keyframes oh-sheet-in {
+    from { transform: translateY(100%); }
+    to { transform: none; }
+  }
+  @keyframes oh-sheet-out {
+    from { transform: none; }
+    to { transform: translateY(100%); }
+  }
+  @keyframes oh-dialog-in {
+    from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+    to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  }
+  @keyframes oh-dialog-out {
+    from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    to { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
+  }
+  @keyframes oh-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .oh-rise, .oh-fade, .oh-sheet, .oh-dialog, .oh-overlay, .oh-live-dot, .oh-skeleton,
+    .oh-sheet[data-state], .oh-dialog[data-state], .oh-overlay[data-state] {
+      animation: none !important;
+    }
+    .oh-press, .oh-lift, .oh-lift:hover, .oh-press:active {
+      transition: none !important;
+      transform: none !important;
+    }
+    .group:hover .oh-sheen::after, .oh-sheen:hover::after {
+      animation: none !important;
+    }
+  }
+}
+
 /* ── Ohara Studio v2 «Marfil y Tinta» + modo «Noche» (docs/STUDIO_DESIGN_SYSTEM.md) ──
    Canales RGB para que funcione la opacidad de Tailwind (bg-st-ink/30). `data-studio` va en la raíz de
    /studio y en <body> mientras Studio está abierto (así los portales heredan el modo). */
@@ -1260,15 +1493,14 @@ input[type="number"] {
     background-image: linear-gradient(135deg, rgb(241 220 164), rgb(184 146 63));
     color: rgb(26 20 5);
   }
+  /* Dónde estás (v2.1, dueño 2026-12-20): mismo en los dos modos = papel elevado + ícono en oro. */
   .st-nav-active {
-    background-color: rgb(var(--st-primary));
-    color: rgb(var(--st-on-primary));
-  }
-  [data-studio-theme="noche"] .st-nav-active {
-    background-color: rgb(var(--st-muted));
+    background-color: rgb(var(--st-raised));
     color: rgb(var(--st-ink));
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgb(var(--st-shadow) / 0.08), inset 0 0 0 1px rgb(var(--st-border));
   }
-  [data-studio-theme="noche"] .st-nav-active svg {
+  .st-nav-active svg {
     color: rgb(var(--st-gold));
   }
   .st-card-hover {

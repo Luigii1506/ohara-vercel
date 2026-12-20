@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Loader2, Users, Pencil, Trash2, UserX, Check } from "lucide-react";
-import BaseDrawer from "@/components/ui/BaseDrawer";
+import { Users, Pencil, Trash2, UserX, Check } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { Input } from "@/components/ui/input";
+import { EmptyState, ResponsiveModal, Skeleton } from "@/components/oh";
 import { toast } from "react-toastify";
 import { CONSIGNOR_COLOR_PALETTE } from "@/lib/consignors/colorPalette";
 
@@ -51,20 +50,26 @@ const ColorPickerPopover = ({
     <PopoverTrigger asChild disabled={disabled}>
       <button
         type="button"
-        className="h-8 w-8 shrink-0 rounded-full border-2 border-white shadow ring-1 ring-slate-200 transition-transform hover:scale-105 disabled:opacity-40"
+        className="oh-press h-10 w-10 shrink-0 rounded-full border-[3px] border-oh-surface shadow-oh-xs ring-1 ring-oh-border transition-transform hover:scale-105 disabled:opacity-45"
         style={{ backgroundColor: color || "#94a3b8" }}
         title="Cambiar color"
       />
     </PopoverTrigger>
-    <PopoverContent align="start" className="w-56 p-3">
-      <p className="mb-2 text-xs font-semibold text-slate-500">Elegir color</p>
+    <PopoverContent
+      align="start"
+      className="w-60 rounded-2xl border-oh-border bg-oh-raised p-3.5 font-oh-sans text-oh-ink shadow-oh-pop"
+    >
+      <p className="block mb-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">Elegir color</p>
       <div className="grid grid-cols-4 gap-3">
         {CONSIGNOR_COLOR_PALETTE.map((paletteColor) => (
           <button
             key={paletteColor}
             type="button"
             onClick={() => onPick(paletteColor)}
-            className="flex h-9 w-9 items-center justify-center rounded-full transition-transform hover:scale-110"
+            className={
+              "oh-press flex h-10 w-10 items-center justify-center rounded-full transition-transform hover:scale-110 " +
+              (color === paletteColor ? "ring-2 ring-oh-gold ring-offset-2 ring-offset-oh-raised" : "")
+            }
             style={{ backgroundColor: paletteColor }}
             title={paletteColor}
           >
@@ -231,111 +236,116 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
   );
 
   return (
-    <BaseDrawer
-      isOpen={isOpen}
-      onClose={onClose}
-      desktopModal
-      desktopMaxWidth="max-w-lg"
-      maxHeight="85vh"
+    <ResponsiveModal
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title="Consignatarios"
+      description="Colores, totales y gestión en esta carpeta"
+      size="md"
     >
-      <div onPointerDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-600 text-white">
-            <Users className="h-4.5 w-4.5" />
+      <div className="flex flex-col gap-2.5">
+        {loading ? (
+          <div className="flex flex-col gap-2.5" aria-busy>
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Skeleton key={i} className="h-[124px] w-full rounded-2xl" />
+            ))}
           </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-base font-bold text-slate-900">Consignatarios</h3>
-            <p className="text-xs text-slate-500">Colores, totales y gestión en esta carpeta</p>
-          </div>
-        </div>
+        ) : consignors.length === 0 ? (
+          <EmptyState
+            icon={<Users className="h-6 w-6" aria-hidden />}
+            title="Nadie tiene cartas aquí"
+            description='Nadie tiene cartas asignadas en esta carpeta todavía. Usa "Modo asignar consignatario" para asignarles alguna.'
+            className="py-10"
+          />
+        ) : (
+          consignors.map((c, index) => (
+            <div
+              key={c.id}
+              className="oh-rise rounded-2xl border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs"
+              style={{ "--i": index } as React.CSSProperties}
+            >
+              <div className="flex items-center gap-2.5">
+                <ColorPickerPopover
+                  color={c.color}
+                  disabled={busyId === c.id}
+                  onPick={(color) => handleColorChange(c.id, color)}
+                />
 
-        <div className="max-h-[70vh] space-y-2 overflow-y-auto px-4 py-4">
-          {loading ? (
-            <div className="flex h-32 items-center justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-slate-300" />
-            </div>
-          ) : consignors.length === 0 ? (
-            <p className="py-6 text-center text-sm text-slate-400">
-              Nadie tiene cartas asignadas en esta carpeta todavía. Usa "Modo
-              asignar consignatario" para asignarles alguna.
-            </p>
-          ) : (
-            consignors.map((c) => (
-              <div key={c.id} className="rounded-xl border border-slate-200 p-3">
-                <div className="flex items-center gap-2">
-                  <ColorPickerPopover
-                    color={c.color}
-                    disabled={busyId === c.id}
-                    onPick={(color) => handleColorChange(c.id, color)}
-                  />
-
-                  {editingId === c.id ? (
-                    <div className="flex flex-1 items-center gap-1">
-                      <Input
-                        autoFocus
-                        value={editingName}
-                        onChange={(e) => setEditingName(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") handleRename(c.id);
-                          if (e.key === "Escape") setEditingId(null);
-                        }}
-                        className="h-7 text-xs"
-                      />
-                      <button
-                        onClick={() => handleRename(c.id)}
-                        disabled={busyId === c.id}
-                        className="shrink-0 px-1 text-xs font-semibold text-emerald-600"
-                      >
-                        OK
-                      </button>
-                    </div>
-                  ) : (
-                    <>
-                      <p className="flex-1 truncate text-sm font-bold text-slate-900">
-                        {c.name}
-                      </p>
-                      <button
-                        onClick={() => {
-                          setEditingId(c.id);
-                          setEditingName(c.name);
-                        }}
-                        className="shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                        title="Renombrar"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                    </>
-                  )}
-
-                  <button
-                    onClick={() => handleDelete(c.id, c.name)}
-                    disabled={busyId === c.id}
-                    className="shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
-                    title="Eliminar consignatario"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <p className="mt-1.5 text-xs text-slate-500">
-                  {c.totalCards} carta(s) · {c.totalQuantity} unid. ·{" "}
-                  {formatCurrency(c.totalValue)} en esta carpeta
-                </p>
+                {editingId === c.id ? (
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                    <input
+                      autoFocus
+                      value={editingName}
+                      onChange={(e) => setEditingName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleRename(c.id);
+                        if (e.key === "Escape") setEditingId(null);
+                      }}
+                      className="h-10 w-full min-w-0 flex-1 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRename(c.id)}
+                      disabled={busyId === c.id}
+                      className="oh-press h-10 shrink-0 rounded-full bg-oh-ok-soft px-3.5 text-[13px] font-semibold text-oh-ok disabled:opacity-45"
+                    >
+                      OK
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <p className="block min-w-0 flex-1 truncate text-[15px] font-semibold text-oh-ink">
+                      {c.name}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(c.id);
+                        setEditingName(c.name);
+                      }}
+                      className="oh-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
+                      title="Renombrar"
+                      aria-label={`Renombrar a ${c.name}`}
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden />
+                    </button>
+                  </>
+                )}
 
                 <button
-                  onClick={() => handleRemoveFromFolder(c.id, c.name)}
+                  type="button"
+                  onClick={() => handleDelete(c.id, c.name)}
                   disabled={busyId === c.id}
-                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-200 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700 disabled:opacity-40"
+                  className="oh-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live disabled:opacity-45"
+                  title="Eliminar consignatario"
+                  aria-label={`Eliminar a ${c.name}`}
                 >
-                  <UserX className="h-3.5 w-3.5" />
-                  {busyId === c.id ? "Quitando…" : `Quitar de esta carpeta (${c.totalCards})`}
+                  <Trash2 className="h-4 w-4" aria-hidden />
                 </button>
               </div>
-            ))
-          )}
-        </div>
+
+              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 font-oh-mono text-xs tabular-nums text-oh-subtle">
+                <span>{c.totalCards} carta(s)</span>
+                <span>{c.totalQuantity} unid.</span>
+                <span className="text-oh-gold-ink">{formatCurrency(c.totalValue)} en esta carpeta</span>
+              </p>
+
+              <button
+                type="button"
+                onClick={() => handleRemoveFromFolder(c.id, c.name)}
+                disabled={busyId === c.id}
+                className="oh-press mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-oh-border bg-oh-surface text-[13px] font-semibold text-oh-ink hover:border-oh-ink/30 disabled:opacity-45"
+              >
+                <UserX className="h-4 w-4" aria-hidden />
+                {busyId === c.id ? "Quitando…" : `Quitar de esta carpeta (${c.totalCards})`}
+              </button>
+            </div>
+          ))
+        )}
       </div>
-    </BaseDrawer>
+    </ResponsiveModal>
   );
 };
 

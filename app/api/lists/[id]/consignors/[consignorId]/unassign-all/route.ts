@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import {
   requireAuth,
   handleAuthError,
-  validateListOwnership,
 } from "@/lib/auth-helpers";
+import { listCan, listOwnerId } from "@/lib/lists/access";
 
 // PUT /api/lists/[id]/consignors/[consignorId]/unassign-all
 // Desliga TODAS las cartas de este consignatario dentro de esta lista de
@@ -29,7 +29,7 @@ export async function PUT(
       return NextResponse.json({ error: "IDs inválidos" }, { status: 400 });
     }
 
-    const isOwner = await validateListOwnership(listId, user.id);
+    const isOwner = await listCan(listId, user.id, "editCards");
     if (!isOwner) {
       return NextResponse.json(
         { error: "Lista no encontrada o sin permisos" },
@@ -38,7 +38,8 @@ export async function PUT(
     }
 
     const consignor = await prisma.consignor.findFirst({
-      where: { id: consignorId, userId: user.id },
+      // Los consignatarios son del dueño de la carpeta (aunque la edite alguien con acceso).
+        where: { id: consignorId, userId: (await listOwnerId(listId)) ?? -1 },
     });
     if (!consignor) {
       return NextResponse.json(

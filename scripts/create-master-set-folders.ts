@@ -3,21 +3,12 @@
  * Ver lib/tienda/masterSets.ts.
  *
  *   npm run folders:master-sets -- --owner=8 --dry             # qué haría (--owner = el ADMIN dueño, obligatorio)
- *   npm run folders:master-sets -- --owner=8                   # crea las que falten
+ *   npm run folders:master-sets -- --owner=8                   # crea las que falten y marca las que ya existen (masterSetCode, no se borran)
  *   npm run folders:master-sets -- --owner=8 --sets=OP01,EB02  # solo esas
  *   npm run folders:master-sets -- --owner=8 --rebuild         # vuelve a llenar las que ya existen (conserva nombre y color)
  */
 import prisma from "@/lib/prisma";
-import {
-  MASTER_SET_COLORS,
-  MASTER_SET_COLUMNS,
-  MASTER_SET_PREFIX,
-  MASTER_SET_ROWS,
-  masterSetCards,
-  masterSetCodes,
-  masterSetName,
-  masterSetSlots,
-} from "@/lib/tienda/masterSets";
+import { ensureMasterSetFolder, masterSetCards, masterSetCodes, masterSetSlots } from "@/lib/tienda/masterSets";
 
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const flag = (name: string) => process.argv.includes(`--${name}`);
@@ -44,40 +35,13 @@ async function main() {
   for (const code of codes) {
     const cards = await masterSetCards(code);
     const { slots, totalPages } = masterSetSlots(cards.map((c) => c.id));
-    const existing = await prisma.userList.findFirst({
-      where: { userId, name: { startsWith: `${MASTER_SET_PREFIX}${code}` } },
-      select: { id: true, name: true, _count: { select: { cards: true } } },
-    });
     const label = `${code}: ${cards.length} cartas → ${slots.length} lugares, ${totalPages} páginas`;
-    if (existing && !rebuild) {
-      console.log(`= ${label} (ya existe #${existing.id}, ${existing._count.cards} lugares; --rebuild para rehacer)`);
-      continue;
-    }
     if (dry) {
-      console.log(`${existing ? "↻" : "+"} ${label}`);
+      console.log(`· ${label}`);
       continue;
     }
-    await prisma.$transaction(async (tx) => {
-      const list = existing
-        ? await tx.userList.update({ where: { id: existing.id }, data: { totalPages, maxRows: MASTER_SET_ROWS, maxColumns: MASTER_SET_COLUMNS, isOrdered: true } })
-        : await tx.userList.create({
-            data: {
-              userId,
-              name: masterSetName(code, titles.get(code) ?? null),
-              description: `Master set de ${code}: ${cards.length} cartas × 4 (playset), sin alternas.`,
-              purpose: "GENERAL",
-              isOrdered: true,
-              maxRows: MASTER_SET_ROWS,
-              maxColumns: MASTER_SET_COLUMNS,
-              totalPages,
-              color: MASTER_SET_COLORS[code] ?? null,
-              isPublic: false,
-            },
-          });
-      if (existing) await tx.userListCard.deleteMany({ where: { listId: list.id } });
-      await tx.userListCard.createMany({ data: slots.map((slot) => ({ listId: list.id, quantity: 1, ...slot })) });
-      console.log(`${existing ? "↻" : "+"} ${label} (#${list.id})`);
-    }, { timeout: 60_000 });
+    const result = await ensureMasterSetFolder(userId, code, { rebuild, title: titles.get(code) ?? null });
+    console.log(`${result.created ? "+" : rebuild ? "↻" : "="} ${label} (#${result.id})`);
   }
 }
 

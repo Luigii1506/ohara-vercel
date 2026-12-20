@@ -646,6 +646,8 @@ model User {
   collection         Collection?
   buylistSessions    BuylistSession[]
   consignors         Consignor[]
+  listMemberships    UserListMember[]    @relation("ListMemberUser")
+  listInvitesSent    UserListMember[]    @relation("ListMemberInviter")
 }
 
 // 🤝 Persona (que no es el dueño de la cuenta) cuyas cartas viven dentro de
@@ -742,9 +744,14 @@ model UserList {
   /// Cuenta de Mercado Pago que recibe el dinero de esta carpeta (lib/payments/mercadopago.ts → mpAccounts):
   /// null = la principal (MERCADOPAGO_ACCESS_TOKEN), "2" = MERCADOPAGO_ACCOUNT_2_TOKEN… Los tokens viven en Vercel, nunca aquí.
   mpAccount        String?
+  /// Carpeta Master Set del sistema (dueño 2026-12-20): el código del set ("OP01", "EB02"…). Siempre existe, no se
+  /// borra y solo la ve un ADMIN (pestaña «Master Set» de /lists). null = carpeta normal.
+  masterSetCode    String?
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
   user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Personas con acceso compartido (lib/lists/access.ts).
+  members          UserListMember[]
   cards            UserListCard[]
   backcards        UserListBackcard[] // 🎴 Relación con backcards
   snapshots        UserListSnapshot[]
@@ -754,9 +761,35 @@ model UserList {
   checkouts        UserListCheckout[]
 
   @@unique([userId, name])
+  @@index([masterSetCode])
   @@index([userId, isPublic])
   @@index([userId, isCollection])
   @@index([userId, purpose])
+}
+
+/// Carpeta compartida (dueño 2026-12-20, como Google Drive): el dueño invita por correo exacto, la persona acepta en
+/// /lists y la carpeta le sale como suya con su permiso. Reglas en lib/lists/access.ts:
+///   VIEW  = ver todo (aunque sea privada) · SALES = + ver y manejar ventas (solo carpetas de venta)
+///   EDIT  = + cartas, precios, páginas · ADMIN = + ventas + ajustes de la carpeta
+/// Solo el dueño borra la carpeta, la comparte y elige la cuenta de Mercado Pago.
+model UserListMember {
+  id          Int       @id @default(autoincrement())
+  listId      Int
+  userId      Int
+  /// VIEW | SALES | EDIT | ADMIN
+  role        String    @default("VIEW")
+  /// PENDING (invitación sin contestar) | ACCEPTED. Rechazar o quitar el acceso borra la fila.
+  status      String    @default("PENDING")
+  invitedById Int?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  acceptedAt  DateTime?
+  list        UserList  @relation(fields: [listId], references: [id], onDelete: Cascade)
+  user        User      @relation("ListMemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  invitedBy   User?     @relation("ListMemberInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([listId, userId])
+  @@index([userId, status])
 }
 
 model UserListCard {

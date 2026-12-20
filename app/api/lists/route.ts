@@ -3,6 +3,9 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from "next/server";
 import { parsePricingSettings } from "@/lib/lists/pricingSettings";
 import { prisma } from "@/lib/prisma";
+import { isSaleFolder, ROLE_LABEL, sharedListRoles } from "@/lib/lists/access";
+import { pendingInvitesFor } from "@/lib/lists/sharing";
+import { ensureMissingMasterSets } from "@/lib/tienda/masterSets";
 import { requireAuth, handleAuthError } from "@/lib/auth-helpers";
 import {
   DEFAULT_LIST_PURPOSE,
@@ -15,10 +18,22 @@ export async function GET(request: NextRequest) {
   try {
     const user = await requireAuth();
 
-    // Obtener todas las listas del usuario con estadísticas básicas
+    // Las suyas + las que le compartieron (aceptadas, lib/lists/access.ts). Las Master Set solo para un ADMIN.
+    const isAdmin = user.role === "ADMIN";
+    // Set nuevo → su Master Set se crea solo (no tumba la página si falla).
+    if (isAdmin) await ensureMissingMasterSets().catch((error) => console.error("[lists] master sets", error));
+    const shared = await sharedListRoles(user.id);
     const lists = await prisma.userList.findMany({
-      where: { userId: user.id },
+      where: {
+        OR: [
+          { userId: user.id },
+          ...(shared.size ? [{ id: { in: Array.from(shared.keys()) } }] : []),
+          ...(isAdmin ? [{ masterSetCode: { not: null } }] : []),
+        ],
+        ...(isAdmin ? {} : { masterSetCode: null }),
+      },
       include: {
+        user: { select: { name: true, image: true } },
         _count: {
           select: { cards: true },
         },
@@ -72,16 +87,31 @@ export async function GET(request: NextRequest) {
         }
       });
 
+      const mine = list.userId === user.id;
+      const role = mine ? "OWNER" : shared.get(list.id) ?? "VIEW"; // Master Set de otro ADMIN = Lector
       return {
         ...list,
         purpose: normalizeListPurpose(list.purpose),
         totalValue,
         currency,
         cards: undefined, // No enviar las cartas completas al frontend
+        user: undefined,
+        // Pestaña de /lists: master = Master Set del sistema · sale = de venta · general = las demás.
+        section: list.masterSetCode ? "master" : isSaleFolder(list) ? "sale" : "general",
+        access: mine
+          ? { role: "OWNER", roleLabel: ROLE_LABEL.OWNER, owner: null }
+          : {
+              role,
+              roleLabel: ROLE_LABEL[role as keyof typeof ROLE_LABEL],
+              owner: { name: list.user?.name ?? "Alguien", image: list.user?.image ?? null },
+            },
       };
     });
 
-    return NextResponse.json({ lists: listsWithTotal });
+    // Invitaciones sin contestar (se aceptan o rechazan arriba de /lists).
+    const invites = await pendingInvitesFor(user.id);
+
+    return NextResponse.json({ lists: listsWithTotal, invites });
   } catch (error) {
     return handleAuthError(error);
   }

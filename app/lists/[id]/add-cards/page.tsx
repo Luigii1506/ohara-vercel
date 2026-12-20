@@ -1453,7 +1453,10 @@ const AddCardsPage = () => {
       if (response.ok) {
         const data = await response.json();
         setList(data.list || data); // Handle both data.list and data formats
-        if (typeof data.isOwner === "boolean") {
+        // Dueño o compartida con permiso de cartas (lib/lists/access.ts): aquí «dueño» = puede editar.
+        if (data.access?.can) {
+          setIsOwnerFromApi(Boolean(data.access.can.editCards));
+        } else if (typeof data.isOwner === "boolean") {
           setIsOwnerFromApi(data.isOwner);
         }
       } else {
@@ -3945,7 +3948,7 @@ const AddCardsPage = () => {
               No tienes permisos
             </h2>
             <p className="text-slate-600 mb-6">
-              Solo el propietario puede editar esta lista.
+              Tu permiso en esta carpeta no deja editar sus cartas.
             </p>
             <Link href="/lists">
               <Button>Volver a las listas</Button>

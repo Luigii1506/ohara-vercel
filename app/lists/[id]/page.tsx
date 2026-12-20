@@ -3,7 +3,9 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2, Gift, ShoppingBag, ShoppingCart, Tag } from "lucide-react";
+import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2, Gift, ShoppingBag, ShoppingCart, Tag, UserPlus, Users } from "lucide-react";
+import { ShareDrawer } from "@/components/lists/sharing/ShareDrawer";
+import { NO_ACCESS, isSaleFolder, type ListCan, type ListRole } from "@/lib/lists/roles";
 import Link from "next/link";
 import { toast } from "react-toastify";
 import { MainContentSkeleton } from "@/components/skeletons";
@@ -137,6 +139,18 @@ const ListDetailPage = () => {
   const [windowSize, setWindowSize] = useState({ width: 1920, height: 1080 });
   const [shareUrl, setShareUrl] = useState("");
   const [isOwner, setIsOwner] = useState(false);
+  // Carpeta compartida (lib/lists/access.ts): qué puede hacer quien la ve. El servidor lo vuelve a revisar.
+  const [access, setAccess] = useState<{ role: ListRole | null; roleLabel: string | null; can: ListCan; ownerName: string | null }>({
+    role: null,
+    roleLabel: null,
+    can: NO_ACCESS,
+    ownerName: null,
+  });
+  const [showShare, setShowShare] = useState(false);
+  const isMember = access.role !== null;
+  const canSales = access.can.viewSales;
+  const canSettings = access.can.editSettings;
+  const canEditCards = access.can.editCards;
   const [importing, setImporting] = useState(false);
   // Precio de venta (lib/lists/pricing.ts): lo decide la carpeta (solo ADMIN). Un
   // admin que no es el dueño puede probar otro en su pantalla (previewSource).
@@ -177,7 +191,7 @@ const ListDetailPage = () => {
   // Solo en vivo (no en snapshots), y si la carpeta acepta apartados o es mía
   // (el dueño ve el panel aunque estén apagados, para prenderlos). Solo en
   // carpetas de un ADMIN: las de otros usuarios (o copias importadas) no los tienen.
-  const claimsOn = Boolean(list && !viewingSnapshotId && list.claimsAvailable && (list.claimsEnabled || isOwner));
+  const claimsOn = Boolean(list && !viewingSnapshotId && list.claimsAvailable && (list.claimsEnabled || canSales));
   const claims = useListClaims(claimsOn && list ? list.id : null);
   const [showMyClaims, setShowMyClaims] = useState(false);
   const [showOwnerClaims, setShowOwnerClaims] = useState(false);
@@ -322,7 +336,7 @@ const ListDetailPage = () => {
   const [pricingDraftSource, setPricingDraftSource] = useState<ListPriceSource | null>(null);
   const applyPricing = async (next: { priceSource: ListPriceSource; minPrice: number | null }): Promise<boolean> => {
     if (!list) return false;
-    if (!isOwner) {
+    if (!canSettings) {
       setPreviewSource(next.priceSource);
       return true;
     }
@@ -622,6 +636,7 @@ const ListDetailPage = () => {
 
       setList(data.list || data); // Handle both data.list and data formats
       setIsOwner(Boolean(data.isOwner));
+      if (data.access) setAccess(data.access);
     } catch (error) {
       console.error("Error fetching list:", error);
       toast.error("Error al cargar la lista");
@@ -682,11 +697,49 @@ const ListDetailPage = () => {
     setShowLargeImage(true);
   };
 
+  // Compartir (dueño) o «de <dueño> · <permiso>» (a quien se la compartieron).
+  const renderShareControl = (variant: "floating" | "header") => {
+    if (!list || list.isCollection || viewingSnapshotId) return null;
+    const floating = variant === "floating";
+    if (access.can.share) {
+      return (
+        <button
+          type="button"
+          onClick={() => setShowShare(true)}
+          className={
+            floating
+              ? "flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 transition-all hover:scale-105 hover:bg-slate-50"
+              : "inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+          }
+          title="Dar acceso a otra persona"
+        >
+          <UserPlus className="h-4 w-4" />
+          <span className="hidden sm:inline">Compartir</span>
+        </button>
+      );
+    }
+    if (isMember && access.role !== "OWNER") {
+      return (
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 ${
+            floating ? "shadow-lg" : ""
+          }`}
+          title="Carpeta compartida contigo"
+        >
+          <Users className="h-3.5 w-3.5 text-slate-400" />
+          {access.ownerName ? `de ${access.ownerName.split(" ")[0]} · ` : ""}
+          {access.roleLabel}
+        </span>
+      );
+    }
+    return null;
+  };
+
   // Botones de la venta: carrito y "Mis compras" (público) / "Ventas" (dueño).
   const renderClaimButtons = (variant: "floating" | "header") => {
     if (!claimsOn) return null;
     const floating = variant === "floating";
-    if (isOwner) {
+    if (canSales) {
       const pending = claimsView?.summary?.active ?? 0;
       const alerts = claimsView?.alerts?.length ?? 0;
       return (
@@ -880,8 +933,9 @@ const ListDetailPage = () => {
               <h1 className="text-lg font-bold text-slate-900">{list.name}</h1>
             </div>
             <div className="flex items-center gap-3">
+              {renderShareControl("header")}
               {/* Importar (copiar) la lista a mi cuenta — solo si NO es mía y estoy logueado. */}
-              {!isOwner && isLoggedIn && (
+              {!isMember && isLoggedIn && (
                 <Button
                   onClick={handleImportList}
                   disabled={importing}
@@ -903,7 +957,7 @@ const ListDetailPage = () => {
                 <SalePriceMenu
                   label={pricingLabel}
                   active={activeSource}
-                  isOwner={isOwner}
+                  isOwner={canSettings}
                   onPick={(source) => {
                             setPricingDraftSource(source);
                             setShowPricing(true);
@@ -934,7 +988,7 @@ const ListDetailPage = () => {
                   </Link>
                 </Button>
               )}
-              {isOwner && !list?.isCollection && (
+              {canEditCards && !list?.isCollection && (
                 <Button
                   onClick={() => setShowSnapshotsDrawer(true)}
                   variant="outline"
@@ -1172,11 +1226,12 @@ const ListDetailPage = () => {
             onBack={() => router.push("/lists")}
             onExitTable={() => setTableView(false)}
             exitLabel={list.isOrdered ? "Modo carpeta" : "Modo cuadrícula"}
-            showTotal={isOwner || isAdmin}
+            showTotal={isMember || isAdmin}
             actions={
               <>
+                {renderShareControl("header")}
                 {renderClaimButtons("header")}
-                {!isOwner && isLoggedIn && (
+                {!isMember && isLoggedIn && (
                   <Button
                     onClick={handleImportList}
                     disabled={importing}
@@ -1198,7 +1253,7 @@ const ListDetailPage = () => {
                   <SalePriceMenu
                     label={pricingLabel}
                     active={activeSource}
-                    isOwner={isOwner}
+                    isOwner={canSettings}
                     onPick={(source) => {
                             setPricingDraftSource(source);
                             setShowPricing(true);
@@ -1220,7 +1275,7 @@ const ListDetailPage = () => {
                     <span className="hidden sm:inline">Report</span>
                   </Button>
                 )}
-                {isOwner && !list.isCollection && (
+                {canEditCards && !list.isCollection && (
                   <Button
                     onClick={() => setShowSnapshotsDrawer(true)}
                     variant="outline"
@@ -1330,14 +1385,14 @@ const ListDetailPage = () => {
 
       {/* Carrito y "Mis compras" (público) en carpetas: abajo a la izquierda, libre en el
           celular (la pila de la derecha son solo íconos). */}
-      {list.isOrdered && !isTableView && !isOwner && claimsOn && !claimsDrawerOpen ? (
+      {list.isOrdered && !isTableView && !canSales && claimsOn && !claimsDrawerOpen ? (
         <div className="fixed bottom-6 left-4 z-[60] flex max-w-[calc(100vw-6rem)] flex-col items-start gap-2 sm:left-6">
           {renderClaimButtons("floating")}
         </div>
       ) : null}
 
       {/* Venta: mis compras y carrito (público) y el panel del dueño */}
-      {claimsOn && !isOwner ? (
+      {claimsOn && !canSales ? (
         <MyClaimsDrawer
           isOpen={showMyClaims}
           onClose={() => {
@@ -1355,7 +1410,7 @@ const ListDetailPage = () => {
           }}
         />
       ) : null}
-      {claimsOn && !isOwner ? (
+      {claimsOn && !canSales ? (
         <CartDrawer
           isOpen={showCart}
           onClose={() => {
@@ -1382,7 +1437,7 @@ const ListDetailPage = () => {
           }}
         />
       ) : null}
-      {claimsOn && isOwner ? (
+      {claimsOn && canSales ? (
         <OwnerClaimsDrawer
           isOpen={showOwnerClaims}
           onClose={() => setShowOwnerClaims(false)}
@@ -1407,7 +1462,7 @@ const ListDetailPage = () => {
             setPricingDraftSource(null);
           }}
           listId={list.id}
-          isOwner={isOwner}
+          isOwner={canSettings}
           priceSource={activeSource}
           minPrice={getNumericPrice(list.minPrice)}
           displayCurrency={list.displayCurrency || "USD"}
@@ -1432,8 +1487,18 @@ const ListDetailPage = () => {
         />
       )}
 
+      {list && access.can.share && !list.isCollection ? (
+        <ShareDrawer
+          isOpen={showShare}
+          onClose={() => setShowShare(false)}
+          listId={list.id}
+          listName={list.name}
+          isSale={isSaleFolder({ purpose: (list as { purpose?: string }).purpose, claimsEnabled: list.claimsEnabled })}
+        />
+      ) : null}
+
       {/* Snapshots Drawer (dueño, carpetas normales — no la Colección) */}
-      {list && isOwner && !list.isCollection && (
+      {list && canEditCards && !list.isCollection && (
         <SnapshotsDrawer
           isOpen={showSnapshotsDrawer}
           onClose={() => setShowSnapshotsDrawer(false)}
@@ -1458,7 +1523,7 @@ const ListDetailPage = () => {
 
       {/* Floating Snapshots Button para carpetas ordenadas (dueño, no Colección).
           Anclado a la izquierda para no chocar con el stack de botones de la derecha. */}
-      {isOwner && list?.isOrdered && !list?.isCollection && !isTableView && !claimsDrawerOpen && (
+      {canEditCards && list?.isOrdered && !list?.isCollection && !isTableView && !claimsDrawerOpen && (
         <button
           onClick={() => setShowSnapshotsDrawer(true)}
           className="fixed bottom-6 left-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-full shadow-lg transition-all hover:scale-105"
@@ -1478,8 +1543,9 @@ const ListDetailPage = () => {
             isAdmin && list?.isOrdered ? "bottom-24" : "bottom-6"
           }`}
         >
-          {isOwner ? renderClaimButtons("floating") : null}
-          {!isOwner && isLoggedIn && (
+          {renderShareControl("floating")}
+          {canSales ? renderClaimButtons("floating") : null}
+          {!isMember && isLoggedIn && (
             <button
               onClick={handleImportList}
               disabled={importing}

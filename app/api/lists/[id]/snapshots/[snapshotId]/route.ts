@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import {
   requireAuth,
   handleAuthError,
-  validateListOwnership,
 } from "@/lib/auth-helpers";
+import { listCan } from "@/lib/lists/access";
 
 // GET /api/lists/[id]/snapshots/[snapshotId] - Detalle completo de un snapshot (solo dueño)
 export async function GET(
@@ -22,7 +22,7 @@ export async function GET(
       return NextResponse.json({ error: "IDs inválidos" }, { status: 400 });
     }
 
-    const isOwner = await validateListOwnership(listId, user.id);
+    const isOwner = await listCan(listId, user.id, "view");
     if (!isOwner) {
       return NextResponse.json(
         { error: "Lista no encontrada o sin permisos" },
@@ -61,7 +61,7 @@ export async function DELETE(
       return NextResponse.json({ error: "IDs inválidos" }, { status: 400 });
     }
 
-    const isOwner = await validateListOwnership(listId, user.id);
+    const isOwner = await listCan(listId, user.id, "editSettings");
     if (!isOwner) {
       return NextResponse.json(
         { error: "Lista no encontrada o sin permisos" },

@@ -17,6 +17,7 @@ import {
 } from "@/lib/lists/claims";
 import { parseCheckoutSettings, withCheckouts } from "@/lib/lists/checkout";
 import { IDENTITY_KEY_RE, liveCustomerId, resolveCustomerRef } from "@/lib/customers";
+import { getListAccess, type ListCan } from "@/lib/lists/access";
 
 /**
  * Venta desde una carpeta (ya no hay apartados: solo carrito y pagar).
@@ -52,11 +53,14 @@ async function context(request: NextRequest, listIdParam: string) {
       user: { select: { role: true } },
     },
   });
-  const isOwner = Boolean(list && userId !== null && list.userId === userId);
-  if (!list || (!list.isPublic && !isOwner)) throw new ClaimError("Carpeta no encontrada", 404);
+  // «Dueño» de la venta = el dueño o alguien a quien le compartió con ventas (lib/lists/access.ts).
+  const access = list ? await getListAccess(list.id, userId) : null;
+  const can = access?.can;
+  const isOwner = Boolean(can?.viewSales);
+  if (!list || !can?.view) throw new ClaimError("Carpeta no encontrada", 404);
   if (!claimsAllowedFor(list.user?.role)) throw new ClaimError(CLAIMS_ADMIN_ONLY, 403);
   const viewer: ClaimViewer = { userId, guestKey: hashGuestKey(request.headers.get("x-claim-key")) };
-  return { list, isOwner, viewer };
+  return { list, isOwner, viewer, can: can as ListCan };
 }
 
 type Ctx = Awaited<ReturnType<typeof context>>;
@@ -90,11 +94,15 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const ctx = await context(request, params.id);
-    const { list, isOwner } = ctx;
+    const { list, isOwner, can } = ctx;
     if (!isOwner) throw new ClaimError("Solo el dueño de la carpeta", 403);
     const body = await request.json().catch(() => ({}));
+    const need = (perm: keyof ListCan, message: string) => {
+      if (!can[perm]) throw new ClaimError(message, 403);
+    };
 
     if (body.op === "sell") {
+      need("manageSales", "Tu permiso en esta carpeta no deja manejar las ventas");
       const listCardId = Number(body.listCardId);
       if (!Number.isInteger(listCardId) || listCardId <= 0) throw new ClaimError("Carta inválida", 400);
       const buyer = await buyerOf(body.buyer);
@@ -110,6 +118,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     }
 
     if (body.op !== undefined) {
+      need("manageSales", "Tu permiso en esta carpeta no deja manejar las ventas");
       if (!OWNER_CLAIM_OPS.includes(body.op)) throw new ClaimError("Acción inválida", 400);
       const ids = Array.isArray(body.ids) ? body.ids.map(Number) : [];
       const result = await applyOwnerOp(list.id, ids, body.op as OwnerClaimOp);
@@ -127,7 +136,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
         data.claimGuestLimit = limit;
       }
     }
+    if (Object.keys(data).length) need("editSettings", "Tu permiso en esta carpeta no deja cambiar sus ajustes");
     const checkoutData = parseCheckoutSettings(body);
+    if (Object.keys(checkoutData).length) need("payments", "Solo el dueño maneja el cobro de la carpeta");
     if (!Object.keys(data).length && !Object.keys(checkoutData).length) throw new ClaimError("Nada que cambiar", 400);
     const updated = await prisma.userList.update({
       where: { id: list.id },

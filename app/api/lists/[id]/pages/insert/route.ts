@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import {
   requireAuth,
   handleAuthError,
-  validateListOwnership,
 } from "@/lib/auth-helpers";
+import { listCan } from "@/lib/lists/access";
 
 // POST /api/lists/[id]/pages/insert
 // Inserta una página en blanco después de `afterPage` (0 = antes de la
@@ -28,7 +28,7 @@ export async function POST(
       );
     }
 
-    const isOwner = await validateListOwnership(listId, user.id);
+    const isOwner = await listCan(listId, user.id, "editCards");
     if (!isOwner) {
       return NextResponse.json(
         { error: "Lista no encontrada o sin permisos" },

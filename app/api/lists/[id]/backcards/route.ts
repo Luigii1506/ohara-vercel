@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-config";
+import { listCan } from "@/lib/lists/access";
 
 // GET: backcards de una lista. Públicos si la carpeta es pública (la carpeta
 // los muestra a todos); privada, solo para su dueño.
@@ -37,7 +38,7 @@ export async function GET(
       const owner = email
         ? await prisma.user.findUnique({ where: { email }, select: { id: true } })
         : null;
-      if (!owner || owner.id !== list.userId) {
+      if (!owner || !(await listCan(listId, owner.id, "view"))) {
         return NextResponse.json({ error: "Lista no encontrada" }, { status: 404 });
       }
     }
@@ -106,12 +107,9 @@ export async function POST(
     }
 
     // Verificar que la lista pertenezca al usuario REAL
-    const list = await prisma.userList.findFirst({
-      where: {
-        id: listId,
-        userId: realUserId,
-      },
-    });
+    const list = (await listCan(listId, realUserId, "editCards"))
+      ? await prisma.userList.findUnique({ where: { id: listId } })
+      : null; // dueño o compartida con permiso de cartas (lib/lists/access.ts)
 
     if (!list) {
       return NextResponse.json(
@@ -229,12 +227,9 @@ export async function DELETE(
     }
 
     // Verificar que la lista pertenezca al usuario REAL
-    const list = await prisma.userList.findFirst({
-      where: {
-        id: listId,
-        userId: realUserId,
-      },
-    });
+    const list = (await listCan(listId, realUserId, "editCards"))
+      ? await prisma.userList.findUnique({ where: { id: listId } })
+      : null; // dueño o compartida con permiso de cartas (lib/lists/access.ts)
 
     console.log(
       "🎴 DELETE Lista encontrada:",

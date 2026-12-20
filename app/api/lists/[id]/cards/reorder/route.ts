@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import {
   requireAuth,
   handleAuthError,
-  validateListOwnership,
 } from "@/lib/auth-helpers";
+import { listCan } from "@/lib/lists/access";
 
 // POST /api/lists/[id]/cards/reorder - Reordenar cartas en lista
 export async function POST(
@@ -38,7 +38,7 @@ export async function POST(
     }
 
     // Verificar que el usuario es propietario de la lista
-    const isOwner = await validateListOwnership(listId, user.id);
+    const isOwner = await listCan(listId, user.id, "editCards");
     if (!isOwner) {
       return NextResponse.json(
         {

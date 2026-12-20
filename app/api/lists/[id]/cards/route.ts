@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import {
   requireAuth,
   handleAuthError,
-  validateListOwnership,
 } from "@/lib/auth-helpers";
+import { listCan } from "@/lib/lists/access";
 import { supportsMissingStateForListPurpose } from "@/lib/lists/purpose";
 
 const parseCustomPrice = (value: any) => {
@@ -32,7 +32,7 @@ export async function GET(
     }
 
     // Verificar que el usuario es propietario de la lista
-    const isOwner = await validateListOwnership(listId, user.id);
+    const isOwner = await listCan(listId, user.id, "view");
     if (!isOwner) {
       return NextResponse.json(
         {
@@ -142,7 +142,7 @@ export async function POST(
     }
 
     // Verificar que el usuario es propietario de la lista
-    const isOwner = await validateListOwnership(listId, user.id);
+    const isOwner = await listCan(listId, user.id, "editCards");
     if (!isOwner) {
       return NextResponse.json(
         {

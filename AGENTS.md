@@ -230,6 +230,25 @@ con sesión se ve «Tienes X de Y» de su colección (`lib/master-sets/viewer.ts
 
 ---
 
+## 🗂️ Carpetas: pestañas y compartidas (`/lists`)
+
+Dueño 2026-12-20. `/lists` tiene pestañas (`?tab=`): **Mis carpetas** (todas las normales, mías y compartidas) · **Venta**
+(`purpose INVENTORY` o venta prendida: mías y compartidas) · **Master Set** (solo ADMIN). `GET /api/lists` manda cada carpeta
+con `section` y `access` (mi permiso + el dueño) y las invitaciones sin contestar (`invites`).
+
+- **Permisos** (`lib/lists/roles.ts` puro + `lib/lists/access.ts` servidor): `OWNER` todo · `ADMIN` cartas + ajustes + ventas ·
+  `EDIT` cartas, precios, páginas · `SALES` ver y manejar ventas (solo carpetas de venta) · `VIEW` ver todo (aunque sea privada).
+  SOLO el dueño borra, comparte y maneja Mercado Pago/cobro (`payments`). **Toda ruta de `/api/lists/[id]` pregunta con
+  `getListAccess` / `listCan` / `requireListCan`**: nunca comparar `list.userId` a mano. Lo del dueño (consignatarios, `parsePricingSettings`
+  por el rol del DUEÑO) usa `listOwnerId`/`ownerRole`. Ventas (`claims`): «dueño» de la venta = `can.viewSales`.
+- **Compartir** (`lib/lists/sharing.ts`, `UserListMember` listId+userId único, `PENDING`→`ACCEPTED`): el dueño escribe el CORREO
+  EXACTO (decisión del dueño: nadie ve la lista de usuarios), ve nombre y foto, elige permiso e invita (`ShareDrawer`, botón
+  «Compartir» en la carpeta y «Dar acceso» en el menú de la tarjeta). La persona acepta/rechaza arriba de `/lists`
+  (`/api/lists/invites`) y la carpeta le sale con «de <dueño> · <permiso>». Pendiente = nada de acceso. Quitar/rechazar/salir
+  borra la fila (`DELETE /api/lists/[id]/members?userId=N|self`). Máx. 30 por carpeta. La colección no se comparte.
+- **Master Set** (`UserList.masterSetCode`, `isDeletable: false`): siempre existen; un set nuevo se crea solo al abrir
+  `/lists` un ADMIN (`ensureMissingMasterSets`, para el dueño de las que ya hay). Cualquier ADMIN las ve (Lector si no son suyas).
+
 ## 🛒 Venta en carpetas (`/lists/[id]`)
 
 La gente del stream compra cartas de una carpeta pública. **Solo se vende** (decisión del dueño 2026-12-18): ya NO hay

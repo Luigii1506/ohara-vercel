@@ -4,6 +4,7 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { listCan } from "@/lib/lists/access";
 import { requireAuth, handleAuthError } from "@/lib/auth-helpers";
 import { blendForProduct } from "@/lib/tcgplayer/salesBlend";
 import type { ReportConditionFilter } from "@/types";
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     if (user.role !== "ADMIN") return NextResponse.json({ error: "Solo administradores" }, { status: 403 });
     const listId = Number(params.id);
     if (!Number.isInteger(listId) || listId <= 0) return NextResponse.json({ error: "ID inválido" }, { status: 400 });
-    const list = await prisma.userList.findFirst({ where: { id: listId, userId: user.id }, select: { id: true } });
+    const list = (await listCan(listId, user.id, "editSettings")) ? { id: listId } : null;
     if (!list) return NextResponse.json({ error: "Carpeta no encontrada" }, { status: 404 });
 
     const body = await request.json().catch(() => ({}));

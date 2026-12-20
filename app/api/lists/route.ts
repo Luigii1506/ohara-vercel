@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from "next/server";
 import { parsePricingSettings } from "@/lib/lists/pricingSettings";
+import { listTotalUsd } from "@/lib/lists/pricing";
 import { prisma } from "@/lib/prisma";
 import { isSaleFolder, ROLE_LABEL, sharedListRoles } from "@/lib/lists/access";
 import { pendingInvitesFor } from "@/lib/lists/sharing";
@@ -43,11 +44,13 @@ export async function GET(request: NextRequest) {
               select: {
                 id: true,
                 marketPrice: true,
+                midPrice: true,
                 priceCurrency: true,
               },
             },
             customPrice: true,
             customCurrency: true,
+            blendPrice: true,
             quantity: true,
           },
         },
@@ -58,34 +61,10 @@ export async function GET(request: NextRequest) {
       ],
     });
 
-    // Calcular el precio total de cada lista
+    // Valor de cada carpeta = el mismo que enseña por dentro (su precio de venta, lib/lists/pricing.ts), en USD.
     const listsWithTotal = lists.map((list) => {
-      let totalValue = 0;
-      let currency = "USD";
-
-      list.cards.forEach((listCard) => {
-        const card = listCard.card;
-        const quantity = listCard.quantity || 1;
-
-        // Obtener precio de la carta
-        const getNumericPrice = (value: any) => {
-          if (value === null || value === undefined || value === "") return null;
-          const numberValue = typeof value === "number" ? value : Number(value);
-          return Number.isFinite(numberValue) ? numberValue : null;
-        };
-
-        const customPrice = getNumericPrice(listCard.customPrice);
-        const price = customPrice ?? getNumericPrice(card.marketPrice);
-
-        if (price !== null) {
-          totalValue += price * quantity;
-          // Usar la moneda de la primera carta con precio
-          if (totalValue === price * quantity) {
-            currency =
-              listCard.customCurrency || card.priceCurrency || currency;
-          }
-        }
-      });
+      const totalValue = listTotalUsd(list.cards, list);
+      const currency = "USD";
 
       const mine = list.userId === user.id;
       const role = mine ? "OWNER" : shared.get(list.id) ?? "VIEW"; // Master Set de otro ADMIN = Lector

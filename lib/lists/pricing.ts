@@ -134,3 +134,28 @@ export function usdForTotals(value: number, currency: string | null | undefined,
   const rate = listRate(list);
   return cur === "MXN" && rate ? value / rate : value;
 }
+
+/**
+ * Valor total de la carpeta en USD, con el MISMO precio que enseña la carpeta por dentro
+ * (precio propio → `priceSource` → mínimo; lo de `app/lists/[id]/page.tsx`). Lo usa la
+ * tarjeta de `/lists` para que el número de afuera sea el de adentro (antes sumaba
+ * siempre Market Price aunque la carpeta estuviera en Median).
+ */
+export function listTotalUsd(cards: (PricedListCard & { quantity?: number | null })[], list: ListPricing | null | undefined): number {
+  let total = 0;
+  for (const listCard of cards) {
+    const sale = salePrice(listCard, list);
+    if (sale.price === null) continue;
+    // El mínimo en pesos se regresa a USD con el tipo de cambio de la carpeta (como saleValueOf).
+    const rate = listRate(list);
+    const value =
+      sale.from === "min" && sale.currency !== "USD"
+        ? rate
+          ? sale.price / rate
+          : sale.price
+        : usdForTotals(sale.price, listCard.customCurrency || listCard.card.priceCurrency, list);
+    total += value * (listCard.quantity || 1);
+  }
+  // Sin redondear: la tarjeta lo convierte a pesos y redondea al mostrarlo (igual que la carpeta).
+  return total;
+}

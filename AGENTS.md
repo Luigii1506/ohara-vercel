@@ -355,6 +355,30 @@ carpeta.
 
 ---
 
+## 👑 Ranking de la semana (`/tienda#ranking`)
+
+Los que más compraron de lunes a domingo (hora de México) con títulos de One Piece (dueño 2026-12-19): 1.º **Rey de los
+Piratas** (Kaizoku-Ō), 2.º–5.º **Yonko**. Muestra la ÚLTIMA semana completa (dueño: la que va a la mitad no cuenta):
+cada lunes sale la que acaba de terminar. `lib/tienda/ranking.ts` (`getTiendaRanking`,
+`unstable_cache` 5 min con la semana en la llave) suma por cliente con `loadSales` (live, Mystery y carpetas; cuentas unidas
+juntas). **Público: solo orden, @ de Palmstreet y foto; NUNCA montos.** Fuera: la cuenta de la tienda, `!olvidame` y quien
+no tiene cuenta de Palmstreet (su nombre web puede ser real). UI: `Ranking` en `components/tienda/TiendaClient.tsx` + «?» en
+`components/tienda/help.ts`.
+
+---
+
+## 📚 Carpetas Master Set (`/tienda` → Carpetas, solo ADMIN)
+
+Una carpeta por set OP / EB (dueño 2026-12-19), 4×4, con el playset de cada carta: 4 copias de la versión normal US (base,
+sin alternas ni DON!!) en orden de código; cada fila = una carta (página 1 fila 1 = 4× OP01-001). Carpetas normales del
+dueño (privadas, General), reconocidas por el nombre «Master Set OPxx · Título» (`MASTER_SET_PREFIX`); color por set en
+`MASTER_SET_COLORS` (se cambia en «Editar carpeta»). `lib/tienda/masterSets.ts`; crear/rehacer:
+`npm run folders:master-sets -- --owner=<userId> [--sets=OP01,EB02] [--rebuild] [--dry]`. En /tienda un ADMIN ve el
+interruptor «A la venta | Master sets» (`Folders` en `TiendaClient`, `GET /api/admin/tienda/master-sets`). PRB pendiente:
+son reimpresiones de otros sets en varias versiones.
+
+---
+
 ## 🔁 Intercambios (`/intercambios` + «!cambio» en el chat)
 
 La gente del live se regala o se vende cartas entre sí (dueño 2026-12-19). **Solo es DAR cartas** (no hay ida y vuelta)

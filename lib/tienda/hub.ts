@@ -4,6 +4,7 @@ import { getUsdMxnRate } from "@/lib/fx/usdMxn";
 import { mysteryTier } from "@/lib/live-overlay/mystery";
 import { receivingMysteryPool } from "@/lib/live-stream/mystery";
 import { isLiveOnline } from "@/lib/live-stream/types";
+import { getTiendaRanking, type TiendaRanking } from "@/lib/tienda/ranking";
 
 /**
  * /tienda — todo lo que la gente puede comprar o consultar, en un solo lugar
@@ -26,6 +27,8 @@ export type TiendaFolder = {
   currency: string;
   /** Las más caras de lo disponible (para la portada). */
   preview: TiendaCard[];
+  /** Línea propia en vez de «N cartas disponibles» (carpetas Master Set). */
+  meta?: string;
 };
 
 export type TiendaMystery = {
@@ -45,6 +48,8 @@ export type TiendaData = {
   folders: TiendaFolder[];
   mystery: TiendaMystery;
   hasMysteryResults: boolean;
+  /** Ranking de la semana (null si falló: la tienda sigue). */
+  ranking: TiendaRanking | null;
 };
 
 const PREVIEW = 4;
@@ -167,11 +172,15 @@ async function loadLive() {
 }
 
 export async function getTiendaData(): Promise<TiendaData> {
-  const [live, folders, mystery, results] = await Promise.all([
+  const [live, folders, mystery, results, ranking] = await Promise.all([
     loadLive().catch(() => ({ online: false, lastAt: null })),
     loadFolders(),
     loadMystery().catch(() => null),
     prisma.mysteryDraw.count({ where: { returnedAt: null, platform: "palmstreet" } }).catch(() => 0),
+    getTiendaRanking().catch((error) => {
+      console.error("[tienda] ranking:", error);
+      return null;
+    }),
   ]);
-  return { live, folders, mystery, hasMysteryResults: results > 0 };
+  return { live, folders, mystery, hasMysteryResults: results > 0, ranking };
 }

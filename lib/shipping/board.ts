@@ -6,9 +6,11 @@ import { guideRemarks, jtPayload, LIMITS, streetIncomplete, validateAddress, typ
 import { jtBatchWorkbook } from "./jtExcel";
 import { PLATFORM, pickAddress, upsertAddress } from "./links";
 import { buildParcel, getShippingSettings } from "./shipments";
+import { lookupPostalCode } from "./postal";
 import { shippingForCustomers, snapshotAddress } from "./salesShipping";
-import { matchColonia } from "./colonia";
-import { palmstreetFirst } from "./merge";
+import { foldColonia, matchColonia, suggestColonias, typoColonia, type ColoniaSuggestion } from "./colonia";
+import { palmstreetFirst, palmstreetNotes } from "./merge";
+import { explainMissing, missingSummary, type AddressIssue } from "./addressDoctor";
 
 /**
  * Pedidos → Envíos: el flujo de «Preparar órdenes» de Skydropx, con J&T.
@@ -47,6 +49,8 @@ export type BoardDestination = {
   missing: MissingField[];
   /** Cambió su dirección por el link: el dueño la acepta antes de la guía. */
   review: boolean;
+  /** Lo que Ohara corrigió solo (línea 2 de Palmstreet, colonia con error de dedo). Vacío = nada. */
+  fixes: string[];
 };
 
 export type BoardSale = {
@@ -115,14 +119,8 @@ export function missingOf(address: AddressInput | null): MissingField[] {
   return missing;
 }
 
-const MISSING_LABEL: Record<MissingField, string> = {
-  recipientName: "nombre",
-  phone: "teléfono",
-  postalCode: "C.P.",
-  colonia: "colonia",
-  street: "calle y número",
-};
-export const missingText = (missing: MissingField[]) => missing.map((m) => MISSING_LABEL[m]).join(", ");
+/** «falta número exterior» cuando la calle sí está (no «falta calle»): lib/shipping/addressDoctor.ts. */
+export const missingText = (missing: MissingField[], address: AddressInput | null = null) => missingSummary(missing, address);
 
 type StoredAddress = AddressInput & { source?: AddressSource };
 
@@ -141,11 +139,12 @@ const mergeSources = new WeakMap<BoardDestination, { snapshot: AddressInput; sav
 function destinationOf(
   buyer: SaleBuyer | null,
   snapshot: AddressInput | null,
-  stored: StoredAddress | null
+  stored: StoredAddress | null,
+  notes: string[] = []
 ): BoardDestination {
   if (stored?.source === "manual") {
     const address = pickAddress(stored) as AddressInput;
-    return { address, source: "manual", missing: missingOf(address), review: false };
+    return { address, source: "manual", missing: missingOf(address), review: false, fixes: [] };
   }
   const saved = buyer?.shipping?.address ? (pickAddress(buyer.shipping.address) as AddressInput) : null;
   // Palmstreet manda (lib/shipping/merge.ts): de lo guardado solo teléfono, correo y respaldo de colonia.
@@ -156,16 +155,18 @@ function destinationOf(
       source: saved ? "saved" : "palmstreet",
       missing: missingOf(address),
       review: Boolean(saved) && buyer?.shipping?.state === "review",
+      // Lo corregido de la línea 2 solo cuenta si la guía usa la calle de Palmstreet (no la guardada).
+      fixes: notes.filter(() => !saved || address.street === snapshot.street),
     };
     mergeSources.set(destination, { snapshot, saved });
     return destination;
   }
-  if (saved) return { address: saved, source: "saved", missing: missingOf(saved), review: buyer?.shipping?.state === "review" };
+  if (saved) return { address: saved, source: "saved", missing: missingOf(saved), review: buyer?.shipping?.state === "review", fixes: [] };
   if (stored && stored.street) {
     const address = pickAddress(stored) as AddressInput;
-    return { address, source: stored.source ?? "saved", missing: missingOf(address), review: false };
+    return { address, source: stored.source ?? "saved", missing: missingOf(address), review: false, fixes: [] };
   }
-  return { address: null, source: "none", missing: missingOf(null), review: false };
+  return { address: null, source: "none", missing: missingOf(null), review: false, fixes: [] };
 }
 
 // ─── Tablero ───────────────────────────────────────────────────────────────
@@ -240,9 +241,13 @@ export async function loadShippingBoard() {
       })
     : [];
   const snapshotByCustomer = new Map<number, AddressInput>();
+  const notesByCustomer = new Map<number, string[]>();
   for (const snap of snapshots) {
     const buyer = buyerByPs.get(snap.buyerKey);
-    if (buyer && !snapshotByCustomer.has(buyer.customerId)) snapshotByCustomer.set(buyer.customerId, snapshotAddress(snap));
+    if (buyer && !snapshotByCustomer.has(buyer.customerId)) {
+      snapshotByCustomer.set(buyer.customerId, snapshotAddress(snap));
+      notesByCustomer.set(buyer.customerId, palmstreetNotes(snap));
+    }
   }
 
   const person = (buyer: SaleBuyer | null, fallbackName: string, stored: StoredAddress | null): BoardPerson => ({
@@ -250,7 +255,12 @@ export async function loadShippingBoard() {
     name: buyer?.name ?? fallbackName,
     avatarUrl: buyer?.avatarUrl ?? null,
     palmstreet: buyer ? psOf(buyer) : null,
-    destination: destinationOf(buyer, buyer ? snapshotByCustomer.get(buyer.customerId) ?? null : null, stored),
+    destination: destinationOf(
+      buyer,
+      buyer ? snapshotByCustomer.get(buyer.customerId) ?? null : null,
+      stored,
+      buyer ? notesByCustomer.get(buyer.customerId) : []
+    ),
   });
 
   const inShipment = new Set<string>();
@@ -330,6 +340,11 @@ async function verifyColonias(destinations: BoardDestination[]) {
     if (sources) {
       d.address = palmstreetFirst(sources.snapshot, sources.saved, list);
       d.missing = missingOf(d.address);
+      // Colonia con error de dedo que se corrigió sola («Fraccionamkento los pinos» → «Los Pinos»): se avisa.
+      const typed = [sources.snapshot.colonia, sources.saved?.colonia].find((c) => c && c.trim());
+      if (typed && !matchColonia(list, typed) && typoColonia(list, typed) === d.address.colonia) {
+        d.fixes = [...d.fixes, `Colonia «${typed}» → «${d.address.colonia}» (error de dedo)`];
+      }
     }
     const official = matchColonia(list, d.address.colonia);
     if (official) d.address = { ...d.address, colonia: official };
@@ -372,12 +387,16 @@ async function destinationsOf(buyers: SaleBuyer[]) {
     ? await prisma.platformShippingSnapshot.findMany({ where: { platform: PLATFORM, buyerKey: { in: keys } }, orderBy: { seenAt: "desc" } })
     : [];
   const snapshotOf = new Map<number, AddressInput>();
+  const notesOf = new Map<number, string[]>();
   for (const snap of snapshots) {
     const buyer = byPs.get(snap.buyerKey);
-    if (buyer && !snapshotOf.has(buyer.customerId)) snapshotOf.set(buyer.customerId, snapshotAddress(snap));
+    if (buyer && !snapshotOf.has(buyer.customerId)) {
+      snapshotOf.set(buyer.customerId, snapshotAddress(snap));
+      notesOf.set(buyer.customerId, palmstreetNotes(snap));
+    }
   }
   const result = new Map<number, BoardDestination>();
-  for (const buyer of buyers) result.set(buyer.customerId, destinationOf(buyer, snapshotOf.get(buyer.customerId) ?? null, null));
+  for (const buyer of buyers) result.set(buyer.customerId, destinationOf(buyer, snapshotOf.get(buyer.customerId) ?? null, null, notesOf.get(buyer.customerId)));
   await verifyColonias(Array.from(result.values()));
   return result;
 }
@@ -463,6 +482,210 @@ export async function loadGuideDirectory() {
 }
 
 export type GuideDirectory = Awaited<ReturnType<typeof loadGuideDirectory>>;
+
+// ─── Corregir la dirección de un cliente (Generar guía → «Corregir») ────────
+
+/** Campos que el dueño puede querer cambiar y que Palmstreet podría estar mandando. */
+type LockableField = "recipientName" | "street" | "colonia" | "interior" | "references" | "phone" | "email";
+
+export type AddressDoctor = {
+  customerId: number;
+  name: string;
+  palmstreet: { buyerKey: string; username: string; userId: string | null } | null;
+  /** Con esto saldría la guía AHORA (lo mismo que el directorio). */
+  destination: BoardDestination;
+  issues: AddressIssue[];
+  /** Lo que dice su pedido de Palmstreet (ya interpretado) y las líneas tal cual las escribió. */
+  fromPalmstreet: (AddressInput & { rawStreet: string; rawLine2: string | null; seenAt: string }) | null;
+  /** La guardada en Ohara (su link, el formulario o el dueño). */
+  saved: (AddressInput & { verifiedBy: string; updatedAt: string }) | null;
+  /**
+   * Campos que manda Palmstreet: lo que escribas ahí no se usa (lib/shipping/merge.ts). Se calcula
+   * probando el mismo `palmstreetFirst`, así nunca se desfasa de la regla real. El C.P. no se bloquea:
+   * corregirlo usa `fixesPalmstreetCp` (y entonces estado, ciudad y colonia salen de lo que escribas; el
+   * panel bloquea estado y ciudad mientras el C.P. sea el de Palmstreet).
+   */
+  locked: LockableField[];
+  /** Colonias oficiales (Correos) del C.P. con el que sale. */
+  colonias: string[];
+  /** Capa 2: lo probable, que el dueño confirma con un clic (nunca se aplica solo). */
+  suggestions: {
+    /** Colonias oficiales que se parecen a lo que escribió. */
+    colonias: ColoniaSuggestion[];
+    /** Lo que escribió es colonia de OTRO C.P. del mismo municipio (caso luisbalsi: 45136 → 45117). */
+    postalCodes: { postalCode: string; colonia: string; why: string }[];
+    /** La ciudad que escribió no es la del C.P. (puede ser C.P. mal escrito o solo su zona). */
+    cityDoubt: string | null;
+  };
+};
+
+const PROBE: Record<Exclude<LockableField, "colonia">, string> = {
+  recipientName: "Prueba Ohara Nombre",
+  street: "Calle Prueba Ohara 123",
+  interior: "Z9",
+  references: "Prueba Ohara referencia",
+  phone: "5512345678",
+  email: "prueba@ohara.mx",
+};
+
+async function settlementsOf(postalCode: string) {
+  if (!/^\d{5}$/.test(postalCode)) return [];
+  return prisma.postalSettlement
+    .findMany({ where: { postalCode }, select: { name: true, municipality: true, state: true, city: true }, orderBy: { name: "asc" } })
+    .catch(() => [] as { name: string; municipality: string; state: string; city: string | null }[]);
+}
+
+/** ¿«Cdmx», «Tepatitlán», «Queretaro» es la ciudad de ese C.P.? Tolerante: abreviaturas y nombres cortos cuentan. */
+function cityMatches(written: string, place: { municipality: string; city: string | null; state: string }) {
+  const w = foldColonia(written);
+  if (!w) return true;
+  const names = [place.municipality, place.city ?? "", place.state].map(foldColonia).filter(Boolean);
+  if (names.some((n) => n === w || n.startsWith(`${w} `) || w.startsWith(`${n} `) || n.includes(w) || w.includes(n))) return true;
+  const cdmx = /ciudad de mexico|distrito federal/.test(foldColonia(place.state));
+  return cdmx && /^(cdmx|df|ciudad de mexico|mexico df|cd mx|cd de mexico)$/.test(w);
+}
+
+/** El texto de colonia que escribió, ¿es colonia de otro C.P. del mismo municipio? (máx. 3) */
+async function otherPostalCodes(place: { municipality: string; state: string }, current: string, texts: string[]) {
+  if (!texts.length) return [];
+  const rows = await prisma.postalSettlement
+    .findMany({ where: { state: place.state, municipality: place.municipality, NOT: { postalCode: current } }, select: { postalCode: true, name: true } })
+    .catch(() => [] as { postalCode: string; name: string }[]);
+  const byCp = new Map<string, string[]>();
+  for (const row of rows) byCp.set(row.postalCode, [...(byCp.get(row.postalCode) ?? []), row.name]);
+  const found: { postalCode: string; colonia: string; why: string }[] = [];
+  for (const text of texts) {
+    for (const [postalCode, names] of Array.from(byCp.entries())) {
+      const hit = typoColonia(names, text);
+      if (hit && !found.some((f) => f.postalCode === postalCode)) {
+        found.push({ postalCode, colonia: hit, why: `Escribió «${text}», que es colonia del C.P. ${postalCode}, no del ${current}` });
+      }
+    }
+  }
+  return found.slice(0, 3);
+}
+
+export async function loadAddressDoctor(customerIdRaw: unknown): Promise<AddressDoctor> {
+  const customerId = Number(customerIdRaw);
+  if (!Number.isInteger(customerId) || customerId <= 0) throw new BoardError("Elige un cliente.");
+  const [buyer] = await buyersOf([customerId]);
+  if (!buyer) throw new BoardError("No encontré a ese cliente.");
+  const ps = psOf(buyer);
+  const psKeys = buyer.identities.filter((i) => i.kind === "ps").map((i) => i.key.slice(3));
+  const [destinations, snap, savedRow] = await Promise.all([
+    destinationsOf([buyer]),
+    psKeys.length
+      ? prisma.platformShippingSnapshot.findFirst({ where: { platform: PLATFORM, buyerKey: { in: psKeys } }, orderBy: { seenAt: "desc" } })
+      : Promise.resolve(null),
+    ps ? prisma.shippingAddress.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey: ps.buyerKey } } }) : Promise.resolve(null),
+  ]);
+  const destination = destinations.get(customerId) ?? destinationOf(null, null, null);
+  const fromPs = snap ? snapshotAddress(snap) : null;
+  const saved = savedRow ? (pickAddress(savedRow) as AddressInput) : null;
+  const settlements = destination.address ? await settlementsOf(destination.address.postalCode) : [];
+  const colonias = Array.from(new Set(settlements.map((r) => r.name)));
+
+  const locked: LockableField[] = [];
+  if (fromPs) {
+    // Como si el dueño guardara con el C.P. con el que sale hoy (corregido o el de Palmstreet).
+    const cp = destination.address?.postalCode || fromPs.postalCode;
+    const base: AddressInput = {
+      ...(saved ?? fromPs),
+      postalCode: cp,
+      state: destination.address?.state ?? fromPs.state,
+      city: destination.address?.city ?? fromPs.city,
+      fixesPalmstreetCp: cp !== fromPs.postalCode ? fromPs.postalCode : null,
+    };
+    for (const field of Object.keys(PROBE) as (keyof typeof PROBE)[]) {
+      const merged = palmstreetFirst(fromPs, { ...base, [field]: PROBE[field] }, colonias);
+      if ((merged[field] ?? "") !== PROBE[field]) locked.push(field);
+    }
+    const current = destination.address?.colonia ?? "";
+    const other = colonias.find((c) => c !== current);
+    if (other && palmstreetFirst(fromPs, { ...base, colonia: other }, colonias).colonia !== other) locked.push("colonia");
+  }
+
+  // ─── Capa 2: sugerencias ─────────────────────────────────────────────────
+  const address = destination.address;
+  const coloniaTexts = Array.from(
+    new Set(
+      [snap?.line2, fromPs?.colonia, saved?.colonia, saved?.references, fromPs?.references, ...(snap?.street.split(",").slice(1) ?? [])]
+        .map((t) => (t ?? "").trim())
+        .filter((t) => t.length >= 3 && !/^#?\s*\d+\s*[a-z]?$/i.test(t))
+    )
+  );
+  const coloniaMissing = destination.missing.includes("colonia");
+  const place = settlements[0] ?? null;
+  const writtenCity = fromPs?.city || saved?.city || "";
+  const suggestions: AddressDoctor["suggestions"] = {
+    colonias: coloniaMissing ? suggestColonias(colonias, coloniaTexts).filter((s) => s.name !== address?.colonia) : [],
+    postalCodes: coloniaMissing && place && address ? await otherPostalCodes(place, address.postalCode, coloniaTexts) : [],
+    cityDoubt:
+      place && address && writtenCity && !cityMatches(writtenCity, place)
+        ? `Escribió «${writtenCity}», pero el C.P. ${address.postalCode} es de ${place.municipality}${place.city && place.city !== place.municipality ? ` (${place.city})` : ""}, ${place.state}. Si es su zona, está bien; si no, el C.P. puede estar mal.`
+        : null,
+  };
+
+  return {
+    customerId,
+    name: buyer.name,
+    palmstreet: ps,
+    destination,
+    suggestions,
+    issues: destination.review ? [] : explainMissing(destination.address, destination.missing, { fromPalmstreet: destination.source !== "manual" && Boolean(fromPs) }),
+    fromPalmstreet: fromPs && snap ? { ...fromPs, rawStreet: snap.street, rawLine2: snap.line2, seenAt: snap.seenAt.toISOString() } : null,
+    saved: saved && savedRow ? { ...saved, verifiedBy: savedRow.verifiedBy, updatedAt: savedRow.updatedAt.toISOString() } : null,
+    locked,
+    colonias,
+  };
+}
+
+const plainKey = (text: unknown) =>
+  String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/**
+ * El dueño corrige o completa la dirección de un cliente SIN hacer guía. Queda guardada para todas sus
+ * guías (también la que ya tiene preparada: su destino se resuelve al momento). Si el C.P. que escribe
+ * es otro que el de Palmstreet, se marca `fixesPalmstreetCp` y manda el suyo (con estado, ciudad y
+ * colonia). `ignored` = lo que escribió pero no se usa porque lo manda Palmstreet.
+ */
+export async function saveCustomerAddress(input: { customerId: unknown; address: unknown }): Promise<
+  | { ok: true; doctor: AddressDoctor; ignored: { field: string; yours: string; used: string }[] }
+  | { ok: false; error: string; errors?: AddressFieldErrors }
+> {
+  const before = await loadAddressDoctor(input.customerId);
+  const ps = before.palmstreet;
+  if (!ps) throw new BoardError("No tiene cuenta de Palmstreet: escribe su dirección en su guía («Generar guía» → Corregir).");
+  const raw = { ...((input.address ?? {}) as Record<string, unknown>) };
+  // C.P. nuevo (p. ej. una sugerencia «¿su C.P. es 45117?»): estado y ciudad salen del catálogo de Correos.
+  const cp = String(raw.postalCode ?? "").replace(/\D/g, "");
+  if (/^\d{5}$/.test(cp) && cp !== before.destination.address?.postalCode) {
+    const info = await lookupPostalCode(cp).catch(() => null);
+    if (info?.state) raw.state = info.state;
+    if (info?.city || info?.municipality) raw.city = info.city || info.municipality;
+  }
+  const valid = validateAddress(raw);
+  if (!valid.ok) return { ok: false, error: "Revisa los campos marcados.", errors: valid.errors };
+
+  const row = await upsertAddress({ username: ps.username, userId: ps.userId }, valid.address, "owner");
+  const snapCp = before.fromPalmstreet?.postalCode ?? null;
+  const fixes = snapCp && valid.address.postalCode !== snapCp ? snapCp : null;
+  if ((row.fixesPalmstreetCp ?? null) !== fixes) {
+    await prisma.shippingAddress.update({ where: { id: row.id }, data: { fixesPalmstreetCp: fixes } });
+  }
+
+  const doctor = await loadAddressDoctor(before.customerId);
+  const used = doctor.destination.address;
+  const ignored: { field: string; yours: string; used: string }[] = [];
+  if (used) {
+    for (const field of ["recipientName", "street", "postalCode", "state", "city", "colonia", "interior", "phone"] as const) {
+      const yours = String(valid.address[field] ?? "");
+      const now = String(used[field] ?? "");
+      if (yours && plainKey(yours) !== plainKey(now)) ignored.push({ field, yours, used: now });
+    }
+  }
+  return { ok: true, doctor, ignored };
+}
 
 /**
  * Generar guía para un cliente: si ya tiene una en curso, esa; si no, una nueva en «Preparadas»
@@ -747,7 +970,7 @@ export async function batchShipments(rawIds: unknown) {
     const { destination } = shipment;
     if (destination.review) return skipped.push({ id: shipment.id, name: shipment.name, reason: "cambió su dirección: acéptala" });
     if (!destination.address || destination.missing.length) {
-      return skipped.push({ id: shipment.id, name: shipment.name, reason: `falta ${missingText(destination.missing)}` });
+      return skipped.push({ id: shipment.id, name: shipment.name, reason: `falta ${missingText(destination.missing, destination.address)}` });
     }
     const address = withEmail(destination.address, shipment.customerId != null ? emails.get(shipment.customerId) : undefined, []);
     payloads.push(payloadFor(shipment, address, []));

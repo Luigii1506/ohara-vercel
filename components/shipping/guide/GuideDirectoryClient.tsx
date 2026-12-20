@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Package, Plus, RefreshCw, Send, Truck, Users } from "lucide-react";
+import { Loader2, MapPin, Package, Plus, RefreshCw, Send, Truck, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   StudioBadge,
@@ -34,7 +34,9 @@ import {
   useExtensionVersion,
 } from "@/components/shipping/extensionBridge";
 import type { JtGuidePayload } from "@/lib/shipping/address";
-import type { BoardDestination, GuideDirectory, GuideDirectoryRow, MissingField } from "@/lib/shipping/board";
+import type { BoardDestination, GuideDirectory, GuideDirectoryRow } from "@/lib/shipping/board";
+import { missingSummary } from "@/lib/shipping/addressDoctor";
+import { AddressDoctorDrawer } from "@/components/shipping/guide/AddressDoctorDrawer";
 
 /**
  * Studio → Generar guía: el directorio de TODOS los clientes con la dirección con la que saldría su
@@ -49,6 +51,7 @@ type Panel =
   | { kind: "shipment"; id: number }
   | { kind: "choose"; customerId: number; another: boolean }
   | { kind: "list"; customerId: number }
+  | { kind: "address"; customerId: number }
   | null;
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
@@ -58,14 +61,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   return json as T;
 }
 
-const MISSING: Record<MissingField, string> = {
-  recipientName: "nombre",
-  phone: "teléfono",
-  postalCode: "C.P.",
-  colonia: "colonia",
-  street: "calle y número",
-};
-const missingText = (d: BoardDestination) => (d.address ? d.missing.map((m) => MISSING[m]).join(", ") : "toda la dirección");
+const missingText = (d: BoardDestination) => (d.address ? missingSummary(d.missing, d.address) : "toda la dirección");
 
 const ready = (d: BoardDestination) => Boolean(d.address) && !d.missing.length && !d.review;
 const filterOf = (row: GuideDirectoryRow): Exclude<Filter, "all" | "pending"> =>
@@ -231,6 +227,7 @@ export default function GuideDirectoryClient() {
   const panelChoose = panel?.kind === "choose" ? rows.find((r) => r.customerId === panel.customerId) ?? null : null;
   const chooseAnother = panel?.kind === "choose" && panel.another;
   const panelList = panel?.kind === "list" ? rows.find((r) => r.customerId === panel.customerId) ?? null : null;
+  const panelAddress = panel?.kind === "address" ? rows.find((r) => r.customerId === panel.customerId) ?? null : null;
 
   // ─── Vista ───────────────────────────────────────────────────────────────
 
@@ -297,6 +294,7 @@ export default function GuideDirectoryClient() {
                 onStart={() => start(row)}
                 onOpen={() => openGuides(row)}
                 onAsk={() => askData(row)}
+                onFix={() => setPanel({ kind: "address", customerId: row.customerId })}
               />
             ))}
           </ul>
@@ -325,6 +323,19 @@ export default function GuideDirectoryClient() {
             </div>
           </Section>
         </Drawer>
+      ) : null}
+
+      {panelAddress ? (
+        <AddressDoctorDrawer
+          key={panelAddress.customerId}
+          customerId={panelAddress.customerId}
+          title={panelAddress.palmstreet ? `${panelAddress.name} · @${panelAddress.palmstreet.username}` : panelAddress.name}
+          canAsk={Boolean(panelAddress.palmstreet) && !panelAddress.destination.review}
+          asking={busy === `ask-${panelAddress.customerId}`}
+          onAsk={() => askData(panelAddress)}
+          onSaved={() => void load(true)}
+          onClose={() => setPanel(null)}
+        />
       ) : null}
 
       {panelList ? (
@@ -404,6 +415,7 @@ function DirectoryRow({
   onStart,
   onOpen,
   onAsk,
+  onFix,
 }: {
   row: GuideDirectoryRow;
   busy: boolean;
@@ -411,6 +423,8 @@ function DirectoryRow({
   onStart: () => void;
   onOpen: () => void;
   onAsk: () => void;
+  /** Abre «Corregir dirección»: qué falta, por qué y de dónde sale cada dato. */
+  onFix: () => void;
 }) {
   const many = row.actives.length;
   // Le falta algo y tiene Palmstreet: se le puede pedir por su link (si ya cambió su dirección, se revisa en el panel).
@@ -424,9 +438,12 @@ function DirectoryRow({
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <span className="truncate text-sm font-semibold text-st-ink">{row.name}</span>
           {row.palmstreet && row.palmstreet.username !== row.name ? <span className="truncate text-xs text-st-subtle">@{row.palmstreet.username}</span> : null}
-          <StudioBadge tone={badge.tone} dot title={badge.title}>
-            {badge.text}
-          </StudioBadge>
+          {/* La etiqueta abre «Corregir dirección»: ahí se ve por qué y de dónde sale cada dato. */}
+          <button type="button" onClick={onFix} className="rounded-md transition hover:opacity-80" title={badge.title ?? "Ver de dónde sale su dirección y corregirla"}>
+            <StudioBadge tone={badge.tone} dot className="cursor-pointer underline-offset-2 hover:underline">
+              {badge.text}
+            </StudioBadge>
+          </button>
           {row.pending.count ? (
             <StudioBadge tone="warning">
               {row.pending.count} por enviar
@@ -464,8 +481,14 @@ function DirectoryRow({
             .join(" · ")}
         </span>
       </div>
+      {!ready(row.destination) ? (
+        <StudioButton size="sm" onClick={onFix} title={`Ver por qué y completar: ${missingText(row.destination)}`}>
+          <MapPin className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Corregir</span>
+        </StudioButton>
+      ) : null}
       {canAsk ? (
-        <StudioButton size="sm" disabled={asking} onClick={onAsk} title={`Le manda su link para que llene: ${missingText(row.destination)}`}>
+        <StudioButton size="sm" variant="ghost" disabled={asking} onClick={onAsk} title={`Le manda su link para que llene: ${missingText(row.destination)}`}>
           {asking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
           <span className="hidden sm:inline">Pedir datos</span>
         </StudioButton>

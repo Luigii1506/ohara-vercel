@@ -21,18 +21,21 @@ export default function ClientLayout({
   const isSellerPage = pathname.startsWith("/seller");
   const isUserStorePage = pathname.startsWith("/user-store");
   const isOverlayPage = pathname.startsWith("/overlay");
+  const isCheckoutPage = pathname.startsWith("/pago/");
   // Ohara Studio trae su propio marco (barra lateral): sin la navegación de cartas.
   const isStudioPage = pathname === "/studio" || pathname.startsWith("/studio/");
 
   const outsideTheme = isLoginPage || isSellerPage || isUserStorePage || isOverlayPage || isStudioPage;
   // Al navegar SIN recargar de una página pública en Noche a Studio/overlay, el tema se quedaría puesto en <html>:
   // se quita aquí (ThemeProvider lo vuelve a poner al regresar).
+  // /login sí lleva el tema (es del diseño nuevo); seller/user-store/Studio/overlay no.
+  const clearTheme = outsideTheme && !isLoginPage;
   React.useEffect(() => {
-    if (!outsideTheme) return;
+    if (!clearTheme) return;
     const root = document.documentElement;
     root.removeAttribute("data-theme");
     root.style.colorScheme = "";
-  }, [outsideTheme]);
+  }, [clearTheme]);
 
   if (outsideTheme) {
     return (
@@ -55,7 +58,10 @@ export default function ClientLayout({
           >
             <TopBars shell={shell} />
             <section className="flex min-h-0 w-full min-w-0 flex-1 overflow-auto">{children}</section>
-            <BottomTabs onMore={() => shell.setMoreOpen(true)} onLogin={() => shell.setLoginOpen(true)} />
+            {/* En el pago no hay pestañas: la barra «Pagar» va abajo y nada distrae. */}
+            {isCheckoutPage ? null : (
+              <BottomTabs onMore={() => shell.setMoreOpen(true)} onLogin={() => shell.setLoginOpen(true)} />
+            )}
           </main>
           <PrintQueueFab />
         </I18nProvider>

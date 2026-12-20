@@ -1,17 +1,20 @@
 import { rarityFormatter } from "@/helpers/formatters";
-import { Printer, ShoppingCart, X } from "lucide-react";
+import { Maximize2, Printer, X } from "lucide-react";
 import React, { useEffect, useRef } from "react";
 import { toast } from "react-toastify";
 import { CardWithCollectionData } from "@/types";
 import { isOfficialVariantToken } from "@/lib/cards/officialVariant";
-import CardsVariations from "@/components/CardVariations";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CardDetailSkeleton } from "./skeletons";
-import CardDetails from "./CardDetails";
-import { Oswald } from "next/font/google";
-import VerticalAlternatesIconInverted from "@/components/Icons/VerticalAlternatesIconInverted";
+import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import CardRulings from "./CardRulings";
-import Link from "next/link";
+import {
+  CardEffectText,
+  CardFamilyLine,
+  CardStatChips,
+  DetailEyebrow,
+} from "@/components/card-detail/CardDetailBlocks";
+import { Skeleton } from "@/components/oh/primitives";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { cn } from "@/lib/utils";
 
 import { useCartStore, CartItem } from "@/store/cartStore";
 import { usePrintQueueStore } from "@/store/printQueueStore";
@@ -87,11 +90,6 @@ interface CardModalProps {
   priceField?: PriceField;
 }
 
-const oswald = Oswald({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-});
-
 const CardModal: React.FC<CardModalProps> = ({
   selectedCard,
   setIsOpen,
@@ -153,56 +151,82 @@ const CardModal: React.FC<CardModalProps> = ({
   const selectedSetTitle = resolveSetTitle(selectedCard ?? baseCard);
 
   console.log("selectedSetTitle", selectedSetTitle);
-  const selectedPriceLabel =
-    priceField === "midPrice" ? "Listed median" : "Market price";
-  const formattedMarketPrice = formatPriceValue(
-    (priceField === "midPrice"
-      ? activeCardForPricing?.midPrice
-      : activeCardForPricing?.marketPrice) ?? null,
-    activeCardForPricing?.priceCurrency ?? "USD"
+  const { t } = useI18n();
+  const priceCurrency = activeCardForPricing?.priceCurrency ?? "USD";
+  const formattedMarket = formatPriceValue(
+    activeCardForPricing?.marketPrice ?? null,
+    priceCurrency
+  );
+  const formattedMedian = formatPriceValue(
+    activeCardForPricing?.midPrice ?? null,
+    priceCurrency
   );
   const formattedPriceUpdatedAt = formatUpdatedTimestamp(
     activeCardForPricing?.priceUpdatedAt ?? null
   );
-  const hasPriceData = Boolean(formattedMarketPrice);
+  // Market y Median NUNCA se mezclan: cada uno con su etiqueta; el elegido (priceField) va primero y grande.
+  const priceRows = [
+    {
+      key: "marketPrice" as PriceField,
+      label: t("cardPreview.priceMarket"),
+      value: formattedMarket,
+    },
+    {
+      key: "midPrice" as PriceField,
+      label: t("cardPreview.priceMid"),
+      value: formattedMedian,
+    },
+  ].sort((a, b) =>
+    a.key === priceField ? -1 : b.key === priceField ? 1 : 0
+  );
+  const hasPriceData = Boolean(formattedMarket || formattedMedian);
 
-  const renderPriceSummary = (className = "") => {
-    if (hasPriceData) {
-      return (
-        <div
-          className={`w-full rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50 via-white to-blue-50 px-4 py-3 text-center shadow-sm ${className} min-h-[120px] flex flex-col justify-center`}
-        >
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">
-            {selectedPriceLabel}
-          </p>
-          <p className="text-2xl font-bold text-gray-900 my-1">
-            {formattedMarketPrice}
-          </p>
-          <p className="text-[11px] text-gray-500 min-h-[16px]">
-            {formattedPriceUpdatedAt
-              ? `Updated ${formattedPriceUpdatedAt}`
-              : ""}
-          </p>
+  const renderPriceSummary = (className = "") => (
+    <div
+      className={cn(
+        "rounded-2xl border border-oh-border bg-oh-bg/60 px-4 py-3.5",
+        className
+      )}
+    >
+      {hasPriceData ? (
+        <>
+          <div className="flex flex-wrap items-end gap-x-7 gap-y-3">
+            {priceRows.map((row, index) => (
+              <div key={row.key} className="flex flex-col gap-1">
+                <DetailEyebrow>{row.label}</DetailEyebrow>
+                <span
+                  className={cn(
+                    "font-oh-mono font-semibold tabular-nums leading-none",
+                    index === 0
+                      ? "text-[28px] text-oh-gold-ink"
+                      : "text-lg text-oh-gold-ink/80"
+                  )}
+                >
+                  {row.value ?? "—"}
+                </span>
+              </div>
+            ))}
+          </div>
+          {formattedPriceUpdatedAt ? (
+            <p className="mt-3 text-xs text-oh-subtle">
+              {t("cardPreview.priceLastUpdated", {
+                date: formattedPriceUpdatedAt,
+              })}
+            </p>
+          ) : null}
+        </>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <DetailEyebrow>
+            {priceField === "midPrice"
+              ? t("cardPreview.priceMid")
+              : t("cardPreview.priceMarket")}
+          </DetailEyebrow>
+          <p className="text-sm text-oh-subtle">{t("cardPreview.noPriceData")}</p>
         </div>
-      );
-    } else {
-      return (
-        <div
-          className={`w-full rounded-2xl border border-gray-200 bg-gradient-to-b from-gray-50 via-white to-gray-50 px-4 py-3 text-center shadow-sm ${className} min-h-[120px] flex flex-col justify-center`}
-        >
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-600">
-            {selectedPriceLabel}
-          </p>
-          <p className="text-sm font-medium text-gray-500 my-1">
-            No sales data available
-          </p>
-          <p className="text-[11px] text-gray-400 min-h-[16px]">
-            This card currently has no market activity on TCGplayer
-          </p>
-        </div>
-      );
-    }
-  };
+      )}
+    </div>
+  );
 
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
@@ -326,355 +350,256 @@ const CardModal: React.FC<CardModalProps> = ({
     }
   }, [showLargeImage]);
 
+  const infoCard = selectedCard ?? baseCard;
+  const variantCount = (alternatesCards?.length ?? 0) + 1;
+  const rulingsCount = baseCard?.rulings?.length ?? 0;
+  const versionLabel =
+    selectedCard?.alias && !isOfficialVariantToken(selectedCard.alias)
+      ? selectedCard.alias.replace(/^\d+\s*/, "")
+      : null;
+  const eyebrowParts = [
+    selectedSetTitle,
+    baseCard?.rarity ? rarityFormatter(baseCard.rarity) : null,
+    baseCard?.category,
+  ].filter(Boolean);
+
+  const handleOpenTcgplayer = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const tcgUrl =
+      selectedCard?.tcgUrl && selectedCard.tcgUrl !== ""
+        ? selectedCard.tcgUrl
+        : `https://www.tcgplayer.com/search/one-piece-card-game/product?productLineName=one-piece-card-game&page=1&view=grid&q=${encodeURIComponent(
+            baseCard.name
+          )}&Rarity=${encodeURIComponent(
+            baseCard.rarity ?? ""
+          )}&Color=${encodeURIComponent(
+            baseCard.colors?.[0].color ?? ""
+          )}&CardType=${encodeURIComponent(baseCard.category ?? "")}`;
+    openTcgplayer(tcgUrl);
+  };
+
+  const versions: {
+    card: CardWithCollectionData;
+    label: string;
+    isSelected: boolean;
+    onSelect: () => void;
+  }[] = baseCard
+    ? [
+        {
+          card: baseCard,
+          label: t("cardPreview.variantsBase"),
+          isSelected: Boolean(baseSelected),
+          onSelect: () => {
+            setBaseSelected(true);
+            setSelectedCard(baseCard);
+          },
+        },
+        ...(alternatesCards ?? []).map((alt, index) => ({
+          card: alt,
+          label: alt?.alternateArt || `Versión ${index + 1}`,
+          isSelected: !baseSelected && indexSelected === index,
+          onSelect: () => {
+            setBaseSelected(false);
+            setIndexSelected(index);
+            setSelectedCard(alt);
+          },
+        })),
+      ]
+    : [];
+
   return (
-    <div className="w-full max-w-[950px] max-h-[96dvh] bg-white rounded-lg shadow-2xl flex flex-col overflow-hidden transition-shadow duration-300 relative">
-      <div className="sticky top-0 bg-[#000] text-white p-4 flex flex-row md:justify-between items-center rounded-t-lg z-10 min-h-[80px] lg:min-h-[96px]">
-        {!isCardFetching && (
-          <>
-            <div className="flex flex-col gap-2 justify-center items-center">
-              <div className="flex items-center gap-2 w-max">
-                <div className="hidden md:flex">
-                  <VerticalAlternatesIconInverted color="#FFFFFF" size="42" />
-                </div>
-                <div className="flex items-center flex-col">
-                  <span className="font-bold text-2xl md:text-3xl text-white leading-[24px] md:leading-[35px] mb-1 md:mb-0">
-                    {(alternatesCards?.length ?? 0) + 1}
-                  </span>
-                  <span className="text-md md:text-md text-white leading-[16px] md:leading-[16px]">
-                    {alternatesCards?.length === 0 ? "variant" : "variants"}
-                  </span>
-                </div>
-              </div>
+    <div className="relative flex max-h-[92dvh] w-full flex-col overflow-hidden bg-oh-surface font-oh-sans text-oh-ink">
+      {!isCardFetching && (
+        <button
+          type="button"
+          onClick={() => setIsOpen(false)}
+          aria-label="Cerrar"
+          className="oh-press absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-oh-muted text-oh-ink outline-none hover:bg-oh-border focus-visible:ring-2 focus-visible:ring-oh-gold"
+        >
+          <X className="h-5 w-5" aria-hidden />
+        </button>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+        {!isCardFetching ? (
+          <div className="flex flex-col gap-6 p-5 md:grid md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-8 md:p-7">
+            {/* Arte (se queda fijo mientras baja la información) */}
+            <div className="oh-rise flex flex-col items-center gap-3 md:sticky md:top-7 md:self-start">
+              <button
+                type="button"
+                aria-label="Ver la carta en grande"
+                className="oh-sheen group relative w-full max-w-[260px] cursor-zoom-in rounded-[14px] shadow-oh-card outline-none ring-1 ring-oh-border focus-visible:ring-2 focus-visible:ring-oh-gold md:max-w-none"
+                onClick={() => {
+                  if (isTouchable) {
+                    setShowLargeImage && setShowLargeImage(true);
+                  }
+                }}
+              >
+                <img
+                  key={selectedCard?.id}
+                  src={selectedCard?.src ?? ""}
+                  alt={baseCard?.name}
+                  className="oh-fade block h-auto max-h-[56vh] w-full rounded-[14px] object-contain"
+                />
+                <span className="pointer-events-none absolute bottom-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <Maximize2 className="h-4 w-4" aria-hidden />
+                </span>
+              </button>
+              {versionLabel ? (
+                <p className="text-center text-[13px] font-medium text-oh-subtle">
+                  {versionLabel}
+                </p>
+              ) : null}
             </div>
 
-            <div className="flex flex-col justify-center items-center w-full px-1">
-              <div className="flex items-center gap-3 md:gap-5">
-                <span
-                  className={`${oswald.className}  text-sm md:text-lg font-[400]`}
-                >
-                  {baseCard?.code}
-                </span>
-                <span>|</span>
-                <span className="text-sm md:text-lg">
-                  {rarityFormatter(baseCard?.rarity)}
-                </span>
-                <span>|</span>
-                <span className="md:text-lg">{baseCard?.category}</span>
-              </div>
-              <h1 className="text-md md:text-3xl font-bold text-center">
-                {baseCard?.name}
-              </h1>
-            </div>
-            <button onClick={() => setIsOpen(false)} aria-label="Close">
-              <X className="h-[30px] w-[30px] md:h-[60px] md:w-[60px] text-white cursor-pointer" />
-            </button>
-          </>
-        )}
-      </div>
+            {/* Información */}
+            <div className="flex min-w-0 flex-col gap-5">
+              <header
+                className="oh-rise flex flex-col gap-2 pr-12"
+                style={{ "--i": 1 } as React.CSSProperties}
+              >
+                {eyebrowParts.length > 0 ? (
+                  <DetailEyebrow className="line-clamp-2">
+                    {eyebrowParts.join(" · ")}
+                  </DetailEyebrow>
+                ) : null}
+                <h1 className="font-oh-display text-[32px] font-normal leading-[1.05] tracking-[-0.015em] text-oh-ink">
+                  {baseCard?.name}
+                </h1>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="font-oh-mono text-sm font-semibold tabular-nums tracking-wide text-oh-ink">
+                    {baseCard?.code}
+                  </span>
+                  <CardFamilyLine card={infoCard} />
+                </div>
+              </header>
 
-      <div className="p-3 md:p-6 overflow-y-auto overflow-x-hidden flex-1">
-        <div className="flex flex-col md:flex-row gap-4 bg-white rounded-b-lg h-full relative">
-          {!isCardFetching ? (
-            <>
-              {/* Imagen principal - Desktop */}
-              <div className="relative flex-col justify-center items-center w-full lg:w-[50%] hidden md:flex">
-                <div className="flex-1 w-full flex justify-center items-center flex-col gap-2">
-                  <div className="px-3 cursor-pointer max-w-full flex flex-col gap-2">
-                    <img
-                      src={selectedCard?.src ?? ""}
-                      alt={baseCard?.name}
-                      className="object-contain w-full h-auto max-h-[52vh]"
-                      onClick={() =>
-                        setShowLargeImage && setShowLargeImage(true)
-                      }
-                    />
+              <div
+                className="oh-rise flex flex-col gap-5"
+                style={{ "--i": 2 } as React.CSSProperties}
+              >
+                <CardStatChips card={infoCard} />
 
-                    <div className="flex justify-center items-center flex-col gap-0">
-                      <div className="text-center text-[16px] leading-[22px] px-2 line-clamp-1 font-[500]">
-                        {selectedSetTitle ?? "—"}
-                      </div>
-                      <div className="text-center text-[14px] leading-[18px] font-[400] min-h-[18px]">
-                        {selectedCard?.alias &&
-                        !isOfficialVariantToken(selectedCard.alias)
-                          ? selectedCard.alias.replace(/^\d+\s*/, "")
-                          : "\u00A0"}
-                      </div>
+                {renderPriceSummary()}
+
+                {/* Versiones: la elegida con anillo dorado */}
+                {versions.length > 0 ? (
+                  <section className="flex flex-col gap-2">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <DetailEyebrow>{t("cardPreview.tabVariants")}</DetailEyebrow>
+                      <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">
+                        {variantCount}
+                      </span>
                     </div>
-                  </div>
+                    <div className="oh-scroll-x -mx-1.5 flex gap-2.5 px-1.5 pb-1 pt-1.5">
+                      {versions.map((version) => (
+                        <button
+                          key={version.card.id}
+                          type="button"
+                          title={`${version.label}${
+                            version.card?.sets?.[0]?.set?.title
+                              ? ` · ${version.card.sets[0].set.title}`
+                              : ""
+                          }`}
+                          aria-pressed={version.isSelected}
+                          onClick={version.onSelect}
+                          className="oh-press group flex w-[68px] shrink-0 flex-col items-center gap-1.5 outline-none"
+                        >
+                          <span
+                            className={cn(
+                              "block w-full overflow-hidden rounded-[8px] transition-shadow duration-200 group-focus-visible:ring-2 group-focus-visible:ring-oh-gold",
+                              version.isSelected
+                                ? "ring-2 ring-oh-gold ring-offset-2 ring-offset-oh-surface"
+                                : "ring-1 ring-oh-border group-hover:ring-oh-ink/30"
+                            )}
+                          >
+                            <img
+                              src={getOptimizedImageUrl(version.card.src, "small")}
+                              alt={version.card.name}
+                              loading="lazy"
+                              className="block aspect-[2.5/3.5] w-full object-cover"
+                            />
+                          </span>
+                          <span
+                            className={cn(
+                              "w-full truncate text-center text-[11px] leading-tight",
+                              version.isSelected
+                                ? "font-semibold text-oh-ink"
+                                : "text-oh-subtle"
+                            )}
+                          >
+                            {version.label}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
 
-                  <div className="flex justify-center items-center flex-col gap-1">
-                    {renderPriceSummary()}
-
-                    {isUsCard && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const tcgUrl =
-                            selectedCard?.tcgUrl && selectedCard.tcgUrl !== ""
-                              ? selectedCard.tcgUrl
-                              : `https://www.tcgplayer.com/search/one-piece-card-game/product?productLineName=one-piece-card-game&page=1&view=grid&q=${encodeURIComponent(
-                                  baseCard.name
-                                )}&Rarity=${encodeURIComponent(
-                                  baseCard.rarity ?? ""
-                                )}&Color=${encodeURIComponent(
-                                  baseCard.colors?.[0].color ?? ""
-                                )}&CardType=${encodeURIComponent(
-                                  baseCard.category ?? ""
-                                )}`;
-                          openTcgplayer(tcgUrl);
-                        }}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600 text-white text-xs font-semibold shadow hover:bg-blue-500 transition-colors mt-2 cursor-pointer"
-                      >
-                        <TcgplayerLogo className="h-5 w-12 text-white" />
-                        <span>View on TCGplayer</span>
-                      </button>
-                    )}
-
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleAddToPrintQueue();
-                      }}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-600 text-white text-xs font-semibold shadow hover:bg-purple-500 transition-colors mt-2 cursor-pointer"
-                    >
-                      <Printer className="h-4 w-4" />
-                      <span>Imprimir</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Imagen principal - Mobile */}
-              <div className="flex md:hidden w-full border rounded-lg relative p-3">
-                <div className="relative flex flex-col justify-center items-center w-full gap-2">
-                  <div
-                    className="relative w-full cursor-pointer"
-                    style={{
-                      backgroundImage: `url(${selectedCard?.src})`,
-                      backgroundSize: "contain",
-                      backgroundRepeat: "no-repeat",
-                      backgroundPosition: "center",
-                      minHeight: "300px",
-                    }}
-                    onClick={() => {
-                      if (isTouchable) {
-                        setShowLargeImage && setShowLargeImage(true);
-                      }
-                    }}
-                  ></div>
-                  <div className="text-center text-[15px] leading-[17px]">
-                    {selectedSetTitle ?? "—"}
-                  </div>
-                  <div className="text-center text-[13px] leading-[15px] min-h-[15px]">
-                    {selectedCard?.alias &&
-                    !isOfficialVariantToken(selectedCard.alias)
-                      ? selectedCard.alias.replace(/^\d+\s*/, "")
-                      : "\u00A0"}
-                  </div>
-
-                  {renderPriceSummary()}
-
+                <div className="flex flex-wrap items-center gap-2">
                   {isUsCard && (
                     <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const tcgUrl =
-                          selectedCard?.tcgUrl && selectedCard.tcgUrl !== ""
-                            ? selectedCard.tcgUrl
-                            : `https://www.tcgplayer.com/search/one-piece-card-game/product?productLineName=one-piece-card-game&page=1&view=grid&q=${encodeURIComponent(
-                                baseCard.name
-                              )}&Rarity=${encodeURIComponent(
-                                baseCard.rarity ?? ""
-                              )}&Color=${encodeURIComponent(
-                                baseCard.colors?.[0].color ?? ""
-                              )}&CardType=${encodeURIComponent(
-                                baseCard.category ?? ""
-                              )}`;
-                        openTcgplayer(tcgUrl);
-                      }}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600 text-white text-xs font-semibold shadow hover:bg-blue-500 transition-colors cursor-pointer"
+                      type="button"
+                      onClick={handleOpenTcgplayer}
+                      className="oh-press inline-flex h-11 items-center gap-2 rounded-full bg-oh-primary px-5 text-sm font-semibold text-oh-on-primary outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-surface"
                     >
-                      <TcgplayerLogo className="h-5 w-12 text-white" />
-                      <span className="text-xs">View on TCGplayer</span>
+                      <TcgplayerLogo className="h-5 w-12" />
+                      <span>{t("cardPreview.viewOnTcg")}</span>
                     </button>
                   )}
-
                   <button
+                    type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       handleAddToPrintQueue();
                     }}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-600 text-white text-xs font-semibold shadow hover:bg-purple-500 transition-colors cursor-pointer"
+                    className="oh-press inline-flex h-11 items-center gap-2 rounded-full border border-oh-border bg-oh-surface px-5 text-sm font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
                   >
-                    <Printer className="h-4 w-4" />
-                    <span className="text-xs">Imprimir</span>
+                    <Printer className="h-4 w-4" aria-hidden />
+                    <span>Imprimir</span>
                   </button>
                 </div>
-              </div>
 
-              {/* Tabs con Variants, Details y Rulings */}
-              <Tabs
-                defaultValue="variants"
-                className="w-full md:h-full overflow-y-auto overflow-x-hidden pb-5 lg:w-[50%] overscroll-contain"
-                style={{ WebkitOverflowScrolling: "touch" }}
-              >
-                <TabsList className="sticky top-0 z-10 grid w-full grid-cols-3 h-auto bg-gradient-to-b from-gray-50 to-white border-b-2 border-gray-200 p-1 rounded-t-lg shadow-sm">
-                  <TabsTrigger
-                    value="variants"
-                    className="py-2.5 px-3 text-xs md:text-sm font-semibold rounded-md transition-all duration-200 data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-md data-[state=inactive]:text-gray-600 data-[state=inactive]:hover:text-gray-900 data-[state=inactive]:hover:bg-gray-100/50 relative data-[state=active]:border data-[state=active]:border-blue-200"
-                  >
-                    <span className="flex items-center gap-1.5 justify-center">
-                      <svg
-                        className="w-4 h-4"
-                        fill="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                      </svg>
-                      <span className="hidden sm:inline">Variants</span>
-                      <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-bold rounded-full bg-blue-100 text-blue-700 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
-                        {(alternatesCards?.length ?? 0) + 1}
+                <div className="h-px bg-oh-border" />
+
+                <CardEffectText card={infoCard} />
+
+                {rulingsCount > 0 ? (
+                  <section className="flex flex-col gap-2.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <DetailEyebrow>{t("cardPreview.rulingsTitle")}</DetailEyebrow>
+                      <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">
+                        {rulingsCount}
                       </span>
-                    </span>
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="text"
-                    className="py-2.5 px-3 text-xs md:text-sm font-semibold rounded-md transition-all duration-200 data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-md data-[state=inactive]:text-gray-600 data-[state=inactive]:hover:text-gray-900 data-[state=inactive]:hover:bg-gray-100/50 relative data-[state=active]:border data-[state=active]:border-blue-200"
-                  >
-                    <span className="flex items-center gap-1.5 justify-center">
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                        />
-                      </svg>
-                      <span className="hidden sm:inline">Details</span>
-                    </span>
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="rulings"
-                    className="py-2.5 px-3 text-xs md:text-sm font-semibold rounded-md transition-all duration-200 data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-md data-[state=inactive]:text-gray-600 data-[state=inactive]:hover:text-gray-900 data-[state=inactive]:hover:bg-gray-100/50 relative data-[state=active]:border data-[state=active]:border-blue-200"
-                  >
-                    <span className="flex items-center gap-1.5 justify-center">
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"
-                        />
-                      </svg>
-                      <span className="hidden sm:inline">Rulings</span>
-                      <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-bold rounded-full bg-blue-100 text-blue-700 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
-                        {baseCard.rulings?.length ?? 0}
-                      </span>
-                    </span>
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent
-                  value="variants"
-                  className="overflow-y-auto p-2 max-h-[calc(96vh-280px)]"
-                >
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 auto-rows-min">
-                    {/* Base Card */}
-                    <div
-                      className={`cursor-pointer border-2 rounded-lg p-2 transition-all hover:shadow-lg ${
-                        baseSelected
-                          ? "border-blue-500 shadow-md"
-                          : "border-gray-200"
-                      }`}
-                      onClick={() => {
-                        setBaseSelected(true);
-                        setSelectedCard(baseCard);
-                      }}
-                    >
-                      <img
-                        src={baseCard?.src ?? ""}
-                        alt={baseCard?.name}
-                        className="w-full h-auto rounded"
-                      />
-                      <div className="text-center text-xs mt-2 font-semibold">
-                        Base
-                      </div>
-                      <div className="text-center text-xs text-gray-600 line-clamp-1">
-                        {baseCard?.sets[0]?.set?.title}
-                      </div>
                     </div>
-
-                    {/* Alternate Cards */}
-                    {alternatesCards?.map((alt, index) => (
-                      <div
-                        key={alt.id}
-                        className={`cursor-pointer border-2 rounded-lg p-2 transition-all hover:shadow-lg ${
-                          !baseSelected && indexSelected === index
-                            ? "border-blue-500 shadow-md"
-                            : "border-gray-200"
-                        }`}
-                        onClick={() => {
-                          setBaseSelected(false);
-                          setIndexSelected(index);
-                          setSelectedCard(alt);
-                        }}
-                      >
-                        <img
-                          src={alt?.src ?? ""}
-                          alt={alt?.name}
-                          className="w-full h-auto rounded"
-                        />
-                        <div className="text-center text-xs mt-2 font-semibold">
-                          {alt?.alternateArt || `Variant ${index + 1}`}
-                        </div>
-                        <div className="text-center text-xs text-gray-600 line-clamp-1">
-                          {alt?.sets[0]?.set?.title}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </TabsContent>
-                <TabsContent
-                  value="text"
-                  className="overflow-y-auto p-2 max-h-[calc(96vh-280px)]"
-                >
-                  <div className="">
-                    <CardDetails
-                      card={selectedCard ?? baseCard}
+                    <CardRulings
+                      card={baseCard}
                       searchTerm=""
                       isModal={true}
                       isTextOnly={false}
                     />
-                  </div>
-                </TabsContent>
-                <TabsContent
-                  value="rulings"
-                  className="overflow-y-auto p-2 max-h-[calc(96vh-280px)]"
-                >
-                  <CardRulings
-                    card={baseCard}
-                    searchTerm=""
-                    isModal={true}
-                    isTextOnly={false}
-                  />
-                </TabsContent>
-              </Tabs>
-            </>
-          ) : (
-            <div className="p-6">
-              <CardDetailSkeleton />
+                  </section>
+                ) : null}
+              </div>
             </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-6 p-5 md:grid md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-8 md:p-7">
+            <Skeleton className="mx-auto aspect-[2.5/3.5] w-full max-w-[260px] rounded-[14px] md:max-w-none" />
+            <div className="flex flex-col gap-4">
+              <Skeleton className="h-3 w-40 rounded-full" />
+              <Skeleton className="h-9 w-3/4" />
+              <Skeleton className="h-4 w-24 rounded-full" />
+              <div className="flex gap-1.5">
+                <Skeleton className="h-8 w-20 rounded-full" />
+                <Skeleton className="h-8 w-20 rounded-full" />
+                <Skeleton className="h-8 w-16 rounded-full" />
+              </div>
+              <Skeleton className="h-24 w-full rounded-2xl" />
+              <Skeleton className="h-28 w-full rounded-2xl" />
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

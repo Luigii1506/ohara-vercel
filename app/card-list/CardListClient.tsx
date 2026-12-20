@@ -669,26 +669,12 @@ const CardListClient = ({
   };
 
   // Detectar viewport para optimizaciones - inicializar con valor correcto
-  const [priorityLimit, setPriorityLimit] = useState(() => {
-    if (typeof window !== "undefined") {
-      return calculatePriorityLimit(window.innerWidth);
-    }
-    return 6; // SSR fallback
-  });
-
-  const [isDesktop, setIsDesktop] = useState(() => {
-    if (typeof window !== "undefined") {
-      return window.innerWidth >= 768;
-    }
-    return false; // SSR fallback
-  });
-
-  const [imageSize, setImageSize] = useState<"thumb" | "small">(() => {
-    if (typeof window !== "undefined") {
-      return getImageSize(window.innerWidth);
-    }
-    return "thumb"; // SSR fallback - mobile-first
-  });
+  // Arrancan IGUAL que en el servidor (celular) y se ajustan al montar: leer window aquí hacía que el HTML del
+  // servidor no coincidiera en escritorio. Mientras no se mide (viewportReady) se ven los esqueletos.
+  const [priorityLimit, setPriorityLimit] = useState(6);
+  const [isDesktop, setIsDesktop] = useState(false);
+  const [imageSize, setImageSize] = useState<"thumb" | "small">("thumb");
+  const [viewportReady, setViewportReady] = useState(false);
 
   useEffect(() => {
     const updateViewport = () => {
@@ -700,6 +686,7 @@ const CardListClient = ({
     };
 
     updateViewport();
+    setViewportReady(true);
     window.addEventListener("resize", updateViewport);
     return () => window.removeEventListener("resize", updateViewport);
   }, []);
@@ -1358,7 +1345,7 @@ const CardListClient = ({
     totalCount ??
     filteredCards.length;
   const showInitialOverlay =
-    dataSource.length === 0 && (isLoading || isFetching);
+    (dataSource.length === 0 && (isLoading || isFetching)) || !viewportReady;
 
   useEffect(() => {
     if (!showInitialOverlay) return;
@@ -2022,7 +2009,8 @@ const CardListClient = ({
               />
             </div>
           )}
-          {isDesktop &&
+          {/* Escritorio: se oculta con CSS (no con isDesktop) para que el HTML del servidor coincida. */}
+          <div className="hidden md:block">
             <MultiSelect
               options={sortOptionsForSelect}
               selected={selectedSort ? [selectedSort] : []}
@@ -2038,7 +2026,7 @@ const CardListClient = ({
                 return current?.label || t("common.sort");
               }}
             />
-          }
+          </div>
 
           
 
@@ -2439,7 +2427,7 @@ const CardListClient = ({
             <div className="flex flex-col items-center gap-3 px-5 mb-3">
               <img
                 src={getOptimizedImageUrl(selectedCard.src, "large")}
-                className="oh-dialog max-h-[calc(100dvh-130px)] max-w-full rounded-[18px] object-contain shadow-oh-pop"
+                className="oh-fade max-h-[calc(100dvh-130px)] max-w-full rounded-[18px] object-contain shadow-oh-pop"
                 alt={selectedCard.name}
               />
               <div className="px-5 text-center text-white/90">

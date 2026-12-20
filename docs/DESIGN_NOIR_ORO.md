@@ -108,14 +108,22 @@ Cada fase se prueba en celular (390 px) y escritorio (1280 px), en Marfil y en N
 
 | Fase | Qué | Estado |
 |---|---|---|
-| **F0 Fundamentos** | Tokens, letras, tema + script sin parpadeo, animaciones, `useIsDesktop`, primitivas `components/oh/` (Button, IconButton, Chip, Segmented, SearchField, Surface, Badge, Skeleton, Sheet, Dialog, ResponsiveModal, ActionMenu, PageHeader, ThemeToggle) | En curso |
-| **F1 Marco** | `NavBar` nuevo: escritorio (barra completa) + celular (barra compacta + pestañas abajo + hoja «Más» con región, idioma, redes, admin). Fondo `oh-bg` en `ClientLayout` | En curso |
-| **F2 Lista de cartas** `/card-list` | Encabezado, buscador, chips de filtros activos, filtros (hoja / panel), orden, cuadrícula (celular 3 col / escritorio 5–8), mosaico de carta, detalle de carta (hoja / diálogo), alternas, esqueletos | Pendiente |
-| **F3 Carpetas** `/lists`, `/lists/[id]`, crear, agregar cartas | Pestañas, invitaciones, tarjeta de carpeta (lista / cuadrícula), compartir, vista de carpeta (páginas, cuadrícula, lista), visor de carta, carrito y «Mis compras», panel «Ventas» | Pendiente |
-| **F4 Proxies** `/proxies` | Catálogo, selección con ×N, barra «Generar PDF» (abajo / lateral), vista previa | Pendiente |
-| **F5 Tienda** `/tienda` | Encabezado, ranking, accesos, carpetas a la venta, Mystery, preguntas | Pendiente |
-| **F6 Secundarias** | `/compras`, `/intercambios`, `/mystery`, `/envio`, `/pago`, `/login`, `/master-sets` (Cameos), detalle `/card-list/[id]` | Pendiente |
+| **F0 Fundamentos** | Tokens, letras, tema + script sin parpadeo, animaciones, `useIsDesktop`, primitivas `components/oh/` (Button, IconButton, Chip, Segmented, SearchField, Surface, Badge, Skeleton, Sheet, Dialog, ResponsiveModal, ActionMenu, PageHeader, ThemeToggle) | Hecho |
+| **F1 Marco** | `NavBar` nuevo: escritorio (barra completa) + celular (barra compacta + pestañas abajo + hoja «Más» con región, idioma, redes, admin). Fondo `oh-bg` en `ClientLayout` | Hecho |
+| **F2 Lista de cartas** `/card-list` | Encabezado, buscador, chips de filtros activos, filtros (hoja / panel), orden, cuadrícula (celular 3 col / escritorio 5–8), mosaico de carta, detalle de carta (hoja / diálogo), alternas, esqueletos | Hecho (falta revisar el detalle de carta nuevo) |
+| **F3 Carpetas** `/lists`, `/lists/[id]`, crear, agregar cartas | Pestañas, invitaciones, tarjeta de carpeta (lista / cuadrícula), compartir, vista de carpeta (páginas, cuadrícula, lista), visor de carta, carrito y «Mis compras», panel «Ventas» | Hecho, salvo «Agregar cartas», `SnapshotsDrawer` y `CollectionReportDrawer` |
+| **F4 Proxies** `/proxies` | Catálogo, selección con ×N, barra «Generar PDF» (abajo / lateral), vista previa | Hecho |
+| **F5 Tienda** `/tienda` | Encabezado, ranking, accesos, carpetas a la venta, Mystery, preguntas | Hecho (el kit de la tienda ya pinta /compras, /intercambios y /envio con tokens) |
+| **F6 Secundarias** | `/compras` e `/intercambios` (acabar: imágenes con aro, pasos con emoji), `/mystery`, `/envio` (`AddressFields`, que comparte Studio), `/pago`, `LoginModal`, `/master-sets` (Cameos), detalle `/card-list/[id]`, «Agregar cartas» de carpeta, historial y reporte de carpeta | Pendiente |
 | **F7 Cierre** | Revisión de contraste y movimiento, Lighthouse en celular, unir con `feat/studio-marfil`, una sola letra | Pendiente |
+
+### Notas de lo que ya se hizo
+
+- `BaseDrawer` ya es oscuro en Noche. Los ~35 lugares que lo usan y aún traen `bg-white`/`text-slate-*` adentro se
+  arreglan en su fase; mientras, en Noche alguno puede verse con poco contraste.
+- Studio/overlay: `ClientLayout` quita `data-theme` al entrar navegando (sin recargar), para que Studio no se quede en Noche.
+- Pendiente para `components/oh/`: un interruptor (switch) propio y título opcional en `ActionMenu` de escritorio.
+- `components/ListCard.tsx` no se usa en ningún lado (se puede borrar).
 
 ### Al unir con Studio (`feat/studio-marfil`)
 

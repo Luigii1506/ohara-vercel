@@ -42,18 +42,18 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
   const content = (
     <>
       {/* Header */}
-      <div className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 pb-4 pt-1">
+      <div className="sticky top-0 z-10 border-b border-oh-border/70 bg-oh-raised px-4 pb-4 pt-1 font-oh-sans text-oh-ink">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-purple-100 flex-shrink-0">
-                <Printer className="w-6 h-6 text-purple-600" />
+              <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-oh-gold-soft">
+                <Printer className="h-6 w-6 text-oh-gold-ink" aria-hidden />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="truncate text-base font-bold text-slate-900">
+                <h2 className="truncate font-oh-display text-xl font-semibold tracking-[-0.01em] text-oh-ink">
                   Cola de impresión
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-oh-subtle">
                   {totalCards} {totalCards === 1 ? "carta" : "cartas"}
                 </p>
               </div>
@@ -61,7 +61,7 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="flex-shrink-0 rounded-full border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-50 active:scale-95"
+            className="oh-press flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full border border-oh-border bg-oh-surface text-oh-subtle transition-colors hover:text-oh-ink"
           >
             <X className="h-5 w-5" />
           </button>
@@ -69,18 +69,18 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
 
         {/* Stats Bar */}
         <div className="mt-3 flex items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-purple-100 px-2.5 py-1.5 rounded-lg">
-            <Printer className="h-4 w-4 text-purple-600" />
-            <span className="text-sm font-bold text-purple-700">
+          <div className="flex items-center gap-1.5 rounded-full bg-oh-gold-soft px-3 py-1.5">
+            <Printer className="h-4 w-4 text-oh-gold-ink" aria-hidden />
+            <span className="font-oh-mono text-sm font-bold tabular-nums text-oh-gold-ink">
               {totalCards}
             </span>
-            <span className="text-xs text-purple-500">cartas</span>
+            <span className="text-xs text-oh-gold-ink/80">cartas</span>
           </div>
-          <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-lg">
-            <span className="text-sm font-bold text-slate-700">
+          <div className="flex items-center gap-1.5 rounded-full bg-oh-muted px-3 py-1.5">
+            <span className="font-oh-mono text-sm font-bold tabular-nums text-oh-ink">
               {Math.ceil(totalCards / 9)}
             </span>
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-oh-subtle">
               {Math.ceil(totalCards / 9) === 1 ? "hoja" : "hojas"}
             </span>
           </div>
@@ -100,13 +100,13 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
         {items.length === 0 ? (
           <div className="flex items-center justify-center py-8">
             <div className="max-w-sm mx-auto text-center p-8">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-purple-100 flex items-center justify-center">
-                <Printer className="h-8 w-8 text-purple-600" />
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft">
+                <Printer className="h-6 w-6 text-oh-gold-ink" aria-hidden />
               </div>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">
+              <h3 className="mb-2 font-oh-display text-2xl font-semibold text-oh-ink">
                 Cola vacía
               </h3>
-              <p className="text-sm text-slate-500 leading-relaxed">
+              <p className="text-[15px] leading-relaxed text-oh-subtle">
                 Agrega cartas a la cola de impresión desde el modal de detalle
                 en la lista de cartas.
               </p>
@@ -117,7 +117,7 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
             {items.map((item) => (
               <div
                 key={item.cardId}
-                className="rounded-xl shadow-sm bg-white border border-slate-100 p-1.5 relative transition-all hover:shadow-md"
+                className="relative rounded-xl border border-oh-border bg-oh-surface p-1.5 transition-shadow hover:shadow-oh-card"
               >
                 <div className="aspect-[3/4] relative overflow-hidden rounded-lg">
                   <img
@@ -128,7 +128,7 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
                   />
                   <button
                     onClick={() => removeCard(item.cardId)}
-                    className="absolute top-0 right-0 bg-white/90 backdrop-blur-sm text-red-600 rounded-tr-lg rounded-bl-lg p-1.5 z-10 border-l border-b border-gray-200 hover:bg-white active:scale-95 transition-all"
+                    className="oh-press absolute right-1 top-1 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-oh-surface/90 text-oh-live shadow-oh-xs backdrop-blur hover:bg-oh-surface"
                     aria-label="Quitar carta de la cola"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -136,23 +136,23 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
                 </div>
 
                 <div className="mt-1.5">
-                  <div className="flex items-center justify-between bg-gray-900 text-white rounded-lg px-2 py-1">
+                  <div className="flex items-center justify-between rounded-full bg-oh-primary px-1 py-1 text-oh-on-primary">
                     <button
                       onClick={() =>
                         updateQuantity(item.cardId, item.quantity - 1)
                       }
-                      className="h-7 w-7 rounded-md bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all"
+                      className="oh-press flex h-8 w-8 items-center justify-center rounded-full bg-oh-on-primary/15 hover:bg-oh-on-primary/25"
                     >
                       <Minus className="h-4 w-4" />
                     </button>
-                    <span className="text-white font-bold text-base">
+                    <span className="font-oh-mono text-base font-bold tabular-nums">
                       {item.quantity}
                     </span>
                     <button
                       onClick={() =>
                         updateQuantity(item.cardId, item.quantity + 1)
                       }
-                      className="h-7 w-7 rounded-md bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all"
+                      className="oh-press flex h-8 w-8 items-center justify-center rounded-full bg-oh-on-primary/15 hover:bg-oh-on-primary/25"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
@@ -165,13 +165,13 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
       </div>
 
       {/* Footer with action buttons */}
-      <div className="sticky bottom-0 bg-white border-t border-gray-200 p-4 shadow-lg">
+      <div className="oh-safe-b sticky bottom-0 border-t border-oh-border/70 bg-oh-raised p-4">
         <div className="flex gap-2">
           <Button
             variant="outline"
             size="lg"
             type="button"
-            className="flex-1 h-12 text-red-600 border-2 border-red-300 hover:bg-red-50 font-semibold rounded-xl"
+            className="oh-press h-12 flex-1 rounded-full border border-oh-border bg-oh-surface font-semibold text-oh-live hover:bg-oh-live-soft"
             onClick={clearQueue}
             disabled={items.length === 0}
           >
@@ -183,7 +183,7 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
             onClick={handlePrintNow}
             disabled={items.length === 0}
             size="lg"
-            className="flex-1 h-12 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-xl disabled:opacity-50"
+            className="oh-press h-12 flex-1 rounded-full bg-oh-primary font-semibold text-oh-on-primary hover:bg-oh-primary hover:opacity-90 disabled:opacity-50"
           >
             <Printer className="h-4 w-4 mr-1.5" />
             Imprimir ahora
@@ -206,9 +206,9 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
         }}
       >
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-[6px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
           <DialogPrimitive.Content
-            className="fixed left-1/2 top-1/2 z-50 flex w-full max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+            className="fixed left-1/2 top-1/2 z-50 flex w-full max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
             style={{ maxHeight: "85vh" }}
             onOpenAutoFocus={(e) => e.preventDefault()}
           >

@@ -1160,7 +1160,9 @@ input[type="number"] {
     --oh-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
     --oh-tabbar-h: 64px;
   }
-  :root[data-theme="noche"] {
+  /* .oh-noche: una sección siempre oscura (p. ej. el panel de marca de /login), en cualquier tema. */
+  :root[data-theme="noche"],
+  .oh-noche {
     --oh-bg: 11 10 13;
     --oh-surface: 21 19 26;
     --oh-raised: 29 26 34;

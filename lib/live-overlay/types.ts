@@ -610,6 +610,8 @@ export type LiveOverlayRankMoment = {
   bounty?: string;
   video: { url: string; muted: boolean } | null;
   showCard: boolean;
+  /** Con video: dónde va su foto y nombre (por defecto abajo). */
+  cardPosition?: "top" | "middle" | "bottom";
   durationMs: number;
   at: string;
 };

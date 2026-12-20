@@ -137,7 +137,7 @@ function MomentCard({ moment, compact }: { moment: LiveOverlayRankMoment; compac
       <span className="block max-w-full truncate text-[50px] leading-tight" style={{ color: PALM.white, ...outlinedText(3, 5) }}>
         {handle(moment.username)}
       </span>
-      {moment.text ? (
+      {moment.text && !compact ? (
         <span className="block max-w-full truncate rounded-xl px-4 py-1.5 text-[24px] uppercase leading-none" style={{ background: PALM.ink, color: king ? GOLD : PALM.white }}>
           {moment.text}
         </span>
@@ -146,6 +146,10 @@ function MomentCard({ moment, compact }: { moment: LiveOverlayRankMoment; compac
   );
 }
 
+/** Con video: su foto y nombre arriba, en medio o abajo de la zona segura. */
+const CARD_ALIGN = { top: "items-start", middle: "items-center", bottom: "items-end" } as const;
+const CARD_ORIGIN = { top: "top center", middle: "center", bottom: "bottom center" } as const;
+
 export function RankMomentScene({ moment, className = "" }: { moment: LiveOverlayRankMoment; className?: string }) {
   const king = moment.seat === "king";
   const [videoFailed, setVideoFailed] = useState(false);
@@ -153,6 +157,7 @@ export function RankMomentScene({ moment, className = "" }: { moment: LiveOverla
   const video = moment.video && !videoFailed ? moment.video : null;
   const showCard = !video || moment.showCard;
   const wanted = !video && moment.look === "wanted";
+  const cardPosition = moment.cardPosition ?? "bottom";
 
   // Con sonido; si el navegador no deja (vista previa sin clic), mudo.
   useEffect(() => {
@@ -194,7 +199,7 @@ export function RankMomentScene({ moment, className = "" }: { moment: LiveOverla
         </div>
       ) : showCard ? (
         <div
-          className={`${className} pointer-events-none absolute z-[58] flex justify-center ${video ? "items-end" : "items-center"}`}
+          className={`${className} pointer-events-none absolute z-[58] flex justify-center ${video ? CARD_ALIGN[cardPosition] : "items-center"}`}
           style={{ left: SAFE_ZONE.left, top: SAFE_ZONE.top, width: SAFE_ZONE.width, height: SAFE_ZONE.height }}
         >
           {/* Rayos detrás de la tarjeta */}
@@ -212,7 +217,7 @@ export function RankMomentScene({ moment, className = "" }: { moment: LiveOverla
               }}
             />
           ) : null}
-          <div className="relative" style={video ? { transform: "scale(.78)", transformOrigin: "bottom center" } : undefined}>
+          <div className="relative" style={video ? { transform: "scale(.78)", transformOrigin: CARD_ORIGIN[cardPosition] } : undefined}>
             <MomentCard moment={moment} compact={Boolean(video)} />
           </div>
         </div>

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Film, HelpCircle, Loader2, MessagesSquare, MoreHorizontal, Play, RefreshCw, ShieldCheck, Tv, Users } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { StudioBanner, StudioButton, StudioIconButton, StudioSegmented, StudioStat, StudioToolbar } from "@/components/studio/ui";
+import { StudioBanner, StudioChips, StudioIconButton, StudioStatStrip, StudioToolbar, studioButtonClass } from "@/components/studio/ui";
 import ConversationDrawer from "./ConversationDrawer";
 import RecordingDrawer from "./RecordingDrawer";
 import {
@@ -140,27 +140,26 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
   return (
     <div className="flex flex-col gap-4">
       {lives.data && totals.lives ? (
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          <StudioStat label="Lives" value={number(totals.lives)} sub={totals.first ? `desde el ${formatLongDay(totals.first).toLowerCase()}` : undefined} />
-          <StudioStat label="Horas de video" value={hoursOf(totals.hours)} sub={`${totals.withVideo} repeticiones`} />
-          <StudioStat
-            label="Respaldados en Ohara"
-            value={
-              <span className={totals.backedUp === totals.withVideo ? "text-st-ok-ink" : "text-st-warn-ink"}>
-                {totals.backedUp} de {totals.withVideo}
-              </span>
-            }
-            sub={totals.gb ? `${Math.round(totals.gb)} GB · no caducan` : undefined}
-          />
-          <StudioStat label="Vendido" value={totals.mxn ? mxn(totals.mxn) : "—"} sub={`${number(totals.orders)} órdenes · precio de lista`} />
-        </div>
+        <StudioStatStrip
+          items={[
+            { label: "Lives", value: number(totals.lives), sub: totals.first ? `desde el ${formatLongDay(totals.first).toLowerCase()}` : undefined },
+            { label: "Horas de video", value: hoursOf(totals.hours), sub: `${totals.withVideo} repeticiones` },
+            {
+              label: "Respaldados en Ohara",
+              value: `${totals.backedUp} de ${totals.withVideo}`,
+              tone: totals.backedUp === totals.withVideo ? "ok" : "warn",
+              sub: totals.gb ? `${Math.round(totals.gb)} GB · no caducan` : undefined,
+            },
+            { label: "Vendido", value: totals.mxn ? mxn(totals.mxn) : "—", sub: `${number(totals.orders)} órdenes · precio de lista` },
+          ]}
+        />
       ) : null}
 
       <StudioToolbar
         left={
           <div className="flex flex-wrap items-center gap-3">
-            <StudioSegmented
-              size="sm"
+            <StudioChips
+              label="Filtrar lives"
               value={filter}
               onChange={setFilter}
               options={[
@@ -184,12 +183,12 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
         }
         right={
           <>
-            <StudioIconButton variant="secondary" onClick={lives.reload} aria-label="Actualizar" title="Actualizar">
+            <StudioIconButton variant="ghost" onClick={lives.reload} aria-label="Actualizar" title="Actualizar">
               <RefreshCw className={`h-4 w-4 ${lives.loading ? "animate-spin" : ""}`} />
             </StudioIconButton>
             <Popover open={menuOpen} onOpenChange={setMenuOpen}>
               <PopoverTrigger asChild>
-                <StudioIconButton variant="secondary" aria-label="Mantenimiento de resúmenes" title="Mantenimiento de resúmenes">
+                <StudioIconButton variant="ghost" aria-label="Mantenimiento de resúmenes" title="Mantenimiento de resúmenes">
                   <MoreHorizontal className="h-4 w-4" />
                 </StudioIconButton>
               </PopoverTrigger>
@@ -251,7 +250,24 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
               {group.length} live{group.length === 1 ? "" : "s"} · {hoursOf(group.reduce((sum, l) => sum + videoSec(l), 0))}
             </span>
           </div>
-          <div className="flex flex-col overflow-hidden rounded-xl border border-st-border bg-st-surface">
+          <div className="flex flex-col overflow-hidden rounded-st-lg border border-st-border bg-st-surface">
+            {/* Encabezado de columnas UNA vez (antes cada fila repetía «Vendido / Órdenes…») */}
+            <div className="hidden h-9 items-center gap-3 border-b border-st-border bg-st-muted/50 px-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-st-subtle md:flex">
+              <span className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="w-11 shrink-0" />
+                <span className="flex-1">Live</span>
+                <span className="flex shrink-0 gap-5">
+                  {["Vendido", "Órdenes", "Compradores", "Chat"].map((label) => (
+                    <span key={label} className="w-[4.5rem] text-right">
+                      {label}
+                    </span>
+                  ))}
+                </span>
+              </span>
+              <span className="w-28 text-right">Estado</span>
+              <span className="w-[5.75rem]" />
+              <span className="w-6" />
+            </div>
             {group.map((live) => (
               <LiveRow
                 key={live.liveId}
@@ -335,7 +351,7 @@ function LiveRow({
     <div className="border-b border-st-border-soft last:border-b-0">
       <div className="flex items-center gap-3 px-3 py-3 sm:px-4">
         <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          <div className="flex w-11 shrink-0 flex-col items-center rounded-lg border border-st-border bg-st-hover py-1">
+          <div className="flex w-11 shrink-0 flex-col items-center rounded-st-sm border border-st-border bg-st-hover py-1">
             <span className="text-[10px] font-medium uppercase leading-none text-st-subtle">{weekdayFmt.format(when).replace(".", "")}</span>
             <span className="text-lg font-semibold leading-tight tabular-nums text-st-ink">{dayNumFmt.format(when)}</span>
           </div>
@@ -354,10 +370,13 @@ function LiveRow({
           </div>
           <div className="hidden shrink-0 gap-5 md:flex">
             {metrics.map((m) => (
-              <div key={m.label} className="flex w-[4.5rem] flex-col items-end">
-                <span className="text-[10px] font-medium uppercase tracking-wide text-st-subtle">{m.label}</span>
-                <span className="text-sm font-semibold tabular-nums text-st-ink">{m.value}</span>
-              </div>
+              <span
+                key={m.label}
+                title={m.label}
+                className={`w-[4.5rem] text-right text-sm tabular-nums ${m.value === "—" ? "text-st-subtle" : m.label === "Vendido" ? "font-semibold text-st-ink" : "text-st-text"}`}
+              >
+                {m.value}
+              </span>
             ))}
           </div>
         </Link>
@@ -369,12 +388,11 @@ function LiveRow({
           )}
           <VideoChip live={live} />
         </div>
-        <Link href={href}>
-          <StudioButton size="sm" variant="primary">
-            <Play className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Revisar</span>
-          </StudioButton>
+        {/* En una fila el botón es discreto: el blanco/negro solo para LA acción de la pantalla (v2.1). */}
+        <Link href={href} className={studioButtonClass("ghost", "sm", "sm:w-[5.75rem]")}>
+          <Play className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Revisar</span>
         </Link>
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? "Cerrar" : "Abrir"} className="rounded-md p-1 text-st-subtle hover:bg-st-muted">
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? "Cerrar" : "Abrir"} className="grid w-6 place-items-center rounded-md p-1 text-st-subtle hover:bg-st-muted">
           <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
         </button>
       </div>

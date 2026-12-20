@@ -31,6 +31,8 @@ import {
   StudioBadge,
   StudioBanner,
   StudioButton,
+  studioButtonClass,
+  StudioChips,
   StudioEmpty,
   StudioIconButton,
   StudioInput,
@@ -40,7 +42,6 @@ import {
   StudioSelect,
   StudioStat,
   StudioToolbar,
-  studioButtonClass,
 } from "@/components/studio/ui";
 import type { Sale, SaleBuyer, SaleChannel, SaleKind } from "@/lib/sales/center";
 import { tracksPacking } from "@/lib/sales/packing";
@@ -400,8 +401,7 @@ export default function SalesClient() {
             />
           </StudioToolbar>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <StudioSegmented
-              size="sm"
+            <StudioChips
               value={stage}
               onChange={setStage}
               options={STAGES.map(([key, label]) => ({
@@ -410,8 +410,7 @@ export default function SalesClient() {
                 count: counts[key],
               }))}
             />
-            <StudioSegmented
-              size="sm"
+            <StudioChips
               value={channel}
               onChange={setChannel}
               options={[

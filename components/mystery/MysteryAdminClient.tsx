@@ -17,7 +17,18 @@ import {
 import { suggestMysteryPool, summarize, tierOfCard } from "@/lib/mystery/builder";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { MysteryTestLab } from "@/components/mystery/MysteryTestLab";
-import { StudioBanner, StudioPage, StudioSegmented, studioButtonClass, studioControlClass } from "@/components/studio/ui";
+import {
+  StudioAlerts,
+  StudioBanner,
+  StudioChips,
+  StudioPage,
+  StudioSearchInput,
+  StudioSegmented,
+  StudioStatStrip,
+  StudioTabs,
+  studioButtonClass,
+  studioControlClass,
+} from "@/components/studio/ui";
 import {
   ArrowUpRight,
   AlertTriangle,
@@ -515,12 +526,40 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
   const refunds = realDraws.filter(needsRefund).length;
   const activeTab: TabKey = tab ?? "cartas";
 
-  const tabs: { key: TabKey; label: string; icon: React.ReactNode; badge?: number; warn?: boolean }[] = [
-    { key: "agregar", label: "Agregar", icon: <PackagePlus className="h-4 w-4" /> },
-    { key: "cartas", label: "Cartas", icon: <LayoutGrid className="h-4 w-4" />, badge: stats.pending || stats.remaining, warn: stats.pending > 0 },
-    { key: "overlay", label: "Overlay", icon: <MonitorPlay className="h-4 w-4" /> },
-    { key: "ventas", label: "Ventas", icon: <Receipt className="h-4 w-4" />, badge: refunds || realDraws.length, warn: refunds > 0 },
+  // Pestañas = el mismo estilo de todo Studio (texto + raya dorada); lo pendiente lleva punto ámbar.
+  const tabs = [
+    { key: "agregar" as const, label: "Agregar", icon: PackagePlus },
+    { key: "cartas" as const, label: "Cartas", icon: LayoutGrid, badge: stats.pending || stats.remaining, dot: stats.pending > 0 ? "bg-st-warn-dot" : undefined },
+    { key: "overlay" as const, label: "Overlay", icon: MonitorPlay },
+    { key: "ventas" as const, label: "Ventas", icon: Receipt, badge: refunds || realDraws.length, dot: refunds > 0 ? "bg-st-live-dot" : undefined },
   ];
+
+  // Salud del stock + links: van en la MISMA barra que el pool (una sola fila de control, v2.1).
+  const headerLinks = (
+    <>
+      {health ? <HealthDots health={health} sandbox={sandbox} busy={busy} run={run} /> : null}
+      <a
+        href="/mystery"
+        target="_blank"
+        rel="noreferrer"
+        className={studioButtonClass("ghost", "lg")}
+        title="Resultados públicos: lo que le tocó a cada quien"
+      >
+        <Trophy className="h-4 w-4" /> <span className="hidden sm:inline">Resultados</span>
+      </a>
+      {overlayToken ? (
+        <a
+          href={`/overlay/${overlayToken}`}
+          target="_blank"
+          rel="noreferrer"
+          className={studioButtonClass("secondary", "lg")}
+          title={`Ver overlay${sandbox ? " de prueba" : ""}`}
+        >
+          <MonitorPlay className="h-4 w-4" /> <span className="hidden sm:inline">Overlay{sandbox ? " de prueba" : ""}</span>
+        </a>
+      ) : null}
+    </>
+  );
 
   const switcher = (
     <PoolSwitcher
@@ -536,34 +575,7 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
 
   return (
     <StudioPage size="default">
-      {/* Encabezado: salud de un vistazo y links (el título lo da la barra de Ohara Studio) */}
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="mr-auto">
-          {health ? <HealthDots health={health} sandbox={sandbox} busy={busy} run={run} /> : null}
-        </div>
-        <div className="flex gap-2">
-          <a
-            href="/mystery"
-            target="_blank"
-            rel="noreferrer"
-            className={studioButtonClass("secondary", "sm")}
-            title="Resultados públicos: lo que le tocó a cada quien"
-          >
-            <Trophy className="h-3.5 w-3.5 text-st-warn-ink" /> <span className="hidden sm:inline">Resultados</span>
-          </a>
-          {overlayToken ? (
-            <a
-              href={`/overlay/${overlayToken}`}
-              target="_blank"
-              rel="noreferrer"
-              className={studioButtonClass("primary", "sm")}
-              title={`Ver overlay${sandbox ? " de prueba" : ""}`}
-            >
-              <MonitorPlay className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Overlay{sandbox ? " de prueba" : ""}</span>
-            </a>
-          ) : null}
-        </div>
-      </header>
+      {creating || !current ? <div className="flex flex-wrap items-center justify-end gap-2">{headerLinks}</div> : null}
 
       {sandbox ? (
         <StudioBanner tone="warning">
@@ -601,53 +613,34 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
         />
       ) : current ? (
         <>
-          <PoolHero switcher={switcher} detail={current} stats={stats} busy={busy} run={run} onSettings={() => setSettingsOpen(true)} />
+          <PoolHero
+            switcher={switcher}
+            links={headerLinks}
+            detail={current}
+            stats={stats}
+            busy={busy}
+            run={run}
+            onSettings={() => setSettingsOpen(true)}
+          />
 
           <Alerts current={current} stats={stats} health={health} refunds={refunds} busy={busy} run={run} goTo={setTab} />
 
           {/* Pestañas: en el orden en que se trabaja (cargar → vender → empacar). Fijas arriba al bajar. */}
-          <nav ref={navRef} className="sticky top-0 z-30 -mx-4 border-b border-st-border/80 bg-st-canvas/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
-            <div className="grid grid-cols-5 gap-1 rounded-xl border border-st-border bg-st-surface p-1">
-              {tabs.map((t) => {
-                const on = activeTab === t.key;
-                return (
-                  <button
-                    key={t.key}
-                    type="button"
-                    onClick={() => setTab(t.key)}
-                    className={`relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium transition-colors sm:h-9 sm:flex-row sm:gap-1.5 sm:text-xs ${
-                      on ? "bg-st-primary text-st-on-primary" : "text-st-subtle hover:bg-st-muted hover:text-st-ink"
-                    }`}
-                  >
-                    {t.icon}
-                    <span className="whitespace-nowrap">{t.label}</span>
-                    {t.badge ? (
-                      <span
-                        className={`absolute right-1 top-1 min-w-[1.1rem] rounded px-1 text-center text-[10px] font-semibold tabular-nums sm:static ${
-                          on ? "bg-st-on-primary/20 text-st-on-primary" : t.warn ? "bg-st-warn-soft text-st-warn-ink" : "bg-st-muted text-st-subtle"
-                        }`}
-                      >
-                        {t.badge}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-              <Link
-                href={PACKING_HREF}
-                title="El empaque se hace en Pedidos → Empaque"
-                className="relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium text-st-subtle transition-colors hover:bg-st-muted hover:text-st-ink sm:h-9 sm:flex-row sm:gap-1.5 sm:text-xs"
-              >
-                <Package className="h-4 w-4" />
-                <span className="whitespace-nowrap">Empaque</span>
-                <ArrowUpRight className="hidden h-3 w-3 text-st-subtle sm:block" />
-                {toPack ? (
-                  <span className="absolute right-1 top-1 min-w-[1.1rem] rounded bg-st-warn-soft px-1 text-center text-[10px] font-semibold tabular-nums text-st-warn-ink sm:static">
-                    {toPack}
-                  </span>
-                ) : null}
-              </Link>
-            </div>
+          <nav
+            ref={navRef}
+            className="sticky top-0 z-30 -mx-4 flex items-stretch border-b border-st-border bg-st-canvas/95 px-4 backdrop-blur sm:-mx-7 sm:px-7"
+          >
+            <StudioTabs value={activeTab} onChange={setTab} items={tabs} className="min-w-0 flex-1 border-b-0 bg-transparent" />
+            <Link
+              href={PACKING_HREF}
+              title="El empaque se hace en Pedidos → Empaque"
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 px-3 text-xs font-medium text-st-subtle transition-colors hover:text-st-ink sm:text-[13px]"
+            >
+              <Package className="h-3.5 w-3.5 text-st-faint" />
+              Empaque
+              <ArrowUpRight className="h-3 w-3" />
+              {toPack ? <span className="font-st-mono text-[11px] tabular-nums text-st-warn-ink">{toPack}</span> : null}
+            </Link>
           </nav>
 
           <div className="flex min-w-0 flex-col gap-4">
@@ -712,7 +705,7 @@ function HealthDots({ health, sandbox }: { health: Health; sandbox: boolean; bus
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-8 items-center gap-2 rounded-lg border border-st-border bg-st-surface px-3 text-xs font-medium text-st-text transition-colors hover:border-st-subtle/40 hover:bg-st-hover"
+        className="flex h-10 items-center gap-2 rounded-st border border-st-border bg-st-surface px-3 text-xs font-medium text-st-text shadow-st-xs transition-colors hover:border-st-subtle/40 hover:bg-st-hover"
         title="Stock en Palmstreet vs cartas del pool"
       >
         <span className={`h-2 w-2 rounded-full ${color[stockTone]} ${stockTone === "bad" ? "animate-pulse" : ""}`} />
@@ -757,13 +750,12 @@ function PoolSwitcher({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-st-border bg-st-hover px-3 py-2 text-left transition-colors hover:border-st-subtle/40 hover:bg-st-muted/70"
+        title={`Cambiar de pool (${pools?.length ?? 0})`}
+        className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-st border border-st-border bg-st-surface px-3 text-left shadow-st-xs transition-colors hover:border-st-subtle/40 hover:bg-st-hover"
       >
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[10px] font-medium uppercase tracking-wider text-st-subtle">Pool · {pools?.length ?? 0}</span>
-          <span className="truncate text-sm font-semibold text-st-ink sm:text-base">
-            {current ? current.name : pools === null ? "Cargando…" : selectedId === null ? "Nuevo pool" : "Elige un pool"}
-          </span>
+        <Sparkles className="h-4 w-4 shrink-0 text-st-gold" />
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-st-ink">
+          {current ? current.name : pools === null ? "Cargando…" : selectedId === null ? "Nuevo pool" : "Elige un pool"}
         </span>
         {current ? (
           <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_META[current.status].className}`}>
@@ -820,6 +812,7 @@ function PoolSwitcher({
 /** El pool elegido: selector, el interruptor grande (vender / pausado), Ajustes y cómo va. */
 function PoolHero({
   switcher,
+  links,
   detail,
   stats,
   busy,
@@ -827,6 +820,7 @@ function PoolHero({
   onSettings,
 }: {
   switcher: React.ReactNode;
+  links: React.ReactNode;
   detail: PoolDetail;
   stats: PoolStats;
   busy: string | null;
@@ -840,82 +834,79 @@ function PoolHero({
   const active = pool.status === "ACTIVE";
   const closed = pool.status === "CLOSED";
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-st-border bg-st-surface p-4">
-      <div className="flex items-stretch gap-2">
-        {switcher}
+    <>
+      {/* UNA barra de control: pool · vender/pausado · ajustes · (derecha) stock y links. Todo de 40 px. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-[1_1_260px] sm:max-w-sm">{switcher}</div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={active}
+          disabled={busy !== null || closed}
+          onClick={() => run("status", { op: "status", poolId: pool.id, status: active ? "DRAFT" : "ACTIVE" })}
+          title={
+            active
+              ? `Cada compra de «${pool.productMatch}» saca carta sola. Palmstreet debe tener ${stats.remaining}. Toca para pausar.`
+              : `Producto «${pool.productMatch}» · ${money(pool.priceMxn)} MXN el sobre. Toca para empezar a vender.`
+          }
+          className={`flex h-10 shrink-0 items-center gap-2.5 rounded-st border px-3 text-left text-[13px] font-semibold transition-colors disabled:opacity-60 ${
+            active
+              ? "border-st-ok-line bg-st-ok-soft text-st-ok-ink"
+              : "border-st-border bg-st-surface text-st-ink hover:border-st-subtle/40 hover:bg-st-hover"
+          }`}
+        >
+          <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${active ? "bg-st-ok-strong" : "bg-st-faint/50"}`} aria-hidden>
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-st-surface shadow transition-all ${active ? "left-[18px]" : "left-0.5"}`} />
+          </span>
+          {busy === "status" ? "Cambiando…" : active ? "Vendiendo" : closed ? "Pool cerrado" : "Pausado · toca para vender"}
+          {busy === "status" ? <Loader2 className="h-4 w-4 animate-spin text-st-subtle" /> : null}
+        </button>
         <button
           type="button"
           onClick={onSettings}
-          className="grid w-11 shrink-0 place-items-center rounded-lg border border-st-border bg-st-surface text-st-text transition-colors hover:border-st-subtle/40 hover:bg-st-hover sm:flex sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-xs sm:font-medium"
+          className={studioButtonClass("secondary", "lg")}
           title="Ajustes: nombre, producto, precio y terminar el pool"
           aria-label="Ajustes"
         >
           <Settings2 className="h-4 w-4" /> <span className="hidden sm:inline">Ajustes</span>
         </button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">{links}</div>
       </div>
 
-      {/* El interruptor grande: vender o no. */}
-      <button
-        type="button"
-        disabled={busy !== null || closed}
-        onClick={() => run("status", { op: "status", poolId: pool.id, status: active ? "DRAFT" : "ACTIVE" })}
-        className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition-colors disabled:opacity-60 ${
-          active
-            ? "border-st-ok-line bg-st-ok-soft/70"
-            : closed
-              ? "border-st-border bg-st-hover"
-              : "border-st-border bg-st-hover hover:border-st-subtle/40 hover:bg-st-muted/70"
-        }`}
-      >
-        <span
-          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${active ? "bg-st-ok-strong" : "bg-st-faint/50"}`}
-          aria-hidden
-        >
-          <span className={`absolute top-1 h-5 w-5 rounded-full bg-st-surface shadow transition-all ${active ? "left-6" : "left-1"}`} />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`text-sm font-semibold ${active ? "text-st-ok-ink" : "text-st-ink"}`}>
-            {busy === "status" ? "Cambiando…" : active ? "Vendiendo" : closed ? "Pool cerrado" : "Pausado · toca para empezar a vender"}
-          </span>
-          <span className="truncate text-xs text-st-subtle">
-            {active
-              ? `Cada compra de «${pool.productMatch}» saca carta sola. Palmstreet debe tener ${stats.remaining}.`
-              : `Producto «${pool.productMatch}» · ${money(pool.priceMxn)} MXN el sobre`}
-          </span>
-        </span>
-        {busy === "status" ? <Loader2 className="h-4 w-4 animate-spin text-st-subtle" /> : null}
-      </button>
-
-      {/* Barra: salieron · quedan · por confirmar */}
-      <div className="flex flex-col gap-1.5">
-        <div className="flex h-2 w-full overflow-hidden rounded-full bg-st-muted">
-          <span className="bg-st-primary" style={{ width: pctOf(stats.drawn) }} />
-          <span className="bg-st-ok-dot" style={{ width: pctOf(stats.remaining) }} />
-          <span className="bg-st-warn-dot" style={{ width: pctOf(stats.pending) }} />
+      {/* Cómo va: barra + cifras en UNA tarjeta */}
+      <section className="overflow-hidden rounded-st-lg border border-st-border bg-st-surface">
+        <div className="flex flex-col gap-1.5 px-[18px] py-3.5">
+          <div className="flex h-2 w-full overflow-hidden rounded-full bg-st-muted">
+            <span className="bg-st-ink/70" style={{ width: pctOf(stats.drawn) }} />
+            <span className="bg-st-ok-dot" style={{ width: pctOf(stats.remaining) }} />
+            <span className="bg-st-warn-dot" style={{ width: pctOf(stats.pending) }} />
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-medium text-st-subtle">
+            <Legend color="bg-st-ink/70" label={`Salieron ${stats.drawn}`} />
+            <Legend color="bg-st-ok-dot" label={`Quedan ${stats.remaining}`} />
+            {stats.pending ? <Legend color="bg-st-warn-dot" label={`Por confirmar ${stats.pending}`} /> : null}
+            <span className="ml-auto tabular-nums">{total} cartas</span>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-medium text-st-subtle">
-          <Legend color="bg-st-primary" label={`Salieron ${stats.drawn}`} />
-          <Legend color="bg-st-ok-dot" label={`Quedan ${stats.remaining}`} />
-          {stats.pending ? <Legend color="bg-st-warn-dot" label={`Por confirmar ${stats.pending}`} /> : null}
-          <span className="ml-auto tabular-nums">{total} cartas</span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-4 divide-x divide-st-border rounded-lg border border-st-border/80 bg-st-hover py-2.5">
-        <Kpi label="Quedan" value={`${stats.remaining}`} hint={`de ${total}`} />
-        <Kpi label="Hits" value={`${stats.hits}`} hint={`${share(stats.hits)} · buenas ${stats.good}`} />
-        <Kpi
-          label="Promedio"
-          value={money(stats.avg)}
-          hint={stats.avg != null ? `${Math.round((stats.avg / pool.priceMxn) * 100)}% del sobre` : "sin precios"}
+        <StudioStatStrip
+          className="rounded-none border-0 border-t border-st-border-soft"
+          items={[
+            { label: "Quedan", value: `${stats.remaining}`, sub: `de ${total}` },
+            { label: "Hits", value: `${stats.hits}`, sub: `${share(stats.hits)} · buenas ${stats.good}` },
+            {
+              label: "Promedio",
+              value: money(stats.avg),
+              sub: stats.avg != null ? `${Math.round((stats.avg / pool.priceMxn) * 100)}% del sobre` : "sin precios",
+            },
+            {
+              label: "Valor",
+              value: money(stats.value),
+              sub: `venta ${money(stats.remaining * pool.priceMxn)}${stats.priced < stats.remaining ? ` · ${stats.remaining - stats.priced} sin precio` : ""}`,
+            },
+          ]}
         />
-        <Kpi
-          label="Valor"
-          value={money(stats.value)}
-          hint={`venta ${money(stats.remaining * pool.priceMxn)}${stats.priced < stats.remaining ? ` · ${stats.remaining - stats.priced} sin precio` : ""}`}
-        />
-      </div>
-    </section>
+      </section>
+    </>
   );
 }
 
@@ -939,7 +930,7 @@ function Alerts({
 }) {
   const [showOrders, setShowOrders] = useState(false);
   const rows: { tone: "bad" | "warn"; text: React.ReactNode; action?: React.ReactNode }[] = [];
-  const small = "shrink-0 rounded-lg bg-st-surface px-2.5 py-1 text-[11px] font-semibold ring-1 ring-current/20 disabled:opacity-50";
+  const small = studioButtonClass("secondary", "xs");
   if (stats.pending) {
     rows.push({
       tone: "warn",
@@ -957,7 +948,7 @@ function Alerts({
                 run("verify-all", { op: "verify", poolId: current.pool.id, ids: stats.pendingIds, verified: true });
               }
             }}
-            className={`${small} bg-st-warn-dot text-st-warn-ink`}
+            className={studioButtonClass("primary", "xs")}
           >
             {busy === "verify-all" ? "…" : "Sí las tengo"}
           </button>
@@ -1030,21 +1021,12 @@ function Alerts({
     rows.push({ tone: "bad", text: `Palmstreet tiene ${s.palmstreet} y quedan ${s.palmstreet - s.diff} cartas: baja el producto a ${s.palmstreet - s.diff}.` });
   }
   if (!rows.length) return null;
+  // El más urgente en una línea con su botón; los demás detrás de «+N avisos» (v2.1).
+  const sorted = rows.map((a, i) => ({ ...a, i })).sort((a, b) => (a.tone === b.tone ? a.i - b.i : a.tone === "bad" ? -1 : 1));
   return (
-    <ul className="flex flex-col gap-1.5">
-      {rows.map((a, i) => (
-        <li
-          key={i}
-          className={`flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-semibold ring-1 ${
-            a.tone === "bad" ? "bg-st-live-soft text-st-live-ink ring-st-live-line" : "bg-st-warn-soft text-st-warn-ink ring-st-warn-line"
-          }`}
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="min-w-0 flex-1">{a.text}</span>
-          {a.action}
-        </li>
-      ))}
-    </ul>
+    <StudioAlerts
+      alerts={sorted.map((a) => ({ key: String(a.i), tone: a.tone === "bad" ? "danger" : "warning", content: a.text, action: a.action }))}
+    />
   );
 }
 
@@ -1669,39 +1651,20 @@ function CardsTab({
         (filter === "left" ? c.available.length > 0 : filter === "pending" ? c.pending.length > 0 : c.tier === filter)) &&
       (!q || c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q))
   );
-  const chips: [typeof filter, string][] = [
-    ...(stats.pending ? ([["pending", `Por confirmar (${cards.filter((c) => c.pending.length).length})`]] as [typeof filter, string][]) : []),
-    ["all", `Todas (${cards.length})`],
-    ["left", `Quedan (${cards.filter((c) => c.available.length).length})`],
-    ["hit", `Hits (${cards.filter((c) => c.tier === "hit").length})`],
-    ["good", `Buenas (${cards.filter((c) => c.tier === "good").length})`],
-    ["normal", `Normales (${cards.filter((c) => c.tier === "normal").length})`],
+  const countOf = (fn: (c: CardGroup) => boolean) => cards.filter(fn).length;
+  const chips = [
+    ...(stats.pending ? [{ value: "pending" as typeof filter, label: "Por confirmar", count: countOf((c) => c.pending.length > 0), dot: "bg-st-warn-dot" }] : []),
+    { value: "all" as typeof filter, label: "Todas", count: cards.length },
+    { value: "left" as typeof filter, label: "Quedan", count: countOf((c) => c.available.length > 0) },
+    { value: "hit" as typeof filter, label: "Hits", count: countOf((c) => c.tier === "hit") },
+    { value: "good" as typeof filter, label: "Buenas", count: countOf((c) => c.tier === "good") },
+    { value: "normal" as typeof filter, label: "Normales", count: countOf((c) => c.tier === "normal") },
   ];
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-st-border bg-st-surface p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-st-subtle" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nombre o código" className={`${inputClass} pl-9`} />
-        </div>
-        <div className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-          {chips.map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setFilter(key)}
-              className={`h-8 shrink-0 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
-                filter === key
-                  ? key === "pending"
-                    ? "border-st-warn-line bg-st-warn-soft text-st-warn-ink"
-                    : "border-st-primary bg-st-primary text-st-on-primary"
-                  : "border-st-border bg-st-surface text-st-subtle hover:border-st-subtle/40 hover:text-st-ink"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <StudioSearchInput value={query} onChange={setQuery} placeholder="Nombre o código" containerClassName="w-full sm:w-64" />
+        <StudioChips label="Filtrar cartas" value={filter} onChange={setFilter} options={chips} />
       </div>
       {filter === "pending" ? (
         <StudioBanner tone="warning">

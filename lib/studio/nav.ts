@@ -30,7 +30,7 @@ export type StudioSection = {
   tabs?: StudioTab[];
   /** En la barra de abajo del celular (el resto va en «Más»). */
   mobile?: boolean;
-  /** Pantalla de trabajo: barra lateral solo con íconos y, en celular, menú en vez de barra de abajo. */
+  /** Pantalla de trabajo: encabezado compacto y, en celular, menú en vez de barra de abajo (la barra lateral NO se colapsa sola). */
   immersive?: boolean;
 };
 

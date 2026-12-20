@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, BellOff, Bug, ChevronLeft, MessageSquare, MoreHorizontal, PanelRightClose, Users } from "lucide-react";
 import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
@@ -10,8 +9,8 @@ import { Avatar, EmptyState, timeOf } from "@/components/live-stream/ui";
 import PollsPanel, { type Poll, type PollTemplate } from "@/components/live-stream/PollsPanel";
 import ShippingTab from "@/components/shipping/ShippingTab";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { isOlderVersion } from "@/lib/live-stream/types";
 import {
+  StudioAlerts,
   StudioBanner,
   StudioButton,
   StudioCard,
@@ -194,6 +193,19 @@ export function useStreamData(options?: { includeRaw?: boolean }) {
   return { liveFilter, setLiveFilter, data, rawEvents, loadRaw, error, setError, busy, soundOn, setSoundOn, act, counts, activePoll };
 }
 
+/** ≥ 1280 px (xl): el chat va fijo a la derecha en vez de ser pestaña. */
+function useWide() {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1280px)");
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
 /** Sonido al entrar una compra. */
 function SoundToggle({ soundOn, setSoundOn }: { soundOn: boolean; setSoundOn: (fn: (on: boolean) => boolean) => void }) {
   return (
@@ -227,23 +239,13 @@ export default function LiveStreamClient() {
   }, [tab, loadRaw]);
 
   const live = data?.live ?? null;
+  const wide = useWide();
 
   return (
     <StudioPage size="default">
-      {/* Toolbar: volver a En vivo + estado + selector de live + sonido + ⋯ */}
+      {/* Una barra: estado + selector de live + sonido + ⋯ (las pestañas de En vivo ya están arriba) */}
       <StudioToolbar
-        left={
-          <>
-            <Link
-              href="/studio/en-vivo"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-st-border bg-st-surface px-2.5 text-xs font-medium text-st-text transition-colors hover:bg-st-hover hover:text-st-ink"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" /> En vivo
-            </Link>
-            <span className="h-4 w-px bg-st-border" />
-            <StatusLine live={live} hasData={Boolean(data)} />
-          </>
-        }
+        left={<StatusLine live={live} hasData={Boolean(data)} />}
         right={
           <>
             <StudioSelect
@@ -308,48 +310,64 @@ export default function LiveStreamClient() {
 
       {data && <HealthBanners data={data} liveFilter={liveFilter} onSelectLive={setLiveFilter} />}
 
-      {/* Pestañas */}
-      <StudioTabs
-        value={tab === "debug" ? "orders" : tab}
-        onChange={setTab}
-        className="-mx-4 bg-transparent px-4 sm:-mx-6 sm:px-6"
-        items={[
-          { key: "orders", label: "Compras", badge: counts.active || null },
-          { key: "chat", label: "Chat" },
-          { key: "polls", label: "Encuestas", badge: activePoll ? activePoll.totalVotes : null, dot: activePoll ? "bg-st-info-dot animate-pulse" : undefined },
-          { key: "shipping", label: "Envíos" },
-        ]}
-      />
+      {/* Escritorio ancho: trabajo a la izquierda, chat SIEMPRE a la derecha. Celular: el chat es una pestaña más. */}
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <StudioTabs
+            value={tab === "debug" || (tab === "chat" && wide) ? "orders" : tab}
+            onChange={setTab}
+            className="bg-transparent"
+            items={[
+              { key: "orders", label: "Compras", badge: counts.active || null },
+              ...(wide ? [] : [{ key: "chat" as const, label: "Chat" }]),
+              { key: "polls", label: "Encuestas", badge: activePoll ? activePoll.totalVotes : null, dot: activePoll ? "bg-st-info-dot animate-pulse" : undefined },
+              { key: "shipping", label: "Envíos" },
+            ]}
+          />
 
-      {!data ? (
-        <p className="py-16 text-center text-sm text-st-subtle">Cargando…</p>
-      ) : tab === "orders" ? (
-        <OrdersTab
-          orders={data.orders}
-          queue={data.queue}
-          vips={data.vips}
-          counts={counts}
-          act={act}
-          busy={busy}
-          liveId={data.liveId}
-          onOpen={setDetailOrderId}
-        />
-      ) : tab === "shipping" ? (
-        <ShippingTab liveId={liveFilter && liveFilter !== "all" ? liveFilter : null} />
-      ) : tab === "chat" ? (
-        <ChatTab events={data.events} activePoll={activePoll} />
-      ) : tab === "polls" ? (
-        <PollsPanel
-          polls={data.polls}
-          templates={data.templates ?? []}
-          durations={data.pollDurations ?? [30, 60, 120, 300]}
-          act={act}
-          busy={busy}
-          liveId={data.liveId}
-        />
-      ) : (
-        <DebugTab events={rawEvents} reload={loadRaw} act={act} busy={busy} onBack={() => setTab("orders")} />
-      )}
+          {!data ? (
+            <p className="py-16 text-center text-sm text-st-subtle">Cargando…</p>
+          ) : tab === "orders" || (tab === "chat" && wide) ? (
+            <OrdersTab
+              orders={data.orders}
+              queue={data.queue}
+              vips={data.vips}
+              counts={counts}
+              act={act}
+              busy={busy}
+              liveId={data.liveId}
+              onOpen={setDetailOrderId}
+            />
+          ) : tab === "shipping" ? (
+            <ShippingTab liveId={liveFilter && liveFilter !== "all" ? liveFilter : null} />
+          ) : tab === "chat" ? (
+            <ChatTab events={data.events} activePoll={activePoll} />
+          ) : tab === "polls" ? (
+            <PollsPanel
+              polls={data.polls}
+              templates={data.templates ?? []}
+              durations={data.pollDurations ?? [30, 60, 120, 300]}
+              act={act}
+              busy={busy}
+              liveId={data.liveId}
+            />
+          ) : (
+            <DebugTab events={rawEvents} reload={loadRaw} act={act} busy={busy} onBack={() => setTab("orders")} />
+          )}
+        </div>
+
+        {data ? (
+          <aside className="hidden min-w-0 xl:flex xl:h-[calc(100dvh-8.5rem)] xl:flex-col xl:self-start xl:sticky xl:top-0" aria-label="Chat del live">
+            <div className="flex h-10 shrink-0 items-center gap-2 border-b border-st-border text-[13px] font-semibold text-st-ink">
+              <MessageSquare className="h-3.5 w-3.5 text-st-subtle" /> Chat
+              <span className="ml-auto text-[11px] font-normal text-st-subtle">Solo lectura · Palmstreet</span>
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col pt-3">
+              <ChatTab events={data.events} activePoll={activePoll} fill />
+            </div>
+          </aside>
+        ) : null}
+      </div>
 
       <OrderDetailDialog
         orderId={detailOrderId}
@@ -414,7 +432,7 @@ export function LiveQueueRail({
         </div>
 
         <StudioButton
-          variant={showChat ? "primary" : "ghost"}
+          variant={showChat ? "gold" : "ghost"}
           size="xs"
           onClick={() => setShowChat((v) => !v)}
           title={showChat ? "Volver a la fila de compras" : "Ver mensajes del chat"}
@@ -624,18 +642,7 @@ function HealthBanners({
     });
   }
 
-  if (live?.extVersion && isOlderVersion(live.extVersion, data.extLatest)) {
-    banners.push({
-      key: "version",
-      tone: "amber",
-      text: (
-        <>
-          Extensión desactualizada (v{live.extVersion} → v{data.extLatest}): ↻ en <code>chrome://extensions</code> y recarga el
-          broadcast.
-        </>
-      ),
-    });
-  }
+  // La extensión vieja ya NO es franja aquí: la píldora «Extensión» del encabezado se pinta en ámbar (v2.1).
 
   const rec = data.reconciliation;
   if (rec?.source === "orders" && rec.platformCount !== null && rec.oharaCount !== null && rec.oharaCount < rec.platformCount) {
@@ -666,14 +673,12 @@ function HealthBanners({
   }
 
   if (!banners.length) return null;
+  // Rojos primero: el más urgente en una línea, los demás en «+N avisos».
+  const sorted = [...banners].sort((a, b) => (a.tone === b.tone ? 0 : a.tone === "red" ? -1 : 1));
   return (
-    <div className="flex flex-col gap-1.5">
-      {banners.map((banner) => (
-        <StudioBanner key={banner.key} tone={banner.tone === "red" ? "danger" : "warning"}>
-          {banner.text}
-        </StudioBanner>
-      ))}
-    </div>
+    <StudioAlerts
+      alerts={sorted.map((banner) => ({ key: banner.key, tone: banner.tone === "red" ? "danger" : "warning", content: banner.text }))}
+    />
   );
 }
 

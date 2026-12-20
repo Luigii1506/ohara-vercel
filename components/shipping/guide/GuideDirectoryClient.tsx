@@ -8,10 +8,10 @@ import {
   StudioBanner,
   StudioButton,
   StudioCard,
+  StudioChips,
   StudioEmpty,
   StudioPage,
   StudioSearchInput,
-  StudioSegmented,
   StudioToolbar,
 } from "@/components/studio/ui";
 import {
@@ -267,8 +267,7 @@ export default function GuideDirectoryClient() {
 
       <StudioCard>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-st-border-soft px-4 py-2.5">
-          <StudioSegmented
-            size="sm"
+          <StudioChips
             value={filter}
             onChange={setFilter}
             options={[
@@ -471,7 +470,7 @@ function DirectoryRow({
           <span className="hidden sm:inline">Pedir datos</span>
         </StudioButton>
       ) : null}
-      <StudioButton size="sm" variant="primary" disabled={busy} onClick={onStart} title="Siempre hace una guía nueva (una caja con su propio número de pedido)">
+      <StudioButton size="sm" variant="secondary" disabled={busy} onClick={onStart} title="Siempre hace una guía nueva (una caja con su propio número de pedido)">
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
         Generar guía
       </StudioButton>

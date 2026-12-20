@@ -230,7 +230,7 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
                       {order.openFromSec != null ? (
                         <StudioButton
                           size="xs"
-                          variant={selected?.id === order.id ? "primary" : "secondary"}
+                          variant={selected?.id === order.id ? "gold" : "secondary"}
                           onClick={() => {
                             setSelected(order);
                             jump(order.openFromSec!);

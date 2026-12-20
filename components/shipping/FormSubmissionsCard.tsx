@@ -11,10 +11,10 @@ import {
   StudioBanner,
   StudioButton,
   StudioCard,
+  StudioChips,
   StudioIconButton,
   StudioInput,
   StudioSearchInput,
-  StudioSegmented,
 } from "@/components/studio/ui";
 
 /**
@@ -143,8 +143,7 @@ export default function FormSubmissionsCard({
                 onClear={() => setQuery("")}
                 placeholder="Buscar usuario o nombre"
               />
-              <StudioSegmented
-                size="xs"
+              <StudioChips
                 value={filter}
                 onChange={setFilter}
                 options={FILTERS.filter((f) => f.key === "all" || count(f.key) > 0).map((f) => ({
@@ -242,7 +241,7 @@ function SubmissionItem({ row, flash, onChanged }: { row: Submission; flash: (te
         {row.status === "review" && row.buyerKey ? (
           <StudioButton
             size="sm"
-            variant="primary"
+            variant="secondary"
             disabled={busy}
             onClick={() => run({ op: "review_ok", buyerKey: row.buyerKey }, `Dirección de @${row.buyer?.username} aceptada`)}
           >
@@ -265,7 +264,7 @@ function SubmissionItem({ row, flash, onChanged }: { row: Submission; flash: (te
               autoCapitalize="off"
               className="min-w-0 flex-1"
             />
-            <StudioButton type="submit" size="sm" variant="primary" disabled={busy || !username.trim()}>
+            <StudioButton type="submit" size="sm" variant="secondary" disabled={busy || !username.trim()}>
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />} Unir
             </StudioButton>
           </form>

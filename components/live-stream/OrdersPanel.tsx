@@ -51,8 +51,8 @@ import {
   StudioBanner,
   StudioButton,
   StudioIconButton,
+  StudioChips,
   StudioInput,
-  StudioSegmented,
 } from "@/components/studio/ui";
 import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
 import {
@@ -143,7 +143,7 @@ const byQueue = (a: Order, b: Order) =>
   a.createdAt.localeCompare(b.createdAt) ||
   a.id - b.id;
 
-const card = "overflow-hidden rounded-xl border border-st-border bg-st-surface shadow-st-xs";
+const card = "overflow-hidden rounded-st-lg border border-st-border bg-st-surface shadow-st-xs";
 
 export function OrdersTab({
   orders,
@@ -209,7 +209,8 @@ export function OrdersTab({
       )}
 
       <div className="flex items-center gap-2">
-        <StudioSegmented
+        <StudioChips
+          label="Filtrar órdenes"
           value={filter}
           onChange={setFilter}
           options={ORDER_FILTERS.map(([key, label]) => ({
@@ -231,7 +232,7 @@ export function OrdersTab({
             </StudioButton>
           ) : null}
           <StudioButton
-            variant="secondary"
+            variant="ghost"
             size="sm"
             onClick={() => setShowVips(true)}
             title="VIPs: sus compras se saltan la fila"
@@ -241,7 +242,7 @@ export function OrdersTab({
           </StudioButton>
           <StudioIconButton
             label="Agregar una orden a mano"
-            variant="secondary"
+            variant="ghost"
             size="icon-sm"
             active={showAdd}
             onClick={() => setShowAdd((on) => !on)}
@@ -357,65 +358,65 @@ function NowCard({
 
   return (
     <div className={card}>
-      <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 p-4">
+        <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-st-gold-ink">Ahora</span>
         {head ? (
-          <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Avatar name={head.username} url={head.avatarUrl} size={44} />
             <div className="flex min-w-0 flex-col">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-st-ok-ink">Turno actual</span>
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate text-base font-semibold tracking-tight text-st-ink">{head.username}</span>
+                <span className="truncate text-[17px] font-semibold tracking-tight text-st-ink">{head.username}</span>
                 {head.vip && <Crown className="h-3.5 w-3.5 shrink-0 fill-st-warn-dot text-st-warn-ink" />}
               </span>
-              <span className="truncate text-xs text-st-subtle">
+              <span className="truncate text-[13px] text-st-subtle">
                 {head.quantity > 1 && <b className="font-semibold text-st-text">{head.quantity}× </b>}
                 {head.productName}
+                <span className="font-st-mono text-xs"> · {timeOf(head.createdAt).slice(0, 5)}</span>
               </span>
-              {following && (
-                <span className="mt-0.5 truncate text-[11px] text-st-subtle">
-                  Sigue <b className="font-medium text-st-subtle">{following.username}</b>
-                  {following.vip && " 👑"}
-                </span>
-              )}
             </div>
           </div>
         ) : (
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-st-subtle">Turno actual</span>
-            <span className="text-base font-semibold tracking-tight text-st-faint">Fila vacía</span>
-          </div>
+          <span className="text-[17px] font-semibold tracking-tight text-st-subtle">Fila vacía</span>
         )}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
+          {head ? (
+            <StudioButton
+              variant="primary"
+              size="lg"
+              disabled={loading}
+              onClick={() => act({ action: "queue_dispatch", orderId: head.id, opened: head.openedCount }, "queue-dispatch")}
+              className="h-11 flex-1 text-[15px]"
+            >
+              <PackageOpen className="h-4 w-4" /> Despachar
+            </StudioButton>
+          ) : (
+            <span className="flex-1 text-xs text-st-subtle">Las compras del live entran solas.</span>
+          )}
           <StudioIconButton
             label="Deshacer el último despacho"
             variant="secondary"
             size="icon"
             disabled={loading}
             onClick={() => act({ action: "queue_undo" }, "queue-undo")}
+            className="h-11 w-11"
           >
             <Undo2 className="h-4 w-4" />
           </StudioIconButton>
-          {head && (
-            <StudioButton
-              variant="primary"
-              size="md"
-              disabled={loading}
-              onClick={() => act({ action: "queue_dispatch", orderId: head.id, opened: head.openedCount }, "queue-dispatch")}
-              className="flex-1 sm:flex-none"
-            >
-              <PackageOpen className="h-4 w-4" /> Despachar
-            </StudioButton>
-          )}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-st-border-soft bg-st-hover/70 px-4 py-2 text-xs text-st-subtle">
-        <span className="flex items-baseline gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-st-border-soft bg-st-muted/40 px-4 py-2 text-xs text-st-subtle">
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+          {following ? (
+            <span className="truncate">
+              Sigue <b className="font-semibold text-st-text">{following.username}</b>
+            </span>
+          ) : null}
           <span>
             <b className="font-semibold tabular-nums text-st-ink">{queue.total}</b> en fila
           </span>
           <span>
-            <b className="font-semibold tabular-nums text-st-ink">{stats.orders}</b> órd.
+            <b className="font-semibold tabular-nums text-st-ink">{stats.orders}</b> órdenes
           </span>
           {stats.total && <b className="font-semibold tabular-nums text-st-ink">{stats.total}</b>}
         </span>

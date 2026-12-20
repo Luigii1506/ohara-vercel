@@ -1,10 +1,15 @@
-# Ohara Studio — Design System v2 «Marfil y Tinta» (+ modo «Noche»)
+# Ohara Studio — Design System v2.1 «Marfil y Tinta» (+ modo «Noche»)
 
 > Guía única de diseño para todas las vistas dentro de `/studio/*`.
 > Decisión del dueño (2026-12-20): **Marfil y Tinta** es el tema de Studio y **Noche** es su modo oscuro.
 > Referencia visual: lienzo «Ohara Studio: propuestas de diseño» (A = Marfil y Tinta, B = Noche).
 > Reemplaza a la v1 (zinc estilo Linear/Vercel). Mientras dure la migración (§11) las vistas viejas siguen en zinc;
 > **todo lo nuevo o lo que se toque se escribe con los tokens `st-*` de esta guía.**
+>
+> **v2.1 (dueño, 2026-12-20): el layout.** Después de comparar «Hoy» contra «Propuesta» vista por vista (lienzo «Ohara
+> Studio: hoy vs propuesta»), el dueño pidió que TODAS las secciones sigan las mismas reglas de acomodo: encabezado de una
+> línea, un solo estilo de pestañas, filtros en una barra con chips, un solo botón principal por pantalla, seleccionado =
+> borde oro, avisos en una línea y tablas donde se comparan números. Están en §6.1 (anatomía de una vista) y en §7–§8.
 
 ---
 
@@ -19,10 +24,13 @@
    - El **oro** solo marca la ubicación (sección activa, pestaña activa) y lo destacado; nunca un estado.
    - Rojo, verde, ámbar y azul solo dicen **estados** (en vivo/error, listo, pendiente/alerta, en revisión/info).
 4. **Cero encabezados duplicados.** `StudioShell` es dueño del título y la descripción de la sección
-   (`label` + `hint` de `lib/studio/nav.ts`). Las vistas no repiten `<h1>`.
+   (`label` + `hint` de `lib/studio/nav.ts`). Las vistas no repiten `<h1>`, ni pestañas, ni botón «← Volver» a su
+   propia sección.
 5. **Aprovechar el espacio.** Tablas y listas de trabajo a todo lo ancho (`max-w-[1440px]`); nunca en `max-w-3xl`.
 6. **Sin botones «Guardar».** Todo se guarda solo (regla del dueño); se confirma con un aviso discreto.
-7. **Movimiento con propósito.** Animaciones cortas (150–500 ms) que explican un cambio; siempre con
+7. **Una sola acción principal por pantalla** (v2.1). El botón de tinta es LA acción de la pantalla (Despachar,
+   Empacar todo, Preparar N); lo que se repite en cada fila es `secondary` o `ghost`.
+8. **Movimiento con propósito.** Animaciones cortas (150–500 ms) que explican un cambio; siempre con
    `prefers-reduced-motion`.
 
 ---
@@ -141,8 +149,9 @@ Pesos permitidos: 400, 500, 600, 650 (KPI y títulos). Nada de `font-black`.
 
 | Elemento | Altura | Radio |
 |---|---|---|
-| Barra de arriba de `StudioShell` | `h-14` (56 px): título + descripción | — |
-| Barra de pestañas de sección | `h-11` (44 px) | — |
+| Barra de arriba de `StudioShell` | `h-14` (56 px): título · pestañas · píldoras, en UNA línea | — |
+| Pestañas dentro de una vista (`StudioTabs`) | `h-11` (44 px) | — |
+| Chip de filtro (`StudioChips`) | `h-8` (32 px) | `rounded-full` |
 | Botón / input / select estándar | `h-9` (36 px) | `rounded-st` (10 px) |
 | Botón compacto / segmentado | `h-8` (32 px) | `rounded-st-sm` (8 px) |
 | CTA principal (Despachar, Empacar todo) | `h-10` (40 px) | `rounded-st` |
@@ -153,7 +162,8 @@ Pesos permitidos: 400, 500, 600, 650 (KPI y títulos). Nada de `font-black`.
 | Tarjeta / panel / cajón | — | `rounded-st-lg` (14 px) |
 | Miniatura de carta | 40×56 (lista), 30×42 (tabla) | `rounded` (4 px) |
 
-- Las cajas de texto (inputs, selects) NUNCA son `rounded-full`. Píldoras redondas solo para estados en la barra.
+- Las cajas de texto (inputs, selects) NUNCA son `rounded-full`. Píldoras redondas solo para estados en la barra y para
+  los chips de filtro.
 - **Sombras** (tokens): `shadow-st-xs` controles (`0 1px 2px` tinta 6 %), `shadow-st-card` hover de tarjeta en Marfil
   (`0 10px 30px -12px` tinta 25 %), `shadow-st-pop` popovers. En **Noche** la tarjeta en hover no lleva sombra
   negra: borde `#4A4335` + brillo dorado suave (`0 0 0 1px` oro 18 %, `0 18px 40px -20px` oro 35 %).
@@ -173,6 +183,43 @@ Pesos permitidos: 400, 500, 600, 650 (KPI y títulos). Nada de `font-black`.
 - **Celular**: la barra lateral pasa abajo (5 secciones + «Más»); filas que no caben hacen `flex-wrap`; tablas anchas
   en una caja con `overflow-x-auto`. Áreas táctiles ≥ 44 px.
 
+### 6.1 Anatomía de una vista (v2.1, todas las secciones)
+
+De arriba abajo, siempre en este orden; lo que no aplica se omite:
+
+1. **Encabezado** — lo pone `StudioShell` (§7.2). La vista no agrega título, descripción, pestañas ni «← Volver».
+2. **Barra de control** (si la vista tiene un «objeto» que se elige y se prende: pool de Mystery, live): selector a la
+   izquierda (`h-10`), interruptor compacto (`role="switch"`), ajustes `secondary`, links (`ghost`/`secondary`) a la
+   derecha. Una sola fila; nunca tarjetas grandes de «Vendiendo / Pausado».
+3. **Avisos** — `StudioAlerts` (§8.5): el más importante en una línea con su acción; el resto detrás de «+N avisos».
+4. **Cifras** — `StudioStatStrip` (§8.7): UNA tira con divisores, no 4–6 tarjetas sueltas. Si hay barra de progreso,
+   va en la misma tarjeta que la tira.
+5. **Barra de filtros** — UNA fila, siempre igual: **buscador → chips de filtro (con conteo) → | → a la derecha: vista,
+   orden, periodo y refrescar** (`ghost icon-sm`). Varias familias de chips se separan con `StudioDivider`. En celular la
+   fila hace `flex-wrap`; si la lista es larga la barra es `sticky top-0` con `bg-st-canvas/95 backdrop-blur`.
+6. **Contenido** — tabla si se comparan números entre filas (clientes, historial, ventas), lista compacta si se trabaja
+   fila por fila (empaque), cuadrícula si lo importante es la imagen (cartas).
+7. **Acción principal** — un solo `primary` (en la tarjeta «Ahora», en la barra de selección «Preparar N», en el pie de
+   un panel). Todo lo que se repite por fila: `secondary` (la acción de la fila) o `ghost` (lo demás).
+
+**Patrones ya hechos (copiar de aquí):**
+- **Mesa de control** (`LiveDeskClient`): cuadrícula de cartas = imagen sola `rounded-[10px]` sin caja; precio en una
+  pastilla mono sobre la imagen (abajo a la derecha, `bg-black/75 text-white`: va sobre imagen, el blanco fijo se
+  permite); debajo nombre 12.5 px semibold y «`código` · versión» en mono; la que está en pantalla lleva
+  `ring-[3px] ring-st-live-dot ring-offset-2`. Links secundarios (TCGplayer) aparecen al pasar el mouse.
+- **Fila de compras** (`OrdersPanel` → `NowCard`): etiqueta «Ahora» en oro, avatar 44 px, nombre 17 px, producto · hora
+  en mono, «Despachar» `primary lg` a todo lo ancho (`h-11`) + deshacer `h-11 w-11`; pie «Sigue X · N en fila · $».
+- **Panel del stream** (`LiveStreamClient`): dos columnas desde `xl` (trabajo | chat fijo `sticky`); el aviso de la
+  extensión vieja vive SOLO en la píldora del encabezado.
+- **Mystery** (`MysteryAdminClient` → `PoolHero`): barra de control (§6.1-2) + tarjeta con progreso y tira de cifras +
+  `StudioTabs` con íconos y puntos de estado.
+- **Empaque** (`PackingClient`): fila compacta = casilla (`role="checkbox"`) · miniatura 40×56 · nombre + código y
+  lugar en mono · etiqueta de canal · estado en texto con punto (ancho fijo). Cada comprador con progreso «3/5 empacadas»
+  + barra fina en lugar de un chip.
+- **Clientes** (`CustomersClient`): tabla en escritorio (`StudioTable`), lista en celular; «¿Misma persona? N» es un
+  botón de la barra que abre el bloque, no una tarjeta fija arriba.
+- **Historial** (`LivesTab`): tira de cifras, chips, fila de encabezados por mes y «Revisar» `ghost`.
+
 ---
 
 ## 7. El marco: `StudioShell`
@@ -187,21 +234,30 @@ Pesos permitidos: 400, 500, 600, 650 (KPI y títulos). Nada de `font-black`.
   Los grupos van en `lib/studio/nav.ts` (campo `group`); una sección nueva se agrega ahí con su grupo.
 - Item: ícono lucide 18 px (trazo 1.8) + texto `text-sm font-medium`, `h-[38px] px-2.5 rounded-st-sm`.
   - Normal: `text-st-text hover:bg-st-hover hover:text-st-ink` (Noche: `text-st-subtle`).
-  - **Activo**: Marfil = `bg-st-primary text-st-on-primary`; Noche = `bg-st-muted text-st-ink` con el ícono en
-    `text-st-gold`. Se escribe una sola vez con la clase `st-nav-active` (§10.2), que ya cambia por modo.
+  - **Activo** (v2.1, igual en los dos modos): `bg-st-raised text-st-ink font-semibold` + borde interior
+    `st-border` + sombra `xs`, ícono en `text-st-gold` y una **raya oro de 3 px** a la izquierda del item. Ya NO es un
+    bloque negro (en Marfil gritaba más que la acción principal). Clase `st-nav-active` (§10.2).
 - Modo «immersive» (`/studio/en-vivo`): solo íconos (64 px) con su nombre en `title`/`aria-label`.
 
-### 7.2 Barra de arriba (`h-14`, `bg-st-surface`, `border-b border-st-border`, `px-7`)
-- Izquierda: título de la sección (`text-lg font-semibold text-st-ink`) + descripción (`text-[13px] text-st-subtle`).
+### 7.2 Barra de arriba (`h-14`, `bg-st-surface`, `border-b border-st-border`, `px-7`) — UNA línea
+- Izquierda: título de la sección (`text-lg font-semibold text-st-ink`). La descripción (`hint`) ya NO se escribe:
+  va en el `title` del título (tooltip) y en un `sr-only`.
+- Centro: divisor de 18 px y las **pestañas de la sección** (`tabs` de `lib/studio/nav.ts`) en la misma línea (§7.3).
+  En celular, las secciones normales las pasan a una segunda fila (`md:hidden`, con scroll horizontal); las
+  «immersive» las mantienen en la línea con su nombre corto (`short`).
 - Derecha, en este orden, píldoras `h-[30px]` de 13 px:
   1. **En vivo** `bg-st-live-soft text-st-live-ink` con punto que late + reloj en mono (solo al aire).
   2. **Extensión 0.x** y **OBS**: borde `st-border`, punto `st-ok-dot` (o `st-warn-dot` si está vieja o no se ve).
   3. **Voz**: prendida = `bg-st-primary text-st-on-primary`; apagada = secundaria.
   4. **Modo** sol/luna (botón ícono 30 px, `aria-label="Cambiar a modo Noche"`).
 
-### 7.3 Pestañas de la sección (`StudioTabs`)
-- `h-11`, `gap-[22px]`, texto `text-sm font-medium text-st-subtle`; activa `text-st-ink` con raya inferior de 2 px
-  `border-st-gold`. Un número opcional en mono (`text-st-gold-ink` si es pendiente).
+### 7.3 Pestañas — UN solo estilo: raya oro abajo
+- Pestañas de sección (en la barra de arriba, `StudioShell`) y pestañas dentro de una vista (`StudioTabs`) se ven
+  igual: texto `text-[13px]`/`text-sm font-medium text-st-subtle`; activa `font-semibold text-st-ink` con raya inferior
+  de 2 px `bg-st-gold`. Número opcional en mono 11 px (`text-st-gold-ink` en la activa, `text-st-subtle` en las demás);
+  punto de estado opcional (`dot`: warn / live).
+- **Nunca** pestañas con fondo, pastilla o caja. Lo que filtra una lista NO son pestañas: son chips (§8.3).
+- Debajo de `xl` se usa el nombre corto (`short`) si lo tiene.
 
 ---
 
@@ -212,7 +268,7 @@ Todas las vistas importan de aquí. Los nombres no cambian; cambian sus clases a
 ### 8.1 Botones — `StudioButton`
 | Variante | Clases | Uso |
 |---|---|---|
-| `primary` | `bg-st-primary text-st-on-primary hover:bg-st-primary-hover font-semibold` | Una acción principal por zona (Empacar, Despachar) |
+| `primary` | `bg-st-primary text-st-on-primary hover:bg-st-primary-hover font-semibold` | LA acción principal de la pantalla (Despachar, Empacar todo, Preparar N, pie de un panel). **Nunca** repetida en cada fila |
 | `secondary` | `bg-st-surface text-st-text border border-st-border hover:bg-st-hover hover:text-st-ink` | Acciones de apoyo (Abrir ficha, Regresar) |
 | `ghost` | `text-st-subtle hover:bg-st-hover hover:text-st-ink` | Acciones de bajo peso, en menús y barras |
 | `gold` *(nueva)* | `bg-st-gold-soft text-st-gold-ink font-semibold hover:brightness-95` | Lo destacado que no es urgente (Probar en OBS, Ver Mystery) |
@@ -220,6 +276,10 @@ Todas las vistas importan de aquí. Los nombres no cambian; cambian sus clases a
 | `danger-ghost` | `bg-st-surface text-st-live-ink border border-st-live-line hover:bg-st-live-soft` | Soltar carta, Cancelar guía |
 - Tamaños: `xs` h-7 · `sm` h-8 · `md` h-9 (por defecto) · `lg` h-10 · `icon` 36 · `icon-sm` 32.
 - Presionado: `active:scale-[0.97]` (150 ms). Cargando: spinner 14 px en lugar del ícono, mismo ancho.
+- **En filas** (v2.1): la acción de la fila = `secondary` (Copiar link, Generar guía, Empacar, Aceptar); lo demás =
+  `ghost`. Un `primary` dentro de una lista solo si es una barra de selección («Preparar 4», «Copiar 3 links»).
+- **Seleccionado / prendido** (toggle, «solo repetidos», filtro activo): variante `gold` (o `StudioIconButton active`),
+  NUNCA `primary`. La tinta es para actuar, no para decir «esto está elegido».
 
 ### 8.2 Campos — `StudioInput`, `StudioSearchInput`, `StudioSelect`, `StudioTextarea`, `StudioField`
 - `h-9 rounded-st border border-st-border bg-st-surface px-3 text-sm text-st-ink placeholder:text-st-faint
@@ -231,10 +291,17 @@ Todas las vistas importan de aquí. Los nombres no cambian; cambian sus clases a
   `text-xs text-st-live-ink` + borde `st-live-line`.
 - Deshabilitado: `bg-st-muted text-st-faint cursor-not-allowed`.
 
-### 8.3 Selector segmentado — `StudioSegmented`
-- Pista `bg-st-muted p-[3px] rounded-st gap-0.5`; opción `h-8 px-3.5 rounded-st-sm text-sm`.
-- Elegida: `bg-st-surface text-st-ink font-semibold shadow-st-xs` (Noche: `bg-st-border`). La pastilla se desliza
-  (200 ms).
+### 8.3 Filtros y modos — `StudioChips` vs `StudioSegmented`
+- **`StudioChips`** (v2.1) = **filtrar una lista** (etapa, canal, tipo, estado). Chips `h-8 rounded-full border px-3
+  text-[13px]`; elegido `border-st-gold bg-st-raised font-semibold text-st-ink shadow-st-xs`; los demás
+  `border-st-border text-st-subtle`. Conteo en mono (`count`), punto de color opcional (`dot`), `aria-pressed`.
+  Mismas opciones que `StudioSegmented` (`{ value, label, count?, dot? }`), sin `size`. Si un conteo es 0 la opción se
+  puede omitir (salvo «Todos»).
+- **`StudioSegmented`** = **cambiar de vista o de modo** (Por comprador | Por carta, Tarjeta | Cartel, Oculta | Mini |
+  Lista). Pista `bg-st-muted p-[3px] rounded-st gap-0.5`; opción `h-8 px-3.5 rounded-st-sm text-sm`; elegida
+  `bg-st-surface text-st-ink font-semibold shadow-st-xs` (Noche: `bg-st-border`), la pastilla se desliza (200 ms). Va a
+  la DERECHA de la barra de filtros.
+- `StudioDivider` (raya vertical de 18 px) separa dos familias de chips o los chips de lo de la derecha.
 
 ### 8.4 Chips de estado — `StudioBadge`
 - `h-6 px-2.5 rounded-md text-xs font-semibold` + tono: `bg-st-<estado>-soft text-st-<estado>-ink`.
@@ -242,12 +309,16 @@ Todas las vistas importan de aquí. Los nombres no cambian; cambian sus clases a
   y `gold` (Mystery, destacado).
 - Con punto: 7 px `bg-st-<estado>-dot`; solo `live` late.
 - **Estado en una fila de trabajo** (Pendiente / Empacada): sin fondo, ícono o punto + texto en `-ink`, ancho fijo
-  (112 px) para que las filas no bailen; el botón de al lado cambia (Empacar = `primary`, Regresar = `secondary`).
+  (112 px) para que las filas no bailen; el botón de al lado cambia (Empacar = `secondary`, Regresar = `ghost`).
 
-### 8.5 Avisos — `StudioBanner`
-- `rounded-st-md border px-4 py-3 text-sm` + `bg-st-<estado>-soft border-st-<estado>-line text-st-<estado>-ink`.
-- Ícono lucide 18 px a la izquierda, texto con la primera frase en **negrita** (qué pasa) y luego qué hacer; acción
-  como link a la derecha (`font-semibold`). Uno solo por zona; si hay más, se juntan («3 avisos»).
+### 8.5 Avisos — `StudioBanner` y `StudioAlerts`
+- `StudioBanner`: compacto (v2.1) `rounded-st-md border px-3.5 py-2 text-[13px] leading-snug flex-wrap` +
+  `bg-st-<estado>-soft border-st-<estado>-line text-st-<estado>-ink`. Ícono lucide a la izquierda, primera frase en
+  **negrita** (qué pasa) y luego qué hacer; la acción (`StudioButton xs`) a la derecha.
+- **`StudioAlerts`** (v2.1) cuando puede haber más de uno: `alerts={[{ key, tone, content, action? }]}` ordenados del
+  más grave al menos (rojo → ámbar → azul). Enseña el primero en una línea y «+N avisos» / «Ver menos» para el resto.
+  **Nunca** apilar 3+ `StudioBanner` sueltos.
+- Lo que ya dice una píldora del encabezado (extensión vieja, OBS, en vivo) NO se repite como aviso en la vista.
 
 ### 8.6 Tarjetas — `StudioCard`, `StudioCardHeader`, `StudioCardBody`, `StudioCardFooter`
 - `bg-st-surface border border-st-border rounded-st-lg overflow-hidden`; hover (solo si se puede tocar) con
@@ -257,15 +328,26 @@ Todas las vistas importan de aquí. Los nombres no cambian; cambian sus clases a
 - Filas: `px-[18px] py-2.5 border-b border-st-border-soft hover:bg-st-hover`; la última sin borde.
 - Pie: `bg-st-muted/60 border-t border-st-border-soft`.
 
-### 8.7 Cifras — `StudioStat`
-- Tarjeta `rounded-st-md p-4 sm:px-[18px]`: etiqueta 13 px `text-st-subtle` → cifra 30 px `text-st-ink tabular-nums`
-  → nota 12 px `text-st-subtle`. Fila de cifras con `flex flex-wrap gap-3.5`, cada una `flex-1 basis-[190px]`.
+### 8.7 Cifras — `StudioStatStrip` (por defecto) y `StudioStat`
+- **`StudioStatStrip`** (v2.1): UNA tarjeta con las cifras en fila separadas por divisores (`sm:flex`), `grid-cols-2`
+  en celular. `items={[{ label, value, sub?, tone?: "ok" | "warn" | "live" | "gold" }]}`. Es la forma normal de poner
+  3–6 números arriba de una vista.
+- `StudioStat` (tarjeta suelta `rounded-st-md p-4`: etiqueta 13 px → cifra 30 px `tabular-nums` → nota 12 px) solo
+  cuando la cifra es además un **filtro que se toca** (Pedidos). Elegida (v2.1): `border-st-gold bg-st-raised
+  ring-[3px] ring-st-gold/15`, etiqueta en `text-st-gold-ink`.
+- **Seleccionado en general** (tarjeta, carta, fila, cifra): borde oro + halo `ring-st-gold/15`. Nunca relleno de tinta.
 - Entrada escalonada (`st-rise`, 60 ms entre cada una). La cifra que cambia hace un destello `st-gold-soft` de 600 ms.
 
-### 8.8 Tablas
-- `<table>` real (no grids) dentro de `overflow-x-auto`. Encabezado `bg-st-muted/60 text-xs font-semibold
-  text-st-subtle`, celdas `px-3.5 py-2`, divisores `border-st-border-soft`, hover de fila `bg-st-hover`.
+### 8.8 Tablas — `StudioTable` + `STUDIO_TH` / `STUDIO_TD` / `STUDIO_TR`
+- **Cuándo** (v2.1): si en la lista se comparan números entre filas (gastado, mensajes, vendido, órdenes), es tabla.
+  En celular (`md:hidden`) la misma información vuelve a ser lista.
+- `StudioTable` = tarjeta + `overflow-x-auto` + `<table>` con `minWidth` (720 por defecto). Encabezado con `STUDIO_TH`
+  (`bg-st-muted/60 text-xs font-semibold text-st-subtle`), celdas `STUDIO_TD` (`px-3.5 py-2`), filas `STUDIO_TR`
+  (divisor `border-st-border-soft`, hover `bg-st-hover`). Fila que abre algo: `cursor-pointer` + `onClick` y el nombre
+  como `<Link>` real (para abrir en otra pestaña).
 - Números a la derecha y en `tabular-nums`; códigos y lugares en mono.
+- Listas por grupos (Historial por mes): una fila de encabezados de columna arriba de cada grupo (`md+`) y las celdas
+  solo con el valor, sin repetir la etiqueta.
 
 ### 8.9 Vacío y cargando — `StudioEmpty`, esqueletos
 - Vacío: ícono 32 px en un círculo `bg-st-muted`, título 15 px, una línea de ayuda y, si aplica, una acción.
@@ -361,7 +443,7 @@ st: {
 ```
 
 Clases de ayuda en `globals.css` (`@layer components`) para lo que cambia de FORMA entre modos, no solo de color:
-`.st-nav-active` (Marfil: fondo tinta; Noche: fondo `st-muted` + ícono oro), `.st-card-hover` (sombra vs. brillo
+`.st-nav-active` (fondo `st-raised` + ícono oro, igual en los dos modos), `.st-card-hover` (sombra vs. brillo
 dorado), `.st-rise`, `.st-pulse`. Son las ÚNICAS reglas que miran `[data-studio-theme="noche"]`.
 
 ### 10.3 Raíz y sin parpadeo (`app/studio/layout.tsx`)
@@ -433,7 +515,13 @@ Cada fase se revisa en los dos modos y a 390 px de ancho antes de subirla.
 
 - [ ] Sin `zinc-*`, sin `dark:`, sin hex sueltos: solo tokens `st-*` (salvo colores de dominio).
 - [ ] Se ve bien en **Marfil** y en **Noche** (contraste ≥ 4.5:1 en texto que se lee).
-- [ ] Una sola acción `primary` por zona; el oro solo marca ubicación o lo destacado.
+- [ ] Una sola acción `primary` por pantalla; en filas `secondary`/`ghost`; el oro solo marca ubicación o lo destacado.
+- [ ] Sigue la anatomía de §6.1: control → avisos → cifras → barra de filtros → contenido.
+- [ ] Sin título, pestañas ni «← Volver» propios (los da el encabezado).
+- [ ] Filtros = `StudioChips` con conteo; `StudioSegmented` solo para vista/modo; todo en UNA barra.
+- [ ] Seleccionado = borde oro + halo (o variante `gold`), nunca relleno de tinta.
+- [ ] Avisos con `StudioAlerts` (uno visible + «+N avisos»); nada que ya diga una píldora del encabezado.
+- [ ] Cifras en `StudioStatStrip`; números comparables en `StudioTable`.
 - [ ] Estados con su color y con texto o ícono (nunca solo color).
 - [ ] Sin `<h1>` propio; arranca con su barra de herramientas o su área de trabajo.
 - [ ] Números en `tabular-nums`; códigos, lugares y horas en mono.

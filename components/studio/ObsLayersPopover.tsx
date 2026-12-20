@@ -233,7 +233,7 @@ export default function ObsLayersPopover({
                     </StudioIconButton>
                   ) : null}
                   <StudioButton
-                    variant={boardOn ? "primary" : "secondary"}
+                    variant={boardOn ? "gold" : "secondary"}
                     size="xs"
                     disabled={queueBusy || (queue.total === 0 && !boardOn)}
                     onClick={() => streamAct({ action: "queue_board", show: !boardOn }, "queue-board")}

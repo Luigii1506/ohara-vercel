@@ -629,14 +629,17 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   y la orden pasa a `OPENED` sola con las cartas en la nota. Valor = a mano o Market Price × USD/MXN;
   `tier` hit (≥3× el sobre o SEC/SP/manga sin precio) / good (≥ el sobre o alterna) / normal.
 - Overlay: `getOverlayMystery` pega `state.mystery` al leer (`board` si `showBoard`, `reveals` en curso o por venir).
-  `components/live-overlay/scenes/MysteryReveal.tsx`: escena (15.8 s sin videos) DENTRO de la zona segura (sobre que tiembla →
+  `components/live-overlay/scenes/MysteryReveal.tsx`: escena (15.8 s sin videos) DENTRO de la zona segura (letrero «@x abre su
+  mystery pack» ABAJO, dueño 2026-12-19; carta a la izquierda y la info a la derecha, arriba; sobre que tiembla →
   estalla → la carta gira → sello/rayos/confeti según tier, nombre, CÓDIGO grande, "Vale ≈ $X MXN" SIEMPRE, y «📸 ¡Toma captura!»
   1.4 s después: con videos la carta se queda 4 s, `MYSTERY_MIN_AFTER_MS`, dueño 2026-12-15). Entre sobres hay 1 s de respiro (`MYSTERY_GAP_MS`, dueño 2026-12-15). Un solo
   reloj con retraso negativo fijado al montar: recargar retoma en el mismo punto. Mientras revela, el HUD de la zona
   segura se oculta. Cada sobre sale UNA sola vez (el dueño no quiere repeticiones: parecen otra venta). `MysteryBoardStrip` = "quedan N · 🔥 hits dentro".
 - **Compras de prueba (también en producción)**: `/studio/mystery` → pestaña **Overlay** (`MysteryTestLab.tsx`): vista previa
   del overlay en iframe (`getLiveOverlayPreviewToken()` = `<LIVE_OVERLAY_TOKEN>-sandbox`, válido siempre; lienzo 710×1265) +
-  «1 sobre» / «3 sobres» / «Ráfaga» (5 compras) eligiendo qué sale (al azar, normal, buena, hit, producto del pool, agotado). `op: test_buy |
+  «1 sobre» / «3 sobres» / «Ráfaga» (5 compras) eligiendo qué sale (al azar, normal, buena, hit, producto del pool, agotado), o
+  **«Elegir carta»** (dueño 2026-12-19): cuadrícula de las cartas del pool (hits → buenas → normales, buscador) y tocar una = 1
+  sobre de prueba con ESA carta y la animación de su nivel real (`test_buy` con `card: { code, name, alternateArt }`). `op: test_buy |
   test_clear`, `GET ?tests=1` (`createMysteryTestPurchases`): sorteos con `liveId: sandbox-local`, `platform: "test"`,
   `orderId` NEGATIVO (sin orden) y `poolCardId` null (cartas del pool copiadas, o del catálogo si está vacío): no tocan
   pool, carpeta, Ventas, Resultados, Empaque ni salud; se borran solas a los 10 min. «También en OBS» = `platform:
@@ -651,7 +654,8 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   avisos de una línea que se resuelven ahí (p. ej. «Sí las tengo»). Salud = puntos del encabezado (tocar = detalle).
   Pestañas en el orden de trabajo (`?tab=`, al abrir se elige sola; el botón «Empaque» de la barra lleva a Pedidos → Empaque
   `?channel=mystery`, dueño 2026-12-17: un solo lugar para empacar; `?tab=empaque` redirige): Agregar (carpeta | catálogo | **Sobres y productos**:
-  premio que no es carta —sobre sellado OP13, EB05…— con nombre, código, imagen por link, valor MXN y cantidad; `op: add_product`
+  premio que no es carta —sobre sellado OP13, EB05…— con nombre, código (OPCIONAL desde 2026-12-19: sin él no se pinta el
+  recuadro del código), imagen por link, valor MXN y cantidad; `op: add_product`
   → `addMysteryProduct`: filas sin `cardId` ni carpeta, `rarity = MYSTERY_PRODUCT_RARITY` ("Sellado"), entran `AVAILABLE`, sin
   avisos de repetidas; overlay, carrusel y /mystery pintan su imagen completa (`object-contain`); `?folder=…#armar`) ·
   Cartas (filtros, «La tengo») · **Overlay** (TODO lo de pantalla, decisión del dueño 2026-12-15: vista previa + compras de

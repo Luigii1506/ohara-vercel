@@ -1192,6 +1192,7 @@ function OverlayTab({
         previewToken={previewToken}
         videosEnabled={Boolean(settings?.videosEnabled)}
         hasVideos={videoCount > 0}
+        cards={detail.cards}
       />
 
       <SettingsGroup title="En OBS" hint="Se guarda al tocarlo.">
@@ -1538,7 +1539,7 @@ function ProductAdd({ poolId, priceMxn, run, busy }: { poolId: number; priceMxn:
   const qty = Math.trunc(Number(quantity));
   const mxn = Math.round(Number(value));
   const okUrl = /^https:\/\/\S+$/i.test(imageUrl.trim());
-  const ready = name.trim().length >= 2 && code.trim() && okUrl && !broken && mxn > 0 && qty >= 1 && qty <= 200;
+  const ready = name.trim().length >= 2 && okUrl && !broken && mxn > 0 && qty >= 1 && qty <= 200;
   const tier = mxn > 0 ? tierOfCard({ valueMxn: mxn, rarity: null, alternateArt: null }, priceMxn) : null;
 
   const submit = async (e: React.FormEvent) => {
@@ -1571,7 +1572,7 @@ function ProductAdd({ poolId, priceMxn, run, busy }: { poolId: number; priceMxn:
           <h3 className="text-sm font-semibold text-zinc-950">Sobre u otro premio</h3>
           <p className="text-xs text-zinc-500">
             Un sobre sellado (OP-13, EB-05…) o lo que quieras regalar. Sale en el overlay con su imagen completa, su código
-            grande y su valor. Entra listo para salir; cada uno es un sobre del Mystery.
+            grande (si le pones) y su valor. Entra listo para salir; cada uno es un sobre del Mystery.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
@@ -1580,7 +1581,7 @@ function ProductAdd({ poolId, priceMxn, run, busy }: { poolId: number; priceMxn:
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Sobre OP-13 Los Tres Hermanos" className={inputClass} />
           </label>
           <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
-            Código (grande)
+            Código (opcional)
             <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="OP13" className={inputClass} />
           </label>
         </div>

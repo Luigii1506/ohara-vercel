@@ -421,9 +421,11 @@ function BuyerCard({
                   </span>
                 ) : null}
               </div>
-              <span className="mt-1 truncate text-[11px] font-black leading-tight" style={{ background: match ? LIME : undefined }}>
-                {card.code}
-              </span>
+              {card.code ? (
+                <span className="mt-1 truncate text-[11px] font-black leading-tight" style={{ background: match ? LIME : undefined }}>
+                  {card.code}
+                </span>
+              ) : null}
               <span className="text-[12px] font-extrabold leading-tight text-neutral-600">{money(card.valueMxn ?? 0)}</span>
             </button>
           );
@@ -477,9 +479,11 @@ function CardImage({ card, eager }: { card: MysteryResultCard; eager?: boolean }
     return (
       <div className="flex aspect-[5/7] w-full flex-col items-center justify-center gap-1 bg-neutral-900 p-2 text-center text-white">
         <span className={`${display.className} text-sm leading-tight`}>{card.name}</span>
-        <span className="text-[10px] font-black" style={{ color: LIME }}>
-          {card.code}
-        </span>
+        {card.code ? (
+          <span className="text-[10px] font-black" style={{ color: LIME }}>
+            {card.code}
+          </span>
+        ) : null}
       </div>
     );
   }
@@ -531,7 +535,7 @@ function CardModal({ pick, onClose }: { pick: Pick; onClose: () => void }) {
             </span>
           ) : null}
           <span className={`${display.className} text-2xl leading-tight text-white`}>{card.name}</span>
-          <span className="rounded-md bg-white px-2.5 py-0.5 text-lg font-black tracking-wide text-neutral-900">{card.code}</span>
+          {card.code ? <span className="rounded-md bg-white px-2.5 py-0.5 text-lg font-black tracking-wide text-neutral-900">{card.code}</span> : null}
           {card.rarity || card.alternateArt ? (
             <span className="text-xs font-black uppercase tracking-wider text-white/60">
               {[card.rarity, card.alternateArt].filter(Boolean).join(" · ")}

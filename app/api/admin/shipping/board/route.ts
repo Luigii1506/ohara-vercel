@@ -25,7 +25,8 @@ import { loadAddressBook } from "@/lib/shipping/addressBook";
  *  GET ?view=packages                solo Mis paquetes
  *  GET ?view=addresses               la libreta de Direcciones (lib/shipping/addressBook)
  *  GET ?view=directory               Studio → Generar guía: todos los clientes con su destino
- *  POST op=direct   { customerId, presetKey?, includeSales? } → { id, existing } guía suelta (o la que ya tiene)
+ *  POST op=direct   { customerId, presetKey?, includeSales?, another? } → { id, existing } guía suelta (o la que ya
+ *                   tiene; con another: true, otra más: N guías por cliente)
  *  POST op=prepare  { customerIds, presetKey?, keys? }   → Preparadas
  *  POST op=update   { id, presetKey?, parcel?, keys?, address? }
  *  POST op=remove   { id }                               → vuelve a Por preparar
@@ -75,6 +76,7 @@ export async function POST(request: NextRequest) {
             customerId: body.customerId,
             presetKey: body.presetKey,
             includeSales: body.includeSales,
+            another: body.another,
             createdBy: session?.user?.email ?? null,
           })
         );

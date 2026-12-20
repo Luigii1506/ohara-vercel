@@ -22,7 +22,6 @@ import {
   RANK_SEAT_KEYS,
   RANK_TRIGGERS,
   SEAT_LABEL,
-  TRIGGER_LABEL,
   handleKey,
   momentDurationMs,
   normalizeRankMomentConfig,
@@ -30,6 +29,8 @@ import {
   type RankMomentConfig,
   type RankMomentRule,
   type RankLook,
+  type RankCardPosition,
+  CARD_POSITION_LABEL,
   type RankRepeat,
   type RankSeatKey,
   type RankTrigger,
@@ -283,24 +284,6 @@ export default function RankingStudioClient() {
             </div>
           </StudioCard>
 
-          <StudioCard>
-            <StudioCardHeader icon={Film} title="Texto de la tarjeta" description="{producto} = lo que compró · {usuario} = su @" />
-            <StudioCardBody className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {RANK_TRIGGERS.map((trigger) => (
-                <StudioField key={trigger} label={TRIGGER_LABEL[trigger]}>
-                  <StudioInput
-                    defaultValue={config.texts[trigger]}
-                    maxLength={80}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      update((d) => void (d.texts[trigger] = value));
-                    }}
-                  />
-                </StudioField>
-              ))}
-            </StudioCardBody>
-          </StudioCard>
-
           <RaceCard panel={panel} />
         </div>
 
@@ -514,10 +497,25 @@ function RuleEditor({
               <span className="text-xs tabular-nums text-zinc-500">{rule.video.durationMs ? secs(rule.video.durationMs) : "¿duración?"}</span>
             </div>
             <video src={rule.video.url} muted playsInline controls className="aspect-[9/16] max-h-56 w-auto self-center rounded-md bg-zinc-900" />
-            <label className="flex items-center gap-2 text-xs text-zinc-700">
-              <input type="checkbox" checked={rule.showCard} onChange={(e) => onChange((r) => void (r.showCard = e.target.checked))} />
-              Poner su tarjeta (@ y título) encima del video
-            </label>
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-zinc-700">Su foto y nombre encima del video</span>
+              <StudioSegmented<RankCardPosition | "off">
+                size="xs"
+                value={rule.showCard ? rule.cardPosition : "off"}
+                options={[
+                  { value: "off", label: "No" },
+                  { value: "top", label: CARD_POSITION_LABEL.top },
+                  { value: "middle", label: CARD_POSITION_LABEL.middle },
+                  { value: "bottom", label: CARD_POSITION_LABEL.bottom },
+                ]}
+                onChange={(v) =>
+                  onChange((r) => {
+                    r.showCard = v !== "off";
+                    if (v !== "off") r.cardPosition = v;
+                  })
+                }
+              />
+            </div>
             <label className="flex items-center gap-2 text-xs text-zinc-700">
               <input
                 type="checkbox"
@@ -528,7 +526,7 @@ function RuleEditor({
                   onChange((r) => void (r.video && (r.video.onlyFor = only)));
                 }}
               />
-              Solo para @{rule.video.onlyFor ?? holder ?? "…"} (el video lleva su nombre)
+              Solo para @{rule.video.onlyFor ?? holder ?? "…"} (el video lleva su nombre; apagado = le sale a quien tenga este lugar)
             </label>
             {rule.video.onlyFor && holder && handleKey(holder) !== rule.video.onlyFor ? (
               <span className="text-xs text-amber-700">

@@ -55,6 +55,11 @@ export type RankVideo = {
   onlyFor?: string | null;
 };
 
+/** Dónde va su foto y nombre encima del video (dentro de la zona segura). */
+export type RankCardPosition = "top" | "middle" | "bottom";
+
+export const CARD_POSITION_LABEL: Record<RankCardPosition, string> = { top: "Arriba", middle: "En medio", bottom: "Abajo" };
+
 export type RankMomentRule = {
   enabled: boolean;
   /** Animación propia cuando no hay video. */
@@ -63,8 +68,10 @@ export type RankMomentRule = {
   video: RankVideo | null;
   /** true = sale el video (si hay y le toca); false = la animación propia (`look`). */
   useVideo: boolean;
-  /** Con video: también la tarjeta con su @ y su título encima. */
+  /** Con video: también su foto, su @ y su título encima. */
   showCard: boolean;
+  /** Con video y `showCard`: dónde va. */
+  cardPosition: RankCardPosition;
   repeat: RankRepeat;
   /** Con repeat = "minutes". */
   minutes: number;
@@ -86,6 +93,7 @@ const rule = (enabled: boolean, repeat: RankRepeat, minutes = 10, look: RankLook
   video: null,
   useVideo: false,
   showCard: true,
+  cardPosition: "bottom",
   repeat,
   minutes,
 });
@@ -139,6 +147,7 @@ const normalizeRule = (raw: unknown, fallback: RankMomentRule): RankMomentRule =
     // Reglas de antes (sin `useVideo`): tener video = usarlo.
     useVideo: typeof raw.useVideo === "boolean" ? raw.useVideo : Boolean(video),
     showCard: typeof raw.showCard === "boolean" ? raw.showCard : fallback.showCard,
+    cardPosition: raw.cardPosition === "top" || raw.cardPosition === "middle" || raw.cardPosition === "bottom" ? raw.cardPosition : fallback.cardPosition,
     repeat: raw.repeat === "always" || raw.repeat === "live" || raw.repeat === "minutes" ? raw.repeat : fallback.repeat,
     minutes: Number.isFinite(minutes) ? Math.min(240, Math.max(1, Math.round(minutes))) : fallback.minutes,
   };

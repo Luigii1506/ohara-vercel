@@ -153,6 +153,7 @@ export async function fireRankMoments(candidates: RankCandidate[], liveId: strin
       bounty: WANTED_BOUNTY[seatKey],
       video: video ? { url: video.url, muted: video.muted === true } : null,
       showCard: video ? rule.showCard : true,
+      cardPosition: rule.cardPosition,
       durationMs: momentDurationMs(seatKey, video, rule.look),
     });
     history.last[lastKey] = { at: moment.at, liveId };
@@ -203,6 +204,7 @@ export async function testRankMoment(input: { seat: unknown; trigger: unknown; t
     bounty: WANTED_BOUNTY[seatKey],
     video: video ? { url: video.url, muted: video.muted === true } : null,
     showCard: video ? rule.showCard : true,
+    cardPosition: rule.cardPosition,
     durationMs: momentDurationMs(seatKey, video, rule.look),
   });
   await pushOverlayState(token).catch(() => undefined);

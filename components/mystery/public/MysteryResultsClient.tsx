@@ -237,12 +237,14 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
                       <CardImage card={p.card} />
                     </div>
                     <div className="mt-3 flex flex-col items-start gap-1">
-                      <span
-                        className={`${display.className} rounded-md px-2 py-0.5 text-lg leading-none`}
-                        style={{ background: YELLOW, color: INK, boxShadow: sticker(3) }}
-                      >
-                        {money(p.card.valueMxn ?? 0)}
-                      </span>
+                      {p.card.valueMxn != null ? (
+                        <span
+                          className={`${display.className} rounded-md px-2 py-0.5 text-lg leading-none`}
+                          style={{ background: YELLOW, color: INK, boxShadow: sticker(3) }}
+                        >
+                          {money(p.card.valueMxn)}
+                        </span>
+                      ) : null}
                       <span className="truncate text-sm font-black" style={{ color: LIME, maxWidth: "100%" }}>
                         @{p.buyer.username}
                       </span>
@@ -391,7 +393,7 @@ function BuyerCard({
               type="button"
               onClick={() => onOpen(card)}
               className="group relative flex flex-col text-left"
-              aria-label={`${card.name} ${card.code}, ${money(card.valueMxn ?? 0)} pesos`}
+              aria-label={[card.name, card.code, card.valueMxn != null ? `${money(card.valueMxn)} pesos` : null].filter(Boolean).join(", ")}
             >
               <div
                 className={`relative overflow-hidden rounded-lg transition-transform duration-150 group-hover:-translate-y-0.5 ${fresh.has(card.id) ? "mr-new" : ""}`}
@@ -426,7 +428,9 @@ function BuyerCard({
                   {card.code}
                 </span>
               ) : null}
-              <span className="text-[12px] font-extrabold leading-tight text-neutral-600">{money(card.valueMxn ?? 0)}</span>
+              {card.valueMxn != null ? (
+                <span className="text-[12px] font-extrabold leading-tight text-neutral-600">{money(card.valueMxn)}</span>
+              ) : null}
             </button>
           );
         })}
@@ -541,12 +545,14 @@ function CardModal({ pick, onClose }: { pick: Pick; onClose: () => void }) {
               {[card.rarity, card.alternateArt].filter(Boolean).join(" · ")}
             </span>
           ) : null}
-          <span
-            className={`${display.className} mt-1 rounded-full px-5 py-1.5 text-2xl`}
-            style={{ background: YELLOW, color: INK, boxShadow: sticker(4) }}
-          >
-            Vale ≈ {money(card.valueMxn ?? 0)} MXN
-          </span>
+          {card.valueMxn != null ? (
+            <span
+              className={`${display.className} mt-1 rounded-full px-5 py-1.5 text-2xl`}
+              style={{ background: YELLOW, color: INK, boxShadow: sticker(4) }}
+            >
+              Vale ≈ {money(card.valueMxn)} MXN
+            </span>
+          ) : null}
           <span className="mt-2 text-sm font-bold text-white/70">
             Le salió a <span style={{ color: LIME }}>@{buyer.username}</span> · {dateLabel(card.revealedAt)}, {timeLabel(card.revealedAt)}
           </span>

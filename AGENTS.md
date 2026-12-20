@@ -711,7 +711,8 @@ Cada compra del producto del pool saca 1 carta REAL al azar (sin repetir) y el o
   Pestañas en el orden de trabajo (`?tab=`, al abrir se elige sola; el botón «Empaque» de la barra lleva a Pedidos → Empaque
   `?channel=mystery`, dueño 2026-12-17: un solo lugar para empacar; `?tab=empaque` redirige): Agregar (carpeta | catálogo | **Sobres y productos**:
   premio que no es carta —sobre sellado OP13, EB05…— con nombre, código (OPCIONAL desde 2026-12-19: sin él no se pinta el
-  recuadro del código), imagen por link, valor MXN y cantidad; `op: add_product`
+  recuadro del código), imagen por link, valor MXN (OPCIONAL desde 2026-12-20: sin valor no sale «Vale ≈ $» en el overlay
+  ni en /mystery y cuenta como normal) y cantidad; `op: add_product`
   → `addMysteryProduct`: filas sin `cardId` ni carpeta, `rarity = MYSTERY_PRODUCT_RARITY` ("Sellado"), entran `AVAILABLE`, sin
   avisos de repetidas; overlay, carrusel y /mystery pintan su imagen completa (`object-contain`); `?folder=…#armar`) ·
   Cartas (filtros, «La tengo») · **Overlay** (TODO lo de pantalla, decisión del dueño 2026-12-15: vista previa + compras de

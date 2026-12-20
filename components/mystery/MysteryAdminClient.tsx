@@ -1526,7 +1526,7 @@ function LoadTab({ detail, busy, run }: { detail: PoolDetail; busy: string | nul
 
 /**
  * Premios que no son cartas (sobres sellados de OP13, EB05…): imagen por link,
- * valor en MXN y cuántos hay. Entran listos para salir en los sorteos.
+ * valor en MXN (opcional: sin valor no se muestra precio) y cuántos hay. Entran listos para salir en los sorteos.
  */
 function ProductAdd({ poolId, priceMxn, run, busy }: { poolId: number; priceMxn: number; run: Run; busy: string | null }) {
   const [name, setName] = useState("");
@@ -1539,13 +1539,13 @@ function ProductAdd({ poolId, priceMxn, run, busy }: { poolId: number; priceMxn:
   const qty = Math.trunc(Number(quantity));
   const mxn = Math.round(Number(value));
   const okUrl = /^https:\/\/\S+$/i.test(imageUrl.trim());
-  const ready = name.trim().length >= 2 && okUrl && !broken && mxn > 0 && qty >= 1 && qty <= 200;
+  const ready = name.trim().length >= 2 && okUrl && !broken && qty >= 1 && qty <= 200;
   const tier = mxn > 0 ? tierOfCard({ valueMxn: mxn, rarity: null, alternateArt: null }, priceMxn) : null;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ready) return;
-    const out = await run("add-product", { op: "add_product", poolId, name: name.trim(), code: code.trim(), imageUrl: imageUrl.trim(), valueMxn: mxn, quantity: qty });
+    const out = await run("add-product", { op: "add_product", poolId, name: name.trim(), code: code.trim(), imageUrl: imageUrl.trim(), valueMxn: mxn > 0 ? mxn : null, quantity: qty });
     if (out) {
       setDone(`Listo: ${qty} × ${name.trim()} en el pool.`);
       setName("");
@@ -1572,7 +1572,7 @@ function ProductAdd({ poolId, priceMxn, run, busy }: { poolId: number; priceMxn:
           <h3 className="text-sm font-semibold text-st-ink">Sobre u otro premio</h3>
           <p className="text-xs text-st-subtle">
             Un sobre sellado (OP-13, EB-05…) o lo que quieras regalar. Sale en el overlay con su imagen completa, su código
-            grande (si le pones) y su valor. Entra listo para salir; cada uno es un sobre del Mystery.
+            grande y su valor (los dos si los pones). Entra listo para salir; cada uno es un sobre del Mystery.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
@@ -1600,7 +1600,7 @@ function ProductAdd({ poolId, priceMxn, run, busy }: { poolId: number; priceMxn:
         </label>
         <div className="grid grid-cols-2 gap-3 sm:w-80">
           <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
-            Valor de cada uno (MXN)
+            Valor de cada uno (MXN, opcional)
             <input value={value} onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder="120" className={inputClass} />
           </label>
           <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
@@ -1619,6 +1619,7 @@ function ProductAdd({ poolId, priceMxn, run, busy }: { poolId: number; priceMxn:
               {qty > 1 ? ` · total ${money(mxn * qty)}` : ""}
             </span>
           ) : null}
+          {!tier ? <span className="text-xs text-st-subtle">Sin valor: no sale su precio en el overlay ni en /mystery</span> : null}
           {done ? <span className="text-xs font-medium text-st-ok-ink">{done}</span> : null}
         </div>
       </div>

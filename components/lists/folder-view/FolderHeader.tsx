@@ -10,7 +10,7 @@ export type FolderViewOption = { value: FolderView; label: string; icon: React.R
 
 /**
  * Encabezado de la carpeta (Noir & Oro). Dos versiones, las dos en el HTML y CSS esconde una (md = 768 px):
- *   · Escritorio: título grande en Fraunces + meta a la izquierda; vistas, acciones principales y ⋯ a la derecha.
+ *   · Escritorio: título grande (Bricolage) + meta a la izquierda; vistas, acciones principales y ⋯ a la derecha.
  *   · Celular: fila compacta (volver · título · ⋯), meta + vistas solo con ícono, y `mobileExtra` (precio de venta).
  * Las acciones de venta del público (carrito, «Mis compras») van abajo en celular (FolderSaleBar).
  */

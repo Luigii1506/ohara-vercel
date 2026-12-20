@@ -1,6 +1,6 @@
 // app/layout.tsx o el archivo donde definas tu RootLayout
 import type { Metadata } from "next";
-import { Noto_Sans_JP, Oswald, Inter, Space_Grotesk, Fraunces } from "next/font/google";
+import { Noto_Sans_JP, Oswald, Inter, Space_Grotesk, Bricolage_Grotesque, Space_Mono } from "next/font/google";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { THEME_SCRIPT } from "@/components/oh/themeScript";
@@ -34,13 +34,26 @@ const notoSansJP = Noto_Sans_JP({
   display: "swap",
   preload: true, // Principal fuente del body
 });
-// Noir & Oro (docs/DESIGN_NOIR_ORO.md): Fraunces solo para títulos; Geist para el texto; Noto JP de respaldo.
-const fraunces = Fraunces({
+// Letra de la web pública = la de «Neón Live» (dueño 2026-12-20, docs/DESIGN_NOIR_ORO.md §3):
+// Bricolage Grotesque gruesa para títulos y texto + Space Mono para códigos y precios. Studio usa Geist (app/studio/layout.tsx).
+// Títulos: SOLO 700/800, así un título en peso normal sale grueso (el navegador toma el peso cargado más cercano).
+const ohDisplay = Bricolage_Grotesque({
   subsets: ["latin"],
-  weight: ["400", "600"],
-  style: ["normal", "italic"],
+  weight: ["700", "800"],
   display: "swap",
   variable: "--font-oh-display",
+});
+const ohSans = Bricolage_Grotesque({
+  subsets: ["latin"],
+  axes: ["opsz"],
+  display: "swap",
+  variable: "--font-oh-sans",
+});
+const ohMono = Space_Mono({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  display: "swap",
+  variable: "--font-oh-mono",
 });
 const notoJpVar = Noto_Sans_JP({
   weight: ["400", "700"],
@@ -213,7 +226,7 @@ export default function RootLayout({
       </head>
       {/* Aquí se aplica Noto Sans JP globalmente */}
       <body
-        className={`${notoSansJP.className} ${GeistSans.variable} ${GeistMono.variable} ${fraunces.variable} ${notoJpVar.variable}`}
+        className={`${notoSansJP.className} ${GeistSans.variable} ${GeistMono.variable} ${ohDisplay.variable} ${ohSans.variable} ${ohMono.variable} ${notoJpVar.variable}`}
       >
         <OrientationLock />
         <DynamicThemeColor />

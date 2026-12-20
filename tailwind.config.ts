@@ -133,9 +133,10 @@ module.exports = {
       fontFamily: {
         inter: ["Inter", "sans-serif"],
         spaceGrotesk: ["Space Grotesk", "sans-serif"],
-        "oh-display": ["var(--font-oh-display)", "Georgia", "serif"],
-        "oh-sans": ["var(--font-geist-sans)", "var(--font-oh-jp)", "system-ui", "sans-serif"],
-        "oh-mono": ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
+        // Neón Live (dueño 2026-12-20): Bricolage Grotesque + Space Mono (app/layout.tsx).
+        "oh-display": ["var(--font-oh-display)", "var(--font-oh-jp)", "system-ui", "sans-serif"],
+        "oh-sans": ["var(--font-oh-sans)", "var(--font-oh-jp)", "system-ui", "sans-serif"],
+        "oh-mono": ["var(--font-oh-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
         "st-sans": ["var(--font-geist-sans)", "system-ui", "sans-serif"],
         "st-mono": ["var(--font-geist-mono)", "ui-monospace", "monospace"],
       },

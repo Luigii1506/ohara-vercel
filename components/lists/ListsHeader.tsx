@@ -18,7 +18,7 @@ interface ListsHeaderProps {
 }
 
 /**
- * Encabezado de /lists: título en Fraunces + acciones. Celular: «Importar» (ícono) y «+ Nueva» en píldora.
+ * Encabezado de /lists: título en la letra de títulos (Bricolage) + acciones. Celular: «Importar» (ícono) y «+ Nueva» en píldora.
  * Escritorio: «Importar» y el botón completo a la derecha.
  */
 export const ListsHeader: React.FC<ListsHeaderProps> = ({

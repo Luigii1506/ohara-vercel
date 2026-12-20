@@ -10,14 +10,14 @@ import { Button, Dialog, DisplayTitle, Sheet, useIsDesktop } from "@/components/
 /**
  * Kit de la tienda pública: /tienda, /mystery, /compras, /intercambios y /envio.
  * Desde 2026-12-20 va en **Noir & Oro** (docs/DESIGN_NOIR_ORO.md): tokens `oh-*` (Marfil claro / Noche oscuro),
- * Fraunces en títulos, Geist en lo demás, hoja desde abajo en celular y diálogo al centro en escritorio.
+ * Bricolage Grotesque (títulos gruesos) y Space Mono en códigos, hoja desde abajo en celular y diálogo al centro en escritorio.
  * Las exportaciones y sus props son las mismas de antes (las páginas que lo usan siguen funcionando); lo
  * marcado `@deprecated` queda solo por compatibilidad: en vistas nuevas usar `@/components/oh`.
  */
 
-/** Antes Lilita One: ahora Fraunces (solo títulos ≥ 20 px). Se usa como `display.className`. */
+/** Antes Lilita One: ahora Bricolage gruesa (font-oh-display). Se usa como `display.className`. */
 export const display = { className: "font-oh-display font-normal tracking-[-0.01em]" } as const;
-/** Antes Nunito: ahora la letra de la web (Geist). */
+/** Antes Nunito: ahora la letra de la web (Bricolage). */
 export const body = { className: "font-oh-sans" } as const;
 
 /**
@@ -77,7 +77,7 @@ const stripEmoji = (label: string) => label.replace(LEADING_EMOJI, "");
 
 // ─── Marco ───────────────────────────────────────────────────────────────
 
-/** Página completa: fondo `oh-bg`, letra Geist y las animaciones del kit. */
+/** Página completa: fondo `oh-bg`, letra de la web y las animaciones del kit. */
 export function ShopShell({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <div className={cn("min-h-full w-full min-w-0 flex-1 self-start overflow-x-clip bg-oh-bg font-oh-sans text-oh-ink", className)}>
@@ -103,7 +103,7 @@ export function BackToShop({ className = "" }: { className?: string }) {
   );
 }
 
-/** Portada de cada página: etiqueta en mono, título en Fraunces, texto y lo que se agregue abajo. */
+/** Portada de cada página: etiqueta en mono, título en Bricolage, texto y lo que se agregue abajo. */
 export function ShopHero({
   tag,
   title,
@@ -162,7 +162,7 @@ export function ShopHero({
           {accent ? (
             <>
               <br />
-              <span className="italic text-oh-gold-ink">{accent}</span>
+              <span className="text-oh-gold-ink">{accent}</span>
             </>
           ) : null}
         </DisplayTitle>

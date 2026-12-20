@@ -481,7 +481,13 @@ las 10 páginas sueltas en /admin eran confusas.
     Nunca `zinc-*`, `dark:`, `text-white` ni hex sueltos (salvo colores del juego y lo que va sobre video `bg-black`).
     Dentro de `bg-st-primary` todo va en `st-on-primary` (en Noche la tinta es clara).
   - **Prohibido en `/studio`**: `rounded-3xl`, inputs/selects `rounded-full`, `max-w-3xl` para tablas/listas, gradientes de fondo, emojis como íconos, o repetir `<h1>` dentro de la página (`StudioShell` es dueño del encabezado).
-  - Usar siempre las primitivas de `@/components/studio/ui` (`StudioPage`, `StudioToolbar`, `StudioCard`, `StudioButton`, `StudioInput`, `StudioSearchInput`, `StudioSelect`, `StudioSegmented`, `StudioTabs`, `StudioBadge`, `StudioBanner`, `StudioStat`, `StudioEmpty`).
+  - **v2.1 = el layout** (dueño 2026-12-20, tras comparar «Hoy» vs «Propuesta» vista por vista; doc §6.1): encabezado de UNA
+    línea (título · pestañas con raya oro · píldoras; la descripción va de tooltip); un solo estilo de pestañas (raya oro);
+    filtros en UNA barra = buscador → `StudioChips` con conteo → a la derecha vista (`StudioSegmented`)/orden/refrescar;
+    UN solo `primary` por pantalla (en filas `secondary`/`ghost`); seleccionado = borde oro + halo (variante `gold`),
+    nunca relleno de tinta; avisos con `StudioAlerts` (uno + «+N avisos»; lo que dice una píldora no se repite); cifras en
+    `StudioStatStrip`; números comparables en `StudioTable`. Sin «← Volver» ni pestañas propias en la vista.
+  - Usar siempre las primitivas de `@/components/studio/ui` (`StudioPage`, `StudioToolbar`, `StudioCard`, `StudioButton`, `StudioInput`, `StudioSearchInput`, `StudioSelect`, `StudioChips`, `StudioSegmented`, `StudioTabs`, `StudioBadge`, `StudioBanner`, `StudioAlerts`, `StudioStat`, `StudioStatStrip`, `StudioTable`, `StudioDivider`, `StudioEmpty`).
 - **Marco** (`components/studio/StudioShell.tsx`, `app/studio/layout.tsx`):
   - Barra lateral en escritorio; abajo en celular, con «Más» para el resto.
   - SIN el NavBar de cartas: `ClientLayout` lo salta en `/studio`.

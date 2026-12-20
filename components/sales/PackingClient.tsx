@@ -5,16 +5,16 @@ import Link from "next/link";
 import { Check, FolderOpen, Gift, Loader2, Package, PackageCheck, RefreshCw, Truck, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  StudioBadge,
   StudioBanner,
   StudioButton,
   StudioCard,
+  StudioChips,
+  StudioDivider,
   StudioEmpty,
   StudioPage,
   StudioSearchInput,
   StudioSegmented,
   StudioSelect,
-  StudioToolbar,
 } from "@/components/studio/ui";
 import { Avatar } from "@/components/shipping/board/ShippingBoardClient";
 import type { Sale, SaleBuyer } from "@/lib/sales/center";
@@ -227,32 +227,58 @@ export default function PackingClient() {
 
   return (
     <StudioPage size="default">
-      <StudioToolbar
-        left={
-          <StudioSearchInput
-            controlSize="sm"
-            value={query}
-            onChange={setQuery}
-            onClear={() => setQuery("")}
-            placeholder="Comprador, carta, código, carpeta…"
-            containerClassName="w-full sm:w-72"
+      {/* UNA barra de filtros (v2.1): buscar → etapa → canal; a la derecha la vista, el periodo y recargar. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <StudioSearchInput
+          controlSize="sm"
+          value={query}
+          onChange={setQuery}
+          onClear={() => setQuery("")}
+          placeholder="Comprador, carta, código, carpeta…"
+          containerClassName="w-full sm:w-64"
+        />
+        <StudioChips
+          label="Etapa"
+          value={stage}
+          onChange={setStage}
+          options={[
+            { value: "todo", label: "Por empacar", count: counts.todo },
+            { value: "packed", label: "Empacadas sin enviar", count: counts.packed },
+          ]}
+        />
+        <StudioDivider className="hidden sm:block" />
+        <StudioChips
+          label="Canal"
+          value={channel}
+          onChange={setChannel}
+          options={[
+            { value: "all", label: "Todo" },
+            { value: "mystery", label: "Mystery", dot: "bg-st-gold", count: channelCounts.mystery },
+            { value: "folder", label: "Carpeta", dot: "bg-st-info-dot", count: channelCounts.folder },
+          ]}
+        />
+        <div className="ml-auto flex items-center gap-2">
+          <StudioSegmented
+            size="sm"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "buyer", label: "Por comprador" },
+              { value: "card", label: "Por carta" },
+            ]}
           />
-        }
-        right={
-          <>
-            <StudioSelect controlSize="sm" value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Periodo" className="w-28">
-              {PERIODS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </StudioSelect>
-            <StudioButton size="sm" variant="ghost" onClick={() => load()} aria-label="Recargar">
-              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-            </StudioButton>
-          </>
-        }
-      />
+          <StudioSelect controlSize="sm" value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Periodo" className="w-28">
+            {PERIODS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </StudioSelect>
+          <StudioButton size="icon-sm" variant="ghost" onClick={() => load()} aria-label="Recargar" title="Recargar">
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+          </StudioButton>
+        </div>
+      </div>
 
       {error ? (
         <StudioBanner tone="danger" onDismiss={() => setError(null)}>
@@ -266,37 +292,6 @@ export default function PackingClient() {
       ) : null}
 
       <StudioCard>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-st-border-soft px-4 py-2.5">
-          <StudioSegmented
-            size="sm"
-            value={stage}
-            onChange={setStage}
-            options={[
-              { value: "todo", label: "Por empacar", count: counts.todo },
-              { value: "packed", label: "Empacadas sin enviar", count: counts.packed },
-            ]}
-          />
-          <StudioSegmented
-            size="sm"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "buyer", label: "Por comprador" },
-              { value: "card", label: "Por carta" },
-            ]}
-          />
-          <StudioSegmented
-            size="sm"
-            value={channel}
-            onChange={setChannel}
-            options={[
-              { value: "all", label: "Todo" },
-              { value: "mystery", label: "Mystery", dot: "bg-st-gold", count: channelCounts.mystery || null },
-              { value: "folder", label: "Carpeta", dot: "bg-st-warn-dot", count: channelCounts.folder || null },
-            ]}
-          />
-        </div>
-
         {loading && !data ? (
           <div className="flex items-center justify-center gap-2 px-4 py-16 text-sm text-st-subtle">
             <Loader2 className="h-4 w-4 animate-spin" /> Cargando ventas…
@@ -383,6 +378,7 @@ function BuyerRow({
 }) {
   const name = buyer?.name ?? "Comprador";
   const toPack = sales.filter((sale) => stageOf(sale) === "todo");
+  const done = sales.length - toPack.length;
   const cards = sales.reduce((n, sale) => n + (sale.channel === "mystery" ? sale.items.length : sale.quantity), 0);
   const total = sales.reduce((sum, sale) => sum + (sale.amountMxn ?? 0), 0);
   const ps = buyer?.identities.find((m) => m.kind === "ps")?.label.replace(/^@+/, "");
@@ -405,18 +401,21 @@ function BuyerRow({
               <span className="truncate text-sm font-semibold text-st-ink">{name}</span>
             )}
             {ps && ps !== name ? <span className="truncate text-xs text-st-subtle">@{ps}</span> : null}
-            {toPack.length ? (
-              <StudioBadge tone="warning" dot>
-                {toPack.length} por empacar
-              </StudioBadge>
-            ) : (
-              <StudioBadge tone="success" dot>
-                Todo empacado
-              </StudioBadge>
-            )}
           </div>
           <span className="truncate text-[11px] tabular-nums text-st-subtle">
             {[`${cards} carta${cards === 1 ? "" : "s"}`, total ? mxn(total) : null, buyer?.address].filter(Boolean).join(" · ")}
+          </span>
+        </div>
+        {/* Progreso del paquete: cuántas ya están empacadas */}
+        <div className="flex w-28 shrink-0 flex-col items-end gap-1 sm:w-36" title={`${done} de ${sales.length} empacadas`}>
+          <span className={cn("text-[11px] font-semibold tabular-nums", toPack.length ? "text-st-warn-ink" : "text-st-ok-ink")}>
+            {toPack.length ? `${done}/${sales.length} empacadas` : "Todo empacado"}
+          </span>
+          <span className="h-1.5 w-full overflow-hidden rounded-full bg-st-muted">
+            <span
+              className={cn("block h-full rounded-full transition-[width]", toPack.length ? "bg-st-warn-dot" : "bg-st-ok-dot")}
+              style={{ width: `${sales.length ? (done / sales.length) * 100 : 0}%` }}
+            />
           </span>
         </div>
       </div>
@@ -455,10 +454,16 @@ function ChannelGroup({
   const groupKey = `${channel}-${buyerKey}`;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-st-border">
-      <div className={cn("flex items-center gap-2 border-b border-st-border px-3 py-2", mystery ? "bg-st-gold-soft/60" : "bg-st-info-soft/60")}>
-        <Icon className={cn("h-4 w-4 shrink-0", mystery ? "text-st-gold-ink" : "text-st-info-ink")} />
-        <span className="shrink-0 text-sm font-semibold text-st-ink">{label}</span>
+    <div className="overflow-hidden rounded-st-md border border-st-border">
+      <div className="flex items-center gap-2 border-b border-st-border-soft bg-st-muted/40 px-3 py-1.5">
+        <span
+          className={cn(
+            "inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-semibold",
+            mystery ? "bg-st-gold-soft text-st-gold-ink" : "bg-st-info-soft text-st-info-ink"
+          )}
+        >
+          <Icon className="h-3.5 w-3.5" /> {label}
+        </span>
         <span className="min-w-0 truncate text-xs tabular-nums text-st-subtle">
           {cards} carta{cards === 1 ? "" : "s"}
           {toPack.length ? ` · ${toPack.length === sales.length ? "sin empacar" : `faltan ${toPack.length}`}` : " · empacado"}
@@ -467,7 +472,7 @@ function ChannelGroup({
           {toPack.length ? (
             <StudioButton
               size="sm"
-              variant="primary"
+              variant="secondary"
               disabled={busy === groupKey}
               onClick={() => onPack(toPack.map((sale) => sale.key), true, groupKey, `${name}: ${label} empacado`)}
             >
@@ -478,7 +483,7 @@ function ChannelGroup({
           ) : packedOnly.length ? (
             <StudioButton
               size="sm"
-              variant="secondary"
+              variant="ghost"
               disabled={busy === groupKey}
               onClick={() => onPack(packedOnly.map((sale) => sale.key), false, groupKey, `${name}: ${label} regresado a por empacar`)}
               title="Regresa este grupo a «Por empacar»"
@@ -536,11 +541,33 @@ function SaleLine({
   return (
     <li
       className={cn(
-        "flex items-center gap-3 transition-colors",
+        "flex items-center gap-3 transition-colors hover:bg-st-hover",
         large ? "px-4 py-3" : "px-3 py-2",
-        sale.shippedAt ? "bg-st-hover/70" : packed ? "bg-st-ok-soft/50" : "bg-st-surface"
+        sale.shippedAt ? "bg-st-hover/70" : packed ? "bg-st-ok-soft/40" : "bg-st-surface"
       )}
     >
+      {/* Casilla: empacada sí/no (se puede corregir siempre). Lo enviado ya no se mueve aquí. */}
+      {sale.shippedAt ? (
+        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-st-muted text-st-subtle" title="Enviada">
+          <Truck className="h-3 w-3" />
+        </span>
+      ) : (
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={packed}
+          onClick={onToggle}
+          disabled={busy}
+          title={packed ? "Regresar a «Por empacar»" : "Marcar como empacada"}
+          aria-label={packed ? `Regresar ${lines[0]?.name ?? "la carta"} a por empacar` : `Marcar ${lines[0]?.name ?? "la carta"} como empacada`}
+          className={cn(
+            "grid h-5 w-5 shrink-0 place-items-center rounded-md border transition-colors disabled:opacity-60",
+            packed ? "border-st-ok-dot bg-st-ok-dot text-st-on-strong" : "border-st-subtle/50 bg-st-surface hover:border-st-ok-dot"
+          )}
+        >
+          {busy ? <Loader2 className="h-3 w-3 animate-spin text-st-subtle" /> : packed ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : null}
+        </button>
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         {lines.map((line, index) => (
           <div key={index} className="flex min-w-0 items-center gap-2.5">
@@ -549,19 +576,19 @@ function SaleLine({
               <img
                 src={line.image}
                 alt=""
-                className={cn("shrink-0 rounded object-cover", large ? "h-[140px] w-[100px] rounded-md shadow-sm ring-1 ring-st-border" : "h-[84px] w-[60px]")}
+                className={cn("shrink-0 rounded object-cover", large ? "h-[140px] w-[100px] rounded-md shadow-sm ring-1 ring-st-border" : "h-14 w-10")}
                 loading="lazy"
               />
             ) : (
-              <span className={cn("shrink-0 rounded bg-st-muted", large ? "h-[140px] w-[100px]" : "h-[84px] w-[60px]")} />
+              <span className={cn("shrink-0 rounded bg-st-muted", large ? "h-[140px] w-[100px]" : "h-14 w-10")} />
             )}
             <div className="flex min-w-0 flex-col">
-              <span className={cn("flex min-w-0 items-center gap-1.5", large ? "text-base" : "text-sm")}>
+              <span className={cn("flex min-w-0 items-center gap-1.5", large ? "text-base" : "text-[13px]")}>
                 <span className={cn("truncate font-medium", packed || sale.shippedAt ? "text-st-subtle" : "text-st-ink")}>{line.name}</span>
                 {line.hit ? <span className="shrink-0 text-[10px] font-bold text-st-warn-ink">HIT</span> : null}
               </span>
-              <span className={cn("flex min-w-0 items-center gap-1.5 text-st-subtle", large ? "text-sm" : "text-xs")}>
-                {line.code ? <span className="shrink-0 font-mono">{line.code}</span> : null}
+              <span className={cn("flex min-w-0 items-center gap-1.5 font-st-mono text-st-subtle", large ? "text-sm" : "text-xs")}>
+                {line.code ? <span className="shrink-0">{line.code}</span> : null}
                 {line.spot ? <span className="truncate font-semibold text-st-text">· {line.spot}</span> : null}
               </span>
               {index === lines.length - 1 ? (
@@ -574,47 +601,17 @@ function SaleLine({
           </div>
         ))}
       </div>
-      {sale.shippedAt ? (
-        <span
-          title={`Enviada ${shortDate(sale.shippedAt)}${sale.trackingNumber ? ` · guía ${sale.trackingNumber}` : ""}`}
-          className="flex h-7 shrink-0 items-center gap-1 rounded-md bg-st-muted px-2 text-[11px] font-medium text-st-subtle"
-        >
-          <Truck className="h-3.5 w-3.5" /> Enviada
-        </span>
-      ) : (
-        <button
-          type="button"
-          onClick={onToggle}
-          disabled={busy}
-          title={packed ? "Regresar a «Por empacar»" : "Marcar solo esta como empacada"}
-          className={cn(
-            "group flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors disabled:opacity-60",
-            packed
-              ? "border-st-ok-line bg-st-ok-soft text-st-ok-ink hover:border-st-subtle/40 hover:bg-st-surface hover:text-st-text"
-              : "border-st-warn-line bg-st-warn-soft text-st-warn-ink hover:border-st-ok-line hover:bg-st-ok-soft hover:text-st-ok-ink"
-          )}
-        >
-          {busy ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : packed ? (
-            <>
-              <Check className="h-3.5 w-3.5 group-hover:hidden" strokeWidth={2.5} />
-              <Undo2 className="hidden h-3.5 w-3.5 group-hover:block" />
-            </>
-          ) : null}
-          {packed ? (
-            <>
-              <span className="group-hover:hidden">Empacada</span>
-              <span className="hidden group-hover:inline">Regresar</span>
-            </>
-          ) : (
-            <>
-              <span className="group-hover:hidden">Pendiente</span>
-              <span className="hidden group-hover:inline">Empacar</span>
-            </>
-          )}
-        </button>
-      )}
+      {/* Estado: texto con punto, ancho fijo para que las filas no bailen (§8.4) */}
+      <span
+        className={cn(
+          "hidden w-28 shrink-0 items-center justify-end gap-1.5 text-xs font-medium sm:flex",
+          sale.shippedAt ? "text-st-subtle" : packed ? "text-st-ok-ink" : "text-st-warn-ink"
+        )}
+        title={sale.shippedAt ? `Enviada ${shortDate(sale.shippedAt)}${sale.trackingNumber ? ` · guía ${sale.trackingNumber}` : ""}` : undefined}
+      >
+        <span className={cn("h-1.5 w-1.5 rounded-full", sale.shippedAt ? "bg-st-faint" : packed ? "bg-st-ok-dot" : "bg-st-warn-dot")} />
+        {sale.shippedAt ? "Enviada" : packed ? "Empacada" : "Pendiente"}
+      </span>
     </li>
   );
 }

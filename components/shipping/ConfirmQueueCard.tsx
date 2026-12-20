@@ -293,7 +293,7 @@ function ConfirmItem({
             <span>No hay dirección anterior para comparar.</span>
           )}
           <div className="flex flex-wrap gap-1.5">
-            <StudioButton size="sm" variant="primary" onClick={reviewed} disabled={busy !== null}>
+            <StudioButton size="sm" variant="secondary" onClick={reviewed} disabled={busy !== null}>
               {busy === "review" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
               Está bien, usarla
             </StudioButton>
@@ -307,7 +307,7 @@ function ConfirmItem({
       ) : (
         <div className="ml-11 flex flex-wrap gap-1.5">
           {row.userId ? (
-            <StudioButton size="sm" variant="primary" onClick={canMessage ? send : copy} disabled={busy !== null}>
+            <StudioButton size="sm" variant="secondary" onClick={canMessage ? send : copy} disabled={busy !== null}>
               {busy === "send" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageCircle className="h-3.5 w-3.5" />}
               {row.link?.alive ? "Mandar otro link" : "Mandar link"}
             </StudioButton>

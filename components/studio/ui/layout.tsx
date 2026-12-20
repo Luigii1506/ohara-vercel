@@ -193,6 +193,121 @@ export function StudioSegmented<T extends string | number | null>({
   );
 }
 
+/**
+ * Chips de filtro (v2.1, §8.3): TODO lo que filtra una lista va en chips con su número, en una sola barra arriba de
+ * la lista. Elegido = papel elevado + borde de oro. Para cambiar de VISTA (Por comprador | Por carta) se queda
+ * `StudioSegmented`, a la derecha de la barra.
+ */
+export function StudioChips<T extends string | number | null>({
+  value,
+  options,
+  onChange,
+  label,
+  className,
+}: {
+  value: T;
+  options: StudioSegmentedOption<T>[];
+  onChange: (value: T) => void;
+  /** Para lectores de pantalla («Filtrar por estado»). */
+  label?: string;
+  className?: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className={cn("flex min-w-0 flex-wrap items-center gap-1.5", className)}>
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={String(opt.value)}
+            type="button"
+            disabled={opt.disabled}
+            aria-pressed={active}
+            onClick={() => onChange(opt.value)}
+            className={cn(
+              "inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[13px] transition-colors duration-150 disabled:opacity-45",
+              STUDIO_FOCUS,
+              active
+                ? "border-st-gold bg-st-raised font-semibold text-st-ink shadow-st-xs"
+                : "border-st-border bg-transparent font-medium text-st-subtle hover:border-st-subtle/40 hover:text-st-ink"
+            )}
+          >
+            {opt.dot ? <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", opt.dot)} /> : null}
+            <span className="truncate">{opt.label}</span>
+            {opt.count != null ? (
+              <span className={cn("font-st-mono text-[11px] tabular-nums", active ? "text-st-gold-ink" : "text-st-subtle")}>
+                {opt.count}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Separador vertical entre grupos de chips o de botones en una barra. */
+export function StudioDivider({ className }: { className?: string }) {
+  return <span aria-hidden className={cn("h-[18px] w-px shrink-0 bg-st-border", className)} />;
+}
+
+/**
+ * Franja de cifras (v2.1, §8.7): varias cifras en UNA tarjeta, separadas por líneas (no 4 tarjetas sueltas).
+ * Cada cifra: etiqueta → valor → nota. En celular pasan a 2 columnas.
+ */
+export function StudioStatStrip({
+  items,
+  className,
+}: {
+  items: { label: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "ok" | "warn" | "live" | "gold" }[];
+  className?: string;
+}) {
+  const TONE = { ok: "text-st-ok-ink", warn: "text-st-warn-ink", live: "text-st-live-ink", gold: "text-st-gold-ink" } as const;
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-2 overflow-hidden rounded-st-lg border border-st-border bg-st-surface sm:flex sm:flex-wrap",
+        className
+      )}
+    >
+      {items.map((item, i) => (
+        <div
+          key={item.label}
+          className={cn(
+            "flex min-w-0 flex-1 flex-col gap-0.5 px-4 py-3 sm:basis-[160px] sm:px-[18px]",
+            i > 0 && "sm:border-l sm:border-st-border-soft",
+            i % 2 === 1 && "border-l border-st-border-soft sm:border-l",
+            i > 1 && "border-t border-st-border-soft sm:border-t-0"
+          )}
+        >
+          <span className="truncate text-xs font-medium text-st-subtle">{item.label}</span>
+          <span className={cn("truncate text-xl font-semibold tabular-nums tracking-tight", item.tone ? TONE[item.tone] : "text-st-ink")}>
+            {item.value}
+          </span>
+          {item.sub ? <span className="truncate text-[11px] text-st-subtle">{item.sub}</span> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Tablas (v2.1, §8.8): una lista donde se comparan números (clientes, lives, ventas) es TABLA, no tarjetas.
+ * `<StudioTable>` = caja con borde + scroll horizontal; dentro un <table> real con estas clases.
+ */
+export function StudioTable({ className, children, minWidth = 720 }: { className?: string; children: React.ReactNode; minWidth?: number }) {
+  return (
+    <div className={cn("overflow-x-auto rounded-st-lg border border-st-border bg-st-surface", className)}>
+      <table className="w-full border-collapse text-left text-[13px]" style={{ minWidth }}>
+        {children}
+      </table>
+    </div>
+  );
+}
+export const STUDIO_TH =
+  "h-9 whitespace-nowrap border-b border-st-border bg-st-muted/50 px-3.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-st-subtle";
+export const STUDIO_TD = "border-b border-st-border-soft px-3.5 py-2.5 align-middle";
+export const STUDIO_TR = "transition-colors hover:bg-st-hover [&:last-child>td]:border-b-0";
+
 export interface StudioTabItem<T extends string> {
   key: T;
   label: string;
@@ -225,15 +340,15 @@ export function StudioTabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(item.key)}
             className={cn(
-              "relative inline-flex h-10 shrink-0 items-center gap-1.5 px-3 text-xs font-medium transition-colors sm:text-[13px]",
+              "relative inline-flex h-10 shrink-0 items-center gap-1.5 px-3 text-xs transition-colors sm:text-[13px]",
               STUDIO_FOCUS,
-              active ? "text-st-ink" : "text-st-subtle hover:text-st-ink"
+              active ? "font-semibold text-st-ink" : "font-medium text-st-subtle hover:text-st-ink"
             )}
           >
             {Icon ? <Icon className={cn("h-3.5 w-3.5", active ? "text-st-gold" : "text-st-faint")} /> : null}
             <span>{item.label}</span>
             {item.badge != null && item.badge !== 0 && item.badge !== "" ? (
-              <span className="rounded bg-st-muted px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-st-text">
+              <span className={cn("font-st-mono text-[11px] tabular-nums", active ? "text-st-gold-ink" : "text-st-subtle")}>
                 {item.badge}
               </span>
             ) : null}
@@ -270,20 +385,21 @@ export function StudioStat({
 }) {
   const cls = cn(
     "flex min-w-0 flex-col items-start gap-1 rounded-st-md border px-4 py-3.5 text-left transition-colors",
+    // Elegido = borde y halo de oro (v2.1): nunca relleno de tinta, que parece botón.
     active
-      ? "border-st-primary bg-st-primary text-st-on-primary"
+      ? "border-st-gold bg-st-raised text-st-ink ring-[3px] ring-st-gold/15"
       : "border-st-border bg-st-surface text-st-ink hover:border-st-subtle/40",
     onClick && "cursor-pointer " + STUDIO_FOCUS,
     className
   );
   const content = (
     <>
-      <span className={cn("flex items-center gap-1.5 text-xs font-medium", active ? "text-st-on-primary/70" : "text-st-subtle")}>
+      <span className={cn("flex items-center gap-1.5 text-xs font-medium", active ? "text-st-gold-ink" : "text-st-subtle")}>
         {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" /> : null}
         <span className="truncate">{label}</span>
       </span>
       <span className="w-full truncate text-xl font-semibold tabular-nums tracking-tight sm:text-[26px] sm:leading-[1.15]">{value}</span>
-      {sub ? <span className={cn("truncate text-[11px]", active ? "text-st-on-primary/60" : "text-st-subtle")}>{sub}</span> : null}
+      {sub ? <span className="truncate text-[11px] text-st-subtle">{sub}</span> : null}
     </>
   );
   return onClick ? (

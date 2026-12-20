@@ -37,10 +37,10 @@ import { cn } from "@/lib/utils";
 const SIDEBAR_KEY = "ohara-studio-sidebar-collapsed";
 
 /**
- * Marco de Ohara Studio (/studio), v2 «Marfil y Tinta» + modo «Noche» (docs/STUDIO_DESIGN_SYSTEM.md §7):
- * barra lateral agrupada y colapsable (barra inferior en celular), barra de arriba con título, estado del
- * stream, voz y modo, y las pestañas de la sección. La voz del live sigue montada: una vez prendida, el
- * micrófono transcribe aunque cambies de sección.
+ * Marco de Ohara Studio (/studio), v2.1 (docs/STUDIO_DESIGN_SYSTEM.md §7): barra lateral agrupada y colapsable
+ * (barra inferior en celular) y UNA sola barra de arriba de 56 px: título · pestañas de la sección (raya dorada) ·
+ * estado del stream, voz y modo. La descripción de la sección va como tooltip del título. La voz del live sigue
+ * montada: una vez prendida, el micrófono transcribe aunque cambies de sección.
  */
 
 type Icon = ComponentType<{ className?: string }>;
@@ -294,7 +294,6 @@ export default function StudioShell({ children }: { children: React.ReactNode })
   const [voiceAutoStart, setVoiceAutoStart] = useState(false);
   const voiceRef = useRef<LiveVoiceHandle>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  // null = automático (colapsada en En vivo, expandida en el resto).
   // Colapsado o no lo decide el dueño y se recuerda (dueño 2026-12-20: «cuando entre en vivo no quiero que se
   // colapse automático»). Abierto por defecto en TODAS las secciones, también las «immersive».
   const [collapsedPref, setCollapsedPref] = useState(false);
@@ -337,40 +336,34 @@ export default function StudioShell({ children }: { children: React.ReactNode })
   const mobileMore = immersive ? STUDIO_SECTIONS : STUDIO_SECTIONS.filter((s) => !s.mobile);
   const moreActive = Boolean(section && !section.mobile);
 
-  const tabs = section?.tabs ? (
-    <nav
-      className={cn("flex min-w-0 items-center overflow-x-auto", immersive ? "flex-1 gap-1" : "gap-[22px]")}
-      aria-label={`Pestañas de ${section.label}`}
-    >
-      {section.tabs.map((tab) => {
-        const active = activeTab?.href === tab.href;
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "relative inline-flex shrink-0 items-center text-sm font-medium transition-colors",
-              immersive ? "h-8 rounded-st-sm px-2.5 text-[13px]" : "h-11",
-              immersive
-                ? active
-                  ? "bg-st-muted font-semibold text-st-ink"
-                  : "text-st-subtle hover:bg-st-hover hover:text-st-ink"
-                : active
-                  ? "text-st-ink"
-                  : "text-st-subtle hover:text-st-ink"
-            )}
-          >
-            <span className="sm:hidden">{tab.short ?? tab.label}</span>
-            <span className="hidden sm:inline">{tab.label}</span>
-            {!immersive ? (
-              <span className={cn("absolute inset-x-0 -bottom-px h-0.5 rounded-full", active ? "bg-st-gold" : "bg-transparent")} />
-            ) : null}
-          </Link>
-        );
-      })}
-    </nav>
-  ) : null;
+  // Pestañas de la sección: UN solo estilo en todo Studio (texto + raya dorada abajo, §7.3).
+  const renderTabs = (where: "bar" | "row") =>
+    section?.tabs ? (
+      <nav
+        className={cn("flex min-w-0 items-stretch gap-5 overflow-x-auto", where === "bar" ? "h-full" : "h-11")}
+        aria-label={`Pestañas de ${section.label}`}
+      >
+        {section.tabs.map((tab) => {
+          const active = activeTab?.href === tab.href;
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative inline-flex shrink-0 items-center text-[13px] transition-colors",
+                active ? "font-semibold text-st-ink" : "font-medium text-st-subtle hover:text-st-ink"
+              )}
+            >
+              <span className={tab.short ? "xl:hidden" : "hidden"}>{tab.short}</span>
+              <span className={tab.short ? "hidden xl:inline" : ""}>{tab.label}</span>
+              <span className={cn("absolute inset-x-0 bottom-0 h-0.5 rounded-full", active ? "bg-st-gold" : "bg-transparent")} />
+            </Link>
+          );
+        })}
+      </nav>
+    ) : null;
+  const hasTabs = Boolean(section?.tabs?.length);
 
   return (
     <div className="flex h-[100dvh] w-full min-w-0 bg-st-canvas text-st-ink">
@@ -411,6 +404,9 @@ export default function StudioShell({ children }: { children: React.ReactNode })
                       active ? "st-nav-active" : "text-st-text hover:bg-st-hover hover:text-st-ink"
                     )}
                   >
+                    {active && !collapsed ? (
+                      <span aria-hidden className="absolute -left-2.5 bottom-2 top-2 w-[3px] rounded-r-full bg-st-gold" />
+                    ) : null}
                     <Icon className={cn("h-[18px] w-[18px] shrink-0", active ? "" : "text-st-subtle group-hover:text-st-ink")} />
                     {collapsed ? null : <span className="truncate">{item.label}</span>}
                     {item.key === "en-vivo" && status?.live?.online ? (
@@ -458,13 +454,8 @@ export default function StudioShell({ children }: { children: React.ReactNode })
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Barra de arriba: título (+ descripción) · estado · voz · modo */}
-        <header
-          className={cn(
-            "z-30 flex shrink-0 items-center gap-2 border-b border-st-border bg-st-surface px-3 sm:gap-3 sm:px-7",
-            immersive ? "h-12 sm:px-4" : "h-14"
-          )}
-        >
+        {/* UNA barra de arriba (56 px): título · pestañas · estado · voz · modo */}
+        <header className="z-30 flex h-14 shrink-0 items-center gap-2 border-b border-st-border bg-st-surface px-3 sm:gap-3 sm:px-5 lg:px-6">
           {immersive ? (
             <button
               type="button"
@@ -480,30 +471,28 @@ export default function StudioShell({ children }: { children: React.ReactNode })
             </div>
           )}
 
-          <div className={cn("flex min-w-0 flex-col", immersive ? "shrink-0" : "flex-1")}>
-            <h1 className={cn("truncate font-semibold tracking-tight text-st-ink", immersive ? "text-[15px]" : "text-base sm:text-lg")}>
-              {section?.label ?? "Ohara Studio"}
-            </h1>
-            {section && !immersive ? (
-              <span className="hidden truncate text-[13px] text-st-subtle md:block">{section.hint}</span>
-            ) : null}
-          </div>
+          <h1
+            title={section?.hint}
+            className={cn("min-w-0 truncate text-base font-semibold tracking-tight text-st-ink", hasTabs ? "shrink-0" : "flex-1")}
+          >
+            {section?.label ?? "Ohara Studio"}
+            {section ? <span className="sr-only"> — {section.hint}</span> : null}
+          </h1>
 
-          {immersive && tabs ? (
+          {hasTabs ? (
             <>
-              <span className="hidden h-4 w-px shrink-0 bg-st-border sm:block" />
-              {tabs}
+              <span className={cn("h-[18px] w-px shrink-0 bg-st-border", immersive ? "block" : "hidden md:block")} />
+              <div className={cn("h-full min-w-0 flex-1", immersive ? "flex" : "hidden md:flex")}>{renderTabs("bar")}</div>
+              {immersive ? null : <div className="flex-1 md:hidden" />}
             </>
-          ) : immersive ? (
-            <div className="flex-1" />
           ) : null}
 
           <StatusPills status={status} now={now} micOn={micOn} micStarting={micStarting} onToggleMic={handleToggleMic} />
         </header>
 
-        {/* Pestañas de la sección (fila propia, raya dorada en la activa) */}
-        {!immersive && tabs ? (
-          <div className="shrink-0 border-b border-st-border bg-st-surface px-3 sm:px-7">{tabs}</div>
+        {/* Celular: las pestañas no caben junto al título → renglón propio, mismo estilo */}
+        {!immersive && hasTabs ? (
+          <div className="shrink-0 border-b border-st-border bg-st-surface px-3 md:hidden">{renderTabs("row")}</div>
         ) : null}
 
         {/* Área de contenido */}

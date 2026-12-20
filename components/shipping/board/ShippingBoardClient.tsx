@@ -22,12 +22,12 @@ import {
   StudioBanner,
   StudioButton,
   StudioCard,
+  StudioChips,
   StudioEmpty,
   StudioField,
   StudioInput,
   StudioPage,
   StudioSearchInput,
-  StudioSegmented,
   StudioSelect,
   StudioToolbar,
   type StudioTone,
@@ -398,8 +398,8 @@ export default function ShippingBoardClient() {
       <StudioToolbar
         left={
           <>
-            <StudioSegmented value={stage} onChange={setStage} options={STAGES} />
             <StudioSearchInput controlSize="sm" value={query} onChange={setQuery} placeholder="Comprador, carta, OHARA-…" containerClassName="w-full sm:w-64" />
+            <StudioChips value={stage} onChange={setStage} options={STAGES} />
           </>
         }
         right={
@@ -429,8 +429,7 @@ export default function ShippingBoardClient() {
       <StudioCard>
         {splitByAddress && addrCounts.all ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-st-border-soft px-4 py-2.5">
-            <StudioSegmented
-              size="sm"
+            <StudioChips
               value={addr}
               onChange={(value) => {
                 setAddr(value);
@@ -1466,7 +1465,7 @@ export function ShipmentPanel({
         title={`Contenido · ${shipment.sales.length} venta${shipment.sales.length === 1 ? "" : "s"} · ${mxn(shipment.totalMxn)}`}
         action={
           editable && keysDirty && picked.size ? (
-            <StudioButton size="xs" variant="primary" disabled={busy === "keys"} onClick={saveKeys}>
+            <StudioButton size="xs" variant="secondary" disabled={busy === "keys"} onClick={saveKeys}>
               Quitar {shipment.sales.length - picked.size}
             </StudioButton>
           ) : null

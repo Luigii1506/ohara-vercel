@@ -80,7 +80,7 @@ export const StudioIconButton = React.forwardRef<HTMLButtonElement, StudioIconBu
         type="button"
         aria-label={accessibleLabel}
         title={title ?? accessibleLabel}
-        className={studioButtonClass(active ? "primary" : variant, resolvedSize, className)}
+        className={studioButtonClass(active ? "gold" : variant, resolvedSize, className)}
         {...props}
       />
     );
@@ -247,13 +247,13 @@ export function StudioBanner({
   return (
     <div
       className={cn(
-        "flex items-center gap-2.5 rounded-st-md border px-3.5 py-2.5 text-xs leading-relaxed sm:text-sm",
+        "flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-st-md border px-3.5 py-2 text-[13px] leading-snug",
         BANNER_TONES[tone],
         className
       )}
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden />
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 basis-[220px]">{children}</div>
       {action ? <div className="shrink-0">{action}</div> : null}
       {onDismiss ? (
         <button
@@ -265,6 +265,56 @@ export function StudioBanner({
           <X className="h-3.5 w-3.5" />
         </button>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Avisos de una sección (v2.1, §8.5): se ve SOLO el más importante en una línea con su acción; los demás se abren
+ * desde «+N avisos». Nunca varias franjas apiladas empujando el contenido. Pásalos en orden de importancia.
+ */
+export function StudioAlerts({
+  alerts,
+  className,
+}: {
+  alerts: { key: string; tone: Exclude<StudioTone, "live">; content: React.ReactNode; action?: React.ReactNode }[];
+  className?: string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  if (!alerts.length) return null;
+  const [first, ...rest] = alerts;
+  const more = rest.length ? (
+    <button
+      type="button"
+      onClick={() => setOpen((v) => !v)}
+      aria-expanded={open}
+      className="rounded px-1 text-[12px] font-semibold underline-offset-2 opacity-80 transition-opacity hover:underline hover:opacity-100"
+    >
+      {open ? "Ver menos" : `+${rest.length} aviso${rest.length === 1 ? "" : "s"}`}
+    </button>
+  ) : null;
+  return (
+    <div className={cn("flex flex-col gap-1.5", className)}>
+      <StudioBanner
+        tone={first.tone}
+        action={
+          first.action || more ? (
+            <span className="flex items-center gap-2">
+              {more}
+              {first.action}
+            </span>
+          ) : undefined
+        }
+      >
+        {first.content}
+      </StudioBanner>
+      {open
+        ? rest.map((a) => (
+            <StudioBanner key={a.key} tone={a.tone} action={a.action}>
+              {a.content}
+            </StudioBanner>
+          ))
+        : null}
     </div>
   );
 }

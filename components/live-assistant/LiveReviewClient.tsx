@@ -25,6 +25,7 @@ import {
   StudioBanner,
   StudioButton,
   StudioCard,
+  StudioChips,
   StudioEmpty,
   StudioPage,
   StudioSearchInput,
@@ -432,8 +433,7 @@ function OrdersPanel({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-st-border-soft px-3 py-2">
-        <StudioSegmented
-          size="xs"
+        <StudioChips
           value={filter}
           onChange={setFilter}
           options={[

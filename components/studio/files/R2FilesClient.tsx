@@ -7,10 +7,10 @@ import {
   StudioBadge,
   StudioBanner,
   StudioButton,
+  StudioChips,
   StudioEmpty,
   StudioPage,
   StudioSearchInput,
-  StudioSegmented,
   StudioSelect,
   StudioToolbar,
 } from "@/components/studio/ui";
@@ -198,8 +198,7 @@ export default function R2FilesClient() {
               containerClassName="w-56"
             />
             {folder.big ? null : (
-              <StudioSegmented<KindFilter>
-                size="xs"
+              <StudioChips<KindFilter>
                 value={kind}
                 onChange={setKind}
                 options={(["all", "video", "image", "audio"] as KindFilter[])
@@ -209,7 +208,7 @@ export default function R2FilesClient() {
             )}
             <StudioButton
               size="sm"
-              variant={onlyDupes ? "primary" : "secondary"}
+              variant={onlyDupes ? "gold" : "secondary"}
               onClick={() => {
                 setOnlyDupes((v) => !v);
                 setDupOf(null);

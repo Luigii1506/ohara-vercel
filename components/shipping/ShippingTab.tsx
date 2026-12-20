@@ -26,11 +26,11 @@ import {
   StudioBanner,
   StudioButton,
   StudioCard,
+  StudioChips,
   StudioEmpty,
   StudioField,
   StudioIconButton,
   StudioInput,
-  StudioSegmented,
   StudioSelect,
   StudioStat,
   StudioToolbar,
@@ -235,8 +235,7 @@ export default function ShippingTab({
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <StudioSegmented
-                size="sm"
+              <StudioChips
                 value={filter}
                 onChange={setFilter}
                 options={FILTERS.map(([key, label]) => ({ value: key, label, count: counts[key] }))}

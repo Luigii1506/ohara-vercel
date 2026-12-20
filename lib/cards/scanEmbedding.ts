@@ -29,6 +29,14 @@ const STD = [0.229, 0.224, 0.225];
  */
 export const SCAN_SET_BONUS = 0.04;
 
+/**
+ * Para que la huella mande (sale al instante, sin Claude) la mejor carta debe parecerse a su imagen oficial al menos
+ * esto (coseno, sin el bono del sobre). Lives del 17–18 dic: con el recuadro abarcando la mesa o la carta inclinada en
+ * la mano, la huella daba 0.50–0.74 y SIEMPRE otra carta que Claude (2 veces «segura»: salió mal al instante). La
+ * ventaja contra la segunda opción no basta: si nada se parece, todas quedan cerca y una gana por poco.
+ */
+export const SCAN_SURE_MIN_SCORE = 0.85;
+
 /** RGB(A) intercalado SIZE×SIZE (la franja ya tapada) → tensor NCHW normalizado. */
 export function pixelsToTensorData(pixels: Uint8ClampedArray | Uint8Array, channels: 3 | 4): Float32Array {
   const n = SCAN_EMBED_SIZE * SCAN_EMBED_SIZE;

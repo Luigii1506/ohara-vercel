@@ -106,3 +106,17 @@ set abierto; 3 semillas):
 - Lo que falla son cartas de otro código con el MISMO dibujo (reimpresiones OP18-014 / OP14-050): salen «por confirmar».
 - Las promos con sello que en la imagen oficial se ven idénticas a la base salen como la base (decisión: prioridad a los
   sobres).
+
+## En el live real (17–18 dic) NO funcionó todavía
+
+31 lecturas con huella: **0** coincidieron con Claude. Similitudes 0.50–0.74 y siempre las mismas cartas «imán»
+(DON!!, OP02-034, EB05-002). 2 salieron «seguras» y mal (al instante, en vivo). Las fotos guardadas lo explican:
+
+- **El recuadro abarcaba toda la mesa** (cajas, árbol, sobres, manos): la carta ocupa una fracción chica o no está.
+  La huella compara la imagen entera contra la oficial: sin la carta llenando el recuadro no hay nada que encontrar.
+- **Carta en la mano** (mica, dedos encima, inclinada hacia la cámara): el enderezador solo corrige giro plano ±10°,
+  no perspectiva; falló en 19/31 (`zona` = sin enderezar). Las pruebas sintéticas no tenían mica, manos ni perspectiva.
+
+Arreglo inmediato: `SCAN_SURE_MIN_SCORE` (0.85, coseno sin bono): sin eso la huella NO manda (decide Claude).
+Siguiente: recuadro pegado a un lugar fijo de la mesa (o la escena de zoom) + enderezar con perspectiva (4 esquinas →
+homografía) + medir con lecturas reales revisadas (✓/✗) antes de volver a dejarla decidir.

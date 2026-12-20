@@ -59,6 +59,17 @@ export type SalePrice = {
   belowMin: number | null;
 };
 
+/**
+ * Precio que VALE para una carpeta según su dueño (decisión del dueño 2026-12-20): elegir
+ * Median / Blend y el mínimo es SOLO de las carpetas de un ADMIN; las de cualquier otra
+ * persona usan SIEMPRE Market Price y sin mínimo, aunque la fila guarde otra cosa (la
+ * columna nace en «median»). Lo aplica el servidor antes de responder (/api/lists y
+ * /api/lists/[id]), así todas las páginas lo heredan.
+ */
+export function ownerPricing<T extends ListPricing>(list: T, ownerIsAdmin: boolean): T {
+  return ownerIsAdmin ? list : { ...list, priceSource: "market", minPrice: null };
+}
+
 /** Precio de TCGplayer (USD) según la fuente elegida, con respaldo si falta. */
 export function tcgPrice(listCard: PricedListCard, source: ListPriceSource): { price: number | null; from: ListPriceSource | "none" } {
   const median = toNum(listCard.card.midPrice);
@@ -133,4 +144,29 @@ export function usdForTotals(value: number, currency: string | null | undefined,
   if (cur === "USD") return value;
   const rate = listRate(list);
   return cur === "MXN" && rate ? value / rate : value;
+}
+
+/**
+ * Valor total de la carpeta en USD, con el MISMO precio que enseña la carpeta por dentro
+ * (precio propio → `priceSource` → mínimo; lo de `app/lists/[id]/page.tsx`). Lo usa la
+ * tarjeta de `/lists` para que el número de afuera sea el de adentro (antes sumaba
+ * siempre Market Price aunque la carpeta estuviera en Median).
+ */
+export function listTotalUsd(cards: (PricedListCard & { quantity?: number | null })[], list: ListPricing | null | undefined): number {
+  let total = 0;
+  for (const listCard of cards) {
+    const sale = salePrice(listCard, list);
+    if (sale.price === null) continue;
+    // El mínimo en pesos se regresa a USD con el tipo de cambio de la carpeta (como saleValueOf).
+    const rate = listRate(list);
+    const value =
+      sale.from === "min" && sale.currency !== "USD"
+        ? rate
+          ? sale.price / rate
+          : sale.price
+        : usdForTotals(sale.price, listCard.customCurrency || listCard.card.priceCurrency, list);
+    total += value * (listCard.quantity || 1);
+  }
+  // Sin redondear: la tarjeta lo convierte a pesos y redondea al mostrarlo (igual que la carpeta).
+  return total;
 }

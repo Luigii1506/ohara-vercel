@@ -6,6 +6,7 @@ import { requireAuth, handleAuthError } from "@/lib/auth-helpers";
 import { getListAccess, ROLE_LABEL } from "@/lib/lists/access";
 import { parsePricingSettings } from "@/lib/lists/pricingSettings";
 import { refreshAutoRate } from "@/lib/lists/listRate";
+import { ownerPricing } from "@/lib/lists/pricing";
 import {
   isListPurposeAllowedForRole,
   normalizeListPurpose,
@@ -190,7 +191,9 @@ export async function GET(
     // Preparar respuesta con datos seguros
     // El rol del dueño no sale en la respuesta pública: solo si la carpeta
     // puede vender (solo carpetas de un ADMIN).
-    const { user: listOwner, ...listFields } = list;
+    const { user: listOwner, ...rawFields } = list;
+    // Precio de venta: Median/Blend y mínimo solo en carpetas de un ADMIN; las demás, Market Price.
+    const listFields = ownerPricing(rawFields, listOwner?.role === "ADMIN");
     const responseList = {
       ...listFields,
       user: listOwner ? { name: listOwner.name } : null,

@@ -61,15 +61,18 @@ function timelineOf(reveal: Reveal, packVideo: boolean): Timeline {
 }
 
 // Todo cabe en la zona segura (lo único que Palmstreet no tapa):
-// carta a la izquierda, letrero arriba y la info a la derecha.
+// carta a la izquierda, la info a la derecha y el letrero (quién abre) ABAJO (dueño 2026-12-19).
 const CARD_W = 214;
 const CARD_H = 299;
 const PACK_W = 226;
 const PACK_H = 316;
+/** Alto del letrero de abajo (avatar 44 px + relleno). */
+const HEADER_H = 62;
+const HEADER_TOP = SAFE_ZONE.top + SAFE_ZONE.height - HEADER_H - 2;
 const CX = SAFE_ZONE.left + 18 + CARD_W / 2;
-const CY = SAFE_ZONE.top + 82 + CARD_H / 2;
+const CY = SAFE_ZONE.top + 22 + CARD_H / 2;
 const INFO_LEFT = SAFE_ZONE.left + 18 + CARD_W + 26;
-const INFO_TOP = SAFE_ZONE.top + 96;
+const INFO_TOP = SAFE_ZONE.top + 30;
 const INFO_W = SAFE_ZONE.left + SAFE_ZONE.width - 18 - INFO_LEFT;
 
 /** Reloj que solo corre mientras haya sobres por revelar (o por terminar). */
@@ -226,10 +229,10 @@ function RevealScene({
       <MysteryKeyframes tl={tl} />
       {confetti ? <ConfettiLayer durationMs={5200} /> : null}
 
-      {/* Letrero: quién abre (arriba de la zona segura) */}
+      {/* Letrero: quién abre (abajo de la zona segura) */}
       <div
         className="absolute flex items-center gap-2"
-        style={{ ...anim("mr-header"), left: SAFE_ZONE.left, top: SAFE_ZONE.top + 2, width: SAFE_ZONE.width - 16 }}
+        style={{ ...anim("mr-header"), left: SAFE_ZONE.left, top: HEADER_TOP, width: SAFE_ZONE.width - 16 }}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3 rounded-[20px] px-3 py-2" style={{ background: PALM.ink, boxShadow: stickerShadow(6) }}>
           {reveal.avatarUrl && !avatarBroken ? (
@@ -407,9 +410,12 @@ function RevealScene({
                 {reveal.card.name}
               </span>
               {/* El código grande: distingue versiones parecidas (dos Kaido alternos) en la captura. */}
-              <span className="mt-1 rounded-md px-2 py-0.5 text-[24px] leading-none tracking-wide" style={{ background: PALM.ink, color: PALM.white }}>
-                {reveal.card.code}
-              </span>
+              {/* Un producto puede no traer código (dueño 2026-12-19: es opcional). */}
+              {reveal.card.code ? (
+                <span className="mt-1 rounded-md px-2 py-0.5 text-[24px] leading-none tracking-wide" style={{ background: PALM.ink, color: PALM.white }}>
+                  {reveal.card.code}
+                </span>
+              ) : null}
               {reveal.card.rarity || reveal.card.alternateArt ? (
                 <span className="mt-1 text-[13px] uppercase leading-tight tracking-wide" style={{ color: "#555" }}>
                   {[reveal.card.rarity, reveal.card.alternateArt].filter(Boolean).join(" · ")}
@@ -573,11 +579,11 @@ function MysteryKeyframes({ tl }: { tl: Timeline }) {
   return (
     <style>{`
       @keyframes mr-header {
-        0% { opacity: 0; transform: translateY(-40px) scale(.8); }
-        ${at(450)} { opacity: 1; transform: translateY(4px) scale(1.04); }
+        0% { opacity: 0; transform: translateY(40px) scale(.8); }
+        ${at(450)} { opacity: 1; transform: translateY(-4px) scale(1.04); }
         ${at(650)} { opacity: 1; transform: none; }
         ${at(OUT)} { opacity: 1; transform: none; }
-        100% { opacity: 0; transform: translateY(-30px); }
+        100% { opacity: 0; transform: translateY(30px); }
       }
       @keyframes mr-pack {
         0%, ${at(P)} { opacity: 0; transform: translateY(-380px) rotate(-14deg); }

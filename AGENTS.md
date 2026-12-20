@@ -367,6 +367,18 @@ no tiene cuenta de Palmstreet (su nombre web puede ser real). UI: `Ranking` en `
 
 ---
 
+## 📚 Carpetas Master Set (`/tienda` → Carpetas, solo ADMIN)
+
+Una carpeta por set OP / EB (dueño 2026-12-19), 4×4, con el playset de cada carta: 4 copias de la versión normal US (base,
+sin alternas ni DON!!) en orden de código; cada fila = una carta (página 1 fila 1 = 4× OP01-001). Carpetas normales del
+dueño (privadas, General), reconocidas por el nombre «Master Set OPxx · Título» (`MASTER_SET_PREFIX`); color por set en
+`MASTER_SET_COLORS` (se cambia en «Editar carpeta»). `lib/tienda/masterSets.ts`; crear/rehacer:
+`npm run folders:master-sets -- --owner=<userId> [--sets=OP01,EB02] [--rebuild] [--dry]`. En /tienda un ADMIN ve el
+interruptor «A la venta | Master sets» (`Folders` en `TiendaClient`, `GET /api/admin/tienda/master-sets`). PRB pendiente:
+son reimpresiones de otros sets en varias versiones.
+
+---
+
 ## 🔁 Intercambios (`/intercambios` + «!cambio» en el chat)
 
 La gente del live se regala o se vende cartas entre sí (dueño 2026-12-19). **Solo es DAR cartas** (no hay ida y vuelta)

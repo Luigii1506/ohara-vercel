@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useUser } from "@/app/context/UserContext";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import type { TiendaData, TiendaFolder } from "@/lib/tienda/hub";
 import type { RankEntry, TiendaRanking } from "@/lib/tienda/ranking";
@@ -20,6 +21,8 @@ import {
   SKY,
   ShopHero,
   ShopShell,
+  ShopSkeleton,
+  ShopTabs,
   YELLOW,
   display,
   sticker,
@@ -37,6 +40,7 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
   const [help, setHelp] = useState<HelpKey | null>(null);
   const { status } = useSession();
   const loggedIn = status === "authenticated";
+  const isAdmin = useUser().role === "ADMIN";
   const { live, folders, mystery } = data;
 
   const nav: { id: string; label: string }[] = [
@@ -44,7 +48,7 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
     { id: "compras", label: "📦 Mis compras" },
     { id: "intercambios", label: "🔁 Intercambios" },
     { id: "envio", label: "🏠 Envío" },
-    ...(folders.length ? [{ id: "carpetas", label: "🗂️ Carpetas" }] : []),
+    ...(folders.length || isAdmin ? [{ id: "carpetas", label: "🗂️ Carpetas" }] : []),
     ...(mystery || data.hasMysteryResults ? [{ id: "mystery", label: "🎁 Mystery" }] : []),
     { id: "dudas", label: "💬 Dudas" },
   ];
@@ -141,7 +145,7 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
         </div>
 
         {/* ───────── Carpetas ───────── */}
-        {folders.length ? (
+        {folders.length || isAdmin ? (
           <Section
             id="carpetas"
             emoji="🗂️"
@@ -149,11 +153,7 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
             subtitle="Nuestras carpetas reales: elige tus cartas y paga con Mercado Pago."
             onHelp={() => setHelp("carpetas")}
           >
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              {folders.map((folder, i) => (
-                <FolderCard key={folder.id} folder={folder} index={i} />
-              ))}
-            </div>
+            <Folders folders={folders} isAdmin={isAdmin} />
           </Section>
         ) : null}
 
@@ -371,6 +371,65 @@ function Fan({ cards, big = false }: { cards: { name: string; code: string; src:
   );
 }
 
+/**
+ * Carpetas de venta. Un ADMIN además tiene el interruptor «Master sets» (dueño 2026-12-19): las carpetas de cada
+ * set OP/EB con su playset (lib/tienda/masterSets.ts), que solo él ve; se piden a /api/admin al prenderlo.
+ */
+function Folders({ folders, isAdmin }: { folders: TiendaFolder[]; isAdmin: boolean }) {
+  const [view, setView] = useState<"sale" | "master">("sale");
+  const [master, setMaster] = useState<TiendaFolder[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!isAdmin || view !== "master" || master) return;
+    fetch("/api/admin/tienda/master-sets")
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((json: { folders: TiendaFolder[] }) => setMaster(json.folders))
+      .catch(() => setFailed(true));
+  }, [isAdmin, view, master]);
+  const shown = isAdmin && view === "master" ? master : folders;
+  return (
+    <div className="flex flex-col gap-5">
+      {isAdmin ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <ShopTabs
+            value={view}
+            onChange={(next) => {
+              setFailed(false);
+              setView(next);
+            }}
+            items={[
+              { value: "sale", label: "🛒 A la venta" },
+              { value: "master", label: "📚 Master sets" },
+            ]}
+          />
+          <span className="text-xs font-black uppercase tracking-wider text-white/45">Solo tú lo ves</span>
+        </div>
+      ) : null}
+      {shown === null ? (
+        failed ? (
+          <p className="block text-sm font-bold text-white/65">No se pudieron cargar los master sets. Recarga la página.</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            {[0, 1].map((i) => (
+              <ShopSkeleton key={i} className="h-72" />
+            ))}
+          </div>
+        )
+      ) : shown.length ? (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+          {shown.map((folder, i) => (
+            <FolderCard key={folder.id} folder={folder} index={i} />
+          ))}
+        </div>
+      ) : (
+        <p className="block text-sm font-bold text-white/65">
+          {view === "master" ? "Aún no hay carpetas Master Set." : "No hay carpetas a la venta ahorita."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function FolderCard({ folder, index }: { folder: TiendaFolder; index: number }) {
   const accent = /^#[0-9a-f]{6}$/i.test(folder.color ?? "") ? folder.color! : LIME;
   return (
@@ -387,7 +446,7 @@ function FolderCard({ folder, index }: { folder: TiendaFolder; index: number }) 
           <p className={`block ${display.className} text-2xl leading-tight text-white`}>{folder.name}</p>
           {folder.description ? <p className="line-clamp-2 text-sm font-bold text-white/60">{folder.description}</p> : null}
           <p className="block text-sm font-bold text-white/60">
-            {folder.available} {folder.available === 1 ? "carta disponible" : "cartas disponibles"}
+            {folder.meta ?? `${folder.available} ${folder.available === 1 ? "carta disponible" : "cartas disponibles"}`}
           </p>
         </div>
         <span

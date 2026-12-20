@@ -27,6 +27,8 @@ export type TiendaFolder = {
   currency: string;
   /** Las más caras de lo disponible (para la portada). */
   preview: TiendaCard[];
+  /** Línea propia en vez de «N cartas disponibles» (carpetas Master Set). */
+  meta?: string;
 };
 
 export type TiendaMystery = {

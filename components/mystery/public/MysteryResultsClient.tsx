@@ -262,9 +262,11 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
                         <TierBadge tier={p.card.tier} className="absolute left-1.5 top-1.5" />
                       </div>
                       <div className="flex min-w-0 flex-col gap-0.5 px-0.5">
-                        <span className="font-oh-mono text-[15px] font-semibold tabular-nums text-oh-gold-ink">
-                          {money(p.card.valueMxn ?? 0)}
-                        </span>
+                        {p.card.valueMxn != null ? (
+                          <span className="font-oh-mono text-[15px] font-semibold tabular-nums text-oh-gold-ink">
+                            {money(p.card.valueMxn)}
+                          </span>
+                        ) : null}
                         <span className="truncate text-[13px] font-semibold text-oh-ink">@{p.buyer.username}</span>
                       </div>
                     </button>
@@ -499,7 +501,7 @@ function CardThumb({
       type="button"
       onClick={onOpen}
       className="oh-press group relative flex w-full flex-col text-left outline-none"
-      aria-label={`${card.name} ${card.code}, ${money(card.valueMxn ?? 0)} pesos`}
+      aria-label={[card.name, card.code, card.valueMxn != null ? `${money(card.valueMxn)} pesos` : null].filter(Boolean).join(", ")}
     >
       <div
         className={cn(
@@ -532,7 +534,9 @@ function CardThumb({
           {card.code}
         </span>
       ) : null}
-      <span className="font-oh-mono text-xs font-semibold leading-tight tabular-nums text-oh-gold-ink">{money(card.valueMxn ?? 0)}</span>
+      {card.valueMxn != null ? (
+        <span className="font-oh-mono text-xs font-semibold leading-tight tabular-nums text-oh-gold-ink">{money(card.valueMxn)}</span>
+      ) : null}
     </button>
   );
 }
@@ -625,9 +629,11 @@ function CardModal({ pick, onClose }: { pick: Pick; onClose: () => void }) {
               {[card.rarity, card.alternateArt].filter(Boolean).join(" · ")}
             </span>
           ) : null}
-          <span className="mt-2 rounded-full bg-oh-gold-soft px-5 py-2 font-oh-mono text-xl font-semibold tabular-nums text-oh-gold-ink">
-            Vale ≈ {money(card.valueMxn ?? 0)} MXN
-          </span>
+          {card.valueMxn != null ? (
+            <span className="mt-2 rounded-full bg-oh-gold-soft px-5 py-2 font-oh-mono text-xl font-semibold tabular-nums text-oh-gold-ink">
+              Vale ≈ {money(card.valueMxn)} MXN
+            </span>
+          ) : null}
           <span className="mt-1 text-sm text-oh-subtle">
             Le salió a <span className="font-semibold text-oh-ink">@{buyer.username}</span> · {dateLabel(card.revealedAt)},{" "}
             {timeLabel(card.revealedAt)}

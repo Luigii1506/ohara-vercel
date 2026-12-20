@@ -1134,8 +1134,9 @@ export async function addMysteryCards(poolId: number, cardId: number, quantity: 
 
 /**
  * Premios que no son cartas (sobres sellados de una expansión, etc.): nombre,
- * código corto (sale grande en el overlay), imagen por link, valor en MXN y
- * cuántos hay. Entran listos para salir (el dueño escribió la cantidad que
+ * código corto opcional (sale grande en el overlay), imagen por link, valor en MXN
+ * OPCIONAL (sin valor no sale «Vale ≈ $» en el overlay ni en /mystery; dueño
+ * 2026-12-20) y cuántos hay. Entran listos para salir (el dueño escribió la cantidad que
  * tiene en la mano); no tienen lugar en una carpeta.
  */
 export async function addMysteryProduct(
@@ -1145,11 +1146,13 @@ export async function addMysteryProduct(
   const name = clean(input.name, 80);
   const code = clean(input.code, 24).toUpperCase();
   const imageUrl = clean(input.imageUrl, 600);
-  const valueMxn = Math.round(Number(input.valueMxn));
+  // Vacío / 0 = sin valor (no se muestra precio).
+  const rawValue = input.valueMxn == null || input.valueMxn === "" ? 0 : Math.round(Number(input.valueMxn));
+  const valueMxn = rawValue > 0 ? rawValue : null;
   const qty = Math.trunc(Number(input.quantity));
   if (name.length < 2) throw new MysteryError("Escribe el nombre (p. ej. «Sobre OP-13»)");
   if (!/^https:\/\/\S+$/i.test(imageUrl)) throw new MysteryError("La imagen debe ser un link https");
-  if (!(valueMxn > 0 && valueMxn <= 100_000)) throw new MysteryError("Pon el valor en pesos");
+  if (!Number.isFinite(rawValue) || rawValue < 0 || rawValue > 100_000) throw new MysteryError("El valor en pesos no es válido");
   if (!(qty >= 1 && qty <= 200)) throw new MysteryError("Cantidad entre 1 y 200");
   const pool = await prisma.mysteryPool.findUnique({ where: { id: poolId }, select: { status: true } });
   if (!pool) throw new MysteryError("Ese pool no existe", 404);

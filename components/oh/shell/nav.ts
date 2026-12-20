@@ -1,0 +1,91 @@
+import {
+  AlertTriangle,
+  Calendar,
+  Edit,
+  FileText,
+  Images,
+  Languages,
+  Layers,
+  Plus,
+  RefreshCw,
+  Shield,
+  ShoppingBag,
+  Sparkles,
+  Trophy,
+  Upload,
+  Users,
+} from "lucide-react";
+import { siDiscord, siFacebook, siInstagram, siTiktok, siYoutube } from "simple-icons/icons";
+
+/** Navegación pública (docs/DESIGN_NOIR_ORO.md). El menú va en español (decisión del dueño 2026-12-19). */
+
+export type NavItem = { href: string; label: string; match: string; private?: boolean };
+
+/** Las 4 secciones principales: barra de escritorio y pestañas de abajo en celular. */
+export const PRIMARY_NAV: NavItem[] = [
+  { href: "/card-list", label: "Cartas", match: "card-list" },
+  { href: "/lists", label: "Carpetas", match: "lists", private: true },
+  { href: "/tienda", label: "Tienda", match: "tienda" },
+  { href: "/proxies", label: "Proxies", match: "proxies" },
+];
+
+/** Lo que va en «Más» (celular) y en el menú de la cuenta (escritorio). */
+export const MORE_NAV: { href: string; label: string; hint: string }[] = [
+  { href: "/compras", label: "Mis compras", hint: "Lo que compraste en nuestras carpetas" },
+  { href: "/intercambios", label: "Intercambios", hint: "Dale cartas a alguien del live" },
+  { href: "/envio", label: "Mi dirección", hint: "Para enviarte por J&T" },
+  { href: "/mystery", label: "Mystery Pack", hint: "Qué le tocó a cada quien" },
+  { href: "/master-sets", label: "Cameos", hint: "Cada personaje y sus cartas" },
+];
+
+export const ADMIN_NAV = [
+  {
+    category: "Stream",
+    items: [{ href: "/studio/en-vivo", label: "Ohara Studio", icon: Sparkles, description: "En vivo, Mystery, pedidos, envíos y clientes" }],
+  },
+  {
+    category: "Cartas y sets",
+    items: [
+      { href: "/admin/edit-card", label: "Editar carta", icon: Edit, description: "Modifica cartas existentes" },
+      { href: "/admin/add-set", label: "Agregar set", icon: Plus, description: "Crea sets nuevos" },
+      { href: "/admin/upload-sets", label: "Subir sets", icon: Upload, description: "Carga sets en bloque" },
+      { href: "/admin/add-rulings", label: "Agregar rulings", icon: FileText, description: "Rulings de las cartas" },
+      { href: "/admin/dons", label: "Admin Don!!", icon: Shield, description: "Don base y alternos" },
+      { href: "/admin/region-alternates", label: "Alternas por región", icon: Images, description: "alternateArt desde cartas US" },
+      { href: "/admin/card-groups", label: "Grupos de cartas", icon: Layers, description: "Agrupa cartas por región" },
+      { href: "/admin/card-localizations", label: "Traducciones", icon: Languages, description: "Aprueba traducciones" },
+      { href: "/admin/master-sets", label: "Cameos", icon: Users, description: "Relaciones carta-personaje" },
+    ],
+  },
+  {
+    category: "Eventos y scraping",
+    items: [
+      { href: "/admin/events", label: "Eventos", icon: Calendar, description: "Aprueba y edita eventos" },
+      { href: "/admin/tournaments", label: "Torneos", icon: Trophy, description: "Resultados y decklists" },
+      { href: "/admin/missing-sets", label: "Sets faltantes", icon: AlertTriangle, description: "Sets detectados" },
+      { href: "/admin/missing-cards", label: "Cartas faltantes", icon: AlertTriangle, description: "Cartas detectadas" },
+      { href: "/admin/missing-products", label: "Productos faltantes", icon: AlertTriangle, description: "Productos detectados" },
+      { href: "/admin/event-scraper", label: "Laboratorio de scraping", icon: RefreshCw, description: "Pruebas sin guardar" },
+      { href: "/admin/tcg-sync", label: "TCG Sync", icon: RefreshCw, description: "Catálogos de TCGplayer" },
+    ],
+  },
+  {
+    category: "Tienda y decks",
+    items: [
+      { href: "/admin/products", label: "Productos", icon: ShoppingBag, description: "Productos aprobados" },
+      { href: "/admin/create-decks", label: "Crear decks", icon: ShoppingBag, description: "Decks para la tienda" },
+      { href: "/admin/shop-decks", label: "Gestionar decks", icon: Layers, description: "Edita y publica decks" },
+      { href: "/admin/upload-image-r2", label: "Subir imágenes", icon: Images, description: "Imágenes a R2" },
+    ],
+  },
+];
+
+export const SOCIAL_LINKS = [
+  { href: "https://www.instagram.com/ohara.tcg", label: "Instagram", path: siInstagram.path },
+  { href: "https://www.tiktok.com/@ohara.tcg", label: "TikTok", path: siTiktok.path },
+  { href: "https://www.facebook.com/ohara.tcg.shop", label: "Facebook", path: siFacebook.path },
+  { href: "https://discord.com/invite/BJYGaAuadB", label: "Discord", path: siDiscord.path },
+  { href: "https://www.youtube.com/@oharatcg_op", label: "YouTube", path: siYoutube.path },
+];
+
+export const isActive = (pathname: string, match: string) => pathname === `/${match}` || pathname.startsWith(`/${match}/`);

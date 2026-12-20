@@ -1,6 +1,9 @@
 // app/layout.tsx o el archivo donde definas tu RootLayout
 import type { Metadata } from "next";
-import { Noto_Sans_JP, Oswald, Inter, Space_Grotesk } from "next/font/google";
+import { Noto_Sans_JP, Oswald, Inter, Space_Grotesk, Fraunces } from "next/font/google";
+import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import { THEME_SCRIPT } from "@/components/oh/themeScript";
 import "./globals.css";
 import { NextAuthProvider } from "./Providers";
 import { UserProvider } from "@/app/context/UserContext";
@@ -30,6 +33,21 @@ const notoSansJP = Noto_Sans_JP({
   subsets: ["latin"],
   display: "swap",
   preload: true, // Principal fuente del body
+});
+// Noir & Oro (docs/DESIGN_NOIR_ORO.md): Fraunces solo para títulos; Geist para el texto; Noto JP de respaldo.
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  weight: ["400", "600"],
+  style: ["normal", "italic"],
+  display: "swap",
+  variable: "--font-oh-display",
+});
+const notoJpVar = Noto_Sans_JP({
+  weight: ["400", "700"],
+  subsets: ["latin"],
+  display: "swap",
+  preload: false,
+  variable: "--font-oh-jp",
 });
 const oswald = Oswald({
   subsets: ["latin"],
@@ -96,8 +114,10 @@ export default function RootLayout({
     // Sin traductor del navegador: el sitio ya trae su idioma (EN/ES, I18nProvider
     // cambia `lang`), y el traductor de Chrome le cambia el DOM a React →
     // "Application error" al abrir el carrito (le pasó a un comprador).
-    <html lang="en" translate="no">
+    <html lang="en" translate="no" suppressHydrationWarning>
       <head>
+        {/* Modo claro/oscuro ANTES de pintar (sin parpadeo). No toca /overlay ni /studio. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <meta name="google" content="notranslate" />
         {/* PWA Meta tags */}
         <meta name="application-name" content="Ohara TCG" />
@@ -108,7 +128,7 @@ export default function RootLayout({
         />
         <meta name="apple-mobile-web-app-title" content="Ohara TCG" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="theme-color" content="#1a1a1a" />
+        <meta name="theme-color" content="#FAF7F0" />
 
         {/* Apple Splash Screens - iOS */}
         <link
@@ -192,7 +212,9 @@ export default function RootLayout({
         <link rel="dns-prefetch" href="https://static.dotgg.gg" />
       </head>
       {/* Aquí se aplica Noto Sans JP globalmente */}
-      <body className={notoSansJP.className}>
+      <body
+        className={`${notoSansJP.className} ${GeistSans.variable} ${GeistMono.variable} ${fraunces.variable} ${notoJpVar.variable}`}
+      >
         <OrientationLock />
         <DynamicThemeColor />
         <UnregisterSW />

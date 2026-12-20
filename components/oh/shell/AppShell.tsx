@@ -1,0 +1,484 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { signOut, useSession } from "next-auth/react";
+import * as RP from "@radix-ui/react-popover";
+import {
+  ChevronDown,
+  Copy,
+  Folder,
+  Globe,
+  Layers,
+  LogIn,
+  LogOut,
+  Moon,
+  MoreHorizontal,
+  Shield,
+  Store,
+  Sun,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useUser } from "@/app/context/UserContext";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { useRegion } from "@/components/region/RegionProvider";
+import LoginModal from "@/components/LoginModal";
+import { useTheme, type ThemePref } from "@/components/oh/theme";
+import { IconButton, Segmented } from "@/components/oh/primitives";
+import { Sheet } from "@/components/oh/overlays";
+import { ADMIN_NAV, MORE_NAV, PRIMARY_NAV, SOCIAL_LINKS, isActive } from "@/components/oh/shell/nav";
+
+/**
+ * Marco de la web pública (docs/DESIGN_NOIR_ORO.md F1). Dos versiones:
+ *   · Escritorio: barra superior completa (secciones, región, idioma, tema, admin, cuenta).
+ *   · Celular: barra compacta arriba + pestañas abajo (al alcance del pulgar) + hoja «Más».
+ * Se renderizan las dos y CSS esconde una (md = 768 px).
+ */
+
+const NAV_ICON = { "card-list": Layers, lists: Folder, tienda: Store, proxies: Copy } as const;
+
+function Wordmark({ className }: { className?: string }) {
+  return (
+    <Link href="/card-list" aria-label="Ohara TCG, inicio" className={cn("oh-press shrink-0 font-oh-display text-[22px] font-semibold tracking-[0.14em] text-oh-ink", className)}>
+      OHARA<span className="text-oh-gold-ink">.</span>
+    </Link>
+  );
+}
+
+function Avatar({ size = 36 }: { size?: number }) {
+  const { data } = useSession();
+  const name = data?.user?.name ?? "";
+  const image = data?.user?.image;
+  return image ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={image} alt="" width={size} height={size} className="rounded-full object-cover" style={{ width: size, height: size }} />
+  ) : (
+    <span
+      className="flex items-center justify-center rounded-full bg-oh-primary font-semibold text-oh-on-primary"
+      style={{ width: size, height: size, fontSize: size * 0.42 }}
+    >
+      {name.trim().charAt(0).toUpperCase() || "O"}
+    </span>
+  );
+}
+
+function ThemeIconButton({ size = "md" }: { size?: "sm" | "md" }) {
+  const { mode, toggle } = useTheme();
+  return (
+    <IconButton aria-label={mode === "noche" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} onClick={toggle} size={size}>
+      {mode === "noche" ? <Sun className="h-[18px] w-[18px]" aria-hidden /> : <Moon className="h-[18px] w-[18px]" aria-hidden />}
+    </IconButton>
+  );
+}
+
+/* ─────────────── Preferencias (tema, región, idioma): mismas en la hoja y en el popover ─────────────── */
+
+function Preferences() {
+  const { pref, setPref } = useTheme();
+  const { lang, setLang, languages } = useI18n();
+  const { selectedRegions, toggleRegion, regionOptions } = useRegion();
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-semibold text-oh-subtle">Tema</span>
+        <Segmented<ThemePref>
+          ariaLabel="Tema"
+          full
+          value={pref}
+          onChange={setPref}
+          options={[
+            { value: "marfil", label: "Claro" },
+            { value: "noche", label: "Oscuro" },
+            { value: "system", label: "Automático" },
+          ]}
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-semibold text-oh-subtle">Región de las cartas</span>
+        <div className="flex flex-wrap gap-2">
+          {regionOptions.map((option) => {
+            const active = selectedRegions.includes(option.code);
+            return (
+              <button
+                key={option.code}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleRegion(option.code)}
+                className={cn(
+                  "oh-press flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold",
+                  active ? "border-transparent bg-oh-gold-soft text-oh-gold-ink" : "border-oh-border bg-oh-surface text-oh-ink",
+                )}
+              >
+                <span className="font-oh-mono text-xs">{option.code}</span>
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-semibold text-oh-subtle">Idioma de las cartas</span>
+        <Segmented
+          ariaLabel="Idioma"
+          full
+          value={lang}
+          onChange={(value) => setLang(value as typeof lang)}
+          options={languages.map((option) => ({ value: option.code, label: option.label }))}
+        />
+      </div>
+    </div>
+  );
+}
+
+function SocialRow() {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {SOCIAL_LINKS.map((link) => (
+        <a
+          key={link.href}
+          href={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={link.label}
+          className="oh-press flex h-11 w-11 items-center justify-center rounded-full border border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
+        >
+          <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] fill-current" aria-hidden>
+            <path d={link.path} />
+          </svg>
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/* ─────────────── Escritorio ─────────────── */
+
+function DesktopBar({ onLogin }: { onLogin: () => void }) {
+  const pathname = usePathname() ?? "";
+  const { userId, role, loading } = useUser();
+  const { selectedRegions } = useRegion();
+  const { lang } = useI18n();
+  const isAdmin = role === "ADMIN";
+  const items = PRIMARY_NAV.filter((item) => !item.private || userId);
+
+  return (
+    <header className="sticky top-0 z-40 hidden h-16 shrink-0 items-center gap-8 border-b border-oh-border bg-oh-bg/85 px-6 backdrop-blur-xl md:flex lg:px-10">
+      <Wordmark />
+      <nav aria-label="Secciones" className="flex items-center gap-1">
+        {items.map((item) => {
+          const active = isActive(pathname, item.match);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative rounded-full px-4 py-2 text-[15px] font-medium transition-colors",
+                active ? "text-oh-ink" : "text-oh-subtle hover:text-oh-ink",
+              )}
+            >
+              {item.label}
+              {active ? <span aria-hidden className="absolute inset-x-4 -bottom-[13px] h-0.5 rounded-full bg-oh-gold" /> : null}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="ml-auto flex items-center gap-2">
+        <RP.Root>
+          <RP.Trigger asChild>
+            <button
+              type="button"
+              className="oh-press flex h-10 items-center gap-2 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink hover:border-oh-ink/30"
+            >
+              <Globe className="h-4 w-4 text-oh-subtle" aria-hidden />
+              <span className="font-oh-mono text-xs">
+                {selectedRegions.length > 1 ? `${selectedRegions[0]}+${selectedRegions.length - 1}` : selectedRegions[0]}
+              </span>
+              <span className="text-oh-faint">·</span>
+              <span className="font-oh-mono text-xs uppercase">{lang}</span>
+            </button>
+          </RP.Trigger>
+          <RP.Portal>
+            <RP.Content align="end" sideOffset={10} className="oh-fade z-50 w-[360px] rounded-3xl border border-oh-border bg-oh-raised p-5 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
+              <Preferences />
+            </RP.Content>
+          </RP.Portal>
+        </RP.Root>
+
+        <ThemeIconButton />
+
+        {isAdmin ? (
+          <RP.Root>
+            <RP.Trigger asChild>
+              <button
+                type="button"
+                className="oh-press flex h-10 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink hover:border-oh-ink/30"
+              >
+                <Shield className="h-4 w-4 text-oh-gold-ink" aria-hidden />
+                Admin
+                <ChevronDown className="h-3.5 w-3.5 text-oh-subtle" aria-hidden />
+              </button>
+            </RP.Trigger>
+            <RP.Portal>
+              <RP.Content align="end" sideOffset={10} className="oh-fade z-50 grid w-[620px] grid-cols-2 gap-x-4 gap-y-5 rounded-3xl border border-oh-border bg-oh-raised p-5 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
+                {ADMIN_NAV.map((group) => (
+                  <div key={group.category} className="flex flex-col gap-1">
+                    <span className="px-2 pb-1 text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">{group.category}</span>
+                    {group.items.map((item) => (
+                      <RP.Close asChild key={item.href}>
+                        <Link href={item.href} className="flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-oh-muted">
+                          <item.icon className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
+                          <span className="flex min-w-0 flex-col">
+                            <span className="text-sm font-semibold">{item.label}</span>
+                            <span className="truncate text-xs text-oh-subtle">{item.description}</span>
+                          </span>
+                        </Link>
+                      </RP.Close>
+                    ))}
+                  </div>
+                ))}
+              </RP.Content>
+            </RP.Portal>
+          </RP.Root>
+        ) : null}
+
+        {loading ? (
+          <span className="oh-skeleton h-10 w-10 rounded-full" />
+        ) : userId ? (
+          <RP.Root>
+            <RP.Trigger asChild>
+              <button type="button" aria-label="Mi cuenta" className="oh-press rounded-full ring-1 ring-oh-border hover:ring-oh-gold">
+                <Avatar size={40} />
+              </button>
+            </RP.Trigger>
+            <RP.Portal>
+              <RP.Content align="end" sideOffset={10} className="oh-fade z-50 w-[300px] rounded-3xl border border-oh-border bg-oh-raised p-2 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
+                {MORE_NAV.map((item) => (
+                  <RP.Close asChild key={item.href}>
+                    <Link href={item.href} className="flex flex-col rounded-2xl px-3 py-2.5 transition-colors hover:bg-oh-muted">
+                      <span className="text-sm font-semibold">{item.label}</span>
+                      <span className="text-xs text-oh-subtle">{item.hint}</span>
+                    </Link>
+                  </RP.Close>
+                ))}
+                <div className="my-1 h-px bg-oh-border" />
+                <button
+                  type="button"
+                  onClick={() => signOut({ callbackUrl: "/?from=logout" })}
+                  className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-left text-sm font-semibold text-oh-live transition-colors hover:bg-oh-live-soft"
+                >
+                  <LogOut className="h-4 w-4" aria-hidden />
+                  Cerrar sesión
+                </button>
+              </RP.Content>
+            </RP.Portal>
+          </RP.Root>
+        ) : (
+          <button
+            type="button"
+            onClick={onLogin}
+            className="oh-press flex h-10 items-center gap-2 rounded-full bg-oh-primary px-5 text-sm font-semibold text-oh-on-primary hover:brightness-110"
+          >
+            Entrar
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
+
+/* ─────────────── Celular ─────────────── */
+
+function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => void }) {
+  const { userId, loading } = useUser();
+  return (
+    <header className="sticky top-0 z-40 flex shrink-0 items-center justify-between border-b border-oh-border/70 bg-oh-bg/85 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] backdrop-blur-xl md:hidden">
+      <Wordmark className="text-xl" />
+      <div className="flex items-center gap-2">
+        <ThemeIconButton size="sm" />
+        {loading ? (
+          <span className="oh-skeleton h-9 w-9 rounded-full" />
+        ) : userId ? (
+          <button type="button" aria-label="Mi cuenta y más opciones" onClick={onMore} className="oh-press rounded-full ring-1 ring-oh-border">
+            <Avatar size={36} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onLogin}
+            className="oh-press flex h-9 items-center gap-1.5 rounded-full bg-oh-primary px-4 text-sm font-semibold text-oh-on-primary"
+          >
+            <LogIn className="h-4 w-4" aria-hidden />
+            Entrar
+          </button>
+        )}
+      </div>
+    </header>
+  );
+}
+
+export function BottomTabs({ onMore, onLogin }: { onMore: () => void; onLogin: () => void }) {
+  const pathname = usePathname() ?? "";
+  const { userId } = useUser();
+  return (
+    <nav
+      aria-label="Secciones"
+      className="oh-safe-b z-40 shrink-0 border-t border-oh-border bg-oh-surface/95 backdrop-blur-xl md:hidden"
+    >
+      <div className="grid h-[var(--oh-tabbar-h)] grid-cols-5 px-1.5">
+        {PRIMARY_NAV.map((item) => {
+          const active = isActive(pathname, item.match);
+          const Icon = NAV_ICON[item.match as keyof typeof NAV_ICON] ?? Layers;
+          const needsLogin = item.private && !userId;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              onClick={(event) => {
+                if (needsLogin) {
+                  event.preventDefault();
+                  onLogin();
+                }
+              }}
+              className={cn(
+                "oh-press flex flex-col items-center justify-center gap-1 text-[11.5px] font-semibold",
+                active ? "text-oh-ink" : "text-oh-subtle",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-300",
+                  active && "bg-oh-gold-soft text-oh-gold-ink",
+                )}
+              >
+                <Icon className="h-5 w-5" aria-hidden />
+              </span>
+              {item.label}
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={onMore}
+          className="oh-press flex flex-col items-center justify-center gap-1 text-[11.5px] font-semibold text-oh-subtle"
+        >
+          <span className="flex h-8 w-14 items-center justify-center">
+            <MoreHorizontal className="h-5 w-5" aria-hidden />
+          </span>
+          Más
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChange: (open: boolean) => void; onLogin: () => void }) {
+  const { userId, role } = useUser();
+  const { data } = useSession();
+  const isAdmin = role === "ADMIN";
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="Más" full>
+      <div className="flex flex-col gap-7 pt-1">
+        {userId ? (
+          <div className="flex items-center gap-3 rounded-2xl bg-oh-muted p-3">
+            <Avatar size={44} />
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate font-semibold">{data?.user?.name ?? "Tu cuenta"}</span>
+              <span className="truncate text-sm text-oh-subtle">{data?.user?.email}</span>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              onOpenChange(false);
+              onLogin();
+            }}
+            className="oh-press flex h-[52px] items-center justify-center gap-2 rounded-full bg-oh-primary text-base font-semibold text-oh-on-primary"
+          >
+            <LogIn className="h-5 w-5" aria-hidden />
+            Entrar o crear cuenta
+          </button>
+        )}
+
+        <div className="flex flex-col">
+          {MORE_NAV.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => onOpenChange(false)}
+              className="oh-press flex min-h-[60px] flex-col justify-center border-b border-oh-border/70 px-1 last:border-b-0"
+            >
+              <span className="text-base font-semibold">{item.label}</span>
+              <span className="text-[13px] text-oh-subtle">{item.hint}</span>
+            </Link>
+          ))}
+        </div>
+
+        <Preferences />
+
+        {isAdmin ? (
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-semibold text-oh-subtle">Admin</span>
+            <div className="grid grid-cols-2 gap-2">
+              {ADMIN_NAV.flatMap((group) => group.items).map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => onOpenChange(false)}
+                  className="oh-press flex min-h-12 items-center gap-2 rounded-2xl border border-oh-border bg-oh-surface px-3 text-sm font-semibold"
+                >
+                  <item.icon className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
+                  <span className="truncate">{item.label}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-semibold text-oh-subtle">Síguenos</span>
+          <SocialRow />
+        </div>
+
+        {userId ? (
+          <button
+            type="button"
+            onClick={() => signOut({ callbackUrl: "/?from=logout" })}
+            className="oh-press flex h-12 items-center justify-center gap-2 rounded-full bg-oh-live-soft text-[15px] font-semibold text-oh-live"
+          >
+            <LogOut className="h-4 w-4" aria-hidden />
+            Cerrar sesión
+          </button>
+        ) : null}
+      </div>
+    </Sheet>
+  );
+}
+
+/* ─────────────── Juntos ─────────────── */
+
+/** Barra superior (escritorio o celular) + hoja «Más» + login. Las pestañas de abajo las pone ClientLayout. */
+export function useShellState() {
+  const [loginOpen, setLoginOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const pathname = usePathname();
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [pathname]);
+  return { loginOpen, setLoginOpen, moreOpen, setMoreOpen };
+}
+
+export function TopBars({ shell }: { shell: ReturnType<typeof useShellState> }) {
+  return (
+    <>
+      <DesktopBar onLogin={() => shell.setLoginOpen(true)} />
+      <MobileTopBar onLogin={() => shell.setLoginOpen(true)} onMore={() => shell.setMoreOpen(true)} />
+      <MoreSheet open={shell.moreOpen} onOpenChange={shell.setMoreOpen} onLogin={() => shell.setLoginOpen(true)} />
+      <LoginModal isOpen={shell.loginOpen} onClose={() => shell.setLoginOpen(false)} />
+    </>
+  );
+}

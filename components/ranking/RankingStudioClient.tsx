@@ -191,7 +191,7 @@ export default function RankingStudioClient() {
   }
 
   const seatView = panel.seats.find((s) => s.seat === seat);
-  const previewSrc = panel.previewToken ? `/overlay/${panel.previewToken}` : null;
+  const previewSrc = panel.previewToken ? `/overlay/${panel.previewToken}?sinMystery=1` : null;
 
   return (
     <StudioPage>

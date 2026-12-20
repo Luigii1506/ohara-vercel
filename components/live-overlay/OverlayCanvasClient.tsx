@@ -45,6 +45,8 @@ import { RankMomentScene, useRankMoments } from "@/components/live-overlay/scene
 
 type OverlayCanvasClientProps = {
   token: string;
+  /** Vista previa de otra sección (Studio → Ranking): sin los videos de Ohara chan. */
+  hideMysteryVideos?: boolean;
 };
 
 // Fighter de la variante "brawl" de la batalla de gifters: cuerpo de mono en
@@ -460,7 +462,7 @@ function fitFont(text: string, width: number, max: number, min = 18) {
   return Math.round(Math.max(min, Math.min(max, size)));
 }
 
-export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps) {
+export default function OverlayCanvasClient({ token, hideMysteryVideos = false }: OverlayCanvasClientProps) {
   const [rawState, setState] = useState<LiveOverlayState>(EMPTY_STATE);
   // Carta con `hideAt` (pedal del escáner): se quita sola a esa hora (reloj del servidor).
   const cardHideAt = rawState.currentCard?.hideAt ? Date.parse(rawState.currentCard.hideAt) : NaN;
@@ -1183,7 +1185,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
       {/* Lienzo FIJO 710×1265 (vertical) — fondo verde chroma-key. */}
       <div className="relative isolate h-[1265px] w-[710px] shrink-0 overflow-hidden bg-[#FF00FF]">
         {/* Videos de Ohara chan (live 24/7): capa detrás de todo el HUD */}
-        <MysteryVideoLayer mystery={state.mystery} />
+        {hideMysteryVideos ? null : <MysteryVideoLayer mystery={state.mystery} />}
         <style>{`
           @keyframes overlay-counter-pop {
             0%   { transform: scale(1); }

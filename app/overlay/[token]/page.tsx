@@ -12,9 +12,10 @@ type OverlayPageProps = {
   params: {
     token: string;
   };
+  searchParams?: Record<string, string | string[] | undefined>;
 };
 
-export default function OverlayPage({ params }: OverlayPageProps) {
+export default function OverlayPage({ params, searchParams }: OverlayPageProps) {
   const configuredToken = getLiveOverlayToken();
 
   if (!configuredToken) {
@@ -37,5 +38,7 @@ export default function OverlayPage({ params }: OverlayPageProps) {
     notFound();
   }
 
-  return <OverlayCanvasClient token={params.token} />;
+  // `?sinMystery=1`: vista previa de otra sección (p. ej. Studio → Ranking) sin los videos de Ohara chan.
+  const hideMysteryVideos = searchParams?.sinMystery === "1";
+  return <OverlayCanvasClient token={params.token} hideMysteryVideos={hideMysteryVideos} />;
 }

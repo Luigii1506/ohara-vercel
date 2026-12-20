@@ -128,23 +128,22 @@ export const FolderPage: React.FC<FolderPageProps> = ({
       >
         {isInteriorCover ? (
           // Inside folder cover design
-          <div className="flex items-center justify-center h-full">
-            <div className="flex flex-col items-center text-center">
+          <div className="flex h-full items-center justify-center overflow-hidden">
+            {/* Se achica con la página (celular con poca altura): nunca se corta. */}
+            <div className="flex max-h-full flex-col items-center gap-3 text-center md:gap-6">
               {shareUrl && (
-                <div className="mb-4 flex flex-col items-center justify-center gap-2 w-[240px] h-[240px]">
-                  <QRCodeCanvas
-                    value={shareUrl}
-                    size={120}
-                    className="block qr-code-canvas"
-                  />
-                </div>
+                <QRCodeCanvas
+                  value={shareUrl}
+                  size={120}
+                  className="block qr-code-canvas !h-auto max-h-[22vh] !w-[clamp(72px,22vh,120px)]"
+                />
               )}
               <img
                 src="/assets/images/LOGO_OHARA.svg"
                 alt="Ohara"
-                className="mx-auto h-auto w-64 sm:w-72 opacity-90 drop-shadow-[0_10px_24px_rgba(0,0,0,0.7)]"
+                className="mx-auto h-auto w-40 opacity-90 drop-shadow-[0_10px_24px_rgba(0,0,0,0.7)] sm:w-56 md:w-64 lg:w-72"
               />
-              <div className="mt-4 font-oh-display text-xl font-semibold tracking-tight text-white">
+              <div className="-mt-1 font-oh-display text-lg font-semibold tracking-tight text-white md:-mt-3 md:text-xl">
                 {listName}
               </div>
               {typeof cardCount === "number" && (

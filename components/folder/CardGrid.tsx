@@ -330,7 +330,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
 
                         if (priceValue !== null) {
                           return (
-                            <div className="absolute bottom-1 left-1 z-10 max-w-[calc(100%-0.5rem)] truncate rounded-full bg-oh-raised/95 px-2 py-0.5 font-oh-mono text-[11px] font-semibold tabular-nums text-oh-gold-ink shadow-oh-xs backdrop-blur md:text-xs">
+                            <div className="absolute inset-x-0.5 bottom-0.5 z-10 truncate rounded-full bg-oh-raised/95 px-1 py-0.5 text-center font-oh-mono text-[9.5px] font-semibold tabular-nums tracking-tight text-oh-gold-ink shadow-oh-xs backdrop-blur sm:text-[11px] md:inset-x-auto md:bottom-1 md:left-1 md:max-w-[calc(100%-0.5rem)] md:px-2 md:text-left md:text-xs md:tracking-normal">
                               {formatCurrency(priceValue, currencyValue)}
                             </div>
                           );

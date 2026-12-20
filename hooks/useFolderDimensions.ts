@@ -182,3 +182,75 @@ export const useFolderDimensions = (
     };
   }, [rows, columns, windowSize.width, windowSize.height, isEditingMode]);
 };
+
+/**
+ * Carpeta que cabe EXACTO en un área medida (la de /lists/[id]): la carta más grande posible con su
+ * proporción real (1.4), limitada por el ancho Y por el alto, sin la proporción fija del binder
+ * (con 4 columnas esa proporción dejaba la carpeta chica y media pantalla vacía). Cada casilla mide
+ * la carta + su borde: nada se estira. Cuenta el mismo cromo que pintan BookFlipContainer,
+ * FolderPage y CardGrid; si se cambia allá, se cambia aquí.
+ */
+export const FOLDER_FIT = {
+  CARD_RATIO: 1.4,
+  CELL_BORDER: 4, // CardGrid: border-2 por casilla
+  DESKTOP_GAP: 6,
+  DESKTOP_PAGE_PAD: 48, // FolderPage md:p-6
+  MOBILE_PAGE_PAD: 16, // FolderPage p-2
+  SPINE: 8, // BookFlipContainer: binderWidth - 8 entre las dos páginas
+  MOBILE_PAGE_TRIM: 8, // BookFlipContainer (celular): página = binderWidth - 8
+  DESKTOP_WRAP_X: 40, // BookFlipContainer: px-5
+  WRAP_Y: 16, // BookFlipContainer: py-2
+  DESKTOP_ARROWS: 32, // flechas (-left-8/-right-8, 56 px): lo que salen del marco, por los dos lados
+} as const;
+
+export function fitFolderToArea(
+  rows: number,
+  columns: number,
+  area: { width: number; height: number },
+  isMobile: boolean
+): FolderDimensions {
+  const F = FOLDER_FIT;
+  const r = Math.max(1, rows);
+  const c = Math.max(1, columns);
+  // Nunca menos que esto: react-pageflip truena con anchos/altos de 0 o negativos («Invalid width or height»).
+  const MIN_CARD_W = 24;
+
+  if (isMobile) {
+    const maxBinderW = Math.max(0, area.width);
+    const maxBinderH = Math.max(0, area.height - F.WRAP_Y);
+    const byWidth = (maxBinderW - F.MOBILE_PAGE_TRIM - F.MOBILE_PAGE_PAD) / c - F.CELL_BORDER;
+    const byHeight = ((maxBinderH - F.MOBILE_PAGE_PAD) / r - F.CELL_BORDER) / F.CARD_RATIO;
+    const cardWidth = Math.max(MIN_CARD_W, Math.floor(Math.min(byWidth, byHeight)));
+    const cardHeight = Math.floor(cardWidth * F.CARD_RATIO);
+    return {
+      binderWidth: c * (cardWidth + F.CELL_BORDER) + F.MOBILE_PAGE_PAD + F.MOBILE_PAGE_TRIM,
+      binderHeight: r * (cardHeight + F.CELL_BORDER) + F.MOBILE_PAGE_PAD,
+      cardWidth,
+      cardHeight,
+      gap: 0,
+      isMobile: true,
+      showSinglePage: true,
+    };
+  }
+
+  const gap = F.DESKTOP_GAP;
+  const maxBinderW = Math.max(0, area.width - F.DESKTOP_WRAP_X - F.DESKTOP_ARROWS);
+  const maxBinderH = Math.max(0, area.height - F.WRAP_Y);
+  const pageInnerW = (maxBinderW - F.SPINE) / 2 - F.DESKTOP_PAGE_PAD;
+  const pageInnerH = maxBinderH - F.DESKTOP_PAGE_PAD;
+  const byWidth = (pageInnerW - (c - 1) * gap) / c - F.CELL_BORDER;
+  const byHeight = ((pageInnerH - (r - 1) * gap) / r - F.CELL_BORDER) / F.CARD_RATIO;
+  const cardWidth = Math.max(MIN_CARD_W, Math.floor(Math.min(byWidth, byHeight)));
+  const cardHeight = Math.floor(cardWidth * F.CARD_RATIO);
+  const pageW = c * (cardWidth + F.CELL_BORDER) + (c - 1) * gap + F.DESKTOP_PAGE_PAD;
+  const pageH = r * (cardHeight + F.CELL_BORDER) + (r - 1) * gap + F.DESKTOP_PAGE_PAD;
+  return {
+    binderWidth: pageW * 2 + F.SPINE,
+    binderHeight: pageH,
+    cardWidth,
+    cardHeight,
+    gap,
+    isMobile: false,
+    showSinglePage: false,
+  };
+}

@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import type { ClaimBadge } from "@/components/lists/claims/useListClaims";
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, LayoutGrid } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { Button, Chip, EmptyState, Price, SearchField } from "@/components/oh";
 import { CardStatusBadges } from "@/components/lists/folder-view/CardStatusBadges";
 import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
@@ -114,6 +114,8 @@ export default function ListTableView<T extends TableListCard>({
   const [maxPrice, setMaxPrice] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("price");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  // Celular: el rango de precio se abre con su botón (en escritorio siempre se ve).
+  const [showPrice, setShowPrice] = useState(false);
 
   const validCards = useMemo(
     () => cards.filter((c) => c?.card?.name && c?.card?.code),
@@ -293,8 +295,38 @@ export default function ListTableView<T extends TableListCard>({
     </a>
   );
 
+  const priceFiltered = minPrice !== "" || maxPrice !== "";
+
+  const priceInputs = (width: string) => (
+    <>
+      <input
+        value={minPrice}
+        onChange={(e) => setMinPrice(e.target.value)}
+        inputMode="decimal"
+        type="number"
+        min={0}
+        placeholder="Precio mín."
+        aria-label="Precio mínimo"
+        className={`${fieldClass} h-10 px-4 md:h-11 ${width} font-oh-mono tabular-nums placeholder:font-oh-sans`}
+      />
+      <span className="text-oh-faint" aria-hidden>
+        –
+      </span>
+      <input
+        value={maxPrice}
+        onChange={(e) => setMaxPrice(e.target.value)}
+        inputMode="decimal"
+        type="number"
+        min={0}
+        placeholder="Precio máx."
+        aria-label="Precio máximo"
+        className={`${fieldClass} h-10 px-4 md:h-11 ${width} font-oh-mono tabular-nums placeholder:font-oh-sans`}
+      />
+    </>
+  );
+
   const fieldClass =
-    "h-11 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30 md:text-sm";
+    "rounded-full border border-oh-border bg-oh-surface text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30 md:text-sm";
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
@@ -324,20 +356,22 @@ export default function ListTableView<T extends TableListCard>({
         </div>
       )}
 
-      {/* Herramientas: buscar, ordenar, precio, estado */}
-      <div className="flex flex-shrink-0 flex-col gap-2.5 px-3 pb-3 pt-3 md:px-6 lg:px-10">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Herramientas: buscar, ordenar, precio, estado. En celular caben en 2 renglones (dueño 2026-12-20: «los
+          filtros quitan mucho espacio»): buscar + orden + «Precio» (el rango se abre solo si lo pides) y las
+          pastillas de estado en una fila que se desliza. */}
+      <div className="flex flex-shrink-0 flex-col gap-2 px-3 pb-2 pt-2.5 md:gap-2.5 md:px-6 md:pb-3 md:pt-3 lg:px-10">
+        <div className="flex items-center gap-1.5 md:flex-wrap md:gap-2">
           <SearchField
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onClear={() => setQuery("")}
-            placeholder="Buscar por nombre, código o rareza…"
+            placeholder="Buscar nombre, código…"
             aria-label="Buscar cartas"
-            wrapperClassName="h-11 min-w-[200px] flex-1 shadow-none"
+            wrapperClassName="h-10 min-w-0 flex-1 shadow-none md:h-11 md:min-w-[200px]"
             className="md:text-sm"
           />
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <select
               value={sortKey}
               onChange={(e) => {
@@ -346,7 +380,7 @@ export default function ListTableView<T extends TableListCard>({
                 setSortDir(DEFAULT_DIR[key]);
               }}
               aria-label="Ordenar por"
-              className={`${fieldClass} font-semibold`}
+              className={`${fieldClass} h-10 max-w-[7.5rem] px-3 font-semibold md:h-11 md:max-w-none md:px-4`}
             >
               {sortOptions.map((key) => (
                 <option key={key} value={key}>
@@ -357,50 +391,55 @@ export default function ListTableView<T extends TableListCard>({
             <button
               type="button"
               onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-              className="oh-press inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-oh-border bg-oh-surface px-4 text-sm font-semibold text-oh-ink hover:border-oh-ink/30"
-              title="Cambiar dirección"
+              className="oh-press inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-oh-border bg-oh-surface text-sm font-semibold text-oh-ink hover:border-oh-ink/30 md:h-11 md:w-auto md:px-4"
+              title={sortDir === "desc" ? "De mayor a menor (cambiar)" : "De menor a mayor (cambiar)"}
+              aria-label={sortDir === "desc" ? "Orden: de mayor a menor" : "Orden: de menor a mayor"}
             >
               {sortDir === "desc" ? <ArrowDown className="h-4 w-4" aria-hidden /> : <ArrowUp className="h-4 w-4" aria-hidden />}
-              {sortKey === "price"
-                ? sortDir === "desc"
-                  ? "Mayor a menor"
-                  : "Menor a mayor"
-                : sortDir === "desc"
-                  ? "Desc"
-                  : "Asc"}
+              <span className="hidden md:inline">
+                {sortKey === "price"
+                  ? sortDir === "desc"
+                    ? "Mayor a menor"
+                    : "Menor a mayor"
+                  : sortDir === "desc"
+                    ? "Desc"
+                    : "Asc"}
+              </span>
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <input
-              value={minPrice}
-              onChange={(e) => setMinPrice(e.target.value)}
-              inputMode="decimal"
-              type="number"
-              min={0}
-              placeholder="Precio mín."
-              aria-label="Precio mínimo"
-              className={`${fieldClass} w-[7.5rem] font-oh-mono tabular-nums placeholder:font-oh-sans`}
-            />
-            <span className="text-oh-faint" aria-hidden>
-              –
-            </span>
-            <input
-              value={maxPrice}
-              onChange={(e) => setMaxPrice(e.target.value)}
-              inputMode="decimal"
-              type="number"
-              min={0}
-              placeholder="Precio máx."
-              aria-label="Precio máximo"
-              className={`${fieldClass} w-[7.5rem] font-oh-mono tabular-nums placeholder:font-oh-sans`}
-            />
-          </div>
+          {/* Celular: el rango de precio va escondido detrás de este botón */}
+          <button
+            type="button"
+            onClick={() => setShowPrice((v) => !v)}
+            aria-expanded={showPrice}
+            aria-label="Filtrar por precio"
+            title="Filtrar por precio"
+            className={`oh-press relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border md:hidden ${
+              showPrice || priceFiltered
+                ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+                : "border-oh-border bg-oh-surface text-oh-ink"
+            }`}
+          >
+            <SlidersHorizontal className="h-4 w-4" aria-hidden />
+            {priceFiltered ? (
+              <span aria-hidden className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-oh-gold" />
+            ) : null}
+          </button>
+
+          <div className="hidden items-center gap-1.5 md:flex">{priceInputs("w-[7.5rem]")}</div>
         </div>
 
-        <div className="oh-scroll-x -mx-3 flex items-center gap-2 px-3 md:mx-0 md:flex-wrap md:px-0">
+        {showPrice ? <div className="flex items-center gap-1.5 md:hidden">{priceInputs("min-w-0 flex-1")}</div> : null}
+
+        <div className="oh-scroll-x -mx-3 flex items-center gap-1.5 px-3 md:mx-0 md:flex-wrap md:gap-2 md:px-0">
           {statusChips.map((chip) => (
-            <Chip key={chip.key} active={status === chip.key} onClick={() => setStatus(chip.key)}>
+            <Chip
+              key={chip.key}
+              active={status === chip.key}
+              onClick={() => setStatus(chip.key)}
+              className="h-8 px-3 text-[13px] md:h-10 md:px-4 md:text-sm"
+            >
               {chip.label}
               <span className="font-oh-mono text-xs tabular-nums opacity-70">{chip.count}</span>
             </Chip>
@@ -409,9 +448,9 @@ export default function ListTableView<T extends TableListCard>({
             <button
               type="button"
               onClick={clearFilters}
-              className="oh-press h-10 shrink-0 whitespace-nowrap rounded-full px-3 text-sm font-semibold text-oh-subtle underline-offset-4 hover:text-oh-ink hover:underline"
+              className="oh-press h-8 shrink-0 whitespace-nowrap rounded-full px-2 text-[13px] font-semibold text-oh-subtle underline-offset-4 hover:text-oh-ink hover:underline md:h-10 md:px-3 md:text-sm"
             >
-              Limpiar filtros
+              Limpiar
             </button>
           ) : null}
         </div>

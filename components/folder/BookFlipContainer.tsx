@@ -85,6 +85,9 @@ interface BookFlipContainerProps {
   // 🔄 Navigation controls inside folder
   showNavigationButtons?: boolean;
   showMobileNavigationButtons?: boolean;
+  /** Celular: flechas + «3 / 22» DEBAJO de la carpeta (quien la usa deja ~56 px libres abajo). Sin esto van
+   *  encimadas en la orilla de abajo, como antes (agregar cartas). */
+  mobileNavBelow?: boolean;
   onNavigatePrev?: () => void;
   onNavigateNext?: () => void;
   maxNavigablePage?: number;
@@ -155,6 +158,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
   // 🔄 Navigation controls
   showNavigationButtons = false,
   showMobileNavigationButtons = true,
+  mobileNavBelow = false,
   onNavigatePrev,
   onNavigateNext,
   maxNavigablePage,
@@ -500,6 +504,10 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
     onRemoveBackcard,
   ]);
 
+  // Al cambiar de tamaño el libro se vuelve a crear (su key lleva las medidas): que abra en la página
+  // donde ibas, no en la cubierta (antes regresaba al inicio y las flechas quedaban desfasadas).
+  const startPage = currentPage > 0 ? currentPage : showInteriorPage ? 0 : 1;
+
   // Handle page flip events
   const handleFlip = (e: any) => {
     if (onPageChange) {
@@ -544,6 +552,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                   disabled={currentPage <= 0}
                   variant="ghost"
                   size="lg"
+                  aria-label="Páginas anteriores"
                   className="absolute -left-8 top-1/2 -translate-y-1/2 z-30 group
                     oh-press h-14 w-14 rounded-full p-0
                     border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
@@ -563,6 +572,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                   disabled={currentPage >= (maxNavigablePage || totalPages)}
                   variant="ghost"
                   size="lg"
+                  aria-label="Páginas siguientes"
                   className="absolute -right-8 top-1/2 -translate-y-1/2 z-30 group
                     oh-press h-14 w-14 rounded-full p-0
                     border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
@@ -611,40 +621,46 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
             {/* Mobile Navigation Buttons - Premium Design */}
             {dimensions.showSinglePage && showMobileNavigationButtons && (
               <>
-                {/* Navigation Buttons - Bottom with elegant spacing */}
-                <div className="absolute -bottom-8 left-1/2 -translate-x-1/2 flex items-center gap-6 z-30">
+                {/* Abajo de la carpeta (no encima de la última fila): ‹ 3 / 22 › */}
+                <div
+                  className={`absolute left-1/2 z-30 flex -translate-x-1/2 items-center ${
+                    mobileNavBelow ? "top-[calc(100%+12px)] gap-3" : "-bottom-8 gap-6"
+                  }`}
+                >
                   <Button
                     onClick={onNavigatePrev}
                     disabled={currentPage <= 0}
                     variant="ghost"
-                    size="lg"
-                    className="oh-press group h-12 w-12 rounded-full p-0
+                    aria-label="Página anterior"
+                    className="oh-press h-10 w-10 rounded-full p-0
                       border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
                       hover:bg-oh-raised hover:text-oh-gold-ink
                       disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <ChevronLeft
-                      className="!h-5 !w-5"
-                      strokeWidth={2.25}
-                      aria-hidden
-                    />
+                    <ChevronLeft className="!h-5 !w-5" strokeWidth={2.25} aria-hidden />
                   </Button>
-
+                  {mobileNavBelow ? (
+                  <span className="min-w-[4.5rem] whitespace-nowrap text-center font-oh-mono text-[13px] tabular-nums text-oh-subtle">
+                    {currentPage <= 0 ? (
+                      t("folder.cover")
+                    ) : (
+                      <>
+                        <span className="font-semibold text-oh-ink">{currentPage}</span> / {totalPages}
+                      </>
+                    )}
+                  </span>
+                  ) : null}
                   <Button
                     onClick={onNavigateNext}
                     disabled={currentPage >= (maxNavigablePage || totalPages)}
                     variant="ghost"
-                    size="lg"
-                    className="oh-press group h-12 w-12 rounded-full p-0
+                    aria-label="Página siguiente"
+                    className="oh-press h-10 w-10 rounded-full p-0
                       border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
                       hover:bg-oh-raised hover:text-oh-gold-ink
                       disabled:opacity-40 disabled:cursor-not-allowed"
                   >
-                    <ChevronRight
-                      className="!h-5 !w-5"
-                      strokeWidth={2.25}
-                      aria-hidden
-                    />
+                    <ChevronRight className="!h-5 !w-5" strokeWidth={2.25} aria-hidden />
                   </Button>
                 </div>
               </>
@@ -690,7 +706,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                 opacity: isResizing ? 0.7 : 1,
                 transition: "opacity 0.3s ease-in-out",
               }}
-              startPage={showInteriorPage ? 0 : 1}
+              startPage={startPage}
               drawShadow={true}
               flippingTime={600}
               usePortrait={true}
@@ -730,7 +746,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
               mobileScrollSupport={false}
               onFlip={handleFlip}
               className="flipbook-desktop"
-              startPage={showInteriorPage ? 0 : 1}
+              startPage={startPage}
               drawShadow={true}
               flippingTime={600}
               usePortrait={false} // CRITICAL: Horizontal layout for two pages

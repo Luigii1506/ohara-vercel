@@ -1225,19 +1225,22 @@ input[type="number"] {
   .oh-fade {
     animation: oh-fade 0.3s var(--oh-ease) both;
   }
-  /* Presionar (todas las pantallas) + levantar (solo con mouse). */
+  /* Presionar (todas las pantallas) + levantar (solo con mouse).
+     Usan las propiedades `scale` / `translate` (no `transform`): así se SUMAN a los
+     `-translate-y-1/2` de Tailwind. Con `transform` el botón perdía su centrado al
+     presionarlo, brincaba hacia abajo y el clic se perdía (flechas de la carpeta). */
   .oh-press {
-    transition: transform 0.15s var(--oh-ease), box-shadow 0.25s var(--oh-ease), background-color 0.2s, border-color 0.2s, color 0.2s;
+    transition: scale 0.15s var(--oh-ease), box-shadow 0.25s var(--oh-ease), background-color 0.2s, border-color 0.2s, color 0.2s;
   }
   .oh-press:active {
-    transform: scale(0.97);
+    scale: 0.97;
   }
   @media (hover: hover) {
     .oh-lift {
-      transition: transform 0.3s var(--oh-ease), box-shadow 0.3s var(--oh-ease), border-color 0.3s;
+      transition: translate 0.3s var(--oh-ease), box-shadow 0.3s var(--oh-ease), border-color 0.3s;
     }
     .oh-lift:hover {
-      transform: translateY(-4px);
+      translate: 0 -4px;
       box-shadow: 0 18px 40px -18px rgb(var(--oh-shadow) / var(--oh-shadow-b));
     }
     :root[data-theme="noche"] .oh-lift:hover {
@@ -1353,7 +1356,8 @@ input[type="number"] {
     }
     .oh-press, .oh-lift, .oh-lift:hover, .oh-press:active {
       transition: none !important;
-      transform: none !important;
+      scale: none !important;
+      translate: none !important;
     }
     .group:hover .oh-sheen::after, .oh-sheen:hover::after {
       animation: none !important;

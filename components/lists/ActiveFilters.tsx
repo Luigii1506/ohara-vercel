@@ -1,9 +1,7 @@
 "use client";
 
 import React from "react";
-import { X, Filter } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Button, Chip } from "@/components/oh";
 
 interface ActiveFiltersProps {
   searchTerm: string;
@@ -25,6 +23,7 @@ interface ActiveFiltersProps {
   onClearAll: () => void;
 }
 
+// Colores de las carpetas (datos, no tema): la muestra del chip.
 const colorMap: Record<string, { label: string; color: string }> = {
   red: { label: "Rojo", color: "#ef4444" },
   blue: { label: "Azul", color: "#3b82f6" },
@@ -106,130 +105,34 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
 
   if (!hasActiveFilters) return null;
 
+  const chip = (key: string, label: React.ReactNode, onRemove: () => void, swatch?: string) => (
+    <Chip key={key} active onRemove={onRemove} title="Quitar filtro">
+      {swatch ? <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: swatch }} /> : null}
+      {label}
+    </Chip>
+  );
+
+  // Celular: una fila que se desliza. Escritorio: se acomodan en varias filas.
   return (
-    <div className="mb-4 sm:mb-6">
-      <div className="flex items-center gap-2 mb-3">
-        <Filter className="w-4 h-4 text-slate-500" />
-        <span className="text-sm font-medium text-slate-700">Filtros activos:</span>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onClearAll}
-          className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 ml-auto"
-        >
-          Limpiar todo
-        </Button>
+    <div className="oh-fade mb-5 flex items-center gap-2">
+      <div className="oh-scroll-x -mx-4 flex min-w-0 flex-1 items-center gap-2 px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+        {searchTerm.trim() !== "" &&
+          chip("search", `Buscar: ${searchTerm.length > 20 ? `${searchTerm.slice(0, 20)}…` : searchTerm}`, onClearSearch)}
+        {selectedType !== "all" && chip("type", typeLabels[selectedType] || selectedType, onClearType)}
+        {selectedPurpose !== "all" && chip("purpose", purposeLabels[selectedPurpose] || selectedPurpose, onClearPurpose)}
+        {selectedVisibility !== "all" &&
+          chip("visibility", visibilityLabels[selectedVisibility] || selectedVisibility, onClearVisibility)}
+        {selectedStatus !== "all" && chip("status", statusLabels[selectedStatus] || selectedStatus, onClearStatus)}
+        {selectedColors.map((color) =>
+          chip(`color-${color}`, colorMap[color]?.label || color, () => onClearColor(color), colorMap[color]?.color),
+        )}
+        {selectedCardsRange !== "all" &&
+          chip("range", cardsRangeLabels[selectedCardsRange] || selectedCardsRange, onClearCardsRange)}
+        {sortBy !== "date-desc" && chip("sort", `Orden: ${sortLabels[sortBy] || sortBy}`, onClearSort)}
       </div>
-
-      <div className="flex flex-wrap gap-2">
-        {/* Search term */}
-        {searchTerm.trim() !== "" && (
-          <Badge
-            variant="secondary"
-            className="px-3 py-1.5 text-sm bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 cursor-pointer transition-colors"
-            onClick={onClearSearch}
-          >
-            Buscar: {searchTerm.length > 20 ? `${searchTerm.slice(0, 20)}...` : searchTerm}
-            <X className="w-3 h-3 ml-2" />
-          </Badge>
-        )}
-
-        {/* Type */}
-        {selectedType !== "all" && (
-          <Badge
-            variant="secondary"
-            className="px-3 py-1.5 text-sm bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 cursor-pointer transition-colors"
-            onClick={onClearType}
-          >
-            {typeLabels[selectedType] || selectedType}
-            <X className="w-3 h-3 ml-2" />
-          </Badge>
-        )}
-
-        {selectedPurpose !== "all" && (
-          <Badge
-            variant="secondary"
-            className="px-3 py-1.5 text-sm bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 cursor-pointer transition-colors"
-            onClick={onClearPurpose}
-          >
-            {purposeLabels[selectedPurpose] || selectedPurpose}
-            <X className="w-3 h-3 ml-2" />
-          </Badge>
-        )}
-
-        {/* Visibility */}
-        {selectedVisibility !== "all" && (
-          <Badge
-            variant="secondary"
-            className="px-3 py-1.5 text-sm bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer transition-colors"
-            onClick={onClearVisibility}
-          >
-            {visibilityLabels[selectedVisibility] || selectedVisibility}
-            <X className="w-3 h-3 ml-2" />
-          </Badge>
-        )}
-
-        {/* Status */}
-        {selectedStatus !== "all" && (
-          <Badge
-            variant="secondary"
-            className="px-3 py-1.5 text-sm bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 cursor-pointer transition-colors"
-            onClick={onClearStatus}
-          >
-            {statusLabels[selectedStatus] || selectedStatus}
-            <X className="w-3 h-3 ml-2" />
-          </Badge>
-        )}
-
-        {/* Colors */}
-        {selectedColors.map((color) => {
-          const colorInfo = colorMap[color];
-          return (
-            <Badge
-              key={color}
-              variant="secondary"
-              className="px-3 py-1.5 text-sm border hover:opacity-80 cursor-pointer transition-opacity"
-              style={{
-                backgroundColor: `${colorInfo?.color}15`,
-                borderColor: `${colorInfo?.color}40`,
-                color: colorInfo?.color,
-              }}
-              onClick={() => onClearColor(color)}
-            >
-              <span
-                className="w-2 h-2 rounded-full mr-2"
-                style={{ backgroundColor: colorInfo?.color }}
-              />
-              {colorInfo?.label || color}
-              <X className="w-3 h-3 ml-2" />
-            </Badge>
-          );
-        })}
-
-        {/* Cards range */}
-        {selectedCardsRange !== "all" && (
-          <Badge
-            variant="secondary"
-            className="px-3 py-1.5 text-sm bg-cyan-50 text-cyan-700 border border-cyan-200 hover:bg-cyan-100 cursor-pointer transition-colors"
-            onClick={onClearCardsRange}
-          >
-            {cardsRangeLabels[selectedCardsRange] || selectedCardsRange}
-            <X className="w-3 h-3 ml-2" />
-          </Badge>
-        )}
-
-        {/* Sort */}
-        {sortBy !== "date-desc" && (
-          <Badge
-            variant="secondary"
-            className="px-3 py-1.5 text-sm bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 cursor-pointer transition-colors"
-            onClick={onClearSort}
-          >
-            Orden: {sortLabels[sortBy] || sortBy}
-            <X className="w-3 h-3 ml-2" />
-          </Badge>
-        )}
-      </div>
+      <Button variant="ghost" size="sm" onClick={onClearAll} className="h-10 shrink-0 text-oh-live hover:bg-oh-live-soft">
+        Limpiar todo
+      </Button>
     </div>
   );
 };

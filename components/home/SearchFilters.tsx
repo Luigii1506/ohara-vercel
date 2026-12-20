@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { Check } from "lucide-react";
 import MultiSelect, { Option } from "../MultiSelect";
 import { oneLabel } from "../filterLabel";
 import DropdownSearch, { type DropdownSearchHandle } from "../DropdownSearch";
@@ -135,7 +136,7 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
           }
         >
           <div
-            className={"flex gap-2 justify-start h-full flex-wrap items-center"}
+            className={"flex h-full flex-wrap items-center justify-start gap-2 font-oh-sans text-oh-ink"}
           >
             {/* Code */}
 
@@ -322,22 +323,25 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
             {setStandardLegalOnly && (
               <button
                 type="button"
+                aria-pressed={!!standardLegalOnly}
                 onClick={() => setStandardLegalOnly(!standardLegalOnly)}
                 className={
-                  "flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors " +
+                  "oh-press flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold " +
                   (standardLegalOnly
-                    ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-700"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")
+                    ? "border-transparent bg-oh-gold-soft text-oh-gold-ink hover:brightness-95"
+                    : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30 hover:bg-oh-muted/60")
                 }
               >
                 <span
                   className={
-                    "h-3.5 w-3.5 rounded border " +
+                    "flex h-4 w-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-200 " +
                     (standardLegalOnly
-                      ? "border-emerald-500 bg-emerald-500"
-                      : "border-slate-300")
+                      ? "border-oh-primary bg-oh-primary text-oh-on-primary"
+                      : "border-oh-border bg-oh-surface")
                   }
-                />
+                >
+                  {standardLegalOnly ? <Check className="h-3 w-3" aria-hidden /> : null}
+                </span>
                 Solo legal
               </button>
             )}

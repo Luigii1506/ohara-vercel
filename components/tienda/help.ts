@@ -8,13 +8,6 @@ import type { HelpContent } from "@/components/shop/kit";
 
 export type HelpKey = "live" | "carpetas" | "mystery" | "compras" | "envio" | "intercambios" | "ranking";
 
-const LIME = "#E0FF1A";
-const YELLOW = "#FFE600";
-const RED = "#FF3B3B";
-const PURPLE = "#A855F7";
-const SKY = "#38BDF8";
-const MINT = "#34D399";
-
 export const HELP: Record<HelpKey, (ctx: { priceMxn: number | null }) => HelpContent> = {
   live: () => ({
     title: "Comprar en el live",
@@ -26,8 +19,8 @@ export const HELP: Record<HelpKey, (ctx: { priceMxn: number | null }) => HelpCon
       "Te enviamos lo que te salió a la dirección de tu pedido de Palmstreet. Si nos falta algún dato (teléfono, colonia o número), te lo pedimos.",
     ],
     terms: [
-      { label: "VIP", text: "Suscriptores de Ohara en Palmstreet: su compra pasa al frente de la fila.", color: YELLOW, dark: true },
-      { label: "Fila", text: "El orden en que abrimos las compras. Sale en pantalla durante el live.", color: LIME, dark: true },
+      { label: "VIP", text: "Suscriptores de Ohara en Palmstreet: su compra pasa al frente de la fila.", tone: "warn" },
+      { label: "Fila", text: "El orden en que abrimos las compras. Sale en pantalla durante el live.", tone: "gold" },
     ],
     notes: [
       "¿No estamos en vivo ahorita? Sigue a Ohara TCG en Palmstreet y te avisa cuando empecemos.",
@@ -47,10 +40,10 @@ export const HELP: Record<HelpKey, (ctx: { priceMxn: number | null }) => HelpCon
       "Cuando se aprueba el pago, la carta dice «Pagada · ¡es tuya!» y la empacamos para enviártela.",
     ],
     terms: [
-      { label: "En tu carrito", text: "La elegiste tú. Todavía no está apartada: se aparta al pagar.", color: LIME, dark: true },
-      { label: "Vendiéndose", text: "Alguien la está pagando en este momento. Si no termina, vuelve a estar libre.", color: YELLOW, dark: true },
-      { label: "Reservada", text: "Está apartada para otra cosa y no está a la venta.", color: PURPLE },
-      { label: "Vendida", text: "Ya tiene dueño.", color: RED },
+      { label: "En tu carrito", text: "La elegiste tú. Todavía no está apartada: se aparta al pagar.", tone: "gold" },
+      { label: "Vendiéndose", text: "Alguien la está pagando en este momento. Si no termina, vuelve a estar libre.", tone: "warn" },
+      { label: "Reservada", text: "Está apartada para otra cosa y no está a la venta.", tone: "neutral" },
+      { label: "Vendida", text: "Ya tiene dueño.", tone: "live" },
     ],
     notes: [
       "No aceptamos efectivo (OXXO): el pago tiene que ser al momento para no dejar cartas apartadas por días.",
@@ -70,8 +63,8 @@ export const HELP: Record<HelpKey, (ctx: { priceMxn: number | null }) => HelpCon
       "En «¿Qué le tocó a cada quien?» ves todas las cartas que han salido. Busca tu usuario para ver las tuyas.",
     ],
     terms: [
-      { label: "🔥 Hit", text: "Carta que vale 3 veces o más lo que cuesta el sobre.", color: RED },
-      { label: "Quedan N", text: "Cartas que siguen dentro. Las que ya salieron no vuelven a salir.", color: PURPLE },
+      { label: "Hit", text: "Carta que vale 3 veces o más lo que cuesta el sobre.", tone: "gold" },
+      { label: "Quedan N", text: "Cartas que siguen dentro. Las que ya salieron no vuelven a salir.", tone: "neutral" },
     ],
     notes: [
       "El valor es aproximado: el precio de mercado de TCGplayer pasado a pesos.",
@@ -104,10 +97,10 @@ export const HELP: Record<HelpKey, (ctx: { priceMxn: number | null }) => HelpCon
       "En «Mis intercambios» ves los que diste, los que te dieron y en qué van.",
     ],
     terms: [
-      { label: "Pendiente", text: "Ya nos llegó y todavía no lo revisamos. Mientras, lo puedes cancelar.", color: YELLOW, dark: true },
-      { label: "Aceptado", text: "Lo revisamos y va a salir con las compras de quien recibe.", color: SKY, dark: true },
-      { label: "Empacado", text: "Ya está en el paquete de quien recibe.", color: MINT, dark: true },
-      { label: "Rechazado", text: "No se pudo hacer. Escríbenos si tienes dudas.", color: RED },
+      { label: "Pendiente", text: "Ya nos llegó y todavía no lo revisamos. Mientras, lo puedes cancelar.", tone: "warn" },
+      { label: "Aceptado", text: "Lo revisamos y va a salir con las compras de quien recibe.", tone: "neutral" },
+      { label: "Empacado", text: "Ya está en el paquete de quien recibe.", tone: "ok" },
+      { label: "Rechazado", text: "No se pudo hacer. Escríbenos si tienes dudas.", tone: "live" },
     ],
     notes: [
       "En el live también puedes escribir en el chat: !cambio OP12-004 @usuario",
@@ -124,8 +117,8 @@ export const HELP: Record<HelpKey, (ctx: { priceMxn: number | null }) => HelpCon
       "Cada lunes sale el ranking de la semana que acaba de terminar. Lo que compras esta semana cuenta para el del próximo lunes.",
     ],
     terms: [
-      { label: "Rey de los Piratas", text: "El que más compró en la semana. Solo hay uno.", color: YELLOW, dark: true },
-      { label: "Yonko", text: "Los Cuatro Emperadores: del 2.º al 5.º lugar.", color: RED },
+      { label: "Rey de los Piratas", text: "El que más compró en la semana. Solo hay uno.", tone: "gold" },
+      { label: "Yonko", text: "Los Cuatro Emperadores: del 2.º al 5.º lugar.", tone: "neutral" },
     ],
     notes: [
       "Aparece tu usuario de Palmstreet y tu foto. Nunca mostramos cuánto compraste.",

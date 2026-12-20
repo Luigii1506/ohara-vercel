@@ -24,7 +24,17 @@ export default function ClientLayout({
   // Ohara Studio trae su propio marco (barra lateral): sin la navegación de cartas.
   const isStudioPage = pathname === "/studio" || pathname.startsWith("/studio/");
 
-  if (isLoginPage || isSellerPage || isUserStorePage || isOverlayPage || isStudioPage) {
+  const outsideTheme = isLoginPage || isSellerPage || isUserStorePage || isOverlayPage || isStudioPage;
+  // Al navegar SIN recargar de una página pública en Noche a Studio/overlay, el tema se quedaría puesto en <html>:
+  // se quita aquí (ThemeProvider lo vuelve a poner al regresar).
+  React.useEffect(() => {
+    if (!outsideTheme) return;
+    const root = document.documentElement;
+    root.removeAttribute("data-theme");
+    root.style.colorScheme = "";
+  }, [outsideTheme]);
+
+  if (outsideTheme) {
     return (
       <RegionProvider>
         <I18nProvider>{children}</I18nProvider>

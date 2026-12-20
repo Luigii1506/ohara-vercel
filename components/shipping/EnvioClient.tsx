@@ -120,7 +120,7 @@ function OpenEnvio() {
     return (
       <Shell>
         <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-oh-subtle" />
         </div>
       </Shell>
     );
@@ -153,7 +153,7 @@ function OpenEnvio() {
               para un registro viejo que la traía. Si se cambió de casa, la cambia en Palmstreet. */}
           {where === "other" ? (
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-bold text-slate-600">¿A dónde te lo mandamos?</span>
+            <span className="text-xs font-bold text-oh-subtle">¿A dónde te lo mandamos?</span>
             <div className="grid gap-2">
               <WhereOption
                 active={(where as Where) === "palmstreet"}
@@ -170,7 +170,7 @@ function OpenEnvio() {
             </div>
           </div>
           ) : (
-            <p className="block rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
+            <p className="block rounded-2xl bg-oh-muted p-3 text-xs text-oh-subtle">
               Te lo mandamos a la dirección de tu pedido en Palmstreet (si ya la tenemos, usamos esa). ¿Te cambiaste de casa? Cámbiala en
               Palmstreet.
             </p>
@@ -251,7 +251,7 @@ function OpenEnvio() {
             <AddressFields value={address} onChange={setAddress} errors={errors} emailRequired officialOnly />
           )}
 
-          {error ? <p className="block shop-pop rounded-xl bg-[#FF3B3B] p-3 text-sm font-black text-white">{error}</p> : null}
+          {error ? <p className="block shop-pop rounded-xl bg-oh-live-soft p-3 text-sm font-semibold text-oh-live">{error}</p> : null}
           <button type="button" onClick={review} className={`${btnInk} h-12`}>
             Revisar
           </button>
@@ -260,14 +260,14 @@ function OpenEnvio() {
 
       {step === "review" ? (
         <section className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2 rounded-2xl bg-neutral-100 p-4">
-            <span className="text-xs font-bold uppercase tracking-wide text-slate-400">Confirma que esté bien</span>
-            <span className="text-sm text-slate-600">
+          <div className="flex flex-col gap-2 rounded-2xl bg-oh-muted p-4">
+            <span className="text-xs font-bold uppercase tracking-wide text-oh-subtle">Confirma que esté bien</span>
+            <span className="text-sm text-oh-subtle">
               Palmstreet: <b>@{cleanUser}</b>
             </span>
             {where === "palmstreet" ? <ExtrasSummary extras={extras} /> : <AddressSummary address={address} />}
           </div>
-          {error ? <p className="block shop-pop rounded-xl bg-[#FF3B3B] p-3 text-sm font-black text-white">{error}</p> : null}
+          {error ? <p className="block shop-pop rounded-xl bg-oh-live-soft p-3 text-sm font-semibold text-oh-live">{error}</p> : null}
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setStep("form")} className={`${btnGhost} h-12`}>
               Corregir
@@ -286,7 +286,7 @@ function OpenEnvio() {
 
       {step === "done" ? (
         <section className="flex flex-col gap-4">
-          <div className="shop-pop flex items-start gap-3 rounded-2xl bg-[#34D399] p-4 text-[#0E0E0E] ring-2 ring-[#0E0E0E]">
+          <div className="shop-pop flex items-start gap-3 rounded-2xl bg-oh-ok-soft p-4 text-oh-ink ring-1 ring-oh-ok/30">
             <PackageCheck className="mt-0.5 h-5 w-5 shrink-0" />
             <div className="flex flex-col gap-0.5">
               <span className="font-black">¡Listo! Ya tenemos tus datos.</span>
@@ -297,23 +297,23 @@ function OpenEnvio() {
               </span>
             </div>
           </div>
-          <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-4">
+          <div className="flex flex-col gap-2 rounded-2xl border border-oh-border p-4">
             {where === "palmstreet" ? (
               <>
-                <span className="text-sm text-slate-600">Enviamos a la dirección de tu pedido en Palmstreet con:</span>
+                <span className="text-sm text-oh-subtle">Enviamos a la dirección de tu pedido en Palmstreet con:</span>
                 <ExtrasSummary extras={extras} />
               </>
             ) : (
               <AddressSummary address={address} />
             )}
-            <button type="button" onClick={() => setStep("form")} className="self-start text-sm font-black text-neutral-900 underline decoration-[#E0FF1A] decoration-4 underline-offset-4 hover:decoration-[#0E0E0E]">
+            <button type="button" onClick={() => setStep("form")} className="self-start text-sm font-black text-oh-ink underline decoration-oh-gold decoration-4 underline-offset-4 hover:decoration-oh-ink">
               Cambiar mis datos
             </button>
           </div>
         </section>
       ) : null}
 
-      <p className="flex items-start gap-2 text-xs font-semibold text-neutral-500">
+      <p className="flex items-start gap-2 text-xs font-semibold text-oh-subtle">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
         Tus datos solo los usa Ohara TCG para enviarte tus compras. No se publican ni se comparten fuera de la paquetería.
       </p>
@@ -328,19 +328,19 @@ function WhereOption({ active, onClick, title, hint }: { active: boolean; onClic
       onClick={onClick}
       aria-pressed={active}
       className={`flex items-start gap-3 rounded-2xl border p-3 text-left transition ${
-        active ? "border-slate-900 bg-slate-900/[0.03] ring-1 ring-slate-900" : "border-slate-200 bg-white hover:border-slate-300"
+        active ? "border-oh-ink bg-oh-muted ring-1 ring-oh-ink" : "border-oh-border bg-oh-surface hover:border-oh-ink/30"
       }`}
     >
       <span
         className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
-          active ? "border-slate-900 bg-slate-900" : "border-slate-300"
+          active ? "border-oh-primary bg-oh-primary" : "border-oh-border"
         }`}
       >
-        {active ? <span className="h-2 w-2 rounded-full bg-white" /> : null}
+        {active ? <span className="h-2 w-2 rounded-full bg-oh-on-primary" /> : null}
       </span>
       <span className="flex flex-col">
-        <span className="text-sm font-bold text-slate-900">{title}</span>
-        <span className="text-xs text-slate-500">{hint}</span>
+        <span className="text-sm font-bold text-oh-ink">{title}</span>
+        <span className="text-xs text-oh-subtle">{hint}</span>
       </span>
     </button>
   );
@@ -363,8 +363,8 @@ function ExtrasSummary({ extras }: { extras: Extras }) {
         .filter(([, value]) => value.trim())
         .map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="text-slate-500">{label}</dt>
-            <dd className="font-semibold text-slate-900">{value}</dd>
+            <dt className="text-oh-subtle">{label}</dt>
+            <dd className="font-semibold text-oh-ink">{value}</dd>
           </div>
         ))}
     </dl>
@@ -374,9 +374,9 @@ function ExtrasSummary({ extras }: { extras: Extras }) {
 function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-sm font-black text-neutral-800">{label}</span>
+      <span className="text-sm font-black text-oh-ink">{label}</span>
       {children}
-      {hint && !error ? <span className="text-xs font-semibold text-neutral-500">{hint}</span> : null}
+      {hint && !error ? <span className="text-xs font-semibold text-oh-subtle">{hint}</span> : null}
       {error ? <span className="shop-pop text-xs font-black text-[#e11d48]">{error}</span> : null}
     </label>
   );

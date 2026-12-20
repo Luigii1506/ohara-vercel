@@ -160,7 +160,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
     return (
       <Shell>
         <div className="flex justify-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-oh-subtle" />
         </div>
       </Shell>
     );
@@ -168,7 +168,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
   if (fatal || !info) {
     return (
       <Shell>
-        <p className="block rounded-xl bg-[#FF3B3B] p-4 text-sm font-black text-white">{fatal ?? "Link no válido."}</p>
+        <p className="block rounded-xl bg-oh-live-soft p-4 text-sm font-semibold text-oh-live">{fatal ?? "Link no válido."}</p>
       </Shell>
     );
   }
@@ -187,10 +187,10 @@ export default function PersonalEnvio({ token }: { token: string }) {
             : "Revisa que estos sean tus datos de envío."
       }
     >
-      {error ? <p className="block shop-pop rounded-xl bg-[#FF3B3B] p-3 text-sm font-black text-white">{error}</p> : null}
+      {error ? <p className="block shop-pop rounded-xl bg-oh-live-soft p-3 text-sm font-semibold text-oh-live">{error}</p> : null}
 
       {step === "done" ? (
-        <div className="shop-pop flex items-start gap-3 rounded-2xl bg-[#34D399] p-4 text-[#0E0E0E] ring-2 ring-[#0E0E0E]">
+        <div className="shop-pop flex items-start gap-3 rounded-2xl bg-oh-ok-soft p-4 text-oh-ink ring-1 ring-oh-ok/30">
           <PackageCheck className="mt-0.5 h-5 w-5 shrink-0" />
           <div className="flex flex-col gap-0.5">
             <span className="font-black">¡Listo! Tus datos quedaron guardados.</span>
@@ -201,17 +201,17 @@ export default function PersonalEnvio({ token }: { token: string }) {
 
       {(step === "summary" || step === "done") && m ? (
         <section className="flex flex-col gap-3">
-          <div className="flex flex-col gap-2 rounded-2xl bg-neutral-100 p-4">
-            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">
+          <div className="flex flex-col gap-2 rounded-2xl bg-oh-muted p-4">
+            <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-oh-subtle">
               <Lock className="h-3.5 w-3.5" /> Tapados para cuidar tus datos
             </span>
             <MaskedRows masked={m} missing={step === "done" ? [] : info.missing} />
             {info.source === "palmstreet" && step === "summary" ? (
-              <span className="text-xs text-slate-500">Los tomamos de tu pedido en Palmstreet.</span>
+              <span className="text-xs text-oh-subtle">Los tomamos de tu pedido en Palmstreet.</span>
             ) : null}
           </div>
           {step === "summary" && info.missing.length ? (
-            <p className="block text-sm text-slate-600">
+            <p className="block text-sm text-oh-subtle">
               Solo nos falta <b>{info.missing.map((k) => MISSING_LABEL[k]).join(" y ")}</b>.
             </p>
           ) : null}
@@ -227,7 +227,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
                 Sí, son mis datos
               </button>
               {info.fromPalmstreet ? (
-                <p className="block rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">
+                <p className="block rounded-2xl bg-oh-muted p-3 text-xs text-oh-subtle">
                   ¿Te cambiaste de casa? Cambia tu dirección en Palmstreet y aquí se actualiza sola.
                 </p>
               ) : (
@@ -246,9 +246,9 @@ export default function PersonalEnvio({ token }: { token: string }) {
               )}
             </div>
           ) : info.fromPalmstreet ? (
-            <p className="block text-xs text-slate-500">¿Te cambiaste de casa? Cambia tu dirección en Palmstreet y aquí se actualiza sola.</p>
+            <p className="block text-xs text-oh-subtle">¿Te cambiaste de casa? Cambia tu dirección en Palmstreet y aquí se actualiza sola.</p>
           ) : (
-            <button type="button" onClick={() => setStep("form")} className="self-start text-sm font-black text-neutral-900 underline decoration-[#E0FF1A] decoration-4 underline-offset-4 hover:decoration-[#0E0E0E]">
+            <button type="button" onClick={() => setStep("form")} className="self-start text-sm font-black text-oh-ink underline decoration-oh-gold decoration-4 underline-offset-4 hover:decoration-oh-ink">
               Cambiar mis datos
             </button>
           )}
@@ -324,7 +324,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
                 </select>
               ) : null}
               {info.colonias.length ? (
-                <span className="mt-1 block text-xs text-slate-500">¿No aparece tu colonia? Escríbenos: puede que tu código postal esté mal.</span>
+                <span className="mt-1 block text-xs text-oh-subtle">¿No aparece tu colonia? Escríbenos: puede que tu código postal esté mal.</span>
               ) : (
                 <input
                   value={extra.coloniaOther}
@@ -373,7 +373,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
       {step === "form" ? (
         <section className="flex flex-col gap-4">
           {info.source === "saved" ? (
-            <p className="block rounded-2xl bg-amber-50 p-3 text-xs text-amber-900">
+            <p className="block rounded-2xl bg-oh-warn-soft p-3 text-xs text-oh-warn">
               Escribe tu dirección completa. Por seguridad, Ohara revisa los cambios antes de tu siguiente envío.
             </p>
           ) : null}
@@ -395,8 +395,8 @@ export default function PersonalEnvio({ token }: { token: string }) {
 
       {step === "review" ? (
         <section className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2 rounded-2xl bg-neutral-100 p-4">
-            <span className="text-xs font-bold uppercase tracking-wide text-slate-400">Confirma que esté bien</span>
+          <div className="flex flex-col gap-2 rounded-2xl bg-oh-muted p-4">
+            <span className="text-xs font-bold uppercase tracking-wide text-oh-subtle">Confirma que esté bien</span>
             <AddressSummary address={address} />
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -415,7 +415,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
         </section>
       ) : null}
 
-      <p className="flex items-start gap-2 text-xs font-semibold text-neutral-500">
+      <p className="flex items-start gap-2 text-xs font-semibold text-oh-subtle">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
         Este link es solo tuyo: no lo compartas. Tus datos solo los usa Ohara TCG para enviarte tus compras y nunca se muestran completos aquí.
       </p>
@@ -439,8 +439,8 @@ function MaskedRows({ masked: m, missing }: { masked: MaskedAddress; missing: Mi
         .filter(([label, value]) => value || label === "Teléfono" || label === "Colonia" || label === "Recibe" || label === "Correo" || label === "Calle")
         .map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="text-slate-500">{label}</dt>
-            <dd className={value ? "font-semibold text-slate-900" : "font-semibold text-amber-700"}>{value ?? "Falta"}</dd>
+            <dt className="text-oh-subtle">{label}</dt>
+            <dd className={value ? "font-semibold text-oh-ink" : "font-semibold text-oh-warn"}>{value ?? "Falta"}</dd>
           </div>
         ))}
     </dl>
@@ -450,9 +450,9 @@ function MaskedRows({ masked: m, missing }: { masked: MaskedAddress; missing: Mi
 function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-sm font-black text-neutral-800">{label}</span>
+      <span className="text-sm font-black text-oh-ink">{label}</span>
       {children}
-      {hint && !error ? <span className="text-xs font-semibold text-neutral-500">{hint}</span> : null}
+      {hint && !error ? <span className="text-xs font-semibold text-oh-subtle">{hint}</span> : null}
       {error ? <span className="shop-pop text-xs font-black text-[#e11d48]">{error}</span> : null}
     </label>
   );

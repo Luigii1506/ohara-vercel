@@ -305,11 +305,11 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
   const suggestionsDropdown =
     suggestionsEndpoint && isSuggestionsOpen && suggestions.length > 0 ? (
       <div
-        className="fixed z-[100000] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl"
+        className="oh-fade fixed z-[100000] overflow-hidden rounded-2xl border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop"
         style={floatingStyle}
       >
-        <div className="border-b border-slate-100 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-          Set Names
+        <div className="border-b border-oh-border/70 px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-oh-subtle">
+          Sets
         </div>
         <div className="max-h-72 overflow-y-auto py-1">
           {suggestions.map((suggestion, index) => {
@@ -322,10 +322,10 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
                   event.preventDefault();
                   handleSuggestionSelect(suggestion);
                 }}
-                className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors ${
+                className={`flex min-h-[44px] w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition-colors ${
                   isActive
-                    ? "bg-blue-50 text-slate-900"
-                    : "text-slate-700 hover:bg-slate-50"
+                    ? "bg-oh-gold-soft text-oh-gold-ink"
+                    : "text-oh-ink hover:bg-oh-muted"
                 }`}
               >
                 <span className="block text-sm font-medium leading-5 whitespace-normal break-words">
@@ -344,20 +344,22 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
     inputValue.trim().length >= 2 &&
     suggestions.length === 0 ? (
       <div
-        className="fixed z-[100000] rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-500 shadow-lg"
+        className="fixed z-[100000] flex items-center gap-2 rounded-2xl border border-oh-border bg-oh-raised px-3.5 py-2.5 font-oh-sans text-sm text-oh-subtle shadow-oh-pop"
         style={floatingStyle}
       >
-        Searching set names...
+        <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
+        Buscando sets…
       </div>
     ) : null;
 
   return (
-    <div className="flex w-full max-w-4xl rounded-lg bg-white border border-gray-200 shadow-sm">
-      <div className="relative flex-1 flex items-center gap-2 p-1">
+    <div className="flex w-full max-w-4xl rounded-full border border-oh-border bg-oh-surface shadow-oh-xs transition-colors focus-within:border-oh-gold/70 focus-within:ring-4 focus-within:ring-oh-gold/15">
+      <div className="relative flex flex-1 items-center gap-1 p-1">
         <div ref={wrapperRef} className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-oh-faint" aria-hidden />
           <Input
             ref={inputRef}
-            className="h-10 border-0 pl-4 pr-10 w-full focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="h-10 w-full rounded-full border-0 bg-transparent pl-10 pr-10 text-base text-oh-ink placeholder:text-oh-faint focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
             placeholder={placeholder}
             type="text"
             value={inputValue}
@@ -388,10 +390,10 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
               size="icon"
               variant="ghost"
               onClick={handleClear}
-              className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 rounded-md hover:bg-gray-100 transition-colors"
+              className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2 rounded-full text-oh-subtle transition-colors hover:bg-oh-muted hover:text-oh-ink"
               title="Limpiar búsqueda"
             >
-              <X className="h-4 w-4 text-gray-500" />
+              <X className="h-4 w-4" aria-hidden />
               <span className="sr-only">Limpiar búsqueda</span>
             </Button>
           )}
@@ -399,10 +401,11 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
         <Button
           type="button"
           onClick={handleSearch}
-          className="h-10 px-4 bg-blue-500 hover:bg-blue-600 text-white font-medium rounded-lg shadow-sm hover:shadow-md transition-all flex items-center gap-2"
+          className="oh-press flex h-10 items-center gap-2 rounded-full bg-oh-primary px-4 font-semibold text-oh-on-primary shadow-none transition-opacity hover:bg-oh-primary hover:opacity-90"
           title="Buscar"
+          aria-label="Buscar"
         >
-          <Search className="h-4 w-4" />
+          <Search className="h-4 w-4" aria-hidden />
           <span className="hidden sm:inline">Buscar</span>
         </Button>
       </div>

@@ -1,0 +1,74 @@
+"use client";
+
+import { MoreHorizontal } from "lucide-react";
+import { ActionMenu, Badge, IconButton } from "@/components/oh";
+import {
+  FolderSwatch,
+  SharedByLine,
+  VisibilityBadgeIcon,
+  useCollectionCardModel,
+  type CollectionCardProps,
+} from "@/components/lists/CollectionCard.shared";
+
+/**
+ * Celular: fila de ancho completo. Toda la tarjeta abre la carpeta; ⋯ (44 px) abre la hoja de acciones.
+ */
+export function CollectionCardMobile(props: CollectionCardProps) {
+  const { list, onView, index = 0 } = props;
+  const model = useCollectionCardModel(props);
+
+  return (
+    <div className="oh-rise" style={{ "--i": index } as React.CSSProperties}>
+      <div className="oh-press relative flex items-center gap-3.5 rounded-2xl border border-oh-border bg-oh-surface p-3.5 pr-2 shadow-oh-xs">
+        {/* Toda la tarjeta se toca (botón que la cubre; el ⋯ queda encima). */}
+        <button
+          type="button"
+          onClick={() => onView(list)}
+          aria-label={`Abrir ${list.name}`}
+          className="absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
+        />
+        <FolderSwatch color={list.color} className="pointer-events-none relative" />
+
+        <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col gap-1">
+          <h3 className="truncate text-base font-semibold leading-tight text-oh-ink">{list.name}</h3>
+          <p className="flex min-w-0 items-baseline gap-1.5 text-[13px] text-oh-subtle">
+            <span className="shrink-0">
+              <span className="font-oh-mono tabular-nums">{model.cardCount}</span> cartas
+            </span>
+            {model.value ? (
+              <>
+                <span aria-hidden className="text-oh-faint">
+                  ·
+                </span>
+                <span className="truncate font-oh-mono font-semibold tabular-nums text-oh-gold-ink">{model.value}</span>
+              </>
+            ) : null}
+          </p>
+          <div className="flex min-w-0 items-center gap-2 pt-0.5">
+            <Badge className="h-5 shrink-0 px-2 text-[11px]">{model.purposeLabel}</Badge>
+            {!list.isPublic ? (
+              <Badge className="h-5 shrink-0 px-2 text-[11px]">
+                <VisibilityBadgeIcon isPublic={false} /> Privada
+              </Badge>
+            ) : null}
+            {model.sharedBy ? (
+              <SharedByLine owner={model.sharedBy} roleLabel={list.access?.roleLabel} className="text-xs" />
+            ) : null}
+          </div>
+        </div>
+
+        <div className="relative">
+          <ActionMenu
+            title={list.name}
+            items={model.items}
+            trigger={
+              <IconButton aria-label="Más opciones" tone="ghost">
+                <MoreHorizontal className="h-5 w-5" />
+              </IconButton>
+            }
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

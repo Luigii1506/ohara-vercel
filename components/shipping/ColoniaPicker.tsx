@@ -61,11 +61,11 @@ export function ColoniaPicker({
   }, [cp]);
 
   if (cp.length !== 5) {
-    return <span className="text-xs text-slate-400">Escribe tu código postal para ver tus colonias.</span>;
+    return <span className="text-xs text-oh-subtle">Escribe tu código postal para ver tus colonias.</span>;
   }
   if (loading && !info) {
     return (
-      <span className="flex items-center gap-2 text-xs text-slate-400">
+      <span className="flex items-center gap-2 text-xs text-oh-subtle">
         <Loader2 className="h-3.5 w-3.5 animate-spin" /> Buscando colonias…
       </span>
     );
@@ -77,7 +77,7 @@ export function ColoniaPicker({
         <select
           value={colonias.includes(value) ? value : ""}
           onChange={(e) => onChange(e.target.value)}
-          className={`${inputCls} ${error ? "ring-[#FF3B3B]" : ""}`}
+          className={`${inputCls} ${error ? "ring-oh-live" : ""}`}
         >
           <option value="">Elige tu colonia ({colonias.length})…</option>
           {colonias.map((name) => (
@@ -88,14 +88,14 @@ export function ColoniaPicker({
         </select>
       ) : (
         <>
-          <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Escribe tu colonia" className={`${inputCls} ${error ? "ring-[#FF3B3B]" : ""}`} />
-          <span className="block text-xs text-amber-700">No encontramos ese C.P. en el catálogo de Correos: revísalo.</span>
+          <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Escribe tu colonia" className={`${inputCls} ${error ? "ring-oh-live" : ""}`} />
+          <span className="block text-xs text-oh-warn">No encontramos ese C.P. en el catálogo de Correos: revísalo.</span>
         </>
       )}
-      {colonias.length ? <span className="text-xs font-bold text-neutral-500">¿No aparece tu colonia? Revisa tu código postal.</span> : null}
+      {colonias.length ? <span className="text-xs font-bold text-oh-subtle">¿No aparece tu colonia? Revisa tu código postal.</span> : null}
       {info?.found && (info.city || info.state) ? (
-        <span className="flex items-center gap-1 text-xs text-slate-500">
-          <Check className="h-3.5 w-3.5 text-emerald-600" />
+        <span className="flex items-center gap-1 text-xs text-oh-subtle">
+          <Check className="h-3.5 w-3.5 text-oh-ok" />
           {[info.city || info.municipality, info.state].filter(Boolean).join(", ")}
         </span>
       ) : null}

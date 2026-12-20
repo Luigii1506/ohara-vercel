@@ -1,25 +1,19 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ClaimChip } from "@/components/lists/claims/ClaimBadge";
 import type { ClaimBadge } from "@/components/lists/claims/useListClaims";
-import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowUp,
-  ArrowUpDown,
-  LayoutGrid,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, LayoutGrid } from "lucide-react";
+import { Button, Chip, EmptyState, Price, SearchField } from "@/components/oh";
+import { CardStatusBadges } from "@/components/lists/folder-view/CardStatusBadges";
 import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
+import { Badge } from "@/components/oh";
 import type { CardWithCollectionData } from "@/types";
 
 /**
  * Modo lista/tabla de una lista o carpeta (/lists/[id]?view=table).
  * Buscar por nombre/código, filtrar por estado y rango de precio, y ordenar
  * (precio, nombre, código, cantidad, posición en la carpeta).
- * Escritorio: tabla. Móvil: filas compactas.
+ * Escritorio: tabla de verdad. Celular: tarjetas apiladas (docs/DESIGN_NOIR_ORO.md §1).
  */
 
 export interface TableListCard {
@@ -62,6 +56,8 @@ type Props<T extends TableListCard> = {
   actions?: ReactNode;
   /** El valor total solo lo ven el dueño y admin (la vista pública lo oculta). */
   showTotal?: boolean;
+  /** Dentro de la página de la carpeta: sin la barra de título (la carpeta ya trae su encabezado y sus vistas). */
+  embedded?: boolean;
 };
 
 const SORT_LABELS: Record<SortKey, string> = {
@@ -110,6 +106,7 @@ export default function ListTableView<T extends TableListCard>({
   exitLabel,
   actions,
   showTotal = false,
+  embedded = false,
 }: Props<T>) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -250,239 +247,209 @@ export default function ListTableView<T extends TableListCard>({
     const active = sortKey === k;
     const Icon = !active ? ArrowUpDown : sortDir === "asc" ? ArrowUp : ArrowDown;
     return (
-      <th className={`px-3 py-2.5 font-semibold ${className}`}>
+      <th className={`px-3 py-3 font-semibold ${className}`} aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
         <button
           type="button"
           onClick={() => toggleSort(k)}
-          className={`inline-flex items-center gap-1 uppercase tracking-wide hover:text-slate-900 ${
-            active ? "text-slate-900" : ""
+          className={`inline-flex items-center gap-1 uppercase tracking-[0.12em] hover:text-oh-ink ${
+            active ? "text-oh-ink" : ""
           } ${align === "right" ? "flex-row-reverse" : ""}`}
         >
           {SORT_LABELS[k]}
-          <Icon className={`h-3.5 w-3.5 ${active ? "" : "opacity-40"}`} />
+          <Icon className={`h-3.5 w-3.5 ${active ? "text-oh-gold-ink" : "opacity-40"}`} aria-hidden />
         </button>
       </th>
     );
   };
 
-  const statusBadge = (listCard: T) =>
-    listCard.isSold && listCard.toPack ? (
-      <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-950">
-        Vendida · Por empacar
-      </span>
-    ) : listCard.isSold ? (
-      <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
-        Vendida
-      </span>
-    ) : listCard.isMissing ? (
-      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
-        Faltante
-      </span>
-    ) : listCard.claimBadge ? (
-      <ClaimChip badge={listCard.claimBadge} />
-    ) : null;
+  const statusBadge = (listCard: T) => <CardStatusBadges state={listCard} className="flex-row flex-wrap" />;
 
   const priceText = (listCard: T, price: number | null) =>
     price === null ? (
-      <span className="text-xs text-slate-400">Sin precio</span>
+      <span className="text-xs text-oh-faint">Sin precio</span>
     ) : (
       <span
-        className={`font-bold tabular-nums ${
-          listCard.isSold
-            ? "text-slate-500"
-            : listCard.isMissing
-              ? "text-amber-600"
-              : "text-emerald-600"
+        className={`font-oh-mono font-semibold tabular-nums ${
+          listCard.isSold ? "text-oh-subtle" : listCard.isMissing ? "text-oh-warn" : "text-oh-gold-ink"
         }`}
       >
         {formatMoney(price, getCurrency(listCard))}
       </span>
     );
 
+  const tcgLink = (tcgUrl: string, small?: boolean) => (
+    <a
+      href={tcgUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      title="Ver en TCGplayer"
+      aria-label="Ver en TCGplayer"
+      className={`oh-press inline-flex items-center justify-center rounded-full border border-oh-border bg-oh-surface hover:border-oh-ink/30 ${
+        small ? "h-8 px-2" : "h-9 px-3"
+      }`}
+    >
+      <TcgplayerLogo className={small ? "h-3 w-auto" : "h-3.5 w-auto"} />
+    </a>
+  );
+
+  const fieldClass =
+    "h-11 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30 md:text-sm";
+
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-gradient-to-br from-slate-50 to-slate-100">
-      {/* Header */}
-      <div className="flex-shrink-0 border-b border-slate-200 bg-white/90 backdrop-blur-sm">
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 sm:px-6">
+    <div className="flex h-full min-h-0 w-full flex-col">
+      {/* Header (solo fuera de la página de la carpeta: ahí el encabezado es de la carpeta) */}
+      {embedded ? null : (
+        <div className="flex flex-shrink-0 flex-wrap items-center gap-2 border-b border-oh-border px-3 py-2.5 md:px-6">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-slate-600 hover:bg-slate-100"
+            className="oh-press inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden />
             <span className="hidden sm:inline">Volver</span>
           </button>
-          <h1 className="mr-auto min-w-0 truncate text-base font-bold text-slate-900 sm:text-lg">
-            {listName}
-          </h1>
+          <h1 className="mr-auto min-w-0 truncate font-oh-display text-xl text-oh-ink md:text-2xl">{listName}</h1>
           <div className="flex flex-wrap items-center justify-end gap-2">
             {actions}
             <button
               type="button"
               onClick={onExitTable}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-sm font-semibold text-white hover:bg-slate-800"
+              className="oh-press inline-flex h-11 items-center gap-1.5 rounded-full bg-oh-primary px-4 text-sm font-semibold text-oh-on-primary hover:brightness-110"
             >
-              <LayoutGrid className="h-4 w-4" />
+              <LayoutGrid className="h-4 w-4" aria-hidden />
               {exitLabel}
             </button>
           </div>
         </div>
+      )}
 
-        {/* Herramientas: buscar, ordenar, precio, estado */}
-        <div className="flex flex-col gap-2 px-3 pb-3 sm:px-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar por nombre, código o rareza…"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-9 text-sm outline-none focus:border-slate-400"
-              />
-              {query ? (
-                <button
-                  type="button"
-                  aria-label="Limpiar búsqueda"
-                  onClick={() => setQuery("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:text-slate-700"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              ) : null}
-            </div>
+      {/* Herramientas: buscar, ordenar, precio, estado */}
+      <div className="flex flex-shrink-0 flex-col gap-2.5 px-3 pb-3 pt-3 md:px-6 lg:px-10">
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchField
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onClear={() => setQuery("")}
+            placeholder="Buscar por nombre, código o rareza…"
+            aria-label="Buscar cartas"
+            wrapperClassName="h-11 min-w-[200px] flex-1 shadow-none"
+            className="md:text-sm"
+          />
 
-            <div className="flex items-center gap-1.5">
-              <select
-                value={sortKey}
-                onChange={(e) => {
-                  const key = e.target.value as SortKey;
-                  setSortKey(key);
-                  setSortDir(DEFAULT_DIR[key]);
-                }}
-                aria-label="Ordenar por"
-                className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-slate-400"
-              >
-                {sortOptions.map((key) => (
-                  <option key={key} value={key}>
-                    {SORT_LABELS[key]}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-                className="inline-flex h-10 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                title="Cambiar dirección"
-              >
-                {sortDir === "desc" ? (
-                  <ArrowDown className="h-4 w-4" />
-                ) : (
-                  <ArrowUp className="h-4 w-4" />
-                )}
-                {sortKey === "price"
-                  ? sortDir === "desc"
-                    ? "Mayor a menor"
-                    : "Menor a mayor"
-                  : sortDir === "desc"
-                    ? "Desc"
-                    : "Asc"}
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <input
-                value={minPrice}
-                onChange={(e) => setMinPrice(e.target.value)}
-                inputMode="decimal"
-                type="number"
-                min={0}
-                placeholder="Precio mín."
-                aria-label="Precio mínimo"
-                className="h-10 w-28 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-400"
-              />
-              <span className="text-slate-400">–</span>
-              <input
-                value={maxPrice}
-                onChange={(e) => setMaxPrice(e.target.value)}
-                inputMode="decimal"
-                type="number"
-                min={0}
-                placeholder="Precio máx."
-                aria-label="Precio máximo"
-                className="h-10 w-28 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-400"
-              />
-            </div>
+          <div className="flex items-center gap-1.5">
+            <select
+              value={sortKey}
+              onChange={(e) => {
+                const key = e.target.value as SortKey;
+                setSortKey(key);
+                setSortDir(DEFAULT_DIR[key]);
+              }}
+              aria-label="Ordenar por"
+              className={`${fieldClass} font-semibold`}
+            >
+              {sortOptions.map((key) => (
+                <option key={key} value={key}>
+                  {SORT_LABELS[key]}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+              className="oh-press inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-oh-border bg-oh-surface px-4 text-sm font-semibold text-oh-ink hover:border-oh-ink/30"
+              title="Cambiar dirección"
+            >
+              {sortDir === "desc" ? <ArrowDown className="h-4 w-4" aria-hidden /> : <ArrowUp className="h-4 w-4" aria-hidden />}
+              {sortKey === "price"
+                ? sortDir === "desc"
+                  ? "Mayor a menor"
+                  : "Menor a mayor"
+                : sortDir === "desc"
+                  ? "Desc"
+                  : "Asc"}
+            </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {statusChips.map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                onClick={() => setStatus(chip.key)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition ${
-                  status === chip.key
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                }`}
-              >
-                {chip.label}
-                <span
-                  className={`tabular-nums ${status === chip.key ? "text-white/70" : "text-slate-400"}`}
-                >
-                  {chip.count}
-                </span>
-              </button>
-            ))}
-            {hasFilters ? (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="ml-1 text-xs font-semibold text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline"
-              >
-                Limpiar filtros
-              </button>
-            ) : null}
+          <div className="flex items-center gap-1.5">
+            <input
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              inputMode="decimal"
+              type="number"
+              min={0}
+              placeholder="Precio mín."
+              aria-label="Precio mínimo"
+              className={`${fieldClass} w-[7.5rem] font-oh-mono tabular-nums placeholder:font-oh-sans`}
+            />
+            <span className="text-oh-faint" aria-hidden>
+              –
+            </span>
+            <input
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              inputMode="decimal"
+              type="number"
+              min={0}
+              placeholder="Precio máx."
+              aria-label="Precio máximo"
+              className={`${fieldClass} w-[7.5rem] font-oh-mono tabular-nums placeholder:font-oh-sans`}
+            />
           </div>
+        </div>
+
+        <div className="oh-scroll-x -mx-3 flex items-center gap-2 px-3 md:mx-0 md:flex-wrap md:px-0">
+          {statusChips.map((chip) => (
+            <Chip key={chip.key} active={status === chip.key} onClick={() => setStatus(chip.key)}>
+              {chip.label}
+              <span className="font-oh-mono text-xs tabular-nums opacity-70">{chip.count}</span>
+            </Chip>
+          ))}
+          {hasFilters ? (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="oh-press h-10 shrink-0 whitespace-nowrap rounded-full px-3 text-sm font-semibold text-oh-subtle underline-offset-4 hover:text-oh-ink hover:underline"
+            >
+              Limpiar filtros
+            </button>
+          ) : null}
         </div>
       </div>
 
       {/* Resultados */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3 sm:px-6">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 md:px-6 lg:px-10">
         {rows.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <p className="text-base font-semibold text-slate-700">
-              {validCards.length === 0 ? "Lista vacía" : "Ninguna carta coincide"}
-            </p>
-            {hasFilters ? (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="text-sm font-semibold text-slate-500 underline hover:text-slate-900"
-              >
-                Limpiar filtros
-              </button>
-            ) : null}
-          </div>
+          <EmptyState
+            title={validCards.length === 0 ? "Lista vacía" : "Ninguna carta coincide"}
+            action={
+              hasFilters ? (
+                <Button variant="secondary" onClick={clearFilters}>
+                  Limpiar filtros
+                </Button>
+              ) : undefined
+            }
+            className="h-full justify-center"
+          />
         ) : (
           <>
             {/* Escritorio: tabla */}
-            <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
+            <div className="hidden overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs md:block">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 z-10 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <thead className="sticky top-0 z-10 border-b border-oh-border bg-oh-muted/80 text-left text-[11px] uppercase tracking-[0.12em] text-oh-subtle backdrop-blur">
                   <tr>
-                    <th className="w-24 px-3 py-2.5" />
+                    <th className="w-24 px-3 py-3" />
                     <SortHeader k="name" />
                     <SortHeader k="code" />
-                    <th className="px-3 py-2.5 font-semibold">Rareza</th>
+                    <th className="px-3 py-3 font-semibold">Rareza</th>
                     {isOrdered ? <SortHeader k="position" /> : null}
                     <SortHeader k="quantity" className="text-center" align="center" />
                     <SortHeader k="price" className="text-right" align="right" />
-                    <th className="px-3 py-2.5 text-right font-semibold">Total</th>
-                    <th className="w-12 px-3 py-2.5" />
+                    <th className="px-3 py-3 text-right font-semibold">Total</th>
+                    <th className="w-12 px-3 py-3" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-oh-border">
                   {rows.map(({ listCard, price }) => {
                     const qty = listCard.quantity || 1;
                     const tcgUrl = listCard.isSold ? null : getTcgUrl(listCard.card);
@@ -490,65 +457,44 @@ export default function ListTableView<T extends TableListCard>({
                       <tr
                         key={listCard.id}
                         onClick={() => onCardClick(listCard.card, listCard)}
-                        className="cursor-pointer transition hover:bg-slate-50"
+                        className="group cursor-pointer transition-colors hover:bg-oh-muted/60"
                       >
-                        <td className="px-3 py-2">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={listCard.card.src}
-                            alt={listCard.card.name}
-                            loading="lazy"
-                            className={`h-28 w-20 rounded-lg object-cover shadow-sm ${
-                              listCard.isSold ? "opacity-50 grayscale" : ""
-                            }`}
-                          />
+                        <td className="px-3 py-2.5">
+                          <span className="oh-sheen block w-20 rounded-[8px]">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={listCard.card.src}
+                              alt={listCard.card.name}
+                              loading="lazy"
+                              className={`h-28 w-20 rounded-[8px] object-cover shadow-oh-xs ${
+                                listCard.isSold ? "opacity-45 grayscale" : ""
+                              } ${listCard.isSold && listCard.toPack ? "ring-2 ring-oh-warn" : ""}`}
+                            />
+                          </span>
                         </td>
-                        <td className="px-3 py-2">
-                          <div className="flex flex-col items-start gap-1">
-                            <span className="font-semibold text-slate-900">
-                              {listCard.card.name}
-                            </span>
+                        <td className="px-3 py-2.5">
+                          <div className="flex flex-col items-start gap-1.5">
+                            <span className="font-semibold text-oh-ink">{listCard.card.name}</span>
                             {statusBadge(listCard)}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-slate-600">
-                          {listCard.card.code}
-                        </td>
-                        <td className="px-3 py-2 text-xs font-semibold text-slate-600">
-                          {listCard.card.rarity || "—"}
-                        </td>
+                        <td className="whitespace-nowrap px-3 py-2.5 font-oh-mono text-xs text-oh-subtle">{listCard.card.code}</td>
+                        <td className="px-3 py-2.5 text-xs font-semibold text-oh-subtle">{listCard.card.rarity || "—"}</td>
                         {isOrdered ? (
-                          <td className="whitespace-nowrap px-3 py-2 text-xs text-slate-500">
+                          <td className="whitespace-nowrap px-3 py-2.5 font-oh-mono text-xs text-oh-subtle">
                             {positionLabel(listCard)}
                           </td>
                         ) : null}
-                        <td className="px-3 py-2 text-center tabular-nums text-slate-700">
-                          {qty}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right">
-                          {priceText(listCard, price)}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-slate-600">
+                        <td className="px-3 py-2.5 text-center font-oh-mono tabular-nums text-oh-ink">{qty}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right">{priceText(listCard, price)}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-oh-mono tabular-nums text-oh-subtle">
                           {price !== null && qty > 1
                             ? formatMoney(price * qty, getCurrency(listCard))
                             : price !== null
                               ? formatMoney(price, getCurrency(listCard))
                               : "—"}
                         </td>
-                        <td className="px-3 py-2 text-right">
-                          {tcgUrl ? (
-                            <a
-                              href={tcgUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              title="Ver en TCGplayer"
-                              className="inline-flex h-8 items-center rounded-md border border-orange-200 bg-orange-50 px-2 hover:bg-orange-100"
-                            >
-                              <TcgplayerLogo className="h-3.5 w-auto" />
-                            </a>
-                          ) : null}
-                        </td>
+                        <td className="px-3 py-2.5 text-right">{tcgUrl ? tcgLink(tcgUrl) : null}</td>
                       </tr>
                     );
                   })}
@@ -556,60 +502,49 @@ export default function ListTableView<T extends TableListCard>({
               </table>
             </div>
 
-            {/* Móvil: filas compactas */}
+            {/* Celular: tarjetas apiladas */}
             <div className="flex flex-col gap-2 md:hidden">
-              {rows.map(({ listCard, price }) => {
+              {rows.map(({ listCard, price }, index) => {
                 const qty = listCard.quantity || 1;
                 const tcgUrl = listCard.isSold ? null : getTcgUrl(listCard.card);
                 return (
                   <div
                     key={listCard.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => onCardClick(listCard.card, listCard)}
-                    className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white p-2 shadow-sm active:bg-slate-50"
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") onCardClick(listCard.card, listCard);
+                    }}
+                    className="oh-press oh-rise flex cursor-pointer items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-2.5 shadow-oh-xs"
+                    style={{ "--i": index } as React.CSSProperties}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={listCard.card.src}
                       alt={listCard.card.name}
                       loading="lazy"
-                      className={`h-32 w-24 shrink-0 rounded-lg object-cover shadow-sm ${
-                        listCard.isSold ? "opacity-50 grayscale" : ""
-                      }`}
+                      className={`h-[104px] w-[74px] shrink-0 rounded-[8px] object-cover ${
+                        listCard.isSold ? "opacity-45 grayscale" : ""
+                      } ${listCard.isSold && listCard.toPack ? "ring-2 ring-oh-warn" : ""}`}
                     />
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate text-sm font-semibold text-slate-900">
-                        {listCard.card.name}
-                      </span>
-                      <span className="font-mono text-xs text-slate-500">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-oh-ink">{listCard.card.name}</span>
+                      <span className="font-oh-mono text-xs text-oh-subtle">
                         {listCard.card.code}
                         {listCard.card.rarity ? ` · ${listCard.card.rarity}` : ""}
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5">
                         {statusBadge(listCard)}
                         {isOrdered && listCard.page != null ? (
-                          <span className="text-[11px] text-slate-400">
-                            {positionLabel(listCard)}
-                          </span>
+                          <span className="font-oh-mono text-[11px] text-oh-subtle">{positionLabel(listCard)}</span>
                         ) : null}
                       </div>
                     </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
                       <span className="text-sm">{priceText(listCard, price)}</span>
-                      {qty > 1 ? (
-                        <span className="text-[11px] font-semibold text-slate-500">×{qty}</span>
-                      ) : null}
-                      {tcgUrl ? (
-                        <a
-                          href={tcgUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          title="Ver en TCGplayer"
-                          className="inline-flex h-7 items-center rounded-md border border-orange-200 bg-orange-50 px-1.5"
-                        >
-                          <TcgplayerLogo className="h-3 w-auto" />
-                        </a>
-                      ) : null}
+                      {qty > 1 ? <span className="font-oh-mono text-xs font-semibold text-oh-subtle">×{qty}</span> : null}
+                      {tcgUrl ? tcgLink(tcgUrl, true) : null}
                     </div>
                   </div>
                 );
@@ -620,20 +555,18 @@ export default function ListTableView<T extends TableListCard>({
       </div>
 
       {/* Resumen de lo filtrado */}
-      <div className="flex flex-shrink-0 items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-2.5 text-sm sm:px-6">
-        <span className="text-slate-500">
-          <span className="font-semibold text-slate-900 tabular-nums">{rows.length}</span>
+      <div className="flex flex-shrink-0 items-center justify-between gap-3 border-t border-oh-border bg-oh-surface/90 px-4 py-2.5 text-sm backdrop-blur md:px-6 lg:px-10">
+        <span className="text-oh-subtle">
+          <span className="font-oh-mono font-semibold tabular-nums text-oh-ink">{rows.length}</span>
           {rows.length !== validCards.length ? ` de ${validCards.length}` : ""} cartas
           {summary.units !== rows.length ? ` · ${summary.units} unidades` : ""}
         </span>
         {showTotal ? (
           <span className="flex flex-col items-end leading-tight">
-            <span className="text-[11px] uppercase tracking-wide text-slate-400">
+            <span className="text-[11px] uppercase tracking-[0.14em] text-oh-subtle">
               {hasFilters ? "Valor filtrado" : "Valor total"}
             </span>
-            <span className="font-bold text-slate-900 tabular-nums">
-              {formatMoney(summary.total, summary.currency)}
-            </span>
+            <Price className="text-base">{formatMoney(summary.total, summary.currency)}</Price>
           </span>
         ) : null}
       </div>

@@ -170,7 +170,7 @@ export default function TransfersClient() {
         }
       >
         <div className="flex flex-col gap-4">
-          <span className="inline-flex w-fit flex-wrap items-center gap-2 rounded-2xl bg-white/10 px-3 py-2 text-sm font-bold text-white/80 ring-1 ring-white/15">
+          <span className="inline-flex w-fit flex-wrap items-center gap-2 rounded-2xl border border-oh-border bg-oh-surface px-3 py-2 text-sm font-bold text-oh-ink">
             💬 En el live escribe
             <code className="rounded-lg px-2 py-0.5 font-mono text-[13px] font-bold" style={{ background: LIME, color: INK }}>
               !cambio OP12-004 @usuario
@@ -203,7 +203,7 @@ export default function TransfersClient() {
             text={
               <>
                 Así sabemos quién da las cartas. En el live también puedes escribir{" "}
-                <code className="rounded bg-neutral-100 px-1 font-mono font-bold text-neutral-900">!cambio</code> en el chat.
+                <code className="rounded bg-oh-muted px-1 font-oh-mono font-bold text-oh-ink">!cambio</code> en el chat.
               </>
             }
           />
@@ -241,7 +241,7 @@ export default function TransfersClient() {
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              className="shop-press flex w-full items-center gap-3 rounded-2xl bg-white px-3 py-2.5 text-left text-neutral-900"
+              className="shop-press flex w-full items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface px-3 py-2.5 text-left text-oh-ink"
               style={{ boxShadow: `0 0 0 3px ${INK}, 5px 5px 0 3px ${LIME}` }}
             >
               <span
@@ -253,19 +253,18 @@ export default function TransfersClient() {
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-sm font-black">{count ? `${count} carta${count === 1 ? "" : "s"} para dar` : "Toca las cartas que vas a dar"}</span>
-                <span className="truncate text-xs font-bold text-neutral-500">{recipient ? `A @${recipient.handle}` : "Luego eliges a quién"}</span>
+                <span className="truncate text-xs font-bold text-oh-subtle">{recipient ? `A @${recipient.handle}` : "Luego eliges a quién"}</span>
               </span>
-              <ChevronUp className="h-5 w-5 text-neutral-400" />
+              <ChevronUp className="h-5 w-5 text-oh-subtle" />
             </button>
           </div>
           {sheetOpen ? (
             <div className="shop-fade fixed inset-0 z-[80] flex flex-col justify-end bg-black/70 backdrop-blur-[2px] lg:hidden" onClick={() => setSheetOpen(false)}>
               <div
-                className="shop-sheet max-h-[90dvh] overflow-y-auto rounded-t-[28px] px-3 pb-[max(16px,env(safe-area-inset-bottom))] pt-2"
-                style={{ background: INK, boxShadow: `0 -2px 0 2px #2a2a2a` }}
+                className="shop-sheet max-h-[90dvh] overflow-y-auto rounded-t-[28px] border border-b-0 border-oh-border bg-oh-bg px-3 pb-[max(16px,env(safe-area-inset-bottom))] pt-2 shadow-oh-pop"
                 onClick={(event) => event.stopPropagation()}
               >
-                <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/25" />
+                <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-oh-border" />
                 <TransferPanel
                   picked={picked}
                   count={count}
@@ -359,7 +358,7 @@ function TransferPanel({
           n={1}
           right={
             onClose ? (
-              <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-neutral-400 hover:bg-neutral-100" aria-label="Cerrar">
+              <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-oh-subtle hover:bg-oh-muted" aria-label="Cerrar">
                 <X className="h-4 w-4" />
               </button>
             ) : null
@@ -371,27 +370,27 @@ function TransferPanel({
       </StickerPanel>
 
       <StickerPanel className="p-4" accent={YELLOW}>
-        <Step n={2} right={count ? <span className="text-xs font-black text-neutral-500 tabular-nums">{count} en total</span> : null}>
+        <Step n={2} right={count ? <span className="text-xs font-black text-oh-subtle tabular-nums">{count} en total</span> : null}>
           Cartas que das
         </Step>
         {rows.length ? (
           <ul className="flex max-h-[42vh] flex-col gap-2 overflow-y-auto pr-1 lg:max-h-[46vh]">
             {rows.map(({ tile, quantity }) => (
-              <li key={tile.id} className="shop-pop flex items-center gap-3 rounded-xl bg-neutral-100 p-2">
+              <li key={tile.id} className="shop-pop flex items-center gap-3 rounded-xl bg-oh-muted p-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={tile.src} alt="" className="h-14 w-10 shrink-0 rounded-md object-cover" style={{ boxShadow: `0 0 0 2px ${INK}` }} loading="lazy" />
                 <div className="min-w-0 flex-1">
                   <p className="block truncate text-sm font-black">{tile.name}</p>
-                  <p className="block truncate text-[11px] font-bold text-neutral-500">
+                  <p className="block truncate text-[11px] font-bold text-oh-subtle">
                     {tile.code}
                     {tile.alternateArt ? ` · ${tile.alternateArt}` : ""}
                   </p>
                 </div>
-                <div className="flex items-center gap-0.5 rounded-full bg-white p-0.5 ring-2 ring-[#0E0E0E]">
+                <div className="flex items-center gap-0.5 rounded-full bg-oh-surface p-0.5 ring-1 ring-oh-border">
                   <button
                     type="button"
                     onClick={() => onQty(tile.id, quantity - 1)}
-                    className="shop-press grid h-7 w-7 place-items-center rounded-full text-neutral-700 hover:bg-neutral-100"
+                    className="shop-press grid h-7 w-7 place-items-center rounded-full text-oh-subtle hover:bg-oh-muted"
                     aria-label={quantity === 1 ? "Quitar" : "Una menos"}
                   >
                     {quantity === 1 ? <Trash2 className="h-3.5 w-3.5" /> : <Minus className="h-3.5 w-3.5" />}
@@ -400,7 +399,7 @@ function TransferPanel({
                   <button
                     type="button"
                     onClick={() => onQty(tile.id, quantity + 1)}
-                    className="shop-press grid h-7 w-7 place-items-center rounded-full text-neutral-700 hover:bg-neutral-100"
+                    className="shop-press grid h-7 w-7 place-items-center rounded-full text-oh-subtle hover:bg-oh-muted"
                     aria-label="Una más"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -410,12 +409,12 @@ function TransferPanel({
             ))}
           </ul>
         ) : (
-          <p className="block rounded-xl border-2 border-dashed border-neutral-300 px-4 py-6 text-center text-sm font-bold text-neutral-500">
+          <p className="block rounded-xl border-2 border-dashed border-oh-border px-4 py-6 text-center text-sm font-bold text-oh-subtle">
             Toca las cartas del catálogo para agregarlas.
           </p>
         )}
         <label className="mt-3 block">
-          <span className="text-xs font-black text-neutral-500">Nota (opcional)</span>
+          <span className="text-xs font-black text-oh-subtle">Nota (opcional)</span>
           <input
             value={note}
             onChange={(event) => setNote(event.target.value.slice(0, 300))}
@@ -441,7 +440,7 @@ function TransferPanel({
         {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
         {!rows.length ? "Elige las cartas" : !recipient ? "Elige a quién" : `Dar ${count} carta${count === 1 ? "" : "s"} a @${recipient.handle}`}
       </button>
-      <p className="block px-2 text-center text-xs font-bold text-white/55">No necesita confirmar: en cuanto lo mandes nos llega a nosotros y sale en el live.</p>
+      <p className="block px-2 text-center text-xs font-bold text-oh-subtle">No necesita confirmar: en cuanto lo mandes nos llega a nosotros y sale en el live.</p>
     </div>
   );
 }
@@ -478,7 +477,7 @@ function RecipientPicker({ value, onChange }: { value: TransferRecipient | null;
 
   if (value) {
     return (
-      <div className="shop-pop flex items-center gap-3 rounded-xl p-2 pr-3" style={{ background: LIME }}>
+      <div className="shop-pop flex items-center gap-3 rounded-xl p-2 pr-3 text-oh-on-gold" style={{ background: LIME }}>
         <Avatar name={value.handle} url={value.avatarUrl} size={40} />
         <div className="min-w-0 flex-1">
           <p className="block truncate text-sm font-black">@{value.handle}</p>
@@ -500,8 +499,8 @@ function RecipientPicker({ value, onChange }: { value: TransferRecipient | null;
 
   return (
     <div className="relative">
-      <div className="flex items-center gap-2 rounded-xl bg-neutral-100 px-3 ring-2 ring-transparent transition focus-within:bg-white focus-within:ring-[#0E0E0E]">
-        <span className="text-lg font-black text-neutral-400" aria-hidden>
+      <div className="flex items-center gap-2 rounded-xl border border-oh-border bg-oh-surface px-3 ring-2 ring-transparent transition focus-within:border-oh-gold focus-within:ring-oh-gold/30">
+        <span className="text-lg font-black text-oh-subtle" aria-hidden>
           @
         </span>
         <input
@@ -524,12 +523,12 @@ function RecipientPicker({ value, onChange }: { value: TransferRecipient | null;
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          className="h-12 min-w-0 flex-1 bg-transparent text-base font-bold text-neutral-900 placeholder:font-semibold placeholder:text-neutral-400 focus:outline-none"
+          className="h-12 min-w-0 flex-1 bg-transparent text-base font-bold text-oh-ink placeholder:font-semibold placeholder:text-oh-subtle focus:outline-none"
         />
-        {loading ? <Loader2 className="h-4 w-4 animate-spin text-neutral-400" /> : null}
+        {loading ? <Loader2 className="h-4 w-4 animate-spin text-oh-subtle" /> : null}
       </div>
       {results ? (
-        <div className="shop-rise mt-2 overflow-hidden rounded-xl bg-white ring-2 ring-[#0E0E0E]">
+        <div className="shop-rise mt-2 overflow-hidden rounded-xl border border-oh-border bg-oh-raised shadow-oh-pop">
           {results.length ? (
             <ul role="listbox">
               {results.map((row, index) => (
@@ -538,24 +537,24 @@ function RecipientPicker({ value, onChange }: { value: TransferRecipient | null;
                     type="button"
                     onMouseEnter={() => setActive(index)}
                     onClick={() => onChange(row)}
-                    className={`flex w-full items-center gap-3 px-3 py-2 text-left transition ${index === active ? "bg-[#E0FF1A]" : "hover:bg-neutral-50"}`}
+                    className={`flex w-full items-center gap-3 px-3 py-2 text-left transition ${index === active ? "bg-oh-gold-soft" : "hover:bg-oh-muted"}`}
                   >
                     <Avatar name={row.handle} url={row.avatarUrl} size={32} />
                     <span className="min-w-0 flex-1 truncate text-sm font-black">@{row.handle}</span>
-                    <ArrowRight className="h-4 w-4 text-neutral-400" />
+                    <ArrowRight className="h-4 w-4 text-oh-subtle" />
                   </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="block px-4 py-3 text-xs font-semibold text-neutral-600">
-              No encontramos a <b className="text-neutral-900">@{clean}</b>. Solo puedes darle cartas a quien ya está registrado en Ohara
+            <p className="block px-4 py-3 text-xs font-semibold text-oh-subtle">
+              No encontramos a <b className="text-oh-ink">@{clean}</b>. Solo puedes darle cartas a quien ya está registrado en Ohara
               (ha comprado o platicado en el live).
             </p>
           )}
         </div>
       ) : (
-        <p className="block mt-2 px-1 text-xs font-bold text-neutral-500">Mientras escribes te mostramos a la gente del live.</p>
+        <p className="block mt-2 px-1 text-xs font-bold text-oh-subtle">Mientras escribes te mostramos a la gente del live.</p>
       )}
     </div>
   );
@@ -602,7 +601,7 @@ function History({
 }) {
   return (
     <section className="flex flex-col">
-      <ShopSectionTitle emoji={emoji} right={rows?.length ? <span className="text-sm font-black text-white/50">{rows.length}</span> : null}>
+      <ShopSectionTitle emoji={emoji} right={rows?.length ? <span className="text-sm font-black text-oh-subtle">{rows.length}</span> : null}>
         {title}
       </ShopSectionTitle>
       {rows === null ? (
@@ -619,7 +618,7 @@ function History({
               <li
                 key={row.id}
                 className="shop-rise rounded-2xl p-4"
-                style={{ background: PANEL, boxShadow: "0 0 0 2px #2a2a2a", animationDelay: `${Math.min(i, 8) * 50}ms` }}
+                style={{ background: PANEL, boxShadow: sticker(), animationDelay: `${Math.min(i, 8) * 50}ms` }}
               >
                 <div className="flex flex-wrap items-center gap-3">
                   <Avatar name={other.name} url={other.avatarUrl} size={38} />
@@ -627,7 +626,7 @@ function History({
                     <p className="block truncate text-base font-black">
                       {side === "sent" ? "A " : "De "}@{other.name}
                     </p>
-                    <p className="block text-xs font-bold text-white/50">
+                    <p className="block text-xs font-bold text-oh-subtle">
                       {dayLabel(row.createdAt)} · {total} carta{total === 1 ? "" : "s"}
                       {row.source === "chat" ? " · desde el chat" : ""}
                     </p>
@@ -660,7 +659,7 @@ function History({
                           loading="lazy"
                         />
                       ) : (
-                        <div className="grid aspect-[63/88] w-full place-items-center rounded-lg bg-neutral-800 text-[10px] font-black text-white/60">
+                        <div className="grid aspect-[63/88] w-full place-items-center rounded-lg bg-oh-muted text-[10px] font-black text-oh-subtle">
                           {item.code}
                         </div>
                       )}
@@ -672,11 +671,11 @@ function History({
                           ×{item.quantity}
                         </span>
                       ) : null}
-                      <p className="mt-1.5 block truncate text-center text-[10px] font-black text-white/55">{item.code}</p>
+                      <p className="mt-1.5 block truncate text-center text-[10px] font-black text-oh-subtle">{item.code}</p>
                     </div>
                   ))}
                 </div>
-                {row.note ? <p className="block mt-3 rounded-xl bg-white/5 px-3 py-2 text-sm font-semibold text-white/75">“{row.note}”</p> : null}
+                {row.note ? <p className="block mt-3 rounded-xl bg-oh-muted px-3 py-2 text-sm font-semibold text-oh-ink">“{row.note}”</p> : null}
               </li>
             );
           })}

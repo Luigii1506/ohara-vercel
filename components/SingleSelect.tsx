@@ -1,8 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronsUpDown, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ChevronDown, X } from "lucide-react";
 import {
   Command,
   CommandEmpty,
@@ -145,116 +144,147 @@ export default function SingleSelect({
     displaySelectedAs?.(selected ?? "") ??
     (selectedOption ? selectedOption.label : buttonLabel);
 
+  const triggerTone = selected
+    ? "border-transparent bg-oh-gold-soft text-oh-gold-ink hover:brightness-95"
+    : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30 hover:bg-oh-muted/60";
+
+  const clearButton = selected && (
+    <span
+      onClick={(e) => {
+        e.stopPropagation(); // Evita que se active el toggle / se abra el popover
+        setSelected("");
+      }}
+      aria-label="Quitar selección"
+      className="-ml-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-200 hover:bg-oh-gold/25"
+    >
+      <X size={15} className="text-oh-gold-ink" />
+    </span>
+  );
+
+  const triggerLabel = (
+    <div className="flex min-w-0 flex-col text-left">
+      <span className="truncate">
+        {renderSelected
+          ? renderSelected.charAt(0).toUpperCase() + renderSelected.slice(1)
+          : buttonLabel}
+      </span>
+      {selectedOption?.description && (
+        <span className="truncate text-xs font-normal text-oh-subtle">
+          {selectedOption.description}
+        </span>
+      )}
+    </div>
+  );
+
+  const chevron = (
+    <ChevronDown
+      className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+        selected ? "text-oh-gold-ink" : "text-oh-faint"
+      } ${open ? "rotate-180" : ""}`}
+    />
+  );
+
+  const renderOptions = (compact: boolean) => (
+    <Command className="rounded-none bg-transparent font-oh-sans text-oh-ink [&_[cmdk-input-wrapper]]:border-oh-border [&_[cmdk-input-wrapper]_svg]:text-oh-subtle [&_[cmdk-input-wrapper]_svg]:opacity-100">
+      {isSearchable && (
+        <div className="flex items-center border-b border-oh-border px-1">
+          <CommandInput
+            ref={searchInputRef}
+            placeholder={searchPlaceholder}
+            className="flex h-12 w-full bg-transparent py-3 text-[15px] text-oh-ink outline-none placeholder:text-oh-faint disabled:cursor-not-allowed disabled:opacity-50"
+          />
+        </div>
+      )}
+      <CommandList>
+        <CommandEmpty className="py-6 text-center text-sm text-oh-subtle">
+          No se encontró ningún resultado.
+        </CommandEmpty>
+        <CommandGroup className="max-h-[300px] overflow-auto p-1.5 text-oh-ink">
+          {options.map((option) => {
+            const isChecked = selected === option.value;
+            return (
+              <CommandItem
+                key={option.value}
+                onSelect={() => {
+                  // Si la opción ya está seleccionada, se deselecciona
+                  if (selected === option.value) {
+                    setSelected("");
+                  } else {
+                    setSelected(option.value);
+                  }
+                  // Se cierra tras la selección/deselección
+                  setOpen(false);
+                }}
+                className={`flex min-h-[40px] cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition-colors duration-200 hover:bg-oh-muted data-[selected=true]:bg-oh-muted data-[selected=true]:text-oh-ink ${
+                  isChecked ? "font-semibold" : ""
+                }`}
+              >
+                <Checkbox
+                  checked={isChecked}
+                  className="h-[18px] w-[18px] rounded-[5px] border-oh-border bg-oh-surface shadow-none data-[state=checked]:border-oh-primary data-[state=checked]:bg-oh-primary data-[state=checked]:text-oh-on-primary"
+                />
+                {isColor ? (
+                  <div className="flex items-center gap-2 flex-1">
+                    <div
+                      style={{ backgroundColor: option.value }}
+                      className="h-4 w-4 rounded-full ring-1 ring-oh-border"
+                    />
+                    <p className={compact ? "text-[13px]" : "text-sm"}>
+                      {option.label}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex-1">
+                    <p className={compact ? "text-[13px]" : "text-sm"}>
+                      {option.label}
+                    </p>
+                    {option.description && (
+                      <p className="text-xs font-normal text-oh-subtle">
+                        {option.description}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {option.count !== undefined && (
+                  <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">
+                    {option.count}
+                  </span>
+                )}
+              </CommandItem>
+            );
+          })}
+        </CommandGroup>
+      </CommandList>
+    </Command>
+  );
+
   if (isSolid) {
     return (
       <div className="w-full">
-        <Button
+        <button
           ref={buttonRef}
-          variant="outline"
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             if (isDisabled) return;
             setOpen(!open);
           }}
           disabled={isDisabled}
-          className={`group w-full justify-between bg-white hover:bg-gray-100 h-[50px] ${
-            selected
-              ? "border-[#2463eb] hover:bg-[#2463eb] text-[#2463eb] hover:text-white"
-              : ""
-          }`}
+          aria-expanded={open}
+          className={`oh-press group flex min-h-11 w-full items-center justify-between gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
         >
-          <div className="flex gap-2 items-center truncate">
-            {selected && (
-              <span
-                onClick={(e) => {
-                  e.stopPropagation(); // Evita que se active el toggle
-                  setSelected("");
-                }}
-                className="cursor-pointer group-hover:block"
-              >
-                <X
-                  size={20}
-                  className="text-[#2463eb] group-hover:text-white"
-                />
-              </span>
-            )}
-            <div className="flex flex-col text-left">
-              <span className="font-bold truncate">
-                {renderSelected
-                  ? renderSelected.charAt(0).toUpperCase() + renderSelected.slice(1)
-                  : buttonLabel}
-              </span>
-              {selectedOption?.description && (
-                <span className="text-xs text-muted-foreground truncate">
-                  {selectedOption.description}
-                </span>
-              )}
-            </div>
+          <div className="flex min-w-0 items-center gap-2 truncate">
+            {clearButton}
+            {triggerLabel}
           </div>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-        </Button>
+          {chevron}
+        </button>
         {open && !isDisabled && (
-          <div ref={dropdownRef} className="mt-2">
-            <Command>
-              {isSearchable && (
-                <div className="flex items-center border-b px-3">
-                  <CommandInput
-                    ref={searchInputRef}
-                    placeholder={searchPlaceholder}
-                    className="flex h-14 w-full rounded-md bg-transparent py-3 text-lg outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                  />
-                </div>
-              )}
-              <CommandList>
-                <CommandEmpty>No se encontró ningún resultado.</CommandEmpty>
-                <CommandGroup className="max-h-[300px] overflow-auto p-2">
-                  {options.map((option) => (
-                    <CommandItem
-                      key={option.value}
-                      onSelect={() => {
-                        // Si la opción ya está seleccionada, se deselecciona
-                        if (selected === option.value) {
-                          setSelected("");
-                        } else {
-                          setSelected(option.value);
-                        }
-                        // Se cierra el acordeón tras la selección/deselección
-                        setOpen(false);
-                      }}
-                      className="flex items-center gap-4 px-2 py-3 cursor-pointer hover:bg-muted/50 rounded-xl"
-                    >
-                      <Checkbox
-                        checked={selected === option.value}
-                        className="h-5 w-5"
-                      />
-                      {isColor ? (
-                        <div className="flex items-center gap-2 flex-1">
-                          <div
-                            style={{ backgroundColor: option.value }}
-                            className="w-4 h-4 rounded-full"
-                          />
-                          <p className="text-[13px]">{option.label}</p>
-                        </div>
-                      ) : (
-                        <div className="flex-1">
-                          <p className="text-[13px]">{option.label}</p>
-                          {option.description && (
-                            <p className="text-xs text-muted-foreground">
-                              {option.description}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                      {option.count !== undefined && (
-                        <span className="text-muted-foreground">
-                          ({option.count})
-                        </span>
-                      )}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
+          <div
+            ref={dropdownRef}
+            className="oh-fade mt-2 overflow-hidden rounded-2xl border border-oh-border bg-oh-raised shadow-oh-xs"
+          >
+            {renderOptions(true)}
           </div>
         )}
       </div>
@@ -270,110 +300,29 @@ export default function SingleSelect({
         }}
       >
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <button
+            type="button"
             role="combobox"
             aria-expanded={open}
             disabled={isDisabled}
-            className={`group ${
+            className={`oh-press group inline-flex ${
               isFullWidth ? "w-full" : "w-max"
-            } justify-between bg-white hover:bg-gray-100 h-full ${
-              selected
-                ? "border-[#2463eb] hover:bg-[#2463eb] text-[#2463eb] hover:text-white"
-                : ""
-            }`}
+            } h-full min-h-10 items-center justify-between gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
           >
-            <div className="flex gap-2 items-center truncate">
-              {selected && (
-                <span
-                  onClick={(e) => {
-                    e.stopPropagation(); // Evita que se abra el popover
-                    setSelected("");
-                  }}
-                  className="cursor-pointer group-hover:block"
-                >
-                  <X
-                    size={20}
-                    className="text-[#2463eb] group-hover:text-white"
-                  />
-                </span>
-              )}
-              <div className="flex flex-col text-left">
-                <span className="font-bold truncate">
-                  {renderSelected
-                    ? renderSelected.charAt(0).toUpperCase() + renderSelected.slice(1)
-                    : buttonLabel}
-                </span>
-                {selectedOption?.description && (
-                  <span className="text-xs text-muted-foreground truncate">
-                    {selectedOption.description}
-                  </span>
-                )}
-              </div>
+            <div className="flex min-w-0 items-center gap-2 truncate">
+              {clearButton}
+              {triggerLabel}
             </div>
-            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
+            {chevron}
+          </button>
         </PopoverTrigger>
 
-        <PopoverContent className="w-max p-0" align="start">
-          <Command>
-            {isSearchable && (
-              <div className="flex items-center border-b px-3">
-                <CommandInput
-                  ref={searchInputRef}
-                  placeholder={searchPlaceholder}
-                  className="flex h-14 w-full rounded-md bg-transparent py-3 text-lg outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                />
-              </div>
-            )}
-            <CommandList>
-              <CommandEmpty>No se encontró ningún resultado.</CommandEmpty>
-              <CommandGroup className="max-h-[300px] overflow-auto p-2">
-                {options.map((option) => (
-                  <CommandItem
-                    key={option.value}
-                    onSelect={() => {
-                      if (selected === option.value) {
-                        setSelected("");
-                      } else {
-                        setSelected(option.value);
-                      }
-                      setOpen(false);
-                    }}
-                    className="flex items-center gap-4 px-2 py-3 cursor-pointer hover:bg-muted/50 rounded-xl"
-                  >
-                    <Checkbox
-                      checked={selected === option.value}
-                      className="h-5 w-5"
-                    />
-                    {isColor ? (
-                      <div className="flex items-center gap-2 flex-1">
-                        <div
-                          style={{ backgroundColor: option.value }}
-                          className="w-4 h-4 rounded-full"
-                        />
-                        <p className="text-base">{option.label}</p>
-                      </div>
-                    ) : (
-                      <div className="flex-1">
-                        <p className="text-base">{option.label}</p>
-                        {option.description && (
-                          <p className="text-xs text-muted-foreground">
-                            {option.description}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                    {option.count !== undefined && (
-                      <span className="text-muted-foreground">
-                        ({option.count})
-                      </span>
-                    )}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
+        <PopoverContent
+          className="w-max min-w-[220px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-oh-border bg-oh-raised p-0 font-oh-sans text-oh-ink shadow-oh-pop"
+          align="start"
+          sideOffset={6}
+        >
+          {renderOptions(false)}
         </PopoverContent>
       </Popover>
     </div>

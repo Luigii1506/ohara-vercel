@@ -1,18 +1,61 @@
 "use client";
 
 import React, { useState, useRef, useCallback } from "react";
-import { X, ZoomIn, Gavel, ChevronDown } from "lucide-react";
-import { Oswald } from "next/font/google";
+import * as RD from "@radix-ui/react-dialog";
+import { ZoomIn, Gavel, ChevronDown } from "lucide-react";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
-import { getColors } from "@/helpers/functions";
-import BaseDrawer from "@/components/ui/BaseDrawer";
 import CardDetails from "@/components/CardDetails";
 import { DeckCard, CardWithCollectionData } from "@/types";
+import { cn } from "@/lib/utils";
+import { ResponsiveModal } from "@/components/oh";
 
-const oswald = Oswald({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-});
+/**
+ * Vista de una carta de proxies (Noir & Oro, F4): hoja que sube en celular, diálogo centrado en escritorio
+ * (ResponsiveModal). Arte con inclinación 3D, detalles y reglas oficiales. Tocar el arte = verla en grande.
+ */
+
+/** Carta en grande: capa propia de Radix encima de la hoja (así tocarla no cierra la hoja de abajo). */
+function LargeCardViewer({
+  open,
+  onOpenChange,
+  src,
+  name,
+  code,
+  set,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  src: string;
+  name: string;
+  code: string;
+  set?: string;
+}) {
+  return (
+    <RD.Root open={open} onOpenChange={onOpenChange}>
+      <RD.Portal>
+        <RD.Overlay className="oh-overlay fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm" />
+        <RD.Content
+          aria-describedby={undefined}
+          onClick={() => onOpenChange(false)}
+          className="oh-fade fixed inset-0 z-[60] flex cursor-zoom-out flex-col items-center justify-center gap-4 px-5 font-oh-sans outline-none"
+        >
+          <RD.Title className="sr-only">{name}</RD.Title>
+          <span className="text-sm font-medium text-white/75">Toca para cerrar</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={getOptimizedImageUrl(src, "large")}
+            className="max-h-[calc(100dvh-160px)] max-w-full rounded-2xl object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
+            alt={name}
+          />
+          <div className="flex flex-col items-center gap-1 text-center text-white">
+            <span className="font-oh-mono text-lg font-semibold tabular-nums">{code}</span>
+            {set ? <span className="text-sm text-white/70">{set}</span> : null}
+          </div>
+        </RD.Content>
+      </RD.Portal>
+    </RD.Root>
+  );
+}
 
 interface ProxyCardPreviewDrawerProps {
   isOpen: boolean;
@@ -116,62 +159,38 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
     onClose();
   };
 
+  const meta = [card.rarity, card.category, card.set].filter(Boolean);
+
   return (
     <>
-      <BaseDrawer
-        isOpen={isOpen}
-        onClose={onClose}
-        maxHeight="92vh"
-        desktopModal
-        desktopMaxWidth="max-w-lg"
+      <ResponsiveModal
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        size="md"
+        title={<span className="line-clamp-2">{card.name}</span>}
+        description={
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="font-oh-mono font-semibold tabular-nums text-oh-ink">{card.code}</span>
+            {meta.map((item, index) => (
+              <span key={`${item}-${index}`} className="flex items-center gap-2">
+                <span aria-hidden className="text-oh-faint">·</span>
+                {item}
+              </span>
+            ))}
+          </span>
+        }
       >
-        {/* Header */}
-        <div className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 pb-3 pt-1">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              {/* Code, Rarity, Category */}
-              <div className="flex items-center gap-2 text-slate-500 text-xs mb-1">
-                <span
-                  className={`${oswald.className} font-medium text-slate-700`}
-                >
-                  {card.code}
-                </span>
-                <span className="text-slate-300">•</span>
-                <span>{card.rarity}</span>
-                <span className="text-slate-300">•</span>
-                <span>{card.category}</span>
-              </div>
-              {/* Name */}
-              <h2 className="text-lg font-bold text-slate-900 leading-tight line-clamp-2">
-                {card.name}
-              </h2>
-              {/* Set */}
-              {card.set && (
-                <p className="text-xs text-slate-500 mt-0.5">{card.set}</p>
-              )}
-            </div>
-            <button
-              onClick={onClose}
-              className="flex-shrink-0 rounded-full border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-50 active:scale-95"
-            >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Scrollable Content */}
-        <div
-          className="overflow-y-auto flex-1 pb-4"
-          style={{
-            maxHeight: "calc(92vh - 100px)",
-            WebkitOverflowScrolling: "touch",
-          }}
-        >
-          {/* Card Image with 3D Tilt Effect */}
-          <div className="p-4 flex justify-center bg-gradient-to-b from-slate-100 to-slate-50">
+        <div className="flex flex-col gap-5">
+          {/* Arte con inclinación 3D */}
+          <div className="flex justify-center rounded-2xl bg-oh-muted px-4 py-7">
             <div
               ref={cardRef}
-              className="relative cursor-pointer"
+              role="button"
+              tabIndex={0}
+              aria-label={`Ver ${card.name} en grande`}
+              className="relative cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-oh-gold rounded-xl"
               style={{ perspective: "1000px", touchAction: "none" }}
               onMouseMove={handleMouseMove}
               onMouseEnter={handleEnter}
@@ -180,10 +199,16 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
               onTouchStart={handleEnter}
               onTouchEnd={handleLeave}
               onClick={() => setShowLargeImage(true)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  setShowLargeImage(true);
+                }
+              }}
             >
               {/* Floating Animation Wrapper */}
               <div
-                className={!isHovering ? "animate-card-float" : ""}
+                className={!isHovering ? "animate-card-float motion-reduce:animate-none" : ""}
                 style={{ transformStyle: "preserve-3d" }}
               >
                 {/* Card Container with Tilt */}
@@ -196,68 +221,66 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
                     transformStyle: "preserve-3d",
                   }}
                 >
-                  {/* Card Image Container - Sin borde, solo sombra */}
                   <div
-                    className="relative w-52 sm:w-60 aspect-[2.5/3.5] rounded-xl overflow-hidden"
-                    style={{
-                      boxShadow: isHovering
-                        ? "0 30px 60px -15px rgba(0, 0, 0, 0.5), 0 15px 30px -10px rgba(0, 0, 0, 0.3)"
-                        : "0 25px 50px -12px rgba(0, 0, 0, 0.4), 0 10px 25px -8px rgba(0, 0, 0, 0.2)",
-                      transition: "box-shadow 0.3s ease",
-                    }}
+                    className={cn(
+                      "relative aspect-[2.5/3.5] w-52 overflow-hidden rounded-xl transition-shadow duration-300 sm:w-60",
+                      isHovering ? "shadow-oh-pop" : "shadow-oh-card",
+                    )}
                   >
-                      <img
-                        src={getOptimizedImageUrl(card.src, "medium")}
-                        alt={card.name}
-                        className="w-full h-full object-cover"
-                        draggable={false}
-                      />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={getOptimizedImageUrl(card.src, "medium")}
+                      alt={card.name}
+                      className="h-full w-full object-cover"
+                      draggable={false}
+                    />
 
-                      {/* Glare/Shine Effect */}
-                      <div
-                        className="absolute inset-0 pointer-events-none transition-opacity duration-300"
-                        style={{
-                          opacity: isHovering ? 0.6 : 0,
-                          background: `radial-gradient(
-                            circle at ${glarePosition.x}% ${glarePosition.y}%,
-                            rgba(255, 255, 255, 0.8) 0%,
-                            rgba(255, 255, 255, 0.4) 20%,
-                            transparent 60%
-                          )`,
-                        }}
-                      />
+                    {/* Glare/Shine Effect */}
+                    <div
+                      className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+                      style={{
+                        opacity: isHovering ? 0.6 : 0,
+                        background: `radial-gradient(
+                          circle at ${glarePosition.x}% ${glarePosition.y}%,
+                          rgba(255, 255, 255, 0.8) 0%,
+                          rgba(255, 255, 255, 0.4) 20%,
+                          transparent 60%
+                        )`,
+                      }}
+                    />
 
-                      {/* Holographic Rainbow Effect */}
-                      <div
-                        className="absolute inset-0 pointer-events-none transition-opacity duration-300 mix-blend-color-dodge"
-                        style={{
-                          opacity: isHovering ? 0.15 : 0,
-                          background: `linear-gradient(
-                            ${45 + tilt.y * 2}deg,
-                            rgba(255, 0, 0, 0.5) 0%,
-                            rgba(255, 154, 0, 0.5) 10%,
-                            rgba(208, 222, 33, 0.5) 20%,
-                            rgba(79, 220, 74, 0.5) 30%,
-                            rgba(63, 218, 216, 0.5) 40%,
-                            rgba(47, 201, 226, 0.5) 50%,
-                            rgba(28, 127, 238, 0.5) 60%,
-                            rgba(95, 21, 242, 0.5) 70%,
-                            rgba(186, 12, 248, 0.5) 80%,
-                            rgba(251, 7, 217, 0.5) 90%,
-                            rgba(255, 0, 0, 0.5) 100%
-                          )`,
-                        }}
-                      />
-                    </div>
+                    {/* Holographic Rainbow Effect */}
+                    <div
+                      className="pointer-events-none absolute inset-0 mix-blend-color-dodge transition-opacity duration-300"
+                      style={{
+                        opacity: isHovering ? 0.15 : 0,
+                        background: `linear-gradient(
+                          ${45 + tilt.y * 2}deg,
+                          rgba(255, 0, 0, 0.5) 0%,
+                          rgba(255, 154, 0, 0.5) 10%,
+                          rgba(208, 222, 33, 0.5) 20%,
+                          rgba(79, 220, 74, 0.5) 30%,
+                          rgba(63, 218, 216, 0.5) 40%,
+                          rgba(47, 201, 226, 0.5) 50%,
+                          rgba(28, 127, 238, 0.5) 60%,
+                          rgba(95, 21, 242, 0.5) 70%,
+                          rgba(186, 12, 248, 0.5) 80%,
+                          rgba(251, 7, 217, 0.5) 90%,
+                          rgba(255, 0, 0, 0.5) 100%
+                        )`,
+                      }}
+                    />
+                  </div>
 
                   {/* Zoom Hint */}
                   <div
-                    className={`absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm text-white text-xs px-2 py-1 rounded-full flex items-center gap-1 transition-opacity duration-200 ${
-                      isHovering ? "opacity-100" : "opacity-0"
-                    }`}
+                    className={cn(
+                      "absolute bottom-3 right-3 flex items-center gap-1 rounded-full bg-oh-ink/75 px-2.5 py-1 text-xs font-medium text-oh-bg backdrop-blur-sm transition-opacity duration-200",
+                      isHovering ? "opacity-100" : "opacity-0",
+                    )}
                   >
-                    <ZoomIn className="h-3 w-3" />
-                    <span>Tap to zoom</span>
+                    <ZoomIn className="h-3 w-3" aria-hidden />
+                    <span>Toca para ampliar</span>
                   </div>
                 </div>
               </div>
@@ -265,108 +288,88 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
           </div>
 
           {/* Card Details - Use infoCard (baseCard for alternates) for effects/texts */}
-          <div className="px-4 py-4">
+          <div>
             {infoCard ? (
               <CardDetails card={infoCard} searchTerm="" isTextOnly={false} />
             ) : (
-              <div className="grid grid-cols-3 gap-3 text-center">
+              <dl className="grid grid-cols-3 gap-2 text-center">
                 {card.cost && (
-                  <div className="rounded-xl bg-slate-100 p-3">
-                    <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                      Cost
-                    </p>
-                    <p className="text-xl font-bold text-slate-900">
-                      {card.cost}
-                    </p>
+                  <div className="flex flex-col gap-1 rounded-2xl bg-oh-muted p-3">
+                    <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">Costo</dt>
+                    <dd className="font-oh-mono text-xl font-semibold tabular-nums text-oh-ink">{card.cost}</dd>
                   </div>
                 )}
                 {card.power && (
-                  <div className="rounded-xl bg-slate-100 p-3">
-                    <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                      Power
-                    </p>
-                    <p className="text-xl font-bold text-slate-900">
-                      {card.power}
-                    </p>
+                  <div className="flex flex-col gap-1 rounded-2xl bg-oh-muted p-3">
+                    <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">Poder</dt>
+                    <dd className="font-oh-mono text-xl font-semibold tabular-nums text-oh-ink">{card.power}</dd>
                   </div>
                 )}
                 {card.counter && (
-                  <div className="rounded-xl bg-slate-100 p-3">
-                    <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-                      Counter
-                    </p>
-                    <p className="text-xl font-bold text-slate-900">
-                      {card.counter}
-                    </p>
+                  <div className="flex flex-col gap-1 rounded-2xl bg-oh-muted p-3">
+                    <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">Counter</dt>
+                    <dd className="font-oh-mono text-xl font-semibold tabular-nums text-oh-ink">{card.counter}</dd>
                   </div>
                 )}
-              </div>
+              </dl>
             )}
           </div>
 
-          {/* Rulings Section - Elegant expandable */}
+          {/* Reglas oficiales (se pliegan) */}
           {hasRulings && (
-            <div className="px-4 pb-4">
+            <div className="flex flex-col">
               <button
+                type="button"
                 onClick={() => setIsRulingsExpanded(!isRulingsExpanded)}
-                className="w-full group"
+                aria-expanded={isRulingsExpanded}
+                className="oh-press flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-oh-border bg-oh-surface px-3 py-2.5 text-left outline-none transition-colors hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
               >
-                <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-200/60 px-4 py-3 transition-all hover:border-amber-300 hover:shadow-md">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-md">
-                      <Gavel className="h-5 w-5" />
-                    </div>
-                    <div className="text-left flex flex-col">
-                      <p className="font-semibold text-slate-800">
-                        Official Rulings
-                      </p>
-                      <p className="text-xs text-amber-700">
-                        {rulings.length} Q&A{rulings.length > 1 ? "s" : ""}{" "}
-                        available
-                      </p>
-                    </div>
-                  </div>
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-amber-600 transition-transform duration-300 ${
-                      isRulingsExpanded ? "rotate-180" : ""
-                    }`}
-                  >
-                    <ChevronDown className="h-5 w-5" />
-                  </div>
-                </div>
+                <span className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oh-gold-soft text-oh-gold-ink">
+                    <Gavel className="h-5 w-5" aria-hidden />
+                  </span>
+                  <span className="flex flex-col">
+                    <span className="text-[15px] font-semibold text-oh-ink">Reglas oficiales</span>
+                    <span className="text-xs text-oh-subtle">
+                      <span className="font-oh-mono tabular-nums">{rulings.length}</span>{" "}
+                      {rulings.length === 1 ? "pregunta con respuesta" : "preguntas con respuesta"}
+                    </span>
+                  </span>
+                </span>
+                <span
+                  className={cn(
+                    "flex h-8 w-8 items-center justify-center rounded-full bg-oh-muted text-oh-ink transition-transform duration-300 ease-oh",
+                    isRulingsExpanded && "rotate-180",
+                  )}
+                >
+                  <ChevronDown className="h-5 w-5" aria-hidden />
+                </span>
               </button>
 
               {/* Expandable Rulings Content */}
               <div
-                className={`overflow-hidden transition-all duration-300 ease-out ${
-                  isRulingsExpanded
-                    ? "max-h-[2000px] opacity-100 mt-3"
-                    : "max-h-0 opacity-0"
-                }`}
+                className={cn(
+                  "overflow-hidden transition-all duration-300 ease-oh",
+                  isRulingsExpanded ? "mt-3 max-h-[2000px] opacity-100" : "max-h-0 opacity-0",
+                )}
               >
-                <div className="space-y-3">
+                <div className="flex flex-col gap-2">
                   {rulings.map((ruling, index) => (
                     <div
                       key={ruling.id || index}
-                      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                      className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-4"
                     >
-                      {/* Question */}
-                      <div className="flex gap-3 mb-3">
-                        <span className="flex-shrink-0 flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-blue-600 text-xs font-bold">
-                          Q
-                        </span>
-                        <p className="text-sm font-medium text-slate-800 leading-relaxed">
-                          {ruling.question}
-                        </p>
-                      </div>
-                      {/* Answer */}
                       <div className="flex gap-3">
-                        <span className="flex-shrink-0 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 text-xs font-bold">
-                          A
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-oh-muted font-oh-mono text-xs font-semibold text-oh-ink">
+                          P
                         </span>
-                        <p className="text-sm text-slate-600 leading-relaxed">
-                          {ruling.answer}
-                        </p>
+                        <p className="text-sm font-medium leading-relaxed text-oh-ink">{ruling.question}</p>
+                      </div>
+                      <div className="flex gap-3">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-oh-ok-soft font-oh-mono text-xs font-semibold text-oh-ok">
+                          R
+                        </span>
+                        <p className="text-sm leading-relaxed text-oh-subtle">{ruling.answer}</p>
                       </div>
                     </div>
                   ))}
@@ -375,40 +378,16 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
             </div>
           )}
         </div>
-      </BaseDrawer>
+      </ResponsiveModal>
 
-      {/* Large Image Overlay */}
-      {showLargeImage && card && (
-        <div
-          className="fixed inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm z-[9999] px-5 cursor-pointer"
-          onClick={() => setShowLargeImage(false)}
-          onTouchEnd={(e) => {
-            e.preventDefault();
-            setShowLargeImage(false);
-          }}
-        >
-          <div className="w-full max-w-md pointer-events-none animate-in zoom-in-95 fade-in duration-200">
-            <div className="text-white/80 text-sm font-medium text-center py-3">
-              Tap anywhere to close
-            </div>
-            <div className="flex flex-col items-center gap-4">
-              <img
-                src={getOptimizedImageUrl(card.src, "large")}
-                className="max-w-full max-h-[calc(100dvh-150px)] object-contain rounded-lg shadow-2xl"
-                alt={card.name}
-              />
-              <div className="text-white text-center">
-                <span className={`${oswald.className} font-medium text-lg`}>
-                  {card.code}
-                </span>
-                {card.set && (
-                  <p className="text-white/70 text-sm mt-1">{card.set}</p>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <LargeCardViewer
+        open={showLargeImage}
+        onOpenChange={setShowLargeImage}
+        src={card.src}
+        name={card.name}
+        code={card.code}
+        set={card.set}
+      />
     </>
   );
 };

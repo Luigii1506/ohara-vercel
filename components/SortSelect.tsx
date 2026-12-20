@@ -52,59 +52,80 @@ export default function SortSelect({
 
   return (
     <>
-      {/* Mobile: Button that opens drawer */}
+      {/* Celular: chip que abre la hoja de abajo */}
       <div className="sm:hidden">
-        <button
+        <div
+          role="button"
+          tabIndex={0}
           onClick={() => setIsMenuOpen(true)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              setIsMenuOpen(true);
+            }
+          }}
           className={cn(
-            "inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 h-[42px] text-sm font-medium transition-all active:scale-95",
+            "oh-press inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-oh-gold",
             selected
-              ? "border-purple-300 bg-purple-50 text-purple-700"
-              : "border-slate-200 bg-white text-slate-700"
+              ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+              : "border-oh-border bg-oh-surface text-oh-ink"
           )}
         >
-          <ArrowUpDown className="h-4 w-4" />
+          <ArrowUpDown className="h-4 w-4" aria-hidden />
           {currentOption ? (
-            <span className="max-w-[80px] truncate">{currentOption.label}</span>
+            <span className="max-w-[110px] truncate">{currentOption.label}</span>
           ) : (
             <span>{buttonLabel || t("common.sort")}</span>
           )}
-          {selected && (
+          {selected ? (
             <button
+              type="button"
               onClick={handleClear}
-              className="ml-0.5 rounded-full p-0.5 hover:bg-purple-200 transition-colors"
+              aria-label={t("sort.clear")}
+              className="-mr-1 ml-0.5 flex h-6 w-6 items-center justify-center rounded-full hover:bg-oh-gold/20"
             >
-              <X className="h-3 w-3" />
+              <X className="h-3.5 w-3.5" aria-hidden />
             </button>
+          ) : (
+            <ChevronDown className="h-4 w-4 text-oh-faint" aria-hidden />
           )}
-          {!selected && <ChevronDown className="h-4 w-4 text-slate-400" />}
-        </button>
+        </div>
       </div>
 
-      {/* Desktop: Popover-style button */}
+      {/* Escritorio: botón de barra */}
       <div className="hidden sm:block">
-        <button
+        <div
+          role="button"
+          tabIndex={0}
           onClick={() => setIsMenuOpen(true)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              setIsMenuOpen(true);
+            }
+          }}
           className={cn(
-            "inline-flex items-center justify-center gap-2 rounded-lg border px-4 h-[42px] text-sm font-medium transition-all hover:bg-slate-50",
+            "oh-press inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-oh-gold",
             selected
-              ? "border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100"
-              : "border-slate-200 bg-white text-slate-700"
+              ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+              : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
           )}
         >
-          <ArrowUpDown className="h-4 w-4" />
+          <ArrowUpDown className="h-4 w-4" aria-hidden />
           <span>{currentOption?.label || buttonLabel || t("common.sort")}</span>
           {selected ? (
             <button
+              type="button"
               onClick={handleClear}
-              className="ml-1 rounded-full p-0.5 hover:bg-purple-200 transition-colors"
+              aria-label={t("sort.clear")}
+              className="-mr-1 ml-1 flex h-6 w-6 items-center justify-center rounded-full hover:bg-oh-gold/20"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden />
             </button>
           ) : (
-            <ChevronDown className="h-4 w-4 text-slate-400" />
+            <ChevronDown className="h-4 w-4 text-oh-faint" aria-hidden />
           )}
-        </button>
+        </div>
       </div>
 
       <BaseDrawer
@@ -112,13 +133,13 @@ export default function SortSelect({
         onClose={() => setIsMenuOpen(false)}
         maxHeight="80vh"
       >
-        <div className="flex flex-col max-h-[80vh] min-h-0">
+        <div className="flex max-h-[80vh] min-h-0 flex-col font-oh-sans text-oh-ink">
           {/* Title */}
           <div className="px-5 pb-3 sm:pt-5 flex flex-col">
-            <h3 className="text-lg font-semibold text-slate-900">
+            <h3 className="font-oh-display text-2xl font-semibold tracking-[-0.01em] text-oh-ink">
               {t("sort.title")}
             </h3>
-            <p className="text-sm text-slate-500">{t("sort.subtitle")}</p>
+            <p className="text-sm text-oh-subtle">{t("sort.subtitle")}</p>
           </div>
 
           {/* Options */}
@@ -128,25 +149,23 @@ export default function SortSelect({
                 key={option.value}
                 onClick={() => handleSelect(option.value)}
                 className={cn(
-                  "w-full flex items-center gap-4 rounded-2xl p-4 transition-all duration-200 active:scale-[0.98]",
+                  "oh-press oh-rise flex min-h-[56px] w-full items-center gap-3.5 rounded-2xl border px-3.5 py-3 transition-colors duration-200",
                   selected === option.value
-                    ? "bg-purple-50 border-2 border-purple-500"
-                    : "bg-slate-50 border-2 border-transparent hover:bg-slate-100"
+                    ? "border-oh-gold/60 bg-oh-gold-soft"
+                    : "border-transparent bg-oh-muted hover:border-oh-border"
                 )}
-                style={{
-                  animationDelay: `${index * 50}ms`,
-                }}
+                style={{ "--i": index } as React.CSSProperties}
               >
                 {/* Icon */}
                 <div
                   className={cn(
-                    "flex h-10 w-10 items-center justify-center rounded-xl transition-colors",
+                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors",
                     selected === option.value
-                      ? "bg-purple-600 text-white"
-                      : "bg-white text-slate-600 shadow-sm"
+                      ? "bg-oh-gold text-oh-on-gold"
+                      : "bg-oh-surface text-oh-subtle shadow-oh-xs"
                   )}
                 >
-                  <ArrowUpDown className="h-5 w-5" />
+                  <ArrowUpDown className="h-5 w-5" aria-hidden />
                 </div>
 
                 {/* Text */}
@@ -155,14 +174,14 @@ export default function SortSelect({
                     className={cn(
                       "font-semibold",
                       selected === option.value
-                        ? "text-purple-700"
-                        : "text-slate-900"
+                        ? "text-oh-gold-ink"
+                        : "text-oh-ink"
                     )}
                   >
                     {option.label}
                   </p>
                   {option.description && (
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-oh-subtle">
                       {option.description}
                     </p>
                   )}
@@ -170,8 +189,8 @@ export default function SortSelect({
 
                 {/* Checkmark */}
                 {selected === option.value && (
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-600">
-                    <Check className="h-4 w-4 text-white" />
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-oh-gold">
+                    <Check className="h-4 w-4 text-oh-on-gold" aria-hidden />
                   </div>
                 )}
               </button>
@@ -186,7 +205,7 @@ export default function SortSelect({
                   setSelected("");
                   setIsMenuOpen(false);
                 }}
-                className="w-full rounded-xl border-2 border-slate-200 bg-white py-3 text-sm font-medium text-slate-600 transition-all hover:bg-slate-50 active:scale-[0.98]"
+                className="oh-press h-12 w-full rounded-full border border-oh-border bg-oh-surface text-sm font-semibold text-oh-ink transition-colors hover:border-oh-ink/30"
               >
                 {t("sort.clear")}
               </button>

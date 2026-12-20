@@ -9,43 +9,42 @@ import {
   useMemo,
 } from "react";
 import {
-  RotateCcw,
+  ArrowUpDown,
+  Check,
+  ChevronUp,
   Layers,
-  Minus,
-  Plus,
+  Printer,
+  SearchX,
   SlidersHorizontal,
   X,
-  Printer,
-  Eye,
 } from "lucide-react";
-import { Oswald } from "next/font/google";
 import { CardWithCollectionData } from "@/types";
 import React from "react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { Badge } from "@/components/ui/badge";
-import LazyImage from "@/components/LazyImage";
-import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import { generateProxySheetPdf } from "@/lib/print/generateProxySheetPdf";
 import { DeckCard } from "@/types";
-import SortSelect, { SortOption } from "../SortSelect";
+import type { SortOption } from "../SortSelect";
 import { sortByCollectionOrder } from "@/lib/cards/sort";
-import BaseCardsToggle from "../BaseCardsToggle";
-import DropdownSearch from "../DropdownSearch";
 import {
   Dialog as HeadlessDialog,
   DialogPanel,
   Transition,
   TransitionChild,
 } from "@headlessui/react";
-import FiltersSidebar from "@/components/FiltersSidebar";
 import CardModal from "@/components/CardModal";
 import ProxyCardPreviewDrawer from "./ProxyCardPreviewDrawer";
 import ProxiesDrawer from "./ProxiesDrawer";
+import { ProxyTile } from "./ProxyTile";
+import { ProxySelectedPanel } from "./ProxySelectedPanel";
+import {
+  ProxyFiltersPanel,
+  ProxyFiltersSheet,
+  type ProxyFilterValues,
+} from "./ProxyFilters";
+import {
+  PrintLanguageSegmented,
+  cardsLabel,
+  sheetsLabel,
+} from "./ProxySelectedList";
 import type { CardsFilters, CardsPage } from "@/lib/cards/types";
 import {
   usePaginatedCards,
@@ -57,12 +56,72 @@ import { useI18n } from "@/components/i18n/I18nProvider";
 import { useRegion } from "@/components/region/RegionProvider";
 import { DEFAULT_REGION } from "@/lib/regions";
 import { usePrintQueueStore } from "@/store/printQueueStore";
-import PrintLanguageToggle from "@/components/print-queue/PrintLanguageToggle";
+import { cn } from "@/lib/utils";
+import {
+  ActionMenu,
+  Button,
+  Chip,
+  DisplayTitle,
+  EmptyState,
+  Eyebrow,
+  SearchField,
+  Skeleton,
+} from "@/components/oh";
 
-const oswald = Oswald({ subsets: ["latin"], weight: ["400", "500", "700"] });
+/**
+ * /proxies (Noir & Oro, F4 — docs/DESIGN_NOIR_ORO.md). Dos formas:
+ *   · Celular: título + idioma, buscador, fila de chips, cuadrícula de 3, barra fija abajo «N cartas · M hojas»
+ *     + «Generar PDF» (abre la hoja ProxiesDrawer al tocar el resumen). Filtros = hoja de pantalla completa.
+ *   · Escritorio: catálogo a la izquierda (filtros en columna lateral, cuadrícula que se acomoda) y panel fijo a la
+ *     derecha con lo elegido, idioma, totales y el gran «Generar PDF».
+ * La lógica (filtros, paginación, cantidades, PDF) es la misma de antes: aquí solo cambió la vista.
+ */
 
 const PAGE_SIZE = 60;
 
+/** Buscador: se aplica con Enter o «Buscar» (igual que antes), la ✕ lo borra. */
+function ProxySearch({
+  search,
+  setSearch,
+}: {
+  search: string;
+  setSearch: (value: string) => void;
+}) {
+  const [value, setValue] = useState(search);
+  useEffect(() => {
+    setValue(search);
+  }, [search]);
+  return (
+    <form
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setSearch(value);
+      }}
+    >
+      <SearchField
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        onClear={() => {
+          setValue("");
+          setSearch("");
+        }}
+        placeholder="Busca la carta que quieres imprimir"
+        aria-label="Buscar cartas"
+        enterKeyHint="search"
+        autoComplete="off"
+        trailing={
+          <Button type="submit" size="sm" className="shrink-0">
+            Buscar
+          </Button>
+        }
+      />
+    </form>
+  );
+}
+
+const CHIP_CLASS =
+  "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold";
 
 interface ProxiesBuilderProps {
   initialData: CardsPage;
@@ -580,505 +639,412 @@ const ProxiesBuilder = ({
 
   const totalCards = proxies.reduce((total, card) => total + card.quantity, 0);
 
+
+  const filterValues: ProxyFilterValues = {
+    search,
+    setSearch,
+    selectedColors,
+    setSelectedColors,
+    selectedRarities,
+    setSelectedRarities,
+    selectedCategories,
+    setSelectedCategories,
+    selectedCounter,
+    setSelectedCounter,
+    selectedTrigger,
+    setSelectedTrigger,
+    selectedEffects,
+    setSelectedEffects,
+    selectedTypes,
+    setSelectedTypes,
+    selectedSets,
+    setSelectedSets,
+    selectedCosts,
+    setSelectedCosts,
+    selectedPower,
+    setSelectedPower,
+    selectedAttributes,
+    setSelectedAttributes,
+    selectedAltArts,
+    setSelectedAltArts,
+    selectedCodes,
+    setSelectedCodes,
+  };
+
+  // Ver en grande una carta de la lista elegida (misma regla que el ojo del panel de antes).
+  const previewProxy = (proxy: DeckCard) => {
+    if (isDesktop) {
+      const foundCard = allCards.find(
+        (c) =>
+          Number(c.id) === proxy.cardId ||
+          c.alternates?.some((alt) => Number(alt.id) === proxy.cardId)
+      );
+
+      if (foundCard) {
+        const displayCard =
+          Number(foundCard.id) === proxy.cardId
+            ? foundCard
+            : foundCard.alternates?.find(
+                (alt) => Number(alt.id) === proxy.cardId
+              ) || foundCard;
+        handleLargeImagePreview(foundCard, displayCard);
+        return;
+      }
+    }
+    handleProxyCardClick(proxy);
+  };
+
+  const previewFromCatalog = (
+    baseCard: CardWithCollectionData,
+    displayCard: CardWithCollectionData
+  ) => {
+    if (isDesktop) {
+      handleLargeImagePreview(baseCard, displayCard);
+      return;
+    }
+    handleLeftPanelPreview(baseCard, displayCard);
+  };
+
+  const quantityOf = (cardId: number) =>
+    proxies.find((proxyCard) => proxyCard.cardId === cardId)?.quantity ?? 0;
+
+  const currentSort = sortOptions.find((o) => o.value === selectedSort);
+  const isBusy = isFetching || isFetchingNextPage || isCounting;
+
   return (
-    <div className="flex flex-1 bg-slate-100 w-full h-full overflow-hidden">
-      {/* FAB for Proxies (Mobile only) */}
-      <div className="md:hidden fixed bottom-6 right-6 z-50">
-        <button
-          onClick={() => setIsProxiesDrawerOpen(true)}
-          className="relative flex items-center justify-center h-16 w-16 rounded-full bg-purple-600 text-white shadow-xl hover:bg-purple-700 active:scale-95 transition-all"
-        >
-          <Layers className="h-7 w-7" />
-          {totalCards > 0 && (
-            <div className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-6 w-6 flex items-center justify-center font-bold border-2 border-white">
-              {totalCards}
-            </div>
-          )}
-        </button>
-      </div>
+    <div className="relative flex h-full min-h-0 w-full flex-1 overflow-hidden bg-oh-bg">
+      {/* Filtros (escritorio): columna lateral fija */}
+      {isDesktop && isFilterDrawerOpen ? (
+        <ProxyFiltersPanel
+          filters={filterValues}
+          totalFilters={totalFilters}
+          onClear={clearFilters}
+          onClose={() => setIsFilterDrawerOpen(false)}
+        />
+      ) : null}
 
-      {/* Cards Panel */}
-      <div className="bg-white flex w-full md:w-[320px] lg:w-[400px] xl:w-[450px] flex-shrink-0 border-r border-slate-200 min-h-0 flex-col h-full">
-        {/* Search + Filters Header */}
-        <div className="p-3 border-b border-slate-100 space-y-3 flex flex-col gap-3">
-          {/* Search Input */}
-          <DropdownSearch
-            search={search}
-            setSearch={setSearch}
-            placeholder="Search..."
-          />
-
-          {/* Filter Button + Sort Select */}
-          <div className="flex items-center gap-2 !mt-0">
-            <button
-              onClick={() => setIsFilterDrawerOpen(true)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 h-[42px] text-sm font-medium transition-all active:scale-95 ${
-                totalFilters > 0
-                  ? "border-purple-300 bg-purple-50 text-purple-700"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-              <span>Filters</span>
-              {totalFilters > 0 && (
-                <>
-                  <span className="bg-purple-600 text-white text-xs font-bold rounded-full min-w-[20px] h-5 flex items-center justify-center px-1.5">
-                    {totalFilters}
-                  </span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      clearFilters();
-                    }}
-                    className="ml-0.5 rounded-full p-0.5 hover:bg-purple-200 transition-colors"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </>
-              )}
-            </button>
-
-            <BaseCardsToggle
-              isActive={showOnlyBaseCards}
-              onToggle={() => setShowOnlyBaseCards(!showOnlyBaseCards)}
-            />
-
-            <div className="ml-auto">
-              <SortSelect
-                options={sortOptions}
-                selected={selectedSort}
-                setSelected={setSelectedSort}
-                buttonLabel={t("common.sort")}
-              />
-            </div>
-          </div>
-
-          {/* Results count */}
-          <p className="text-xs text-slate-500 !mt-0">
-            {t("proxies.cardsFound", {
-              count: totalResults?.toLocaleString() ?? "0",
-            })}
-            {(isFetching || isFetchingNextPage || isCounting) && (
-              <span className="ml-2 text-purple-600">
-                {t("proxies.loading")}
-              </span>
-            )}
-          </p>
-        </div>
-
-        {/* Cards Grid */}
+      {/* Catálogo */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
-          className="p-3 pb-24 md:pb-3 overflow-y-auto flex-1 min-h-0"
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
           ref={gridRef}
           onScroll={handleScroll}
         >
-          {/* Initial loading state - Skeleton grid */}
-          {isLoading && filteredCards.length === 0 && (
-            <div className="grid gap-2 grid-cols-3 sm:grid-cols-4 md:grid-cols-3">
-              {Array.from({ length: 12 }).map((_, index) => (
-                <div key={index} className="animate-pulse">
-                  <div className="rounded-lg overflow-hidden">
-                    <div className="aspect-[63/88] bg-slate-200 rounded-md" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Empty state */}
-          {!isLoading && filteredCards.length === 0 && (
-            <div className="flex items-center justify-center py-12">
-              <p className="text-sm text-slate-500">
-                No cards match your filters.
-              </p>
-            </div>
-          )}
-
-          {filteredCards.length > 0 && (
-            <div className="grid gap-2 grid-cols-3 sm:grid-cols-4 md:grid-cols-3">
-              {filteredCards?.slice(0, visibleCount).map((card, index) => {
-                const baseCardMatches = (): boolean => {
-                  if (!card) return false;
-                  if (normalizedSelectedSets.length > 0) {
-                    const baseSetCodes = (card.setCode ?? "")
-                      .split(",")
-                      .map((code: string) => code.trim().toLowerCase())
-                      .filter(Boolean);
-                    if (
-                      !baseSetCodes.some((code: string) =>
-                        normalizedSelectedSets.includes(code)
-                      )
-                    ) {
-                      return false;
-                    }
-                  }
-                  if (selectedAltArts.length > 0) {
-                    return selectedAltArts.includes(card?.alternateArt ?? "");
-                  }
-                  return true;
-                };
-
-                const getFilteredAlternates = () => {
-                  // If showOnlyBaseCards is active, hide all alternates
-                  if (showOnlyBaseCards) return [];
-                  if (!card?.alternates) return [];
-                  return card.alternates.filter((alt) => {
-                    if (normalizedSelectedSets.length > 0) {
-                      const altSetCodes = (alt.setCode ?? "")
-                        .split(",")
-                        .map((code) => code.trim().toLowerCase())
-                        .filter(Boolean);
-                      if (
-                        !altSetCodes.some((code) =>
-                          normalizedSelectedSets.includes(code)
-                        )
-                      ) {
-                        return false;
-                      }
-                    }
-                    if (selectedAltArts.length > 0) {
-                      return selectedAltArts.includes(alt.alternateArt ?? "");
-                    }
-                    return true;
-                  });
-                };
-
-                const filteredAlts = getFilteredAlternates();
-
-                if (!baseCardMatches() && filteredAlts.length === 0)
-                  return null;
-
-                return (
-                  <React.Fragment key={card.id}>
-                    {baseCardMatches() && (
-                      <div
-                        onClick={(e) => handleCardClick(e, card, card)}
-                        className="cursor-pointer transition-all duration-200 active:scale-95"
-                      >
-                        <div className="rounded-lg shadow-sm overflow-hidden">
-                          <div className="relative">
-                            <LazyImage
-                              src={card.src}
-                              fallbackSrc="/assets/images/backcard.webp"
-                              alt={card.name}
-                              priority={index < 20}
-                              size="small"
-                              className="w-full rounded-md"
-                            />
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (isDesktop) {
-                                    handleLargeImagePreview(card, card);
-                                    return;
-                                  }
-                                  handleLeftPanelPreview(card, card);
-                                }}
-                                className="absolute top-2 right-2 w-6 h-6 bg-black/70 hover:bg-black/90 text-white rounded-full flex items-center justify-center opacity-100 transition-opacity duration-200 z-10"
-                                aria-label="View card details"
-                                title="Ver carta en grande"
-                              >
-                                <Eye className="h-3.5 w-3.5" />
-                              </button>
-                          </div>
-                          {(() => {
-                            const baseCardInProxies = proxies.find(
-                              (proxyCard) =>
-                                proxyCard.cardId === Number(card.id)
-                            );
-                            if (!baseCardInProxies) return null;
-                            return (
-                              <div className="mt-1.5">
-                                <div className="flex items-center justify-between bg-gray-900 text-white rounded-lg px-1.5 py-0.5">
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleQuantityChange(
-                                        baseCardInProxies.cardId,
-                                        baseCardInProxies.quantity - 1
-                                      );
-                                    }}
-                                    className="h-6 w-6 rounded-md bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all"
-                                  >
-                                    <Minus className="h-3 w-3" />
-                                  </button>
-                                  <span className="text-white font-bold text-sm">
-                                    {baseCardInProxies.quantity}
-                                  </span>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleQuantityChange(
-                                        baseCardInProxies.cardId,
-                                        baseCardInProxies.quantity + 1
-                                      );
-                                    }}
-                                    className="h-6 w-6 rounded-md bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all"
-                                  >
-                                    <Plus className="h-3 w-3" />
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })()}
-                        </div>
-                      </div>
-                    )}
-
-                    {filteredAlts.map((alt) => {
-                      const alternateInProxies = proxies.find(
-                        (proxyCard) => proxyCard.cardId === Number(alt.id)
-                      );
-
-                      return (
-                        <div
-                          key={alt.id}
-                          onClick={(e) => handleCardClick(e, card, alt)}
-                          className="cursor-pointer transition-all duration-200 active:scale-95"
-                        >
-                          <div className="rounded-lg shadow-sm overflow-hidden">
-                            <div className="relative">
-                              <LazyImage
-                                src={alt.src}
-                                fallbackSrc="/assets/images/backcard.webp"
-                                alt={alt.name}
-                                priority={index < 20}
-                                size="small"
-                                className="w-full rounded-md"
-                              />
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  if (isDesktop) {
-                                    handleLargeImagePreview(card, alt);
-                                    return;
-                                  }
-                                  handleLeftPanelPreview(card, alt);
-                                }}
-                                className="absolute top-2 right-2 w-6 h-6 bg-black/70 hover:bg-black/90 text-white rounded-full flex items-center justify-center opacity-100 transition-opacity duration-200 z-10"
-                                aria-label="View card details"
-                                title="Ver carta en grande"
-                              >
-                                <Eye className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                            {alternateInProxies && (
-                              <div className="mt-1.5">
-                                <div className="flex items-center justify-between bg-gray-900 text-white rounded-lg px-1.5 py-0.5">
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleQuantityChange(
-                                        alternateInProxies.cardId,
-                                        alternateInProxies.quantity - 1
-                                      );
-                                    }}
-                                    className="h-6 w-6 rounded-md bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all"
-                                  >
-                                    <Minus className="h-3 w-3" />
-                                  </button>
-                                  <span className="text-white font-bold text-sm">
-                                    {alternateInProxies.quantity}
-                                  </span>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleQuantityChange(
-                                        alternateInProxies.cardId,
-                                        alternateInProxies.quantity + 1
-                                      );
-                                    }}
-                                    className="h-6 w-6 rounded-md bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all"
-                                  >
-                                    <Plus className="h-3 w-3" />
-                                  </button>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </React.Fragment>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Proxies Panel (Desktop only - on mobile use ProxiesDrawer via FAB) */}
-      <div className="hidden md:flex flex-col flex-1 min-h-0 bg-slate-100">
-        {/* Proxies Header */}
-        <div className="bg-white border-b border-slate-200 p-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-purple-100">
-                <Layers className="w-5 h-5 text-purple-600" />
+          <div className="mx-auto flex w-full max-w-[1400px] flex-col px-4 pb-32 pt-5 md:px-8 md:pb-12 md:pt-8">
+            {/* Encabezado */}
+            <header className="oh-rise flex items-end justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <Eyebrow className="hidden md:block">Imprime tus cartas</Eyebrow>
+                <DisplayTitle className="text-[34px] md:text-5xl">Proxies</DisplayTitle>
               </div>
-              <div>
-                <h1 className="text-lg font-bold text-slate-900">
-                  Proxy Builder
-                </h1>
-                <p className="text-xs text-slate-500">
-                  {totalCards} {totalCards === 1 ? "card" : "cards"} selected
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <PrintLanguageToggle
+              <PrintLanguageSegmented
                 value={printLanguage}
                 onChange={setPrintLanguage}
+                className="md:hidden"
               />
-              <button
-                onClick={() => setProxies([])}
-                disabled={proxies.length === 0}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span className="hidden sm:inline">Clear</span>
-              </button>
-              <button
-                onClick={handleProxies}
-                disabled={proxies.length === 0}
-                className="flex items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Generate PDF</span>
-              </button>
+            </header>
+            <p
+              className="oh-rise mt-2 hidden max-w-2xl text-base leading-relaxed text-oh-subtle md:block"
+              style={{ "--i": 1 } as React.CSSProperties}
+            >
+              Elige cartas, ajusta cuántas copias quieres y descarga un PDF listo para imprimir.
+            </p>
+
+            {/* Buscador + chips (se quedan arriba al bajar) */}
+            <div
+              className="oh-rise sticky top-0 z-20 -mx-4 mt-4 flex flex-col gap-3 bg-oh-bg/90 px-4 pb-3 pt-2 backdrop-blur-xl md:-mx-8 md:mt-6 md:px-8"
+              style={{ "--i": 2 } as React.CSSProperties}
+            >
+              <div className="md:max-w-2xl">
+                <ProxySearch search={search} setSearch={setSearch} />
+              </div>
+
+              <div className="oh-scroll-x -mx-4 flex items-center gap-2 px-4 md:mx-0 md:flex-wrap md:px-0">
+                <button
+                  type="button"
+                  onClick={() => setIsFilterDrawerOpen(isDesktop ? !isFilterDrawerOpen : true)}
+                  aria-pressed={totalFilters > 0 || (isDesktop && isFilterDrawerOpen)}
+                  className={cn(
+                    CHIP_CLASS,
+                    totalFilters > 0 || (isDesktop && isFilterDrawerOpen)
+                      ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+                      : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
+                  )}
+                >
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden />
+                  Filtros
+                  {totalFilters > 0 ? (
+                    <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-oh-primary px-1.5 font-oh-mono text-[11px] tabular-nums text-oh-on-primary">
+                      {totalFilters}
+                    </span>
+                  ) : null}
+                </button>
+
+                {totalFilters > 0 ? (
+                  <Chip onClick={clearFilters} aria-label="Quitar todos los filtros">
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                    Quitar filtros
+                  </Chip>
+                ) : null}
+
+                {totalCards > 0 ? (
+                  <Chip
+                    onClick={() => setIsProxiesDrawerOpen(true)}
+                    className="md:hidden"
+                  >
+                    Elegidas
+                    <span className="font-oh-mono tabular-nums">· {totalCards}</span>
+                  </Chip>
+                ) : null}
+
+                <Chip
+                  active={showOnlyBaseCards}
+                  onClick={() => setShowOnlyBaseCards(!showOnlyBaseCards)}
+                >
+                  <Layers className="h-4 w-4" aria-hidden />
+                  Solo base
+                </Chip>
+
+                <ActionMenu
+                  title="Ordenar"
+                  items={sortOptions.map((option: SortOption) => ({
+                    label: option.label,
+                    hint: option.description,
+                    icon:
+                      option.value === selectedSort ? (
+                        <Check className="h-4 w-4" aria-hidden />
+                      ) : (
+                        <span className="h-4 w-4" />
+                      ),
+                    onSelect: () =>
+                      setSelectedSort(
+                        selectedSort === option.value ? "" : option.value
+                      ),
+                  }))}
+                  trigger={
+                    <button
+                      type="button"
+                      className={cn(
+                        CHIP_CLASS,
+                        selectedSort
+                          ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+                          : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
+                      )}
+                    >
+                      <ArrowUpDown className="h-4 w-4" aria-hidden />
+                      <span className="max-w-[140px] truncate">
+                        {currentSort ? currentSort.label : t("common.sort")}
+                      </span>
+                    </button>
+                  }
+                />
+              </div>
+
+              <div className="flex flex-col gap-0.5 text-[13px] text-oh-subtle md:flex-row md:items-center md:justify-between md:gap-3">
+                <span className="font-oh-mono tabular-nums">
+                  {t("proxies.cardsFound", {
+                    count: totalResults?.toLocaleString() ?? "0",
+                  })}
+                  {isBusy ? (
+                    <span className="ml-2 font-oh-sans text-oh-gold-ink">
+                      {t("proxies.loading")}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="md:truncate md:text-right">
+                  <span className="md:hidden">Toca una carta para sumarla. Usa − para quitar una.</span>
+                  <span className="hidden md:inline">Haz clic en una carta para sumarla · el ojo la muestra en grande</span>
+                </span>
+              </div>
+            </div>
+
+            {/* Cuadrícula */}
+            <div className="mt-2">
+              {/* Initial loading state - Skeleton grid */}
+              {isLoading && filteredCards.length === 0 && (
+                <div className="grid grid-cols-3 gap-x-2.5 gap-y-3 md:grid-cols-[repeat(auto-fill,minmax(148px,1fr))] md:gap-x-4 md:gap-y-5">
+                  {Array.from({ length: 12 }).map((_, index) => (
+                    <Skeleton key={index} className="aspect-[5/7] w-full" />
+                  ))}
+                </div>
+              )}
+
+              {/* Empty state */}
+              {!isLoading && filteredCards.length === 0 && (
+                <EmptyState
+                  icon={<SearchX className="h-6 w-6" aria-hidden />}
+                  title="Ninguna carta coincide"
+                  description="Prueba con otra búsqueda o quita algunos filtros."
+                  action={
+                    totalFilters > 0 ? (
+                      <Button variant="secondary" onClick={clearFilters}>
+                        Quitar filtros
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              )}
+
+              {filteredCards.length > 0 && (
+                <div className="grid grid-cols-3 gap-x-2.5 gap-y-3 md:grid-cols-[repeat(auto-fill,minmax(148px,1fr))] md:gap-x-4 md:gap-y-5">
+                  {filteredCards?.slice(0, visibleCount).map((card, index) => {
+                    const baseCardMatches = (): boolean => {
+                      if (!card) return false;
+                      if (normalizedSelectedSets.length > 0) {
+                        const baseSetCodes = (card.setCode ?? "")
+                          .split(",")
+                          .map((code: string) => code.trim().toLowerCase())
+                          .filter(Boolean);
+                        if (
+                          !baseSetCodes.some((code: string) =>
+                            normalizedSelectedSets.includes(code)
+                          )
+                        ) {
+                          return false;
+                        }
+                      }
+                      if (selectedAltArts.length > 0) {
+                        return selectedAltArts.includes(card?.alternateArt ?? "");
+                      }
+                      return true;
+                    };
+
+                    const getFilteredAlternates = () => {
+                      // If showOnlyBaseCards is active, hide all alternates
+                      if (showOnlyBaseCards) return [];
+                      if (!card?.alternates) return [];
+                      return card.alternates.filter((alt) => {
+                        if (normalizedSelectedSets.length > 0) {
+                          const altSetCodes = (alt.setCode ?? "")
+                            .split(",")
+                            .map((code) => code.trim().toLowerCase())
+                            .filter(Boolean);
+                          if (
+                            !altSetCodes.some((code) =>
+                              normalizedSelectedSets.includes(code)
+                            )
+                          ) {
+                            return false;
+                          }
+                        }
+                        if (selectedAltArts.length > 0) {
+                          return selectedAltArts.includes(alt.alternateArt ?? "");
+                        }
+                        return true;
+                      });
+                    };
+
+                    const filteredAlts = getFilteredAlternates();
+
+                    if (!baseCardMatches() && filteredAlts.length === 0)
+                      return null;
+
+                    return (
+                      <React.Fragment key={card.id}>
+                        {baseCardMatches() && (
+                          <ProxyTile
+                            src={card.src}
+                            name={card.name}
+                            code={card.code}
+                            quantity={quantityOf(Number(card.id))}
+                            priority={index < 20}
+                            index={index}
+                            onAdd={(e) => handleCardClick(e, card, card)}
+                            onDecrement={() =>
+                              handleQuantityChange(
+                                Number(card.id),
+                                quantityOf(Number(card.id)) - 1
+                              )
+                            }
+                            onPreview={() => previewFromCatalog(card, card)}
+                          />
+                        )}
+
+                        {filteredAlts.map((alt) => (
+                          <ProxyTile
+                            key={alt.id}
+                            src={alt.src}
+                            name={alt.name}
+                            code={alt.code ?? card.code}
+                            quantity={quantityOf(Number(alt.id))}
+                            priority={index < 20}
+                            index={index}
+                            onAdd={(e) => handleCardClick(e, card, alt)}
+                            onDecrement={() =>
+                              handleQuantityChange(
+                                Number(alt.id),
+                                quantityOf(Number(alt.id)) - 1
+                              )
+                            }
+                            onPreview={() => previewFromCatalog(card, alt)}
+                          />
+                        ))}
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
+              )}
+
+              {isFetchingNextPage ? (
+                <div className="mt-4 grid grid-cols-3 gap-x-2.5 gap-y-3 md:grid-cols-[repeat(auto-fill,minmax(148px,1fr))] md:gap-x-4 md:gap-y-5" aria-hidden>
+                  {Array.from({ length: 6 }).map((_, index) => (
+                    <Skeleton key={index} className="aspect-[5/7] w-full" />
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
-
-        {/* Proxies Content */}
-        <div className="flex-1 p-4 overflow-auto">
-          {proxies.length === 0 ? (
-            <div className="flex items-center justify-center h-full">
-              <div className="max-w-sm mx-auto text-center p-8">
-                <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-purple-100 flex items-center justify-center">
-                  <Layers className="h-8 w-8 text-purple-600" />
-                </div>
-                <h3 className="text-lg font-bold text-slate-900 mb-2">
-                  Build Your Proxies
-                </h3>
-                <p className="text-sm text-slate-500 leading-relaxed">
-                  Select cards from the left panel to add them to your proxy
-                  list for printing.
-                </p>
-                <div className="mt-4 p-3 rounded-xl bg-purple-50 text-purple-700 text-xs font-medium">
-                  Tip: Click on any card to add it to your collection
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-              {proxies.map((proxy, index) => (
-                <div
-                  key={`${proxy.cardId}-${index}`}
-                  onClick={() => handleProxyCardClick(proxy)}
-                  className="cursor-pointer"
-                >
-                  <div className="rounded-xl shadow-sm bg-white p-2 relative transition-all hover:shadow-md active:scale-[0.98]">
-                    <div className="aspect-[3/4] relative overflow-hidden rounded-lg">
-                      <img
-                        src={getOptimizedImageUrl(proxy.src, "small")}
-                        alt={proxy.name}
-                        className="w-full h-full object-cover"
-                        loading={index < 20 ? "eager" : "lazy"}
-                      />
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (isDesktop) {
-                            const foundCard = allCards.find(
-                              (c) =>
-                                Number(c.id) === proxy.cardId ||
-                                c.alternates?.some(
-                                  (alt) => Number(alt.id) === proxy.cardId
-                                )
-                            );
-
-                            if (foundCard) {
-                              const displayCard =
-                                Number(foundCard.id) === proxy.cardId
-                                  ? foundCard
-                                  : foundCard.alternates?.find(
-                                      (alt) =>
-                                        Number(alt.id) === proxy.cardId
-                                    ) || foundCard;
-                              handleLargeImagePreview(foundCard, displayCard);
-                              return;
-                            }
-                          }
-                          handleProxyCardClick(proxy);
-                        }}
-                        className="absolute top-2 right-2 w-6 h-6 bg-black/70 hover:bg-black/90 text-white rounded-full flex items-center justify-center opacity-100 transition-opacity duration-200 z-10"
-                        aria-label="View card details"
-                        title="Ver carta en grande"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <div className="mt-2 text-center">
-                            <span
-                              className={`${oswald.className} text-xs font-medium text-slate-700`}
-                            >
-                              {proxy.code}
-                            </span>
-                          </div>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          <p>{proxy.set}</p>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                    {/* Quantity Control Bar - CardWithBadges style */}
-                    <div className="mt-2">
-                      <div className="flex items-center justify-between bg-gray-900 text-white rounded-lg px-2 py-1">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleQuantityChange(
-                              proxy.cardId,
-                              Math.max(0, proxy.quantity - 1)
-                            );
-                          }}
-                          className="h-7 w-7 rounded-md bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all"
-                        >
-                          <Minus className="h-4 w-4" />
-                        </button>
-
-                        <div className="flex items-center justify-center">
-                          <span className="text-white font-bold text-base">
-                            {proxy.quantity}
-                          </span>
-                        </div>
-
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleQuantityChange(
-                              proxy.cardId,
-                              proxy.quantity + 1
-                            );
-                          }}
-                          className="h-7 w-7 rounded-md bg-white/15 text-white flex items-center justify-center hover:bg-white/25 active:scale-95 transition-all"
-                        >
-                          <Plus className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
+
+      {/* Lo elegido (escritorio): panel fijo a la derecha */}
+      <ProxySelectedPanel
+        className="hidden md:flex"
+        proxies={proxies}
+        totalCards={totalCards}
+        printLanguage={printLanguage}
+        onPrintLanguageChange={setPrintLanguage}
+        onOpen={(proxy) => handleProxyCardClick(proxy)}
+        onPreview={previewProxy}
+        onQuantityChange={handleQuantityChange}
+        onClear={() => setProxies([])}
+        onGenerate={handleProxies}
+      />
+
+      {/* Barra fija abajo (celular): resumen (abre la lista) + Generar PDF */}
+      {totalCards > 0 ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pb-3 md:hidden">
+          <div className="oh-rise pointer-events-auto flex items-center gap-2 rounded-2xl bg-oh-primary p-2 pl-2 text-oh-on-primary shadow-oh-pop">
+            <button
+              type="button"
+              onClick={() => setIsProxiesDrawerOpen(true)}
+              aria-label={`Ver tus ${cardsLabel(totalCards)}`}
+              className="oh-press flex min-h-[48px] min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
+            >
+              <span className="flex min-w-0 flex-col">
+                <span
+                  key={totalCards}
+                  className="font-oh-mono text-[15px] font-semibold tabular-nums leading-tight animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none"
+                >
+                  {cardsLabel(totalCards)}
+                </span>
+                <span className="truncate text-xs leading-tight opacity-75">
+                  {sheetsLabel(totalCards)}
+                </span>
+              </span>
+              <ChevronUp className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={handleProxies}
+              className="oh-press flex h-12 shrink-0 items-center gap-2 rounded-xl bg-oh-on-primary px-4 text-[15px] font-semibold text-oh-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
+            >
+              <Printer className="h-[18px] w-[18px]" aria-hidden />
+              Generar PDF
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {/* Card Preview - Mobile drawer, Desktop card modal */}
       {!isDesktop ? (
@@ -1100,9 +1066,7 @@ const ProxiesBuilder = ({
             className="relative z-[9999]"
             onClose={() => setIsCardDrawerOpen(false)}
           >
-            <div
-              className="fixed inset-0 flex w-screen items-center justify-center p-4 transition-all duration-500 ease-in-out bg-black/60"
-            >
+            <div className="fixed inset-0 flex w-screen items-center justify-center bg-black/45 p-4 backdrop-blur-[4px] transition-all duration-500 ease-in-out">
               <TransitionChild
                 as={Fragment}
                 enter="ease-out duration-300"
@@ -1112,7 +1076,7 @@ const ProxiesBuilder = ({
                 leaveFrom="opacity-100 scale-100"
                 leaveTo="opacity-0 scale-95"
               >
-                <DialogPanel className="w-full max-w-4xl space-y-4 rounded-lg border bg-white shadow-xl transform transition-all">
+                <DialogPanel className="w-full max-w-4xl transform overflow-hidden rounded-3xl border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop transition-all">
                   <CardModal
                     selectedCard={selectedFullCard}
                     setIsOpen={setIsCardDrawerOpen}
@@ -1131,86 +1095,57 @@ const ProxiesBuilder = ({
 
       {isDesktop && showLargeImage && selectedFullCard && (
         <div
-          className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-75 z-[999999] px-5 overflow-auto"
+          className="oh-fade fixed inset-0 z-[999999] flex cursor-zoom-out items-center justify-center overflow-auto bg-black/85 px-5 font-oh-sans backdrop-blur-sm"
           onClick={() => setShowLargeImage(false)}
           onTouchEnd={() => setShowLargeImage(false)}
         >
-          <div className="w-full max-w-3xl">
-            <div className="text-white text-xl lg:text-2xl font-[400] text-center py-2 px-5">
-              Tap to close
-            </div>
-            <div className="flex flex-col items-center gap-3 px-5 mb-3">
-              <img
-                src={selectedFullCard.src}
-                className="max-w-full max-h-[calc(100dvh-200px)] object-contain rounded-lg shadow-2xl"
-                alt={selectedFullCard.name}
-              />
-              <div className="text-white text-lg font-[400] text-center px-5">
-                <span className={`${oswald.className} font-[500]`}>
-                  {selectedFullCard.code}
-                </span>
-                <br />
-                <span>{selectedFullCard.sets?.[0]?.set?.title || ""}</span>
-                {(() => {
-                  const priceValue = getCardPriceValue(selectedFullCard);
-                  if (priceValue !== null) {
-                    return (
-                      <>
-                        <br />
-                        <span className="inline-block mt-3 px-6 py-3 bg-emerald-600 text-white text-xl font-bold rounded-lg shadow-lg">
-                          {formatCurrency(
-                            priceValue,
-                            selectedFullCard.priceCurrency
-                          )}
-                        </span>
-                      </>
-                    );
-                  }
-                  return null;
-                })()}
-              </div>
+          <div className="flex w-full max-w-3xl flex-col items-center gap-4">
+            <span className="text-sm font-medium text-white/75">Haz clic para cerrar</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={selectedFullCard.src}
+              className="max-h-[calc(100dvh-220px)] max-w-full rounded-2xl object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
+              alt={selectedFullCard.name}
+            />
+            <div className="flex flex-col items-center gap-1 text-center text-white">
+              <span className="font-oh-mono text-lg font-semibold tabular-nums">
+                {selectedFullCard.code}
+              </span>
+              <span className="text-sm text-white/70">
+                {selectedFullCard.sets?.[0]?.set?.title || ""}
+              </span>
+              {(() => {
+                const priceValue = getCardPriceValue(selectedFullCard);
+                if (priceValue !== null) {
+                  return (
+                    <span className="mt-3 inline-flex h-12 items-center rounded-full bg-oh-gold px-6 font-oh-mono text-xl font-semibold tabular-nums text-oh-on-gold shadow-oh-pop">
+                      {formatCurrency(
+                        priceValue,
+                        selectedFullCard.priceCurrency
+                      )}
+                    </span>
+                  );
+                }
+                return null;
+              })()}
             </div>
           </div>
         </div>
       )}
 
-      {/* Filters Drawer */}
-      {isFilterDrawerOpen && (
-        <FiltersSidebar
-          isOpen={isFilterDrawerOpen}
-          setIsOpen={setIsFilterDrawerOpen}
-          search={search}
-          setSearch={setSearch}
-          selectedColors={selectedColors}
-          setSelectedColors={setSelectedColors}
-          selectedRarities={selectedRarities}
-          setSelectedRarities={setSelectedRarities}
-          selectedCategories={selectedCategories}
-          setSelectedCategories={setSelectedCategories}
-          selectedCounter={selectedCounter}
-          setSelectedCounter={setSelectedCounter}
-          selectedTrigger={selectedTrigger}
-          setSelectedTrigger={setSelectedTrigger}
-          selectedEffects={selectedEffects}
-          setSelectedEffects={setSelectedEffects}
-          selectedTypes={selectedTypes}
-          setSelectedTypes={setSelectedTypes}
-          selectedSets={selectedSets}
-          setSelectedSets={setSelectedSets}
-          selectedCosts={selectedCosts}
-          setSelectedCosts={setSelectedCosts}
-          selectedPower={selectedPower}
-          setSelectedPower={setSelectedPower}
-          selectedAttributes={selectedAttributes}
-          setSelectedAttributes={setSelectedAttributes}
-          selectedAltArts={selectedAltArts}
-          setSelectedAltArts={setSelectedAltArts}
-          selectedCodes={selectedCodes}
-          setSelectedCodes={setSelectedCodes}
+      {/* Filtros (celular): hoja de pantalla completa */}
+      {!isDesktop ? (
+        <ProxyFiltersSheet
+          open={isFilterDrawerOpen}
+          onOpenChange={setIsFilterDrawerOpen}
+          filters={filterValues}
+          totalFilters={totalFilters}
+          totalResults={Number(totalResults ?? 0)}
+          onClear={clearFilters}
         />
-      )}
+      ) : null}
 
-      {/* Proxies Drawer (Mobile) */}
+      {/* Lista elegida (celular) */}
       <ProxiesDrawer
         isOpen={isProxiesDrawerOpen}
         onClose={() => setIsProxiesDrawerOpen(false)}

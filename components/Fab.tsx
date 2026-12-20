@@ -39,17 +39,18 @@ const FAB: React.FC<FABProps> = ({ onClick, size = "medium" }) => {
             variant="default"
             size="icon"
             className={clsx(
-              "fixed bottom-6 right-6 rounded-full bg-black hover:bg-gray-800 shadow-lg flex items-center justify-center [&_svg]:size-7 z-[50]",
+              // Celular: arriba de las pestañas de abajo (+ área segura). Escritorio: esquina.
+              "oh-press oh-rise fixed bottom-[calc(var(--oh-tabbar-h)+12px+env(safe-area-inset-bottom))] right-4 z-[50] flex items-center justify-center rounded-full bg-oh-primary text-oh-on-primary shadow-oh-pop hover:bg-oh-primary hover:opacity-90 md:bottom-8 md:right-8 [&_svg]:size-5",
               sizeClasses[size]
             )}
             onClick={handleClick}
-            aria-label="Scroll to top"
+            aria-label="Volver arriba"
           >
-            <ArrowUp size={24} className="text-white opacity-1 z-50" />
+            <ArrowUp size={20} aria-hidden />
           </Button>
         </TooltipTrigger>
         <TooltipContent>
-          <p>Go back to Top</p>
+          <p>Volver arriba</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

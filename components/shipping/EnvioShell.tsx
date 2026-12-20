@@ -33,7 +33,7 @@ export function Shell({
       />
       <main className="mx-auto w-full max-w-xl px-4 pt-6 sm:pt-8">
         <StickerPanel className="flex flex-col gap-5 p-5 sm:p-7">{children}</StickerPanel>
-        <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs font-bold text-white/45">
+        <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs font-bold text-oh-subtle">
           📦 Enviamos por J&amp;T Express
         </p>
       </main>

@@ -99,15 +99,16 @@ export default function ViewSwitcher({
       <div className="sm:hidden">
         <button
           onClick={() => setIsMenuOpen(true)}
-          className="inline-flex items-center justify-center gap-1.5 rounded-lg border bg-white px-3 h-[42px] text-sm font-medium text-slate-700 transition-all active:scale-95"
+          aria-label={t("view.title")}
+          className="oh-press inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink"
         >
           {currentOption.icon("currentColor")}
-          <ChevronDown className="h-4 w-4 text-slate-400" />
+          <ChevronDown className="h-4 w-4 text-oh-faint" aria-hidden />
         </button>
       </div>
 
       {/* Desktop: Horizontal button group */}
-      <div className="hidden sm:inline-flex rounded-lg border p-1 bg-white [&>button+button]:ml-1 h-[42px]">
+      <div className="hidden h-10 items-center gap-0.5 rounded-full border border-oh-border bg-oh-surface p-1 sm:inline-flex">
         {isText && (
           <TooltipProvider>
             <Tooltip>
@@ -115,15 +116,15 @@ export default function ViewSwitcher({
                 <button
                   onClick={() => setViewSelected("text")}
                   className={cn(
-                    "inline-flex items-center justify-center rounded-md p-2.5 text-sm font-medium transition-all",
+                    "oh-press inline-flex h-8 w-9 items-center justify-center rounded-full transition-colors duration-200",
                     viewSelected === "text"
-                      ? "bg-blue-600 text-white"
-                      : "hover:bg-gray-100 text-gray-500"
+                      ? "bg-oh-primary text-oh-on-primary"
+                      : "text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
                   )}
                 >
                   <TextIcon
-                    size="22"
-                    color={viewSelected === "text" ? "white" : "gray-500"}
+                    size="18"
+                    color="currentColor"
                   />
                   <span className="sr-only">Description view</span>
                 </button>
@@ -142,15 +143,15 @@ export default function ViewSwitcher({
                 <button
                   onClick={() => setViewSelected("alternate")}
                   className={cn(
-                    "inline-flex items-center justify-center rounded-md p-2.5 text-sm font-medium transition-all",
+                    "oh-press inline-flex h-8 w-9 items-center justify-center rounded-full transition-colors duration-200",
                     viewSelected === "alternate"
-                      ? "bg-blue-600 text-white"
-                      : "hover:bg-gray-100 text-gray-500"
+                      ? "bg-oh-primary text-oh-on-primary"
+                      : "text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
                   )}
                 >
                   <SquareAltIcon
-                    size="22"
-                    color={viewSelected === "alternate" ? "white" : "gray-500"}
+                    size="18"
+                    color="currentColor"
                   />
                   <span className="sr-only">Alternate</span>
                 </button>
@@ -169,15 +170,15 @@ export default function ViewSwitcher({
                 <button
                   onClick={() => setViewSelected("list")}
                   className={cn(
-                    "inline-flex items-center justify-center rounded-md p-2.5 text-sm font-medium transition-all",
+                    "oh-press inline-flex h-8 w-9 items-center justify-center rounded-full transition-colors duration-200",
                     viewSelected === "list"
-                      ? "bg-blue-600 text-white"
-                      : "hover:bg-gray-100 text-gray-500"
+                      ? "bg-oh-primary text-oh-on-primary"
+                      : "text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
                   )}
                 >
                   <AllIcon
-                    size="22"
-                    color={viewSelected === "list" ? "white" : "gray-500"}
+                    size="18"
+                    color="currentColor"
                   />
                   <span className="sr-only">Images view</span>
                 </button>
@@ -195,13 +196,13 @@ export default function ViewSwitcher({
         onClose={() => setIsMenuOpen(false)}
         maxHeight="80vh"
       >
-        <div className="flex flex-col max-h-[80vh] min-h-0">
+        <div className="flex max-h-[80vh] min-h-0 flex-col font-oh-sans text-oh-ink">
           {/* Title */}
           <div className="px-5 pb-3 flex flex-col">
-          <h3 className="text-lg font-semibold text-slate-900">
+          <h3 className="font-oh-display text-2xl font-semibold tracking-[-0.01em] text-oh-ink">
             {t("view.title")}
           </h3>
-          <p className="text-sm text-slate-500">{t("view.subtitle")}</p>
+          <p className="text-sm text-oh-subtle">{t("view.subtitle")}</p>
           </div>
 
           {/* Options */}
@@ -211,27 +212,23 @@ export default function ViewSwitcher({
                 key={option.id}
                 onClick={() => handleSelect(option.id)}
                 className={cn(
-                  "w-full flex items-center gap-4 rounded-2xl p-4 transition-all duration-200 active:scale-[0.98]",
+                  "oh-press oh-rise flex min-h-[56px] w-full items-center gap-3.5 rounded-2xl border px-3.5 py-3 transition-colors duration-200",
                   viewSelected === option.id
-                    ? "bg-blue-50 border-2 border-blue-500"
-                    : "bg-slate-50 border-2 border-transparent hover:bg-slate-100"
+                    ? "border-oh-gold/60 bg-oh-gold-soft"
+                    : "border-transparent bg-oh-muted hover:border-oh-border"
                 )}
-                style={{
-                  animationDelay: `${index * 50}ms`,
-                }}
+                style={{ "--i": index } as React.CSSProperties}
               >
                 {/* Icon */}
                 <div
                   className={cn(
-                    "flex h-12 w-12 items-center justify-center rounded-xl transition-colors",
+                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors",
                     viewSelected === option.id
-                      ? "bg-blue-600 text-white"
-                      : "bg-white text-slate-600 shadow-sm"
+                      ? "bg-oh-gold text-oh-on-gold"
+                      : "bg-oh-surface text-oh-subtle shadow-oh-xs"
                   )}
                 >
-                  {option.icon(
-                    viewSelected === option.id ? "white" : "currentColor"
-                  )}
+                  {option.icon("currentColor")}
                 </div>
 
                 {/* Text */}
@@ -240,21 +237,21 @@ export default function ViewSwitcher({
                     className={cn(
                       "font-semibold",
                       viewSelected === option.id
-                        ? "text-blue-700"
-                        : "text-slate-900"
+                        ? "text-oh-gold-ink"
+                        : "text-oh-ink"
                     )}
                   >
                     {getOptionLabel(option.id)}
                   </p>
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-oh-subtle">
                     {getOptionDescription(option.id)}
                   </p>
                 </div>
 
                 {/* Checkmark */}
                 {viewSelected === option.id && (
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600">
-                    <Check className="h-4 w-4 text-white" />
+                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-oh-gold">
+                    <Check className="h-4 w-4 text-oh-on-gold" aria-hidden />
                   </div>
                 )}
               </button>

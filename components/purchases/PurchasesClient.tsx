@@ -9,7 +9,6 @@ import {
   INK,
   LIME,
   PANEL,
-  RED,
   SKY,
   SheetClose,
   ShopEmpty,
@@ -127,12 +126,12 @@ export default function PurchasesClient() {
   const [help, setHelp] = useState(false);
   const title = searched ? (
     <>
-      <span style={{ color: "#fff" }}>COMPRAS DE</span>
+      <span className="text-oh-gold-ink">COMPRAS DE</span>
       <br />@{searched.result?.name ?? searched.user}
     </>
   ) : hasMine ? (
     <>
-      <span style={{ color: "#fff" }}>HOLA,</span>
+      <span className="text-oh-gold-ink">HOLA,</span>
       <br />
       {(mine?.name ?? "coleccionista").toUpperCase()}
     </>
@@ -140,7 +139,7 @@ export default function PurchasesClient() {
     <>
       MIS
       <br />
-      <span style={{ color: "#fff" }}>COMPRAS</span>
+      <span className="text-oh-gold-ink">COMPRAS</span>
     </>
   );
 
@@ -172,11 +171,11 @@ export default function PurchasesClient() {
               }}
               className="flex w-full max-w-xl flex-col gap-2"
             >
-              <label htmlFor="usuario" className="text-sm font-black text-white/80">
+              <label htmlFor="usuario" className="text-sm font-black text-oh-ink">
                 {hasMine ? "Buscar compras sin cuenta" : "¿Compraste sin cuenta? Escribe tu usuario exacto"}
               </label>
-              <div className="flex items-center gap-2 rounded-2xl bg-white p-1.5 pl-4" style={{ boxShadow: sticker(5, LIME) }}>
-                <span className="text-lg font-black text-neutral-400" aria-hidden>
+              <div className="flex items-center gap-2 rounded-full border border-oh-border bg-oh-surface p-1.5 pl-4" style={{ boxShadow: sticker(5, LIME) }}>
+                <span className="text-lg font-black text-oh-subtle" aria-hidden>
                   @
                 </span>
                 <input
@@ -189,14 +188,14 @@ export default function PurchasesClient() {
                   autoCorrect="off"
                   spellCheck={false}
                   enterKeyHint="search"
-                  className="min-w-0 flex-1 bg-transparent py-2 text-base font-bold text-neutral-900 outline-none placeholder:text-neutral-400"
+                  className="min-w-0 flex-1 bg-transparent py-2 text-base font-bold text-oh-ink outline-none placeholder:text-oh-subtle"
                 />
                 {searched ? (
                   <button
                     type="button"
                     onClick={clearSearch}
                     aria-label="Quitar búsqueda"
-                    className="shop-press grid h-9 w-9 place-items-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
+                    className="shop-press grid h-9 w-9 place-items-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -206,12 +205,12 @@ export default function PurchasesClient() {
                   <span className="hidden sm:inline">Buscar</span>
                 </button>
               </div>
-              <p className="block text-xs font-bold text-white/50">
+              <p className="block text-xs font-bold text-oh-subtle">
                 El mismo usuario de Palmstreet o el nombre que pusiste al pagar. Solo encuentra compras hechas sin cuenta y enseña
                 solo las cartas, nunca datos personales ni montos.
               </p>
               {searchError ? (
-                <p className="block shop-pop self-start rounded-xl px-3 py-1.5 text-sm font-black" style={{ background: RED }}>
+                <p className="block shop-pop self-start rounded-xl bg-oh-live-soft px-3 py-1.5 text-sm font-semibold text-oh-live">
                   {searchError}
                 </p>
               ) : null}
@@ -323,7 +322,7 @@ function FolderSection({
             </span>
             {folder.name}
           </h2>
-          <p className="block text-sm font-bold text-white/55">
+          <p className="block text-sm font-bold text-oh-subtle">
             {folder.cards.length} carta{folder.cards.length === 1 ? "" : "s"} · última compra {dayLabel(folder.lastAt)}
           </p>
         </div>
@@ -347,7 +346,7 @@ function CardTile({ card, view, onOpen }: { card: PurchaseCard; view: PurchasesR
   return (
     <button type="button" onClick={onOpen} className="shop-tile group flex w-full flex-col gap-2 text-left focus:outline-none">
       <div
-        className="relative w-full overflow-hidden rounded-xl bg-neutral-800 group-focus-visible:outline group-focus-visible:outline-4 group-focus-visible:outline-[#E0FF1A]"
+        className="relative w-full overflow-hidden rounded-xl bg-oh-muted group-focus-visible:outline group-focus-visible:outline-4 group-focus-visible:outline-oh-gold"
         style={{ boxShadow: `0 0 0 2.5px #fff, 4px 4px 0 2.5px ${INK}` }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -363,7 +362,7 @@ function CardTile({ card, view, onOpen }: { card: PurchaseCard; view: PurchasesR
       </div>
       <div className="flex min-w-0 flex-col gap-0.5 px-0.5">
         <span className="truncate text-[13px] font-black leading-tight">{card.name}</span>
-        <span className="truncate text-[11px] font-bold text-white/50">{card.code}</span>
+        <span className="truncate text-[11px] font-bold text-oh-subtle">{card.code}</span>
       </div>
     </button>
   );
@@ -407,16 +406,16 @@ function CardModal({
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-5 sm:p-7">
           <div className="flex items-start gap-3">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-xs font-black text-neutral-500">{card.code}</span>
+              <span className="text-xs font-black text-oh-subtle">{card.code}</span>
               <h3 className={`${display.className} text-3xl leading-tight`}>{card.name}</h3>
             </div>
             <SheetClose onClose={onClose} />
           </div>
-          <dl className="flex flex-col divide-y divide-neutral-200 overflow-hidden rounded-2xl bg-neutral-100">
+          <dl className="flex flex-col divide-y divide-oh-border overflow-hidden rounded-2xl bg-oh-muted">
             {rows.map((row) => (
               <div key={row.label} className="flex flex-col gap-0.5 px-4 py-2.5">
-                <dt className="text-[11px] font-black uppercase tracking-wider text-neutral-500">{row.label}</dt>
-                <dd className="text-sm font-bold text-neutral-900 first-letter:uppercase">{row.value}</dd>
+                <dt className="text-[11px] font-black uppercase tracking-wider text-oh-subtle">{row.label}</dt>
+                <dd className="text-sm font-bold text-oh-ink first-letter:uppercase">{row.value}</dd>
               </div>
             ))}
           </dl>
@@ -451,7 +450,7 @@ function Intro() {
             {step.emoji}
           </span>
           <h3 className={`${display.className} mt-1 text-xl`}>{step.title}</h3>
-          <p className="block text-sm font-bold text-white/65">{step.text}</p>
+          <p className="block text-sm font-bold text-oh-subtle">{step.text}</p>
         </div>
       ))}
     </div>

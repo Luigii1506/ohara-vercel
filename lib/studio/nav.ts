@@ -6,7 +6,7 @@
 
 export const STUDIO_HOME = "/studio/en-vivo";
 
-export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "historial" | "muse" | "ajustes";
+export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "historial" | "muse" | "ajustes";
 
 /** short: nombre corto para el celular (pestañas en la línea del encabezado). */
 export type StudioTab = { href: string; label: string; short?: string };
@@ -56,6 +56,8 @@ export const STUDIO_SECTIONS: StudioSection[] = [
   // Cualquier cliente → su guía de J&T en un paso (decisión del dueño 2026-12-16).
   { key: "guia", href: "/studio/guia", label: "Generar guía", hint: "Cualquier cliente del directorio → su guía de J&T" },
   { key: "clientes", href: "/studio/clientes", label: "Clientes", hint: "Cada persona: compras, chat, Muse, VIP y envío", mobile: true },
+  // Rey de los Piratas + 4 Yonko: qué sale en el stream cuando compran o entran (dueño 2026-12-19).
+  { key: "ranking", href: "/studio/ranking", label: "Ranking", hint: "Rey de los Piratas y Yonko: su momento en el stream al comprar o entrar" },
   { key: "historial", href: "/studio/historial", label: "Historial de lives", hint: "Resumen, conversación y repetición de cada live" },
   { key: "muse", href: "/studio/muse", label: "Muse", hint: "Ohara chan: conexión, lore y vista previa" },
   {

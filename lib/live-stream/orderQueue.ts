@@ -11,7 +11,9 @@ import {
   type LiveOverlayOrderQueue,
   type LiveOverlayQueueAnnounce,
   type LiveOverlayShoutout,
+  type LiveOverlayRankMoment,
   LIVE_OVERLAY_SHOUTOUT_WINDOW_MS,
+  LIVE_OVERLAY_RANK_MOMENT_WINDOW_MS,
   type LiveOverlayQueueItem,
   type LiveOverlayQueuePosition,
   type LiveOverlayQueueSide,
@@ -201,12 +203,18 @@ type QueueControl = {
   board: LiveOverlayQueueBoard | null;
   /** Agradecimientos (suscripción / propina), los últimos SHOUTOUTS_MAX. */
   shoutouts: LiveOverlayShoutout[];
+  /** Momentos del ranking (Rey / Yonko compró o entró), los últimos RANK_MOMENTS_MAX. */
+  rankMoments: LiveOverlayRankMoment[];
   undo: UndoEntry[];
 };
 
 const SHOUTOUTS_MAX = 12;
 const recentShoutouts = (list: LiveOverlayShoutout[], now = Date.now()) =>
   list.filter((item) => now - Date.parse(item.at) < LIVE_OVERLAY_SHOUTOUT_WINDOW_MS);
+
+const RANK_MOMENTS_MAX = 8;
+const recentRankMoments = (list: LiveOverlayRankMoment[], now = Date.now()) =>
+  list.filter((item) => now - Date.parse(item.at) < LIVE_OVERLAY_RANK_MOMENT_WINDOW_MS);
 
 const boardActive = (board: LiveOverlayQueueBoard | null, now = Date.now()): board is LiveOverlayQueueBoard =>
   Boolean(board && now < Date.parse(board.at) + board.durationMs);
@@ -231,6 +239,9 @@ export function normalizeQueueControl(raw: unknown): QueueControl {
         : null,
     shoutouts: Array.isArray(r.shoutouts)
       ? (r.shoutouts as LiveOverlayShoutout[]).filter((x) => x && typeof x.id === "string" && typeof x.at === "string")
+      : [],
+    rankMoments: Array.isArray(r.rankMoments)
+      ? (r.rankMoments as LiveOverlayRankMoment[]).filter((x) => x && typeof x.id === "string" && typeof x.at === "string")
       : [],
     undo: Array.isArray(r.undo) ? (r.undo as UndoEntry[]).filter((u) => u && typeof u.orderId === "number") : [],
   };
@@ -340,6 +351,7 @@ export async function getOverlayOrderQueue(
     board: boardActive(control.board) ? control.board : null,
     full: boardActive(control.board) ? rows.slice(0, LIVE_OVERLAY_QUEUE_BOARD_MAX).map(toItem) : [],
     shoutouts: recentShoutouts(control.shoutouts),
+    rankMoments: recentRankMoments(control.rankMoments),
   };
   const signature = createHash("sha1").update(JSON.stringify(queue)).digest("hex").slice(0, 10);
   return { queue, signature };
@@ -640,6 +652,18 @@ export async function announceShoutout(
     control.shoutouts = [...recentShoutouts(control.shoutouts), shoutout].slice(-SHOUTOUTS_MAX);
   });
   return shoutout;
+}
+
+/**
+ * Momento del ranking en el overlay (Rey de los Piratas / Yonko compró o entró; ver lib/ranking/momentsServer.ts).
+ * Se encola: el overlay los muestra uno por uno.
+ */
+export async function announceRankMoment(token: string, input: Omit<LiveOverlayRankMoment, "id" | "at">) {
+  const moment: LiveOverlayRankMoment = { ...input, id: randomUUID().slice(0, 12), at: new Date().toISOString() };
+  await updateControl(token, (control) => {
+    control.rankMoments = [...recentRankMoments(control.rankMoments), moment].slice(-RANK_MOMENTS_MAX);
+  });
+  return moment;
 }
 
 /**

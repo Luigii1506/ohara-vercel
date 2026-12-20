@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from "re
 import {
   ArrowLeft,
   Bot,
+  Crown,
   Clapperboard,
   History,
   Loader2,
@@ -45,6 +46,7 @@ const ICONS: Record<StudioSectionKey, Icon> = {
   pedidos: Package,
   guia: Truck,
   clientes: Users,
+  ranking: Crown,
   historial: History,
   muse: Bot,
   ajustes: Settings,

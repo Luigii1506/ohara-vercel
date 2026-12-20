@@ -378,6 +378,31 @@ y el que recibe **no confirma**. `lib/transfers/` (`index.ts` servidor, `command
 
 ---
 
+## 👑 Ranking en el stream (Studio → Ranking, `/studio/ranking`)
+
+Rey de los Piratas (1.º) + 4 Yonko (2.º–5.º) = los que más compraron la ÚLTIMA semana completa (lunes a domingo, hora de
+México; live, Mystery y carpetas, cuentas unidas juntas): `lib/tienda/ranking.ts` (`getRankingSeats`, caché 5 min con la
+semana en la llave; las cuentas de cada lugar NUNCA salen al público). Cuando uno de ellos **compra** o **entra al live**,
+el overlay lo celebra (dueño 2026-12-19). (Mostrarlo en /tienda va aparte, en el PR de la tienda.)
+
+- Reglas por LUGAR (Rey, Yonko 1–4: la persona cambia cada lunes, el lugar no) y por momento: prendido, animación (`look`:
+  «Tarjeta» = corona dorada / tarjeta roja · «Cartel WANTED» = el del dueño, `docs/animacion.html` portado a
+  `WantedPoster`) o **video propio** (R2, como los de Ohara chan; `onlyFor` = video hecho para UNA persona porque trae su
+  nombre: si el lugar es de otro, sale la animación) y cada cuánto (`repeat`): compra «Cada compra» = UNA POR ORDEN (3
+  compras seguidas = 3 videos en fila, sin cortarse) · «1 vez por live» · «Cada N min».
+- Puro en `lib/ranking/moments.ts`; servidor `lib/ranking/momentsServer.ts` (`fireRankMoments` desde `ingest.ts` con las
+  órdenes oficiales nuevas y los `join`; reconoce por los viewerKeys de TODAS sus cuentas unidas). Config + historial en
+  `RankingMomentSettings` (id=1).
+- Overlay: `rankMoments` en el control de la fila (`announceRankMoment`, como los agradecimientos) → `RankMomentScene`
+  (`scenes/RankMoment.tsx`): en cola, espera al Mystery, a los avisos de turno y a los agradecimientos; oculta el HUD.
+  Videos a pantalla completa con fondo magenta = chroma de OBS (H.264 8 bits 1080×1920; HEVC no: convertir con ffmpeg).
+- Panel: el trono (y si está en el live ahora), reglas (se guardan solas), textos (`{producto}`, `{usuario}`), vista
+  previa + «Probar» / «Probar en OBS» (OBS solo fuera del aire), carrera de la semana en curso (con montos: solo el dueño)
+  e historial. API `/api/admin/ranking-moments`. La recompensa del cartel es de mentiritas por lugar (`WANTED_BOUNTY`):
+  nunca lo que gastó.
+
+---
+
 ## 🎬 Ohara Studio (`/studio`, panel del stream)
 
 Todas las herramientas del stream viven en un panel aparte de la web de cartas. Tiene la misma sesión y solo

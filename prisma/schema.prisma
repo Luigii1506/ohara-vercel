@@ -2726,3 +2726,14 @@ model PlatformBalanceEntry {
   @@index([orderNumber])
   @@index([kind, occurredAt])
 }
+
+/// Momentos del ranking en el stream (Studio → Ranking, dueño 2026-12-19): qué sale en el overlay cuando el Rey de
+/// los Piratas o un Yonko de la semana compra o entra al live. Una sola fila (id = 1). Ver lib/ranking/momentsServer.ts.
+model RankingMomentSettings {
+  id        Int      @id @default(1)
+  /// RankMomentConfig (lib/ranking/moments.ts): interruptor general, reglas por lugar y momento, textos.
+  config    Json
+  /// { last: { "<momento>:<cliente>": { at, liveId } }, log: [...] }: para no repetir y el historial del panel.
+  history   Json?
+  updatedAt DateTime @updatedAt
+}

@@ -593,6 +593,30 @@ export type LiveOverlayShoutout = {
   at: string;
 };
 
+/**
+ * Momento del ranking (Studio → Ranking, lib/ranking/moments.ts): el Rey de los Piratas o un Yonko de la semana
+ * compró o entró al live. Animación propia o el video del dueño; en cola, uno por uno, y espera al Mystery.
+ */
+export type LiveOverlayRankMoment = {
+  id: string;
+  seat: "king" | "yonko1" | "yonko2" | "yonko3" | "yonko4";
+  trigger: "purchase" | "join";
+  username: string;
+  avatarUrl: string | null;
+  /** Texto ya armado («¡Compró 3× Sobre OP18!»). */
+  text: string;
+  /** Sin video: «ohara» = tarjeta; «wanted» = cartel de SE BUSCA (recompensa en `bounty`). */
+  look?: "ohara" | "wanted";
+  bounty?: string;
+  video: { url: string; muted: boolean } | null;
+  showCard: boolean;
+  durationMs: number;
+  at: string;
+};
+
+/** Solo salen los de los últimos 2 min (recargar OBS no los repite). */
+export const LIVE_OVERLAY_RANK_MOMENT_WINDOW_MS = 120_000;
+
 /** Cuánto dura cada anuncio de agradecimiento en pantalla. */
 export const LIVE_OVERLAY_SHOUTOUT_MS = 5200;
 /** Solo se mandan al overlay los de los últimos 2 min (los viejos no se repiten). */
@@ -628,6 +652,8 @@ export type LiveOverlayOrderQueue = {
   full: LiveOverlayQueueItem[];
   /** Agradecimientos recientes (suscripción / propina), del más viejo al más nuevo. */
   shoutouts?: LiveOverlayShoutout[];
+  /** Momentos del ranking (Rey / Yonko compró o entró), del más viejo al más nuevo. */
+  rankMoments?: LiveOverlayRankMoment[];
 };
 
 /** Tablero: órdenes por página, tiempo por página y tope de órdenes. */
@@ -667,6 +693,9 @@ const normalizeQueueSnapshot = (raw: unknown): LiveOverlayOrderQueue | null => {
     announce: queue.announce ?? null,
     shoutouts: Array.isArray(queue.shoutouts)
       ? queue.shoutouts.filter((item) => item && typeof item.id === "string" && typeof item.at === "string")
+      : [],
+    rankMoments: Array.isArray(queue.rankMoments)
+      ? queue.rankMoments.filter((item) => item && typeof item.id === "string" && typeof item.at === "string")
       : [],
   };
 };

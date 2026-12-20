@@ -8,6 +8,7 @@ import { sanitizeOrdersSnapshot, syncPlatformOrders } from "./platformOrders";
 import { bumpPolls } from "./polls";
 import { pushOverlayState } from "./overlayPush";
 import { announceShoutout, announceVipJumps } from "./orderQueue";
+import { fireRankMoments, type RankCandidate } from "@/lib/ranking/momentsServer";
 import { parseSellerSubscription, parseTip, recordVipSubscription } from "./vips";
 import { claimColorBreakSeatsFromOrders } from "./colorBreak";
 import { drawMysteryForOrders, returnVoidedMysteryDraws } from "./mystery";
@@ -74,6 +75,8 @@ export type IngestResult = {
   mysteryReturned?: number;
   /** Intercambios creados con «!cambio». */
   transfers?: number;
+  /** Momentos del ranking (Rey / Yonko compró o entró) que salieron en el overlay. */
+  rankMoments?: number;
   /** Lista de órdenes de la plataforma: leídas / creadas / actualizadas. */
   platformOrders?: { seen: number; backfilled: number; updated: number; voided: number };
 };
@@ -236,6 +239,8 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   let newVips = 0;
   let overlayTrades = false;
   const shoutouts: Parameters<typeof announceShoutout>[1][] = [];
+  // Rey de los Piratas / Yonko que compran o entran → momento en el overlay (lib/ranking/momentsServer.ts).
+  const rankCandidates: RankCandidate[] = [];
 
   let liveEnd: { liveId: string; at: Date } | null = null;
 
@@ -303,6 +308,14 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
         });
         newOrderIds.push(order.id);
         result.orders += 1;
+        const quantity = event.purchase.quantity;
+        rankCandidates.push({
+          trigger: "purchase",
+          userId: event.userId ?? null,
+          username: event.username ?? null,
+          avatarUrl: event.avatarUrl ?? null,
+          product: `${quantity > 1 ? `${quantity}× ` : ""}${event.purchase.productName ?? ""}`.trim() || null,
+        });
       } catch (error) {
         if (!isUniqueViolation(error)) throw error; // misma order_id ya registrada
       }
@@ -328,6 +341,11 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       }
       const tip = parseTip(event.payload);
       if (tip) shoutouts.push({ kind: "tip", username: tip.username, avatarUrl: tip.avatarUrl, amount: tip.amount });
+    }
+
+    // ── Procesador: alguien del ranking entra al live ───────────────────────
+    if (event.kind === "join" && (event.userId || event.username)) {
+      rankCandidates.push({ trigger: "join", userId: event.userId ?? null, username: event.username ?? null, avatarUrl: event.avatarUrl ?? null });
     }
 
     // ── Procesador: votos de encuestas activas ──────────────────────────────
@@ -455,6 +473,19 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   if (newVips) {
     result.vips = newVips;
     overlayDirty = true;
+  }
+
+  // Rey de los Piratas / Yonko compró o entró → su momento en el overlay (en cola).
+  if (rankCandidates.length) {
+    try {
+      const fired = await fireRankMoments(rankCandidates, liveId);
+      if (fired) {
+        result.rankMoments = fired;
+        overlayDirty = true;
+      }
+    } catch (error) {
+      console.error("[live-stream] rank moments failed:", error);
+    }
   }
 
   // Suscripciones y propinas → anuncio en el overlay (en cola).

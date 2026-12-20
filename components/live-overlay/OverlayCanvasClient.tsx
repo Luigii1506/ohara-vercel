@@ -41,6 +41,7 @@ import MysteryReveal, { MYSTERY_BOARD_H, MysteryBoardStrip, useMysteryPlaying } 
 import { MYSTERY_SHOWCASE_H, MysteryShowcase, MysteryVideoLayer } from "@/components/live-overlay/scenes/MysteryExtras";
 import { noteServerTime, overlayNow } from "@/lib/live-overlay/clock";
 import HitCard, { useHitPlaying } from "@/components/live-overlay/scenes/HitCard";
+import { RankMomentScene, useRankMoments } from "@/components/live-overlay/scenes/RankMoment";
 
 type OverlayCanvasClientProps = {
   token: string;
@@ -640,7 +641,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   });
 
   // ---- Agradecimientos (suscripción con confeti / propina), en cola ----
-  const shoutout = useShoutouts(state.orderQueue?.shoutouts, Boolean(!breakOn && (queueAnnounce || queueBoard)), (item) => {
+  // Mientras sale un momento del ranking (Rey / Yonko), esperan.
+  const [rankBusy, setRankBusy] = useState(false);
+  const shoutout = useShoutouts(state.orderQueue?.shoutouts, Boolean(rankBusy || (!breakOn && (queueAnnounce || queueBoard))), (item) => {
     if (item.kind !== "sub") return;
     const id = `shoutout:${item.id}#${burstSeq.current++}`;
     setConfettiBursts((bursts) => [...bursts, id]);
@@ -1012,6 +1015,13 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
   // Carrusel "puedes ganar": solo si no hay carta en pantalla.
   const mysteryShowcase = state.currentCard ? null : (state.mystery?.showcase ?? null);
   const mysteryPlaying = useMysteryPlaying(state.mystery);
+  // ---- Momentos del ranking: el Rey de los Piratas / un Yonko compró o entró (en cola) ----
+  // Esperan al Mystery, a los avisos de turno / tablero y al agradecimiento que esté en pantalla.
+  const rankMoment = useRankMoments(
+    state.orderQueue?.rankMoments,
+    mysteryPlaying || Boolean(shoutout) || Boolean(!breakOn && (queueAnnounce || queueBoard))
+  );
+  useEffect(() => setRankBusy(Boolean(rankMoment)), [rankMoment]);
   const hitPlaying = useHitPlaying(hitScene);
   const [wordSplash, setWordSplash] = useState(false);
   const stageH =
@@ -1391,7 +1401,7 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
             // Mientras se revela un mystery pack, la escena usa toda la zona segura.
             // (y mientras sale un ¡HIT! del escáner).
             // (y mientras sale una escena de «Adivina la palabra»).
-            opacity: mysteryPlaying || hitPlaying || (wordSplash && Boolean(wordGame?.active)) ? 0 : 1,
+            opacity: mysteryPlaying || hitPlaying || rankMoment || (wordSplash && Boolean(wordGame?.active)) ? 0 : 1,
             transition: "opacity 250ms ease",
           }}
         >
@@ -1677,6 +1687,9 @@ export default function OverlayCanvasClient({ token }: OverlayCanvasClientProps)
 
         {/* ¡HIT! del escáner: carta que salió en vivo, con su precio (pedal) */}
         {!mysteryPlaying ? <HitCard scene={hitScene} className={hudFont.className} /> : null}
+
+        {/* Rey de los Piratas / Yonko compró o entró (Studio → Ranking) */}
+        {rankMoment ? <RankMomentScene key={rankMoment.id} moment={rankMoment} className={hudFont.className} /> : null}
 
         {/* Agradecimientos (suscripción / propina): también con el break prendido */}
         <QueueKeyframes />

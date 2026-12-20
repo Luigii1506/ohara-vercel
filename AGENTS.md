@@ -403,6 +403,18 @@ el overlay lo celebra (dueño 2026-12-19). (Mostrarlo en /tienda va aparte, en e
 
 ---
 
+## 🗂️ Archivos de R2 (`/studio/archivos`)
+
+Lo que hay en R2 para copiar su link sin buscarlo y ver lo que se subió dos veces (dueño 2026-12-19). Solo lectura: no borra.
+`lib/r2/folders.ts` (carpetas permitidas, tipos; las privadas `card-scans/`, `live-archive/`, `live-downloads/` NO salen) +
+`lib/r2/browser.ts` (`listR2Files`: junta los tamaños `-large/-medium/-small/-thumb/-xs/-tiny` de una imagen en un archivo) +
+`GET /api/admin/r2-files` + `components/studio/files/R2FilesClient.tsx`. Carpetas chicas (videos, overlay-images, audio,
+products…) se traen completas y se filtran en la página; `cards/` (~230 mil llaves, 71 s completa) se busca por cómo EMPIEZA
+el nombre (`?q=OP12-041`, también en mayúsculas) con «Cargar más». **Repetido** = mismo etag (mismo contenido aunque tenga
+otro nombre); «Repetido ×N» muestra las copias.
+
+---
+
 ## 🎬 Ohara Studio (`/studio`, panel del stream)
 
 Todas las herramientas del stream viven en un panel aparte de la web de cartas. Tiene la misma sesión y solo

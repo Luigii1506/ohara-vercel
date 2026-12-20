@@ -157,7 +157,7 @@ export default function VideoTrimmer({
   return (
     <div className="space-y-2">
       {isAudio ? (
-        <div className="flex items-center gap-3 rounded-lg bg-slate-900 px-4 py-4 text-white">
+        <div className="flex items-center gap-3 rounded-lg bg-st-primary px-4 py-4 text-st-on-primary">
           <span className="text-3xl">🔊</span>
           <span className="text-sm font-semibold">Audio</span>
           {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
@@ -194,16 +194,16 @@ export default function VideoTrimmer({
         />
       )}
       {err ? (
-        <p className="text-[11px] font-semibold text-rose-600">{err}</p>
+        <p className="text-[11px] font-semibold text-st-live-ink">{err}</p>
       ) : null}
 
       {/* Barra de tiempo con región + manijas */}
       <div
         ref={trackRef}
-        className="relative h-9 w-full select-none rounded-lg bg-slate-200"
+        className="relative h-9 w-full select-none rounded-lg bg-st-border"
       >
         <div
-          className="absolute top-0 h-full rounded-lg bg-amber-300/70"
+          className="absolute top-0 h-full rounded-lg bg-st-warn-line/70"
           style={{
             left: `${startPct}%`,
             width: `${Math.max(0, endPct - startPct)}%`,
@@ -211,7 +211,7 @@ export default function VideoTrimmer({
         />
         {playing ? (
           <div
-            className="absolute top-0 h-full w-0.5 bg-rose-600"
+            className="absolute top-0 h-full w-0.5 bg-st-live-strong"
             style={{ left: `${dur ? (playhead / dur) * 100 : 0}%` }}
           />
         ) : null}
@@ -220,7 +220,7 @@ export default function VideoTrimmer({
           onPointerMove={onHandleMove}
           onPointerUp={endDrag}
           onLostPointerCapture={endDrag}
-          className="absolute top-1/2 z-10 h-10 w-5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none rounded bg-slate-900 shadow ring-2 ring-white"
+          className="absolute top-1/2 z-10 h-10 w-5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none rounded bg-st-primary shadow ring-2 ring-st-surface"
           style={{ left: `${startPct}%` }}
         />
         <div
@@ -228,7 +228,7 @@ export default function VideoTrimmer({
           onPointerMove={onHandleMove}
           onPointerUp={endDrag}
           onLostPointerCapture={endDrag}
-          className="absolute top-1/2 z-10 h-10 w-5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none rounded bg-slate-900 shadow ring-2 ring-white"
+          className="absolute top-1/2 z-10 h-10 w-5 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize touch-none rounded bg-st-primary shadow ring-2 ring-st-surface"
           style={{ left: `${endPct}%` }}
         />
       </div>
@@ -238,11 +238,11 @@ export default function VideoTrimmer({
           type="button"
           onClick={playing ? pause : playSelection}
           disabled={!dur}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-sm font-bold text-white active:bg-slate-800 disabled:opacity-40"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-st-primary px-3 text-sm font-bold text-st-on-primary active:bg-st-primary-hover disabled:opacity-40"
         >
           {playing ? "⏸ Pausar" : "▶ Escuchar selección"}
         </button>
-        <span className="text-[11px] font-semibold tabular-nums text-slate-500">
+        <span className="text-[11px] font-semibold tabular-nums text-st-subtle">
           dur {fmt(dur)}
         </span>
       </div>
@@ -251,12 +251,12 @@ export default function VideoTrimmer({
         {(["start", "end"] as const).map((which) => (
           <div
             key={which}
-            className="rounded-lg border border-slate-200 bg-white p-2"
+            className="rounded-lg border border-st-border bg-st-surface p-2"
           >
-            <div className="text-[10px] font-bold uppercase text-slate-400">
+            <div className="text-[10px] font-bold uppercase text-st-subtle">
               {which === "start" ? "Inicio" : "Fin"}
             </div>
-            <div className="text-sm font-black tabular-nums text-slate-900">
+            <div className="text-sm font-black tabular-nums text-st-ink">
               {fmt(which === "start" ? start : end)}
             </div>
             <div className="mt-1 flex justify-center gap-1">
@@ -265,7 +265,7 @@ export default function VideoTrimmer({
                   key={d}
                   type="button"
                   onClick={() => nudge(which, d)}
-                  className="h-7 min-w-9 rounded bg-slate-100 px-1 text-[11px] font-bold text-slate-700 active:bg-slate-200"
+                  className="h-7 min-w-9 rounded bg-st-muted px-1 text-[11px] font-bold text-st-text active:bg-st-border"
                 >
                   {d > 0 ? `+${d}` : d}
                 </button>

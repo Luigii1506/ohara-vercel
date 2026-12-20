@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { STUDIO_FOCUS } from "./primitives";
 
 /**
- * Ohara Studio — Primitivas de layout y composición.
+ * Ohara Studio — Primitivas de layout y composición (v2 «Marfil y Tinta» + «Noche»).
  * Reglas en docs/STUDIO_DESIGN_SYSTEM.md.
  */
 
@@ -28,7 +28,7 @@ export function StudioPage({
   return (
     <div
       className={cn(
-        "mx-auto flex h-fit w-full min-w-0 flex-col gap-4 self-start px-4 pb-20 pt-4 sm:px-6 sm:py-5",
+        "mx-auto flex h-fit w-full min-w-0 flex-col gap-[18px] self-start px-4 pb-20 pt-5 sm:px-7 sm:py-6",
         PAGE_WIDTH[size],
         className
       )}
@@ -55,7 +55,7 @@ export function StudioToolbar({
     <div
       className={cn(
         "flex flex-wrap items-center justify-between gap-2",
-        sticky && "sticky top-0 z-20 -mx-4 border-b border-zinc-200/80 bg-zinc-50/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6",
+        sticky && "sticky top-0 z-20 -mx-4 border-b border-st-border bg-st-canvas/95 px-4 py-2.5 backdrop-blur sm:-mx-7 sm:px-7",
         className
       )}
     >
@@ -83,8 +83,8 @@ export function StudioCard({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]",
-        padded && "p-4",
+        "overflow-hidden rounded-st-lg border border-st-border bg-st-surface shadow-st-xs",
+        padded && "p-5",
         className
       )}
     >
@@ -107,12 +107,12 @@ export function StudioCardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3", className)}>
+    <div className={cn("flex items-center justify-between gap-3 border-b border-st-border-soft px-[18px] py-3.5", className)}>
       <div className="flex min-w-0 items-center gap-2">
-        {Icon ? <Icon className="h-4 w-4 shrink-0 text-zinc-500" /> : null}
+        {Icon ? <Icon className="h-4 w-4 shrink-0 text-st-subtle" /> : null}
         <div className="flex min-w-0 flex-col">
-          <h2 className="truncate text-sm font-semibold text-zinc-950">{title}</h2>
-          {description ? <span className="truncate text-xs text-zinc-500">{description}</span> : null}
+          <h2 className="truncate text-[15px] font-semibold text-st-ink">{title}</h2>
+          {description ? <span className="truncate text-[13px] text-st-subtle">{description}</span> : null}
         </div>
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
@@ -121,12 +121,12 @@ export function StudioCardHeader({
 }
 
 export function StudioCardBody({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("p-4", className)}>{children}</div>;
+  return <div className={cn("p-[18px]", className)}>{children}</div>;
 }
 
 export function StudioCardFooter({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-2 border-t border-zinc-100 bg-zinc-50/70 px-4 py-2.5", className)}>
+    <div className={cn("flex flex-wrap items-center gap-2 border-t border-st-border-soft bg-st-muted/60 px-[18px] py-2.5", className)}>
       {children}
     </div>
   );
@@ -158,7 +158,7 @@ export function StudioSegmented<T extends string | number | null>({
   return (
     <div
       className={cn(
-        "inline-flex items-center gap-0.5 rounded-lg bg-zinc-100 p-0.5 border border-zinc-200/70",
+        "inline-flex items-center gap-0.5 rounded-st bg-st-muted p-[3px]",
         fullWidth && "grid w-full",
         className
       )}
@@ -173,15 +173,15 @@ export function StudioSegmented<T extends string | number | null>({
             disabled={opt.disabled}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors disabled:opacity-45",
+              "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-st-sm font-medium transition-colors duration-200 disabled:opacity-45",
               STUDIO_FOCUS,
-              size === "xs" ? "h-6 px-2 text-[11px]" : "h-7 px-2.5 text-xs",
-              active ? "bg-white text-zinc-950 shadow-[0_1px_2px_rgba(0,0,0,0.06)]" : "text-zinc-500 hover:text-zinc-900"
+              size === "xs" ? "h-6 px-2 text-[11px]" : "h-7 px-3 text-xs",
+              active ? "bg-st-surface font-semibold text-st-ink shadow-st-xs" : "text-st-subtle hover:text-st-ink"
             )}
           >
             <span className="truncate">{opt.label}</span>
             {opt.count != null && opt.count > 0 ? (
-              <span className={cn("tabular-nums text-[11px]", active ? "text-zinc-500" : "text-zinc-400")}>
+              <span className={cn("tabular-nums text-[11px]", active ? "text-st-subtle" : "text-st-faint")}>
                 {opt.count}
               </span>
             ) : null}
@@ -213,7 +213,7 @@ export function StudioTabs<T extends string>({
   className?: string;
 }) {
   return (
-    <nav role="tablist" className={cn("flex items-center gap-0.5 overflow-x-auto border-b border-zinc-200 bg-white", className)}>
+    <nav role="tablist" className={cn("flex items-center gap-1 overflow-x-auto border-b border-st-border bg-st-surface", className)}>
       {items.map((item) => {
         const Icon = item.icon;
         const active = item.key === value;
@@ -227,13 +227,13 @@ export function StudioTabs<T extends string>({
             className={cn(
               "relative inline-flex h-10 shrink-0 items-center gap-1.5 px-3 text-xs font-medium transition-colors sm:text-[13px]",
               STUDIO_FOCUS,
-              active ? "text-zinc-950" : "text-zinc-500 hover:text-zinc-900"
+              active ? "text-st-ink" : "text-st-subtle hover:text-st-ink"
             )}
           >
-            {Icon ? <Icon className={cn("h-3.5 w-3.5", active ? "text-zinc-900" : "text-zinc-400")} /> : null}
+            {Icon ? <Icon className={cn("h-3.5 w-3.5", active ? "text-st-gold" : "text-st-faint")} /> : null}
             <span>{item.label}</span>
             {item.badge != null && item.badge !== 0 && item.badge !== "" ? (
-              <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-zinc-600">
+              <span className="rounded bg-st-muted px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-st-text">
                 {item.badge}
               </span>
             ) : null}
@@ -241,7 +241,7 @@ export function StudioTabs<T extends string>({
             <span
               className={cn(
                 "absolute inset-x-2 -bottom-px h-0.5 rounded-full transition-colors",
-                active ? "bg-zinc-950" : "bg-transparent"
+                active ? "bg-st-gold" : "bg-transparent"
               )}
             />
           </button>
@@ -269,21 +269,21 @@ export function StudioStat({
   className?: string;
 }) {
   const cls = cn(
-    "flex min-w-0 flex-col items-start gap-0.5 rounded-xl border px-3.5 py-3 text-left transition-colors",
+    "flex min-w-0 flex-col items-start gap-1 rounded-st-md border px-4 py-3.5 text-left transition-colors",
     active
-      ? "border-zinc-900 bg-zinc-900 text-white"
-      : "border-zinc-200 bg-white text-zinc-950 hover:border-zinc-300",
+      ? "border-st-primary bg-st-primary text-st-on-primary"
+      : "border-st-border bg-st-surface text-st-ink hover:border-st-subtle/40",
     onClick && "cursor-pointer " + STUDIO_FOCUS,
     className
   );
   const content = (
     <>
-      <span className={cn("flex items-center gap-1.5 text-xs font-medium", active ? "text-zinc-300" : "text-zinc-500")}>
+      <span className={cn("flex items-center gap-1.5 text-xs font-medium", active ? "text-st-on-primary/70" : "text-st-subtle")}>
         {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" /> : null}
         <span className="truncate">{label}</span>
       </span>
-      <span className="w-full truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{value}</span>
-      {sub ? <span className={cn("truncate text-[11px]", active ? "text-zinc-400" : "text-zinc-400")}>{sub}</span> : null}
+      <span className="w-full truncate text-xl font-semibold tabular-nums tracking-tight sm:text-[26px] sm:leading-[1.15]">{value}</span>
+      {sub ? <span className={cn("truncate text-[11px]", active ? "text-st-on-primary/60" : "text-st-subtle")}>{sub}</span> : null}
     </>
   );
   return onClick ? (
@@ -310,12 +310,12 @@ export function StudioEmpty({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center gap-2 px-4 py-10 text-center", className)}>
-      <span className="grid h-10 w-10 place-items-center rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-400">
+      <span className="grid h-11 w-11 place-items-center rounded-full bg-st-muted text-st-subtle">
         <Icon className="h-5 w-5" />
       </span>
       <div className="flex flex-col gap-0.5">
-        <span className="text-sm font-semibold text-zinc-800">{title}</span>
-        {description ? <span className="max-w-xs text-xs text-zinc-500">{description}</span> : null}
+        <span className="text-[15px] font-semibold text-st-ink">{title}</span>
+        {description ? <span className="max-w-xs text-[13px] text-st-subtle">{description}</span> : null}
       </div>
       {action ? <div className="mt-1">{action}</div> : null}
     </div>
@@ -335,9 +335,9 @@ export function StudioField({
 }) {
   return (
     <label className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <span className="text-xs font-medium text-zinc-600">{label}</span>
+      <span className="text-[13px] font-medium text-st-text">{label}</span>
       {children}
-      {hint ? <span className="text-[11px] text-zinc-400">{hint}</span> : null}
+      {hint ? <span className="text-xs text-st-subtle">{hint}</span> : null}
     </label>
   );
 }

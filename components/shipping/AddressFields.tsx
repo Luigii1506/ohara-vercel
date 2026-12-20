@@ -202,7 +202,7 @@ export function AddressFields({
                 className={
                   pub
                     ? "oh-press self-start px-1 text-[13px] font-semibold text-oh-gold-ink underline decoration-oh-gold/60 underline-offset-4"
-                    : "self-start text-xs font-semibold text-sky-700 hover:underline"
+                    : "self-start text-xs font-semibold text-sky-700 hover:underline [[data-studio]_&]:text-st-info-ink"
                 }
               >
                 Elegir de la lista
@@ -242,9 +242,18 @@ export function AddressFields({
 }
 
 const studioInputCls = (error?: string) =>
-  `h-10 w-full rounded-lg border bg-white px-3 text-base text-zinc-950 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/15 sm:text-sm ${
-    error ? "border-rose-400 bg-rose-50" : "border-zinc-200"
+  `h-10 w-full rounded-lg border bg-white px-3 text-base text-zinc-950 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/15 sm:text-sm ${STUDIO_INPUT} ${
+    error ? `border-rose-400 bg-rose-50 ${STUDIO_INPUT_ERROR}` : `border-zinc-200 ${STUDIO_INPUT_OK}`
   }`;
+
+/**
+ * Dentro de Ohara Studio (`[data-studio]`, Marfil o Noche) los campos usan los tokens st-*. Las páginas públicas
+ * (/envio, link personal) usan `look="public"` (Noir & Oro). Ver docs/STUDIO_DESIGN_SYSTEM.md.
+ */
+const STUDIO_INPUT =
+  "[[data-studio]_&]:rounded-st [[data-studio]_&]:text-st-ink [[data-studio]_&]:placeholder:text-st-faint [[data-studio]_&]:focus:border-st-gold [[data-studio]_&]:focus:ring-[3px] [[data-studio]_&]:focus:ring-st-focus/35";
+const STUDIO_INPUT_OK = "[[data-studio]_&]:border-st-border [[data-studio]_&]:bg-st-surface";
+const STUDIO_INPUT_ERROR = "[[data-studio]_&]:border-st-live-line [[data-studio]_&]:bg-st-live-soft";
 
 /** Noir & Oro: campo en píldora (16 px) y borde rojo con error. */
 const publicInputCls = (error?: string) => cn(fieldCls, error && "border-oh-live ring-oh-live/25");
@@ -278,9 +287,9 @@ function Field({ label, error, hint, wide, children, look = "studio" }: FieldPro
   }
   return (
     <label className={`flex flex-col gap-1.5 ${wide ? "sm:col-span-2" : ""}`}>
-      <span className="text-xs font-medium text-zinc-700">{label}</span>
+      <span className="text-xs font-medium text-zinc-700 [[data-studio]_&]:text-st-text">{label}</span>
       {children}
-      {error ? <span className="text-xs font-medium text-rose-600">{error}</span> : hint ? <span className="text-xs text-zinc-500">{hint}</span> : null}
+      {error ? <span className="text-xs font-medium text-rose-600 [[data-studio]_&]:text-st-live-ink">{error}</span> : hint ? <span className="text-xs text-zinc-500 [[data-studio]_&]:text-st-subtle">{hint}</span> : null}
     </label>
   );
 }
@@ -319,8 +328,8 @@ export function AddressSummary({
     );
   }
   return (
-    <div className={`flex flex-col gap-0.5 text-sm text-zinc-800 ${className}`}>
-      <span className="font-semibold text-zinc-950">{address.recipientName}</span>
+    <div className={`flex flex-col gap-0.5 text-sm text-zinc-800 [[data-studio]_&]:text-st-text ${className}`}>
+      <span className="font-semibold text-zinc-950 [[data-studio]_&]:text-st-ink">{address.recipientName}</span>
       <span>{address.phone}{address.email ? ` · ${address.email}` : ""}</span>
       <span>
         {address.street}
@@ -332,7 +341,7 @@ export function AddressSummary({
       <span>
         {address.city}, {address.state}
       </span>
-      {address.references ? <span className="text-zinc-500">{address.references}</span> : null}
+      {address.references ? <span className="text-zinc-500 [[data-studio]_&]:text-st-subtle">{address.references}</span> : null}
     </div>
   );
 }

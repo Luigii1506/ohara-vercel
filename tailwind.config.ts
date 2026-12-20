@@ -1,6 +1,9 @@
 /** @type {import('tailwindcss').Config} */
 /** Noir & Oro (docs/DESIGN_NOIR_ORO.md): tokens `oh-*` = variables CSS de :root (Marfil) / [data-theme="noche"]. */
 const oh = (v: string) => `rgb(var(--oh-${v}) / <alpha-value>)`;
+/** Ohara Studio v2 (docs/STUDIO_DESIGN_SYSTEM.md): tokens `st-*` = variables CSS de [data-studio] (Marfil / Noche). */
+const st = (v: string) => `rgb(var(--st-${v}) / <alpha-value>)`;
+const stState = (s: string) => ({ ink: st(`${s}-ink`), soft: st(`${s}-soft`), line: st(`${s}-line`), dot: st(`${s}-dot`), strong: st(`${s}-strong`) });
 module.exports = {
   darkMode: ["class"],
   content: [
@@ -33,6 +36,33 @@ module.exports = {
           warn: oh("warn"),
           "warn-soft": oh("warn-soft"),
           shadow: oh("shadow"),
+        },
+        st: {
+          canvas: st("canvas"),
+          sidebar: st("sidebar"),
+          surface: st("surface"),
+          raised: st("raised"),
+          muted: st("muted"),
+          hover: st("hover"),
+          border: st("border"),
+          "border-soft": st("border-soft"),
+          ink: st("ink"),
+          text: st("text"),
+          subtle: st("subtle"),
+          faint: st("faint"),
+          primary: st("primary"),
+          "on-primary": st("on-primary"),
+          "primary-hover": st("primary-hover"),
+          gold: st("gold"),
+          "gold-ink": st("gold-ink"),
+          "gold-soft": st("gold-soft"),
+          "on-gold": st("on-gold"),
+          focus: st("focus"),
+          "on-strong": st("on-strong"),
+          live: stState("live"),
+          ok: stState("ok"),
+          warn: stState("warn"),
+          info: stState("info"),
         },
         primary: {
           DEFAULT: "hsl(var(--primary))",
@@ -93,6 +123,9 @@ module.exports = {
         "oh-card": "0 12px 32px -14px rgb(var(--oh-shadow) / var(--oh-shadow-b, 0.28))",
         "oh-pop": "0 24px 60px -20px rgb(var(--oh-shadow) / var(--oh-shadow-c, 0.45))",
         "oh-glow": "0 0 0 1px rgb(var(--oh-gold) / 0.35), 0 24px 60px -24px rgb(var(--oh-gold) / 0.55)",
+        "st-xs": "0 1px 2px rgb(var(--st-shadow) / 0.06)",
+        "st-card": "0 10px 30px -12px rgb(var(--st-shadow) / 0.25)",
+        "st-pop": "0 12px 32px -12px rgb(var(--st-shadow) / 0.3)",
       },
       maxWidth: {
         "10xl": "1440px",
@@ -103,9 +136,15 @@ module.exports = {
         "oh-display": ["var(--font-oh-display)", "Georgia", "serif"],
         "oh-sans": ["var(--font-geist-sans)", "var(--font-oh-jp)", "system-ui", "sans-serif"],
         "oh-mono": ["var(--font-geist-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
+        "st-sans": ["var(--font-geist-sans)", "system-ui", "sans-serif"],
+        "st-mono": ["var(--font-geist-mono)", "ui-monospace", "monospace"],
       },
       borderRadius: {
         "10": "10px",
+        "st-sm": "8px",
+        st: "10px",
+        "st-md": "12px",
+        "st-lg": "14px",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",

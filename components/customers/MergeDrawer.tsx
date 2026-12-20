@@ -75,8 +75,8 @@ export default function MergeDrawer({
       <div className="flex max-h-[calc(85dvh-2.25rem)] flex-col md:max-h-[calc(80vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
         <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-2">
           <div className="flex min-w-0 flex-col">
-            <h2 className="text-base font-semibold text-zinc-950">¿Quién más es {from?.name}?</h2>
-            <span className="text-xs text-zinc-500">
+            <h2 className="text-base font-semibold text-st-ink">¿Quién más es {from?.name}?</h2>
+            <span className="text-xs text-st-subtle">
               Compras, chat, Muse, VIP y dirección se juntan en toda la app. Se puede separar después.
             </span>
           </div>
@@ -93,20 +93,20 @@ export default function MergeDrawer({
             placeholder="Buscar cliente…"
           />
         </div>
-        <ul className="min-h-0 flex-1 divide-y divide-zinc-100 overflow-y-auto px-3 pb-3">
-          {!all && <li className="px-2 py-6 text-center text-sm text-zinc-400">Cargando…</li>}
-          {all && !options.length && <li className="px-2 py-6 text-center text-sm text-zinc-400">Nadie con “{query}”.</li>}
+        <ul className="min-h-0 flex-1 divide-y divide-st-border-soft overflow-y-auto px-3 pb-3">
+          {!all && <li className="px-2 py-6 text-center text-sm text-st-subtle">Cargando…</li>}
+          {all && !options.length && <li className="px-2 py-6 text-center text-sm text-st-subtle">Nadie con “{query}”.</li>}
           {options.map((c) => {
             const confirming = confirmId === c.id;
             return (
-              <li key={c.id} className="flex items-center gap-3 rounded-lg px-2.5 py-2.5 hover:bg-zinc-50">
+              <li key={c.id} className="flex items-center gap-3 rounded-lg px-2.5 py-2.5 hover:bg-st-hover">
                 <Avatar name={c.name} url={c.avatarUrl} size={32} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <b className="truncate text-sm font-medium text-zinc-950">{c.name}</b>
+                    <b className="truncate text-sm font-medium text-st-ink">{c.name}</b>
                     {same(c) && <StudioBadge tone="info">mismo nombre</StudioBadge>}
                   </span>
-                  <span className="truncate text-xs text-zinc-400">
+                  <span className="truncate text-xs text-st-subtle">
                     {c.identities.map((i) => `${KIND_LABEL[i.kind]}${i.kind === "ps" ? ` @${i.label}` : ""}`).join(" · ")}
                     {c.stats.salesCount ? ` · ${c.stats.salesCount} compras` : ""}
                     {c.messages ? ` · ${c.messages.toLocaleString("es-MX")} msgs` : ""}

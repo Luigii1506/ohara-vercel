@@ -33,3 +33,11 @@ export {
   type StudioSegmentedOption,
   type StudioTabItem,
 } from "./layout";
+
+export {
+  StudioThemeProvider,
+  useStudioTheme,
+  STUDIO_THEME_KEY,
+  type StudioThemeChoice,
+  type StudioThemeMode,
+} from "./theme";

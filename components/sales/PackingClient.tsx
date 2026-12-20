@@ -266,7 +266,7 @@ export default function PackingClient() {
       ) : null}
 
       <StudioCard>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-zinc-100 px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-st-border-soft px-4 py-2.5">
           <StudioSegmented
             size="sm"
             value={stage}
@@ -291,14 +291,14 @@ export default function PackingClient() {
             onChange={setChannel}
             options={[
               { value: "all", label: "Todo" },
-              { value: "mystery", label: "Mystery", dot: "bg-violet-500", count: channelCounts.mystery || null },
-              { value: "folder", label: "Carpeta", dot: "bg-amber-500", count: channelCounts.folder || null },
+              { value: "mystery", label: "Mystery", dot: "bg-st-gold", count: channelCounts.mystery || null },
+              { value: "folder", label: "Carpeta", dot: "bg-st-warn-dot", count: channelCounts.folder || null },
             ]}
           />
         </div>
 
         {loading && !data ? (
-          <div className="flex items-center justify-center gap-2 px-4 py-16 text-sm text-zinc-500">
+          <div className="flex items-center justify-center gap-2 px-4 py-16 text-sm text-st-subtle">
             <Loader2 className="h-4 w-4 animate-spin" /> Cargando ventas…
           </div>
         ) : empty ? (
@@ -309,16 +309,16 @@ export default function PackingClient() {
           />
         ) : view === "card" ? (
           <>
-            <div className="border-b border-zinc-100 px-4 py-2 text-[11px] tabular-nums text-zinc-500">
+            <div className="border-b border-st-border-soft px-4 py-2 text-[11px] tabular-nums text-st-subtle">
               {firstProduct === -1 ? cardRows.length : firstProduct} carta{(firstProduct === -1 ? cardRows.length : firstProduct) === 1 ? "" : "s"}
               {firstProduct >= 0 ? ` · ${cardRows.length - firstProduct} producto${cardRows.length - firstProduct === 1 ? "" : "s"}` : ""} · ordenadas OP → EB → ST →
               P, productos al final
             </div>
-            <ul className="divide-y divide-zinc-100">
+            <ul className="divide-y divide-st-border-soft">
               {cardRows.map((sale, index) => (
                 <li key={sale.key} className="list-none">
                   {index === firstProduct ? (
-                    <div className="flex items-center gap-1.5 border-b border-zinc-100 bg-zinc-50 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                    <div className="flex items-center gap-1.5 border-b border-st-border-soft bg-st-hover px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-st-subtle">
                       <Package className="h-3.5 w-3.5" /> Productos
                     </div>
                   ) : null}
@@ -338,7 +338,7 @@ export default function PackingClient() {
             </ul>
           </>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-st-border-soft">
             {groups.map((group) => (
               <BuyerRow
                 key={group.key}
@@ -354,12 +354,12 @@ export default function PackingClient() {
 
       {undo ? (
         <div className="fixed inset-x-0 bottom-20 z-50 flex justify-center px-4 sm:bottom-6">
-          <div className="flex items-center gap-3 rounded-lg bg-zinc-900 py-2 pl-4 pr-2 text-sm text-white shadow-lg">
+          <div className="flex items-center gap-3 rounded-lg bg-st-primary py-2 pl-4 pr-2 text-sm text-st-on-primary shadow-lg">
             <span className="truncate">{undo.label}</span>
             <button
               type="button"
               onClick={() => pack(undo.keys, !undo.packed, "undo")}
-              className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-amber-300 hover:bg-white/10"
+              className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-st-on-primary underline underline-offset-4 hover:bg-st-on-primary/10"
             >
               <Undo2 className="h-3.5 w-3.5" /> Deshacer
             </button>
@@ -398,13 +398,13 @@ function BuyerRow({
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {buyer ? (
-              <Link href={`/studio/clientes/${buyer.customerId}`} className="truncate text-sm font-semibold text-zinc-950 hover:underline">
+              <Link href={`/studio/clientes/${buyer.customerId}`} className="truncate text-sm font-semibold text-st-ink hover:underline">
                 {name}
               </Link>
             ) : (
-              <span className="truncate text-sm font-semibold text-zinc-950">{name}</span>
+              <span className="truncate text-sm font-semibold text-st-ink">{name}</span>
             )}
-            {ps && ps !== name ? <span className="truncate text-xs text-zinc-500">@{ps}</span> : null}
+            {ps && ps !== name ? <span className="truncate text-xs text-st-subtle">@{ps}</span> : null}
             {toPack.length ? (
               <StudioBadge tone="warning" dot>
                 {toPack.length} por empacar
@@ -415,7 +415,7 @@ function BuyerRow({
               </StudioBadge>
             )}
           </div>
-          <span className="truncate text-[11px] tabular-nums text-zinc-400">
+          <span className="truncate text-[11px] tabular-nums text-st-subtle">
             {[`${cards} carta${cards === 1 ? "" : "s"}`, total ? mxn(total) : null, buyer?.address].filter(Boolean).join(" · ")}
           </span>
         </div>
@@ -455,11 +455,11 @@ function ChannelGroup({
   const groupKey = `${channel}-${buyerKey}`;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-zinc-200">
-      <div className={cn("flex items-center gap-2 border-b border-zinc-200 px-3 py-2", mystery ? "bg-violet-50/60" : "bg-amber-50/60")}>
-        <Icon className={cn("h-4 w-4 shrink-0", mystery ? "text-violet-600" : "text-amber-600")} />
-        <span className="text-sm font-semibold text-zinc-900">{label}</span>
-        <span className="text-xs tabular-nums text-zinc-500">
+    <div className="overflow-hidden rounded-lg border border-st-border">
+      <div className={cn("flex items-center gap-2 border-b border-st-border px-3 py-2", mystery ? "bg-st-gold-soft/60" : "bg-st-info-soft/60")}>
+        <Icon className={cn("h-4 w-4 shrink-0", mystery ? "text-st-gold-ink" : "text-st-info-ink")} />
+        <span className="shrink-0 text-sm font-semibold text-st-ink">{label}</span>
+        <span className="min-w-0 truncate text-xs tabular-nums text-st-subtle">
           {cards} carta{cards === 1 ? "" : "s"}
           {toPack.length ? ` · ${toPack.length === sales.length ? "sin empacar" : `faltan ${toPack.length}`}` : " · empacado"}
         </span>
@@ -472,7 +472,8 @@ function ChannelGroup({
               onClick={() => onPack(toPack.map((sale) => sale.key), true, groupKey, `${name}: ${label} empacado`)}
             >
               {busy === groupKey ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PackageCheck className="h-3.5 w-3.5" />}
-              Empacar {label}
+              <span className="sm:hidden">Empacar</span>
+              <span className="hidden sm:inline">Empacar {label}</span>
             </StudioButton>
           ) : packedOnly.length ? (
             <StudioButton
@@ -488,7 +489,7 @@ function ChannelGroup({
           ) : null}
         </div>
       </div>
-      <ul className="divide-y divide-zinc-100">
+      <ul className="divide-y divide-st-border-soft">
         {sales.map((sale) => (
           <SaleLine
             key={sale.key}
@@ -537,7 +538,7 @@ function SaleLine({
       className={cn(
         "flex items-center gap-3 transition-colors",
         large ? "px-4 py-3" : "px-3 py-2",
-        sale.shippedAt ? "bg-zinc-50/70" : packed ? "bg-emerald-50/50" : "bg-white"
+        sale.shippedAt ? "bg-st-hover/70" : packed ? "bg-st-ok-soft/50" : "bg-st-surface"
       )}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -548,24 +549,24 @@ function SaleLine({
               <img
                 src={line.image}
                 alt=""
-                className={cn("shrink-0 rounded object-cover", large ? "h-[140px] w-[100px] rounded-md shadow-sm ring-1 ring-zinc-200" : "h-[84px] w-[60px]")}
+                className={cn("shrink-0 rounded object-cover", large ? "h-[140px] w-[100px] rounded-md shadow-sm ring-1 ring-st-border" : "h-[84px] w-[60px]")}
                 loading="lazy"
               />
             ) : (
-              <span className={cn("shrink-0 rounded bg-zinc-100", large ? "h-[140px] w-[100px]" : "h-[84px] w-[60px]")} />
+              <span className={cn("shrink-0 rounded bg-st-muted", large ? "h-[140px] w-[100px]" : "h-[84px] w-[60px]")} />
             )}
             <div className="flex min-w-0 flex-col">
               <span className={cn("flex min-w-0 items-center gap-1.5", large ? "text-base" : "text-sm")}>
-                <span className={cn("truncate font-medium", packed || sale.shippedAt ? "text-zinc-500" : "text-zinc-900")}>{line.name}</span>
-                {line.hit ? <span className="shrink-0 text-[10px] font-bold text-orange-600">HIT</span> : null}
+                <span className={cn("truncate font-medium", packed || sale.shippedAt ? "text-st-subtle" : "text-st-ink")}>{line.name}</span>
+                {line.hit ? <span className="shrink-0 text-[10px] font-bold text-st-warn-ink">HIT</span> : null}
               </span>
-              <span className={cn("flex min-w-0 items-center gap-1.5 text-zinc-500", large ? "text-sm" : "text-xs")}>
+              <span className={cn("flex min-w-0 items-center gap-1.5 text-st-subtle", large ? "text-sm" : "text-xs")}>
                 {line.code ? <span className="shrink-0 font-mono">{line.code}</span> : null}
-                {line.spot ? <span className="truncate font-semibold text-zinc-800">· {line.spot}</span> : null}
+                {line.spot ? <span className="truncate font-semibold text-st-text">· {line.spot}</span> : null}
               </span>
               {index === lines.length - 1 ? (
-                <span className="flex min-w-0 items-center gap-1 text-[11px] text-zinc-400">
-                  <Icon className={cn("h-3 w-3 shrink-0", mystery ? "text-violet-500" : "text-amber-500")} />
+                <span className="flex min-w-0 items-center gap-1 text-[11px] text-st-subtle">
+                  <Icon className={cn("h-3 w-3 shrink-0", mystery ? "text-st-gold" : "text-st-info-ink")} />
                   <span className="truncate tabular-nums">{meta}</span>
                 </span>
               ) : null}
@@ -576,7 +577,7 @@ function SaleLine({
       {sale.shippedAt ? (
         <span
           title={`Enviada ${shortDate(sale.shippedAt)}${sale.trackingNumber ? ` · guía ${sale.trackingNumber}` : ""}`}
-          className="flex h-7 shrink-0 items-center gap-1 rounded-md bg-zinc-100 px-2 text-[11px] font-medium text-zinc-500"
+          className="flex h-7 shrink-0 items-center gap-1 rounded-md bg-st-muted px-2 text-[11px] font-medium text-st-subtle"
         >
           <Truck className="h-3.5 w-3.5" /> Enviada
         </span>
@@ -589,8 +590,8 @@ function SaleLine({
           className={cn(
             "group flex h-7 shrink-0 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors disabled:opacity-60",
             packed
-              ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-zinc-300 hover:bg-white hover:text-zinc-700"
-              : "border-amber-200 bg-amber-50 text-amber-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"
+              ? "border-st-ok-line bg-st-ok-soft text-st-ok-ink hover:border-st-subtle/40 hover:bg-st-surface hover:text-st-text"
+              : "border-st-warn-line bg-st-warn-soft text-st-warn-ink hover:border-st-ok-line hover:bg-st-ok-soft hover:text-st-ok-ink"
           )}
         >
           {busy ? (

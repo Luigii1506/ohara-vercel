@@ -253,12 +253,12 @@ export default function AddressBookClient({ children }: { children?: React.React
       ) : null}
 
       <StudioCard>
-        <div className="flex flex-wrap items-center gap-3 border-b border-zinc-100 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-3 border-b border-st-border-soft px-4 py-2.5">
           {visible.length ? (
             <Checkbox label="Elegir todos" checked={allChosen} onChange={(on) => setSelected(on ? new Set(visible.map((r) => r.customerId)) : new Set())} />
           ) : null}
-          <span className="min-w-0 flex-1 text-xs text-zinc-500">
-            {chosen.length ? <b className="text-zinc-900">{chosen.length} elegidos · </b> : null}
+          <span className="min-w-0 flex-1 text-xs text-st-subtle">
+            {chosen.length ? <b className="text-st-ink">{chosen.length} elegidos · </b> : null}
             Quien tiene algo por enviar. «Copiar link» da siempre el mismo link de esa persona: no anula el que ya le mandaste.
           </span>
           {chosen.length ? (
@@ -270,7 +270,7 @@ export default function AddressBookClient({ children }: { children?: React.React
         </div>
 
         {loading && !rows ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-sm text-zinc-500">
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-st-subtle">
             <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
           </div>
         ) : !visible.length ? (
@@ -280,7 +280,7 @@ export default function AddressBookClient({ children }: { children?: React.React
             description={query ? undefined : filter === "complete" ? undefined : "Cambia el filtro para ver a los demás."}
           />
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-st-border-soft">
             {visible.map((row) => (
               <AddressRow
                 key={row.customerId}
@@ -357,20 +357,20 @@ function AddressRow({
     fn();
   };
   return (
-    <li onClick={onOpen} className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-zinc-50", active && "bg-zinc-50")}>
+    <li onClick={onOpen} className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-st-hover", active && "bg-st-hover")}>
       <Checkbox label={`Elegir a ${row.name}`} checked={checked} onChange={onCheck} />
       <Avatar name={row.name} url={row.avatarUrl} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate text-sm font-semibold text-zinc-950">{row.name}</span>
-          {row.palmstreet && row.palmstreet.username !== row.name ? <span className="truncate text-xs text-zinc-500">@{row.palmstreet.username}</span> : null}
+          <span className="truncate text-sm font-semibold text-st-ink">{row.name}</span>
+          {row.palmstreet && row.palmstreet.username !== row.name ? <span className="truncate text-xs text-st-subtle">@{row.palmstreet.username}</span> : null}
           <StudioBadge tone={badge.tone} dot title={badge.title}>
             {badge.text}
           </StudioBadge>
           {link ? <StudioBadge tone={link.tone}>{link.text}</StudioBadge> : null}
         </div>
-        <span className="truncate text-xs text-zinc-500">{addressLine(row)}</span>
-        <span className="text-[11px] text-zinc-400 tabular-nums">
+        <span className="truncate text-xs text-st-subtle">{addressLine(row)}</span>
+        <span className="text-[11px] text-st-subtle tabular-nums">
           {row.toShip} venta{row.toShip === 1 ? "" : "s"} · {mxn(row.totalMxn)} · {STAGE_TEXT[row.stage]}
         </span>
       </div>
@@ -476,7 +476,7 @@ function AddressPanel({
         title="Dirección"
         action={
           <div className="flex items-center gap-2">
-            <Link href={customerHref(row.customerId)} className="text-xs font-medium text-zinc-500 hover:text-zinc-900">
+            <Link href={customerHref(row.customerId)} className="text-xs font-medium text-st-subtle hover:text-st-ink">
               Ver ficha
             </Link>
             {ps && !editing ? (
@@ -517,7 +517,7 @@ function AddressPanel({
               </StudioBanner>
             ) : null}
             {destination.source === "palmstreet" && destination.missing.length === 1 && destination.missing[0] === "phone" ? (
-              <span className="text-[11px] text-zinc-400">
+              <span className="text-[11px] text-st-subtle">
                 Es la de su pedido en Palmstreet. Si no contesta, puedes dejar el teléfono vacío y escribirlo en J&T.
               </span>
             ) : null}
@@ -549,7 +549,7 @@ function AddressPanel({
               ) : null}
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] text-zinc-400">
+              <span className="text-[11px] text-st-subtle">
                 Ve sus datos tapados, los confirma y agrega lo que falta. Copiarlo otra vez da el mismo link (vuelve a contar 7 días).
               </span>
               {row.link?.alive ? (
@@ -572,7 +572,7 @@ function AddressPanel({
       )}
 
       <Section title="Envío">
-        <Link href="/studio/pedidos/guias" className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-700 hover:text-zinc-950">
+        <Link href="/studio/pedidos/guias" className="inline-flex items-center gap-1.5 text-sm font-medium text-st-text hover:text-st-ink">
           <Truck className="h-4 w-4" />
           {STAGE_TEXT[row.stage]} en Envíos J&T →
         </Link>

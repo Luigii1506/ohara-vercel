@@ -1360,3 +1360,199 @@ input[type="number"] {
     }
   }
 }
+
+/* ── Ohara Studio v2 «Marfil y Tinta» + modo «Noche» (docs/STUDIO_DESIGN_SYSTEM.md) ──
+   Canales RGB para que funcione la opacidad de Tailwind (bg-st-ink/30). `data-studio` va en la raíz de
+   /studio y en <body> mientras Studio está abierto (así los portales heredan el modo). */
+@layer base {
+  [data-studio] {
+    --st-canvas: 246 244 239;
+    --st-sidebar: 239 236 228;
+    --st-surface: 255 255 255;
+    --st-raised: 255 255 255;
+    --st-muted: 239 236 228;
+    --st-hover: 250 248 243;
+    --st-border: 228 222 210;
+    --st-border-soft: 239 235 227;
+    --st-ink: 26 24 20;
+    --st-text: 62 58 51;
+    --st-subtle: 107 101 90;
+    --st-faint: 154 148 136;
+    --st-primary: 26 24 20;
+    --st-on-primary: 246 244 239;
+    --st-primary-hover: 46 42 35;
+    --st-gold: 184 134 43;
+    --st-gold-ink: 138 97 16;
+    --st-gold-soft: 245 234 210;
+    --st-on-gold: 26 20 5;
+    --st-focus: 184 134 43;
+    --st-shadow: 26 24 20;
+    --st-on-strong: 255 255 255;
+    --st-live-ink: 176 33 58;
+    --st-live-soft: 252 232 234;
+    --st-live-line: 243 199 205;
+    --st-live-dot: 215 38 61;
+    --st-live-strong: 196 35 57;
+    --st-ok-ink: 31 122 77;
+    --st-ok-soft: 227 244 234;
+    --st-ok-line: 191 227 205;
+    --st-ok-dot: 46 158 99;
+    --st-ok-strong: 31 122 77;
+    --st-warn-ink: 138 90 0;
+    --st-warn-soft: 251 240 217;
+    --st-warn-line: 238 217 168;
+    --st-warn-dot: 214 154 31;
+    --st-warn-strong: 154 98 0;
+    --st-info-ink: 31 95 153;
+    --st-info-soft: 229 240 250;
+    --st-info-line: 195 220 242;
+    --st-info-dot: 59 130 196;
+    --st-info-strong: 31 95 153;
+    color-scheme: light;
+  }
+  [data-studio][data-studio-theme="noche"] {
+    --st-canvas: 14 14 17;
+    --st-sidebar: 10 10 12;
+    --st-surface: 23 23 27;
+    --st-raised: 30 30 35;
+    --st-muted: 30 30 35;
+    --st-hover: 28 28 33;
+    --st-border: 42 42 49;
+    --st-border-soft: 34 34 40;
+    --st-ink: 237 237 240;
+    --st-text: 201 201 209;
+    --st-subtle: 154 154 164;
+    --st-faint: 110 110 120;
+    --st-primary: 237 237 240;
+    --st-on-primary: 14 14 17;
+    --st-primary-hover: 255 255 255;
+    --st-gold: 226 194 117;
+    --st-gold-ink: 226 194 117;
+    --st-gold-soft: 43 38 24;
+    --st-on-gold: 26 20 5;
+    --st-focus: 226 194 117;
+    --st-shadow: 0 0 0;
+    --st-on-strong: 14 14 17;
+    --st-live-ink: 255 138 150;
+    --st-live-soft: 42 21 25;
+    --st-live-line: 90 38 48;
+    --st-live-dot: 255 107 122;
+    --st-live-strong: 255 107 122;
+    --st-ok-ink: 74 222 155;
+    --st-ok-soft: 18 38 28;
+    --st-ok-line: 31 74 52;
+    --st-ok-dot: 74 222 155;
+    --st-ok-strong: 74 222 155;
+    --st-warn-ink: 247 194 92;
+    --st-warn-soft: 42 34 18;
+    --st-warn-line: 90 69 32;
+    --st-warn-dot: 247 194 92;
+    --st-warn-strong: 247 194 92;
+    --st-info-ink: 124 196 255;
+    --st-info-soft: 18 31 44;
+    --st-info-line: 31 62 92;
+    --st-info-dot: 124 196 255;
+    --st-info-strong: 124 196 255;
+    color-scheme: dark;
+    /* shadcn (dialog, popover…) dentro de Studio sigue el modo */
+    --background: 240 8% 10%;
+    --foreground: 240 6% 93%;
+    --card: 240 8% 10%;
+    --card-foreground: 240 6% 93%;
+    --popover: 240 8% 13%;
+    --popover-foreground: 240 6% 93%;
+    --primary: 240 6% 93%;
+    --primary-foreground: 240 10% 6%;
+    --secondary: 240 8% 13%;
+    --secondary-foreground: 240 6% 93%;
+    --muted: 240 8% 13%;
+    --muted-foreground: 240 5% 62%;
+    --accent: 240 8% 13%;
+    --accent-foreground: 240 6% 93%;
+    --border: 240 8% 18%;
+    --input: 240 8% 18%;
+    --ring: 43 64% 67%;
+  }
+}
+
+@layer components {
+  /* Letra de Studio también en los portales (<body data-studio>) y en `font-mono`. */
+  body[data-studio] {
+    font-family: var(--font-geist-sans), system-ui, sans-serif;
+  }
+  [data-studio] .font-mono,
+  body[data-studio] .font-mono {
+    font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  }
+  /* Lo único que cambia de FORMA entre modos (no solo de color). */
+  .st-logo {
+    background-color: rgb(26 24 20);
+    color: rgb(233 204 134);
+  }
+  [data-studio-theme="noche"] .st-logo {
+    background-image: linear-gradient(135deg, rgb(241 220 164), rgb(184 146 63));
+    color: rgb(26 20 5);
+  }
+  .st-nav-active {
+    background-color: rgb(var(--st-primary));
+    color: rgb(var(--st-on-primary));
+  }
+  [data-studio-theme="noche"] .st-nav-active {
+    background-color: rgb(var(--st-muted));
+    color: rgb(var(--st-ink));
+  }
+  [data-studio-theme="noche"] .st-nav-active svg {
+    color: rgb(var(--st-gold));
+  }
+  .st-card-hover {
+    transition: box-shadow 0.25s, transform 0.25s, border-color 0.25s;
+  }
+  .st-card-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 30px -12px rgb(var(--st-shadow) / 0.25);
+  }
+  [data-studio-theme="noche"] .st-card-hover:hover {
+    border-color: rgb(74 67 53);
+    box-shadow: 0 0 0 1px rgb(226 194 117 / 0.18), 0 18px 40px -20px rgb(226 194 117 / 0.35);
+  }
+  .st-rise {
+    animation: st-rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+  .st-pulse {
+    animation: st-pulse 1.6s ease-in-out infinite;
+  }
+  .st-theme-fade,
+  .st-theme-fade * {
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s !important;
+  }
+  @keyframes st-rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes st-pulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.3;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .st-rise,
+    .st-pulse {
+      animation: none;
+    }
+    .st-card-hover,
+    .st-card-hover:hover {
+      transition: none;
+      transform: none;
+    }
+  }
+}

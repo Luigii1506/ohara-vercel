@@ -146,7 +146,7 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
           <StudioStat
             label="Respaldados en Ohara"
             value={
-              <span className={totals.backedUp === totals.withVideo ? "text-emerald-700" : "text-amber-700"}>
+              <span className={totals.backedUp === totals.withVideo ? "text-st-ok-ink" : "text-st-warn-ink"}>
                 {totals.backedUp} de {totals.withVideo}
               </span>
             }
@@ -170,13 +170,13 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
               ]}
             />
             {testCount > 0 && real.length ? (
-              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-zinc-600">
-                <input type="checkbox" checked={hideTests} onChange={(e) => setHideTests(e.target.checked)} className="accent-zinc-900" />
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-st-subtle">
+                <input type="checkbox" checked={hideTests} onChange={(e) => setHideTests(e.target.checked)} className="accent-st-ink" />
                 Ocultar de prueba ({testCount})
               </label>
             ) : null}
             {busy ? (
-              <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
+              <span className="inline-flex items-center gap-1.5 text-xs text-st-subtle">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Procesando…
               </span>
             ) : null}
@@ -193,8 +193,8 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
                   <MoreHorizontal className="h-4 w-4" />
                 </StudioIconButton>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-60 rounded-xl border-zinc-200 p-1.5 shadow-lg">
-                <p className="px-2.5 pb-1.5 pt-1 text-[11px] text-zinc-400">El resumen corre solo cada minuto.</p>
+              <PopoverContent align="end" className="w-60 rounded-xl border-st-border p-1.5 shadow-lg">
+                <p className="px-2.5 pb-1.5 pt-1 text-[11px] text-st-subtle">El resumen corre solo cada minuto.</p>
                 <button
                   type="button"
                   disabled={busy !== null}
@@ -202,9 +202,9 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
                     setMenuOpen(false);
                     runOp("now", { what: "now" });
                   }}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-45"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-st-text hover:bg-st-muted disabled:opacity-45"
                 >
-                  <Play className="h-3.5 w-3.5 text-zinc-400" /> Procesar ahora
+                  <Play className="h-3.5 w-3.5 text-st-subtle" /> Procesar ahora
                 </button>
                 <button
                   type="button"
@@ -213,9 +213,9 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
                     setMenuOpen(false);
                     runOp("profiles", { what: "profiles" });
                   }}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-45"
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-st-text hover:bg-st-muted disabled:opacity-45"
                 >
-                  <Users className="h-3.5 w-3.5 text-zinc-400" /> Actualizar perfiles
+                  <Users className="h-3.5 w-3.5 text-st-subtle" /> Actualizar perfiles
                 </button>
               </PopoverContent>
             </Popover>
@@ -246,12 +246,12 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
       {months.map((group) => (
         <section key={monthKey(group[0].startedAt)} className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between px-1">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{upper(monthFmt.format(new Date(group[0].startedAt)))}</h3>
-            <span className="text-[11px] tabular-nums text-zinc-400">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-st-subtle">{upper(monthFmt.format(new Date(group[0].startedAt)))}</h3>
+            <span className="text-[11px] tabular-nums text-st-subtle">
               {group.length} live{group.length === 1 ? "" : "s"} · {hoursOf(group.reduce((sum, l) => sum + videoSec(l), 0))}
             </span>
           </div>
-          <div className="flex flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white">
+          <div className="flex flex-col overflow-hidden rounded-xl border border-st-border bg-st-surface">
             {group.map((live) => (
               <LiveRow
                 key={live.liveId}
@@ -272,17 +272,17 @@ export default function LivesTab({ onChanged }: { onChanged: () => void }) {
 /** Estado del video en una pastilla. */
 function VideoChip({ live }: { live: LiveItem }) {
   const r = live.recording;
-  if (!r) return <Chip tone="border-zinc-200 bg-zinc-50 text-zinc-500">Sin video</Chip>;
+  if (!r) return <Chip tone="border-st-border bg-st-hover text-st-subtle">Sin video</Chip>;
   if (r.archived)
     return (
-      <Chip tone="border-emerald-200 bg-emerald-50 text-emerald-700">
+      <Chip tone="border-st-ok-line bg-st-ok-soft text-st-ok-ink">
         <ShieldCheck className="h-3 w-3" /> Respaldado
       </Chip>
     );
-  if (r.archiveError) return <Chip tone="border-rose-200 bg-rose-50 text-rose-700">Error al respaldar</Chip>;
-  if (r.gone) return <Chip tone="border-rose-200 bg-rose-50 text-rose-700">Video perdido</Chip>;
+  if (r.archiveError) return <Chip tone="border-st-live-line bg-st-live-soft text-st-live-ink">Error al respaldar</Chip>;
+  if (r.gone) return <Chip tone="border-st-live-line bg-st-live-soft text-st-live-ink">Video perdido</Chip>;
   return (
-    <Chip tone="border-amber-200 bg-amber-50 text-amber-800">
+    <Chip tone="border-st-warn-line bg-st-warn-soft text-st-warn-ink">
       {r.archivePct ? `Respaldando ${r.archivePct}%` : live.online ? "Grabando" : "Por respaldar"}
     </Chip>
   );
@@ -322,50 +322,50 @@ function LiveRow({
     { label: "Chat", value: hasChat ? number(live.chats) : "—" },
   ];
   const status = live.online ? (
-    <Chip tone="border-rose-200 bg-rose-50 text-rose-700">
-      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" /> En vivo
+    <Chip tone="border-st-live-line bg-st-live-soft text-st-live-ink">
+      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-st-live-dot" /> En vivo
     </Chip>
   ) : !hasChat ? null : d?.consolidatedAt ? (
-    <Chip tone="border-zinc-200 bg-zinc-50 text-zinc-600">Resumido</Chip>
+    <Chip tone="border-st-border bg-st-hover text-st-subtle">Resumido</Chip>
   ) : (
-    <Chip tone="border-amber-200 bg-amber-50 text-amber-800">{live.backlog ? `${number(live.backlog)} por resumir` : "Por resumir"}</Chip>
+    <Chip tone="border-st-warn-line bg-st-warn-soft text-st-warn-ink">{live.backlog ? `${number(live.backlog)} por resumir` : "Por resumir"}</Chip>
   );
 
   return (
-    <div className="border-b border-zinc-100 last:border-b-0">
+    <div className="border-b border-st-border-soft last:border-b-0">
       <div className="flex items-center gap-3 px-3 py-3 sm:px-4">
         <Link href={href} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          <div className="flex w-11 shrink-0 flex-col items-center rounded-lg border border-zinc-200 bg-zinc-50 py-1">
-            <span className="text-[10px] font-medium uppercase leading-none text-zinc-500">{weekdayFmt.format(when).replace(".", "")}</span>
-            <span className="text-lg font-semibold leading-tight tabular-nums text-zinc-950">{dayNumFmt.format(when)}</span>
+          <div className="flex w-11 shrink-0 flex-col items-center rounded-lg border border-st-border bg-st-hover py-1">
+            <span className="text-[10px] font-medium uppercase leading-none text-st-subtle">{weekdayFmt.format(when).replace(".", "")}</span>
+            <span className="text-lg font-semibold leading-tight tabular-nums text-st-ink">{dayNumFmt.format(when)}</span>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <span className="truncate text-sm font-semibold text-zinc-950">{formatLongDay(live.startedAt)}</span>
-              {live.title && live.title !== commonTitle ? <span className="truncate text-xs text-zinc-500">«{live.title}»</span> : null}
+              <span className="truncate text-sm font-semibold text-st-ink">{formatLongDay(live.startedAt)}</span>
+              {live.title && live.title !== commonTitle ? <span className="truncate text-xs text-st-subtle">«{live.title}»</span> : null}
               {status}
-              {tiny ? <Chip tone="border-zinc-200 bg-zinc-100 text-zinc-500">De prueba</Chip> : null}
+              {tiny ? <Chip tone="border-st-border bg-st-muted text-st-subtle">De prueba</Chip> : null}
             </div>
-            <span className="truncate text-xs tabular-nums text-zinc-500">
+            <span className="truncate text-xs tabular-nums text-st-subtle">
               {meta}
               {live.tipsMxn ? ` · ${mxn(live.tipsMxn)} en propinas` : ""}
             </span>
-            {!open && d?.summary ? <p className="line-clamp-1 text-xs text-zinc-400">{d.summary}</p> : null}
+            {!open && d?.summary ? <p className="line-clamp-1 text-xs text-st-subtle">{d.summary}</p> : null}
           </div>
           <div className="hidden shrink-0 gap-5 md:flex">
             {metrics.map((m) => (
               <div key={m.label} className="flex w-[4.5rem] flex-col items-end">
-                <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-400">{m.label}</span>
-                <span className="text-sm font-semibold tabular-nums text-zinc-900">{m.value}</span>
+                <span className="text-[10px] font-medium uppercase tracking-wide text-st-subtle">{m.label}</span>
+                <span className="text-sm font-semibold tabular-nums text-st-ink">{m.value}</span>
               </div>
             ))}
           </div>
         </Link>
         <div className="hidden w-28 flex-col items-end gap-1 sm:flex">
           {live.unshipped === null ? null : live.unshipped ? (
-            <Chip tone="border-amber-200 bg-amber-50 text-amber-800">{live.unshipped} sin enviar</Chip>
+            <Chip tone="border-st-warn-line bg-st-warn-soft text-st-warn-ink">{live.unshipped} sin enviar</Chip>
           ) : (
-            <Chip tone="border-emerald-200 bg-emerald-50 text-emerald-700">Todo enviado</Chip>
+            <Chip tone="border-st-ok-line bg-st-ok-soft text-st-ok-ink">Todo enviado</Chip>
           )}
           <VideoChip live={live} />
         </div>
@@ -374,14 +374,14 @@ function LiveRow({
             <Play className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Revisar</span>
           </StudioButton>
         </Link>
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? "Cerrar" : "Abrir"} className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100">
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-label={open ? "Cerrar" : "Abrir"} className="rounded-md p-1 text-st-subtle hover:bg-st-muted">
           <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
         </button>
       </div>
       {video ? <RecordingDrawer live={live} isOpen={video} onClose={() => setVideo(false)} /> : null}
 
       {open ? (
-        <div className="flex flex-col gap-4 border-t border-zinc-100 bg-zinc-50/40 px-3 py-4 sm:px-4">
+        <div className="flex flex-col gap-4 border-t border-st-border-soft bg-st-hover/40 px-3 py-4 sm:px-4">
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <Stat label="Duración" value={sec ? hoursOf(sec) : "—"} hint={live.recording ? <VideoChip live={live} /> : "sin repetición"} />
             <Stat label="Órdenes" value={orders ? number(orders) : "—"} hint={live.sales?.mxn ? `${mxn(live.sales.mxn)} de lista` : undefined} />
@@ -401,22 +401,22 @@ function LiveRow({
               </Button>
             ) : null}
             {live.recording?.archived && live.recording.archiveGb ? (
-              <span className="text-xs text-zinc-500">Respaldado en Ohara ({live.recording.archiveGb} GB): se ve aunque Palmstreet lo borre.</span>
+              <span className="text-xs text-st-subtle">Respaldado en Ohara ({live.recording.archiveGb} GB): se ve aunque Palmstreet lo borre.</span>
             ) : null}
           </div>
           {hasChat ? <ConversationDrawer live={live} isOpen={talk} onClose={() => setTalk(false)} /> : null}
 
           {!hasChat ? (
-            <p className="text-sm text-zinc-500">
+            <p className="text-sm text-st-subtle">
               Este live fue antes de conectar el chat a Ohara: hay video y ventas, pero no mensajes ni resumen.
             </p>
           ) : d?.summary ? (
             <div className="flex flex-col gap-1">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Qué pasó</span>
-              <p className="block whitespace-pre-wrap text-sm leading-relaxed text-zinc-700">{d.summary}</p>
+              <span className="text-[11px] font-medium uppercase tracking-wide text-st-subtle">Qué pasó</span>
+              <p className="block whitespace-pre-wrap text-sm leading-relaxed text-st-text">{d.summary}</p>
             </div>
           ) : (
-            <p className="block text-sm text-zinc-400">Sin resumen todavía.</p>
+            <p className="block text-sm text-st-subtle">Sin resumen todavía.</p>
           )}
 
           {d?.data.topics.length ? (
@@ -431,10 +431,10 @@ function LiveRow({
             <div className="grid gap-4 md:grid-cols-2">
               {d?.data.moments.length ? (
                 <div className="flex flex-col gap-2">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Momentos</span>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-st-subtle">Momentos</span>
                   <ul className="flex flex-col gap-1.5">
                     {d.data.moments.slice(-8).map((m, i) => (
-                      <li key={i} className="flex gap-2 rounded-lg border border-zinc-200/80 bg-white px-3 py-2 text-xs text-zinc-800">
+                      <li key={i} className="flex gap-2 rounded-lg border border-st-border/80 bg-st-surface px-3 py-2 text-xs text-st-text">
                         <span>⭐</span>
                         <span className="min-w-0">{m.text}</span>
                       </li>
@@ -446,10 +446,10 @@ function LiveRow({
               <div className="flex flex-col gap-4">
                 {live.topChatters.length ? (
                   <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Los que más hablaron</span>
+                    <span className="text-[11px] font-medium uppercase tracking-wide text-st-subtle">Los que más hablaron</span>
                     <div className="flex flex-wrap gap-1.5">
                       {live.topChatters.map((t, i) => (
-                        <Chip key={t.username} tone={i === 0 ? "border-amber-200 bg-amber-50 text-amber-800" : undefined}>
+                        <Chip key={t.username} tone={i === 0 ? "border-st-warn-line bg-st-warn-soft text-st-warn-ink" : undefined}>
                           {i === 0 ? "👑 " : ""}@{t.username} · {t.n}
                         </Chip>
                       ))}
@@ -459,14 +459,14 @@ function LiveRow({
 
                 {d?.data.openQuestions.length ? (
                   <div className="flex flex-col gap-2">
-                    <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+                    <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-st-subtle">
                       <HelpCircle className="h-3.5 w-3.5" /> Preguntas sin responder
                     </span>
                     <ul className="flex flex-col gap-1.5">
                       {d.data.openQuestions.map((q, i) => (
-                        <li key={i} className="flex flex-col rounded-lg border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-xs">
-                          <span className="font-semibold text-sky-900">@{q.username}</span>
-                          <span className="text-sky-950">{q.question}</span>
+                        <li key={i} className="flex flex-col rounded-lg border border-st-info-line/80 bg-st-info-soft/70 px-3 py-2 text-xs">
+                          <span className="font-semibold text-st-info-ink">@{q.username}</span>
+                          <span className="text-st-info-ink">{q.question}</span>
                         </li>
                       ))}
                     </ul>
@@ -477,11 +477,11 @@ function LiveRow({
           ) : null}
 
           {hasChat && !live.online && !d?.consolidatedAt ? (
-            <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
+            <div className="flex flex-wrap items-center gap-2 border-t border-st-border-soft pt-3">
               <Button size="sm" variant="soft" icon={Play} busy={busy === `finish:${live.liveId}`} disabled={busy !== null} onClick={onFinish}>
                 Generar resumen completo
               </Button>
-              <span className="text-xs text-zinc-500">Resumen final, perfiles y lore de este live.</span>
+              <span className="text-xs text-st-subtle">Resumen final, perfiles y lore de este live.</span>
             </div>
           ) : null}
         </div>

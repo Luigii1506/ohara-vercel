@@ -188,14 +188,14 @@ type SearchCard = {
 };
 
 const TIER_META: Record<Tier, { label: string; className: string }> = {
-  hit: { label: "HIT", className: "border border-amber-300 bg-amber-100 text-amber-900" },
-  good: { label: "Buena", className: "border border-sky-200 bg-sky-50 text-sky-800" },
-  normal: { label: "Normal", className: "border border-zinc-200 bg-zinc-100 text-zinc-600" },
+  hit: { label: "HIT", className: "border border-st-warn-line bg-st-warn-soft text-st-warn-ink" },
+  good: { label: "Buena", className: "border border-st-info-line bg-st-info-soft text-st-info-ink" },
+  normal: { label: "Normal", className: "border border-st-border bg-st-muted text-st-subtle" },
 };
 const STATUS_META: Record<PoolRow["status"], { label: string; className: string }> = {
-  ACTIVE: { label: "Activo", className: "border border-emerald-200 bg-emerald-50 text-emerald-700" },
-  DRAFT: { label: "Pausado", className: "border border-zinc-200 bg-zinc-100 text-zinc-600" },
-  CLOSED: { label: "Cerrado", className: "border border-rose-200 bg-rose-50 text-rose-700" },
+  ACTIVE: { label: "Activo", className: "border border-st-ok-line bg-st-ok-soft text-st-ok-ink" },
+  DRAFT: { label: "Pausado", className: "border border-st-border bg-st-muted text-st-subtle" },
+  CLOSED: { label: "Cerrado", className: "border border-st-live-line bg-st-live-soft text-st-live-ink" },
 };
 
 const money = (mxn: number | null | undefined) => (mxn == null ? "—" : `$${Math.round(mxn).toLocaleString("es-MX")}`);
@@ -256,7 +256,7 @@ type StockCheck = {
  */
 function StockPanel({ stock, sandbox }: { stock: StockCheck; sandbox: boolean }) {
   const list = stock.products.length ? (
-    <span className="flex flex-col text-[11px] text-zinc-600">
+    <span className="flex flex-col text-[11px] text-st-subtle">
       {stock.products.map((p, i) => (
         <span key={i}>
           · {p.title}: <b>{p.quantity}</b>
@@ -267,7 +267,7 @@ function StockPanel({ stock, sandbox }: { stock: StockCheck; sandbox: boolean })
   ) : null;
   const when = stock.seenAt ? `leído ${agoOf(stock.seenAt)}` : "";
   const stale = stock.stale && stock.state !== "no_data" ? (
-    <span className="text-[11px] font-medium text-amber-800">
+    <span className="text-[11px] font-medium text-st-warn-ink">
       Ojo: la lectura es vieja ({when}). Deja abierta una pestaña del portal de Palmstreet con la extensión activa.
     </span>
   ) : null;
@@ -275,10 +275,10 @@ function StockPanel({ stock, sandbox }: { stock: StockCheck; sandbox: boolean })
     <div
       className={`flex flex-col gap-1 rounded-xl border p-3 text-xs ${
         tone === "ok"
-          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+          ? "border-st-ok-line bg-st-ok-soft text-st-ok-ink"
           : tone === "warn"
-            ? "border-amber-200 bg-amber-50 text-amber-900"
-            : "border-rose-200 bg-rose-50 text-rose-900"
+            ? "border-st-warn-line bg-st-warn-soft text-st-warn-ink"
+            : "border-st-live-line bg-st-live-soft text-st-live-ink"
       }`}
     >
       <span className="font-semibold">{title}</span>
@@ -549,7 +549,7 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
             className={studioButtonClass("secondary", "sm")}
             title="Resultados públicos: lo que le tocó a cada quien"
           >
-            <Trophy className="h-3.5 w-3.5 text-amber-500" /> <span className="hidden sm:inline">Resultados</span>
+            <Trophy className="h-3.5 w-3.5 text-st-warn-ink" /> <span className="hidden sm:inline">Resultados</span>
           </a>
           {overlayToken ? (
             <a
@@ -574,7 +574,7 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
         <StudioBanner
           tone="danger"
           action={
-            <button type="button" onClick={() => setError(null)} className="text-rose-500 hover:text-rose-800" aria-label="Cerrar">
+            <button type="button" onClick={() => setError(null)} className="text-st-live-ink hover:text-st-live-ink" aria-label="Cerrar">
               ✕
             </button>
           }
@@ -606,8 +606,8 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
           <Alerts current={current} stats={stats} health={health} refunds={refunds} busy={busy} run={run} goTo={setTab} />
 
           {/* Pestañas: en el orden en que se trabaja (cargar → vender → empacar). Fijas arriba al bajar. */}
-          <nav ref={navRef} className="sticky top-0 z-30 -mx-4 border-b border-zinc-200/80 bg-zinc-50/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
-            <div className="grid grid-cols-5 gap-1 rounded-xl border border-zinc-200 bg-white p-1">
+          <nav ref={navRef} className="sticky top-0 z-30 -mx-4 border-b border-st-border/80 bg-st-canvas/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
+            <div className="grid grid-cols-5 gap-1 rounded-xl border border-st-border bg-st-surface p-1">
               {tabs.map((t) => {
                 const on = activeTab === t.key;
                 return (
@@ -616,7 +616,7 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
                     type="button"
                     onClick={() => setTab(t.key)}
                     className={`relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium transition-colors sm:h-9 sm:flex-row sm:gap-1.5 sm:text-xs ${
-                      on ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
+                      on ? "bg-st-primary text-st-on-primary" : "text-st-subtle hover:bg-st-muted hover:text-st-ink"
                     }`}
                   >
                     {t.icon}
@@ -624,7 +624,7 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
                     {t.badge ? (
                       <span
                         className={`absolute right-1 top-1 min-w-[1.1rem] rounded px-1 text-center text-[10px] font-semibold tabular-nums sm:static ${
-                          on ? "bg-white/20 text-white" : t.warn ? "bg-amber-100 text-amber-800" : "bg-zinc-100 text-zinc-600"
+                          on ? "bg-st-on-primary/20 text-st-on-primary" : t.warn ? "bg-st-warn-soft text-st-warn-ink" : "bg-st-muted text-st-subtle"
                         }`}
                       >
                         {t.badge}
@@ -636,13 +636,13 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
               <Link
                 href={PACKING_HREF}
                 title="El empaque se hace en Pedidos → Empaque"
-                className="relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium text-zinc-600 transition-colors hover:bg-zinc-100 hover:text-zinc-950 sm:h-9 sm:flex-row sm:gap-1.5 sm:text-xs"
+                className="relative flex h-11 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-[11px] font-medium text-st-subtle transition-colors hover:bg-st-muted hover:text-st-ink sm:h-9 sm:flex-row sm:gap-1.5 sm:text-xs"
               >
                 <Package className="h-4 w-4" />
                 <span className="whitespace-nowrap">Empaque</span>
-                <ArrowUpRight className="hidden h-3 w-3 text-zinc-400 sm:block" />
+                <ArrowUpRight className="hidden h-3 w-3 text-st-subtle sm:block" />
                 {toPack ? (
-                  <span className="absolute right-1 top-1 min-w-[1.1rem] rounded bg-amber-100 px-1 text-center text-[10px] font-semibold tabular-nums text-amber-800 sm:static">
+                  <span className="absolute right-1 top-1 min-w-[1.1rem] rounded bg-st-warn-soft px-1 text-center text-[10px] font-semibold tabular-nums text-st-warn-ink sm:static">
                     {toPack}
                   </span>
                 ) : null}
@@ -673,7 +673,7 @@ export default function MysteryAdminClient({ overlayToken, previewToken }: { ove
         </>
       ) : selectedId || pools === null ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="h-5 w-5 animate-spin text-zinc-400" />
+          <Loader2 className="h-5 w-5 animate-spin text-st-subtle" />
         </div>
       ) : null}
     </StudioPage>
@@ -706,21 +706,21 @@ function HealthDots({ health, sandbox }: { health: Health; sandbox: boolean; bus
             : stock.stale
               ? "Stock: lectura vieja"
               : `Stock OK · ${stock.palmstreet}`;
-  const color = { ok: "bg-emerald-500", bad: "bg-rose-500", warn: "bg-amber-400", off: "bg-zinc-300" };
+  const color = { ok: "bg-st-ok-dot", bad: "bg-st-live-dot", warn: "bg-st-warn-dot", off: "bg-st-faint/50" };
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex h-8 items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50"
+        className="flex h-8 items-center gap-2 rounded-lg border border-st-border bg-st-surface px-3 text-xs font-medium text-st-text transition-colors hover:border-st-subtle/40 hover:bg-st-hover"
         title="Stock en Palmstreet vs cartas del pool"
       >
         <span className={`h-2 w-2 rounded-full ${color[stockTone]} ${stockTone === "bad" ? "animate-pulse" : ""}`} />
         <span className="tabular-nums">{label}</span>
-        <ChevronDown className={`h-3.5 w-3.5 text-zinc-400 transition ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-3.5 w-3.5 text-st-subtle transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? (
-        <div className="absolute left-0 top-full z-40 mt-1.5 w-[min(92vw,26rem)] rounded-xl border border-zinc-200 bg-white p-3 shadow-lg">
+        <div className="absolute left-0 top-full z-40 mt-1.5 w-[min(92vw,26rem)] rounded-xl border border-st-border bg-st-surface p-3 shadow-lg">
           <StockPanel stock={stock} sandbox={sandbox} />
         </div>
       ) : null}
@@ -757,11 +757,11 @@ function PoolSwitcher({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-left transition-colors hover:border-zinc-300 hover:bg-zinc-100/70"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-st-border bg-st-hover px-3 py-2 text-left transition-colors hover:border-st-subtle/40 hover:bg-st-muted/70"
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">Pool · {pools?.length ?? 0}</span>
-          <span className="truncate text-sm font-semibold text-zinc-950 sm:text-base">
+          <span className="text-[10px] font-medium uppercase tracking-wider text-st-subtle">Pool · {pools?.length ?? 0}</span>
+          <span className="truncate text-sm font-semibold text-st-ink sm:text-base">
             {current ? current.name : pools === null ? "Cargando…" : selectedId === null ? "Nuevo pool" : "Elige un pool"}
           </span>
         </span>
@@ -770,10 +770,10 @@ function PoolSwitcher({
             {STATUS_META[current.status].label}
           </span>
         ) : null}
-        <ChevronsUpDown className="h-4 w-4 shrink-0 text-zinc-400" />
+        <ChevronsUpDown className="h-4 w-4 shrink-0 text-st-subtle" />
       </button>
       {open ? (
-        <ul className="absolute inset-x-0 top-full z-40 mt-1.5 flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-lg">
+        <ul className="absolute inset-x-0 top-full z-40 mt-1.5 flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto rounded-xl border border-st-border bg-st-surface p-1.5 shadow-lg">
           <li>
             <button
               type="button"
@@ -781,7 +781,7 @@ function PoolSwitcher({
                 onNew();
                 setOpen(false);
               }}
-              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-zinc-950 hover:bg-zinc-100"
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-st-ink hover:bg-st-muted"
             >
               <Plus className="h-3.5 w-3.5" /> Nuevo pool
             </button>
@@ -794,11 +794,11 @@ function PoolSwitcher({
                   onSelect(pool.id);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left ${pool.id === selectedId ? "bg-zinc-100" : "hover:bg-zinc-50"}`}
+                className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left ${pool.id === selectedId ? "bg-st-muted" : "hover:bg-st-hover"}`}
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium text-zinc-950">{pool.name}</span>
-                  <span className="text-[11px] text-zinc-500">
+                  <span className="truncate text-sm font-medium text-st-ink">{pool.name}</span>
+                  <span className="text-[11px] text-st-subtle">
                     Quedan {pool.available} de {total(pool)}
                     {pool.palmstreet ? ` · Palmstreet ${pool.palmstreet.quantity}` : ""}
                     {pool.activatedAt ? ` · ${timeOf(pool.activatedAt)}` : ""}
@@ -807,7 +807,7 @@ function PoolSwitcher({
                 <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium ${STATUS_META[pool.status].className}`}>
                   {STATUS_META[pool.status].label}
                 </span>
-                {pool.id === selectedId ? <Check className="h-4 w-4 shrink-0 text-zinc-900" /> : null}
+                {pool.id === selectedId ? <Check className="h-4 w-4 shrink-0 text-st-ink" /> : null}
               </button>
             </li>
           ))}
@@ -840,13 +840,13 @@ function PoolHero({
   const active = pool.status === "ACTIVE";
   const closed = pool.status === "CLOSED";
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
+    <section className="flex flex-col gap-3 rounded-xl border border-st-border bg-st-surface p-4">
       <div className="flex items-stretch gap-2">
         {switcher}
         <button
           type="button"
           onClick={onSettings}
-          className="grid w-11 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 sm:flex sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-xs sm:font-medium"
+          className="grid w-11 shrink-0 place-items-center rounded-lg border border-st-border bg-st-surface text-st-text transition-colors hover:border-st-subtle/40 hover:bg-st-hover sm:flex sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-xs sm:font-medium"
           title="Ajustes: nombre, producto, precio y terminar el pool"
           aria-label="Ajustes"
         >
@@ -861,47 +861,47 @@ function PoolHero({
         onClick={() => run("status", { op: "status", poolId: pool.id, status: active ? "DRAFT" : "ACTIVE" })}
         className={`group flex items-center gap-3 rounded-xl border p-3 text-left transition-colors disabled:opacity-60 ${
           active
-            ? "border-emerald-200 bg-emerald-50/70"
+            ? "border-st-ok-line bg-st-ok-soft/70"
             : closed
-              ? "border-zinc-200 bg-zinc-50"
-              : "border-zinc-200 bg-zinc-50 hover:border-zinc-300 hover:bg-zinc-100/70"
+              ? "border-st-border bg-st-hover"
+              : "border-st-border bg-st-hover hover:border-st-subtle/40 hover:bg-st-muted/70"
         }`}
       >
         <span
-          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${active ? "bg-emerald-600" : "bg-zinc-300"}`}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${active ? "bg-st-ok-strong" : "bg-st-faint/50"}`}
           aria-hidden
         >
-          <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${active ? "left-6" : "left-1"}`} />
+          <span className={`absolute top-1 h-5 w-5 rounded-full bg-st-surface shadow transition-all ${active ? "left-6" : "left-1"}`} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`text-sm font-semibold ${active ? "text-emerald-900" : "text-zinc-900"}`}>
+          <span className={`text-sm font-semibold ${active ? "text-st-ok-ink" : "text-st-ink"}`}>
             {busy === "status" ? "Cambiando…" : active ? "Vendiendo" : closed ? "Pool cerrado" : "Pausado · toca para empezar a vender"}
           </span>
-          <span className="truncate text-xs text-zinc-500">
+          <span className="truncate text-xs text-st-subtle">
             {active
               ? `Cada compra de «${pool.productMatch}» saca carta sola. Palmstreet debe tener ${stats.remaining}.`
               : `Producto «${pool.productMatch}» · ${money(pool.priceMxn)} MXN el sobre`}
           </span>
         </span>
-        {busy === "status" ? <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> : null}
+        {busy === "status" ? <Loader2 className="h-4 w-4 animate-spin text-st-subtle" /> : null}
       </button>
 
       {/* Barra: salieron · quedan · por confirmar */}
       <div className="flex flex-col gap-1.5">
-        <div className="flex h-2 w-full overflow-hidden rounded-full bg-zinc-100">
-          <span className="bg-zinc-900" style={{ width: pctOf(stats.drawn) }} />
-          <span className="bg-emerald-500" style={{ width: pctOf(stats.remaining) }} />
-          <span className="bg-amber-400" style={{ width: pctOf(stats.pending) }} />
+        <div className="flex h-2 w-full overflow-hidden rounded-full bg-st-muted">
+          <span className="bg-st-primary" style={{ width: pctOf(stats.drawn) }} />
+          <span className="bg-st-ok-dot" style={{ width: pctOf(stats.remaining) }} />
+          <span className="bg-st-warn-dot" style={{ width: pctOf(stats.pending) }} />
         </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-medium text-zinc-500">
-          <Legend color="bg-zinc-900" label={`Salieron ${stats.drawn}`} />
-          <Legend color="bg-emerald-500" label={`Quedan ${stats.remaining}`} />
-          {stats.pending ? <Legend color="bg-amber-400" label={`Por confirmar ${stats.pending}`} /> : null}
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-medium text-st-subtle">
+          <Legend color="bg-st-primary" label={`Salieron ${stats.drawn}`} />
+          <Legend color="bg-st-ok-dot" label={`Quedan ${stats.remaining}`} />
+          {stats.pending ? <Legend color="bg-st-warn-dot" label={`Por confirmar ${stats.pending}`} /> : null}
           <span className="ml-auto tabular-nums">{total} cartas</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-4 divide-x divide-zinc-200 rounded-lg border border-zinc-200/80 bg-zinc-50 py-2.5">
+      <div className="grid grid-cols-4 divide-x divide-st-border rounded-lg border border-st-border/80 bg-st-hover py-2.5">
         <Kpi label="Quedan" value={`${stats.remaining}`} hint={`de ${total}`} />
         <Kpi label="Hits" value={`${stats.hits}`} hint={`${share(stats.hits)} · buenas ${stats.good}`} />
         <Kpi
@@ -939,7 +939,7 @@ function Alerts({
 }) {
   const [showOrders, setShowOrders] = useState(false);
   const rows: { tone: "bad" | "warn"; text: React.ReactNode; action?: React.ReactNode }[] = [];
-  const small = "shrink-0 rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold ring-1 ring-current/20 disabled:opacity-50";
+  const small = "shrink-0 rounded-lg bg-st-surface px-2.5 py-1 text-[11px] font-semibold ring-1 ring-current/20 disabled:opacity-50";
   if (stats.pending) {
     rows.push({
       tone: "warn",
@@ -957,7 +957,7 @@ function Alerts({
                 run("verify-all", { op: "verify", poolId: current.pool.id, ids: stats.pendingIds, verified: true });
               }
             }}
-            className={`${small} bg-amber-400 text-amber-950`}
+            className={`${small} bg-st-warn-dot text-st-warn-ink`}
           >
             {busy === "verify-all" ? "…" : "Sí las tengo"}
           </button>
@@ -1036,7 +1036,7 @@ function Alerts({
         <li
           key={i}
           className={`flex items-start gap-2 rounded-xl px-3 py-2 text-xs font-semibold ring-1 ${
-            a.tone === "bad" ? "bg-rose-50 text-rose-900 ring-rose-200" : "bg-amber-50 text-amber-900 ring-amber-200"
+            a.tone === "bad" ? "bg-st-live-soft text-st-live-ink ring-st-live-line" : "bg-st-warn-soft text-st-warn-ink ring-st-warn-line"
           }`}
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1082,10 +1082,10 @@ function PoolSettings({
     <BaseDrawer isOpen={open} onClose={onClose} desktopModal desktopMaxWidth="max-w-2xl" maxHeight="90vh">
       <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col md:max-h-[calc(85vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
         <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-2">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-zinc-950">
-            <Settings2 className="h-4 w-4 text-zinc-500" /> Ajustes
+          <h2 className="flex items-center gap-2 text-base font-semibold text-st-ink">
+            <Settings2 className="h-4 w-4 text-st-subtle" /> Ajustes
           </h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-lg p-1.5 text-st-subtle hover:bg-st-muted hover:text-st-text">
             ✕
           </button>
         </div>
@@ -1099,21 +1099,21 @@ function PoolSettings({
               }}
             >
               <div className="grid gap-3 sm:grid-cols-3">
-                <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+                <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
                   Nombre (se ve en el stream)
                   <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
                 </label>
-                <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+                <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
                   Producto en Palmstreet contiene…
                   <input value={productMatch} onChange={(e) => setProductMatch(e.target.value)} className={inputClass} />
                 </label>
-                <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+                <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
                   Precio del sobre (MXN)
                   <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="numeric" className={inputClass} />
                 </label>
               </div>
               {dirty ? (
-                <button type="submit" disabled={busy !== null} className={`${btn} self-start bg-zinc-900 text-white hover:bg-zinc-800`}>
+                <button type="submit" disabled={busy !== null} className={`${btn} self-start bg-st-primary text-st-on-primary hover:bg-st-primary-hover`}>
                   {busy === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Guardar cambios
                 </button>
               ) : null}
@@ -1285,7 +1285,7 @@ function LayoutSection({ saved, run }: { saved: MysteryLayout; run: Run }) {
   const k = 120 / MYSTERY_CANVAS.height;
 
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row">
+    <div className="flex flex-col gap-4 rounded-xl border border-st-border bg-st-surface p-4 sm:flex-row">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <StudioSegmented<MysteryLayout["mode"]>
           value={draft.mode}
@@ -1308,7 +1308,7 @@ function LayoutSection({ saved, run }: { saved: MysteryLayout; run: Run }) {
                   { value: 50, label: "1/2" },
                 ]}
               />
-              <input type="range" min={15} max={60} value={draft.height} onChange={(e) => set({ height: Number(e.target.value) })} className="w-full accent-zinc-900" />
+              <input type="range" min={15} max={60} value={draft.height} onChange={(e) => set({ height: Number(e.target.value) })} className="w-full accent-st-ink" />
             </LayoutRow>
             <LayoutRow label="Empieza en" value={`${draft.top} %`} hint={`Palmstreet tapa arriba hasta ~${PALMSTREET_TOP_PCT} % (su barra). El sobre va centrado en la franja.`}>
               <StudioSegmented<number>
@@ -1319,7 +1319,7 @@ function LayoutSection({ saved, run }: { saved: MysteryLayout; run: Run }) {
                   { value: PALMSTREET_TOP_PCT, label: "Bajo la barra de Palmstreet" },
                 ]}
               />
-              <input type="range" min={0} max={50} value={draft.top} onChange={(e) => set({ top: Number(e.target.value) })} className="w-full accent-zinc-900" />
+              <input type="range" min={0} max={50} value={draft.top} onChange={(e) => set({ top: Number(e.target.value) })} className="w-full accent-st-ink" />
             </LayoutRow>
             <LayoutRow label="Video de Ohara chan">
               <StudioSegmented<MysteryLayout["fit"]>
@@ -1333,30 +1333,30 @@ function LayoutSection({ saved, run }: { saved: MysteryLayout; run: Run }) {
             </LayoutRow>
             {draft.fit === "wide" ? (
               <LayoutRow label="Qué parte del video" value={draft.focus <= 20 ? "arriba" : draft.focus >= 80 ? "abajo" : "en medio"}>
-                <input type="range" min={0} max={100} value={draft.focus} onChange={(e) => set({ focus: Number(e.target.value) })} className="w-full accent-zinc-900" />
+                <input type="range" min={0} max={100} value={draft.focus} onChange={(e) => set({ focus: Number(e.target.value) })} className="w-full accent-st-ink" />
               </LayoutRow>
             ) : null}
-            <label className="flex items-center gap-2 text-sm text-zinc-700">
-              <input type="checkbox" checked={draft.onlyOnSale} onChange={(e) => set({ onlyOnSale: e.target.checked })} className="accent-zinc-900" />
+            <label className="flex items-center gap-2 text-sm text-st-text">
+              <input type="checkbox" checked={draft.onlyOnSale} onChange={(e) => set({ onlyOnSale: e.target.checked })} className="accent-st-ink" />
               Ohara chan solo mientras se abre un sobre (si no, sus reposos se quedan en la franja)
             </label>
           </>
         ) : (
-          <p className="text-xs text-zinc-500">Los videos de Ohara chan ocupan todo y el sobre sale en la zona segura (live 24/7).</p>
+          <p className="text-xs text-st-subtle">Los videos de Ohara chan ocupan todo y el sobre sale en la zona segura (live 24/7).</p>
         )}
       </div>
       {/* Mapa del lienzo: barra de Palmstreet, franja de Mystery y la cámara. */}
       <div className="flex shrink-0 flex-col items-center gap-1">
-        <div className="relative overflow-hidden rounded-md border border-zinc-300 bg-zinc-800" style={{ width: MYSTERY_CANVAS.width * k, height: 120 }}>
-          <div className="absolute inset-x-0 top-0 bg-zinc-500/70" style={{ height: 237 * k }} />
+        <div className="relative overflow-hidden rounded-md border border-st-subtle/40 bg-black" style={{ width: MYSTERY_CANVAS.width * k, height: 120 }}>
+          <div className="absolute inset-x-0 top-0 bg-st-subtle/70" style={{ height: 237 * k }} />
           {box ? (
-            <div className="absolute inset-x-0 bg-emerald-400/80 ring-1 ring-emerald-200" style={{ top: box.top * k, height: box.height * k }} />
+            <div className="absolute inset-x-0 bg-st-ok-dot/80 ring-1 ring-st-ok-line" style={{ top: box.top * k, height: box.height * k }} />
           ) : (
-            <div className="absolute inset-0 bg-emerald-400/50" />
+            <div className="absolute inset-0 bg-st-ok-dot/50" />
           )}
           <span className="absolute inset-x-0 bottom-1 text-center text-[9px] font-medium text-white/80">{box ? "cámara" : ""}</span>
         </div>
-        <span className="text-[10px] text-zinc-400">gris = Palmstreet</span>
+        <span className="text-[10px] text-st-subtle">gris = Palmstreet</span>
       </div>
     </div>
   );
@@ -1365,12 +1365,12 @@ function LayoutSection({ saved, run }: { saved: MysteryLayout; run: Run }) {
 function LayoutRow({ label, value, hint, children }: { label: string; value?: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="flex items-baseline justify-between text-xs font-medium text-zinc-700">
+      <span className="flex items-baseline justify-between text-xs font-medium text-st-text">
         {label}
-        {value ? <span className="tabular-nums text-zinc-400">{value}</span> : null}
+        {value ? <span className="tabular-nums text-st-subtle">{value}</span> : null}
       </span>
       {children}
-      {hint ? <span className="text-[11px] text-zinc-400">{hint}</span> : null}
+      {hint ? <span className="text-[11px] text-st-subtle">{hint}</span> : null}
     </div>
   );
 }
@@ -1378,9 +1378,9 @@ function LayoutRow({ label, value, hint, children }: { label: string; value?: st
 function SettingsGroup({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="flex items-baseline gap-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+      <h3 className="flex items-baseline gap-2 text-[11px] font-semibold uppercase tracking-wider text-st-subtle">
         {title}
-        {hint ? <span className="font-normal normal-case tracking-normal text-zinc-400">{hint}</span> : null}
+        {hint ? <span className="font-normal normal-case tracking-normal text-st-subtle">{hint}</span> : null}
       </h3>
       {children}
     </section>
@@ -1407,15 +1407,15 @@ function ToggleRow({
       type="button"
       disabled={disabled}
       onClick={() => onToggle(!on)}
-      className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-left transition-colors hover:border-zinc-300 hover:bg-zinc-50/70 disabled:opacity-60"
+      className="flex items-center gap-3 rounded-xl border border-st-border bg-st-surface p-3 text-left transition-colors hover:border-st-subtle/40 hover:bg-st-hover/70 disabled:opacity-60"
     >
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm font-medium text-zinc-950">{label}</span>
-        <span className="text-xs text-zinc-500">{hint}</span>
+        <span className="text-sm font-medium text-st-ink">{label}</span>
+        <span className="text-xs text-st-subtle">{hint}</span>
       </span>
-      {busy ? <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> : null}
-      <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-emerald-600" : "bg-zinc-300"}`} aria-hidden>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-5" : "left-0.5"}`} />
+      {busy ? <Loader2 className="h-4 w-4 animate-spin text-st-subtle" /> : null}
+      <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-st-ok-strong" : "bg-st-faint/50"}`} aria-hidden>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-st-surface shadow transition-all ${on ? "left-5" : "left-0.5"}`} />
       </span>
     </button>
   );
@@ -1443,14 +1443,14 @@ function DangerRow({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`flex items-center gap-3 rounded-xl border bg-white p-3 text-left transition-colors hover:bg-zinc-50 disabled:opacity-60 ${
-        danger ? "border-rose-200 text-rose-700 hover:bg-rose-50/50" : "border-zinc-200 text-zinc-800 hover:border-zinc-300"
+      className={`flex items-center gap-3 rounded-xl border bg-st-surface p-3 text-left transition-colors hover:bg-st-hover disabled:opacity-60 ${
+        danger ? "border-st-live-line text-st-live-ink hover:bg-st-live-soft/50" : "border-st-border text-st-text hover:border-st-subtle/40"
       }`}
     >
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm font-medium">{label}</span>
-        <span className="text-xs text-zinc-500">{hint}</span>
+        <span className="text-xs text-st-subtle">{hint}</span>
       </span>
     </button>
   );
@@ -1459,9 +1459,9 @@ function DangerRow({
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="flex min-w-0 flex-col items-center px-1 text-center sm:items-start sm:px-4 sm:text-left">
-      <span className="text-[11px] font-medium text-zinc-500">{label}</span>
-      <span className="truncate text-base font-semibold tabular-nums text-zinc-950 sm:text-lg">{value}</span>
-      {hint ? <span className="hidden truncate text-[11px] text-zinc-500 sm:block">{hint}</span> : null}
+      <span className="text-[11px] font-medium text-st-subtle">{label}</span>
+      <span className="truncate text-base font-semibold tabular-nums text-st-ink sm:text-lg">{value}</span>
+      {hint ? <span className="hidden truncate text-[11px] text-st-subtle sm:block">{hint}</span> : null}
     </div>
   );
 }
@@ -1476,10 +1476,10 @@ function Legend({ color, label }: { color: string; label: string }) {
 
 function Empty({ icon, title, body, action }: { icon: React.ReactNode; title: string; body: string; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-6 py-12 text-center">
-      <span className="text-zinc-300">{icon}</span>
-      <p className="block text-sm font-semibold text-zinc-900">{title}</p>
-      <p className="block max-w-sm text-xs text-zinc-500">{body}</p>
+    <div className="flex flex-col items-center gap-1.5 rounded-xl border border-st-border bg-st-surface px-6 py-12 text-center">
+      <span className="text-st-faint">{icon}</span>
+      <p className="block text-sm font-semibold text-st-ink">{title}</p>
+      <p className="block max-w-sm text-xs text-st-subtle">{body}</p>
       {action}
     </div>
   );
@@ -1493,7 +1493,7 @@ function LoadTab({ detail, busy, run }: { detail: PoolDetail; busy: string | nul
   }
   return (
     <>
-      <div className="flex w-full gap-1 rounded-lg border border-zinc-200 bg-white p-1 sm:w-fit">
+      <div className="flex w-full gap-1 rounded-lg border border-st-border bg-st-surface p-1 sm:w-fit">
         {(
           [
             ["folder", "Desde una carpeta", <FolderOpen key="f" className="h-3.5 w-3.5" />],
@@ -1506,7 +1506,7 @@ function LoadTab({ detail, busy, run }: { detail: PoolDetail; busy: string | nul
             type="button"
             onClick={() => setMode(key)}
             className={`flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors sm:flex-none ${
-              mode === key ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-950"
+              mode === key ? "bg-st-primary text-st-on-primary" : "text-st-subtle hover:bg-st-muted hover:text-st-ink"
             }`}
           >
             {icon} {label}
@@ -1557,35 +1557,35 @@ function ProductAdd({ poolId, priceMxn, run, busy }: { poolId: number; priceMxn:
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-4 sm:flex-row">
+    <form onSubmit={submit} className="flex flex-col gap-4 rounded-xl border border-st-border bg-st-surface p-4 sm:flex-row">
       {/* Vista previa como sale en el overlay (el sobre completo, sin recortar). */}
-      <div className="mx-auto grid aspect-[5/7] w-32 shrink-0 place-items-center overflow-hidden rounded-lg border border-zinc-200 bg-zinc-900 sm:mx-0 sm:w-40">
+      <div className="mx-auto grid aspect-[5/7] w-32 shrink-0 place-items-center overflow-hidden rounded-lg border border-st-border bg-black sm:mx-0 sm:w-40">
         {okUrl && !broken ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={imageUrl.trim()} alt="" onError={() => setBroken(true)} className="h-full w-full object-contain" />
         ) : (
-          <span className="px-3 text-center text-[11px] text-zinc-400">{broken ? "No carga esa imagen" : "Pega el link de la imagen"}</span>
+          <span className="px-3 text-center text-[11px] text-st-subtle">{broken ? "No carga esa imagen" : "Pega el link de la imagen"}</span>
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex flex-col gap-0.5">
-          <h3 className="text-sm font-semibold text-zinc-950">Sobre u otro premio</h3>
-          <p className="text-xs text-zinc-500">
+          <h3 className="text-sm font-semibold text-st-ink">Sobre u otro premio</h3>
+          <p className="text-xs text-st-subtle">
             Un sobre sellado (OP-13, EB-05…) o lo que quieras regalar. Sale en el overlay con su imagen completa, su código
             grande (si le pones) y su valor. Entra listo para salir; cada uno es un sobre del Mystery.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
-          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+          <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
             Nombre
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Sobre OP-13 Los Tres Hermanos" className={inputClass} />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+          <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
             Código (opcional)
             <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="OP13" className={inputClass} />
           </label>
         </div>
-        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+        <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
           Imagen (link https)
           <input
             value={imageUrl}
@@ -1599,27 +1599,27 @@ function ProductAdd({ poolId, priceMxn, run, busy }: { poolId: number; priceMxn:
           />
         </label>
         <div className="grid grid-cols-2 gap-3 sm:w-80">
-          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+          <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
             Valor de cada uno (MXN)
             <input value={value} onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" placeholder="120" className={inputClass} />
           </label>
-          <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+          <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
             Cuántos
             <input value={quantity} onChange={(e) => setQuantity(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" className={inputClass} />
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={!ready || busy !== null} className={`${btn} bg-zinc-900 text-white hover:bg-zinc-800`}>
+          <button type="submit" disabled={!ready || busy !== null} className={`${btn} bg-st-primary text-st-on-primary hover:bg-st-primary-hover`}>
             {busy === "add-product" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             Agregar {qty >= 1 ? qty : ""} al pool
           </button>
           {tier ? (
-            <span className="text-xs text-zinc-500">
+            <span className="text-xs text-st-subtle">
               {money(mxn)} c/u · {tier === "hit" ? "cuenta como hit" : tier === "good" ? "vale más que el sobre" : "normal"}
               {qty > 1 ? ` · total ${money(mxn * qty)}` : ""}
             </span>
           ) : null}
-          {done ? <span className="text-xs font-medium text-emerald-700">{done}</span> : null}
+          {done ? <span className="text-xs font-medium text-st-ok-ink">{done}</span> : null}
         </div>
       </div>
     </form>
@@ -1654,7 +1654,7 @@ function CardsTab({
         body="Agrégalas desde tu carpeta (inventario físico) o búscalas en el catálogo."
         action={
           pool.status !== "CLOSED" ? (
-            <button type="button" onClick={() => goTo("agregar")} className={`${btn} mt-2 bg-zinc-900 text-white hover:bg-zinc-800`}>
+            <button type="button" onClick={() => goTo("agregar")} className={`${btn} mt-2 bg-st-primary text-st-on-primary hover:bg-st-primary-hover`}>
               <PackagePlus className="h-3.5 w-3.5" /> Agregar cartas
             </button>
           ) : null
@@ -1678,10 +1678,10 @@ function CardsTab({
     ["normal", `Normales (${cards.filter((c) => c.tier === "normal").length})`],
   ];
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
+    <section className="flex flex-col gap-3 rounded-xl border border-st-border bg-st-surface p-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-st-subtle" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nombre o código" className={`${inputClass} pl-9`} />
         </div>
         <div className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
@@ -1693,9 +1693,9 @@ function CardsTab({
               className={`h-8 shrink-0 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                 filter === key
                   ? key === "pending"
-                    ? "border-amber-300 bg-amber-100 text-amber-900"
-                    : "border-zinc-900 bg-zinc-900 text-white"
-                  : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-950"
+                    ? "border-st-warn-line bg-st-warn-soft text-st-warn-ink"
+                    : "border-st-primary bg-st-primary text-st-on-primary"
+                  : "border-st-border bg-st-surface text-st-subtle hover:border-st-subtle/40 hover:text-st-ink"
               }`}
             >
               {label}
@@ -1709,7 +1709,7 @@ function CardsTab({
           «La tengo». Si una no está, quítala con «−1».
         </StudioBanner>
       ) : null}
-      {!shown.length ? <p className="block py-6 text-center text-sm text-zinc-400">Nada con ese filtro.</p> : null}
+      {!shown.length ? <p className="block py-6 text-center text-sm text-st-subtle">Nada con ese filtro.</p> : null}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
         {shown.map((card) => (
           <CardTile key={card.key} card={card} poolId={pool.id} run={run} busy={busy} />
@@ -1740,32 +1740,32 @@ function SalesTab({ draws, busy, run }: { draws: DrawRow[]; busy: string | null;
   const value = delivered.reduce((sum, d) => sum + (d.valueMxn ?? 0), 0);
   const refunds = base.filter(needsRefund).length;
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
-      <div className="grid grid-cols-3 divide-x divide-zinc-200 rounded-lg border border-zinc-200/80 bg-zinc-50 py-2.5">
+    <section className="flex flex-col gap-3 rounded-xl border border-st-border bg-st-surface p-4">
+      <div className="grid grid-cols-3 divide-x divide-st-border rounded-lg border border-st-border/80 bg-st-hover py-2.5">
         <Kpi label="Sobres" value={`${delivered.length}`} hint={refunds ? `${refunds} sin carta` : undefined} />
         <Kpi label="Compradores" value={`${buyers}`} />
         <Kpi label="Valor" value={money(value)} hint="entregado" />
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-st-subtle" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Usuario, carta, código u orden" className={`${inputClass} pl-9`} />
         </div>
         <div className="flex flex-wrap gap-3">
           {refunds ? (
-            <label className="flex items-center gap-1.5 text-xs font-medium text-rose-700">
-              <input type="checkbox" checked={onlyRefund} onChange={(e) => setOnlyRefund(e.target.checked)} className="accent-rose-600" />
+            <label className="flex items-center gap-1.5 text-xs font-medium text-st-live-ink">
+              <input type="checkbox" checked={onlyRefund} onChange={(e) => setOnlyRefund(e.target.checked)} className="accent-st-live-ink" />
               Solo por reembolsar ({refunds})
             </label>
           ) : null}
-          <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-600">
-            <input type="checkbox" checked={hideTests} onChange={(e) => setHideTests(e.target.checked)} className="accent-zinc-900" />
+          <label className="flex items-center gap-1.5 text-xs font-medium text-st-subtle">
+            <input type="checkbox" checked={hideTests} onChange={(e) => setHideTests(e.target.checked)} className="accent-st-ink" />
             Ocultar pruebas
           </label>
         </div>
       </div>
       {!shown.length ? (
-        <p className="block py-6 text-center text-sm text-zinc-400">{base.length ? "Nada con esa búsqueda." : "Todavía no sale ninguna carta."}</p>
+        <p className="block py-6 text-center text-sm text-st-subtle">{base.length ? "Nada con esa búsqueda." : "Todavía no sale ninguna carta."}</p>
       ) : null}
       <ol className="flex flex-col gap-1.5">
         {shown.map((draw) => (
@@ -1794,45 +1794,45 @@ function PoolForm({
   const [showShowcase, setShowShowcase] = useState(pool?.showShowcase ?? true);
   return (
     <form
-      className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4"
+      className="flex flex-col gap-3 rounded-xl border border-st-border bg-st-surface p-4"
       onSubmit={(e) => {
         e.preventDefault();
         onSave({ id: pool?.id, name, productMatch, priceMxn: Number(price), showBoard, showShowcase });
       }}
     >
-      <h2 className="text-sm font-semibold text-zinc-950">{pool ? "Ajustes del pool" : "Nuevo pool"}</h2>
+      <h2 className="text-sm font-semibold text-st-ink">{pool ? "Ajustes del pool" : "Nuevo pool"}</h2>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+        <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
           Nombre (se ve en el stream)
           <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+        <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
           El producto en Palmstreet contiene…
           <input value={productMatch} onChange={(e) => setProductMatch(e.target.value)} className={inputClass} placeholder="Mystery Pack" />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-medium text-zinc-700">
+        <label className="flex flex-col gap-1 text-xs font-medium text-st-text">
           Precio del sobre (MXN)
           <input value={price} onChange={(e) => setPrice(e.target.value)} inputMode="numeric" className={inputClass} />
         </label>
       </div>
-      <label className="flex items-center gap-2 text-xs font-medium text-zinc-700">
-        <input type="checkbox" checked={showBoard} onChange={(e) => setShowBoard(e.target.checked)} className="h-4 w-4 accent-zinc-900" />
+      <label className="flex items-center gap-2 text-xs font-medium text-st-text">
+        <input type="checkbox" checked={showBoard} onChange={(e) => setShowBoard(e.target.checked)} className="h-4 w-4 accent-st-ink" />
         Mostrar «quedan N» en el overlay (para el live 24/7)
       </label>
-      <label className="flex items-center gap-2 text-xs font-medium text-zinc-700">
-        <input type="checkbox" checked={showShowcase} onChange={(e) => setShowShowcase(e.target.checked)} className="h-4 w-4 accent-zinc-900" />
+      <label className="flex items-center gap-2 text-xs font-medium text-st-text">
+        <input type="checkbox" checked={showShowcase} onChange={(e) => setShowShowcase(e.target.checked)} className="h-4 w-4 accent-st-ink" />
         Carrusel «Puedes ganar» en el overlay (las cartas que quedan, girando entre compras)
       </label>
-      <p className="block text-xs text-zinc-500">
+      <p className="block text-xs text-st-subtle">
         Cuenta toda orden cuyo producto contenga ese texto (sin importar mayúsculas ni acentos), hecha después de activar el pool. Cada
         sobre de la orden = 1 carta.
       </p>
       <div className="flex gap-2">
-        <button type="submit" disabled={busy} className={`${btn} bg-zinc-900 text-white hover:bg-zinc-800`}>
+        <button type="submit" disabled={busy} className={`${btn} bg-st-primary text-st-on-primary hover:bg-st-primary-hover`}>
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null} {pool ? "Guardar" : "Crear pool"}
         </button>
         {onCancel ? (
-          <button type="button" onClick={onCancel} className={`${btn} border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50`}>
+          <button type="button" onClick={onCancel} className={`${btn} border border-st-border bg-st-surface text-st-text hover:bg-st-hover`}>
             Cancelar
           </button>
         ) : null}
@@ -1872,20 +1872,20 @@ function DrawItem({
     }
   };
   return (
-    <li className={`flex flex-col rounded-xl border border-zinc-200/80 bg-zinc-50/70 ${draw.returnedAt ? "opacity-60" : ""}`}>
+    <li className={`flex flex-col rounded-xl border border-st-border/80 bg-st-hover/70 ${draw.returnedAt ? "opacity-60" : ""}`}>
       <div className="flex items-center gap-2.5 px-3 py-2">
         {draw.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={draw.imageUrl} alt="" className="h-12 w-[34px] shrink-0 rounded object-cover" loading="lazy" />
         ) : (
-          <span className="flex h-12 w-[34px] shrink-0 items-center justify-center rounded bg-zinc-200 text-xs text-zinc-500">?</span>
+          <span className="flex h-12 w-[34px] shrink-0 items-center justify-center rounded bg-st-border text-xs text-st-subtle">?</span>
         )}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-semibold text-zinc-900">
+          <span className="truncate text-sm font-semibold text-st-ink">
             @{draw.username}
-            {draw.liveId === "sandbox-local" ? <span className="ml-1.5 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-800">PRUEBA</span> : null}
+            {draw.liveId === "sandbox-local" ? <span className="ml-1.5 rounded bg-st-warn-soft px-1 py-0.5 text-[10px] font-semibold text-st-warn-ink">PRUEBA</span> : null}
           </span>
-          <span className="truncate text-xs text-zinc-600">
+          <span className="truncate text-xs text-st-subtle">
             {draw.cardName
               ? `${draw.cardCode} · ${draw.cardName}`
               : draw.returnReason === "ignorada"
@@ -1893,7 +1893,7 @@ function DrawItem({
                 : "⚠️ Sin carta: el pool estaba vacío"}
             {draw.valueMxn != null ? ` · ${money(draw.valueMxn)}` : ""}
           </span>
-          <span className="truncate text-[11px] text-zinc-400">
+          <span className="truncate text-[11px] text-st-subtle">
             {timeOf(draw.createdAt)}
             {draw.orderNumber ? ` · orden ${draw.orderNumber}` : ` · orden #${draw.orderId}`}
             {draw.packIndex ? ` · sobre ${draw.packIndex + 1}` : ""}
@@ -1912,7 +1912,7 @@ function DrawItem({
           </span>
         </span>
         {draw.voided && !draw.returnedAt ? (
-          <span className="shrink-0 rounded-md border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">CANCELADA</span>
+          <span className="shrink-0 rounded-md border border-st-live-line bg-st-live-soft px-1.5 py-0.5 text-[10px] font-semibold text-st-live-ink">CANCELADA</span>
         ) : null}
         <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${TIER_META[draw.tier].className}`}>
           {TIER_META[draw.tier].label}
@@ -1927,7 +1927,7 @@ function DrawItem({
                 run(`return${draw.id}`, { op: "return_draw", drawId: draw.id });
               }
             }}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-st-border bg-st-surface text-st-subtle hover:bg-st-muted hover:text-st-ink"
           >
             {busy === `return${draw.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
           </button>
@@ -1939,7 +1939,7 @@ function DrawItem({
             onClick={() => {
               if (window.confirm(`¿Ya le reembolsaste a @${draw.username}?`)) run(`return${draw.id}`, { op: "return_draw", drawId: draw.id });
             }}
-            className="shrink-0 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50"
+            className="shrink-0 rounded-lg border border-st-live-line bg-st-surface px-2.5 py-1 text-[11px] font-medium text-st-live-ink hover:bg-st-live-soft"
           >
             {busy === `return${draw.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Reembolsado"}
           </button>
@@ -1948,32 +1948,32 @@ function DrawItem({
           type="button"
           onClick={() => setOpen((v) => !v)}
           title={open ? "Ocultar detalles" : "Ver todos los datos de la compra"}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-st-border bg-st-surface text-st-subtle hover:bg-st-muted hover:text-st-ink"
         >
           <ChevronDown className={`h-4 w-4 transition ${open ? "rotate-180" : ""}`} />
         </button>
       </div>
       {open ? (
-        <div className="flex flex-col gap-2 border-t border-zinc-200/80 px-3 py-2.5">
+        <div className="flex flex-col gap-2 border-t border-st-border/80 px-3 py-2.5">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Detail label="Comprador">
               @{draw.username}
-              {o?.firstPurchase ? <span className="ml-1 rounded bg-sky-100 px-1 text-[10px] font-semibold text-sky-700">1ª COMPRA</span> : null}
-              <span className="block text-[11px] font-normal text-zinc-500">
+              {o?.firstPurchase ? <span className="ml-1 rounded bg-st-info-soft px-1 text-[10px] font-semibold text-st-info-ink">1ª COMPRA</span> : null}
+              <span className="block text-[11px] font-normal text-st-subtle">
                 Orden {draw.orderNumber ?? `#${draw.orderId}`}
               </span>
             </Detail>
             <Detail label="Compró">
               {o ? `${o.quantity}× «${o.productName}»` : "—"}
-              <span className="block text-[11px] font-normal text-zinc-500">
+              <span className="block text-[11px] font-normal text-st-subtle">
                 Pagó {o?.price ?? "—"} · sobre {draw.packIndex + 1}
                 {o ? ` de ${o.quantity}` : ""}
-                {draw.voided ? <span className="ml-1 font-semibold text-rose-600">· CANCELADA</span> : null}
+                {draw.voided ? <span className="ml-1 font-semibold text-st-live-ink">· CANCELADA</span> : null}
               </span>
             </Detail>
             <Detail label="Le salió">
               {draw.cardName ? `${draw.cardCode} · ${draw.cardName}` : "Sin carta (reembolso)"}
-              <span className="block text-[11px] font-normal text-zinc-500">
+              <span className="block text-[11px] font-normal text-st-subtle">
                 {[draw.rarity, draw.alternateArt].filter(Boolean).join(" · ") || "—"}
                 {draw.valueMxn != null ? ` · vale ${money(draw.valueMxn)} MXN` : ""}
                 {` · ${TIER_META[draw.tier].label}`}
@@ -1987,17 +1987,17 @@ function DrawItem({
                   </span>
                 ))
               ) : (
-                <span className="font-normal text-zinc-400">No está reservada en una carpeta</span>
+                <span className="font-normal text-st-subtle">No está reservada en una carpeta</span>
               )}
               {draw.spots.length > 1 ? (
-                <span className="block text-[11px] font-normal text-zinc-400">Hay varias copias: cualquiera sirve.</span>
+                <span className="block text-[11px] font-normal text-st-subtle">Hay varias copias: cualquiera sirve.</span>
               ) : null}
             </Detail>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <details className="text-[11px] text-zinc-500">
-              <summary className="cursor-pointer font-medium hover:text-zinc-800">Datos técnicos</summary>
-              <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 rounded-lg border border-zinc-200 bg-white px-2.5 py-2 text-[11px] text-zinc-600">
+            <details className="text-[11px] text-st-subtle">
+              <summary className="cursor-pointer font-medium hover:text-st-text">Datos técnicos</summary>
+              <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 rounded-lg border border-st-border bg-st-surface px-2.5 py-2 text-[11px] text-st-subtle">
                 <span>Compra: {timeFull(o?.createdAt ?? draw.createdAt)}</span>
                 <span>Revelado: {timeFull(draw.revealAt)}</span>
                 <span>{draw.shownAt ? `OBS: ${timeFull(draw.shownAt)}` : "OBS sin confirmar"}</span>
@@ -2011,9 +2011,9 @@ function DrawItem({
             <button
               type="button"
               onClick={copy}
-              className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+              className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-st-border bg-st-surface px-3 text-xs font-medium text-st-text hover:bg-st-muted"
             >
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? <Check className="h-3.5 w-3.5 text-st-ok-ink" /> : <Copy className="h-3.5 w-3.5" />}
               {copied ? "Copiado" : "Copiar datos"}
             </button>
           </div>
@@ -2025,9 +2025,9 @@ function DrawItem({
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5">
-      <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-400">{label}</span>
-      <span className="text-xs font-medium text-zinc-900">{children}</span>
+    <div className="flex min-w-0 flex-col rounded-lg border border-st-border bg-st-surface px-2.5 py-1.5">
+      <span className="text-[10px] font-medium uppercase tracking-wide text-st-subtle">{label}</span>
+      <span className="text-xs font-medium text-st-ink">{children}</span>
     </div>
   );
 }
@@ -2037,12 +2037,12 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
  * copia sin revisar NO sale en sorteos y el pool no se activa con pendientes.
  */
 const FOLDER_STATE: Record<FolderCard["state"], { label: string; className: string }> = {
-  libre: { label: "Libre", className: "bg-emerald-100 text-emerald-700" },
-  apartada: { label: "Apartada", className: "bg-amber-100 text-amber-800" },
-  vendida: { label: "Vendida", className: "bg-zinc-200 text-zinc-600" },
-  falta: { label: "Falta", className: "bg-zinc-200 text-zinc-600" },
-  en_pool: { label: "En un pool", className: "bg-sky-100 text-sky-700" },
-  varias: { label: "Varias en un lugar", className: "bg-rose-100 text-rose-700" },
+  libre: { label: "Libre", className: "bg-st-ok-soft text-st-ok-ink" },
+  apartada: { label: "Apartada", className: "bg-st-warn-soft text-st-warn-ink" },
+  vendida: { label: "Vendida", className: "bg-st-border text-st-subtle" },
+  falta: { label: "Falta", className: "bg-st-border text-st-subtle" },
+  en_pool: { label: "En un pool", className: "bg-st-info-soft text-st-info-ink" },
+  varias: { label: "Varias en un lugar", className: "bg-st-live-soft text-st-live-ink" },
 };
 
 /**
@@ -2218,18 +2218,18 @@ function FolderAdd({
   };
 
   const tierChip: Record<Tier, { label: string; on: string }> = {
-    hit: { label: "🔥 Hits", on: "border-amber-300 bg-amber-100 text-amber-950" },
-    good: { label: "✨ Buenas", on: "border-sky-200 bg-sky-50 text-sky-900" },
-    normal: { label: "Normales", on: "border-zinc-900 bg-zinc-900 text-white" },
+    hit: { label: "🔥 Hits", on: "border-st-warn-line bg-st-warn-soft text-st-warn-ink" },
+    good: { label: "✨ Buenas", on: "border-st-info-line bg-st-info-soft text-st-info-ink" },
+    normal: { label: "Normales", on: "border-st-primary bg-st-primary text-st-on-primary" },
   };
 
   return (
-    <section ref={sectionRef} id="armar" className="flex scroll-mt-20 flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
+    <section ref={sectionRef} id="armar" className="flex scroll-mt-20 flex-col gap-3 rounded-xl border border-st-border bg-st-surface p-4">
       <h3 className="flex flex-col gap-0.5">
-        <span className="flex items-center gap-1.5 text-sm font-semibold text-zinc-950">
-          <FolderOpen className="h-4 w-4 text-zinc-400" /> Armar desde la carpeta
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-st-ink">
+          <FolderOpen className="h-4 w-4 text-st-subtle" /> Armar desde la carpeta
         </span>
-        <span className="text-xs text-zinc-500">
+        <span className="text-xs text-st-subtle">
           Tu carpeta es el inventario: cada fila es una carta física en su lugar. Al agregarla se aparta ahí y queda lista para salir (si la
           misma carta queda repetida en el pool, te pide confirmarla). Cuando sale en un sobre, la carpeta la marca vendida sola.
         </span>
@@ -2254,31 +2254,31 @@ function FolderAdd({
           ))}
         </select>
         {data ? (
-          <a href={`/lists/${data.list.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-medium text-zinc-700 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-950">
+          <a href={`/lists/${data.list.id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs font-medium text-st-text underline decoration-st-faint underline-offset-2 hover:text-st-ink">
             Abrir «{data.list.name}» <ExternalLink className="h-3 w-3" />
           </a>
         ) : null}
-        {loading ? <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> : null}
+        {loading ? <Loader2 className="h-4 w-4 animate-spin text-st-subtle" /> : null}
       </div>
-      {error ? <p className="block text-xs font-medium text-rose-600">{error}</p> : null}
+      {error ? <p className="block text-xs font-medium text-st-live-ink">{error}</p> : null}
 
       {data ? (
         <>
           {/* Armar automático */}
-          <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3.5">
+          <div className="rounded-xl border border-st-border bg-st-hover/80 p-3.5">
             <button type="button" onClick={() => setAutoOpen((v) => !v)} className="flex w-full items-center justify-between gap-2 text-left">
               <span className="flex flex-col">
-                <span className="flex items-center gap-1.5 text-sm font-semibold text-zinc-950">
-                  <Sparkles className="h-4 w-4 text-zinc-500" /> Armar automático
+                <span className="flex items-center gap-1.5 text-sm font-semibold text-st-ink">
+                  <Sparkles className="h-4 w-4 text-st-subtle" /> Armar automático
                 </span>
-                <span className="text-xs text-zinc-500">
+                <span className="text-xs text-st-subtle">
                   Dices cuántos sobres, cuánto quieres repartir y cuántos hits; te propone las cartas (de las libres que pasan los filtros).
                 </span>
               </span>
-              <ChevronDown className={`h-4 w-4 shrink-0 text-zinc-400 transition ${autoOpen ? "rotate-180" : ""}`} />
+              <ChevronDown className={`h-4 w-4 shrink-0 text-st-subtle transition ${autoOpen ? "rotate-180" : ""}`} />
             </button>
             {autoOpen ? (
-              <div className="mt-3 flex flex-col gap-2.5 border-t border-zinc-200/80 pt-3">
+              <div className="mt-3 flex flex-col gap-2.5 border-t border-st-border/80 pt-3">
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   <NumField label="Sobres" value={autoCount} onChange={setAutoCount} />
                   <NumField label="Valor total (MXN)" value={autoTarget} onChange={setAutoTarget} hint={`entra ${money((Number(autoCount) || 0) * priceMxn)}`} />
@@ -2286,15 +2286,15 @@ function FolderAdd({
                   <NumField label="Premio mayor hasta" value={autoTop} onChange={setAutoTop} hint="vacío = 12 % del total" />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={suggest} className={`${btn} bg-zinc-900 text-white hover:bg-zinc-800`}>
+                  <button type="button" onClick={suggest} className={`${btn} bg-st-primary text-st-on-primary hover:bg-st-primary-hover`}>
                     <Sparkles className="h-3.5 w-3.5" /> Proponer cartas
                   </button>
-                  <span className="text-xs text-zinc-500">
+                  <span className="text-xs text-st-subtle">
                     Usa {freeFiltered.length} libres de {freeTotal}. Para limitarlo (p. ej. páginas 1–10), ajusta los filtros de abajo.
                   </span>
                 </div>
                 {autoNotes.map((n) => (
-                  <p key={n} className="block text-xs font-medium text-amber-800">
+                  <p key={n} className="block text-xs font-medium text-st-warn-ink">
                     ⚠️ {n}
                   </p>
                 ))}
@@ -2306,7 +2306,7 @@ function FolderAdd({
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap gap-2">
               <div className="relative min-w-[180px] flex-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-st-subtle" />
                 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Código o nombre" className={`${inputClass} pl-9`} />
               </div>
               <RangeField label="Pág." from={pageFrom} to={pageTo} setFrom={setPageFrom} setTo={setPageTo} />
@@ -2323,32 +2323,32 @@ function FolderAdd({
                   key={t}
                   type="button"
                   onClick={() => toggleTier(t)}
-                  className={`h-7 rounded-lg border px-2.5 text-xs font-medium transition-colors ${tiers.has(t) ? tierChip[t].on : "border-zinc-200 bg-white text-zinc-400"}`}
+                  className={`h-7 rounded-lg border px-2.5 text-xs font-medium transition-colors ${tiers.has(t) ? tierChip[t].on : "border-st-border bg-st-surface text-st-subtle"}`}
                 >
                   {tierChip[t].label}
                 </button>
               ))}
-              <label className="ml-1 flex items-center gap-1.5 text-xs font-medium text-zinc-600">
-                <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} className="accent-zinc-900" /> Solo libres
+              <label className="ml-1 flex items-center gap-1.5 text-xs font-medium text-st-subtle">
+                <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} className="accent-st-ink" /> Solo libres
               </label>
-              <label className="flex items-center gap-1.5 text-xs font-medium text-zinc-600">
-                <input type="checkbox" checked={onlyPicked} onChange={(e) => setOnlyPicked(e.target.checked)} className="accent-zinc-900" /> Solo elegidas
+              <label className="flex items-center gap-1.5 text-xs font-medium text-st-subtle">
+                <input type="checkbox" checked={onlyPicked} onChange={(e) => setOnlyPicked(e.target.checked)} className="accent-st-ink" /> Solo elegidas
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-zinc-500">
+              <span className="text-st-subtle">
                 {filtered.length} en la vista · {freeFiltered.length} libres
               </span>
               <button
                 type="button"
                 disabled={!freeFiltered.length}
                 onClick={() => setPicked((prev) => new Set([...Array.from(prev), ...freeFiltered.map((c) => c.listCardId)]))}
-                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1 font-medium text-zinc-800 hover:border-zinc-300 hover:bg-zinc-50 disabled:opacity-40"
+                className="rounded-lg border border-st-border bg-st-surface px-2.5 py-1 font-medium text-st-text hover:border-st-subtle/40 hover:bg-st-hover disabled:opacity-40"
               >
                 + Elegir las {freeFiltered.length} libres de la vista
               </button>
               {picked.size ? (
-                <button type="button" onClick={() => setPicked(new Set())} className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 font-medium text-zinc-600 hover:text-zinc-900">
+                <button type="button" onClick={() => setPicked(new Set())} className="rounded-lg border border-st-border bg-st-hover px-2.5 py-1 font-medium text-st-subtle hover:text-st-ink">
                   Quitar selección
                 </button>
               ) : null}
@@ -2366,8 +2366,8 @@ function FolderAdd({
                 return (
                   <li key={c.listCardId}>
                     <label
-                      className={`flex items-center gap-2 rounded-lg border p-2 transition-colors ${on ? "border-zinc-900 bg-zinc-50" : "border-zinc-200 bg-white"} ${
-                        free ? "cursor-pointer hover:border-zinc-300" : "opacity-55"
+                      className={`flex items-center gap-2 rounded-lg border p-2 transition-colors ${on ? "border-st-primary bg-st-hover" : "border-st-border bg-st-surface"} ${
+                        free ? "cursor-pointer hover:border-st-subtle/40" : "opacity-55"
                       }`}
                     >
                       <input
@@ -2375,31 +2375,31 @@ function FolderAdd({
                         disabled={!free}
                         checked={on}
                         onChange={() => toggle(c.listCardId)}
-                        className="h-4 w-4 shrink-0 accent-zinc-900"
+                        className="h-4 w-4 shrink-0 accent-st-ink"
                       />
                       {c.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={c.imageUrl} alt="" className="h-14 w-10 shrink-0 rounded object-cover" loading="lazy" />
                       ) : null}
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-xs font-semibold text-zinc-950">
+                        <span className="truncate text-xs font-semibold text-st-ink">
                           {c.code} · {c.name}
                         </span>
-                        <span className="truncate text-[11px] text-zinc-500">{[c.rarity, c.alternateArt, c.region].filter(Boolean).join(" · ")}</span>
-                        <span className="text-[11px] font-medium text-zinc-600">
+                        <span className="truncate text-[11px] text-st-subtle">{[c.rarity, c.alternateArt, c.region].filter(Boolean).join(" · ")}</span>
+                        <span className="text-[11px] font-medium text-st-subtle">
                           pág. {c.page ?? "?"} · fila {c.row ?? "?"} · col. {c.column ?? "?"}
                         </span>
                         {many && free ? (
-                          <span className="text-[10px] font-semibold text-rose-600">
+                          <span className="text-[10px] font-semibold text-st-live-ink">
                             ⚠️ {copiesOf.get(c.cardId)} lugares con esta carta: ¿de verdad tienes {copiesOf.get(c.cardId)}?
                           </span>
                         ) : null}
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="text-xs font-semibold tabular-nums text-zinc-950">{money(c.valueMxn)}</span>
+                        <span className="text-xs font-semibold tabular-nums text-st-ink">{money(c.valueMxn)}</span>
                         {free ? (
                           tier !== "normal" ? (
-                            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${tier === "hit" ? "bg-amber-100 text-amber-900" : "bg-sky-50 text-sky-800"}`}>
+                            <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${tier === "hit" ? "bg-st-warn-soft text-st-warn-ink" : "bg-st-info-soft text-st-info-ink"}`}>
                               {tier === "hit" ? "HIT" : "Buena"}
                             </span>
                           ) : null
@@ -2418,7 +2418,7 @@ function FolderAdd({
                   <button
                     type="button"
                     onClick={() => setShown((n) => n + SHOW_STEP)}
-                    className="w-full rounded-lg border border-zinc-200 bg-zinc-50 py-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                    className="w-full rounded-lg border border-st-border bg-st-hover py-2 text-xs font-medium text-st-text hover:bg-st-muted"
                   >
                     Ver {Math.min(SHOW_STEP, filtered.length - shown)} más ({filtered.length - shown} restantes)
                   </button>
@@ -2426,12 +2426,12 @@ function FolderAdd({
               ) : null}
             </ul>
           ) : (
-            <p className="block text-sm text-zinc-400">Nada con estos filtros.</p>
+            <p className="block text-sm text-st-subtle">Nada con estos filtros.</p>
           )}
 
           {/* La cuenta de lo elegido */}
           {picked.size ? (
-            <div className="sticky bottom-2 z-10 flex flex-col gap-2 rounded-xl bg-zinc-950 p-3 text-white shadow-lg sm:flex-row sm:items-center sm:gap-3">
+            <div className="sticky bottom-2 z-10 flex flex-col gap-2 rounded-xl bg-st-primary p-3 text-st-on-primary shadow-lg sm:flex-row sm:items-center sm:gap-3">
               <div className="grid flex-1 grid-cols-4 gap-2 sm:grid-cols-6">
                 <MiniStat label="Cartas" value={String(sum.count)} />
                 <MiniStat label="Valor" value={money(sum.total)} />
@@ -2439,7 +2439,7 @@ function FolderAdd({
                 <MiniStat
                   label={sum.margin >= 0 ? "Ganas" : "Pierdes"}
                   value={money(Math.abs(sum.margin))}
-                  tone={sum.margin >= 0 ? "text-emerald-400" : "text-rose-400"}
+                  tone={sum.margin >= 0 ? "text-st-on-primary" : "text-st-on-primary underline decoration-st-live-dot decoration-2 underline-offset-4"}
                 />
                 <MiniStat
                   label="Promedio"
@@ -2451,13 +2451,13 @@ function FolderAdd({
               </div>
               <div className="flex flex-col gap-1 sm:items-end">
                 {pickedDupes || sum.unpriced ? (
-                  <span className="hidden text-[10px] font-medium text-amber-300 sm:block">
+                  <span className="hidden text-[10px] font-medium text-st-warn-dot sm:block">
                     {pickedDupes ? `${pickedDupes} carta(s) repetidas en la selección` : ""}
                     {pickedDupes && sum.unpriced ? " · " : ""}
                     {sum.unpriced ? `${sum.unpriced} sin precio` : ""}
                   </span>
                 ) : null}
-                <button type="button" disabled={busy !== null} onClick={add} className={`${btn} h-9 bg-white text-zinc-950 hover:bg-zinc-100`}>
+                <button type="button" disabled={busy !== null} onClick={add} className={`${btn} h-9 bg-st-surface text-st-ink hover:bg-st-muted`}>
                   {busy === "folder-add" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />} Agregar {picked.size} al pool
                 </button>
               </div>
@@ -2472,9 +2472,9 @@ function FolderAdd({
 function NumField({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: string }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium text-zinc-600">{label}</span>
+      <span className="text-[11px] font-medium text-st-subtle">{label}</span>
       <input value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, ""))} inputMode="numeric" className={inputClass} />
-      {hint ? <span className="text-[11px] text-zinc-500">{hint}</span> : null}
+      {hint ? <span className="text-[11px] text-st-subtle">{hint}</span> : null}
     </label>
   );
 }
@@ -2482,11 +2482,11 @@ function NumField({ label, value, onChange, hint }: { label: string; value: stri
 function RangeField({ label, from, to, setFrom, setTo }: { label: string; from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }) {
   const clean = (v: string) => v.replace(/[^\d]/g, "");
   return (
-    <div className="flex h-9 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs">
-      <span className="font-medium text-zinc-500">{label}</span>
-      <input value={from} onChange={(e) => setFrom(clean(e.target.value))} placeholder="desde" inputMode="numeric" className="w-12 bg-transparent text-zinc-950 outline-none placeholder:text-zinc-400" />
-      <span className="text-zinc-300">–</span>
-      <input value={to} onChange={(e) => setTo(clean(e.target.value))} placeholder="hasta" inputMode="numeric" className="w-12 bg-transparent text-zinc-950 outline-none placeholder:text-zinc-400" />
+    <div className="flex h-9 items-center gap-1 rounded-lg border border-st-border bg-st-surface px-2.5 text-xs">
+      <span className="font-medium text-st-subtle">{label}</span>
+      <input value={from} onChange={(e) => setFrom(clean(e.target.value))} placeholder="desde" inputMode="numeric" className="w-12 bg-transparent text-st-ink outline-none placeholder:text-st-faint" />
+      <span className="text-st-faint">–</span>
+      <input value={to} onChange={(e) => setTo(clean(e.target.value))} placeholder="hasta" inputMode="numeric" className="w-12 bg-transparent text-st-ink outline-none placeholder:text-st-faint" />
     </div>
   );
 }
@@ -2494,9 +2494,9 @@ function RangeField({ label, from, to, setFrom, setTo }: { label: string; from: 
 function MiniStat({ label, value, hint, tone, className }: { label: string; value: string; hint?: string; tone?: string; className?: string }) {
   return (
     <div className={`${className ?? "flex"} min-w-0 flex-col`}>
-      <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-400">{label}</span>
-      <span className={`truncate text-sm font-semibold tabular-nums ${tone ?? "text-white"}`}>{value}</span>
-      {hint ? <span className="truncate text-[10px] text-zinc-400">{hint}</span> : null}
+      <span className="text-[10px] font-medium uppercase tracking-wide text-st-on-primary/60">{label}</span>
+      <span className={`truncate text-sm font-semibold tabular-nums ${tone ?? "text-st-on-primary"}`}>{value}</span>
+      {hint ? <span className="truncate text-[10px] text-st-on-primary/60">{hint}</span> : null}
     </div>
   );
 }
@@ -2518,22 +2518,22 @@ function CardTile({
   const ids = [...card.pending, ...card.available];
   const empty = !ids.length;
   return (
-    <div className={`flex flex-col gap-1.5 rounded-xl border border-zinc-200 bg-white p-2 ${empty ? "opacity-50" : ""}`}>
+    <div className={`flex flex-col gap-1.5 rounded-xl border border-st-border bg-st-surface p-2 ${empty ? "opacity-50" : ""}`}>
       <div className="relative">
         {card.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={card.imageUrl} alt={card.name} className="aspect-[5/7] w-full rounded-lg object-cover" loading="lazy" />
         ) : (
-          <div className="aspect-[5/7] w-full rounded-lg bg-zinc-100" />
+          <div className="aspect-[5/7] w-full rounded-lg bg-st-muted" />
         )}
         <span className={`absolute left-1 top-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${TIER_META[card.tier].className}`}>
           {TIER_META[card.tier].label}
         </span>
-        <span className="absolute bottom-1 right-1 rounded-md bg-zinc-950/85 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">
+        <span className="absolute bottom-1 right-1 rounded-md bg-st-primary/85 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-st-on-primary">
           {card.available.length}/{ids.length + card.drawn}
         </span>
         {card.pending.length ? (
-          <span className="absolute bottom-1 left-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+          <span className="absolute bottom-1 left-1 rounded-md bg-st-warn-soft px-1.5 py-0.5 text-[10px] font-semibold text-st-warn-ink">
             {card.pending.length} por confirmar
           </span>
         ) : null}
@@ -2543,7 +2543,7 @@ function CardTile({
           type="button"
           disabled={busy !== null}
           onClick={() => run(`verify${card.key}`, { op: "verify", poolId, ids: card.pending, verified: true })}
-          className="flex h-8 items-center justify-center gap-1 rounded-lg bg-zinc-900 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+          className="flex h-8 items-center justify-center gap-1 rounded-lg bg-st-primary text-xs font-medium text-st-on-primary hover:bg-st-primary-hover disabled:opacity-50"
           title="Ya la tengo en la mano: queda lista para salir"
         >
           {busy === `verify${card.key}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
@@ -2551,8 +2551,8 @@ function CardTile({
         </button>
       ) : null}
       <span className="flex flex-col">
-        <span className="truncate text-xs font-semibold text-zinc-900">{card.name}</span>
-        <span className="truncate text-[11px] text-zinc-500">
+        <span className="truncate text-xs font-semibold text-st-ink">{card.name}</span>
+        <span className="truncate text-[11px] text-st-subtle">
           {card.code}
           {card.rarity ? ` · ${card.rarity}` : ""}
           {card.alternateArt ? " · alterna" : ""}
@@ -2574,9 +2574,9 @@ function CardTile({
               onChange={(e) => setValue(e.target.value)}
               placeholder="MXN"
               inputMode="numeric"
-              className="h-7 min-w-0 flex-1 rounded-md border border-zinc-300 px-2 text-xs text-zinc-900 outline-none focus:border-zinc-500"
+              className="h-7 min-w-0 flex-1 rounded-md border border-st-subtle/40 px-2 text-xs text-st-ink outline-none focus:border-st-subtle"
             />
-            <button type="submit" disabled={busy !== null || empty} className="h-7 rounded-md bg-zinc-900 px-2 text-[11px] font-medium text-white hover:bg-zinc-800">
+            <button type="submit" disabled={busy !== null || empty} className="h-7 rounded-md bg-st-primary px-2 text-[11px] font-medium text-st-on-primary hover:bg-st-primary-hover">
               OK
             </button>
           </form>
@@ -2589,17 +2589,17 @@ function CardTile({
               setEditingPrice(true);
             }}
             title="Editar valor en MXN"
-            className="group mt-0.5 flex items-center gap-1 text-left text-[11px] font-medium tabular-nums text-zinc-700 hover:text-zinc-950 disabled:pointer-events-none"
+            className="group mt-0.5 flex items-center gap-1 text-left text-[11px] font-medium tabular-nums text-st-text hover:text-st-ink disabled:pointer-events-none"
           >
             <span>
               {card.valueMxn != null ? money(card.valueMxn) : "Sin valor"}{" "}
-              <span className="font-normal text-zinc-400">{card.manualValue ? "(a mano)" : card.valueMxn != null ? "(Market)" : ""}</span>
+              <span className="font-normal text-st-subtle">{card.manualValue ? "(a mano)" : card.valueMxn != null ? "(Market)" : ""}</span>
             </span>
-            {!empty ? <Pencil className="h-2.5 w-2.5 text-zinc-300 group-hover:text-zinc-600" /> : null}
+            {!empty ? <Pencil className="h-2.5 w-2.5 text-st-faint group-hover:text-st-subtle" /> : null}
           </button>
         )}
         {card.winners.map((w, i) => (
-          <span key={i} className="mt-0.5 truncate rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700" title={timeOf(w.at)}>
+          <span key={i} className="mt-0.5 truncate rounded bg-st-ok-soft px-1.5 py-0.5 text-[11px] font-medium text-st-ok-ink" title={timeOf(w.at)}>
             🎁 @{w.username}
           </span>
         ))}
@@ -2609,7 +2609,7 @@ function CardTile({
           type="button"
           disabled={busy !== null || empty}
           onClick={() => run(`rm${card.key}`, { op: "remove_cards", poolId, ids, count: 1 })}
-          className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-zinc-200 bg-white text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
+          className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-st-border bg-st-surface text-[11px] font-medium text-st-text hover:bg-st-hover"
           title="Quitar una copia"
         >
           <Minus className="h-3 w-3" /> 1
@@ -2627,7 +2627,7 @@ function CardTile({
                 valueMxn: card.manualValue ? card.valueMxn : null,
               })
             }
-            className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-zinc-200 bg-white text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
+            className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-st-border bg-st-surface text-[11px] font-medium text-st-text hover:bg-st-hover"
             title="Agregar una copia"
           >
             <Plus className="h-3 w-3" /> 1
@@ -2676,57 +2676,57 @@ function AddCards({
   }, [query, region]);
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-950">
-        <Sparkles className="h-4 w-4 text-zinc-400" /> Cargar cartas
+    <section className="flex flex-col gap-3 rounded-xl border border-st-border bg-st-surface p-4">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-st-ink">
+        <Sparkles className="h-4 w-4 text-st-subtle" /> Cargar cartas
       </h3>
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-st-subtle" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Código (OP05-119) o nombre" className={`${inputClass} pl-9`} />
         </div>
-        <select value={region} onChange={(e) => setRegion(e.target.value)} className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-sm text-zinc-900">
+        <select value={region} onChange={(e) => setRegion(e.target.value)} className="h-9 rounded-lg border border-st-border bg-st-surface px-2.5 text-sm text-st-ink">
           <option value="US">Inglés</option>
           <option value="JP">Japonés</option>
           <option value="ALL">Todas</option>
         </select>
       </div>
-      {searching ? <Loader2 className="h-4 w-4 animate-spin text-zinc-400" /> : null}
-      {results && !results.length && !searching ? <p className="block text-sm text-zinc-400">Sin resultados.</p> : null}
+      {searching ? <Loader2 className="h-4 w-4 animate-spin text-st-subtle" /> : null}
+      {results && !results.length && !searching ? <p className="block text-sm text-st-subtle">Sin resultados.</p> : null}
       {results?.length ? (
         <div className="grid max-h-[460px] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-4 lg:grid-cols-6">
           {results.map((card) => {
             const mxn = card.marketPriceUsd != null && rate ? Math.round(card.marketPriceUsd * rate) : null;
             const key = `pick${card.id}`;
             return (
-              <div key={card.id} className="flex flex-col gap-1 rounded-xl border border-zinc-200 bg-white p-1.5">
+              <div key={card.id} className="flex flex-col gap-1 rounded-xl border border-st-border bg-st-surface p-1.5">
                 {card.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={card.imageUrl} alt={card.name} className="aspect-[5/7] w-full rounded-lg object-cover" loading="lazy" />
                 ) : (
-                  <div className="aspect-[5/7] w-full rounded-lg bg-zinc-100" />
+                  <div className="aspect-[5/7] w-full rounded-lg bg-st-muted" />
                 )}
-                <span className="truncate text-[11px] font-semibold text-zinc-900">{card.name}</span>
-                <span className="truncate text-[10px] text-zinc-500">
+                <span className="truncate text-[11px] font-semibold text-st-ink">{card.name}</span>
+                <span className="truncate text-[10px] text-st-subtle">
                   {card.code}
                   {card.rarity ? ` · ${card.rarity}` : ""}
                   {card.alternateArt ? ` · ${card.alternateArt}` : ""}
                 </span>
-                <span className="truncate text-[10px] text-zinc-500">{card.setTitle ?? card.region ?? ""}</span>
-                <span className="text-[11px] font-medium tabular-nums text-zinc-700">{mxn != null ? `${money(mxn)} MXN` : "sin precio"}</span>
+                <span className="truncate text-[10px] text-st-subtle">{card.setTitle ?? card.region ?? ""}</span>
+                <span className="text-[11px] font-medium tabular-nums text-st-text">{mxn != null ? `${money(mxn)} MXN` : "sin precio"}</span>
                 <div className="flex items-center gap-1">
                   <input
                     value={qty[card.id] ?? "1"}
                     onChange={(e) => setQty((q) => ({ ...q, [card.id]: e.target.value }))}
                     inputMode="numeric"
-                    className="h-7 w-10 rounded-md border border-zinc-200 px-1 text-center text-xs text-zinc-900"
+                    className="h-7 w-10 rounded-md border border-st-border px-1 text-center text-xs text-st-ink"
                     aria-label="Copias"
                   />
                   <button
                     type="button"
                     disabled={busy !== null}
                     onClick={() => run(key, { op: "add_cards", poolId, cardId: card.id, quantity: Number(qty[card.id] ?? 1) })}
-                    className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-zinc-900 text-[11px] font-medium text-white hover:bg-zinc-800"
+                    className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-st-primary text-[11px] font-medium text-st-on-primary hover:bg-st-primary-hover"
                   >
                     {busy === key ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />} Agregar
                   </button>
@@ -2807,8 +2807,8 @@ function VideosSection({
   // Cómo queda la secuencia con lo que hay (una carta normal).
   const first = mysteryTiming(settings.videos, { tier: "normal", hasCard: true });
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4">
-      <p className="block text-xs text-zinc-500">
+    <section className="flex flex-col gap-3 rounded-xl border border-st-border bg-st-surface p-4">
+      <p className="block text-xs text-st-subtle">
         Vertical 1080×1920, MP4 (H.264). Venta y apertura pueden traer audio: en OBS activa «Controlar audio vía OBS» en la
         fuente del overlay para que suene en el live. Los reposos van sin audio. Se prenden y apagan arriba en <b>En OBS</b>.
       </p>
@@ -2894,23 +2894,23 @@ function IdleClipsCard({
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-3">
+    <div className="flex flex-col gap-3 rounded-xl border border-st-border bg-st-surface p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col">
-          <span className="text-xs font-semibold text-zinc-900">
+          <span className="text-xs font-semibold text-st-ink">
             Reposos al azar
             {clips.length ? (
-              <span className="ml-1 font-normal text-zinc-400">
+              <span className="ml-1 font-normal text-st-subtle">
                 · {clips.length} clips · {secs(total)} sin repetir
               </span>
             ) : null}
           </span>
-          <span className="text-[11px] text-zinc-500">
+          <span className="text-[11px] text-st-subtle">
             Mientras no hay compras se encadenan al azar (no repite hasta pasar todos). Al terminar una compra vuelve con
             uno nuevo desde el inicio. Sin audio.
           </span>
         </div>
-        <label className={`${btn} h-8 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800`}>
+        <label className={`${btn} h-8 cursor-pointer bg-st-primary text-st-on-primary hover:bg-st-primary-hover`}>
           {progress || busy === key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           {progress ?? "Subir reposos"}
           <input
@@ -2949,7 +2949,7 @@ function IdleClipsCard({
                 type="button"
                 disabled={busy !== null || Boolean(progress)}
                 onClick={() => run(key, { op: "idle_clip", url: clip.url, remove: true })}
-                className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-rose-600 opacity-0 shadow-sm transition group-hover:opacity-100 disabled:opacity-40"
+                className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-md bg-st-surface/90 text-st-live-ink opacity-0 shadow-sm transition group-hover:opacity-100 disabled:opacity-40"
                 aria-label="Quitar reposo"
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -2958,7 +2958,7 @@ function IdleClipsCard({
           ))}
         </div>
       ) : (
-        <div className="rounded-lg bg-zinc-50 px-3 py-4 text-center text-xs text-zinc-500">
+        <div className="rounded-lg bg-st-hover px-3 py-4 text-center text-xs text-st-subtle">
           Sin reposos al azar: se usa el «Reposo único» de abajo.
         </div>
       )}
@@ -2973,13 +2973,13 @@ function IdleClipsCard({
           value={link}
           onChange={(e) => setLink(e.target.value)}
           placeholder="o pega un link .mp4/.webm"
-          className="h-8 min-w-0 flex-1 rounded-lg border border-zinc-200 px-2 text-xs text-zinc-900 outline-none focus:border-zinc-400"
+          className="h-8 min-w-0 flex-1 rounded-lg border border-st-border px-2 text-xs text-st-ink outline-none focus:border-st-subtle/40"
         />
-        <button type="submit" disabled={busy !== null || !link.trim()} className="h-8 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-45">
+        <button type="submit" disabled={busy !== null || !link.trim()} className="h-8 rounded-lg border border-st-border bg-st-hover px-2.5 text-[11px] font-medium text-st-text hover:bg-st-muted disabled:opacity-45">
           Agregar
         </button>
       </form>
-      {error ? <p className="text-[11px] font-semibold text-rose-600">{error}</p> : null}
+      {error ? <p className="text-[11px] font-semibold text-st-live-ink">{error}</p> : null}
     </div>
   );
 }
@@ -3041,13 +3041,13 @@ function VideoSlotCard({
   };
 
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-zinc-200 bg-white p-3">
+    <div className="flex flex-col gap-2 rounded-xl border border-st-border bg-st-surface p-3">
       <div className="flex flex-col">
-        <span className="text-xs font-semibold text-zinc-900">
+        <span className="text-xs font-semibold text-st-ink">
           {item.label}
-          {video?.durationMs ? <span className="ml-1 font-normal text-zinc-400">· {secs(video.durationMs)}</span> : null}
+          {video?.durationMs ? <span className="ml-1 font-normal text-st-subtle">· {secs(video.durationMs)}</span> : null}
         </span>
-        <span className="text-[11px] text-zinc-500">{item.hint}</span>
+        <span className="text-[11px] text-st-subtle">{item.hint}</span>
       </div>
       {url && image ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -3055,13 +3055,13 @@ function VideoSlotCard({
       ) : url ? (
         <video src={url} className="aspect-[9/16] max-h-56 w-full rounded-lg bg-black object-contain" muted loop playsInline controls preload="metadata" />
       ) : (
-        <div className="flex aspect-[9/16] max-h-56 w-full items-center justify-center rounded-lg bg-zinc-100 text-xs font-medium text-zinc-400">
+        <div className="flex aspect-[9/16] max-h-56 w-full items-center justify-center rounded-lg bg-st-muted text-xs font-medium text-st-subtle">
           Sin video
         </div>
       )}
       {item.slot === "opening" && url ? <TearInput video={video!} busy={busy} onSave={(tearAtMs) => run(key, { op: "video", slot: "opening", tearAtMs })} /> : null}
       <div className="flex items-center gap-1.5">
-        <label className={`${btn} h-8 flex-1 cursor-pointer bg-zinc-900 text-white hover:bg-zinc-800`}>
+        <label className={`${btn} h-8 flex-1 cursor-pointer bg-st-primary text-st-on-primary hover:bg-st-primary-hover`}>
           {uploading || busy === key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
           {url ? "Cambiar" : "Subir"}
           <input
@@ -3081,7 +3081,7 @@ function VideoSlotCard({
             type="button"
             disabled={busy !== null}
             onClick={() => run(key, { op: "video", slot: item.slot, url: null })}
-            className={`${btn} h-8 border border-rose-200 bg-white text-rose-600 hover:bg-rose-50`}
+            className={`${btn} h-8 border border-st-live-line bg-st-surface text-st-live-ink hover:bg-st-live-soft`}
             aria-label="Quitar video"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -3099,13 +3099,13 @@ function VideoSlotCard({
           value={link}
           onChange={(e) => setLink(e.target.value)}
           placeholder={allowImage ? "o pega un link .mp4/.webm/.png" : "o pega un link .mp4/.webm"}
-          className="h-8 min-w-0 flex-1 rounded-lg border border-zinc-200 px-2 text-xs text-zinc-900 outline-none focus:border-zinc-400"
+          className="h-8 min-w-0 flex-1 rounded-lg border border-st-border px-2 text-xs text-st-ink outline-none focus:border-st-subtle/40"
         />
-        <button type="submit" disabled={busy !== null || !link.trim()} className="h-8 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-45">
+        <button type="submit" disabled={busy !== null || !link.trim()} className="h-8 rounded-lg border border-st-border bg-st-hover px-2.5 text-[11px] font-medium text-st-text hover:bg-st-muted disabled:opacity-45">
           OK
         </button>
       </form>
-      {error ? <p className="text-[11px] font-semibold text-rose-600">{error}</p> : null}
+      {error ? <p className="text-[11px] font-semibold text-st-live-ink">{error}</p> : null}
     </div>
   );
 }
@@ -3117,7 +3117,7 @@ function TearInput({ video, busy, onSave }: { video: MysteryVideo; busy: string 
   const fallback = video.durationMs ? Math.max(0, video.durationMs - 1100) / 1000 : null;
   return (
     <form
-      className="flex items-center gap-1.5 text-[11px] text-zinc-600"
+      className="flex items-center gap-1.5 text-[11px] text-st-subtle"
       onSubmit={(e) => {
         e.preventDefault();
         const n = Number(value.replace(",", "."));
@@ -3130,9 +3130,9 @@ function TearInput({ video, busy, onSave }: { video: MysteryVideo; busy: string 
         onChange={(e) => setValue(e.target.value)}
         inputMode="decimal"
         placeholder={fallback != null ? `${fallback.toFixed(1)} (final)` : "al final"}
-        className="h-8 w-24 min-w-0 rounded-lg border border-zinc-200 px-2 text-xs text-zinc-900 outline-none focus:border-zinc-400"
+        className="h-8 w-24 min-w-0 rounded-lg border border-st-border px-2 text-xs text-st-ink outline-none focus:border-st-subtle/40"
       />
-      <button type="submit" disabled={busy !== null} className="h-8 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-45">
+      <button type="submit" disabled={busy !== null} className="h-8 rounded-lg border border-st-border bg-st-hover px-2.5 text-[11px] font-medium text-st-text hover:bg-st-muted disabled:opacity-45">
         Guardar
       </button>
     </form>

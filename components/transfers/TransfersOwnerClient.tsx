@@ -212,7 +212,7 @@ export default function TransfersOwnerClient() {
       {rows === null ? (
         <div className="flex flex-col gap-2">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-xl border border-zinc-200 bg-white" />
+            <div key={i} className="h-28 animate-pulse rounded-xl border border-st-border bg-st-surface" />
           ))}
         </div>
       ) : !visible.length ? (
@@ -237,13 +237,13 @@ function Person({ person }: { person: OwnerTransferRow["from"] }) {
     <Link href={customerHref(person.customerId)} className="group flex min-w-0 items-center gap-2" title="Abrir ficha del cliente">
       {person.avatarUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={person.avatarUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-zinc-200" />
+        <img src={person.avatarUrl} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover ring-1 ring-st-border" />
       ) : (
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-zinc-100 text-xs font-semibold uppercase text-zinc-600 ring-1 ring-zinc-200">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-st-muted text-xs font-semibold uppercase text-st-subtle ring-1 ring-st-border">
           {person.name.slice(0, 1)}
         </span>
       )}
-      <span className="truncate text-sm font-medium text-zinc-950 group-hover:underline">@{person.name}</span>
+      <span className="truncate text-sm font-medium text-st-ink group-hover:underline">@{person.name}</span>
     </Link>
   );
 }
@@ -264,10 +264,10 @@ function TransferCard({
   return (
     <StudioCard className="flex flex-col gap-3 p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="text-xs font-medium tabular-nums text-zinc-400">#{row.id}</span>
+        <span className="text-xs font-medium tabular-nums text-st-subtle">#{row.id}</span>
         <div className="flex min-w-0 items-center gap-2">
           <Person person={row.from} />
-          <ArrowRight className="h-4 w-4 shrink-0 text-zinc-400" />
+          <ArrowRight className="h-4 w-4 shrink-0 text-st-subtle" />
           <Person person={row.to} />
         </div>
         <StudioBadge tone={TONE[row.status]} dot>
@@ -277,7 +277,7 @@ function TransferCard({
           {row.source === "chat" ? <MessageSquare className="h-3 w-3" /> : <ExternalLink className="h-3 w-3" />}
           {row.source === "chat" ? "Chat" : "Web"}
         </StudioBadge>
-        <span className="text-xs text-zinc-500">
+        <span className="text-xs text-st-subtle">
           {when(row.createdAt)} · {total} carta{total === 1 ? "" : "s"}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -320,20 +320,20 @@ function TransferCard({
             <div className="relative">
               {item.src ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.src} alt={item.name} className="aspect-[63/88] w-full rounded-md object-cover ring-1 ring-zinc-200" loading="lazy" />
+                <img src={item.src} alt={item.name} className="aspect-[63/88] w-full rounded-md object-cover ring-1 ring-st-border" loading="lazy" />
               ) : (
-                <div className="grid aspect-[63/88] w-full place-items-center rounded-md bg-zinc-100 text-[10px] font-semibold text-zinc-500 ring-1 ring-zinc-200">
+                <div className="grid aspect-[63/88] w-full place-items-center rounded-md bg-st-muted text-[10px] font-semibold text-st-subtle ring-1 ring-st-border">
                   ¿{item.code}?
                 </div>
               )}
               {item.quantity > 1 ? (
-                <span className="absolute -right-1 -top-1 rounded-md bg-zinc-900 px-1.5 text-[11px] font-semibold tabular-nums text-white">
+                <span className="absolute -right-1 -top-1 rounded-md bg-st-primary px-1.5 text-[11px] font-semibold tabular-nums text-st-on-primary">
                   ×{item.quantity}
                 </span>
               ) : null}
             </div>
-            <p className="block mt-1 truncate text-[11px] font-medium text-zinc-700">{item.code}</p>
-            <p className="block truncate text-[10px] text-zinc-400">{item.name}</p>
+            <p className="block mt-1 truncate text-[11px] font-medium text-st-text">{item.code}</p>
+            <p className="block truncate text-[10px] text-st-subtle">{item.name}</p>
           </div>
         ))}
       </div>
@@ -341,7 +341,7 @@ function TransferCard({
       {row.note || row.status !== "CANCELLED" ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           {row.note ? (
-            <p className="block min-w-0 flex-1 truncate rounded-md bg-zinc-50 px-2.5 py-1.5 text-xs text-zinc-600" title={row.note}>
+            <p className="block min-w-0 flex-1 truncate rounded-md bg-st-hover px-2.5 py-1.5 text-xs text-st-subtle" title={row.note}>
               {row.source === "chat" ? "Chat: " : "Nota: "}“{row.note}”
             </p>
           ) : (
@@ -355,7 +355,7 @@ function TransferCard({
               if (event.key === "Enter") (event.target as HTMLInputElement).blur();
             }}
             placeholder="Tu nota (privada)"
-            className="h-8 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none sm:w-72"
+            className="h-8 w-full rounded-lg border border-st-border bg-st-surface px-2.5 text-xs text-st-ink placeholder:text-st-faint focus:border-st-subtle/40 focus:outline-none sm:w-72"
           />
         </div>
       ) : null}

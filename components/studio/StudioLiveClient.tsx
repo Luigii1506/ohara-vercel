@@ -45,7 +45,7 @@ export default function StudioLiveClient({
       liveId={stream.data.liveId}
     />
   ) : (
-    <p className="py-16 text-center text-sm text-zinc-400">Cargando encuestas…</p>
+    <p className="py-16 text-center text-sm text-st-subtle">Cargando encuestas…</p>
   );
 
   const focusPoll =
@@ -56,13 +56,13 @@ export default function StudioLiveClient({
     null;
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-zinc-50 xl:flex-row">
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-st-hover xl:flex-row">
       {/* Selector simple (celular y tablet): Fila vs En pantalla */}
       <nav
-        className="shrink-0 border-b border-zinc-200 bg-white px-3 py-1.5 xl:hidden"
+        className="shrink-0 border-b border-st-border bg-st-surface px-3 py-1.5 xl:hidden"
         aria-label="Qué ver"
       >
-        <div className="grid grid-cols-2 gap-0.5 rounded-lg border border-zinc-200/70 bg-zinc-100 p-0.5">
+        <div className="grid grid-cols-2 gap-0.5 rounded-lg border border-st-border/70 bg-st-muted p-0.5">
           {(
             [
               { key: "queue", label: "Fila de compras", icon: Package, count: stream.counts.active || null },
@@ -77,14 +77,14 @@ export default function StudioLiveClient({
               className={cn(
                 "flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors",
                 mobileView === key
-                  ? "bg-white font-semibold text-zinc-950 shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
-                  : "text-zinc-500 hover:text-zinc-900"
+                  ? "bg-st-surface font-semibold text-st-ink shadow-st-xs"
+                  : "text-st-subtle hover:text-st-ink"
               )}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{label}</span>
               {count ? (
-                <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-zinc-600">
+                <span className="rounded bg-st-muted px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-st-subtle">
                   {count}
                 </span>
               ) : null}
@@ -118,7 +118,7 @@ export default function StudioLiveClient({
                 <PanelRightOpen className="h-3.5 w-3.5" />
                 Fila
                 {stream.counts.active > 0 ? (
-                  <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-zinc-700">
+                  <span className="rounded bg-st-muted px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-st-text">
                     {stream.counts.active}
                   </span>
                 ) : null}
@@ -132,7 +132,7 @@ export default function StudioLiveClient({
       <aside
         className={cn(
           mobileView === "queue" ? "flex" : "hidden",
-          "min-h-0 w-full min-w-0 flex-1 flex-col bg-zinc-50 xl:w-[390px] xl:flex-none xl:border-l xl:border-zinc-200 2xl:w-[420px]",
+          "min-h-0 w-full min-w-0 flex-1 flex-col bg-st-hover xl:w-[390px] xl:flex-none xl:border-l xl:border-st-border 2xl:w-[420px]",
           queueOpen ? "xl:flex" : "xl:hidden"
         )}
       >

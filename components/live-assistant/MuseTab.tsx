@@ -27,14 +27,14 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: R
     <li className="flex gap-3">
       <span
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-          done ? "bg-emerald-600 text-white" : "border border-zinc-200 bg-zinc-50 text-zinc-600"
+          done ? "bg-st-ok-strong text-st-on-strong" : "border border-st-border bg-st-hover text-st-subtle"
         }`}
       >
         {done ? <Check className="h-3.5 w-3.5" /> : n}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1 pt-0.5">
-        <span className={`text-sm font-semibold ${done ? "text-zinc-500" : "text-zinc-950"}`}>{title}</span>
-        {children ? <div className="text-xs leading-relaxed text-zinc-600">{children}</div> : null}
+        <span className={`text-sm font-semibold ${done ? "text-st-subtle" : "text-st-ink"}`}>{title}</span>
+        {children ? <div className="text-xs leading-relaxed text-st-subtle">{children}</div> : null}
       </div>
     </li>
   );
@@ -56,13 +56,13 @@ function RejectNote({ config }: { config: Overview["config"] }) {
   else reason = "La llave no coincide. Crea una llave nueva y reemplázala en Muse.";
 
   return (
-    <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+    <div className="flex items-start gap-2 rounded-xl border border-st-live-line bg-st-live-soft p-3 text-xs text-st-live-ink">
       <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="flex min-w-0 flex-col gap-1">
         <span className="font-semibold">Muse intentó conectarse {ago(config.lastRejectAt)} y fue rechazado</span>
         <span>{reason}</span>
-        <details className="text-[11px] text-rose-700/80">
-          <summary className="cursor-pointer font-medium hover:text-rose-900">Detalle técnico</summary>
+        <details className="text-[11px] text-st-live-ink/80">
+          <summary className="cursor-pointer font-medium hover:text-st-live-ink">Detalle técnico</summary>
           <span className="mt-0.5 block font-mono">
             {[r.method, r.keyHeaders?.join(", ") || "sin encabezado de llave", r.authScheme, r.keyLength ? `${r.keyLength} caracteres` : null, r.ua]
               .filter(Boolean)
@@ -121,16 +121,16 @@ export default function MuseTab({ overview, onChanged }: { overview: Overview; o
             >
               Guardar
             </Button>
-            {personaDirty ? <span className="text-xs font-medium text-amber-700">Sin guardar</span> : null}
-            {!persona.trim() ? <span className="text-xs text-zinc-500">Vacío: se usa el texto de ejemplo.</span> : null}
+            {personaDirty ? <span className="text-xs font-medium text-st-warn-ink">Sin guardar</span> : null}
+            {!persona.trim() ? <span className="text-xs text-st-subtle">Vacío: se usa el texto de ejemplo.</span> : null}
           </div>
         </Card>
 
         <Card title="Personalidad para Muse" icon={Sparkles} action={<CopyButton text={soulText(effectivePersona)} label="Copiar todo" />}>
-          <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-zinc-200/80 bg-zinc-50 p-3 font-mono text-xs leading-relaxed text-zinc-700">
+          <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-st-border/80 bg-st-hover p-3 font-mono text-xs leading-relaxed text-st-text">
             {soulText(effectivePersona)}
           </pre>
-          {personaDirty ? <p className="block text-xs font-medium text-amber-700">Guarda &quot;Cómo es tu stream&quot; antes de copiar si cambiaste algo.</p> : null}
+          {personaDirty ? <p className="block text-xs font-medium text-st-warn-ink">Guarda &quot;Cómo es tu stream&quot; antes de copiar si cambiaste algo.</p> : null}
         </Card>
       </div>
 
@@ -158,12 +158,12 @@ export default function MuseTab({ overview, onChanged }: { overview: Overview; o
               <Step n={1} done={hasKey} title="Crea la llave del conector">
                 <div className="flex flex-col gap-2">
                   {newKey ? (
-                    <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3">
+                    <div className="flex flex-col gap-2 rounded-xl border border-st-warn-line bg-st-warn-soft p-3">
                       <div className="flex items-center gap-2">
-                        <code className="min-w-0 flex-1 break-all font-mono text-xs font-semibold text-zinc-950">{newKey}</code>
+                        <code className="min-w-0 flex-1 break-all font-mono text-xs font-semibold text-st-ink">{newKey}</code>
                         <CopyButton text={newKey} />
                       </div>
-                      <p className="flex items-start gap-1.5 text-xs font-medium text-amber-800">
+                      <p className="flex items-start gap-1.5 text-xs font-medium text-st-warn-ink">
                         <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         Cópiala ahora: no se vuelve a mostrar. Pégala solo en la ventana segura de Muse (nunca en un chat).
                       </p>
@@ -219,12 +219,12 @@ export default function MuseTab({ overview, onChanged }: { overview: Overview; o
               <Step n={2} done={connected} title="Agrega el conector en Muse">
                 <div className="flex flex-col gap-2">
                   <span>En la app de Muse escríbele esto. Cuando te pida la llave, pégala en la ventana segura; en permisos elige &quot;Permitir siempre&quot; (solo lee).</span>
-                  <div className="flex items-start gap-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3">
-                    <p className="min-w-0 flex-1 text-xs italic text-zinc-700">{instruction}</p>
+                  <div className="flex items-start gap-2 rounded-lg border border-st-border bg-st-hover p-3">
+                    <p className="min-w-0 flex-1 text-xs italic text-st-text">{instruction}</p>
                     <CopyButton text={instruction} />
                   </div>
                   <div className="flex items-center gap-2">
-                    <code className="min-w-0 flex-1 truncate rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 font-mono text-xs text-zinc-700">{overview.mcpUrl}</code>
+                    <code className="min-w-0 flex-1 truncate rounded-lg border border-st-border bg-st-hover px-2.5 py-1.5 font-mono text-xs text-st-text">{overview.mcpUrl}</code>
                     <CopyButton text={overview.mcpUrl} label="URL" />
                   </div>
                 </div>
@@ -244,9 +244,9 @@ export default function MuseTab({ overview, onChanged }: { overview: Overview; o
               </Step>
             </ol>
 
-            <details className="border-t border-zinc-100 pt-3 text-xs text-zinc-500">
-              <summary className="cursor-pointer font-medium hover:text-zinc-800">Detalles técnicos</summary>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-zinc-600">
+            <details className="border-t border-st-border-soft pt-3 text-xs text-st-subtle">
+              <summary className="cursor-pointer font-medium hover:text-st-text">Detalles técnicos</summary>
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-st-subtle">
                 <span>Última herramienta: {config.lastTool ?? "—"}</span>
                 <span>
                   IA memoria: {overview.ai.claude ? overview.ai.model : overview.ai.deepseek ? "DeepSeek" : "Sin llave"}

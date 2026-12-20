@@ -5,35 +5,36 @@ import { AlertTriangle, CheckCircle2, Info, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Ohara Studio — Primitivas de control (Linear / Vercel neutral zinc).
+ * Ohara Studio — Primitivas de control (v2 «Marfil y Tinta» + modo «Noche»: tokens `st-*`).
  * Reglas y tokens en docs/STUDIO_DESIGN_SYSTEM.md.
  */
 
 export const STUDIO_FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15 focus-visible:border-zinc-400";
+  "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-st-focus/35 focus-visible:border-st-gold";
 
 export const studioControlClass =
-  "h-9 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm text-zinc-950 shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-colors placeholder:text-zinc-400 hover:border-zinc-300 disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-400 " +
+  "h-9 w-full rounded-st border border-st-border bg-st-surface px-3 text-sm text-st-ink shadow-st-xs transition-colors placeholder:text-st-faint hover:border-st-subtle/40 disabled:cursor-not-allowed disabled:bg-st-muted disabled:text-st-faint " +
   STUDIO_FOCUS;
 
-export type StudioButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "danger-ghost";
+export type StudioButtonVariant = "primary" | "secondary" | "ghost" | "gold" | "danger" | "danger-ghost";
 export type StudioButtonSize = "xs" | "sm" | "md" | "lg" | "icon" | "icon-sm";
 
 const BUTTON_VARIANTS: Record<StudioButtonVariant, string> = {
-  primary: "bg-zinc-900 text-white border border-zinc-900 hover:bg-zinc-800 shadow-[0_1px_2px_rgba(0,0,0,0.06)]",
-  secondary: "bg-white text-zinc-700 border border-zinc-200 hover:bg-zinc-50 hover:text-zinc-950 hover:border-zinc-300 shadow-[0_1px_2px_rgba(0,0,0,0.02)]",
-  ghost: "bg-transparent text-zinc-600 border border-transparent hover:bg-zinc-100 hover:text-zinc-950",
-  danger: "bg-rose-600 text-white border border-rose-600 hover:bg-rose-700 shadow-[0_1px_2px_rgba(0,0,0,0.06)]",
-  "danger-ghost": "bg-transparent text-rose-600 border border-transparent hover:bg-rose-50 hover:text-rose-700",
+  primary: "bg-st-primary text-st-on-primary border border-st-primary font-semibold hover:bg-st-primary-hover shadow-st-xs",
+  secondary: "bg-st-surface text-st-text border border-st-border hover:bg-st-hover hover:text-st-ink hover:border-st-subtle/40 shadow-st-xs",
+  ghost: "bg-transparent text-st-subtle border border-transparent hover:bg-st-hover hover:text-st-ink",
+  gold: "bg-st-gold-soft text-st-gold-ink border border-transparent font-semibold hover:brightness-95",
+  danger: "bg-st-live-strong text-st-on-strong border border-st-live-strong font-semibold hover:brightness-95 shadow-st-xs",
+  "danger-ghost": "bg-transparent text-st-live-ink border border-transparent hover:bg-st-live-soft",
 };
 
 const BUTTON_SIZES: Record<StudioButtonSize, string> = {
   xs: "h-7 px-2 text-xs gap-1 rounded-md",
-  sm: "h-8 px-2.5 text-xs gap-1.5 rounded-lg",
-  md: "h-9 px-3.5 text-sm gap-1.5 rounded-lg",
-  lg: "h-10 px-4 text-sm gap-2 rounded-lg",
-  icon: "h-9 w-9 p-0 rounded-lg",
-  "icon-sm": "h-8 w-8 p-0 rounded-lg",
+  sm: "h-8 px-2.5 text-xs gap-1.5 rounded-st-sm",
+  md: "h-9 px-3.5 text-sm gap-1.5 rounded-st",
+  lg: "h-10 px-4 text-sm gap-2 rounded-st",
+  icon: "h-9 w-9 p-0 rounded-st",
+  "icon-sm": "h-8 w-8 p-0 rounded-st-sm",
 };
 
 export function studioButtonClass(
@@ -42,7 +43,7 @@ export function studioButtonClass(
   className?: string
 ) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium transition-colors disabled:pointer-events-none disabled:opacity-45",
+    "inline-flex shrink-0 items-center justify-center whitespace-nowrap font-medium transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none motion-reduce:active:scale-100",
     STUDIO_FOCUS,
     BUTTON_VARIANTS[variant],
     BUTTON_SIZES[size],
@@ -113,7 +114,7 @@ export interface StudioSearchInputProps extends Omit<React.InputHTMLAttributes<H
 export const StudioSearchInput = React.forwardRef<HTMLInputElement, StudioSearchInputProps>(
   ({ value, onChange, onClear, controlSize = "md", className, containerClassName, placeholder = "Buscar…", ...props }, ref) => (
     <div className={cn("relative flex min-w-0 items-center", containerClassName)}>
-      <Search className={cn("pointer-events-none absolute left-3 text-zinc-400", controlSize === "sm" ? "h-3.5 w-3.5" : "h-4 w-4")} />
+      <Search className={cn("pointer-events-none absolute left-3 text-st-faint", controlSize === "sm" ? "h-3.5 w-3.5" : "h-4 w-4")} />
       <input
         ref={ref}
         type="search"
@@ -133,7 +134,7 @@ export const StudioSearchInput = React.forwardRef<HTMLInputElement, StudioSearch
           type="button"
           onClick={() => (onClear ? onClear() : onChange(""))}
           aria-label="Borrar búsqueda"
-          className="absolute right-1.5 grid h-6 w-6 place-items-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700"
+          className="absolute right-1.5 grid h-6 w-6 place-items-center rounded-md text-st-faint transition-colors hover:bg-st-muted hover:text-st-text"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -170,24 +171,26 @@ export const StudioTextarea = React.forwardRef<HTMLTextAreaElement, React.Textar
 );
 StudioTextarea.displayName = "StudioTextarea";
 
-export type StudioTone = "neutral" | "live" | "success" | "warning" | "danger" | "info";
+export type StudioTone = "neutral" | "live" | "success" | "warning" | "danger" | "info" | "gold";
 
 const BADGE_TONES: Record<StudioTone, string> = {
-  neutral: "bg-zinc-100 text-zinc-700 border-zinc-200/80",
-  live: "bg-rose-50 text-rose-700 border-rose-200",
-  success: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  warning: "bg-amber-50 text-amber-800 border-amber-200",
-  danger: "bg-rose-50 text-rose-700 border-rose-200",
-  info: "bg-sky-50 text-sky-700 border-sky-200",
+  neutral: "bg-st-muted text-st-text border-st-border",
+  live: "bg-st-live-soft text-st-live-ink border-st-live-line",
+  success: "bg-st-ok-soft text-st-ok-ink border-st-ok-line",
+  warning: "bg-st-warn-soft text-st-warn-ink border-st-warn-line",
+  danger: "bg-st-live-soft text-st-live-ink border-st-live-line",
+  info: "bg-st-info-soft text-st-info-ink border-st-info-line",
+  gold: "bg-st-gold-soft text-st-gold-ink border-transparent",
 };
 
 const DOT_TONES: Record<StudioTone, string> = {
-  neutral: "bg-zinc-400",
-  live: "bg-rose-500 animate-pulse",
-  success: "bg-emerald-500",
-  warning: "bg-amber-500",
-  danger: "bg-rose-500",
-  info: "bg-sky-500",
+  neutral: "bg-st-faint",
+  live: "bg-st-live-dot st-pulse",
+  success: "bg-st-ok-dot",
+  warning: "bg-st-warn-dot",
+  danger: "bg-st-live-dot",
+  info: "bg-st-info-dot",
+  gold: "bg-st-gold",
 };
 
 export function StudioBadge({
@@ -207,7 +210,7 @@ export function StudioBadge({
     <span
       title={title}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold leading-4 whitespace-nowrap",
         BADGE_TONES[tone],
         className
       )}
@@ -219,11 +222,12 @@ export function StudioBadge({
 }
 
 const BANNER_TONES: Record<Exclude<StudioTone, "live">, string> = {
-  neutral: "border-zinc-200 bg-white text-zinc-700",
-  success: "border-emerald-200 bg-emerald-50/90 text-emerald-900",
-  warning: "border-amber-200 bg-amber-50/90 text-amber-950",
-  danger: "border-rose-200 bg-rose-50/90 text-rose-900",
-  info: "border-sky-200 bg-sky-50/90 text-sky-900",
+  neutral: "border-st-border bg-st-surface text-st-text",
+  success: "border-st-ok-line bg-st-ok-soft text-st-ok-ink",
+  warning: "border-st-warn-line bg-st-warn-soft text-st-warn-ink",
+  danger: "border-st-live-line bg-st-live-soft text-st-live-ink",
+  info: "border-st-info-line bg-st-info-soft text-st-info-ink",
+  gold: "border-transparent bg-st-gold-soft text-st-gold-ink",
 };
 
 export function StudioBanner({
@@ -243,12 +247,12 @@ export function StudioBanner({
   return (
     <div
       className={cn(
-        "flex items-center gap-2.5 rounded-lg border px-3 py-2 text-xs leading-relaxed sm:text-sm",
+        "flex items-center gap-2.5 rounded-st-md border px-3.5 py-2.5 text-xs leading-relaxed sm:text-sm",
         BANNER_TONES[tone],
         className
       )}
     >
-      <Icon className="h-4 w-4 shrink-0 opacity-75" />
+      <Icon className="h-4 w-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">{children}</div>
       {action ? <div className="shrink-0">{action}</div> : null}
       {onDismiss ? (

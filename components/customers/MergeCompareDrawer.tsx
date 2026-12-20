@@ -14,9 +14,9 @@ import type { CustomerListItem } from "@/lib/customers/profile";
  */
 
 const KIND = {
-  ps: { label: "Palmstreet", icon: Radio, tone: "text-rose-500" },
-  u: { label: "Cuenta web", icon: FolderOpen, tone: "text-sky-500" },
-  g: { label: "Invitado de carpeta", icon: User, tone: "text-zinc-400" },
+  ps: { label: "Palmstreet", icon: Radio, tone: "text-st-live-ink" },
+  u: { label: "Cuenta web", icon: FolderOpen, tone: "text-st-info-ink" },
+  g: { label: "Invitado de carpeta", icon: User, tone: "text-st-subtle" },
 } as const;
 
 const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
@@ -75,11 +75,11 @@ export default function MergeCompareDrawer({
   return (
     <BaseDrawer isOpen={Boolean(group)} onClose={onClose} desktopModal desktopMaxWidth="max-w-2xl" maxHeight="90vh">
       <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col md:max-h-[calc(85vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-zinc-200 px-5 pb-3 pt-2">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-st-border px-5 pb-3 pt-2">
           <div className="flex min-w-0 flex-col">
-            <h2 className="text-base font-semibold text-zinc-950">¿Son la misma persona?</h2>
-            <span className="text-xs text-zinc-500">
-              Revisa cada ficha. Las marcadas se juntan en la <b className="font-semibold text-zinc-700">principal</b>; las demás
+            <h2 className="text-base font-semibold text-st-ink">¿Son la misma persona?</h2>
+            <span className="text-xs text-st-subtle">
+              Revisa cada ficha. Las marcadas se juntan en la <b className="font-semibold text-st-text">principal</b>; las demás
               no se tocan.
             </span>
           </div>
@@ -88,15 +88,15 @@ export default function MergeCompareDrawer({
           </StudioIconButton>
         </div>
 
-        <ul className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto bg-zinc-50 p-4 sm:grid-cols-2">
+        <ul className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto bg-st-hover p-4 sm:grid-cols-2">
           {customers.map((c) => {
             const isMain = c.id === main?.id;
             const on = picked.has(c.id);
             return (
               <li
                 key={c.id}
-                className={`flex flex-col gap-3 rounded-xl border bg-white p-3.5 transition ${
-                  isMain ? "border-zinc-900 ring-1 ring-zinc-900" : on ? "border-zinc-300" : "border-zinc-200 opacity-55"
+                className={`flex flex-col gap-3 rounded-xl border bg-st-surface p-3.5 transition ${
+                  isMain ? "border-st-primary ring-1 ring-st-primary" : on ? "border-st-subtle/40" : "border-st-border opacity-55"
                 }`}
               >
                 <div className="flex items-start gap-2.5">
@@ -106,7 +106,7 @@ export default function MergeCompareDrawer({
                     onClick={() => toggle(c.id)}
                     aria-label={on ? "No unir esta ficha" : "Unir esta ficha"}
                     className={`mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-md border transition ${
-                      on ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white"
+                      on ? "border-st-primary bg-st-primary text-st-on-primary" : "border-st-subtle/40 bg-st-surface"
                     } ${isMain ? "cursor-default" : ""}`}
                   >
                     {on && <Check className="h-3.5 w-3.5" />}
@@ -114,10 +114,10 @@ export default function MergeCompareDrawer({
                   <Avatar name={c.name} url={c.avatarUrl} size={36} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <b className="truncate text-sm font-semibold text-zinc-950">{c.name}</b>
-                      {c.vip && <Crown className="h-3.5 w-3.5 shrink-0 text-amber-500" aria-label="VIP" />}
+                      <b className="truncate text-sm font-semibold text-st-ink">{c.name}</b>
+                      {c.vip && <Crown className="h-3.5 w-3.5 shrink-0 text-st-warn-ink" aria-label="VIP" />}
                     </span>
-                    <span className="text-[11px] text-zinc-400">Ficha #{c.id}</span>
+                    <span className="text-[11px] text-st-subtle">Ficha #{c.id}</span>
                   </span>
                   {isMain ? (
                     <StudioBadge tone="neutral">Principal</StudioBadge>
@@ -128,7 +128,7 @@ export default function MergeCompareDrawer({
                         setMainId(c.id);
                         setPicked((prev) => new Set(prev).add(c.id));
                       }}
-                      className="shrink-0 text-[11px] font-medium text-zinc-500 underline-offset-2 hover:text-zinc-900 hover:underline"
+                      className="shrink-0 text-[11px] font-medium text-st-subtle underline-offset-2 hover:text-st-ink hover:underline"
                     >
                       Hacer principal
                     </button>
@@ -142,8 +142,8 @@ export default function MergeCompareDrawer({
                     return (
                       <li key={identity.key} className="flex min-w-0 items-center gap-1.5 text-xs">
                         <Icon className={`h-3.5 w-3.5 shrink-0 ${kind.tone}`} />
-                        <span className="shrink-0 text-zinc-500">{kind.label}</span>
-                        <b className="truncate font-medium text-zinc-900">
+                        <span className="shrink-0 text-st-subtle">{kind.label}</span>
+                        <b className="truncate font-medium text-st-ink">
                           {identity.kind === "ps" ? `@${identity.label.replace(/^@+/, "")}` : identity.label}
                         </b>
                       </li>
@@ -151,7 +151,7 @@ export default function MergeCompareDrawer({
                   })}
                 </ul>
 
-                <dl className="grid grid-cols-3 gap-2 border-t border-zinc-100 pt-2.5 text-xs">
+                <dl className="grid grid-cols-3 gap-2 border-t border-st-border-soft pt-2.5 text-xs">
                   <Stat label="Compras" value={c.stats.salesCount ? String(c.stats.salesCount) : "—"} />
                   <Stat label="Gastado" value={c.stats.salesCount ? mxn(c.stats.totalMxn) : "—"} />
                   <Stat label="Por enviar" value={c.stats.toShip ? String(c.stats.toShip) : "—"} />
@@ -161,7 +161,7 @@ export default function MergeCompareDrawer({
                     label="Dirección"
                     value={
                       c.hasAddress ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700">
+                        <span className="inline-flex items-center gap-1 text-st-ok-ink">
                           <MapPin className="h-3 w-3" /> Sí
                         </span>
                       ) : (
@@ -175,7 +175,7 @@ export default function MergeCompareDrawer({
                   href={`/studio/clientes/${c.id}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 self-start text-[11px] font-medium text-zinc-500 hover:text-zinc-900"
+                  className="inline-flex items-center gap-1 self-start text-[11px] font-medium text-st-subtle hover:text-st-ink"
                 >
                   Ver ficha completa <ExternalLink className="h-3 w-3" />
                 </a>
@@ -184,11 +184,11 @@ export default function MergeCompareDrawer({
           })}
         </ul>
 
-        <div className="flex shrink-0 flex-col gap-2.5 border-t border-zinc-200 bg-white px-5 py-3 sm:flex-row sm:items-center">
-          <span className="min-w-0 flex-1 text-xs text-zinc-500">
+        <div className="flex shrink-0 flex-col gap-2.5 border-t border-st-border bg-st-surface px-5 py-3 sm:flex-row sm:items-center">
+          <span className="min-w-0 flex-1 text-xs text-st-subtle">
             {others.length ? (
               <>
-                Queda <b className="font-semibold text-zinc-900">una ficha: {main?.name}</b> con {total.accounts} cuenta
+                Queda <b className="font-semibold text-st-ink">una ficha: {main?.name}</b> con {total.accounts} cuenta
                 {total.accounts === 1 ? "" : "s"} · {total.sales} compra{total.sales === 1 ? "" : "s"} · {mxn(total.spent)}. Se puede
                 separar después desde la ficha.
               </>
@@ -214,8 +214,8 @@ export default function MergeCompareDrawer({
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col">
-      <dt className="text-[10px] uppercase tracking-wide text-zinc-400">{label}</dt>
-      <dd className="truncate font-medium tabular-nums text-zinc-900">{value}</dd>
+      <dt className="text-[10px] uppercase tracking-wide text-st-subtle">{label}</dt>
+      <dd className="truncate font-medium tabular-nums text-st-ink">{value}</dd>
     </div>
   );
 }

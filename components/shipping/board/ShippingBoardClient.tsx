@@ -52,13 +52,13 @@ import { unpackedOf } from "@/lib/sales/packing";
 import type { AddressFieldErrors, JtGuidePayload, Parcel, ParcelPreset } from "@/lib/shipping/address";
 import { guideRemarks, LABEL_REMARKS_MAX, type ContentProduct, type DeclaredLine } from "@/lib/shipping/address";
 import { matchColonia } from "@/lib/shipping/colonia";
+import { missingSummary } from "@/lib/shipping/addressDoctor";
 import type {
   BoardBuyer,
   BoardDestination,
   BoardSale,
   BoardShipment,
   CarrierStatus,
-  MissingField,
   ShippingBoard,
 } from "@/lib/shipping/board";
 
@@ -92,14 +92,6 @@ export const mxn = (n: number | null | undefined) =>
 export const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("es-MX", { day: "numeric", month: "short" }) : "—";
 
-const MISSING_LABEL: Record<MissingField, string> = {
-  recipientName: "nombre",
-  phone: "teléfono",
-  postalCode: "C.P.",
-  colonia: "colonia",
-  street: "calle",
-};
-
 type AddrFilter = "ready" | "missing" | "all";
 
 /** Con esto sale la guía de J&T: dirección completa (con teléfono y colonia) y sin cambio por revisar. */
@@ -109,9 +101,11 @@ export function destinationBadge(d: BoardDestination): { tone: StudioTone; text:
   if (d.review) return { tone: "warning", text: "Cambió su dirección", title: "La cambió por el link: acéptala antes de la guía" };
   if (!d.address) return { tone: "danger", text: "Sin dirección" };
   if (!d.missing.length) {
+    // Semáforo (dueño 2026-12-20): lista pero Ohara corrigió algo solo → azul, para echarle un ojo.
+    if (d.fixes?.length) return { tone: "info", text: "Completa · corregida sola", title: `Ohara corrigió solo: ${d.fixes.join(" · ")}` };
     return { tone: "success", text: d.source === "palmstreet" ? "Completa (Palmstreet)" : "Completa" };
   }
-  const missing = d.missing.map((m) => MISSING_LABEL[m]).join(", ");
+  const missing = missingSummary(d.missing, d.address);
   return {
     tone: "warning",
     text: `Falta ${missing}`,

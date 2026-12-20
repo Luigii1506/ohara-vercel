@@ -5,6 +5,7 @@ import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
 import { EMAIL_RE, LIMITS, normalizePhone, streetIncomplete, validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
 import { maskAddress } from "./mask";
+import { houseNumber, onlyNumberMissing } from "./addressDoctor";
 import { lookupPostalCode, matchColonia } from "./postal";
 import { effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
 
@@ -139,6 +140,32 @@ function missingOf(address: AddressInput, coloniaKnown: boolean) {
   return missing;
 }
 
+/**
+ * Qué le falta a un comprador, en sus palabras (capa 3, dueño 2026-12-20): el mensaje de «Pedir datos» dice
+ * EXACTAMENTE qué necesitamos, así no llena todo otra vez ni pone algo que no es. null = no tenemos nada suyo
+ * (llena todo). Nunca incluye sus datos (el mensaje viaja por el chat).
+ */
+export async function linkAsks(buyer: Buyer): Promise<string[] | null> {
+  const base = await baseFor(buyerKeyOf(buyer));
+  if (!base) return null;
+  return missingOf(base.address, base.coloniaKnown).map((field) => {
+    switch (field) {
+      case "street":
+        return onlyNumberMissing(base.address.street)
+          ? "el número de tu casa (tu calle en Palmstreet no lo trae; si tu casa no tiene número, dinos «S/N»)"
+          : "tu calle y número";
+      case "phone":
+        return "tu teléfono (10 dígitos, para la paquetería)";
+      case "colonia":
+        return "tu colonia (la eliges de una lista)";
+      case "recipientName":
+        return "el nombre de quien recibe";
+      case "email":
+        return "tu correo";
+    }
+  });
+}
+
 // ─── Link personal ─────────────────────────────────────────────────────────
 
 /**
@@ -221,6 +248,8 @@ export async function readLink(token: string, opened = false) {
       fromPalmstreet: base?.fromPalmstreet ?? false,
       masked: base ? maskAddress(base.address) : null,
       missing,
+      // La calle ya está y solo falta el número: el link pide SOLO el número (no reescribir la calle).
+      streetNeedsNumber: Boolean(base && missing.includes("street") && onlyNumberMissing(base.address.street)),
       colonias,
       suggestedColonia: base && !base.coloniaKnown && base.address.colonia ? base.address.colonia : null,
       savedAt: base?.savedAt ?? null,
@@ -293,6 +322,12 @@ export async function submitPersonal(token: string, raw: Record<string, unknown>
 
   if (raw.mode === "confirm") {
     if (!base) return { ok: false, error: "No tenemos datos tuyos todavía: llénalos completos." };
+    // Solo el número de su casa (su calle de Palmstreet ya está): se arma la calle aquí, el comprador no la ve completa.
+    if (typeof raw.streetNumber === "string" && onlyNumberMissing(base.address.street)) {
+      const number = houseNumber(raw.streetNumber);
+      if (!number) return { ok: false, errors: { street: "Escribe solo el número de tu casa (ej. 25 o 88A), o toca «Mi casa no tiene número»." } };
+      raw = { ...raw, street: `${base.address.street} ${number}` };
+    }
     const merged: Record<string, unknown> = { ...base.address };
     const fillable = new Set<string>([...missingOf(base.address, base.coloniaKnown), "interior", "references", "email"]);
     for (const key of ["recipientName", "phone", "colonia", "interior", "references", "email", "street"] as const) {

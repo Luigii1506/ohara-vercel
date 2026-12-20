@@ -1,5 +1,5 @@
 import { LIMITS, streetIncomplete, trimInterior, type AddressInput } from "./address";
-import { matchColonia } from "./colonia";
+import { matchColonia, typoColonia } from "./colonia";
 
 /**
  * Palmstreet manda (decisión del dueño 2026-12-15): a todos se les ha enviado con la dirección de su
@@ -28,9 +28,10 @@ export function palmstreetFirst(snapshot: AddressInput, saved: AddressInput | nu
   }
   const sameCp = Boolean(saved && saved.postalCode === snapshot.postalCode);
   const kept = sameCp ? saved : null;
+  // Error de dedo SEGURO también cuenta («Los Pino» → «Los Pinos»; ver typoColonia: una sola candidata).
   const colonia =
-    matchColonia(catalog, snapshot.colonia) ??
-    matchColonia(catalog, kept?.colonia) ??
+    typoColonia(catalog, snapshot.colonia) ??
+    typoColonia(catalog, kept?.colonia) ??
     (catalog.length ? kept?.colonia || snapshot.colonia : snapshot.colonia || kept?.colonia) ??
     "";
   const street = streetIncomplete(snapshot.street) && kept && !streetIncomplete(kept.street) ? kept.street : snapshot.street;
@@ -84,38 +85,91 @@ type PlatformSnapshot = {
 const squish = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
 const digitsOf = (text: string) => text.replace(/\D/g, "");
 
+/** Qué hizo Ohara con la línea 2 de Palmstreet (para que el dueño vea lo que se corrigió solo). */
+type Line2Reading = { street: string; colonia: string; interior: string | null; references: string | null; note: string | null };
+
+const NUM = String.raw`\d{1,6}\s*[a-z]?`;
+const INTERIOR_WORD = String.raw`(?:int\.?|interior|depto\.?|dpto\.?|departamento|depa|casa|house|apto\.?|local|piso|torre|edif\.?|edificio)`;
+/** «50 int 89», «#50 depto 3», «50-int 89». */
+const EXT_INT_RE = new RegExp(String.raw`^(?:#|no\.?|num\.?)?\s*(${NUM})\s*[,-]?\s*${INTERIOR_WORD}\s*#?\s*([\w-]{1,10})$`, "i");
+/** «Lt.22», «Lote 7», «Mz 84 Lt 3», «Manzana 4». */
+const LOT_RE = /^(?:(?:mz|mza|manzana)\.?\s*[\w-]{1,6}\s*,?\s*)?(?:(?:lt|lte|lote)\.?\s*[\w-]{1,6})$|^(?:mz|mza|manzana)\.?\s*[\w-]{1,6}$/i;
+/** Solo el interior: «D 201», «Depto 4», «edif. i depto. 102», «local 1», «house 22». */
+const ONLY_INTERIOR_RE = new RegExp(String.raw`^(?:${INTERIOR_WORD}\b.*\d.*|[a-z]\s*-?\s*\d{1,5})$`, "i");
+
 /**
- * La dirección de Palmstreet en forma de guía (con el teléfono del export de órdenes, si ya llegó). La línea 2 es libre:
+ * La línea 2 es libre: cada comprador pone ahí lo que quiere. Se lee así:
  *  - la colonia (si coincide con la que se encontró en el catálogo) → colonia;
- *  - un número («#507», «42», «145a»): sin número en la calle es el exterior («Av Lazaro Cardenas #507»);
- *    con número es el interior, salvo que la calle ya lo traiga;
+ *  - «SN» → la calle no tiene número (S/N);
+ *  - un número («#507», «42», «145a»): sin número en la calle es el exterior; con número es el interior,
+ *    salvo que la calle ya lo traiga;
+ *  - número + interior («50 int 89»): exterior + interior (dueño 2026-12-20, caso Emilio.);
+ *  - lote/manzana («Lt.22», caso Vazquez): sin número en la calle, se pega a la calle (es su «número»);
+ *  - solo interior («D 201», «local 1»): interior, NUNCA colonia;
  *  - cualquier otra cosa → referencias (y colonia escrita si no hubo una oficial: el panel la revisa).
  */
-export function palmstreetAddress(snap: PlatformSnapshot): AddressInput {
-  let street = squish(snap.street);
-  const line2 = squish(snap.line2) || null;
-  let colonia = squish(snap.coloniaGuess);
-  let interior: string | null = null;
-  let references: string | null = null;
-  if (line2) {
-    const isColonia = Boolean(colonia && matchColonia([colonia], line2));
-    const isNumber = /^(#|no\.?|num\.?|n[uú]mero)?\s*\d{1,6}\s*[a-z]?$/i.test(line2);
-    const isNoNumber = /^(s\s*\/?\s*n|sin\s+n[uú]mero)\.?$/i.test(line2);
-    if (isColonia) {
-      // ya está
-    } else if (isNoNumber) {
-      // «SN»: la casa no tiene número (es parte de la calle, no la colonia).
-      if (!/\bs\s*\/?\s*n\b/i.test(street)) street = `${street} S/N`;
-    } else if (isNumber) {
-      const number = line2.replace(/^(#|no\.?|num\.?|n[uú]mero)\s*/i, "");
-      // Sin número en la calle, o calle de Yucatán «18B x 11 y 13» (los números son las calles que cruzan): es el exterior.
-      if (!/\d/.test(street) || /\bx\s*\d+\s*[a-z]?\s*y\s*\d+/i.test(street)) street = `${street} #${number}`;
-      else if (!new RegExp(`(^|\\D)${digitsOf(number)}(\\D|$)`).test(street)) interior = number;
-    } else {
-      references = line2;
-      if (!colonia) colonia = line2;
-    }
+export function readLine2(rawStreet: string, rawLine2: string | null, coloniaGuess: string): Line2Reading {
+  const street = squish(rawStreet);
+  const line2 = squish(rawLine2) || null;
+  const out: Line2Reading = { street, colonia: coloniaGuess, interior: null, references: null, note: null };
+  if (!line2) return out;
+  const noNumber = !/\d/.test(street) || /\bx\s*\d+\s*[a-z]?\s*y\s*\d+/i.test(street);
+  if (coloniaGuess && matchColonia([coloniaGuess], line2)) return out;
+  if (/^(s\s*\/?\s*n|sin\s+n[uú]mero)\.?$/i.test(line2)) {
+    if (!/\bs\s*\/?\s*n\b/i.test(street)) out.street = `${street} S/N`;
+    out.note = `Línea 2 «${line2}»: la casa no tiene número (S/N)`;
+    return out;
   }
+  if (new RegExp(String.raw`^(#|no\.?|num\.?|n[uú]mero)?\s*${NUM}$`, "i").test(line2)) {
+    const number = line2.replace(/^(#|no\.?|num\.?|n[uú]mero)\s*/i, "");
+    if (noNumber) {
+      out.street = `${street} #${number}`;
+      out.note = `Línea 2 «${line2}»: es el número exterior`;
+    } else if (!new RegExp(`(^|\\D)${digitsOf(number)}(\\D|$)`).test(street)) {
+      out.interior = number;
+      out.note = `Línea 2 «${line2}»: es el número interior`;
+    }
+    return out;
+  }
+  const extInt = line2.match(EXT_INT_RE);
+  if (extInt) {
+    const [, ext, int] = extInt;
+    if (noNumber) {
+      out.street = `${street} #${ext.replace(/\s+/g, "")}`;
+      out.interior = int;
+      out.note = `Línea 2 «${line2}»: número exterior ${ext.replace(/\s+/g, "")} e interior ${int}`;
+    } else {
+      out.interior = int;
+      out.note = `Línea 2 «${line2}»: interior ${int}`;
+    }
+    return out;
+  }
+  if (LOT_RE.test(line2)) {
+    if (noNumber) {
+      out.street = `${street} ${line2}`;
+      out.note = `Línea 2 «${line2}»: lote/manzana, se pegó a la calle`;
+    } else out.references = line2;
+    return out;
+  }
+  if (ONLY_INTERIOR_RE.test(line2)) {
+    // «house 22» con la calle «Calle cimapan 22»: repite el exterior, no es un interior (caso yomero).
+    const exterior = street.match(/(\d+)\D*$/)?.[1];
+    if (exterior && digitsOf(line2) === exterior) {
+      out.references = line2;
+      return out;
+    }
+    out.interior = line2;
+    out.note = `Línea 2 «${line2}»: es el interior (no la colonia)`;
+    return out;
+  }
+  out.references = line2;
+  if (!coloniaGuess) out.colonia = line2;
+  return out;
+}
+
+/** La dirección de Palmstreet en forma de guía (con el teléfono del export de órdenes, si ya llegó). Ver `readLine2`. */
+export function palmstreetAddress(snap: PlatformSnapshot): AddressInput {
+  const read = readLine2(snap.street, snap.line2, squish(snap.coloniaGuess));
   return {
     recipientName: squish(snap.recipientName).slice(0, LIMITS.recipientName),
     phone: snap.phone && /^\d{10}$/.test(snap.phone) ? snap.phone : "",
@@ -123,9 +177,15 @@ export function palmstreetAddress(snap: PlatformSnapshot): AddressInput {
     postalCode: snap.postalCode,
     state: snap.state,
     city: snap.city,
-    colonia: colonia.slice(0, LIMITS.colonia),
-    street: street.slice(0, LIMITS.street),
-    interior: interior?.slice(0, LIMITS.interior) ?? null,
-    references: references?.slice(0, LIMITS.references) ?? null,
+    colonia: read.colonia.slice(0, LIMITS.colonia),
+    street: read.street.slice(0, LIMITS.street),
+    interior: read.interior?.slice(0, LIMITS.interior) ?? null,
+    references: read.references?.slice(0, LIMITS.references) ?? null,
   };
 }
+
+/** Lo que Ohara corrigió solo de su dirección de Palmstreet (vacío = nada). */
+export const palmstreetNotes = (snap: PlatformSnapshot): string[] => {
+  const note = readLine2(snap.street, snap.line2, squish(snap.coloniaGuess)).note;
+  return note ? [note] : [];
+};

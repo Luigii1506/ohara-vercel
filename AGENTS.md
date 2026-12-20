@@ -978,6 +978,22 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     las ventas solo van en una (para repartir: quitar ventas de una guía y la otra las toma). Usa el MISMO `ShipmentPanel` del tablero (paquete, contenido,
     «Llenar en J&T»); el número de guía regresa solo por `OHARA-<id>`. Sin ventas el panel dice «Cancelar guía». En el
     tablero salen como «Guía suelta». Clientes sin ventas en el año entran al tablero con `buyersOf` (`shippingForCustomers`).
+  - **Direcciones con errores: 3 capas** (dueño 2026-12-20, caso belze_deuz: «falta calle» y era la calle SIN número):
+    1. **Se corrige solo lo seguro** (`readLine2` en `lib/shipping/merge.ts`, `typoColonia` en `colonia.ts`): línea 2 de
+       Palmstreet «50 int 89» = exterior + interior, «Lt.22»/«Mz 4 Lt 3» se pega a la calle sin número, «D 201»/«local 1»/
+       «Torre D depto 8» = interior (nunca colonia), colonia con error de dedo SOLO si hay una única candidata a 1–2 letras
+       y los números son iguales («Chihuahua 2000» nunca es «Chihuahua 2094»). Cada corrección queda en
+       `BoardDestination.fixes` → etiqueta azul «Completa · corregida sola». Estado/ciudad NO importan para J&T (los saca
+       del C.P.); el C.P. y la colonia sí.
+    2. **Se sugiere lo probable** («Corregir» en /studio/guia → `AddressDoctorDrawer`, `loadAddressDoctor` +
+       `GET ?view=address&customerId=` / `op: save_address` de `/api/admin/shipping/board`): qué falta y por qué
+       (`lib/shipping/addressDoctor.ts`, «Falta número exterior» ≠ «Falta calle»), de dónde sale cada dato (Palmstreet ·
+       guardada · guía), colonias parecidas, «es colonia de OTRO C.P. del municipio» (caso luisbalsi) y «la ciudad no es la
+       del C.P.». Un clic aplica y guarda (para todas sus guías). Lo que manda Palmstreet sale bloqueado con el porqué
+       (se calcula probando `palmstreetFirst`). C.P. distinto al de Palmstreet = `fixesPalmstreetCp` automático.
+    3. **Al comprador se le pide SOLO lo que falta**: el mensaje de «Pedir datos» dice qué (`linkAsks`, nunca sus datos) y
+       si su calle ya está, el link pide solo «Número de tu casa» o «Mi casa no tiene número» (`streetNumber` →
+       `houseNumber`; la calle se arma en el servidor, el comprador la ve tapada).
   - **Paquetes** (`/studio/pedidos/paquetes`): `ShippingSettings.presets` (nombre, empaque, medidas, peso, contenido, principal).
   - **Qué lleva (aduana; se envía desde Tijuana)**: `Parcel.declared` (producto, cantidad, valor c/u en MXN). El valor lo pone
     el DUEÑO, nunca sale de lo vendido (decisión del dueño 2026-12-15): «Mis productos» (`/studio/pedidos/paquetes#productos`,

@@ -6,11 +6,13 @@ import {
   BoardError,
   createDirectShipment,
   fillShipment,
+  loadAddressDoctor,
   loadGuideDirectory,
   loadShippingBoard,
   prepareShipments,
   removeShipment,
   reopenShipment,
+  saveCustomerAddress,
   setShipmentTracking,
   shipWithoutGuide,
   updateShipment,
@@ -25,6 +27,7 @@ import { loadAddressBook } from "@/lib/shipping/addressBook";
  *  GET ?view=packages                solo Mis paquetes
  *  GET ?view=addresses               la libreta de Direcciones (lib/shipping/addressBook)
  *  GET ?view=directory               Studio → Generar guía: todos los clientes con su destino
+ *  GET ?view=address&customerId=N    «Corregir»: qué falta y por qué, Palmstreet vs guardada, qué manda Palmstreet
  *  POST op=direct   { customerId, presetKey?, includeSales?, another? } → { id, existing } guía suelta (o la que ya
  *                   tiene; con another: true, otra más: N guías por cliente)
  *  POST op=prepare  { customerIds, presetKey?, keys? }   → Preparadas
@@ -36,6 +39,7 @@ import { loadAddressBook } from "@/lib/shipping/addressBook";
  *  POST op=reopen   { id }                               → Preparadas (desde En J&T o deshace la guía)
  *  POST op=ship_without_guide { keys }                   ya se mandaron por fuera
  *  POST op=packages { presets?, products? }             Mis paquetes / Mis productos (contenido)
+ *  POST op=save_address { customerId, address }          el dueño corrige/completa su dirección (sin hacer guía)
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -50,6 +54,14 @@ export async function GET(request: NextRequest) {
   }
   if (request.nextUrl.searchParams.get("view") === "directory") {
     return NextResponse.json(await loadGuideDirectory(), { headers: { "Cache-Control": "no-store" } });
+  }
+  if (request.nextUrl.searchParams.get("view") === "address") {
+    try {
+      return NextResponse.json(await loadAddressDoctor(request.nextUrl.searchParams.get("customerId")), { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      if (error instanceof BoardError) return NextResponse.json({ error: error.message }, { status: 404 });
+      throw error;
+    }
   }
   return NextResponse.json(await loadShippingBoard(), { headers: { "Cache-Control": "no-store" } });
 }
@@ -91,6 +103,10 @@ export async function POST(request: NextRequest) {
         });
         return NextResponse.json(result, { status: result.ok ? 200 : 422 });
       }
+      case "save_address": {
+        const result = await saveCustomerAddress({ customerId: body.customerId, address: body.address });
+        return NextResponse.json(result, { status: result.ok ? 200 : 422 });
+      }
       case "remove":
         await removeShipment(body.id);
         return NextResponse.json({ ok: true });
@@ -112,7 +128,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true, presets: saved.presets, products: saved.products });
       }
       default:
-        return NextResponse.json({ error: "op: prepare | direct | update | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });
+        return NextResponse.json({ error: "op: prepare | direct | update | save_address | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });
     }
   } catch (error) {
     if (error instanceof BoardError) return NextResponse.json({ error: error.message }, { status: 409 });

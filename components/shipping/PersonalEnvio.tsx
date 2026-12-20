@@ -20,6 +20,7 @@ import {
   type AddressFieldErrors,
 } from "@/lib/shipping/address";
 import type { MaskedAddress } from "@/lib/shipping/mask";
+import { houseNumber } from "@/lib/shipping/addressDoctor";
 import {
   AddressFields,
   AddressSummary,
@@ -54,6 +55,8 @@ type Info = {
   fromPalmstreet?: boolean;
   masked: MaskedAddress | null;
   missing: Missing[];
+  /** Su calle de Palmstreet ya está y solo falta el número: se pide SOLO el número. */
+  streetNeedsNumber?: boolean;
   colonias: string[];
   suggestedColonia: string | null;
   savedAt: string | null;
@@ -84,6 +87,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
     interior: "",
     references: "",
     street: "",
+    streetNumber: "",
   });
   const [address, setAddress] = useState<AddressDraft>(EMPTY_ADDRESS);
   const [errors, setErrors] = useState<AddressFieldErrors>({});
@@ -176,9 +180,14 @@ export default function PersonalEnvio({ token }: { token: string }) {
       local.colonia = info?.colonias.length
         ? "Elige tu colonia de la lista."
         : "Escribe tu colonia.";
-    if (info?.missing.includes("street") && streetIncomplete(extra.street))
-      local.street =
-        "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
+    if (info?.missing.includes("street")) {
+      if (info.streetNeedsNumber) {
+        if (!houseNumber(extra.streetNumber))
+          local.street = "Escribe solo el número de tu casa (ej. 25 o 88A), o toca «Mi casa no tiene número».";
+      } else if (streetIncomplete(extra.street))
+        local.street =
+          "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
+    }
     if (info?.missing.includes("email")) {
       if (!extra.email.trim()) local.email = "Escribe tu correo.";
       else if (!EMAIL_RE.test(extra.email.trim()))
@@ -193,7 +202,8 @@ export default function PersonalEnvio({ token }: { token: string }) {
       phone: extra.phone,
       email: extra.email,
       colonia,
-      street: info?.missing.includes("street") ? extra.street : undefined,
+      street: info?.missing.includes("street") && !info.streetNeedsNumber ? extra.street : undefined,
+      streetNumber: info?.missing.includes("street") && info.streetNeedsNumber ? extra.streetNumber : undefined,
       interior: extra.interior,
       references: extra.references,
     });
@@ -404,7 +414,34 @@ export default function PersonalEnvio({ token }: { token: string }) {
               />
             </Field>
           ) : null}
-          {info.missing.includes("street") ? (
+          {info.missing.includes("street") && info.streetNeedsNumber ? (
+            <Field
+              wide
+              label="Número de tu casa"
+              hint="Tu calle ya la tenemos de tu pedido en Palmstreet, pero sin el número. Escribe solo el número exterior (el de la fachada)."
+              error={errors.street}
+            >
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  value={extra.streetNumber === "S/N" ? "" : extra.streetNumber}
+                  onChange={(e) => setExtra({ ...extra, streetNumber: e.target.value.slice(0, 12) })}
+                  inputMode="text"
+                  placeholder={extra.streetNumber === "S/N" ? "Sin número" : "Ej. 25 o 88A"}
+                  disabled={extra.streetNumber === "S/N"}
+                  className={cn(fieldCls, "sm:max-w-[12rem]", errors.street && fieldErrorCls)}
+                />
+                <button
+                  type="button"
+                  onClick={() => setExtra({ ...extra, streetNumber: extra.streetNumber === "S/N" ? "" : "S/N" })}
+                  className={cn(btnGhost, "justify-center")}
+                  aria-pressed={extra.streetNumber === "S/N"}
+                >
+                  {extra.streetNumber === "S/N" ? <Check className="h-4 w-4" /> : null}
+                  Mi casa no tiene número
+                </button>
+              </div>
+            </Field>
+          ) : info.missing.includes("street") ? (
             <Field
               wide
               label="Calle y número exterior"

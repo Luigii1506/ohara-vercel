@@ -46,6 +46,7 @@ export function AddressFields({
   emailRequired = false,
   officialOnly = false,
   look = "studio",
+  locked,
 }: {
   value: AddressDraft;
   onChange: (next: AddressDraft) => void;
@@ -57,6 +58,8 @@ export function AddressFields({
   officialOnly?: boolean;
   /** Aspecto: "studio" (por defecto) o "public" (Noir & Oro). */
   look?: AddressLook;
+  /** Panel del dueño: campos que no se cambian aquí (los manda Palmstreet), con el porqué como ayuda. */
+  locked?: Partial<Record<keyof AddressDraft, string>>;
 }) {
   const [colonias, setColonias] = useState<string[]>([]);
   const [lookup, setLookup] = useState<"idle" | "loading" | "found" | "none">("idle");
@@ -105,13 +108,15 @@ export function AddressFields({
   }, [value.postalCode]);
 
   const pub = look === "public";
+  const lock = (key: keyof AddressDraft) => locked?.[key];
   const grid = pub ? "grid gap-5 sm:grid-cols-2 sm:gap-x-4" : compact ? "grid gap-3 sm:grid-cols-2" : "grid gap-4 sm:grid-cols-2";
   const inputCls = (error?: string) => (pub ? publicInputCls(error) : studioInputCls(error));
 
   return (
     <div className={grid}>
-      <Field look={look} label="Nombre completo de quien recibe" error={errors?.recipientName} wide>
+      <Field look={look} label="Nombre completo de quien recibe" error={errors?.recipientName} hint={lock("recipientName")} wide>
         <input
+          disabled={Boolean(lock("recipientName"))}
           value={value.recipientName}
           onChange={(e) => set("recipientName", e.target.value)}
           maxLength={60}
@@ -120,8 +125,9 @@ export function AddressFields({
           className={inputCls(errors?.recipientName)}
         />
       </Field>
-      <Field look={look} label="Teléfono (10 dígitos)" error={errors?.phone}>
+      <Field look={look} label="Teléfono (10 dígitos)" error={errors?.phone} hint={lock("phone")}>
         <input
+          disabled={Boolean(lock("phone"))}
           value={value.phone}
           onChange={(e) => set("phone", e.target.value.replace(/[^\d+\s-]/g, ""))}
           inputMode="tel"
@@ -161,10 +167,11 @@ export function AddressFields({
           ) : null}
         </div>
       </Field>
-      <Field look={look} label="Colonia" error={errors?.colonia}>
+      <Field look={look} label="Colonia" error={errors?.colonia} hint={lock("colonia")}>
         {colonias.length && !manualColonia ? (
           <SelectBox pub={pub}>
           <select
+            disabled={Boolean(lock("colonia"))}
             value={colonias.includes(value.colonia) ? value.colonia : ""}
             onChange={(e) => {
               if (e.target.value === OTHER) {
@@ -190,6 +197,7 @@ export function AddressFields({
         {colonias.length && !manualColonia ? null : (
           <div className="flex flex-col gap-1">
             <input
+              disabled={Boolean(lock("colonia"))}
               value={value.colonia}
               onChange={(e) => set("colonia", e.target.value)}
               placeholder="Escríbela completa"
@@ -211,14 +219,15 @@ export function AddressFields({
           </div>
         )}
       </Field>
-      <Field look={look} label="Estado" error={errors?.state}>
-        <input value={value.state} onChange={(e) => set("state", e.target.value)} autoComplete="address-level1" className={inputCls(errors?.state)} />
+      <Field look={look} label="Estado" error={errors?.state} hint={lock("state")}>
+        <input disabled={Boolean(lock("state"))} value={value.state} onChange={(e) => set("state", e.target.value)} autoComplete="address-level1" className={inputCls(errors?.state)} />
       </Field>
-      <Field look={look} label="Ciudad o municipio" error={errors?.city}>
-        <input value={value.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" className={inputCls(errors?.city)} />
+      <Field look={look} label="Ciudad o municipio" error={errors?.city} hint={lock("city")}>
+        <input disabled={Boolean(lock("city"))} value={value.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" className={inputCls(errors?.city)} />
       </Field>
-      <Field look={look} label="Calle y número" error={errors?.street} wide>
+      <Field look={look} label="Calle y número" error={errors?.street} hint={lock("street")} wide>
         <input
+          disabled={Boolean(lock("street"))}
           value={value.street}
           onChange={(e) => set("street", e.target.value)}
           autoComplete="address-line1"
@@ -226,11 +235,12 @@ export function AddressFields({
           className={inputCls(errors?.street)}
         />
       </Field>
-      <Field look={look} label="Número interior (opcional)" error={errors?.interior} hint="Solo el interior: «21», «Depto 4». No repitas la calle.">
-        <input value={value.interior} onChange={(e) => set("interior", e.target.value)} placeholder="Depto, edificio…" className={inputCls(errors?.interior)} />
+      <Field look={look} label="Número interior (opcional)" error={errors?.interior} hint={lock("interior") ?? "Solo el interior: «21», «Depto 4». No repitas la calle."}>
+        <input disabled={Boolean(lock("interior"))} value={value.interior} onChange={(e) => set("interior", e.target.value)} placeholder="Depto, edificio…" className={inputCls(errors?.interior)} />
       </Field>
-      <Field look={look} label="Entre calles y referencias (opcional)" error={errors?.references}>
+      <Field look={look} label="Entre calles y referencias (opcional)" error={errors?.references} hint={lock("references")}>
         <input
+          disabled={Boolean(lock("references"))}
           value={value.references}
           onChange={(e) => set("references", e.target.value)}
           placeholder="Casa azul, entre X y Y"
@@ -244,7 +254,7 @@ export function AddressFields({
 const studioInputCls = (error?: string) =>
   `h-10 w-full rounded-lg border bg-white px-3 text-base text-zinc-950 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/15 sm:text-sm ${STUDIO_INPUT} ${
     error ? `border-rose-400 bg-rose-50 ${STUDIO_INPUT_ERROR}` : `border-zinc-200 ${STUDIO_INPUT_OK}`
-  }`;
+  } ${STUDIO_INPUT_LOCKED}`;
 
 /**
  * Dentro de Ohara Studio (`[data-studio]`, Marfil o Noche) los campos usan los tokens st-*. Las páginas públicas
@@ -253,6 +263,9 @@ const studioInputCls = (error?: string) =>
 const STUDIO_INPUT =
   "[[data-studio]_&]:rounded-st [[data-studio]_&]:text-st-ink [[data-studio]_&]:placeholder:text-st-faint [[data-studio]_&]:focus:border-st-gold [[data-studio]_&]:focus:ring-[3px] [[data-studio]_&]:focus:ring-st-focus/35";
 const STUDIO_INPUT_OK = "[[data-studio]_&]:border-st-border [[data-studio]_&]:bg-st-surface";
+/** Bloqueado (lo manda Palmstreet): se lee pero no se escribe. */
+const STUDIO_INPUT_LOCKED =
+  "disabled:cursor-not-allowed disabled:bg-zinc-50 disabled:text-zinc-500 [[data-studio]_&]:disabled:bg-st-muted [[data-studio]_&]:disabled:text-st-subtle";
 const STUDIO_INPUT_ERROR = "[[data-studio]_&]:border-st-live-line [[data-studio]_&]:bg-st-live-soft";
 
 /** Noir & Oro: campo en píldora (16 px) y borde rojo con error. */

@@ -5,7 +5,7 @@ import { getCurrentLiveId } from "@/lib/live-stream/orderQueue";
 import { validateAddress } from "@/lib/shipping/address";
 import { confirmQueue } from "@/lib/shipping/confirmQueue";
 import { formSubmissions } from "@/lib/shipping/formLog";
-import { confirmDraftForBuyer, createPersonalLink, linkSubmission, markAddressReviewed, personalLinkFor, upsertAddress } from "@/lib/shipping/links";
+import { confirmDraftForBuyer, createPersonalLink, linkAsks, linkSubmission, markAddressReviewed, personalLinkFor, upsertAddress } from "@/lib/shipping/links";
 import {
   cancelShipment,
   prepareGuide,
@@ -42,15 +42,21 @@ const buyerOf = (body: Record<string, unknown>) => ({
  * Mensaje para el chat de Palmstreet (plantilla del dueño 2026-12-16). Lleva saltos de línea: la extensión lo
  * pone directo en la caja (no teclea Enter) y el link queda solo en su renglón para que se pueda tocar.
  */
-const linkMessage = (username: string, url: string) =>
-  [
+const linkMessage = (username: string, url: string, asks: string[] | null = null) => {
+  // Capa 3 (dueño 2026-12-20): decir EXACTAMENTE qué falta, así no llena todo ni pone algo que no es.
+  const list = asks?.length ? (asks.length === 1 ? asks[0] : `${asks.slice(0, -1).join(", ")} y ${asks[asks.length - 1]}`) : null;
+  return [
     `Hola @${username} 👋 Para mandarte tus compras necesito confirmar tus datos de envío:`,
+    ...(list ? ["", `Solo me falta: ${list}.`] : []),
     "",
     "LINK:",
     url,
     "",
-    "Es tu link personal (no lo compartas), vence en 7 días. Ahí ves tus datos tapados, los confirmas y agregas tu teléfono. ¡Gracias!",
+    list
+      ? "Es tu link personal (no lo compartas), vence en 7 días. Ahí ves tus datos tapados y solo llenas lo que falta. ¡Gracias!"
+      : "Es tu link personal (no lo compartas), vence en 7 días. Ahí ves tus datos tapados, los confirmas y agregas tu teléfono. ¡Gracias!",
   ].join("\n");
+};
 
 export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("view") === "form") {
@@ -77,7 +83,8 @@ export async function POST(request: NextRequest) {
       const { token, reused } = body.fresh === true ? { token: await createPersonalLink(buyer), reused: false } : await personalLinkFor(buyer);
       const origin = request.headers.get("origin") || request.nextUrl.origin;
       const url = `${origin}/envio/${token}`;
-      return NextResponse.json({ url, reused, message: linkMessage(buyer.username, url) });
+      const asks = await linkAsks(buyer).catch(() => null);
+      return NextResponse.json({ url, reused, asks, message: linkMessage(buyer.username, url, asks) });
     }
     case "links": {
       // Varios a la vez («Copiar links» de la libreta): el link vivo de cada uno o uno nuevo.
@@ -89,7 +96,8 @@ export async function POST(request: NextRequest) {
         if (!buyer.username) continue;
         const { token } = await personalLinkFor(buyer);
         const url = `${origin}/envio/${token}`;
-        links.push({ username: buyer.username, url, message: linkMessage(buyer.username, url) });
+        const asks = await linkAsks(buyer).catch(() => null);
+        links.push({ username: buyer.username, url, message: linkMessage(buyer.username, url, asks) });
       }
       return NextResponse.json({ links });
     }

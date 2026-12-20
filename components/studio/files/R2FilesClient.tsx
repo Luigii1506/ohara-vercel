@@ -222,7 +222,7 @@ export default function R2FilesClient() {
         }
         right={
           <div className="flex items-center gap-2">
-            <span className="text-xs tabular-nums text-zinc-500">
+            <span className="text-xs tabular-nums text-st-subtle">
               {shown.length} de {files.length}
               {cursor ? "+" : ""} archivos
               {wasted.bytes ? ` · ${fmtSize(wasted.bytes)} repetidos` : ""}
@@ -306,7 +306,7 @@ function FileTile({
   const isCopied = copied === file.url;
 
   return (
-    <div className={`flex min-w-0 flex-col overflow-hidden rounded-xl border bg-white ${dup > 1 ? "border-amber-300" : "border-zinc-200"}`}>
+    <div className={`flex min-w-0 flex-col overflow-hidden rounded-xl border bg-st-surface ${dup > 1 ? "border-st-warn-line" : "border-st-border"}`}>
       <a
         href={file.url}
         target="_blank"
@@ -329,21 +329,21 @@ function FileTile({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={file.thumb ?? file.url} alt="" loading="lazy" className="h-full w-full object-contain" />
         ) : (
-          <Icon className="h-8 w-8 text-zinc-300" />
+          <Icon className="h-8 w-8 text-st-faint" />
         )}
-        <span className="absolute left-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-md bg-white/90 text-zinc-600 shadow-sm">
+        <span className="absolute left-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-md bg-st-surface/90 text-st-subtle shadow-sm">
           <Icon className="h-3.5 w-3.5" />
         </span>
-        <ExternalLink className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-zinc-400" />
+        <ExternalLink className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-st-subtle" />
       </a>
 
       {file.kind === "audio" ? <audio src={file.url} controls preload="none" className="h-8 w-full" /> : null}
 
       <div className="flex min-w-0 flex-col gap-1.5 p-2">
-        <span className="truncate text-xs font-medium text-zinc-900" title={file.name}>
+        <span className="truncate text-xs font-medium text-st-ink" title={file.name}>
           {file.name}
         </span>
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums text-zinc-500">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums text-st-subtle">
           <span>{fmtSize(file.size)}</span>
           {file.modified ? <span>· {fmtDate(file.modified)}</span> : null}
           {dup > 1 ? (
@@ -352,7 +352,7 @@ function FileTile({
             </button>
           ) : null}
         </div>
-        <StudioButton size="xs" variant={isCopied ? "secondary" : "primary"} onClick={() => onCopy(file.url)} className="w-full justify-center">
+        <StudioButton size="xs" variant={isCopied ? "gold" : "secondary"} onClick={() => onCopy(file.url)} className="w-full justify-center">
           {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
           {isCopied ? "¡Copiado!" : "Copiar link"}
         </StudioButton>
@@ -364,7 +364,7 @@ function FileTile({
                 type="button"
                 onClick={() => onCopy(v.url)}
                 title={`Copiar el link del tamaño ${v.label}`}
-                className={`rounded border px-1.5 py-0.5 text-[10px] ${copied === v.url ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"}`}
+                className={`rounded border px-1.5 py-0.5 text-[10px] ${copied === v.url ? "border-st-ok-line bg-st-ok-soft text-st-ok-ink" : "border-st-border text-st-subtle hover:bg-st-hover"}`}
               >
                 {copied === v.url ? "✓" : v.label}
               </button>

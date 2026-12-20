@@ -266,7 +266,7 @@ export default function GuideDirectoryClient() {
       ) : null}
 
       <StudioCard>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-100 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-st-border-soft px-4 py-2.5">
           <StudioSegmented
             size="sm"
             value={filter}
@@ -282,13 +282,13 @@ export default function GuideDirectoryClient() {
         </div>
 
         {loading && !data ? (
-          <div className="flex items-center justify-center gap-2 px-4 py-16 text-sm text-zinc-500">
+          <div className="flex items-center justify-center gap-2 px-4 py-16 text-sm text-st-subtle">
             <Loader2 className="h-4 w-4 animate-spin" /> Cargando clientes…
           </div>
         ) : shown.length === 0 ? (
           <StudioEmpty icon={Users} title="Nadie por aquí" description={q ? "Prueba con otro nombre, @usuario o C.P." : "No hay clientes en este filtro."} />
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-st-border-soft">
             {shown.map((row) => (
               <DirectoryRow
                 key={row.customerId}
@@ -311,7 +311,7 @@ export default function GuideDirectoryClient() {
           subtitle={panelChoose.palmstreet ? `@${panelChoose.palmstreet.username}` : undefined}
         >
           <Section title="¿Qué va en esta guía?">
-            <p className="text-sm text-zinc-600">
+            <p className="text-sm text-st-subtle">
               Tiene <b className="tabular-nums">{panelChoose.pending.count}</b> venta{panelChoose.pending.count === 1 ? "" : "s"} por enviar (
               {mxn(panelChoose.pending.totalMxn)}). Si van en esta caja, al llegar la guía quedan como enviadas.
             </p>
@@ -337,10 +337,10 @@ export default function GuideDirectoryClient() {
           <Section title="Sus guías en curso">
             <ul className="flex flex-col gap-2">
               {panelList.actives.map((guide) => (
-                <li key={guide.id} className="flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2">
+                <li key={guide.id} className="flex items-center gap-3 rounded-lg border border-st-border px-3 py-2">
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-sm font-medium tabular-nums text-zinc-950">{guide.jtOrderId}</span>
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-sm font-medium tabular-nums text-st-ink">{guide.jtOrderId}</span>
+                    <span className="text-xs text-st-subtle">
                       {guide.status === "opened" ? "Ya en J&T" : "Preparada"} ·{" "}
                       {guide.sales ? `${guide.sales} venta${guide.sales === 1 ? "" : "s"}` : "Guía suelta"}
                     </span>
@@ -379,7 +379,7 @@ export default function GuideDirectoryClient() {
             onClose={() => setPanel(null)}
           />
           {panelShipment.customerId ? (
-            <div className="border-t border-zinc-100 pt-3">
+            <div className="border-t border-st-border-soft pt-3">
               <StudioButton
                 size="sm"
                 variant="ghost"
@@ -423,8 +423,8 @@ function DirectoryRow({
       <Avatar name={row.name} url={row.avatarUrl} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate text-sm font-semibold text-zinc-950">{row.name}</span>
-          {row.palmstreet && row.palmstreet.username !== row.name ? <span className="truncate text-xs text-zinc-500">@{row.palmstreet.username}</span> : null}
+          <span className="truncate text-sm font-semibold text-st-ink">{row.name}</span>
+          {row.palmstreet && row.palmstreet.username !== row.name ? <span className="truncate text-xs text-st-subtle">@{row.palmstreet.username}</span> : null}
           <StudioBadge tone={badge.tone} dot title={badge.title}>
             {badge.text}
           </StudioBadge>
@@ -449,13 +449,13 @@ function DirectoryRow({
         </div>
         {address ? (
           <>
-            <span className="text-xs leading-snug text-zinc-800">{address.place}</span>
-            {address.who ? <span className="text-xs leading-snug text-zinc-500 tabular-nums">{address.who}</span> : null}
+            <span className="text-xs leading-snug text-st-text">{address.place}</span>
+            {address.who ? <span className="text-xs leading-snug text-st-subtle tabular-nums">{address.who}</span> : null}
           </>
         ) : (
-          <span className="text-xs text-zinc-400">Sin dirección</span>
+          <span className="text-xs text-st-subtle">Sin dirección</span>
         )}
-        <span className="truncate text-[11px] text-zinc-400 tabular-nums">
+        <span className="truncate text-[11px] text-st-subtle tabular-nums">
           {[
             row.orders ? `${row.orders} compra${row.orders === 1 ? "" : "s"}` : null,
             row.lastOrderAt ? `última ${shortDate(row.lastOrderAt)}` : null,

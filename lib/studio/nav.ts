@@ -11,8 +11,18 @@ export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "cli
 /** short: nombre corto para el celular (pestañas en la línea del encabezado). */
 export type StudioTab = { href: string; label: string; short?: string };
 
+/** Grupos del menú (docs/STUDIO_DESIGN_SYSTEM.md §7.1, decisión del dueño 2026-12-20). */
+export type StudioGroupKey = "live" | "ventas" | "archivo";
+
+export const STUDIO_GROUPS: { key: StudioGroupKey; label: string }[] = [
+  { key: "live", label: "Durante el live" },
+  { key: "ventas", label: "Ventas y envíos" },
+  { key: "archivo", label: "Archivo" },
+];
+
 export type StudioSection = {
   key: StudioSectionKey;
+  group: StudioGroupKey;
   href: string;
   label: string;
   hint: string;
@@ -27,6 +37,7 @@ export type StudioSection = {
 export const STUDIO_SECTIONS: StudioSection[] = [
   {
     key: "en-vivo",
+    group: "live",
     href: "/studio/en-vivo",
     label: "En vivo",
     hint: "Overlay, fila de compras, encuestas y juegos",
@@ -38,9 +49,13 @@ export const STUDIO_SECTIONS: StudioSection[] = [
       { href: "/studio/en-vivo/stream", label: "Panel del stream", short: "Stream" },
     ],
   },
-  { key: "mystery", href: "/studio/mystery", label: "Mystery 24/7", hint: "Pools, sorteos, empaque y salud", mobile: true },
+  { key: "mystery", group: "live", href: "/studio/mystery", label: "Mystery 24/7", hint: "Pools, sorteos, empaque y salud", mobile: true },
+  // Rey de los Piratas + 4 Yonko: qué sale en el stream cuando compran o entran (dueño 2026-12-19).
+  { key: "ranking", group: "live", href: "/studio/ranking", label: "Ranking", hint: "Rey de los Piratas y Yonko: su momento en el stream al comprar o entrar" },
+  { key: "muse", group: "live", href: "/studio/muse", label: "Muse", hint: "Ohara chan: conexión, lore y vista previa" },
   {
     key: "pedidos",
+    group: "ventas",
     href: "/studio/pedidos",
     label: "Pedidos",
     hint: "Empaque de Mystery y Carpeta, guías de J&T, paquetes, direcciones e intercambios",
@@ -54,19 +69,17 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     ],
   },
   // Cualquier cliente → su guía de J&T en un paso (decisión del dueño 2026-12-16).
-  { key: "guia", href: "/studio/guia", label: "Generar guía", hint: "Cualquier cliente del directorio → su guía de J&T" },
-  { key: "clientes", href: "/studio/clientes", label: "Clientes", hint: "Cada persona: compras, chat, Muse, VIP y envío", mobile: true },
-  // Rey de los Piratas + 4 Yonko: qué sale en el stream cuando compran o entran (dueño 2026-12-19).
-  { key: "ranking", href: "/studio/ranking", label: "Ranking", hint: "Rey de los Piratas y Yonko: su momento en el stream al comprar o entrar" },
+  { key: "guia", group: "ventas", href: "/studio/guia", label: "Generar guía", hint: "Cualquier cliente del directorio → su guía de J&T" },
+  { key: "clientes", group: "ventas", href: "/studio/clientes", label: "Clientes", hint: "Cada persona: compras, chat, Muse, VIP y envío", mobile: true },
+  { key: "historial", group: "archivo", href: "/studio/historial", label: "Historial de lives", hint: "Resumen, conversación y repetición de cada live" },
   // Lo que hay en R2: copiar el link sin buscarlo y ver qué subí dos veces (dueño 2026-12-19).
-  { key: "archivos", href: "/studio/archivos", label: "Archivos", hint: "Videos, imágenes y sonidos de R2: ver, copiar el link y encontrar repetidos" },
-  { key: "historial", href: "/studio/historial", label: "Historial de lives", hint: "Resumen, conversación y repetición de cada live" },
-  { key: "muse", href: "/studio/muse", label: "Muse", hint: "Ohara chan: conexión, lore y vista previa" },
+  { key: "archivos", group: "archivo", href: "/studio/archivos", label: "Archivos", hint: "Videos, imágenes y sonidos de R2: ver, copiar el link y encontrar repetidos" },
   {
     key: "ajustes",
+    group: "archivo",
     href: "/studio/ajustes",
     label: "Ajustes",
-    hint: "Voz, overlay, extensión y herramientas",
+    hint: "Voz, overlay, extensión, modo claro u oscuro y herramientas",
     tabs: [
       { href: "/studio/ajustes", label: "General" },
       { href: "/studio/ajustes/voz", label: "Voz del live" },

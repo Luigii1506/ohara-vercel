@@ -217,8 +217,8 @@ export default function RankingStudioClient() {
           </div>
         }
         right={
-          <span className="text-xs tabular-nums text-zinc-500">
-            {notice ? <b className="font-medium text-emerald-700">{notice}</b> : save === "saving" ? "Guardando…" : save === "saved" ? "Guardado ✓" : save === "error" ? "No se guardó" : "Se guarda solo"}
+          <span className="text-xs tabular-nums text-st-subtle">
+            {notice ? <b className="font-medium text-st-ok-ink">{notice}</b> : save === "saving" ? "Guardando…" : save === "saved" ? "Guardado ✓" : save === "error" ? "No se guardó" : "Se guarda solo"}
           </span>
         }
       />
@@ -257,18 +257,18 @@ export default function RankingStudioClient() {
                 ) : null
               }
             />
-            <div className="border-b border-zinc-100 px-4 pt-2">
+            <div className="border-b border-st-border-soft px-4 pt-2">
               <StudioTabs<RankSeatKey>
                 value={seat}
                 onChange={setSeat}
                 items={RANK_SEAT_KEYS.map((key) => ({
                   key,
                   label: key === "king" ? "👑 Rey" : `Yonko ${key.slice(-1)}`,
-                  dot: RANK_TRIGGERS.some((t) => config.seats[key][t].enabled) ? "bg-emerald-500" : "bg-zinc-300",
+                  dot: RANK_TRIGGERS.some((t) => config.seats[key][t].enabled) ? "bg-st-ok-dot" : "bg-st-faint/50",
                 }))}
               />
             </div>
-            <div className="grid grid-cols-1 divide-y divide-zinc-100 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+            <div className="grid grid-cols-1 divide-y divide-st-border-soft lg:grid-cols-2 lg:divide-x lg:divide-y-0">
               {RANK_TRIGGERS.map((trigger) => (
                 <RuleEditor
                   key={`${seat}-${trigger}`}
@@ -318,10 +318,10 @@ function Avatar({ url, name, size }: { url: string | null; name: string; size: n
   const [broken, setBroken] = useState(false);
   if (url && !broken) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" onError={() => setBroken(true)} className="shrink-0 rounded-full bg-zinc-100 object-cover" style={{ width: size, height: size }} />;
+    return <img src={url} alt="" onError={() => setBroken(true)} className="shrink-0 rounded-full bg-st-muted object-cover" style={{ width: size, height: size }} />;
   }
   return (
-    <span className="grid shrink-0 place-items-center rounded-full bg-zinc-100 font-semibold uppercase text-zinc-500" style={{ width: size, height: size, fontSize: size * 0.4 }}>
+    <span className="grid shrink-0 place-items-center rounded-full bg-st-muted font-semibold uppercase text-st-subtle" style={{ width: size, height: size, fontSize: size * 0.4 }}>
       {name.slice(0, 1) || "?"}
     </span>
   );
@@ -335,20 +335,20 @@ function ThroneCard({ panel, active, onPick }: { panel: RankMomentsPanel; active
         title="El trono de esta semana"
         description={`Ranking del ${shortDate(panel.weekStart)} al ${shortDate(new Date(Date.parse(panel.weekEnd) - 1).toISOString())} · el que sale en /tienda y manda en el stream`}
       />
-      <div className="grid grid-cols-2 gap-px bg-zinc-100 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-px bg-st-muted sm:grid-cols-5">
         {panel.seats.map((s) => (
           <button
             key={s.seat}
             type="button"
             onClick={() => onPick(s.seat)}
-            className={`flex flex-col items-center gap-1.5 bg-white px-3 py-4 text-center transition-colors hover:bg-zinc-50 ${
-              active === s.seat ? "ring-2 ring-inset ring-zinc-900" : ""
+            className={`flex flex-col items-center gap-1.5 bg-st-surface px-3 py-4 text-center transition-colors hover:bg-st-hover ${
+              active === s.seat ? "ring-2 ring-inset ring-st-primary" : ""
             } ${s.seat === "king" ? "col-span-2 sm:col-span-1" : ""}`}
           >
-            <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-500">{s.seat === "king" ? "👑 Rey de los Piratas" : s.label}</span>
+            <span className="text-[11px] font-medium uppercase tracking-wide text-st-subtle">{s.seat === "king" ? "👑 Rey de los Piratas" : s.label}</span>
             <Avatar url={s.avatarUrl} name={s.username ?? ""} size={s.seat === "king" ? 56 : 44} />
-            <span className="max-w-full truncate text-sm font-semibold text-zinc-950">{s.username ? `@${s.username}` : "Vacío"}</span>
-            {s.spentMxn !== null ? <span className="text-xs tabular-nums text-zinc-500">{mxn(s.spentMxn)} esa semana</span> : null}
+            <span className="max-w-full truncate text-sm font-semibold text-st-ink">{s.username ? `@${s.username}` : "Vacío"}</span>
+            {s.spentMxn !== null ? <span className="text-xs tabular-nums text-st-subtle">{mxn(s.spentMxn)} esa semana</span> : null}
             {s.presence === "here" ? (
               <StudioBadge tone="success" dot>
                 En el live
@@ -413,7 +413,7 @@ function CardPlacer({
     <div className="flex flex-col items-center gap-1">
       <div
         ref={box}
-        className="relative cursor-grab touch-none select-none overflow-hidden rounded-md bg-zinc-900 active:cursor-grabbing"
+        className="relative cursor-grab touch-none select-none overflow-hidden rounded-md bg-black active:cursor-grabbing"
         style={{ width, height: (width * CANVAS.h) / CANVAS.w }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -438,13 +438,13 @@ function CardPlacer({
           className="pointer-events-none absolute"
           style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: `translate(-50%, -50%) scale(${scale})` }}
         >
-          <div className="flex items-center gap-4 whitespace-nowrap rounded-2xl bg-white py-3 pl-3 pr-6 text-[40px] font-black leading-none text-zinc-950" style={{ boxShadow: `0 0 0 4px ${ring}` }}>
+          <div className="flex items-center gap-4 whitespace-nowrap rounded-2xl bg-st-surface py-3 pl-3 pr-6 text-[40px] font-black leading-none text-st-ink" style={{ boxShadow: `0 0 0 4px ${ring}` }}>
             <Avatar url={avatarUrl} name={name} size={72} />
             @{name.replace(/^@/, "")}
           </div>
         </div>
       </div>
-      <span className="max-w-[144px] text-center text-[10px] leading-tight text-zinc-500">Lo punteado: donde Palmstreet no tapa</span>
+      <span className="max-w-[144px] text-center text-[10px] leading-tight text-st-subtle">Lo punteado: donde Palmstreet no tapa</span>
     </div>
   );
 }
@@ -493,11 +493,11 @@ function RuleEditor({
   };
 
   return (
-    <div className={`flex flex-col gap-3 p-4 ${rule.enabled ? "" : "bg-zinc-50/60"}`}>
+    <div className={`flex flex-col gap-3 p-4 ${rule.enabled ? "" : "bg-st-hover/60"}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col">
-          <span className="text-sm font-semibold text-zinc-950">{trigger === "purchase" ? "🛒 Cuando compra" : "🚪 Cuando entra al live"}</span>
-          <span className="text-xs text-zinc-500">
+          <span className="text-sm font-semibold text-st-ink">{trigger === "purchase" ? "🛒 Cuando compra" : "🚪 Cuando entra al live"}</span>
+          <span className="text-xs text-st-subtle">
             {trigger === "purchase" ? "Con cada compra oficial de Palmstreet" : "Cuando Palmstreet avisa que entró al cuarto"}
           </span>
         </div>
@@ -558,21 +558,21 @@ function RuleEditor({
 
         {!rule.useVideo ? (
           rule.video ? (
-            <span className="text-xs text-zinc-500">
+            <span className="text-xs text-st-subtle">
               Video guardado: {rule.video.name || rule.video.url.split("/").pop()} · elige «Video propio» para usarlo.
             </span>
           ) : null
         ) : rule.video ? (
-          <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
+          <div className="flex flex-col gap-2 rounded-lg border border-st-border p-3">
             <div className="flex items-center gap-2">
-              <Film className="h-4 w-4 shrink-0 text-zinc-500" />
-              <span className="min-w-0 flex-1 truncate text-sm text-zinc-800" title={rule.video.url}>
+              <Film className="h-4 w-4 shrink-0 text-st-subtle" />
+              <span className="min-w-0 flex-1 truncate text-sm text-st-text" title={rule.video.url}>
                 {rule.video.name || rule.video.url.split("/").pop()}
               </span>
-              <span className="text-xs tabular-nums text-zinc-500">{rule.video.durationMs ? secs(rule.video.durationMs) : "¿duración?"}</span>
+              <span className="text-xs tabular-nums text-st-subtle">{rule.video.durationMs ? secs(rule.video.durationMs) : "¿duración?"}</span>
             </div>
             <div className="flex flex-wrap items-start justify-center gap-3">
-              <video src={rule.video.url} muted playsInline controls className="aspect-[9/16] h-64 w-auto rounded-md bg-zinc-900" />
+              <video src={rule.video.url} muted playsInline controls className="aspect-[9/16] h-64 w-auto rounded-md bg-black" />
               {rule.showCard ? (
                 <CardPlacer
                   videoUrl={rule.video.url}
@@ -587,8 +587,8 @@ function RuleEditor({
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex flex-col">
-                  <span className="text-xs font-medium text-zinc-800">Letrero encima del video</span>
-                  <span className="text-[11px] text-zinc-500">Su foto y su @. Apágalo si el video ya lo dice.</span>
+                  <span className="text-xs font-medium text-st-text">Letrero encima del video</span>
+                  <span className="text-[11px] text-st-subtle">Su foto y su @. Apágalo si el video ya lo dice.</span>
                 </span>
                 <StudioSegmented<"on" | "off">
                   size="xs"
@@ -602,7 +602,7 @@ function RuleEditor({
               </div>
               {rule.showCard ? (
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="text-xs text-zinc-500">Arrástralo en el recuadro o:</span>
+                  <span className="text-xs text-st-subtle">Arrástralo en el recuadro o:</span>
                   {CARD_PRESETS.map((p) => (
                     <StudioButton key={p.label} size="xs" variant="ghost" onClick={() => onChange((r) => void (r.cardAt = { ...p.at }))}>
                       {p.label}
@@ -611,7 +611,7 @@ function RuleEditor({
                 </div>
               ) : null}
             </div>
-            <label className="flex items-center gap-2 text-xs text-zinc-700">
+            <label className="flex items-center gap-2 text-xs text-st-text">
               <input
                 type="checkbox"
                 checked={Boolean(rule.video.onlyFor)}
@@ -624,12 +624,12 @@ function RuleEditor({
               Solo para @{rule.video.onlyFor ?? holder ?? "…"} (el video lleva su nombre; apagado = le sale a quien tenga este lugar)
             </label>
             {rule.video.onlyFor && holder && handleKey(holder) !== rule.video.onlyFor ? (
-              <span className="text-xs text-amber-700">
+              <span className="text-xs text-st-warn-ink">
                 Esta semana el lugar es de @{holder}: le sale la animación propia, no este video.
               </span>
             ) : null}
             {rule.video.onlyFor ? (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-700">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-st-text">
                 <span>Si es otra persona, sale:</span>
                 <StudioSegmented<RankLook>
                   size="xs"
@@ -642,7 +642,7 @@ function RuleEditor({
                 />
               </div>
             ) : null}
-            <label className="flex items-center gap-2 text-xs text-zinc-700">
+            <label className="flex items-center gap-2 text-xs text-st-text">
               <input type="checkbox" checked={rule.video.muted === true} onChange={(e) => onChange((r) => void (r.video && (r.video.muted = e.target.checked)))} />
               Sin sonido
             </label>
@@ -657,7 +657,7 @@ function RuleEditor({
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="w-full text-xs text-zinc-500">
+            <span className="w-full text-xs text-st-subtle">
               Sube el video. Mientras no haya, sale {rule.look === "wanted" ? "el cartel WANTED" : seat === "king" ? "la corona dorada" : "la tarjeta Yonko"}.
             </span>
             <StudioButton size="xs" onClick={() => file.current?.click()} disabled={busy}>
@@ -696,7 +696,7 @@ function RuleEditor({
               onChange={(v) => onChange((r) => void (r.repeat = v))}
             />
             {rule.repeat === "minutes" ? (
-              <span className="flex items-center gap-1 text-xs text-zinc-600">
+              <span className="flex items-center gap-1 text-xs text-st-subtle">
                 <StudioInput
                   controlSize="sm"
                   type="number"
@@ -727,7 +727,7 @@ function RuleEditor({
           >
             <Radio className="h-3.5 w-3.5" /> Probar en OBS
           </StudioButton>
-          <span className="text-xs tabular-nums text-zinc-500">Dura {secs(duration)}</span>
+          <span className="text-xs tabular-nums text-st-subtle">Dura {secs(duration)}</span>
         </div>
       </div>
     </div>
@@ -750,27 +750,27 @@ function RaceCard({ panel }: { panel: RankMomentsPanel }) {
       {rows.length ? (
         <>
           {leader ? (
-            <div className="border-b border-zinc-100 px-4 py-2.5 text-xs text-zinc-600">
-              Si la semana terminara hoy, el nuevo Rey sería <b className="text-zinc-950">@{leader.username}</b>
+            <div className="border-b border-st-border-soft px-4 py-2.5 text-xs text-st-subtle">
+              Si la semana terminara hoy, el nuevo Rey sería <b className="text-st-ink">@{leader.username}</b>
               {second ? (
                 <>
                   {" "}
-                  · le lleva <b className="tabular-nums text-zinc-950">{mxn(leader.spentMxn - second.spentMxn)}</b> a @{second.username}
+                  · le lleva <b className="tabular-nums text-st-ink">{mxn(leader.spentMxn - second.spentMxn)}</b> a @{second.username}
                 </>
               ) : null}
             </div>
           ) : null}
-          <ol className="divide-y divide-zinc-100">
+          <ol className="divide-y divide-st-border-soft">
             {rows.map((row, i) => (
               <li key={row.username} className="flex items-center gap-3 px-4 py-2">
-                <span className="w-5 text-right text-xs tabular-nums text-zinc-400">{i + 1}</span>
+                <span className="w-5 text-right text-xs tabular-nums text-st-subtle">{i + 1}</span>
                 <Avatar url={row.avatarUrl} name={row.username} size={28} />
-                <span className="min-w-0 flex-1 truncate text-sm text-zinc-900">
+                <span className="min-w-0 flex-1 truncate text-sm text-st-ink">
                   @{row.username}
                   {i === 0 ? " 👑" : i < 5 ? " ⚔️" : ""}
                 </span>
                 {row.holder ? <StudioBadge tone="info">{row.holder === "king" ? "Rey actual" : `Yonko ${row.holder.slice(-1)} actual`}</StudioBadge> : null}
-                <span className="text-sm tabular-nums text-zinc-700">{mxn(row.spentMxn)}</span>
+                <span className="text-sm tabular-nums text-st-text">{mxn(row.spentMxn)}</span>
               </li>
             ))}
           </ol>
@@ -787,16 +787,16 @@ function LogCard({ panel }: { panel: RankMomentsPanel }) {
     <StudioCard>
       <StudioCardHeader icon={History} title="Lo que ya salió" description="Los últimos 40 momentos (reales y pruebas)" />
       {panel.log.length ? (
-        <ul className="max-h-[360px] divide-y divide-zinc-100 overflow-y-auto">
+        <ul className="max-h-[360px] divide-y divide-st-border-soft overflow-y-auto">
           {panel.log.map((entry) => (
             <li key={entry.id} className="flex items-center gap-2 px-4 py-2 text-sm">
               <span className="shrink-0">{entry.seat === "king" ? "👑" : "⚔️"}</span>
-              <span className="min-w-0 flex-1 truncate text-zinc-800">
-                @{entry.username} · <span className="text-zinc-500">{entry.trigger === "purchase" ? "compró" : "entró"}</span>
+              <span className="min-w-0 flex-1 truncate text-st-text">
+                @{entry.username} · <span className="text-st-subtle">{entry.trigger === "purchase" ? "compró" : "entró"}</span>
               </span>
               {entry.test ? <StudioBadge tone="neutral">{entry.test === "obs" ? "Prueba OBS" : "Prueba"}</StudioBadge> : null}
-              {entry.video ? <Film className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> : null}
-              <span className="shrink-0 text-xs tabular-nums text-zinc-500">{timeAgo(entry.at)}</span>
+              {entry.video ? <Film className="h-3.5 w-3.5 shrink-0 text-st-subtle" /> : null}
+              <span className="shrink-0 text-xs tabular-nums text-st-subtle">{timeAgo(entry.at)}</span>
             </li>
           ))}
         </ul>

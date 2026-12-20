@@ -85,11 +85,11 @@ function Switch({ on, onChange, disabled, label, hint }: { on: boolean; onChange
       className="flex w-full items-center justify-between gap-3 rounded-lg px-1 py-1.5 text-left transition-colors disabled:opacity-50"
     >
       <span className="flex min-w-0 flex-col">
-        <span className="text-xs font-medium text-zinc-800">{label}</span>
-        {hint ? <span className="text-[11px] text-zinc-400">{hint}</span> : null}
+        <span className="text-xs font-medium text-st-text">{label}</span>
+        {hint ? <span className="text-[11px] text-st-subtle">{hint}</span> : null}
       </span>
-      <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-zinc-900" : "bg-zinc-300"}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
+      <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-st-primary" : "bg-st-faint/50"}`}>
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-st-surface shadow-sm transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
       </span>
     </button>
   );
@@ -97,12 +97,12 @@ function Switch({ on, onChange, disabled, label, hint }: { on: boolean; onChange
 
 function Stepper({ value, onChange, min = 1, max = WORD_POINTS_MAX, label }: { value: number; onChange: (n: number) => void; min?: number; max?: number; label: string }) {
   return (
-    <div className="inline-flex h-8 items-center rounded-lg border border-zinc-200 bg-white" aria-label={label}>
-      <button type="button" aria-label={`Menos ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)} className="grid h-full w-7 place-items-center text-zinc-500 hover:text-zinc-950 disabled:opacity-30">
+    <div className="inline-flex h-8 items-center rounded-lg border border-st-border bg-st-surface" aria-label={label}>
+      <button type="button" aria-label={`Menos ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)} className="grid h-full w-7 place-items-center text-st-subtle hover:text-st-ink disabled:opacity-30">
         <Minus className="h-3.5 w-3.5" />
       </button>
-      <span className="min-w-[1.75rem] text-center text-sm font-semibold tabular-nums text-zinc-950">{value}</span>
-      <button type="button" aria-label={`Más ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)} className="grid h-full w-7 place-items-center text-zinc-500 hover:text-zinc-950 disabled:opacity-30">
+      <span className="min-w-[1.75rem] text-center text-sm font-semibold tabular-nums text-st-ink">{value}</span>
+      <button type="button" aria-label={`Más ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)} className="grid h-full w-7 place-items-center text-st-subtle hover:text-st-ink disabled:opacity-30">
         <Plus className="h-3.5 w-3.5" />
       </button>
     </div>
@@ -114,7 +114,7 @@ function Avatar({ s, size = 28 }: { s: Pick<WordScore, "avatarUrl" | "username">
     // eslint-disable-next-line @next/next/no-img-element
     <img src={s.avatarUrl} alt="" className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
   ) : (
-    <span className="grid shrink-0 place-items-center rounded-full bg-zinc-100 text-xs font-semibold uppercase text-zinc-500" style={{ width: size, height: size }}>
+    <span className="grid shrink-0 place-items-center rounded-full bg-st-muted text-xs font-semibold uppercase text-st-subtle" style={{ width: size, height: size }}>
       {s.username.slice(0, 1)}
     </span>
   );
@@ -122,8 +122,8 @@ function Avatar({ s, size = 28 }: { s: Pick<WordScore, "avatarUrl" | "username">
 
 function SectionTitle({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-zinc-100 px-3.5 py-2.5">
-      <span className="text-xs font-semibold text-zinc-800">{children}</span>
+    <div className="flex items-center justify-between gap-2 border-b border-st-border-soft px-3.5 py-2.5">
+      <span className="text-xs font-semibold text-st-text">{children}</span>
       {right}
     </div>
   );
@@ -131,19 +131,19 @@ function SectionTitle({ children, right }: { children: React.ReactNode; right?: 
 
 /** Así ve la palabra el chat: rayitas y las letras que ya salieron. */
 function ChatTiles({ word, revealed, showMask }: { word: string; revealed: Set<number>; showMask: boolean }) {
-  if (!showMask) return <span className="text-xs text-zinc-400">El chat no ve rayitas (solo la pista).</span>;
+  if (!showMask) return <span className="text-xs text-st-subtle">El chat no ve rayitas (solo la pista).</span>;
   return (
     <div className="flex flex-wrap items-end gap-1">
       {Array.from(word).map((ch, i) =>
         !isLetter(ch) ? (
-          <span key={i} className={ch === " " ? "w-2.5" : "px-0.5 text-sm font-semibold text-zinc-400"}>
+          <span key={i} className={ch === " " ? "w-2.5" : "px-0.5 text-sm font-semibold text-st-subtle"}>
             {ch === " " ? "" : ch}
           </span>
         ) : (
           <span
             key={i}
             className={`grid h-7 w-6 place-items-center rounded-md border text-sm font-bold uppercase ${
-              revealed.has(i) ? "border-amber-300 bg-amber-50 text-amber-700" : "border-zinc-200 bg-white text-transparent"
+              revealed.has(i) ? "border-st-warn-line bg-st-warn-soft text-st-warn-ink" : "border-st-border bg-st-surface text-transparent"
             }`}
           >
             {revealed.has(i) ? ch : "·"}
@@ -245,37 +245,37 @@ export default function WordGamePanel({
       const nextHintIn = schedule.find((h) => Date.parse(h.at) > now);
       return (
         <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-st-subtle">
             <StudioBadge tone="live" dot>
               En juego
             </StudioBadge>
             <span className="tabular-nums">
               Palabra {game.played.length + 1} de {game.words.length}
             </span>
-            <span className="text-zinc-300">·</span>
+            <span className="text-st-faint">·</span>
             <span className="tabular-nums">⏱ {clock(elapsed)}</span>
-            <span className="text-zinc-300">·</span>
-            <span className="font-medium text-zinc-700">+{word.points} {word.points === 1 ? "punto" : "puntos"}</span>
+            <span className="text-st-faint">·</span>
+            <span className="font-medium text-st-text">+{word.points} {word.points === 1 ? "punto" : "puntos"}</span>
           </div>
 
           <div className="flex flex-col gap-1">
-            <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+            <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-st-subtle">
               <Lock className="h-3 w-3" /> Solo tú la ves
             </span>
-            <div className="break-words text-4xl font-bold tracking-wide text-zinc-950">{word.answers[0].toUpperCase()}</div>
-            {word.answers.length > 1 ? <div className="text-xs text-zinc-500">También vale: {word.answers.slice(1).join(" · ")}</div> : null}
+            <div className="break-words text-4xl font-bold tracking-wide text-st-ink">{word.answers[0].toUpperCase()}</div>
+            {word.answers.length > 1 ? <div className="text-xs text-st-subtle">También vale: {word.answers.slice(1).join(" · ")}</div> : null}
           </div>
 
-          <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5">
-            <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+          <div className="flex flex-col gap-1.5 rounded-lg border border-st-border bg-st-hover px-3 py-2.5">
+            <span className="flex items-center gap-1 text-[11px] font-medium uppercase tracking-wide text-st-subtle">
               <Eye className="h-3 w-3" /> Así la ve el chat
             </span>
             <ChatTiles word={word.answers[0]} revealed={revealed} showMask={game.showMask} />
-            {word.hint ? <span className="text-sm text-zinc-700">«{word.hint}»</span> : <span className="text-xs text-zinc-400">Sin pista: solo las rayitas.</span>}
+            {word.hint ? <span className="text-sm text-st-text">«{word.hint}»</span> : <span className="text-xs text-st-subtle">Sin pista: solo las rayitas.</span>}
           </div>
 
           {game.close.length ? (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-st-subtle">
               Casi la tienen:
               {game.close.slice(-4).map((c) => (
                 <StudioBadge key={c.id} tone="warning">
@@ -289,7 +289,7 @@ export default function WordGamePanel({
             <StudioButton size="lg" variant="primary" disabled={busy("word-hint") || revealed.size >= hintMax} onClick={() => act({ action: "word_hint" }, "word-hint")}>
               {busy("word-hint") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
               Dar una letra
-              <span className="tabular-nums text-zinc-400">
+              <span className="tabular-nums text-st-subtle">
                 {revealed.size}/{hintMax}
               </span>
             </StudioButton>
@@ -298,7 +298,7 @@ export default function WordGamePanel({
             </StudioButton>
           </div>
           {nextHintIn && game.autoHintSec ? (
-            <span className="-mt-2 text-[11px] text-zinc-400">Sale una letra sola en {Math.max(0, Math.ceil((Date.parse(nextHintIn.at) - now) / 1000))} s</span>
+            <span className="-mt-2 text-[11px] text-st-subtle">Sale una letra sola en {Math.max(0, Math.ceil((Date.parse(nextHintIn.at) - now) / 1000))} s</span>
           ) : null}
 
           <GiveForm onGive={(username) => act({ action: "word_award", username, solve: true }, "word-give")} busy={busy("word-give")} />
@@ -314,15 +314,15 @@ export default function WordGamePanel({
         <div className="flex flex-col gap-4">
           {s.skipped ? (
             <div className="flex flex-col gap-1">
-              <span className="text-xs text-zinc-500">Nadie la sacó. La palabra era</span>
-              <div className="text-3xl font-bold tracking-wide text-zinc-950">{s.word.toUpperCase()}</div>
+              <span className="text-xs text-st-subtle">Nadie la sacó. La palabra era</span>
+              <div className="text-3xl font-bold tracking-wide text-st-ink">{s.word.toUpperCase()}</div>
             </div>
           ) : (
-            <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+            <div className="flex items-center gap-3 rounded-xl border border-st-ok-line bg-st-ok-soft p-3">
               <Avatar s={{ username: s.username ?? "?", avatarUrl: s.avatarUrl }} size={44} />
               <div className="flex min-w-0 flex-col">
-                <span className="truncate text-base font-semibold text-emerald-950">¡@{s.username} la atinó!</span>
-                <span className="text-xs text-emerald-800">
+                <span className="truncate text-base font-semibold text-st-ok-ink">¡@{s.username} la atinó!</span>
+                <span className="text-xs text-st-ok-ink">
                   {s.word.toUpperCase()} · +{s.points}
                   {s.seconds != null ? ` · en ${s.seconds} s` : ""}
                   {s.text ? ` · escribió «${s.text}»` : ""}
@@ -332,10 +332,10 @@ export default function WordGamePanel({
           )}
           {game.nextAt ? (
             <div className="flex flex-col gap-1.5">
-              <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
-                <div className="h-full rounded-full bg-zinc-900 transition-[width] duration-1000 ease-linear" style={{ width: `${total > 0 ? (1 - remaining / total) * 100 : 100}%` }} />
+              <div className="h-1.5 overflow-hidden rounded-full bg-st-muted">
+                <div className="h-full rounded-full bg-st-primary transition-[width] duration-1000 ease-linear" style={{ width: `${total > 0 ? (1 - remaining / total) * 100 : 100}%` }} />
               </div>
-              <span className="text-xs text-zinc-500">La siguiente sale sola en {Math.ceil(remaining / 1000)} s</span>
+              <span className="text-xs text-st-subtle">La siguiente sale sola en {Math.ceil(remaining / 1000)} s</span>
             </div>
           ) : null}
           <div className="flex flex-wrap gap-2">
@@ -351,11 +351,11 @@ export default function WordGamePanel({
       return (
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <span className="text-xs text-zinc-500">{left ? "Esperando la siguiente" : "Se acabaron las palabras"}</span>
-            <span className="text-lg font-semibold text-zinc-950">
+            <span className="text-xs text-st-subtle">{left ? "Esperando la siguiente" : "Se acabaron las palabras"}</span>
+            <span className="text-lg font-semibold text-st-ink">
               {left ? `Quedan ${left} ${left === 1 ? "palabra" : "palabras"}` : leader ? `Va ganando @${leader.username} con ${leader.points}` : "Nadie sumó puntos"}
             </span>
-            {!left ? <span className="text-xs text-zinc-500">Agrega más palabras a la lista o termina el juego.</span> : null}
+            {!left ? <span className="text-xs text-st-subtle">Agrega más palabras a la lista o termina el juego.</span> : null}
           </div>
           <div className="flex flex-wrap gap-2">
             {left ? (
@@ -375,12 +375,12 @@ export default function WordGamePanel({
     if (game.phase === "finished") {
       return (
         <div className="flex flex-col gap-4">
-          <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
-            <Trophy className="h-8 w-8 shrink-0 text-amber-500" />
+          <div className="flex items-center gap-3 rounded-xl border border-st-warn-line bg-st-warn-soft p-3">
+            <Trophy className="h-8 w-8 shrink-0 text-st-warn-ink" />
             <div className="flex min-w-0 flex-col">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-amber-700">Ganador</span>
-              <span className="truncate text-xl font-bold text-zinc-950">@{leader?.username ?? "—"}</span>
-              <span className="text-xs text-amber-800">
+              <span className="text-[11px] font-medium uppercase tracking-wide text-st-warn-ink">Ganador</span>
+              <span className="truncate text-xl font-bold text-st-ink">@{leader?.username ?? "—"}</span>
+              <span className="text-xs text-st-warn-ink">
                 {leader?.points ?? 0} puntos · {leader?.words ?? 0} {leader?.words === 1 ? "palabra" : "palabras"}
               </span>
             </div>
@@ -393,7 +393,7 @@ export default function WordGamePanel({
               <Play className="h-4 w-4" /> Seguir este juego
             </StudioButton>
           </div>
-          <span className="-mt-2 text-[11px] text-zinc-400">«Juego nuevo» pone los puntos en cero y vuelve a usar la lista.</span>
+          <span className="-mt-2 text-[11px] text-st-subtle">«Juego nuevo» pone los puntos en cero y vuelve a usar la lista.</span>
         </div>
       );
     }
@@ -402,8 +402,8 @@ export default function WordGamePanel({
     return (
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <span className="text-lg font-semibold text-zinc-950">{words.length ? `${words.length} ${words.length === 1 ? "palabra lista" : "palabras listas"}` : "Agrega tus palabras"}</span>
-          <span className="text-sm text-zinc-500">
+          <span className="text-lg font-semibold text-st-ink">{words.length ? `${words.length} ${words.length === 1 ? "palabra lista" : "palabras listas"}` : "Agrega tus palabras"}</span>
+          <span className="text-sm text-st-subtle">
             {words.length
               ? "Al empezar sale la primera. El primero que la escribe en el chat gana sus puntos (sin importar mayúsculas ni acentos)."
               : wide
@@ -423,7 +423,7 @@ export default function WordGamePanel({
           </StudioButton>
         </div>
         {!game.active && game.words.length ? (
-          <span className="text-[11px] text-zinc-400">Al empezar se prende solo en OBS.</span>
+          <span className="text-[11px] text-st-subtle">Al empezar se prende solo en OBS.</span>
         ) : null}
       </div>
     );
@@ -431,10 +431,10 @@ export default function WordGamePanel({
 
   // ── Tabla de puntos ──
   const board = (
-    <div className="rounded-xl border border-zinc-200 bg-white">
+    <div className="rounded-xl border border-st-border bg-st-surface">
       <SectionTitle
         right={
-          <span className="text-[11px] text-zinc-400">
+          <span className="text-[11px] text-st-subtle">
             {game.target ? `Meta ${game.target} pts` : "Sin meta"}
           </span>
         }
@@ -442,24 +442,24 @@ export default function WordGamePanel({
         Puntos{scores.length ? ` · ${scores.length}` : ""}
       </SectionTitle>
       {scores.length ? (
-        <ol className="divide-y divide-zinc-100">
+        <ol className="divide-y divide-st-border-soft">
           {scores.map((s, i) => (
             <li key={s.key} className="group flex items-center gap-2.5 px-3.5 py-2">
-              <span className="w-5 text-center text-xs font-semibold tabular-nums text-zinc-400">
-                {i === 0 ? <Crown className="mx-auto h-4 w-4 text-amber-500" /> : i + 1}
+              <span className="w-5 text-center text-xs font-semibold tabular-nums text-st-subtle">
+                {i === 0 ? <Crown className="mx-auto h-4 w-4 text-st-warn-ink" /> : i + 1}
               </span>
               <Avatar s={s} />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium text-zinc-900">
+                <span className="truncate text-sm font-medium text-st-ink">
                   @{s.username}
                   {s.streak >= 2 ? <span className="ml-1 text-xs">🔥{s.streak}</span> : null}
                 </span>
                 {game.target ? (
-                  <div className="mt-1 h-1 overflow-hidden rounded-full bg-zinc-100">
-                    <div className="h-full rounded-full bg-zinc-900" style={{ width: `${Math.min(100, (s.points / game.target) * 100)}%` }} />
+                  <div className="mt-1 h-1 overflow-hidden rounded-full bg-st-muted">
+                    <div className="h-full rounded-full bg-st-primary" style={{ width: `${Math.min(100, (s.points / game.target) * 100)}%` }} />
                   </div>
                 ) : (
-                  <span className="text-[11px] text-zinc-400">
+                  <span className="text-[11px] text-st-subtle">
                     {s.words} {s.words === 1 ? "palabra" : "palabras"}
                   </span>
                 )}
@@ -472,12 +472,12 @@ export default function WordGamePanel({
                   <Plus className="h-3.5 w-3.5" />
                 </StudioIconButton>
               </span>
-              <span className="w-9 text-right text-lg font-bold tabular-nums text-zinc-950">{s.points}</span>
+              <span className="w-9 text-right text-lg font-bold tabular-nums text-st-ink">{s.points}</span>
             </li>
           ))}
         </ol>
       ) : (
-        <div className="px-3.5 py-6 text-center text-xs text-zinc-400">{started ? "Nadie ha atinado todavía." : "Aquí sale quién va ganando."}</div>
+        <div className="px-3.5 py-6 text-center text-xs text-st-subtle">{started ? "Nadie ha atinado todavía." : "Aquí sale quién va ganando."}</div>
       )}
     </div>
   );
@@ -485,10 +485,10 @@ export default function WordGamePanel({
   // ── Terminar / deshacer: siempre a la vista mientras se juega ──
   const secondary =
     started && game.phase !== "finished" ? (
-      <div className="flex flex-col gap-2 border-t border-zinc-100 pt-3">
+      <div className="flex flex-col gap-2 border-t border-st-border-soft pt-3">
         {confirm === "finish" ? (
-          <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
-            <span className="text-sm font-medium text-amber-950">
+          <div className="flex flex-col gap-2 rounded-lg border border-st-warn-line bg-st-warn-soft p-3">
+            <span className="text-sm font-medium text-st-warn-ink">
               {leader ? (
                 <>
                   ¿Terminar el juego? Gana <b>@{leader.username}</b> con {leader.points} {leader.points === 1 ? "punto" : "puntos"}.
@@ -497,7 +497,7 @@ export default function WordGamePanel({
                 "¿Terminar el juego? Nadie tiene puntos: termina sin ganador."
               )}
             </span>
-            {leader ? <span className="text-[11px] text-amber-800">¿Debe ganar otro? Ajusta sus puntos con ± en la tabla antes de terminar.</span> : null}
+            {leader ? <span className="text-[11px] text-st-warn-ink">¿Debe ganar otro? Ajusta sus puntos con ± en la tabla antes de terminar.</span> : null}
             <div className="flex gap-2">
               <StudioButton variant="primary" disabled={busy("word-finish")} onClick={() => act({ action: "word_finish" }, "word-finish")}>
                 {busy("word-finish") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trophy className="h-4 w-4" />}
@@ -512,7 +512,7 @@ export default function WordGamePanel({
           <div className="flex flex-wrap items-center gap-2">
             <StudioButton onClick={() => setConfirm("finish")}>
               <Flag className="h-4 w-4" /> Terminar juego
-              {leader ? <span className="text-zinc-400">· gana @{leader.username}</span> : null}
+              {leader ? <span className="text-st-subtle">· gana @{leader.username}</span> : null}
             </StudioButton>
             <StudioButton variant="ghost" disabled={!game.log.length || busy("word-undo")} onClick={() => act({ action: "word_undo" }, "word-undo")}>
               <Undo2 className="h-4 w-4" /> Deshacer último punto
@@ -525,17 +525,17 @@ export default function WordGamePanel({
   return (
     <StudioCard className="w-full">
       {/* Encabezado */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-st-border-soft px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-zinc-900 text-sm">💬</span>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-st-primary text-sm">💬</span>
           <div className="flex min-w-0 flex-col">
-            <h2 className="text-sm font-semibold text-zinc-950">Adivina la palabra</h2>
-            <span className="truncate text-xs text-zinc-500">
+            <h2 className="text-sm font-semibold text-st-ink">Adivina la palabra</h2>
+            <span className="truncate text-xs text-st-subtle">
               {loaded ? (game.title ? `En pantalla: «${game.title}»` : "El primero que la escribe en el chat gana") : "Cargando…"}
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-1">
+        <div className="flex items-center gap-2 rounded-lg border border-st-border px-2.5 py-1">
           <StudioBadge tone={game.active ? "success" : "neutral"} dot>
             {game.active ? "En OBS" : "Oculto"}
           </StudioBadge>
@@ -556,7 +556,7 @@ export default function WordGamePanel({
       <div className={`grid gap-4 p-4 ${wide ? "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]" : ""}`}>
         {/* Izquierda: mesa + puntos */}
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-4">
+          <div className="flex flex-col gap-4 rounded-xl border border-st-border bg-st-surface p-4">
             {stage}
             {secondary}
           </div>
@@ -604,7 +604,7 @@ function GiveForm({ onGive, busy }: { onGive: (username: string) => Promise<bool
         if (name && (await onGive(name))) setValue("");
       }}
     >
-      <span className="text-[11px] text-zinc-400">¿Alguien la dijo distinto o en voz? Dale la palabra:</span>
+      <span className="text-[11px] text-st-subtle">¿Alguien la dijo distinto o en voz? Dale la palabra:</span>
       <div className="flex gap-2">
         <StudioInput value={value} onChange={(e) => setValue(e.target.value)} placeholder="@usuario" />
         <StudioButton type="submit" disabled={!value.trim() || busy}>
@@ -685,11 +685,11 @@ function WordList({
   const played = words.filter((w) => game.played.includes(w.id)).length;
 
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white">
+    <div className="rounded-xl border border-st-border bg-st-surface">
       <SectionTitle
         right={
           <span className="flex items-center gap-1">
-            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-400" /> : null}
+            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin text-st-subtle" /> : null}
             <StudioButton size="xs" variant="ghost" onClick={() => setPaste((p) => !p)}>
               <ClipboardPaste className="h-3.5 w-3.5" /> Pegar varias
             </StudioButton>
@@ -704,7 +704,7 @@ function WordList({
 
       {/* Agregar una */}
       <form
-        className="flex flex-col gap-2 border-b border-zinc-100 p-3"
+        className="flex flex-col gap-2 border-b border-st-border-soft p-3"
         onSubmit={(e) => {
           e.preventDefault();
           add();
@@ -720,11 +720,11 @@ function WordList({
             <Plus className="h-4 w-4" /> Agregar
           </StudioButton>
         </div>
-        <span className="text-[11px] text-zinc-400">Varias formas que valen: «Luffy / Monkey D Luffy». Enter para agregar.</span>
+        <span className="text-[11px] text-st-subtle">Varias formas que valen: «Luffy / Monkey D Luffy». Enter para agregar.</span>
       </form>
 
       {paste ? (
-        <div className="flex flex-col gap-2 border-b border-zinc-100 bg-zinc-50/60 p-3">
+        <div className="flex flex-col gap-2 border-b border-st-border-soft bg-st-hover/60 p-3">
           <StudioTextarea
             rows={5}
             value={pasteText}
@@ -744,13 +744,13 @@ function WordList({
       ) : null}
 
       {words.length ? (
-        <ol className="max-h-[22rem] divide-y divide-zinc-100 overflow-y-auto">
+        <ol className="max-h-[22rem] divide-y divide-st-border-soft overflow-y-auto">
           {words.map((w, i) => {
             const isCurrent = w.id === game.currentId && game.phase === "playing";
             const done = game.played.includes(w.id);
             if (editing === w.id) {
               return (
-                <li key={w.id} className="bg-zinc-50 px-3 py-2.5">
+                <li key={w.id} className="bg-st-hover px-3 py-2.5">
                   <EditRow
                     entry={w}
                     onDone={async (patch) => {
@@ -762,16 +762,16 @@ function WordList({
               );
             }
             return (
-              <li key={w.id} className={`group flex items-center gap-2.5 px-3 py-2 ${isCurrent ? "bg-rose-50/60" : ""}`}>
-                <span className="w-5 shrink-0 text-right text-xs tabular-nums text-zinc-400">{i + 1}</span>
+              <li key={w.id} className={`group flex items-center gap-2.5 px-3 py-2 ${isCurrent ? "bg-st-live-soft/60" : ""}`}>
+                <span className="w-5 shrink-0 text-right text-xs tabular-nums text-st-subtle">{i + 1}</span>
                 <button type="button" onClick={() => setEditing(w.id)} className="flex min-w-0 flex-1 flex-col text-left" title="Editar">
-                  <span className={`truncate text-sm font-medium ${done ? "text-zinc-400 line-through" : "text-zinc-900"}`}>
+                  <span className={`truncate text-sm font-medium ${done ? "text-st-subtle line-through" : "text-st-ink"}`}>
                     {w.answers[0]}
-                    {w.answers.length > 1 ? <span className="ml-1.5 text-xs font-normal text-zinc-400">+{w.answers.length - 1}</span> : null}
+                    {w.answers.length > 1 ? <span className="ml-1.5 text-xs font-normal text-st-subtle">+{w.answers.length - 1}</span> : null}
                   </span>
-                  {w.hint ? <span className="truncate text-xs text-zinc-500">{w.hint}</span> : null}
+                  {w.hint ? <span className="truncate text-xs text-st-subtle">{w.hint}</span> : null}
                 </button>
-                <span className="shrink-0 text-xs font-medium tabular-nums text-zinc-500">+{w.points}</span>
+                <span className="shrink-0 text-xs font-medium tabular-nums text-st-subtle">+{w.points}</span>
                 {isCurrent ? (
                   <StudioBadge tone="live" dot>
                     Ahora
@@ -791,7 +791,7 @@ function WordList({
           })}
         </ol>
       ) : (
-        <div className="px-3 py-6 text-center text-xs text-zinc-400">Todavía no hay palabras.</div>
+        <div className="px-3 py-6 text-center text-xs text-st-subtle">Todavía no hay palabras.</div>
       )}
     </div>
   );
@@ -842,13 +842,13 @@ function Rules({ game, onChange }: { game: WordGameState; onChange: (patch: Reco
     if (next !== game.target) onChange({ target: next });
   };
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white">
+    <div className="rounded-xl border border-st-border bg-st-surface">
       <SectionTitle>Reglas</SectionTitle>
       <div className="flex flex-col gap-3 p-3.5">
         <div className="flex items-center justify-between gap-3">
           <span className="flex flex-col">
-            <span className="text-xs font-medium text-zinc-800">Gana el primero en llegar a</span>
-            <span className="text-[11px] text-zinc-400">Vacío = tú decides cuándo termina</span>
+            <span className="text-xs font-medium text-st-text">Gana el primero en llegar a</span>
+            <span className="text-[11px] text-st-subtle">Vacío = tú decides cuándo termina</span>
           </span>
           <div className="flex items-center gap-1.5">
             <StudioInput
@@ -862,13 +862,13 @@ function Rules({ game, onChange }: { game: WordGameState; onChange: (patch: Reco
               onBlur={commitTarget}
               onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
             />
-            <span className="text-xs text-zinc-500">pts</span>
+            <span className="text-xs text-st-subtle">pts</span>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <span className="flex flex-col">
-            <span className="text-xs font-medium text-zinc-800">Destapar una letra sola cada</span>
-            <span className="text-[11px] text-zinc-400">Hasta la mitad de la palabra. También puedes darlas a mano.</span>
+            <span className="text-xs font-medium text-st-text">Destapar una letra sola cada</span>
+            <span className="text-[11px] text-st-subtle">Hasta la mitad de la palabra. También puedes darlas a mano.</span>
           </span>
           <StudioSegmented<number>
             fullWidth
@@ -877,7 +877,7 @@ function Rules({ game, onChange }: { game: WordGameState; onChange: (patch: Reco
             options={HINT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
           />
         </div>
-        <div className="flex flex-col divide-y divide-zinc-100 border-t border-zinc-100 pt-1">
+        <div className="flex flex-col divide-y divide-st-border-soft border-t border-st-border-soft pt-1">
           <Switch on={game.showMask} label="Mostrar rayitas _ _ _" hint="El chat ve cuántas letras tiene" onChange={(on) => onChange({ showMask: on })} />
           <Switch on={game.autoNext} label="Siguiente palabra sola" hint="Unos segundos después de que alguien atina" onChange={(on) => onChange({ autoNext: on })} />
         </div>
@@ -913,15 +913,15 @@ function More({
   const [testText, setTestText] = useState("");
   useEffect(() => setTitle(game.title), [game.title]);
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white">
-      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-zinc-800">
+    <div className="rounded-xl border border-st-border bg-st-surface">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-st-text">
         Más opciones
-        <ChevronDown className={`h-4 w-4 text-zinc-400 transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-4 w-4 text-st-subtle transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open ? (
-        <div className="flex flex-col gap-4 border-t border-zinc-100 p-3.5">
+        <div className="flex flex-col gap-4 border-t border-st-border-soft p-3.5">
           <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-zinc-800">Título en pantalla</span>
+            <span className="text-xs font-medium text-st-text">Título en pantalla</span>
             <StudioInput
               value={title}
               maxLength={40}
@@ -939,7 +939,7 @@ function More({
               if (testText.trim() && (await onTest(testUser, testText))) setTestText("");
             }}
           >
-            <span className="text-xs font-medium text-zinc-800">Probar como si fuera el chat</span>
+            <span className="text-xs font-medium text-st-text">Probar como si fuera el chat</span>
             <div className="flex gap-2">
               <StudioInput className="w-28" value={testUser} onChange={(e) => setTestUser(e.target.value)} placeholder="usuario" />
               <StudioInput value={testText} onChange={(e) => setTestText(e.target.value)} placeholder="ej. es luffy!" />
@@ -947,7 +947,7 @@ function More({
                 Enviar
               </StudioButton>
             </div>
-            <span className="text-[11px] text-zinc-400">Suma puntos de verdad: úsalo antes del live y luego borra los puntos.</span>
+            <span className="text-[11px] text-st-subtle">Suma puntos de verdad: úsalo antes del live y luego borra los puntos.</span>
           </form>
 
           {started ? (

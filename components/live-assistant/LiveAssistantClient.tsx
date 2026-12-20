@@ -114,13 +114,13 @@ function StatusStrip({
   onOpen: (tab: Tab) => void;
   onCommunity: () => void;
 }) {
-  const tile = "flex min-w-0 flex-col gap-0.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-3 text-left transition-colors hover:border-zinc-300";
-  const label = "flex items-center justify-between gap-1.5 text-[11px] font-medium text-zinc-500";
+  const tile = "flex min-w-0 flex-col gap-0.5 rounded-xl border border-st-border bg-st-surface px-3.5 py-3 text-left transition-colors hover:border-st-subtle/40";
+  const label = "flex items-center justify-between gap-1.5 text-[11px] font-medium text-st-subtle";
   if (!o) {
     return (
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-[78px] animate-pulse rounded-xl border border-zinc-200 bg-white" />
+          <div key={i} className="h-[78px] animate-pulse rounded-xl border border-st-border bg-st-surface" />
         ))}
       </div>
     );
@@ -141,11 +141,11 @@ function StatusStrip({
           </span>
         </span>
         <span
-          className={`text-base font-semibold ${rejected ? "text-rose-600" : connected ? "text-emerald-600" : hasKey ? "text-amber-600" : "text-zinc-950"}`}
+          className={`text-base font-semibold ${rejected ? "text-st-live-ink" : connected ? "text-st-ok-ink" : hasKey ? "text-st-warn-ink" : "text-st-ink"}`}
         >
           {rejected ? "Llave rechazada" : connected ? "Conectado" : hasKey ? "Falta conectar" : "Sin conectar"}
         </span>
-        <span className="truncate text-xs text-zinc-500">
+        <span className="truncate text-xs text-st-subtle">
           {rejected
             ? `intento ${ago(o.config.lastRejectAt)} · ver por qué`
             : connected
@@ -161,10 +161,10 @@ function StatusStrip({
           <span className="flex items-center gap-1.5">
             <Brain className="h-3.5 w-3.5" /> Memoria
           </span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-zinc-400" />
+          <ArrowUpRight className="h-3.5 w-3.5 text-st-subtle" />
         </span>
-        <span className="text-base font-semibold tabular-nums text-zinc-950">{o.stats.digests} lives</span>
-        <span className="truncate text-xs text-zinc-500">
+        <span className="text-base font-semibold tabular-nums text-st-ink">{o.stats.digests} lives</span>
+        <span className="truncate text-xs text-st-subtle">
           {o.memoryUpdatedAt ? `al día ${ago(o.memoryUpdatedAt)}` : "sin procesar"}
           {o.stats.pendingProfiles ? ` · ${o.stats.pendingProfiles} por leer` : ""}
         </span>
@@ -175,10 +175,10 @@ function StatusStrip({
           <span className="flex items-center gap-1.5">
             <Users className="h-3.5 w-3.5" /> Comunidad
           </span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-zinc-400" />
+          <ArrowUpRight className="h-3.5 w-3.5 text-st-subtle" />
         </span>
-        <span className="text-base font-semibold tabular-nums text-zinc-950">{number(o.stats.viewers)} personas</span>
-        <span className="truncate text-xs text-zinc-500">
+        <span className="text-base font-semibold tabular-nums text-st-ink">{number(o.stats.viewers)} personas</span>
+        <span className="truncate text-xs text-st-subtle">
           {o.stats.profiled} perfiles · {o.stats.lore} de lore
           {o.stats.optOut ? ` · ${o.stats.optOut} !olvidame` : ""}
         </span>

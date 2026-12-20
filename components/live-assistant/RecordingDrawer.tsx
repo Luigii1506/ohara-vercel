@@ -41,10 +41,10 @@ function FullLiveParts({ liveId, durationSec, day }: { liveId: string; durationS
   if (!durationSec) return null;
   const parts = Math.ceil(durationSec / PART_SEC);
   return (
-    <details className="group rounded-xl border border-zinc-200 bg-white">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-zinc-700">
+    <details className="group rounded-xl border border-st-border bg-st-surface">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold text-st-text">
         <span>Bajar el live completo a tu compu ({parts} partes de 20 min, mp4) · opcional: ya está guardado en Ohara</span>
-        <span className="text-zinc-400 transition group-open:rotate-180">▾</span>
+        <span className="text-st-subtle transition group-open:rotate-180">▾</span>
       </summary>
       <div className="grid grid-cols-2 gap-1.5 px-2 pb-2">
         {Array.from({ length: parts }, (_, i) => {
@@ -136,12 +136,12 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
   return (
     <BaseDrawer isOpen={isOpen} onClose={onClose} desktopModal desktopMaxWidth="max-w-4xl" maxHeight="94vh" fullScreenMobile>
       <div className="flex max-h-[calc(94dvh-2rem)] flex-col md:max-h-[calc(90vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
-        <header className="flex items-start gap-3 border-b border-zinc-100 px-4 pb-3 pt-1 sm:px-5">
+        <header className="flex items-start gap-3 border-b border-st-border-soft px-4 pb-3 pt-1 sm:px-5">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-zinc-950">
-              <Film className="h-4 w-4 text-zinc-500" /> Repetición del live
+            <h2 className="flex items-center gap-2 text-base font-semibold text-st-ink">
+              <Film className="h-4 w-4 text-st-subtle" /> Repetición del live
             </h2>
-            <span className="text-xs text-zinc-500">
+            <span className="text-xs text-st-subtle">
               {formatLongDay(live.startedAt)} · {formatTime(live.startedAt)} – {formatTime(live.endedAt)}
               {recording ? ` · ${archiveLabel(recording)}` : ""}
             </span>
@@ -159,16 +159,16 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
           ) : null}
           {!data ? (
             <div className="flex justify-center py-12">
-              <Loader2 className="h-5 w-5 animate-spin text-zinc-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-st-subtle" />
             </div>
           ) : !recording ? (
             <div className="flex flex-col gap-3">
-              <p className="text-sm text-zinc-600">
+              <p className="text-sm text-st-subtle">
                 Aún no tenemos el video de este live. Llega solo al abrir el portal de Palmstreet (Seller Hub) con la extensión activa.
               </p>
-              <details className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3">
-                <summary className="cursor-pointer text-xs font-semibold text-zinc-700">¿Tienes el link manual de Palmstreet?</summary>
-                <p className="mt-1.5 text-xs text-zinc-500">Pega el link de <b>Show performance → Ver repetición</b> (.m3u8):</p>
+              <details className="rounded-xl border border-st-border bg-st-hover/70 p-3">
+                <summary className="cursor-pointer text-xs font-semibold text-st-text">¿Tienes el link manual de Palmstreet?</summary>
+                <p className="mt-1.5 text-xs text-st-subtle">Pega el link de <b>Show performance → Ver repetición</b> (.m3u8):</p>
                 <div className="mt-2 flex flex-col gap-2 sm:flex-row">
                   <StudioInput
                     controlSize="sm"
@@ -184,7 +184,7 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
               </details>
             </div>
           ) : !isPlayable(recording) ? (
-            <p className="text-sm text-zinc-500">La repetición ya caducó en Palmstreet.</p>
+            <p className="text-sm text-st-subtle">La repetición ya caducó en Palmstreet.</p>
           ) : (
             <div className="flex flex-col gap-4 md:flex-row md:items-start">
               <div ref={playerRef} className="flex scroll-mt-2 flex-col gap-3 md:w-[360px] md:shrink-0">
@@ -212,17 +212,17 @@ export default function RecordingDrawer({ live, isOpen, onClose }: { live: LiveI
               </div>
 
               <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-st-subtle">
                   Órdenes ({data.orders.length}) · el clip es de cuando la despachaste
                 </span>
-                {data.orders.length === 0 ? <p className="text-sm text-zinc-400">Sin órdenes en este live.</p> : null}
+                {data.orders.length === 0 ? <p className="text-sm text-st-subtle">Sin órdenes en este live.</p> : null}
                 <ol className="flex flex-col gap-1.5">
                   {data.orders.map((order) => (
-                    <li key={order.id} className="flex items-center gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-2.5 py-2">
+                    <li key={order.id} className="flex items-center gap-2 rounded-lg border border-st-border/80 bg-st-hover/70 px-2.5 py-2">
                       <Avatar name={order.username} url={order.avatarUrl} size={28} />
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-sm font-semibold text-zinc-900">@{order.username}</span>
-                        <span className="truncate text-[11px] text-zinc-500">
+                        <span className="truncate text-sm font-semibold text-st-ink">@{order.username}</span>
+                        <span className="truncate text-[11px] text-st-subtle">
                           {order.openedAt ? `Despachada ${formatTime(order.openedAt)}` : "Sin despachar"} · {order.quantity > 1 ? `${order.quantity}× ` : ""}
                           {order.productName}
                         </span>

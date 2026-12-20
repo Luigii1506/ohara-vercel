@@ -371,17 +371,17 @@ const LiveVoiceClient = forwardRef<
         ? { tone: "emerald", title: target?.sandbox ? "Guardando en el sandbox" : "Guardando en el live", text: "Todo lo que digas queda con su hora junto al chat. Puedes cambiar de sección en Studio sin apagar el micrófono." }
         : { tone: "sky", title: "Escuchando · esperando el live", text: "Todavía no hay live al aire, así que esto no se guarda. En cuanto empiece el live se guarda solo." };
   const heroTone: Record<string, string> = {
-    slate: "border-zinc-200 bg-zinc-50 text-zinc-800",
-    amber: "border-amber-200 bg-amber-50 text-amber-900",
-    emerald: "border-emerald-200 bg-emerald-50 text-emerald-900",
-    sky: "border-sky-200 bg-sky-50 text-sky-900",
+    slate: "border-st-border bg-st-hover text-st-text",
+    amber: "border-st-warn-line bg-st-warn-soft text-st-warn-ink",
+    emerald: "border-st-ok-line bg-st-ok-soft text-st-ok-ink",
+    sky: "border-st-info-line bg-st-info-soft text-st-info-ink",
   };
 
   return (
     <StudioPage size="default">
       <StudioToolbar
         left={
-          <span className="text-xs text-zinc-500">
+          <span className="text-xs text-st-subtle">
             Lo que dices se transcribe y se guarda con su hora junto al chat para Ohara chan. También puedes prenderla en 1 clic desde el botón <b>Voz</b> arriba.
           </span>
         }
@@ -402,7 +402,7 @@ const LiveVoiceClient = forwardRef<
               <div className={`flex flex-col gap-1 rounded-xl border p-3.5 ${heroTone[hero.tone]}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   {running ? (
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${live && settings.save ? "animate-pulse bg-emerald-500" : "bg-sky-500"}`} />
+                    <span className={`h-2 w-2 shrink-0 rounded-full ${live && settings.save ? "animate-pulse bg-st-ok-dot" : "bg-st-info-dot"}`} />
                   ) : null}
                   <span className="text-sm font-semibold">{hero.title}</span>
                 </div>
@@ -422,11 +422,11 @@ const LiveVoiceClient = forwardRef<
                   {starting ? "Preparando…" : running ? "Pausar" : session ? "Reanudar" : "Empezar a escuchar"}
                 </StudioButton>
                 <div className="flex w-full min-w-0 flex-1 flex-col gap-1.5">
-                  <div className="relative h-3 overflow-hidden rounded-full bg-zinc-100">
-                    <div className={`h-full rounded-full transition-[width] duration-75 ${level.speaking ? "bg-emerald-500" : "bg-zinc-400"}`} style={{ width: `${meter * 100}%` }} />
-                    <div className="absolute top-0 h-full w-0.5 bg-rose-500" style={{ left: `${mark * 100}%` }} title="Umbral de voz" />
+                  <div className="relative h-3 overflow-hidden rounded-full bg-st-muted">
+                    <div className={`h-full rounded-full transition-[width] duration-75 ${level.speaking ? "bg-st-ok-dot" : "bg-st-faint"}`} style={{ width: `${meter * 100}%` }} />
+                    <div className="absolute top-0 h-full w-0.5 bg-st-live-dot" style={{ left: `${mark * 100}%` }} title="Umbral de voz" />
                   </div>
-                  <span className="text-xs text-zinc-500">
+                  <span className="text-xs text-st-subtle">
                     {running ? (level.speaking ? "Escuchando voz…" : "Esperando que hables") : "Micrófono apagado"}
                   </span>
                 </div>
@@ -446,10 +446,10 @@ const LiveVoiceClient = forwardRef<
               ) : null}
 
               {whisperLoad ? (
-                <div className="flex flex-col gap-1.5 rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-900">
+                <div className="flex flex-col gap-1.5 rounded-lg border border-st-info-line bg-st-info-soft p-3 text-xs text-st-info-ink">
                   <span className="font-semibold">Descargando Whisper ({WHISPER_MODELS[settings.whisperModel].size}, solo la primera vez)…</span>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-sky-100">
-                    <div className="h-full bg-sky-500 transition-all" style={{ width: `${whisperLoad.percent}%` }} />
+                  <div className="h-1.5 overflow-hidden rounded-full bg-st-info-soft">
+                    <div className="h-full bg-st-info-dot transition-all" style={{ width: `${whisperLoad.percent}%` }} />
                   </div>
                   <span>{whisperLoad.label}</span>
                 </div>
@@ -479,8 +479,8 @@ const LiveVoiceClient = forwardRef<
                 </StudioBanner>
               ) : null}
 
-              <p className="flex items-start gap-2 text-xs text-zinc-500">
-                <Headphones className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
+              <p className="flex items-start gap-2 text-xs text-st-subtle">
+                <Headphones className="mt-0.5 h-3.5 w-3.5 shrink-0 text-st-subtle" />
                 Usa audífonos para Ohara chan (si su voz sale por bocinas se transcribe como si fueras tú). Puedes cambiar de sección dentro de Studio sin apagar la voz.
               </p>
             </StudioCardBody>
@@ -494,19 +494,19 @@ const LiveVoiceClient = forwardRef<
             />
             <StudioCardBody>
               {!items.length && !status?.recent.length ? (
-                <p className="py-8 text-center text-xs text-zinc-400">Cuando empieces a escuchar, aquí aparece cada frase con su hora.</p>
+                <p className="py-8 text-center text-xs text-st-subtle">Cuando empieces a escuchar, aquí aparece cada frase con su hora.</p>
               ) : (
                 <ul className="flex flex-col gap-1.5">
                   {items.length
                     ? items.map((item) => (
-                        <li key={item.id} className={`flex items-start gap-3 rounded-lg border px-3 py-2 ${item.state === "error" ? "border-rose-200 bg-rose-50" : "border-zinc-100 bg-zinc-50/70"}`}>
+                        <li key={item.id} className={`flex items-start gap-3 rounded-lg border px-3 py-2 ${item.state === "error" ? "border-st-live-line bg-st-live-soft" : "border-st-border-soft bg-st-hover/70"}`}>
                           <TimePair spoken={item.spokenAt} chat={item.chatAt} />
                           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                            <span className={`whitespace-pre-line break-words text-sm ${item.text ? "text-zinc-900" : "italic text-zinc-400"}`}>
+                            <span className={`whitespace-pre-line break-words text-sm ${item.text ? "text-st-ink" : "italic text-st-subtle"}`}>
                               {item.text ??
                                 (item.state === "cola" ? "En cola…" : item.state === "transcribiendo" ? "Transcribiendo…" : item.state === "vacío" ? "(no se entendió voz)" : item.error)}
                             </span>
-                            <span className="text-[11px] tabular-nums text-zinc-400">
+                            <span className="text-[11px] tabular-nums text-st-subtle">
                               {item.engine === "gemini" ? "Gemini" : "Whisper"} · {(item.durationMs / 1000).toFixed(1)} s{item.ms ? ` · listo en ${(item.ms / 1000).toFixed(1)} s` : ""}
                             </span>
                           </div>
@@ -528,9 +528,9 @@ const LiveVoiceClient = forwardRef<
                         const p = (row.payload ?? {}) as { spokenAt?: string; engine?: string };
                         const chat = new Date(row.createdAt).getTime();
                         return (
-                          <li key={row.id} className="flex items-start gap-3 rounded-lg border border-zinc-100 bg-zinc-50/70 px-3 py-2">
+                          <li key={row.id} className="flex items-start gap-3 rounded-lg border border-st-border-soft bg-st-hover/70 px-3 py-2">
                             <TimePair spoken={p.spokenAt ? new Date(p.spokenAt).getTime() : chat} chat={chat} />
-                            <span className="min-w-0 flex-1 break-words text-sm text-zinc-900">{row.text}</span>
+                            <span className="min-w-0 flex-1 break-words text-sm text-st-ink">{row.text}</span>
                           </li>
                         );
                       })}
@@ -548,7 +548,7 @@ const LiveVoiceClient = forwardRef<
           />
           <StudioCardBody className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <span className="text-xs font-medium text-zinc-600">Motor (pausa primero para cambiarlo)</span>
+              <span className="text-xs font-medium text-st-subtle">Motor (pausa primero para cambiarlo)</span>
               <div className="flex flex-col gap-2">
                 <EngineCard
                   active={settings.engine === "gemini"}
@@ -577,7 +577,7 @@ const LiveVoiceClient = forwardRef<
 
             {settings.engine === "whisper" ? (
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium text-zinc-600">Modelo de Whisper</span>
+                <span className="text-xs font-medium text-st-subtle">Modelo de Whisper</span>
                 <div className="grid gap-1.5">
                   {(Object.keys(WHISPER_MODELS) as WhisperModel[]).map((key) => {
                     const m = WHISPER_MODELS[key];
@@ -589,11 +589,11 @@ const LiveVoiceClient = forwardRef<
                         disabled={running || blocked}
                         onClick={() => update({ whisperModel: key })}
                         className={`flex flex-col gap-0.5 rounded-lg border p-2.5 text-left text-xs transition-colors disabled:opacity-40 ${
-                          settings.whisperModel === key ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 hover:border-zinc-300"
+                          settings.whisperModel === key ? "border-st-primary bg-st-primary text-st-on-primary" : "border-st-border hover:border-st-subtle/40"
                         }`}
                       >
                         <span className="font-semibold">{m.label}</span>
-                        <span className={settings.whisperModel === key ? "text-zinc-300" : "text-zinc-500"}>
+                        <span className={settings.whisperModel === key ? "text-st-on-primary/70" : "text-st-subtle"}>
                           {m.size} · {blocked ? "tu compu no lo soporta" : m.note}
                         </span>
                       </button>
@@ -604,7 +604,7 @@ const LiveVoiceClient = forwardRef<
             ) : null}
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-zinc-600">Micrófono</span>
+              <span className="text-xs font-medium text-st-subtle">Micrófono</span>
               <StudioSelect
                 value={settings.deviceId}
                 disabled={running}
@@ -617,32 +617,32 @@ const LiveVoiceClient = forwardRef<
                   </option>
                 ))}
               </StudioSelect>
-              <span className="text-[11px] text-zinc-400">El mismo que usas en OBS.</span>
+              <span className="text-[11px] text-st-subtle">El mismo que usas en OBS.</span>
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="flex justify-between text-xs font-medium text-zinc-600">
+              <span className="flex justify-between text-xs font-medium text-st-subtle">
                 <span>Sensibilidad</span>
-                <span className="tabular-nums text-zinc-900">{settings.sensitivity}</span>
+                <span className="tabular-nums text-st-ink">{settings.sensitivity}</span>
               </span>
-              <input type="range" min={1} max={10} value={settings.sensitivity} onChange={(e) => update({ sensitivity: Number(e.target.value) })} className="accent-zinc-900" />
-              <span className="text-[11px] text-zinc-400">Si agarra ruido, bájala; si se come palabras, súbela.</span>
+              <input type="range" min={1} max={10} value={settings.sensitivity} onChange={(e) => update({ sensitivity: Number(e.target.value) })} className="accent-st-ink" />
+              <span className="text-[11px] text-st-subtle">Si agarra ruido, bájala; si se come palabras, súbela.</span>
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="flex justify-between text-xs font-medium text-zinc-600">
+              <span className="flex justify-between text-xs font-medium text-st-subtle">
                 <span>Retraso del stream</span>
-                <span className="tabular-nums text-zinc-900">{settings.delaySec} s</span>
+                <span className="tabular-nums text-st-ink">{settings.delaySec} s</span>
               </span>
-              <input type="range" min={0} max={20} value={settings.delaySec} onChange={(e) => update({ delaySec: Number(e.target.value) })} className="accent-zinc-900" />
-              <span className="text-[11px] text-zinc-400">Cuánto tarda el chat en escucharte.</span>
+              <input type="range" min={0} max={20} value={settings.delaySec} onChange={(e) => update({ delaySec: Number(e.target.value) })} className="accent-st-ink" />
+              <span className="text-[11px] text-st-subtle">Cuánto tarda el chat en escucharte.</span>
             </label>
 
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-zinc-200 bg-zinc-50/70 p-3">
-              <input type="checkbox" className="mt-0.5 accent-zinc-900" checked={!settings.save} onChange={(e) => update({ save: !e.target.checked })} />
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-st-border bg-st-hover/70 p-3">
+              <input type="checkbox" className="mt-0.5 accent-st-ink" checked={!settings.save} onChange={(e) => update({ save: !e.target.checked })} />
               <span className="flex flex-col">
-                <span className="text-xs font-semibold text-zinc-900">Modo prueba</span>
-                <span className="text-[11px] text-zinc-500">Transcribe pero no guarda nada, aunque haya live.</span>
+                <span className="text-xs font-semibold text-st-ink">Modo prueba</span>
+                <span className="text-[11px] text-st-subtle">Transcribe pero no guarda nada, aunque haya live.</span>
               </span>
             </label>
           </StudioCardBody>
@@ -670,8 +670,8 @@ function formatElapsed(ms: number) {
 function TimePair({ spoken, chat }: { spoken: number; chat: number }) {
   return (
     <span className="flex w-[72px] shrink-0 flex-col pt-0.5 font-mono text-[11px] leading-tight">
-      <span className="text-zinc-600">{timeFmt.format(new Date(spoken))}</span>
-      <span className="text-zinc-400">→ {timeFmt.format(new Date(chat))}</span>
+      <span className="text-st-subtle">{timeFmt.format(new Date(spoken))}</span>
+      <span className="text-st-subtle">→ {timeFmt.format(new Date(chat))}</span>
     </span>
   );
 }
@@ -689,11 +689,11 @@ function HowTo() {
       <StudioCardBody className="flex flex-col gap-3">
         <ol className="grid gap-2.5 sm:grid-cols-2">
           {steps.map(([title, text], i) => (
-            <li key={title} className="flex gap-2.5 rounded-lg border border-zinc-200/80 bg-zinc-50/70 p-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-zinc-900 text-xs font-semibold text-white">{i + 1}</span>
+            <li key={title} className="flex gap-2.5 rounded-lg border border-st-border/80 bg-st-hover/70 p-3">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-st-primary text-xs font-semibold text-st-on-primary">{i + 1}</span>
               <span className="flex flex-col gap-0.5">
-                <span className="text-xs font-semibold text-zinc-950">{title}</span>
-                <span className="text-xs text-zinc-600">{text}</span>
+                <span className="text-xs font-semibold text-st-ink">{title}</span>
+                <span className="text-xs text-st-subtle">{text}</span>
               </span>
             </li>
           ))}
@@ -724,14 +724,14 @@ function EngineCard({
       disabled={disabled}
       onClick={onClick}
       className={`flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors disabled:cursor-not-allowed ${
-        active ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 hover:border-zinc-300 disabled:opacity-50"
+        active ? "border-st-primary bg-st-primary text-st-on-primary" : "border-st-border hover:border-st-subtle/40 disabled:opacity-50"
       }`}
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0" />
       <span className="flex flex-col gap-0.5">
         <span className="text-xs font-semibold">{title}</span>
         {lines.map((line) => (
-          <span key={line} className={`text-[11px] ${active ? "text-zinc-300" : "text-zinc-500"}`}>
+          <span key={line} className={`text-[11px] ${active ? "text-st-on-primary/65" : "text-st-subtle"}`}>
             {line}
           </span>
         ))}

@@ -423,7 +423,7 @@ const MOBILE_TABS: { key: MobileTab; tab: (typeof DESK_TABS)[number] }[] = [
 ];
 
 const FOCUS_RING =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15";
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-focus/15";
 
 function DeskSectionHeader({
   icon: Icon,
@@ -439,12 +439,12 @@ function DeskSectionHeader({
   return (
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-900 text-white shadow-sm">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-st-primary text-st-on-primary shadow-sm">
           <Icon className="h-5 w-5" />
         </span>
         <div className="flex min-w-0 flex-col">
-          <h2 className="text-lg font-bold leading-tight text-slate-900">{title}</h2>
-          <p className="truncate text-sm text-slate-500">{description}</p>
+          <h2 className="text-lg font-bold leading-tight text-st-ink">{title}</h2>
+          <p className="truncate text-sm text-st-subtle">{description}</p>
         </div>
       </div>
       {actions}
@@ -1215,10 +1215,10 @@ export default function LiveDeskClient({
     <div className="grid w-full gap-4 lg:grid-cols-2">
       {/* Columna izquierda: Efectos visuales + Sonidos rápidos */}
       <div className="flex flex-col gap-4">
-        <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <section className="rounded-xl border border-st-border bg-st-surface p-4 shadow-st-xs">
           <div className="mb-3 flex flex-col">
-            <h2 className="text-sm font-semibold text-zinc-950">Efectos en pantalla</h2>
-            <span className="text-xs text-zinc-500">Se disparan al instante sobre el overlay de OBS.</span>
+            <h2 className="text-sm font-semibold text-st-ink">Efectos en pantalla</h2>
+            <span className="text-xs text-st-subtle">Se disparan al instante sobre el overlay de OBS.</span>
           </div>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {[
@@ -1232,7 +1232,7 @@ export default function LiveDeskClient({
                 key={fx.key}
                 type="button"
                 onClick={fx.onClick}
-                className="flex flex-col items-center gap-1 rounded-lg border border-zinc-200 bg-zinc-50/70 py-3 text-zinc-800 transition-colors hover:border-zinc-300 hover:bg-zinc-100 active:scale-[0.98]"
+                className="flex flex-col items-center gap-1 rounded-lg border border-st-border bg-st-hover/70 py-3 text-st-text transition-colors hover:border-st-subtle/40 hover:bg-st-muted active:scale-[0.98]"
               >
                 <span className="text-xl leading-none">{fx.emoji}</span>
                 <span className="text-xs font-medium">{fx.label}</span>
@@ -1241,10 +1241,10 @@ export default function LiveDeskClient({
           </div>
         </section>
 
-        <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <section className="rounded-xl border border-st-border bg-st-surface p-4 shadow-st-xs">
           <div className="mb-3 flex flex-col">
-            <h2 className="text-sm font-semibold text-zinc-950">Sonidos rápidos</h2>
-            <span className="text-xs text-zinc-500">Suenan en OBS al hacer clic.</span>
+            <h2 className="text-sm font-semibold text-st-ink">Sonidos rápidos</h2>
+            <span className="text-xs text-st-subtle">Suenan en OBS al hacer clic.</span>
           </div>
           <div className="grid grid-cols-3 gap-2">
             {LIVE_OVERLAY_SFX.map((s) => (
@@ -1252,7 +1252,7 @@ export default function LiveDeskClient({
                 key={s.id}
                 type="button"
                 onClick={() => triggerSound(s.id)}
-                className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2.5 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-300 hover:bg-zinc-100 active:scale-[0.98]"
+                className="flex h-10 items-center justify-center gap-1.5 rounded-lg border border-st-border bg-st-hover/70 px-2.5 text-xs font-medium text-st-text transition-colors hover:border-st-subtle/40 hover:bg-st-muted active:scale-[0.98]"
               >
                 <span className="text-base leading-none">{s.emoji}</span>
                 <span className="truncate">{s.label}</span>
@@ -1263,11 +1263,11 @@ export default function LiveDeskClient({
       </div>
 
       {/* Columna derecha: Clips propios (audio / video) */}
-      <section className="flex flex-col rounded-xl border border-zinc-200 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      <section className="flex flex-col rounded-xl border border-st-border bg-st-surface p-4 shadow-st-xs">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex flex-col">
-            <h2 className="text-sm font-semibold text-zinc-950">Clips de audio y video</h2>
-            <span className="text-xs text-zinc-500">Sube tus propios sonidos (.mp3) o videos (.mp4) y dispáralos en 1 clic.</span>
+            <h2 className="text-sm font-semibold text-st-ink">Clips de audio y video</h2>
+            <span className="text-xs text-st-subtle">Sube tus propios sonidos (.mp3) o videos (.mp4) y dispáralos en 1 clic.</span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {videoActive ? (
@@ -1296,7 +1296,7 @@ export default function LiveDeskClient({
                   type="button"
                   onClick={() => triggerVideo(clip)}
                   disabled={actionLoading === `video-${clip.id}`}
-                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50/70 px-2.5 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-300 hover:bg-zinc-100 active:scale-[0.98] disabled:opacity-50"
+                  className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-st-border bg-st-hover/70 px-2.5 text-xs font-medium text-st-text transition-colors hover:border-st-subtle/40 hover:bg-st-muted active:scale-[0.98] disabled:opacity-50"
                 >
                   <span>{clip.emoji}</span>
                   <span className="truncate">{clip.label}</span>
@@ -1305,7 +1305,7 @@ export default function LiveDeskClient({
                   type="button"
                   onClick={() => removeVideoClip(clip.id)}
                   aria-label="Eliminar clip"
-                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-rose-500 text-xs font-semibold text-white shadow hover:bg-rose-600"
+                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-st-live-dot text-xs font-semibold text-st-on-strong shadow hover:bg-st-live-strong"
                 >
                   ×
                 </button>
@@ -1313,8 +1313,8 @@ export default function LiveDeskClient({
             ))}
           </div>
         ) : !showVideoEditor ? (
-          <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-zinc-200 bg-zinc-50/50 px-4 py-10 text-center">
-            <p className="text-xs text-zinc-500">
+          <div className="flex flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-st-border bg-st-hover/50 px-4 py-10 text-center">
+            <p className="text-xs text-st-subtle">
               Aún no tienes clips guardados. Pulsa “+ Agregar clip” para subir un audio o video.
             </p>
           </div>
@@ -1322,7 +1322,7 @@ export default function LiveDeskClient({
 
         {/* Editor / trimmer */}
         {showVideoEditor ? (
-          <div className="mt-3 space-y-2.5 border-t border-zinc-100 pt-3">
+          <div className="mt-3 space-y-2.5 border-t border-st-border-soft pt-3">
             <div className="flex gap-2">
               <input
                 value={vUrl}
@@ -1331,7 +1331,7 @@ export default function LiveDeskClient({
                 className={bracketInput}
               />
               <label
-                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 ${
+                className={`inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-st-border bg-st-surface px-3 text-xs font-medium text-st-text transition-colors hover:bg-st-hover ${
                   vUploading ? "pointer-events-none opacity-60" : ""
                 }`}
               >
@@ -1349,14 +1349,14 @@ export default function LiveDeskClient({
               </label>
             </div>
             {vUploadError ? (
-              <p className="text-xs font-medium text-rose-600">{vUploadError}</p>
+              <p className="text-xs font-medium text-st-live-ink">{vUploadError}</p>
             ) : null}
             {!vUrl.trim() ? (
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-st-subtle">
                 Sube un video o audio (mp3), o pega una URL directa (.mp4/.webm/.mp3) para recortarlo.
               </p>
             ) : /youtube\.com|youtu\.be/i.test(vUrl) ? (
-              <p className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs leading-snug text-rose-800">
+              <p className="rounded-lg border border-st-live-line bg-st-live-soft p-2 text-xs leading-snug text-st-live-ink">
                 Los enlaces de YouTube no son archivos de video. Descarga el clip y súbelo con “Subir”, o pega una URL directa .mp4/.webm.
               </p>
             ) : (
@@ -1385,11 +1385,11 @@ export default function LiveDeskClient({
                 className={`${bracketInput} px-1 text-center text-base`}
               />
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-600">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-st-subtle">
               <label className="flex items-center gap-1.5">
                 <input
                   type="checkbox"
-                  className="accent-zinc-900"
+                  className="accent-st-ink"
                   checked={vLoop}
                   onChange={(e) => setVLoop(e.target.checked)}
                 />
@@ -1398,7 +1398,7 @@ export default function LiveDeskClient({
               <label className="flex items-center gap-1.5">
                 <input
                   type="checkbox"
-                  className="accent-zinc-900"
+                  className="accent-st-ink"
                   checked={vMuted}
                   onChange={(e) => setVMuted(e.target.checked)}
                 />
@@ -1411,7 +1411,7 @@ export default function LiveDeskClient({
                   onChange={(e) =>
                     setVFit(e.target.value === "contain" ? "contain" : "cover")
                   }
-                  className="h-7 rounded-md border border-zinc-200 bg-white px-1.5 text-xs text-zinc-800"
+                  className="h-7 rounded-md border border-st-border bg-st-surface px-1.5 text-xs text-st-text"
                 >
                   <option value="cover">Llenar</option>
                   <option value="contain">Contener</option>
@@ -1469,21 +1469,21 @@ export default function LiveDeskClient({
   }, [runAction]);
 
   const bracketPanel = (
-    <section className="w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+    <section className="w-full overflow-hidden rounded-xl border border-st-border bg-st-surface shadow-st-xs">
       {/* Encabezado estándar de juego */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-st-border-soft px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-st-primary text-st-on-primary">
             <Trophy className="h-4 w-4" />
           </span>
           <div className="flex min-w-0 flex-col">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-zinc-950">Torneo (Bracket)</h2>
+              <h2 className="text-sm font-semibold text-st-ink">Torneo (Bracket)</h2>
               <StudioBadge tone={bracketActive ? "success" : "neutral"} dot>
                 {bracketActive ? "En pantalla" : "Oculto"}
               </StudioBadge>
             </div>
-            <span className="truncate text-xs text-zinc-500">
+            <span className="truncate text-xs text-st-subtle">
               Llave de 4 jugadores (Semifinales → Final → Campeón)
             </span>
           </div>
@@ -1496,20 +1496,20 @@ export default function LiveDeskClient({
           disabled={actionLoading === "bracket-active"}
           onClick={toggleBracket}
           className={`flex items-center gap-3 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:opacity-50 ${
-            bracketActive ? "border-emerald-200 bg-emerald-50/70" : "border-zinc-200 bg-zinc-50 hover:border-zinc-300"
+            bracketActive ? "border-st-ok-line bg-st-ok-soft/70" : "border-st-border bg-st-hover hover:border-st-subtle/40"
           }`}
         >
-          <span className="text-xs font-medium text-zinc-700">
+          <span className="text-xs font-medium text-st-text">
             {bracketActive ? "Visible en OBS" : "Mostrar en OBS"}
           </span>
           <span
             aria-hidden
             className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-              bracketActive ? "bg-emerald-600" : "bg-zinc-300"
+              bracketActive ? "bg-st-ok-strong" : "bg-st-faint/50"
             }`}
           >
             <span
-              className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${
+              className={`absolute top-0.5 h-4 w-4 rounded-full bg-st-surface shadow-sm transition-all ${
                 bracketActive ? "left-[18px]" : "left-0.5"
               }`}
             />
@@ -1518,18 +1518,18 @@ export default function LiveDeskClient({
       </div>
 
       {/* Guía rápida paso a paso */}
-      <div className="border-b border-zinc-100 bg-zinc-50/80 px-4 py-2 text-xs text-zinc-500">
-        <b className="font-medium text-zinc-700">Cómo funciona:</b> 1) Captura los 4 jugadores de Ronda 1 y el título · 2) Pulsa <b className="font-medium text-zinc-700">Actualizar bracket</b> para enviar los cambios a OBS · 3) Enciende «Mostrar en OBS» (cubre las cartas mientras está activo).
+      <div className="border-b border-st-border-soft bg-st-hover/80 px-4 py-2 text-xs text-st-subtle">
+        <b className="font-medium text-st-text">Cómo funciona:</b> 1) Captura los 4 jugadores de Ronda 1 y el título · 2) Pulsa <b className="font-medium text-st-text">Actualizar bracket</b> para enviar los cambios a OBS · 3) Enciende «Mostrar en OBS» (cubre las cartas mientras está activo).
       </div>
 
       {/* Cuerpo a ancho completo: árbol de llaves + configuración */}
       <div className="grid gap-4 p-4 lg:grid-cols-[1fr_280px]">
         <div className="grid gap-3 md:grid-cols-3">
           {/* Ronda 1 (Semifinales) */}
-          <div className="flex flex-col gap-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-3">
-            <span className="text-xs font-semibold text-zinc-700">1. Semifinales</span>
-            <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 bg-white p-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Cruce A</span>
+          <div className="flex flex-col gap-2.5 rounded-xl border border-st-border/80 bg-st-hover/50 p-3">
+            <span className="text-xs font-semibold text-st-text">1. Semifinales</span>
+            <div className="flex flex-col gap-1.5 rounded-lg border border-st-border bg-st-surface p-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-st-subtle">Cruce A</span>
               {[0, 1].map((i) => (
                 <input
                   key={i}
@@ -1540,8 +1540,8 @@ export default function LiveDeskClient({
                 />
               ))}
             </div>
-            <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 bg-white p-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Cruce B</span>
+            <div className="flex flex-col gap-1.5 rounded-lg border border-st-border bg-st-surface p-2">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-st-subtle">Cruce B</span>
               {[2, 3].map((i) => (
                 <input
                   key={i}
@@ -1555,10 +1555,10 @@ export default function LiveDeskClient({
           </div>
 
           {/* Final */}
-          <div className="flex flex-col justify-center gap-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-3">
-            <span className="text-xs font-semibold text-zinc-700">2. Gran Final</span>
-            <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-2.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Ganador A vs Ganador B</span>
+          <div className="flex flex-col justify-center gap-2.5 rounded-xl border border-st-border/80 bg-st-hover/50 p-3">
+            <span className="text-xs font-semibold text-st-text">2. Gran Final</span>
+            <div className="flex flex-col gap-2 rounded-lg border border-st-border bg-st-surface p-2.5">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-st-subtle">Ganador A vs Ganador B</span>
               {[0, 1].map((i) => (
                 <input
                   key={i}
@@ -1572,10 +1572,10 @@ export default function LiveDeskClient({
           </div>
 
           {/* Campeón */}
-          <div className="flex flex-col justify-center gap-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-3">
-            <span className="text-xs font-semibold text-zinc-700">3. Campeón</span>
-            <div className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 bg-white p-2.5">
-              <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">Ganador del torneo</span>
+          <div className="flex flex-col justify-center gap-2.5 rounded-xl border border-st-border/80 bg-st-hover/50 p-3">
+            <span className="text-xs font-semibold text-st-text">3. Campeón</span>
+            <div className="flex flex-col gap-1.5 rounded-lg border border-st-border bg-st-surface p-2.5">
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-st-subtle">Ganador del torneo</span>
               <input
                 value={bracketForm.champion}
                 onChange={(e) =>
@@ -1589,10 +1589,10 @@ export default function LiveDeskClient({
         </div>
 
         {/* Columna derecha: título + guardar/limpiar */}
-        <div className="flex flex-col gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-3.5">
-          <span className="text-xs font-semibold text-zinc-700">Encabezado del overlay</span>
+        <div className="flex flex-col gap-3 rounded-xl border border-st-border/80 bg-st-hover/50 p-3.5">
+          <span className="text-xs font-semibold text-st-text">Encabezado del overlay</span>
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-zinc-500">Título</span>
+            <span className="text-[11px] font-medium text-st-subtle">Título</span>
             <input
               value={bracketForm.title}
               onChange={(e) =>
@@ -1603,7 +1603,7 @@ export default function LiveDeskClient({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[11px] font-medium text-zinc-500">Subtítulo</span>
+            <span className="text-[11px] font-medium text-st-subtle">Subtítulo</span>
             <input
               value={bracketForm.subtitle}
               onChange={(e) =>
@@ -1794,7 +1794,7 @@ export default function LiveDeskClient({
   // número (daño vs. curación vs. HP de escudo vs. segundos, etc.).
   const battleField = (label: string, input: React.ReactNode) => (
     <div className="flex w-24 shrink-0 flex-col gap-1">
-      <span className="text-[11px] font-medium leading-tight text-zinc-500">{label}</span>
+      <span className="text-[11px] font-medium leading-tight text-st-subtle">{label}</span>
       {input}
     </div>
   );
@@ -1806,7 +1806,7 @@ export default function LiveDeskClient({
   ) => (
     <>
       <div className="flex w-40 shrink-0 flex-col gap-1">
-        <span className="text-[11px] font-medium leading-tight text-zinc-500">Poder</span>
+        <span className="text-[11px] font-medium leading-tight text-st-subtle">Poder</span>
         <select
           value={row.kind}
           onChange={(e) => onChange({ ...row, kind: e.target.value as BattlePowerKind })}
@@ -1874,7 +1874,7 @@ export default function LiveDeskClient({
         type="button"
         onClick={onRemove}
         aria-label="Quitar"
-        className="flex h-9 w-9 shrink-0 items-center justify-center self-end rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-rose-600"
+        className="flex h-9 w-9 shrink-0 items-center justify-center self-end rounded-lg text-st-subtle transition-colors hover:bg-st-muted hover:text-st-live-ink"
       >
         <X className="h-4 w-4" />
       </button>
@@ -1882,21 +1882,21 @@ export default function LiveDeskClient({
   );
 
   const battlePanel = (
-    <section className="w-full overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+    <section className="w-full overflow-hidden rounded-xl border border-st-border bg-st-surface shadow-st-xs">
       {/* Encabezado estándar de juego */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-st-border-soft px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-st-primary text-st-on-primary">
             <Swords className="h-4 w-4" />
           </span>
           <div className="flex min-w-0 flex-col">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-zinc-950">Batalla por equipos</h2>
+              <h2 className="text-sm font-semibold text-st-ink">Batalla por equipos</h2>
               <StudioBadge tone={battleActive ? "live" : "neutral"} dot>
                 {battleActive ? "Ronda en curso" : "Detenida"}
               </StudioBadge>
             </div>
-            <span className="truncate text-xs text-zinc-500">
+            <span className="truncate text-xs text-st-subtle">
               Dinámica interactiva por equipos con comentarios y regalos de TikTok LIVE
             </span>
           </div>
@@ -1923,8 +1923,8 @@ export default function LiveDeskClient({
       </div>
 
       {/* Guía rápida paso a paso */}
-      <div className="border-b border-zinc-100 bg-zinc-50/80 px-4 py-2 text-xs text-zinc-500">
-        <b className="font-medium text-zinc-700">Cómo funciona:</b> 1) Define los 2 equipos, sus palabras clave y los poderes por regalo · 2) Pulsa <b className="font-medium text-zinc-700">Iniciar ronda</b> (guarda tu configuración y arranca el combate) · 3) Los espectadores se unen escribiendo la palabra clave en el chat.
+      <div className="border-b border-st-border-soft bg-st-hover/80 px-4 py-2 text-xs text-st-subtle">
+        <b className="font-medium text-st-text">Cómo funciona:</b> 1) Define los 2 equipos, sus palabras clave y los poderes por regalo · 2) Pulsa <b className="font-medium text-st-text">Iniciar ronda</b> (guarda tu configuración y arranca el combate) · 3) Los espectadores se unen escribiendo la palabra clave en el chat.
       </div>
 
       {/* Cuerpo a ancho completo en 2 columnas */}
@@ -1932,22 +1932,22 @@ export default function LiveDeskClient({
         {/* Columna izquierda: marcador + prueba + equipos y reglas */}
         <div className="flex flex-col gap-4">
           {state.battle.roundStartedAt ? (
-            <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5">
-              <span className="mb-2 block text-xs font-semibold text-zinc-700">Marcador actual</span>
+            <div className="rounded-xl border border-st-border bg-st-hover/70 p-3.5">
+              <span className="mb-2 block text-xs font-semibold text-st-text">Marcador actual</span>
               <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-0.5 rounded-lg border border-zinc-200 bg-white p-2.5 text-xs text-zinc-600">
-                  <span className="text-sm font-semibold text-zinc-950">{state.battle.teamAName}</span>
+                <div className="flex flex-col gap-0.5 rounded-lg border border-st-border bg-st-surface p-2.5 text-xs text-st-subtle">
+                  <span className="text-sm font-semibold text-st-ink">{state.battle.teamAName}</span>
                   <span className="tabular-nums">❤️ {battleOutcome.teamAHp} HP</span>
                   <span className="tabular-nums">{battleOutcome.teamAAlive} vivos · {battleOutcome.teamAKills} kills</span>
                 </div>
-                <div className="flex flex-col gap-0.5 rounded-lg border border-zinc-200 bg-white p-2.5 text-xs text-zinc-600">
-                  <span className="text-sm font-semibold text-zinc-950">{state.battle.teamBName}</span>
+                <div className="flex flex-col gap-0.5 rounded-lg border border-st-border bg-st-surface p-2.5 text-xs text-st-subtle">
+                  <span className="text-sm font-semibold text-st-ink">{state.battle.teamBName}</span>
                   <span className="tabular-nums">❤️ {battleOutcome.teamBHp} HP</span>
                   <span className="tabular-nums">{battleOutcome.teamBAlive} vivos · {battleOutcome.teamBKills} kills</span>
                 </div>
               </div>
               {battleOutcome.ended ? (
-                <p className="mt-2 text-xs font-semibold text-emerald-700">
+                <p className="mt-2 text-xs font-semibold text-st-ok-ink">
                   {battleOutcome.winner
                     ? `Ganó ${battleOutcome.winner === "A" ? state.battle.teamAName : state.battle.teamBName}`
                     : "Empate"}
@@ -1957,10 +1957,10 @@ export default function LiveDeskClient({
           ) : null}
 
           {battleActive ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 p-3.5">
+            <div className="flex flex-col gap-3 rounded-xl border border-dashed border-st-subtle/40 bg-st-hover/70 p-3.5">
               <div>
-                <span className="text-xs font-semibold text-zinc-900">Simulador en vivo</span>
-                <p className="mt-0.5 text-[11px] leading-snug text-zinc-500">
+                <span className="text-xs font-semibold text-st-ink">Simulador en vivo</span>
+                <p className="mt-0.5 text-[11px] leading-snug text-st-subtle">
                   Agrega bots a cada equipo y dispara cualquier poder con un clic para probar animaciones sin esperar regalos reales.
                 </p>
               </div>
@@ -1991,7 +1991,7 @@ export default function LiveDeskClient({
               {rosterEntries.length > 0 ? (
                 <>
                   <label className="flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-zinc-500">Actuar como</span>
+                    <span className="text-[11px] font-medium text-st-subtle">Actuar como</span>
                     <select
                       value={testActor}
                       onChange={(e) => setTestActor(e.target.value)}
@@ -2020,7 +2020,7 @@ export default function LiveDeskClient({
                   </div>
                 </>
               ) : (
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-st-subtle">
                   Agrega al menos un jugador a un equipo para probar los poderes.
                 </p>
               )}
@@ -2028,11 +2028,11 @@ export default function LiveDeskClient({
           ) : null}
 
           {/* Equipos y reglas */}
-          <div className="flex flex-col gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/40 p-3.5">
-            <span className="text-xs font-semibold text-zinc-700">Equipos y reglas</span>
+          <div className="flex flex-col gap-3 rounded-xl border border-st-border/80 bg-st-hover/40 p-3.5">
+            <span className="text-xs font-semibold text-st-text">Equipos y reglas</span>
             <div className="grid grid-cols-2 gap-2.5">
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-zinc-500">Equipo A</span>
+                <span className="text-[11px] font-medium text-st-subtle">Equipo A</span>
                 <input
                   value={battleForm.teamAName}
                   onChange={(e) => setBattleForm((f) => ({ ...f, teamAName: e.target.value }))}
@@ -2041,7 +2041,7 @@ export default function LiveDeskClient({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-zinc-500">Equipo B</span>
+                <span className="text-[11px] font-medium text-st-subtle">Equipo B</span>
                 <input
                   value={battleForm.teamBName}
                   onChange={(e) => setBattleForm((f) => ({ ...f, teamBName: e.target.value }))}
@@ -2050,7 +2050,7 @@ export default function LiveDeskClient({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-zinc-500">Palabra clave A</span>
+                <span className="text-[11px] font-medium text-st-subtle">Palabra clave A</span>
                 <input
                   value={battleForm.teamAKeyword}
                   onChange={(e) => setBattleForm((f) => ({ ...f, teamAKeyword: e.target.value }))}
@@ -2059,7 +2059,7 @@ export default function LiveDeskClient({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-zinc-500">Palabra clave B</span>
+                <span className="text-[11px] font-medium text-st-subtle">Palabra clave B</span>
                 <input
                   value={battleForm.teamBKeyword}
                   onChange={(e) => setBattleForm((f) => ({ ...f, teamBKeyword: e.target.value }))}
@@ -2068,7 +2068,7 @@ export default function LiveDeskClient({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-zinc-500">HP inicial</span>
+                <span className="text-[11px] font-medium text-st-subtle">HP inicial</span>
                 <input
                   type="number"
                   min={1}
@@ -2078,7 +2078,7 @@ export default function LiveDeskClient({
                 />
               </label>
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-zinc-500">Modo de victoria</span>
+                <span className="text-[11px] font-medium text-st-subtle">Modo de victoria</span>
                 <select
                   value={battleForm.winMode}
                   onChange={(e) =>
@@ -2099,7 +2099,7 @@ export default function LiveDeskClient({
 
             {battleForm.winMode === "timed" ? (
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-zinc-500">Duración (minutos)</span>
+                <span className="text-[11px] font-medium text-st-subtle">Duración (minutos)</span>
                 <input
                   type="number"
                   min={1}
@@ -2111,7 +2111,7 @@ export default function LiveDeskClient({
             ) : null}
             {battleForm.winMode === "firstToKills" ? (
               <label className="flex flex-col gap-1">
-                <span className="text-[11px] font-medium text-zinc-500">Kills para ganar</span>
+                <span className="text-[11px] font-medium text-st-subtle">Kills para ganar</span>
                 <input
                   type="number"
                   min={1}
@@ -2122,13 +2122,13 @@ export default function LiveDeskClient({
               </label>
             ) : null}
 
-            <div className="border-t border-zinc-200/80 pt-2.5">
-              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-700">
+            <div className="border-t border-st-border/80 pt-2.5">
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-st-text">
                 <input
                   type="checkbox"
                   checked={battleForm.autoFireEnabled}
                   onChange={(e) => setBattleForm((f) => ({ ...f, autoFireEnabled: e.target.checked }))}
-                  className="h-4 w-4 accent-zinc-900"
+                  className="h-4 w-4 accent-st-ink"
                 />
                 Auto-ataque continuo (evita que la arena quede congelada sin regalos)
               </label>
@@ -2137,14 +2137,14 @@ export default function LiveDeskClient({
                   <button
                     type="button"
                     onClick={() => setShowAutoFireAdvanced((v) => !v)}
-                    className="text-xs font-medium text-zinc-500 hover:text-zinc-900"
+                    className="text-xs font-medium text-st-subtle hover:text-st-ink"
                   >
                     {showAutoFireAdvanced ? "▾" : "▸"} Ajustes avanzados (cooldown / daño)
                   </button>
                   {showAutoFireAdvanced ? (
                     <div className="mt-2 grid grid-cols-2 gap-2">
                       <label className="flex flex-col gap-1">
-                        <span className="text-[11px] text-zinc-500">Cooldown (ms)</span>
+                        <span className="text-[11px] text-st-subtle">Cooldown (ms)</span>
                         <input
                           type="number"
                           min={100}
@@ -2155,7 +2155,7 @@ export default function LiveDeskClient({
                         />
                       </label>
                       <label className="flex flex-col gap-1">
-                        <span className="text-[11px] text-zinc-500">Daño por disparo</span>
+                        <span className="text-[11px] text-st-subtle">Daño por disparo</span>
                         <input
                           type="number"
                           min={1}
@@ -2174,9 +2174,9 @@ export default function LiveDeskClient({
 
         {/* Columna derecha: poderes por regalo + fondo */}
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/40 p-3.5">
+          <div className="flex flex-col gap-3 rounded-xl border border-st-border/80 bg-st-hover/40 p-3.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-zinc-700">Regalos → Poderes</span>
+              <span className="text-xs font-semibold text-st-text">Regalos → Poderes</span>
               <StudioButton
                 variant="secondary"
                 size="xs"
@@ -2212,7 +2212,7 @@ export default function LiveDeskClient({
                     ),
                   }));
                 return (
-                  <div key={i} className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-2.5">
+                  <div key={i} className="flex flex-col gap-2 rounded-lg border border-st-border bg-st-surface p-2.5">
                     <div className="flex min-w-0 flex-col gap-0.5">
                       {catalogReady ? (
                         <select
@@ -2239,7 +2239,7 @@ export default function LiveDeskClient({
                             placeholder="Nombre exacto del regalo"
                             className={battleInput}
                           />
-                          <span className="text-[11px] text-zinc-400">
+                          <span className="text-[11px] text-st-subtle">
                             Catálogo no disponible — escribe el nombre exacto del regalo
                           </span>
                         </>
@@ -2264,17 +2264,17 @@ export default function LiveDeskClient({
                 );
               })}
               {battleForm.giftPowerMap.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-zinc-200 bg-white px-3 py-4 text-center text-xs text-zinc-400">
+                <p className="rounded-lg border border-dashed border-st-border bg-st-surface px-3 py-4 text-center text-xs text-st-subtle">
                   Sin regalos asignados todavía. Pulsa “Agregar regalo” para vincular un regalo a un poder.
                 </p>
               ) : null}
             </div>
           </div>
 
-          <div className="flex flex-col gap-2 rounded-xl border border-zinc-200/80 bg-zinc-50/40 p-3.5">
-            <span className="text-xs font-semibold text-zinc-700">Fondo dedicado</span>
-            <span className="text-[11px] text-zinc-400">
-              Solo aplica en la ruta dedicada <code className="rounded bg-zinc-100 px-1 py-0.5">/overlay/{overlayToken}/battle</code>
+          <div className="flex flex-col gap-2 rounded-xl border border-st-border/80 bg-st-hover/40 p-3.5">
+            <span className="text-xs font-semibold text-st-text">Fondo dedicado</span>
+            <span className="text-[11px] text-st-subtle">
+              Solo aplica en la ruta dedicada <code className="rounded bg-st-muted px-1 py-0.5">/overlay/{overlayToken}/battle</code>
             </span>
             <div className="flex gap-2">
               <input
@@ -2284,7 +2284,7 @@ export default function LiveDeskClient({
                 className={battleInput}
               />
               <label
-                className={`inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 ${
+                className={`inline-flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-st-border bg-st-surface px-3 text-xs font-medium text-st-text transition-colors hover:bg-st-hover ${
                   battleBgUploading ? "pointer-events-none opacity-60" : ""
                 }`}
               >
@@ -2301,7 +2301,7 @@ export default function LiveDeskClient({
                 />
               </label>
             </div>
-            {battleBgError ? <p className="text-xs text-rose-600">{battleBgError}</p> : null}
+            {battleBgError ? <p className="text-xs text-st-live-ink">{battleBgError}</p> : null}
           </div>
         </div>
       </div>
@@ -2328,13 +2328,13 @@ export default function LiveDeskClient({
           <button
             type="button"
             onClick={() => toggleCard(item)}
-            className={`group relative w-full overflow-hidden rounded-xl border bg-white text-left shadow-sm transition ${
+            className={`group relative w-full overflow-hidden rounded-xl border bg-st-surface text-left shadow-sm transition ${
               isLive
-                ? "border-rose-500 ring-2 ring-rose-500"
-                : "border-slate-200 hover:-translate-y-0.5 hover:shadow-md"
+                ? "border-st-live-dot ring-2 ring-st-live-dot"
+                : "border-st-border hover:-translate-y-0.5 hover:shadow-md"
             }`}
           >
-            <div className="relative aspect-[2.5/3.5] bg-slate-100">
+            <div className="relative aspect-[2.5/3.5] bg-st-muted">
               {item.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -2344,13 +2344,13 @@ export default function LiveDeskClient({
                   loading="lazy"
                 />
               ) : (
-                <div className="flex h-full items-center justify-center text-[10px] uppercase tracking-wide text-slate-400">
+                <div className="flex h-full items-center justify-center text-[10px] uppercase tracking-wide text-st-subtle">
                   Sin imagen
                 </div>
               )}
               {isLive ? (
-                <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-full bg-st-live-strong px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-st-on-strong shadow">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-st-surface" />
                   En vivo
                 </span>
               ) : null}
@@ -2361,23 +2361,23 @@ export default function LiveDeskClient({
               ) : null}
             </div>
             <div className="p-1.5">
-              <div className="truncate text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+              <div className="truncate text-[10px] font-semibold uppercase tracking-wide text-st-subtle">
                 {item.code}
               </div>
-              <div className="truncate text-[11px] font-medium text-zinc-900">
+              <div className="truncate text-[11px] font-medium text-st-ink">
                 {item.name}
               </div>
               {item.alternateArt ? (
-                <div className="truncate text-[10px] text-zinc-400">
+                <div className="truncate text-[10px] text-st-subtle">
                   {item.alternateArt}
                 </div>
               ) : item.setTitle ? (
-                <div className="truncate text-[10px] text-zinc-400">
+                <div className="truncate text-[10px] text-st-subtle">
                   {item.setTitle}
                 </div>
               ) : null}
               {item.price != null ? (
-                <div className="mt-0.5 truncate text-[10px] font-semibold tabular-nums text-emerald-700">
+                <div className="mt-0.5 truncate text-[10px] font-semibold tabular-nums text-st-ok-ink">
                   {new Intl.NumberFormat("en-US", {
                     style: "currency",
                     currency: item.priceCurrency || "USD",
@@ -2397,10 +2397,10 @@ export default function LiveDeskClient({
               rel="noopener noreferrer"
               title="Abrir en TCGplayer"
               aria-label={`Abrir ${item.name} en TCGplayer`}
-              className="absolute right-1.5 top-1.5 z-10 inline-flex h-7 items-center gap-1 rounded-lg border border-orange-200 bg-white/95 px-1.5 shadow-sm transition hover:bg-orange-50"
+              className="absolute right-1.5 top-1.5 z-10 inline-flex h-7 items-center gap-1 rounded-lg border border-st-warn-line bg-st-surface/95 px-1.5 shadow-sm transition hover:bg-st-warn-soft"
             >
               <TcgplayerLogo className="h-3.5 w-auto" />
-              <ExternalLink className="h-3 w-3 text-orange-600" />
+              <ExternalLink className="h-3 w-3 text-st-warn-ink" />
             </a>
           ) : null}
           </div>
@@ -2438,7 +2438,7 @@ export default function LiveDeskClient({
     setSelected: (v: string[]) => void
   ) => (
     <div>
-      <div className="mb-1.5 text-[11px] font-medium text-zinc-500">
+      <div className="mb-1.5 text-[11px] font-medium text-st-subtle">
         {title}
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -2457,8 +2457,8 @@ export default function LiveDeskClient({
               }
               className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                 on
-                  ? "border-zinc-900 bg-zinc-900 text-white"
-                  : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50"
+                  ? "border-st-primary bg-st-primary text-st-on-primary"
+                  : "border-st-border bg-st-surface text-st-subtle hover:border-st-subtle/40 hover:bg-st-hover"
               }`}
             >
               {o.label}
@@ -2489,7 +2489,7 @@ export default function LiveDeskClient({
           <SlidersHorizontal className="h-3.5 w-3.5" />
           Filtros
           {anyFilter ? (
-            <span className="rounded bg-white/20 px-1.5 text-[11px] font-semibold tabular-nums">
+            <span className="rounded bg-st-on-primary/20 px-1.5 text-[11px] font-semibold tabular-nums">
               {fColors.length + fRarities.length + fCategories.length + fAltArts.length}
             </span>
           ) : null}
@@ -2501,7 +2501,7 @@ export default function LiveDeskClient({
         ) : null}
       </div>
       {showFilters ? (
-        <div className="mt-2.5 space-y-3 rounded-xl border border-zinc-200 bg-white p-3.5">
+        <div className="mt-2.5 space-y-3 rounded-xl border border-st-border bg-st-surface p-3.5">
           {filterGroup("Color", colorOptions, fColors, setFColors)}
           {filterGroup("Rareza", rarityOptions, fRarities, setFRarities)}
           {filterGroup("Categoría", categoryOptions, fCategories, setFCategories)}
@@ -2514,7 +2514,7 @@ export default function LiveDeskClient({
         </div>
       ) : null}
       {searchMode === "products" ? (
-        <div className="mt-2.5 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-500">
+        <div className="mt-2.5 rounded-lg border border-st-border bg-st-surface px-3 py-2 text-xs text-st-subtle">
           Productos usa el mismo overlay que cartas. Puedes mostrar sellados y
           otros productos con imagen, set y market price.
         </div>
@@ -2525,7 +2525,7 @@ export default function LiveDeskClient({
   const resultsFooter =
     renderedResults.length > 0 ? (
       <div className="mt-3 flex items-center justify-center gap-3 pb-2">
-        <span className="text-xs font-medium tabular-nums text-zinc-500">
+        <span className="text-xs font-medium tabular-nums text-st-subtle">
           {visibleCount}{" "}
           {searchMode === "cards"
             ? `carta${visibleCount === 1 ? "" : "s"}`
@@ -2556,11 +2556,11 @@ export default function LiveDeskClient({
     ) : null;
 
   const emptyOrLoading = isResultsLoading ? (
-    <div className="flex items-center justify-center gap-2 py-12 text-xs text-zinc-500">
+    <div className="flex items-center justify-center gap-2 py-12 text-xs text-st-subtle">
       <Loader2 className="h-4 w-4 animate-spin" /> Cargando cartas…
     </div>
   ) : (
-    <div className="rounded-xl border border-dashed border-zinc-200 bg-white px-4 py-12 text-center text-sm text-zinc-500">
+    <div className="rounded-xl border border-dashed border-st-border bg-st-surface px-4 py-12 text-center text-sm text-st-subtle">
       {searchMode === "cards"
         ? "No encontramos cartas con esos filtros."
         : "No encontramos productos con esos criterios."}
@@ -2587,12 +2587,12 @@ export default function LiveDeskClient({
 
   const drawerHeader = (title: string) => (
     <div className="flex shrink-0 items-center justify-between gap-3">
-      <span className="text-base font-bold text-slate-900">{title}</span>
+      <span className="text-base font-bold text-st-ink">{title}</span>
       <button
         type="button"
         onClick={() => setTabletDrawer(null)}
         aria-label="Cerrar"
-        className={`grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-100 ${FOCUS_RING}`}
+        className={`grid h-10 w-10 place-items-center rounded-xl border border-st-border bg-st-surface text-st-subtle transition hover:bg-st-muted ${FOCUS_RING}`}
       >
         <X className="h-5 w-5" />
       </button>
@@ -2601,21 +2601,21 @@ export default function LiveDeskClient({
 
   // Carta/producto en vivo: solo aparece cuando SÍ hay algo en OBS (cero espacio muerto).
   const liveCardChip = liveCard ? (
-    <div className="flex h-8 max-w-[260px] min-w-0 items-center gap-2 rounded-lg bg-zinc-900 pl-2.5 pr-1 text-white">
+    <div className="flex h-8 max-w-[260px] min-w-0 items-center gap-2 rounded-lg bg-st-primary pl-2.5 pr-1 text-st-on-primary">
       <span className="relative flex h-2 w-2 shrink-0">
-        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-60" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-500" />
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-st-live-dot opacity-60" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-st-live-dot" />
       </span>
       <span className="min-w-0 truncate text-xs font-medium">
         <span className="font-semibold tabular-nums">{liveCard.code}</span>
-        <span className="text-white/40"> · </span>
+        <span className="text-st-on-primary/40"> · </span>
         {liveCard.name}
       </span>
       <button
         type="button"
         onClick={() => runAction({ action: "clear_card" }, "clear")}
         aria-label="Quitar carta del overlay"
-        className={`ml-auto inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-white/10 px-1.5 text-[11px] font-medium transition-colors hover:bg-rose-600 ${FOCUS_RING}`}
+        className={`ml-auto inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-st-on-primary/10 px-1.5 text-[11px] font-medium transition-colors hover:bg-st-live-strong hover:text-st-on-strong ${FOCUS_RING}`}
       >
         <X className="h-3 w-3" />
         <span className="hidden 2xl:inline">Quitar</span>
@@ -2652,9 +2652,9 @@ export default function LiveDeskClient({
   );
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-zinc-50 text-zinc-950">
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-st-hover text-st-ink">
       {/* Header móvil/tablet (o standalone): en desktop embedded se fusiona con la barra de pestañas */}
-      <header className={`z-30 shrink-0 border-b border-zinc-200 bg-white ${embedded ? "xl:hidden" : ""}`}>
+      <header className={`z-30 shrink-0 border-b border-st-border bg-st-surface ${embedded ? "xl:hidden" : ""}`}>
         <div className="flex h-11 items-center gap-2 px-3 sm:px-4">
           {liveCardChip ? <div className="min-w-0 flex-1">{liveCardChip}</div> : <div className="flex-1" />}
           <div className="flex shrink-0 items-center gap-1.5">
@@ -2665,7 +2665,7 @@ export default function LiveDeskClient({
                 target="_blank"
                 rel="noreferrer"
                 title="Abrir vista previa del overlay"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 hover:text-zinc-950"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-st-border bg-st-surface px-2.5 text-xs font-medium text-st-text transition-colors hover:bg-st-hover hover:text-st-ink"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Ver overlay</span>
@@ -2676,14 +2676,14 @@ export default function LiveDeskClient({
       </header>
 
       {!overlayToken ? (
-        <div className="shrink-0 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-900">
+        <div className="shrink-0 border-b border-st-live-line bg-st-live-soft px-4 py-2 text-xs text-st-live-ink">
           Falta configurar <code className="font-semibold">{tokenEnvKey}</code> para habilitar el overlay.
         </div>
       ) : null}
 
       {/* ===================== DESKTOP (≥ xl) — barra única 44px + contenido ======== */}
       <div className="hidden min-h-0 flex-1 flex-col xl:flex">
-        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-zinc-200 bg-white px-4">
+        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-st-border bg-st-surface px-4">
           <nav role="tablist" aria-label="Secciones del overlay" className="flex h-full min-w-0 items-center gap-0.5 overflow-x-auto">
             {deskTabs.map((tab) => {
               const Icon = tab.icon;
@@ -2705,26 +2705,26 @@ export default function LiveDeskClient({
                   aria-selected={active}
                   onClick={() => setDesktopTab(tab.key)}
                   className={`relative inline-flex h-full shrink-0 items-center gap-1.5 px-2.5 text-[13px] font-medium transition-colors ${FOCUS_RING} ${
-                    active ? "font-semibold text-zinc-950" : "text-zinc-500 hover:text-zinc-900"
+                    active ? "font-semibold text-st-ink" : "text-st-subtle hover:text-st-ink"
                   }`}
                 >
-                  <Icon className={`h-3.5 w-3.5 ${active ? "text-zinc-900" : "text-zinc-400"}`} />
+                  <Icon className={`h-3.5 w-3.5 ${active ? "text-st-ink" : "text-st-subtle"}`} />
                   {tab.label}
                   {showPollLive ? (
-                    <span className="inline-flex items-center gap-1 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-sky-700">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-500" />
+                    <span className="inline-flex items-center gap-1 rounded bg-st-info-soft px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-st-info-ink">
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-st-info-dot" />
                       {activePollVotes}
                     </span>
                   ) : null}
                   {showGameLive ? (
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" title="Juego activo en OBS" />
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-st-ok-dot" title="Juego activo en OBS" />
                   ) : null}
                   {showCountersLive ? (
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" title="Contadores visibles en OBS" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-st-ok-dot" title="Contadores visibles en OBS" />
                   ) : null}
                   <span
                     className={`absolute inset-x-2 bottom-0 h-0.5 rounded-full transition-colors ${
-                      active ? "bg-zinc-950" : "bg-transparent"
+                      active ? "bg-st-primary" : "bg-transparent"
                     }`}
                   />
                 </button>
@@ -2742,7 +2742,7 @@ export default function LiveDeskClient({
                 target="_blank"
                 rel="noreferrer"
                 title="Abrir vista previa del overlay en otra pestaña"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 hover:text-zinc-950"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-st-border bg-st-surface px-2.5 text-xs font-medium text-st-text transition-colors hover:bg-st-hover hover:text-st-ink"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span className="hidden 2xl:inline">Ver overlay</span>
@@ -2791,7 +2791,7 @@ export default function LiveDeskClient({
                     <SlidersHorizontal className="h-3.5 w-3.5" />
                     Filtros
                     {fColors.length + fRarities.length + fCategories.length + fAltArts.length > 0 ? (
-                      <span className="rounded bg-white/20 px-1.5 text-[11px] font-semibold tabular-nums">
+                      <span className="rounded bg-st-on-primary/20 px-1.5 text-[11px] font-semibold tabular-nums">
                         {fColors.length + fRarities.length + fCategories.length + fAltArts.length}
                       </span>
                     ) : null}
@@ -2803,7 +2803,7 @@ export default function LiveDeskClient({
                   ) : null}
                 </div>
                 {showFilters ? (
-                  <div className="mb-3 space-y-3 rounded-xl border border-zinc-200 bg-white p-3.5">
+                  <div className="mb-3 space-y-3 rounded-xl border border-st-border bg-st-surface p-3.5">
                     {filterGroup("Color", colorOptions, fColors, setFColors)}
                     {filterGroup("Rareza", rarityOptions, fRarities, setFRarities)}
                     {filterGroup("Categoría", categoryOptions, fCategories, setFCategories)}
@@ -2811,7 +2811,7 @@ export default function LiveDeskClient({
                   </div>
                 ) : null}
                 {searchMode === "products" ? (
-                  <div className="mb-3 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-500">
+                  <div className="mb-3 rounded-lg border border-st-border bg-st-surface px-3 py-2 text-xs text-st-subtle">
                     Productos usa el mismo overlay que cartas. Puedes mostrar sellados y otros productos con imagen, set y market price.
                   </div>
                 ) : null}
@@ -2844,21 +2844,21 @@ export default function LiveDeskClient({
                       {
                         value: "duel",
                         label: "Duelo 1vs1",
-                        dot: state.duel?.active ? "bg-emerald-500 animate-pulse" : undefined,
+                        dot: state.duel?.active ? "bg-st-ok-dot animate-pulse" : undefined,
                       },
                       {
                         value: "color_break",
                         label: "Break de colores",
-                        dot: state.colorBreak?.active ? "bg-emerald-500 animate-pulse" : undefined,
+                        dot: state.colorBreak?.active ? "bg-st-ok-dot animate-pulse" : undefined,
                       },
                       {
                         value: "word",
                         label: "Adivina la palabra",
-                        dot: state.wordGame?.active ? "bg-emerald-500 animate-pulse" : undefined,
+                        dot: state.wordGame?.active ? "bg-st-ok-dot animate-pulse" : undefined,
                       },
                     ]}
                   />
-                  <span className="text-xs text-zinc-400">
+                  <span className="text-xs text-st-subtle">
                     Controla visibilidad desde «En OBS» o con el interruptor de cada juego
                   </span>
                 </div>
@@ -2912,7 +2912,7 @@ export default function LiveDeskClient({
               scroll lateral y snap, para que ningún contador quede cortado. */}
           <div className="grid min-h-0 flex-[0.42] auto-rows-[minmax(10rem,1fr)] grid-cols-3 gap-4 overflow-y-auto overscroll-contain lg:auto-cols-[minmax(13rem,1fr)] lg:grid-flow-col lg:grid-cols-none lg:grid-rows-1 lg:overflow-x-auto lg:overflow-y-hidden lg:snap-x lg:snap-mandatory">
             {state.counters.length === 0 ? (
-              <div className="col-span-full grid place-items-center rounded-3xl border border-dashed border-slate-300 bg-white/60 text-sm text-slate-500">
+              <div className="col-span-full grid place-items-center rounded-st-lg border border-dashed border-st-subtle/40 bg-st-surface/60 text-sm text-st-subtle">
                 Sin contadores — créalos en la pestaña Contadores (desktop o móvil)
               </div>
             ) : null}
@@ -2921,10 +2921,10 @@ export default function LiveDeskClient({
               return (
                 <div
                   key={counter.id}
-                  className="flex min-h-0 snap-start flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
+                  className="flex min-h-0 snap-start flex-col overflow-hidden rounded-st-lg border border-st-border bg-st-surface shadow-sm"
                 >
                   <div className="flex flex-1 flex-col items-center justify-center px-2">
-                    <span className="max-w-full truncate text-base font-black uppercase tracking-wide text-slate-400 lg:text-lg">
+                    <span className="max-w-full truncate text-base font-black uppercase tracking-wide text-st-subtle lg:text-lg">
                       {name}
                     </span>
                     <EditableCount
@@ -2936,10 +2936,10 @@ export default function LiveDeskClient({
                           `tset-${counter.id}`
                         )
                       }
-                      className="text-6xl font-black leading-none tabular-nums text-slate-900 lg:text-7xl"
+                      className="text-6xl font-black leading-none tabular-nums text-st-ink lg:text-7xl"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-px bg-slate-200">
+                  <div className="grid grid-cols-2 gap-px bg-st-border">
                     <button
                       type="button"
                       aria-label={`Restar ${name}`}
@@ -2950,7 +2950,7 @@ export default function LiveDeskClient({
                           `tminus-${counter.id}`
                         )
                       }
-                      className="flex h-16 items-center justify-center bg-white text-slate-700 active:bg-slate-100 disabled:opacity-25"
+                      className="flex h-16 items-center justify-center bg-st-surface text-st-text active:bg-st-muted disabled:opacity-25"
                     >
                       <Minus className="h-7 w-7" strokeWidth={2.5} />
                     </button>
@@ -2963,7 +2963,7 @@ export default function LiveDeskClient({
                           `tplus-${counter.id}`
                         )
                       }
-                      className="flex h-16 items-center justify-center bg-amber-400 text-slate-900 active:bg-amber-300"
+                      className="flex h-16 items-center justify-center bg-st-warn-dot text-st-ink active:bg-st-warn-line"
                     >
                       <Plus className="h-8 w-8" strokeWidth={2.5} />
                     </button>
@@ -3076,10 +3076,10 @@ export default function LiveDeskClient({
                 type="button"
                 onClick={a.onClick}
                 disabled={a.disabled}
-                className={`flex min-h-0 flex-col items-center justify-center gap-2 rounded-3xl border px-2 text-center shadow-sm transition active:scale-[0.98] disabled:opacity-40 ${FOCUS_RING} ${
+                className={`flex min-h-0 flex-col items-center justify-center gap-2 rounded-st-lg border px-2 text-center shadow-st-xs transition active:scale-[0.98] disabled:opacity-40 ${FOCUS_RING} ${
                   a.tone === "fuchsia"
-                    ? "border-transparent bg-gradient-to-br from-fuchsia-500 to-amber-400 text-white"
-                    : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+                    ? "border-transparent bg-st-gold text-st-on-gold"
+                    : "border-st-border bg-st-surface text-st-text hover:bg-st-hover"
                 }`}
               >
                 <span className="text-4xl leading-none lg:text-5xl">{a.emoji}</span>
@@ -3092,16 +3092,16 @@ export default function LiveDeskClient({
         {/* Drawer inferior: buscar carta o editar banner */}
         {tabletDrawer ? (
           <div
-            className="absolute inset-0 z-30 flex flex-col justify-end bg-slate-950/40 backdrop-blur-[2px]"
+            className="absolute inset-0 z-30 flex flex-col justify-end bg-black/40 backdrop-blur-[2px]"
             onClick={() => setTabletDrawer(null)}
           >
             <div
               role="dialog"
               aria-modal="true"
-              className="flex max-h-[90%] min-h-0 flex-col rounded-t-3xl bg-slate-50 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl"
+              className="flex max-h-[90%] min-h-0 flex-col rounded-t-3xl bg-st-hover p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="mx-auto mb-3 h-1.5 w-12 shrink-0 rounded-full bg-slate-300" />
+              <div className="mx-auto mb-3 h-1.5 w-12 shrink-0 rounded-full bg-st-faint/50" />
               {tabletDrawer === "search" ? (
                 <div className="flex min-h-0 flex-1 flex-col gap-3">
                   <div className="flex items-center gap-2">
@@ -3110,7 +3110,7 @@ export default function LiveDeskClient({
                       type="button"
                       onClick={() => setTabletDrawer(null)}
                       aria-label="Cerrar"
-                      className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-slate-200 bg-white text-slate-600 ${FOCUS_RING}`}
+                      className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-st-border bg-st-surface text-st-subtle ${FOCUS_RING}`}
                     >
                       <X className="h-5 w-5" />
                     </button>
@@ -3154,13 +3154,13 @@ export default function LiveDeskClient({
                     value={bannerText}
                     onChange={(e) => setBannerText(e.target.value)}
                     placeholder="Texto principal…"
-                    className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
+                    className="h-12 w-full rounded-2xl border border-st-border bg-st-surface px-4 text-base outline-none focus:border-st-warn-dot focus:ring-2 focus:ring-st-warn-line"
                   />
                   <input
                     value={bannerSubtitle}
                     onChange={(e) => setBannerSubtitle(e.target.value)}
                     placeholder="Subtítulo (opcional)"
-                    className="h-11 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-200"
+                    className="h-11 w-full rounded-2xl border border-st-border bg-st-surface px-4 text-base outline-none focus:border-st-warn-dot focus:ring-2 focus:ring-st-warn-line"
                   />
                   <button
                     type="button"
@@ -3169,7 +3169,7 @@ export default function LiveDeskClient({
                       showBanner();
                       setTabletDrawer(null);
                     }}
-                    className="h-12 rounded-2xl bg-slate-900 text-base font-bold text-white active:bg-slate-800 disabled:opacity-40"
+                    className="h-12 rounded-2xl bg-st-primary text-base font-bold text-st-on-primary active:bg-st-primary-hover disabled:opacity-40"
                   >
                     Mostrar banner
                   </button>
@@ -3185,7 +3185,7 @@ export default function LiveDeskClient({
           las pestañas van abajo (al alcance del pulgar, con safe-area). */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:hidden">
         {liveCard ? (
-          <div className="shrink-0 border-b border-slate-200 bg-white px-3 py-2">{liveCardChip}</div>
+          <div className="shrink-0 border-b border-st-border bg-st-surface px-3 py-2">{liveCardChip}</div>
         ) : null}
 
         {mobileTab === "counters" ? (
@@ -3199,7 +3199,7 @@ export default function LiveDeskClient({
               />
             </div>
             {/* Jugar (steppers) ↔ Gestionar (crear/editar/borrar). */}
-            <div className="grid shrink-0 grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1">
+            <div className="grid shrink-0 grid-cols-4 gap-1 rounded-2xl bg-st-muted p-1">
               {(
                 [
                   ["play", "Contar"],
@@ -3214,8 +3214,8 @@ export default function LiveDeskClient({
                   onClick={() => setMobileCountersMode(mode)}
                   className={`h-9 rounded-xl text-sm font-bold transition ${
                     mobileCountersMode === mode
-                      ? "bg-white text-slate-900 shadow-sm"
-                      : "text-slate-500"
+                      ? "bg-st-surface text-st-ink shadow-sm"
+                      : "text-st-subtle"
                   }`}
                 >
                   {label}
@@ -3264,7 +3264,7 @@ export default function LiveDeskClient({
                     <button
                       type="button"
                       onClick={() => setMobileCountersMode("manage")}
-                      className="flex flex-1 items-center justify-center rounded-3xl border border-dashed border-slate-300 text-sm font-semibold text-slate-500"
+                      className="flex flex-1 items-center justify-center rounded-st-lg border border-dashed border-st-subtle/40 text-sm font-semibold text-st-subtle"
                     >
                       Sin contadores — toca para crear uno
                     </button>
@@ -3277,7 +3277,7 @@ export default function LiveDeskClient({
                     return (
                       <div
                         key={counter.id}
-                        className="flex min-h-[96px] flex-1 items-center gap-3 rounded-3xl border border-slate-200 bg-white px-3 shadow-sm"
+                        className="flex min-h-[96px] flex-1 items-center gap-3 rounded-st-lg border border-st-border bg-st-surface px-3 shadow-sm"
                       >
                         <button
                           type="button"
@@ -3289,13 +3289,13 @@ export default function LiveDeskClient({
                           }
                           disabled={counter.value <= 0 || busy}
                           aria-label={`Restar ${name}`}
-                          className="grid h-[68px] w-[68px] shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-700 transition active:scale-95 active:bg-slate-200 disabled:opacity-25"
+                          className="grid h-[68px] w-[68px] shrink-0 place-items-center rounded-2xl bg-st-muted text-st-text transition active:scale-95 active:bg-st-border disabled:opacity-25"
                         >
                           <Minus className="h-8 w-8" strokeWidth={2.5} />
                         </button>
 
                         <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
-                          <span className="max-w-full truncate text-lg font-black uppercase leading-none tracking-wide text-slate-400">
+                          <span className="max-w-full truncate text-lg font-black uppercase leading-none tracking-wide text-st-subtle">
                             {name}
                           </span>
                           <EditableCount
@@ -3307,7 +3307,7 @@ export default function LiveDeskClient({
                                 `mset-${counter.id}`
                               )
                             }
-                            className="mt-1 text-6xl font-black leading-none tabular-nums text-slate-900"
+                            className="mt-1 text-6xl font-black leading-none tabular-nums text-st-ink"
                           />
                         </div>
 
@@ -3321,7 +3321,7 @@ export default function LiveDeskClient({
                           }
                           disabled={busy}
                           aria-label={`Sumar ${name}`}
-                          className="grid h-[76px] w-[88px] shrink-0 place-items-center rounded-2xl bg-amber-400 text-slate-900 shadow-sm transition active:scale-95 active:bg-amber-300 disabled:opacity-50"
+                          className="grid h-[76px] w-[88px] shrink-0 place-items-center rounded-2xl bg-st-warn-dot text-st-ink shadow-sm transition active:scale-95 active:bg-st-warn-line disabled:opacity-50"
                         >
                           <Plus className="h-10 w-10" strokeWidth={2.5} />
                         </button>
@@ -3333,7 +3333,7 @@ export default function LiveDeskClient({
                   <button
                     type="button"
                     onClick={() => runAction({ action: "reset_counters" }, "reset-all")}
-                    className="h-12 shrink-0 rounded-2xl border border-slate-200 bg-white text-sm font-bold text-slate-500 active:bg-slate-50"
+                    className="h-12 shrink-0 rounded-2xl border border-st-border bg-st-surface text-sm font-bold text-st-subtle active:bg-st-hover"
                   >
                     Reiniciar contadores
                   </button>
@@ -3352,9 +3352,9 @@ export default function LiveDeskClient({
               value={gameTab}
               onChange={setGameTab}
               options={[
-                { value: "duel", label: "Duelo 1vs1", dot: state.duel?.active ? "bg-emerald-500" : undefined },
-                { value: "color_break", label: "Break", dot: state.colorBreak?.active ? "bg-emerald-500" : undefined },
-                { value: "word", label: "Adivina", dot: state.wordGame?.active ? "bg-emerald-500" : undefined },
+                { value: "duel", label: "Duelo 1vs1", dot: state.duel?.active ? "bg-st-ok-dot" : undefined },
+                { value: "color_break", label: "Break", dot: state.colorBreak?.active ? "bg-st-ok-dot" : undefined },
+                { value: "word", label: "Adivina", dot: state.wordGame?.active ? "bg-st-ok-dot" : undefined },
               ]}
             />
             {gameTab === "duel" ? (
@@ -3402,7 +3402,7 @@ export default function LiveDeskClient({
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
-            <div className="sticky top-0 z-10 -mx-3 -mt-3 bg-zinc-50 px-3 pb-2 pt-3">
+            <div className="sticky top-0 z-10 -mx-3 -mt-3 bg-st-hover px-3 pb-2 pt-3">
               {searchInput}
             </div>
             {searchBody}
@@ -3413,7 +3413,7 @@ export default function LiveDeskClient({
         <nav
           role="tablist"
           aria-label="Secciones del Live Desk"
-          className={`grid shrink-0 ${mobileTabs.length === 6 ? "grid-cols-6" : "grid-cols-5"} border-t border-zinc-200 bg-white px-1 pb-[env(safe-area-inset-bottom)]`}
+          className={`grid shrink-0 ${mobileTabs.length === 6 ? "grid-cols-6" : "grid-cols-5"} border-t border-st-border bg-st-surface px-1 pb-[env(safe-area-inset-bottom)]`}
         >
           {mobileTabs.map(({ key, tab }) => {
             const Icon = tab.icon;
@@ -3426,7 +3426,7 @@ export default function LiveDeskClient({
                 aria-selected={active}
                 onClick={() => setMobileTab(key)}
                 className={`flex h-14 min-w-0 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors ${FOCUS_RING} ${
-                  active ? "font-semibold text-zinc-950" : "text-zinc-400 active:text-zinc-600"
+                  active ? "font-semibold text-st-ink" : "text-st-subtle active:text-st-subtle"
                 }`}
               >
                 <Icon className="h-4 w-4" />

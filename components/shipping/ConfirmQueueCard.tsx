@@ -109,13 +109,13 @@ export default function ConfirmQueueCard({
     <StudioCard className="flex flex-col gap-3 p-4">
       <div className="flex items-start gap-2">
         <button type="button" onClick={() => setOpen((v) => !v)} className="flex min-w-0 flex-1 flex-col text-left">
-          <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-zinc-950">
+          <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-st-ink">
             Por confirmar dirección
             <StudioBadge tone="neutral">{rows ? list.length : "…"}</StudioBadge>
             {reviews ? <StudioBadge tone="warning">{reviews} por revisar</StudioBadge> : null}
-            <ChevronDown className={`h-4 w-4 text-zinc-400 transition ${open ? "rotate-180" : ""}`} />
+            <ChevronDown className={`h-4 w-4 text-st-subtle transition ${open ? "rotate-180" : ""}`} />
           </span>
-          <span className="mt-0.5 text-xs text-zinc-500">
+          <span className="mt-0.5 text-xs text-st-subtle">
             Mándales su link para confirmar datos o escribe su dirección directo.
           </span>
         </button>
@@ -139,7 +139,7 @@ export default function ConfirmQueueCard({
               placeholder="Buscar comprador o @usuario…"
             />
           ) : null}
-          <ul className="flex flex-col divide-y divide-zinc-100">
+          <ul className="flex flex-col divide-y divide-st-border-soft">
             {visible.map((row) => (
               <ConfirmItem
                 key={row.buyerKey}
@@ -236,14 +236,14 @@ function ConfirmItem({
         <Avatar name={row.name} url={row.avatarUrl} size={36} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-1.5">
-            <b className="truncate text-sm font-semibold text-zinc-950">{row.name}</b>
+            <b className="truncate text-sm font-semibold text-st-ink">{row.name}</b>
             {row.customerId ? (
-              <Link href={customerHref(row.customerId)} title="Ficha del cliente" className="shrink-0 text-zinc-400 hover:text-zinc-800">
+              <Link href={customerHref(row.customerId)} title="Ficha del cliente" className="shrink-0 text-st-subtle hover:text-st-text">
                 <UserRound className="h-3.5 w-3.5" />
               </Link>
             ) : null}
           </span>
-          <span className="truncate text-xs text-zinc-500">
+          <span className="truncate text-xs text-st-subtle">
             @{row.username}
             {row.toShip ? ` · ${row.toShip} por enviar` : row.palmstreet ? ` · ${row.palmstreet.pendingOrders} en Ready to ship` : ""}
           </span>
@@ -277,14 +277,14 @@ function ConfirmItem({
       </div>
 
       {row.status === "review" && row.review ? (
-        <div className="ml-11 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 text-xs text-amber-950">
+        <div className="ml-11 flex flex-col gap-2 rounded-lg border border-st-warn-line bg-st-warn-soft/70 p-2.5 text-xs text-st-warn-ink">
           <span className="font-semibold">Antes de hacer otra guía, revisa que el cambio sea suyo:</span>
           {changed.length ? (
             <ul className="flex flex-col gap-1">
               {changed.map((key) => (
                 <li key={key} className="flex flex-col">
-                  <span className="text-[11px] font-medium uppercase tracking-wide text-amber-700">{FIELD_LABEL[key]}</span>
-                  <span className="text-amber-900/60 line-through">{String(row.review!.previous![key] ?? "—") || "—"}</span>
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-st-warn-ink">{FIELD_LABEL[key]}</span>
+                  <span className="text-st-warn-ink/60 line-through">{String(row.review!.previous![key] ?? "—") || "—"}</span>
                   <span className="font-semibold">{String(row.review!.current[key] ?? "—") || "—"}</span>
                 </li>
               ))}

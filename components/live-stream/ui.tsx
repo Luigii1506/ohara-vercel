@@ -20,14 +20,14 @@ export function Avatar({ name, url, size = 32 }: { name: string | null; url: str
         alt=""
         width={size}
         height={size}
-        className="shrink-0 rounded-full border border-zinc-200/80 object-cover"
+        className="shrink-0 rounded-full border border-st-border/80 object-cover"
         style={{ width: size, height: size }}
       />
     );
   }
   return (
     <span
-      className="grid shrink-0 place-items-center rounded-full bg-zinc-900 text-xs font-semibold uppercase text-white"
+      className="grid shrink-0 place-items-center rounded-full bg-st-primary text-xs font-semibold uppercase text-st-on-primary"
       style={{ width: size, height: size }}
     >
       {(name ?? "?").slice(0, 1)}

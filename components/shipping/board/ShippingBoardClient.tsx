@@ -137,7 +137,7 @@ export function Avatar({ name, url, className }: { name: string; url: string | n
     // eslint-disable-next-line @next/next/no-img-element
     <img src={url} alt="" className={cn("h-8 w-8 shrink-0 rounded-full object-cover", className)} />
   ) : (
-    <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full bg-zinc-100 text-xs font-semibold text-zinc-600", className)}>
+    <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full bg-st-muted text-xs font-semibold text-st-subtle", className)}>
       {name.replace(/^@/, "").slice(0, 1).toUpperCase()}
     </span>
   );
@@ -150,10 +150,10 @@ function Thumbs({ sales }: { sales: BoardSale[] }) {
     <div className="flex -space-x-2">
       {images.slice(0, 5).map((src, i) => (
         // eslint-disable-next-line @next/next/no-img-element
-        <img key={`${src}-${i}`} src={src} alt="" className="h-8 w-6 rounded border border-white object-cover shadow-sm" />
+        <img key={`${src}-${i}`} src={src} alt="" className="h-8 w-6 rounded border border-st-surface object-cover shadow-sm" />
       ))}
       {images.length > 5 ? (
-        <span className="grid h-8 w-6 place-items-center rounded border border-white bg-zinc-100 text-[10px] font-semibold text-zinc-600">
+        <span className="grid h-8 w-6 place-items-center rounded border border-st-surface bg-st-muted text-[10px] font-semibold text-st-subtle">
           +{images.length - 5}
         </span>
       ) : null}
@@ -169,7 +169,7 @@ export function Checkbox({ checked, onChange, label }: { checked: boolean; onCha
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
       onClick={(e) => e.stopPropagation()}
-      className="h-4 w-4 shrink-0 cursor-pointer rounded border-zinc-300 accent-zinc-900"
+      className="h-4 w-4 shrink-0 cursor-pointer rounded border-st-subtle/40 accent-st-ink"
     />
   );
 }
@@ -428,7 +428,7 @@ export default function ShippingBoardClient() {
 
       <StudioCard>
         {splitByAddress && addrCounts.all ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-zinc-100 px-4 py-2.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-st-border-soft px-4 py-2.5">
             <StudioSegmented
               size="sm"
               value={addr}
@@ -442,12 +442,12 @@ export default function ShippingBoardClient() {
                 { value: "all", label: "Todos", count: addrCounts.all },
               ]}
             />
-            <span className="min-w-0 flex-1 text-xs text-zinc-500">
+            <span className="min-w-0 flex-1 text-xs text-st-subtle">
               {addr === "missing" ? (
                 <>
                   Puedes {stage === "todo" ? "prepararlos (armar la caja)" : "dejarlos aquí"} sin dirección, pero la guía de J&T no sale hasta
                   que esté completa.{" "}
-                  <Link href="/studio/pedidos/envios" className="font-medium text-zinc-900 underline underline-offset-2">
+                  <Link href="/studio/pedidos/envios" className="font-medium text-st-ink underline underline-offset-2">
                     Mandarles su link en Direcciones
                   </Link>
                 </>
@@ -459,7 +459,7 @@ export default function ShippingBoardClient() {
             </span>
           </div>
         ) : null}
-        <div className="flex flex-wrap items-center gap-3 border-b border-zinc-100 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-3 border-b border-st-border-soft px-4 py-2.5">
           {stage !== "created" && rows.length ? (
             <Checkbox
               label="Elegir todos"
@@ -467,8 +467,8 @@ export default function ShippingBoardClient() {
               onChange={(on) => setSelected(on ? new Set(rows.map(idOf)) : new Set())}
             />
           ) : null}
-          <span className="min-w-0 flex-1 text-xs text-zinc-500">
-            {chosen.length ? <b className="text-zinc-900">{chosen.length} elegidos · </b> : null}
+          <span className="min-w-0 flex-1 text-xs text-st-subtle">
+            {chosen.length ? <b className="text-st-ink">{chosen.length} elegidos · </b> : null}
             {HINT[stage]}
           </span>
           {stage === "todo" && chosen.length ? (
@@ -521,7 +521,7 @@ export default function ShippingBoardClient() {
         </div>
 
         {loading && !board ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-sm text-zinc-500">
+          <div className="flex items-center justify-center gap-2 py-16 text-sm text-st-subtle">
             <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
           </div>
         ) : !rows.length ? (
@@ -541,7 +541,7 @@ export default function ShippingBoardClient() {
             description={q ? undefined : stageRows.length ? "Cambia el filtro de arriba para ver a los demás." : HINT[stage]}
           />
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-st-border-soft">
             {stage === "todo"
               ? (rows as BoardBuyer[]).map((buyer) => (
                   <BuyerRow
@@ -626,22 +626,22 @@ function BuyerRow({
   return (
     <li
       onClick={onOpen}
-      className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-zinc-50", active && "bg-zinc-50")}
+      className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-st-hover", active && "bg-st-hover")}
     >
       <Checkbox label={`Elegir a ${buyer.name}`} checked={checked} onChange={onCheck} />
       <Avatar name={buyer.name} url={buyer.avatarUrl} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate text-sm font-semibold text-zinc-950">{buyer.name}</span>
+          <span className="truncate text-sm font-semibold text-st-ink">{buyer.name}</span>
           {buyer.palmstreet && buyer.palmstreet.username !== buyer.name ? (
-            <span className="truncate text-xs text-zinc-500">@{buyer.palmstreet.username}</span>
+            <span className="truncate text-xs text-st-subtle">@{buyer.palmstreet.username}</span>
           ) : null}
           <StudioBadge tone={badge.tone} dot title={badge.title}>
             {badge.text}
           </StudioBadge>
           <UnpackedBadge sales={buyer.sales} />
         </div>
-        <span className="text-xs text-zinc-500 tabular-nums">
+        <span className="text-xs text-st-subtle tabular-nums">
           {buyer.sales.length} venta{buyer.sales.length === 1 ? "" : "s"} · {mxn(buyer.totalMxn)} ·{" "}
           {buyer.oldestAt === buyer.newestAt ? shortDate(buyer.newestAt) : `${shortDate(buyer.oldestAt)} – ${shortDate(buyer.newestAt)}`}
         </span>
@@ -675,17 +675,17 @@ function ShipmentRow({
   return (
     <li
       onClick={onOpen}
-      className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-zinc-50", active && "bg-zinc-50")}
+      className={cn("flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-st-hover", active && "bg-st-hover")}
     >
       {selectable ? <Checkbox label={`Elegir ${shipment.jtOrderId}`} checked={checked} onChange={onCheck} /> : null}
       <Avatar name={shipment.name} url={shipment.avatarUrl} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate text-sm font-semibold text-zinc-950">{shipment.name}</span>
-          <span className="font-mono text-[11px] text-zinc-400">{shipment.jtOrderId}</span>
+          <span className="truncate text-sm font-semibold text-st-ink">{shipment.name}</span>
+          <span className="font-mono text-[11px] text-st-subtle">{shipment.jtOrderId}</span>
           {shipment.status === "created" ? (
             <>
-              {shipment.trackingNumber ? <span className="font-mono text-xs font-semibold text-zinc-800">{shipment.trackingNumber}</span> : null}
+              {shipment.trackingNumber ? <span className="font-mono text-xs font-semibold text-st-text">{shipment.trackingNumber}</span> : null}
               {carrier ? <StudioBadge tone={carrier.tone}>{carrier.text}</StudioBadge> : null}
             </>
           ) : (
@@ -704,7 +704,7 @@ function ShipmentRow({
           ) : null}
           {shipment.status !== "created" ? <UnpackedBadge sales={shipment.sales} /> : null}
         </div>
-        <span className="truncate text-xs text-zinc-500 tabular-nums">
+        <span className="truncate text-xs text-st-subtle tabular-nums">
           {parcelText(shipment.parcel, presets)} ·{" "}
           {shipment.sales.length
             ? `${shipment.sales.length} venta${shipment.sales.length === 1 ? "" : "s"} · ${mxn(shipment.totalMxn)}`
@@ -729,12 +729,12 @@ export function Drawer({ title, subtitle, onClose, children }: { title: string; 
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 bg-zinc-950/20" />
-      <aside className="relative flex h-full w-full max-w-[480px] flex-col border-l border-zinc-200 bg-white shadow-xl">
-        <header className="flex items-center gap-3 border-b border-zinc-100 px-4 py-3">
+      <button type="button" aria-label="Cerrar" onClick={onClose} className="absolute inset-0 bg-black/30" />
+      <aside className="relative flex h-full w-full max-w-[480px] flex-col border-l border-st-border bg-st-surface shadow-xl">
+        <header className="flex items-center gap-3 border-b border-st-border-soft px-4 py-3">
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-semibold text-zinc-950">{title}</span>
-            {subtitle ? <span className="truncate text-xs text-zinc-500">{subtitle}</span> : null}
+            <span className="truncate text-sm font-semibold text-st-ink">{title}</span>
+            {subtitle ? <span className="truncate text-xs text-st-subtle">{subtitle}</span> : null}
           </div>
           <StudioButton size="icon-sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
             <X className="h-4 w-4" />
@@ -748,9 +748,9 @@ export function Drawer({ title, subtitle, onClose, children }: { title: string; 
 
 export function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-2.5 border-b border-zinc-100 px-4 py-4">
+    <section className="flex flex-col gap-2.5 border-b border-st-border-soft px-4 py-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{title}</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-st-subtle">{title}</h3>
         {action}
       </div>
       {children}
@@ -801,36 +801,36 @@ function SaleList({
       {sales.map((sale) => {
         const img = sale.items[0]?.imageUrl ?? sale.imageUrl;
         return (
-          <li key={sale.key} className="flex items-start gap-2.5 rounded-lg border border-zinc-100 p-2">
+          <li key={sale.key} className="flex items-start gap-2.5 rounded-lg border border-st-border-soft p-2">
             {picked && onPick ? <Checkbox label={sale.title} checked={picked.has(sale.key)} onChange={(on) => onPick(sale.key, on)} /> : null}
             {img ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={img} alt="" className="h-12 w-9 shrink-0 rounded object-cover" />
             ) : (
-              <span className="grid h-12 w-9 shrink-0 place-items-center rounded bg-zinc-100 text-zinc-400">
+              <span className="grid h-12 w-9 shrink-0 place-items-center rounded bg-st-muted text-st-subtle">
                 <Package className="h-4 w-4" />
               </span>
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="truncate text-sm font-medium text-zinc-900">
+              <span className="truncate text-sm font-medium text-st-ink">
                 {sale.quantity > 1 ? `${sale.quantity}× ` : ""}
                 {sale.title}
               </span>
-              <span className="truncate text-xs text-zinc-500">
+              <span className="truncate text-xs text-st-subtle">
                 {sale.origin} · {shortDate(sale.at)}
                 {sale.unpacked ? null : sale.packedAt ? " · empacada" : ""}
               </span>
               {sale.unpacked ? (
-                <span className="truncate text-[11px] font-medium text-amber-700">
+                <span className="truncate text-[11px] font-medium text-st-warn-ink">
                   ⚠ {sale.items.length > 1 && sale.unpacked < sale.items.length ? `faltan ${sale.unpacked} de ${sale.items.length}` : "falta"} por
                   empacar
                 </span>
               ) : null}
               {sale.items.length > 1 ? (
-                <span className="truncate text-[11px] text-zinc-400">{sale.items.map((i) => i.code ?? i.name).join(" · ")}</span>
+                <span className="truncate text-[11px] text-st-subtle">{sale.items.map((i) => i.code ?? i.name).join(" · ")}</span>
               ) : null}
             </div>
-            <span className="shrink-0 text-xs font-semibold tabular-nums text-zinc-800">{mxn(sale.amountMxn)}</span>
+            <span className="shrink-0 text-xs font-semibold tabular-nums text-st-text">{mxn(sale.amountMxn)}</span>
           </li>
         );
       })}
@@ -885,14 +885,14 @@ function BuyerPanel({
         title="Destino"
         action={
           buyer.customerId ? (
-            <Link href={customerHref(buyer.customerId)} className="text-xs font-medium text-zinc-500 hover:text-zinc-900">
+            <Link href={customerHref(buyer.customerId)} className="text-xs font-medium text-st-subtle hover:text-st-ink">
               Ver ficha
             </Link>
           ) : null
         }
       >
         <DestinationView destination={buyer.destination} />
-        <span className="text-[11px] text-zinc-400">Al prepararlo puedes corregirla o escribir el teléfono.</span>
+        <span className="text-[11px] text-st-subtle">Al prepararlo puedes corregirla o escribir el teléfono.</span>
       </Section>
       <Section title="Paquete">
         <StudioSelect value={presetKey} onChange={(e) => setPresetKey(e.target.value)}>
@@ -918,7 +918,7 @@ function BuyerPanel({
           }
         />
       </Section>
-      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2 border-t border-zinc-100 bg-zinc-50 px-4 py-3">
+      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2 border-t border-st-border-soft bg-st-hover px-4 py-3">
         <StudioButton variant="primary" disabled={!keys.length || busy === "prepare"} onClick={() => onPrepare(presetKey, keys)}>
           {busy === "prepare" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
           Preparar envío
@@ -957,19 +957,19 @@ function ColoniaCheck({
   }, [postalCode]);
   if (!list) return null;
   if (!list.length) {
-    return <span className="text-[11px] text-zinc-400">No tengo la lista de colonias del C.P. {postalCode}: revísala en J&T.</span>;
+    return <span className="text-[11px] text-st-subtle">No tengo la lista de colonias del C.P. {postalCode}: revísala en J&T.</span>;
   }
   const match = matchColonia(list, colonia);
   if (match) {
     return (
-      <span className="flex items-center gap-1 text-[11px] text-emerald-700">
+      <span className="flex items-center gap-1 text-[11px] text-st-ok-ink">
         <Check className="h-3 w-3" /> «{match}» es colonia del C.P. {postalCode}
       </span>
     );
   }
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
-      <span className="text-xs text-amber-900">
+    <div className="flex flex-col gap-2 rounded-lg border border-st-warn-line bg-st-warn-soft p-3">
+      <span className="text-xs text-st-warn-ink">
         <b>«{colonia || "sin colonia"}»</b> no es colonia del C.P. {postalCode}. J&T solo acepta una de su lista: elige la correcta (la
         que tenía pasa a referencias).
       </span>
@@ -1214,14 +1214,14 @@ export function ShipmentPanel({
       {shipment.status === "created" ? (
         <Section title="Guía de J&T">
           <div className="flex flex-col gap-1.5">
-            <span className="font-mono text-lg font-semibold tracking-tight text-zinc-950">{shipment.trackingNumber ?? "—"}</span>
+            <span className="font-mono text-lg font-semibold tracking-tight text-st-ink">{shipment.trackingNumber ?? "—"}</span>
             <div className="flex flex-wrap items-center gap-1.5">
               {shipment.carrierStatus ? <StudioBadge tone={CARRIER[shipment.carrierStatus].tone}>{CARRIER[shipment.carrierStatus].text}</StudioBadge> : null}
               {shipment.freightMxn ? <StudioBadge>Envío {mxn(shipment.freightMxn)}</StudioBadge> : null}
               {shipment.printedAt ? <StudioBadge>Impresa {shortDate(shipment.printedAt)}</StudioBadge> : null}
               {shipment.pickedAt ? <StudioBadge tone="success">Recolectada {shortDate(shipment.pickedAt)}</StudioBadge> : null}
             </div>
-            <span className="text-[11px] text-zinc-400">La etiqueta se imprime en J&T → Pedidos en línea.</span>
+            <span className="text-[11px] text-st-subtle">La etiqueta se imprime en J&T → Pedidos en línea.</span>
           </div>
         </Section>
       ) : null}
@@ -1253,7 +1253,7 @@ export function ShipmentPanel({
         action={
           <div className="flex items-center gap-2">
             {shipment.customerId ? (
-              <Link href={customerHref(shipment.customerId)} className="text-xs font-medium text-zinc-500 hover:text-zinc-900">
+              <Link href={customerHref(shipment.customerId)} className="text-xs font-medium text-st-subtle hover:text-st-ink">
                 Ver ficha
               </Link>
             ) : null}
@@ -1319,7 +1319,7 @@ export function ShipmentPanel({
                   <Send className="h-3.5 w-3.5" />
                   Mandarle su link
                 </StudioButton>
-                <span className="text-[11px] text-zinc-400">
+                <span className="text-[11px] text-st-subtle">
                   {destination.missing.length === 1 && destination.missing[0] === "phone"
                     ? "o deja el teléfono vacío y escríbelo en J&T"
                     : "o escríbela tú con «Corregir»"}
@@ -1360,7 +1360,7 @@ export function ShipmentPanel({
                 </StudioField>
               ))}
             </div>
-            <span className="-mt-1 text-[11px] text-zinc-400">
+            <span className="-mt-1 text-[11px] text-st-subtle">
               Cajas = «Piezas» en J&T: cuántos bultos le entregas a J&T con esta guía (cada uno lleva etiqueta). Los paquetitos o
               cartas DENTRO de la caja no cuentan: una caja = 1, aunque lleve varios adentro.
             </span>
@@ -1375,22 +1375,22 @@ export function ShipmentPanel({
                 </StudioSelect>
               </StudioField>
             </div>
-            <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-3">
+            <div className="flex flex-col gap-2 rounded-lg border border-st-border bg-st-surface p-3">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-xs font-semibold text-zinc-900">Qué lleva (aduana)</span>
-                <Link href="/studio/pedidos/paquetes#productos" className="text-[11px] text-zinc-400 hover:text-zinc-900">
+                <span className="text-xs font-semibold text-st-ink">Qué lleva (aduana)</span>
+                <Link href="/studio/pedidos/paquetes#productos" className="text-[11px] text-st-subtle hover:text-st-ink">
                   Mis productos
                 </Link>
               </div>
               {parcel.declared.length ? (
-                <div className="grid grid-cols-[1fr_56px_84px_28px] gap-1.5 text-[11px] font-medium text-zinc-400">
+                <div className="grid grid-cols-[1fr_56px_84px_28px] gap-1.5 text-[11px] font-medium text-st-subtle">
                   <span>Producto</span>
                   <span>Cant.</span>
                   <span>Valor c/u</span>
                   <span />
                 </div>
               ) : (
-                <span className="text-xs text-zinc-400">Elige qué va en la caja: entra con el valor que le pusiste y aquí lo cambias si quieres.</span>
+                <span className="text-xs text-st-subtle">Elige qué va en la caja: entra con el valor que le pusiste y aquí lo cambias si quieres.</span>
               )}
               {parcel.declared.map((line, i) => (
                 <div key={i} className="grid grid-cols-[1fr_56px_84px_28px] items-center gap-1.5">
@@ -1407,7 +1407,7 @@ export function ShipmentPanel({
                     type="button"
                     aria-label="Quitar producto"
                     onClick={() => setParcel({ ...parcel, declared: parcel.declared.filter((_, j) => j !== i) })}
-                    className="grid h-7 w-7 place-items-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900"
+                    className="grid h-7 w-7 place-items-center rounded-md text-st-subtle hover:bg-st-muted hover:text-st-ink"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1430,22 +1430,22 @@ export function ShipmentPanel({
                   ))}
                   <option value="__other__">Otro (escribirlo)</option>
                 </StudioSelect>
-                <span className="text-xs tabular-nums text-zinc-500">
-                  Total declarado <b className="text-zinc-950">{mxn(remarksPreview.total)}</b>
+                <span className="text-xs tabular-nums text-st-subtle">
+                  Total declarado <b className="text-st-ink">{mxn(remarksPreview.total)}</b>
                 </span>
               </div>
             </div>
-            <div className="flex flex-col gap-1 rounded-lg bg-zinc-100/70 px-3 py-2">
-              <span className="flex justify-between text-[11px] font-medium text-zinc-500">
+            <div className="flex flex-col gap-1 rounded-lg bg-st-muted/70 px-3 py-2">
+              <span className="flex justify-between text-[11px] font-medium text-st-subtle">
                 Así sale impreso en la etiqueta
-                <span className={cn("tabular-nums", remarksPreview.truncated && "text-rose-600")}>
+                <span className={cn("tabular-nums", remarksPreview.truncated && "text-st-live-ink")}>
                   {remarksPreview.text.length}/{LABEL_REMARKS_MAX}
                 </span>
               </span>
-              <span className="break-words text-xs text-zinc-800">{remarksPreview.text}</span>
-              {remarksPreview.truncated ? <span className="text-[11px] text-rose-600">No cabe en la etiqueta: lo que pase de {LABEL_REMARKS_MAX} letras no se imprime. Junta productos o acorta nombres.</span> : null}
+              <span className="break-words text-xs text-st-text">{remarksPreview.text}</span>
+              {remarksPreview.truncated ? <span className="text-[11px] text-st-live-ink">No cabe en la etiqueta: lo que pase de {LABEL_REMARKS_MAX} letras no se imprime. Junta productos o acorta nombres.</span> : null}
             </div>
-            <span className={cn("text-[11px]", saveState === "error" ? "text-rose-600" : "text-zinc-400")}>
+            <span className={cn("text-[11px]", saveState === "error" ? "text-st-live-ink" : "text-st-subtle")}>
               {saveState === "error"
                 ? "No se pudo guardar: revisa tu conexión (se vuelve a intentar al escribir)."
                 : parcelDirty || saveState === "saving"
@@ -1456,7 +1456,7 @@ export function ShipmentPanel({
             </span>
           </div>
         ) : (
-          <span className="text-sm text-zinc-700">{parcelText(shipment.parcel, presets)}</span>
+          <span className="text-sm text-st-text">{parcelText(shipment.parcel, presets)}</span>
         )}
       </Section>
 
@@ -1498,11 +1498,11 @@ export function ShipmentPanel({
               Guardar
             </StudioButton>
           </div>
-          <span className="text-[11px] text-zinc-400">Solo si no llegó sola (la extensión la lee de J&T).</span>
+          <span className="text-[11px] text-st-subtle">Solo si no llegó sola (la extensión la lee de J&T).</span>
         </Section>
       ) : null}
 
-      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2 border-t border-zinc-100 bg-zinc-50 px-4 py-3">
+      <div className="sticky bottom-0 mt-auto flex flex-wrap items-center gap-2 border-t border-st-border-soft bg-st-hover px-4 py-3">
         {editable ? (
           <>
             <StudioButton

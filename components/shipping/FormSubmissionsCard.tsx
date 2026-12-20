@@ -110,7 +110,7 @@ export default function FormSubmissionsCard({
     <StudioCard className="flex flex-col gap-3 p-4">
       <div className="flex items-start gap-2">
         <button type="button" onClick={() => setOpen((v) => !v)} className="flex min-w-0 flex-1 flex-col text-left">
-          <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-zinc-950">
+          <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-st-ink">
             Llenaron el formulario
             <StudioBadge tone="neutral">{rows ? list.length : "…"}</StudioBadge>
             {rows && count("saved") ? (
@@ -119,9 +119,9 @@ export default function FormSubmissionsCard({
               </StudioBadge>
             ) : null}
             {attention ? <StudioBadge tone="warning">{attention} por revisar</StudioBadge> : null}
-            <ChevronDown className={`h-4 w-4 text-zinc-400 transition ${open ? "rotate-180" : ""}`} />
+            <ChevronDown className={`h-4 w-4 text-st-subtle transition ${open ? "rotate-180" : ""}`} />
           </span>
-          <span className="mt-0.5 text-xs text-zinc-500">oharatcg.com/envio · se une solo con su cuenta por su usuario de Palmstreet.</span>
+          <span className="mt-0.5 text-xs text-st-subtle">oharatcg.com/envio · se une solo con su cuenta por su usuario de Palmstreet.</span>
         </button>
         <StudioIconButton size="sm" variant="secondary" onClick={load} title="Actualizar" aria-label="Actualizar">
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -155,7 +155,7 @@ export default function FormSubmissionsCard({
               />
             </div>
           ) : null}
-          <ul className="flex flex-col divide-y divide-zinc-100">
+          <ul className="flex flex-col divide-y divide-st-border-soft">
             {visible.map((row) => (
               <SubmissionItem key={row.id} row={row} flash={flash} onChanged={handleChanged} />
             ))}
@@ -199,18 +199,18 @@ function SubmissionItem({ row, flash, onChanged }: { row: Submission; flash: (te
           <span className="flex flex-wrap items-center gap-x-1.5 text-sm">
             {row.buyer ? (
               <>
-                <b className="font-semibold text-zinc-950">@{row.buyer.username}</b>
+                <b className="font-semibold text-st-ink">@{row.buyer.username}</b>
                 {row.buyer.name && row.buyer.name.toLowerCase() !== row.buyer.username.toLowerCase() ? (
-                  <span className="text-zinc-500">{row.buyer.name}</span>
+                  <span className="text-st-subtle">{row.buyer.name}</span>
                 ) : null}
                 {href ? (
-                  <Link href={href} title="Ficha del cliente" className="text-zinc-400 hover:text-zinc-800">
+                  <Link href={href} title="Ficha del cliente" className="text-st-subtle hover:text-st-text">
                     <UserRound className="h-3.5 w-3.5" />
                   </Link>
                 ) : null}
               </>
             ) : (
-              <b className="font-semibold text-zinc-950">escribió «{row.typed}»</b>
+              <b className="font-semibold text-st-ink">escribió «{row.typed}»</b>
             )}
           </span>
           <span className="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -218,19 +218,19 @@ function SubmissionItem({ row, flash, onChanged }: { row: Submission; flash: (te
               {row.status === "saved" ? <Check className="h-3 w-3" /> : row.status === "waiting" ? <Clock className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
               {status.label}
             </StudioBadge>
-            <span className="text-zinc-400">
+            <span className="text-st-subtle">
               {row.kind === "extras" ? "teléfono y colonia" : "otra dirección"} · {ago(row.at)}
               {row.buyer && row.typed && row.typed.toLowerCase() !== row.buyer.username.toLowerCase() ? ` · escribió «${row.typed}»` : ""}
             </span>
           </span>
           {row.summary ? (
-            <span className="break-words text-xs text-zinc-600">
-              {row.status === "review" ? <b className="font-semibold text-zinc-800">Nueva: </b> : null}
+            <span className="break-words text-xs text-st-subtle">
+              {row.status === "review" ? <b className="font-semibold text-st-text">Nueva: </b> : null}
               {row.summary}
             </span>
           ) : null}
           {row.status === "review" && row.previous ? (
-            <span className="break-words text-xs text-zinc-400">
+            <span className="break-words text-xs text-st-subtle">
               <b className="font-semibold">Antes: </b>
               {row.previous}
             </span>
@@ -270,7 +270,7 @@ function SubmissionItem({ row, flash, onChanged }: { row: Submission; flash: (te
             </StudioButton>
           </form>
         ) : row.status !== "review" ? (
-          <button type="button" onClick={() => setJoining(true)} className="text-xs font-medium text-zinc-400 hover:text-zinc-800">
+          <button type="button" onClick={() => setJoining(true)} className="text-xs font-medium text-st-subtle hover:text-st-text">
             ¿Es otra persona? Unir con otro usuario
           </button>
         ) : null}

@@ -133,7 +133,7 @@ export default function PackagesClient() {
           }
         />
         {!rows ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-sm text-zinc-500">
+          <div className="flex items-center justify-center gap-2 py-12 text-sm text-st-subtle">
             <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
           </div>
         ) : !rows.length ? (
@@ -142,7 +142,7 @@ export default function PackagesClient() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
               <thead>
-                <tr className="border-b border-zinc-100 text-left text-xs font-medium text-zinc-500">
+                <tr className="border-b border-st-border-soft text-left text-xs font-medium text-st-subtle">
                   <th className="w-10 px-4 py-2" />
                   <th className="px-2 py-2">Nombre</th>
                   <th className="px-2 py-2">Empaque</th>
@@ -152,7 +152,7 @@ export default function PackagesClient() {
                   <th className="w-10 px-4 py-2" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-100">
+              <tbody className="divide-y divide-st-border-soft">
                 {rows.map((row, i) => (
                   <tr key={i}>
                     <td className="px-4 py-2">
@@ -161,7 +161,7 @@ export default function PackagesClient() {
                         aria-label={row.isDefault ? "Principal" : "Hacer principal"}
                         title={row.isDefault ? "Principal" : "Hacer principal"}
                         onClick={() => setRows((prev) => prev && prev.map((r, j) => ({ ...r, isDefault: j === i })))}
-                        className={cn("grid h-7 w-7 place-items-center rounded-md hover:bg-zinc-100", row.isDefault ? "text-zinc-900" : "text-zinc-300")}
+                        className={cn("grid h-7 w-7 place-items-center rounded-md hover:bg-st-muted", row.isDefault ? "text-st-gold" : "text-st-faint")}
                       >
                         <Star className={cn("h-4 w-4", row.isDefault && "fill-current")} />
                       </button>
@@ -180,7 +180,7 @@ export default function PackagesClient() {
                       <div className="flex items-center gap-1">
                         {(["lengthCm", "widthCm", "heightCm"] as const).map((k, n) => (
                           <span key={k} className="flex items-center gap-1">
-                            {n ? <span className="text-zinc-300">×</span> : null}
+                            {n ? <span className="text-st-faint">×</span> : null}
                             <StudioInput controlSize="sm" inputMode="numeric" className="w-14 text-center" value={row[k]} onChange={(e) => set(i, { [k]: num(e.target.value) })} />
                           </span>
                         ))}
@@ -280,13 +280,13 @@ function ProductsCard({
       ) : (
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-zinc-100 text-left text-xs font-medium text-zinc-500">
+            <tr className="border-b border-st-border-soft text-left text-xs font-medium text-st-subtle">
               <th className="px-4 py-2">Producto</th>
               <th className="w-40 px-2 py-2">Valor por unidad (MXN)</th>
               <th className="w-10 px-4 py-2" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-st-border-soft">
             {rows.map((row, i) => (
               <tr key={i}>
                 <td className="px-4 py-2">

@@ -81,19 +81,19 @@ export default function DuelPanel({
   return (
     <StudioCard className="w-full">
       {/* Encabezado estándar de juego */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-st-border-soft px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[linear-gradient(135deg,#FF3B3B_50%,#2F7BFF_50%)] text-sm">
             ⚔️
           </span>
           <div className="flex min-w-0 flex-col">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-zinc-950">Duelo 1vs1</h2>
+              <h2 className="text-sm font-semibold text-st-ink">Duelo 1vs1</h2>
               <StudioBadge tone={duel.active ? "success" : "neutral"} dot>
                 {duel.active ? "En pantalla" : "Oculto"}
               </StudioBadge>
             </div>
-            <span className="truncate text-xs text-zinc-500">{phaseLabel}</span>
+            <span className="truncate text-xs text-st-subtle">{phaseLabel}</span>
           </div>
         </div>
 
@@ -104,28 +104,28 @@ export default function DuelPanel({
           disabled={busy("duel-active")}
           onClick={() => act({ action: "duel_active", active: !duel.active }, "duel-active")}
           className={`flex items-center gap-3 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:opacity-50 ${
-            duel.active ? "border-emerald-200 bg-emerald-50/70" : "border-zinc-200 bg-zinc-50 hover:border-zinc-300"
+            duel.active ? "border-st-ok-line bg-st-ok-soft/70" : "border-st-border bg-st-hover hover:border-st-subtle/40"
           }`}
         >
-          <span className="text-xs font-medium text-zinc-700">
+          <span className="text-xs font-medium text-st-text">
             {duel.active ? "Visible en OBS" : "Mostrar en OBS"}
           </span>
-          <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${duel.active ? "bg-emerald-600" : "bg-zinc-300"}`}>
-            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${duel.active ? "left-[18px]" : "left-0.5"}`} />
+          <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${duel.active ? "bg-st-ok-strong" : "bg-st-faint/50"}`}>
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-st-surface shadow-sm transition-all ${duel.active ? "left-[18px]" : "left-0.5"}`} />
           </span>
         </button>
       </div>
 
       {/* Guía rápida paso a paso */}
-      <div className="border-b border-zinc-100 bg-zinc-50/80 px-4 py-2 text-xs text-zinc-500">
-        <b className="font-medium text-zinc-700">Cómo funciona:</b> 1) Carga a los 2 primeros de la fila · 2) Cada quien dice su número objetivo (lo detecta del chat o escríbelo) · 3) Inicia batalla, suma puntos por carta y finaliza para anunciar al ganador y despachar sus órdenes.
+      <div className="border-b border-st-border-soft bg-st-hover/80 px-4 py-2 text-xs text-st-subtle">
+        <b className="font-medium text-st-text">Cómo funciona:</b> 1) Carga a los 2 primeros de la fila · 2) Cada quien dice su número objetivo (lo detecta del chat o escríbelo) · 3) Inicia batalla, suma puntos por carta y finaliza para anunciar al ganador y despachar sus órdenes.
       </div>
 
       {/* Cuerpo */}
       <div className="flex flex-col gap-4 p-4">
         {duel.phase === "idle" ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 px-4 py-8 text-center">
-            <p className="max-w-md text-xs text-zinc-500">
+          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-st-border bg-st-hover/50 px-4 py-8 text-center">
+            <p className="max-w-md text-xs text-st-subtle">
               Al cargar el duelo se toman automáticamente los dos primeros compradores pendientes en tu fila (o puedes cambiarlos antes de iniciar).
             </p>
             <StudioButton
@@ -225,9 +225,9 @@ export default function DuelPanel({
                     onNo={() => setConfirm(null)}
                   />
                 ) : (
-                  <div className="flex items-center justify-between gap-2 text-xs text-zinc-400">
+                  <div className="flex items-center justify-between gap-2 text-xs text-st-subtle">
                     <span>“Finalizar batalla” anuncia al ganador en pantalla y despacha ambas órdenes.</span>
-                    <button type="button" onClick={() => setConfirm("cancel")} className="shrink-0 font-medium text-zinc-500 underline hover:text-zinc-900">
+                    <button type="button" onClick={() => setConfirm("cancel")} className="shrink-0 font-medium text-st-subtle underline hover:text-st-ink">
                       Reiniciar batalla
                     </button>
                   </div>
@@ -252,7 +252,7 @@ export default function DuelPanel({
             )}
 
             {/* Pie de acciones */}
-            <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
+            <div className="flex flex-wrap items-center gap-2 border-t border-st-border-soft pt-3">
               {duel.phase === "fight" && confirm === "next" ? (
                 <ConfirmRow
                   text="Hay una batalla en curso. ¿Saltar al siguiente duelo sin despachar a estos dos?"
@@ -326,8 +326,8 @@ function FighterCard({
 
   return (
     <div
-      className="flex flex-col overflow-hidden rounded-xl border bg-white transition-colors"
-      style={{ borderColor: myTurn || won ? meta.hex : "#E4E4E7" }}
+      className="flex flex-col overflow-hidden rounded-xl border bg-st-surface transition-colors"
+      style={{ borderColor: myTurn || won ? meta.hex : "rgb(var(--st-border))" }}
     >
       {/* Banda de equipo */}
       <div
@@ -341,8 +341,8 @@ function FighterCard({
           {won ? " · ganador" : ""}
         </span>
         {!lobby && fighter ? (
-          <span className="tabular-nums text-zinc-600">
-            Meta: <b className="text-zinc-950">{fighter.target ?? "?"}</b>
+          <span className="tabular-nums text-st-subtle">
+            Meta: <b className="text-st-ink">{fighter.target ?? "?"}</b>
             {status.dist[side] !== null ? ` (a ${status.dist[side]})` : ""}
           </span>
         ) : null}
@@ -359,13 +359,13 @@ function FighterCard({
             </span>
           )}
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-semibold text-zinc-950">
+            <span className="truncate text-sm font-semibold text-st-ink">
               {fighter ? `@${fighter.username}` : "Lugar vacío"}
             </span>
-            {fighter ? <span className="truncate text-xs text-zinc-500">{fighter.detail}</span> : null}
+            {fighter ? <span className="truncate text-xs text-st-subtle">{fighter.detail}</span> : null}
           </div>
           {!lobby && fighter ? (
-            <span className="text-3xl font-semibold tabular-nums leading-none text-zinc-950">{status.score[side]}</span>
+            <span className="text-3xl font-semibold tabular-nums leading-none text-st-ink">{status.score[side]}</span>
           ) : null}
         </div>
 
@@ -393,7 +393,7 @@ function FighterCard({
                 <StudioButton type="submit" variant="primary" size="md" disabled={busy(`duel-target-${side}`)}>
                   {busy(`duel-target-${side}`) ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Guardar"}
                 </StudioButton>
-                <span className="text-[11px] text-zinc-400">
+                <span className="text-[11px] text-st-subtle">
                   {fighter.target === null ? "o desde el chat" : fighter.targetFrom === "chat" ? "del chat" : "manual"}
                 </span>
               </form>
@@ -483,13 +483,13 @@ function ResultRow({ duel }: { duel: LiveOverlayDuel }) {
   if (!r) return null;
   const winner = r.winner ? duel[r.winner] : null;
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3">
-      <Crown className="h-5 w-5 shrink-0 text-amber-600" />
+    <div className="flex items-center gap-3 rounded-xl border border-st-warn-line bg-st-warn-soft/80 px-4 py-3">
+      <Crown className="h-5 w-5 shrink-0 text-st-warn-ink" />
       <div className="flex flex-col">
-        <span className="text-sm font-semibold text-zinc-950">
+        <span className="text-sm font-semibold text-st-ink">
           {r.winner && winner ? `Ganó @${winner.username} (${DUEL_SIDE_META[r.winner].label})` : "Empate"}
         </span>
-        <span className="text-xs tabular-nums text-zinc-600">
+        <span className="text-xs tabular-nums text-st-subtle">
           Rojo {r.score.a} (a {r.distance.a}) · Azul {r.score.b} (a {r.distance.b}) · órdenes despachadas
         </span>
       </div>
@@ -499,8 +499,8 @@ function ResultRow({ duel }: { duel: LiveOverlayDuel }) {
 
 function ConfirmRow({ text, onYes, onNo }: { text: string; onYes: () => void; onNo: () => void }) {
   return (
-    <div className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2">
-      <span className="mr-auto text-xs font-medium text-rose-900">{text}</span>
+    <div className="flex w-full flex-wrap items-center gap-2 rounded-lg border border-st-live-line bg-st-live-soft px-3 py-2">
+      <span className="mr-auto text-xs font-medium text-st-live-ink">{text}</span>
       <StudioButton variant="danger" size="xs" onClick={onYes}>
         Sí
       </StudioButton>

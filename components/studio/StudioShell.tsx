@@ -6,9 +6,10 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from "re
 import {
   ArrowLeft,
   Bot,
+  Moon,
+  Sun,
   Crown,
   FolderOpen,
-  Clapperboard,
   History,
   Loader2,
   Menu,
@@ -29,14 +30,15 @@ import {
   X,
 } from "lucide-react";
 import LiveVoiceClient, { type LiveVoiceHandle } from "@/components/live-voice/LiveVoiceClient";
-import { STUDIO_HOME, STUDIO_SECTIONS, STUDIO_VOICE_PATH, studioSectionOf, studioTabOf, type StudioSectionKey } from "@/lib/studio/nav";
+import { STUDIO_GROUPS, STUDIO_HOME, STUDIO_SECTIONS, STUDIO_VOICE_PATH, studioSectionOf, studioTabOf, type StudioSectionKey } from "@/lib/studio/nav";
+import { useStudioTheme } from "@/components/studio/ui/theme";
 import { cn } from "@/lib/utils";
 
 /**
- * Marco de Ohara Studio (/studio): barra lateral neutra colapsable (barra inferior
- * en celular), encabezado compacto de una línea con estado del stream y la voz del
- * live siempre montada: una vez prendido, el micrófono sigue transcribiendo aunque
- * cambies de sección.
+ * Marco de Ohara Studio (/studio), v2 «Marfil y Tinta» + modo «Noche» (docs/STUDIO_DESIGN_SYSTEM.md §7):
+ * barra lateral agrupada y colapsable (barra inferior en celular), barra de arriba con título, estado del
+ * stream, voz y modo, y las pestañas de la sección. La voz del live sigue montada: una vez prendida, el
+ * micrófono transcribe aunque cambies de sección.
  */
 
 type Icon = ComponentType<{ className?: string }>;
@@ -105,34 +107,51 @@ function useStudioStatus() {
 }
 
 type Tone = "live" | "ok" | "warn" | "off";
-const TONE: Record<Tone, { dot: string; text: string; icon: string; border: string }> = {
-  live: { dot: "bg-rose-500 animate-pulse", text: "text-rose-700", icon: "text-rose-600", border: "sm:border-rose-200 sm:bg-rose-50/70" },
-  ok: { dot: "bg-emerald-500", text: "text-zinc-700", icon: "text-emerald-600", border: "sm:border-zinc-200 sm:bg-white" },
-  warn: { dot: "bg-amber-500", text: "text-amber-800", icon: "text-amber-600", border: "sm:border-amber-200 sm:bg-amber-50/70" },
-  off: { dot: "bg-zinc-300", text: "text-zinc-400", icon: "text-zinc-400", border: "sm:border-zinc-200/80 sm:bg-white" },
+const TONE: Record<Tone, { dot: string; text: string; icon: string; box: string }> = {
+  live: { dot: "bg-st-live-dot st-pulse", text: "text-st-live-ink", icon: "text-st-live-ink", box: "sm:border-st-live-line sm:bg-st-live-soft" },
+  ok: { dot: "bg-st-ok-dot", text: "text-st-text", icon: "text-st-ok-ink", box: "sm:border-st-border sm:bg-st-surface" },
+  warn: { dot: "bg-st-warn-dot", text: "text-st-warn-ink", icon: "text-st-warn-ink", box: "sm:border-st-warn-line sm:bg-st-warn-soft" },
+  off: { dot: "bg-st-faint", text: "text-st-subtle", icon: "text-st-faint", box: "sm:border-st-border sm:bg-st-surface" },
 };
 
 function Pill({ icon: Icon, tone, label, title, href }: { icon: Icon; tone: Tone; label: string; title: string; href?: string }) {
   const t = TONE[tone];
   const body = (
     <>
-      <span className={cn("hidden h-1.5 w-1.5 shrink-0 rounded-full sm:block", t.dot)} />
-      <Icon className={cn("h-3.5 w-3.5 shrink-0 sm:text-zinc-400", t.icon)} />
-      <span className={cn("hidden truncate tabular-nums xl:inline", t.text)}>{label}</span>
+      <span className={cn("hidden h-[7px] w-[7px] shrink-0 rounded-full sm:block", t.dot)} />
+      <Icon className={cn("h-3.5 w-3.5 shrink-0 lg:hidden", t.icon)} />
+      <span className={cn("hidden truncate tabular-nums lg:inline", t.text)}>{label}</span>
     </>
   );
   const cls = cn(
-    "inline-flex h-7 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-xs font-medium transition-colors sm:border sm:px-2 sm:hover:border-zinc-300",
-    t.border
+    "inline-flex h-[30px] min-w-0 items-center gap-1.5 rounded-full px-1.5 text-[13px] font-medium transition-colors sm:border sm:px-3 sm:hover:border-st-subtle/40",
+    t.box
   );
   return href ? (
-    <Link href={href} title={title} className={cls}>
+    <Link href={href} title={title} aria-label={title} className={cls}>
       {body}
     </Link>
   ) : (
     <span title={title} className={cls}>
       {body}
     </span>
+  );
+}
+
+function ThemeButton() {
+  const { mode, toggle } = useStudioTheme();
+  const night = mode === "noche";
+  const label = night ? "Cambiar a modo Marfil (claro)" : "Cambiar a modo Noche (oscuro)";
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      title={label}
+      aria-label={label}
+      className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full border border-st-border bg-st-surface text-st-subtle transition-colors hover:border-st-subtle/40 hover:text-st-ink"
+    >
+      {night ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+    </button>
   );
 }
 
@@ -161,11 +180,11 @@ function StatusPills({
       ? `En vivo${live.viewerCount != null ? ` · ${live.viewerCount}` : ""}`
       : "Sin live";
   const extTone: Tone = extAge > EXT_OK_MS ? "off" : ext?.outdated || ext?.olderAlso ? "warn" : "ok";
-  const extLabel = ext?.version ? `Ext ${ext.version}` : "Extensión";
+  const extLabel = ext?.version ? `Extensión ${ext.version}` : "Extensión";
   const obsTone: Tone = obsAge < OBS_OK_MS ? "ok" : "off";
 
   return (
-    <div className="flex shrink-0 items-center gap-1">
+    <div className="flex shrink-0 items-center gap-1.5">
       <Pill
         icon={Radio}
         tone={liveTone}
@@ -202,8 +221,13 @@ function StatusPills({
         title={obsTone === "ok" ? "El overlay está abierto en OBS" : `El overlay no está abierto en OBS (último aviso ${agoText(status?.obs.seenAt ?? null, now)})`}
       />
 
-      {/* Botón 1-clic de Voz del live (prender/apagar directo desde el header sin ir a Ajustes) */}
-      <div className="inline-flex h-7 items-center overflow-hidden rounded-md border border-zinc-200 bg-white">
+      {/* Voz del live en 1 clic (sin ir a Ajustes) + sus ajustes */}
+      <div
+        className={cn(
+          "inline-flex h-[30px] items-center overflow-hidden rounded-full border transition-colors",
+          micOn ? "border-st-primary bg-st-primary text-st-on-primary" : "border-st-border bg-st-surface text-st-text"
+        )}
+      >
         <button
           type="button"
           disabled={micStarting}
@@ -211,45 +235,47 @@ function StatusPills({
           title={micOn ? "Voz prendida — clic para pausar" : "Prender voz del live (Ohara chan) en 1 clic"}
           aria-pressed={micOn}
           className={cn(
-            "inline-flex h-full items-center gap-1.5 px-2 text-xs font-medium transition-colors disabled:opacity-60",
-            micOn ? "bg-rose-50 text-rose-700 hover:bg-rose-100" : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-950"
+            "inline-flex h-full items-center gap-1.5 pl-2.5 pr-2 text-[13px] font-medium transition-colors disabled:opacity-60",
+            micOn ? "hover:bg-st-primary-hover" : "hover:bg-st-hover hover:text-st-ink"
           )}
         >
           {micStarting ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-500" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : micOn ? (
             <>
-              <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-rose-500" />
-              <Mic className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+              <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-st-live-dot st-pulse" />
+              <Mic className="h-3.5 w-3.5 shrink-0" />
             </>
           ) : (
-            <MicOff className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+            <MicOff className="h-3.5 w-3.5 shrink-0 text-st-faint" />
           )}
-          <span className="hidden sm:inline">{micStarting ? "Voz…" : micOn ? "Voz ON" : "Voz"}</span>
+          <span className="hidden lg:inline">{micStarting ? "Voz…" : micOn ? "Voz encendida" : "Voz"}</span>
         </button>
         <Link
           href={STUDIO_VOICE_PATH}
           title="Ajustes y transcripción de la voz del live"
           aria-label="Abrir ajustes de voz"
-          className="grid h-full w-6 place-items-center border-l border-zinc-200 text-zinc-400 transition-colors hover:bg-zinc-50 hover:text-zinc-700"
+          className={cn(
+            "grid h-full w-7 place-items-center border-l transition-colors",
+            micOn ? "border-st-on-primary/20 hover:bg-st-primary-hover" : "border-st-border text-st-faint hover:bg-st-hover hover:text-st-ink"
+          )}
         >
           <SlidersHorizontal className="h-3 w-3" />
         </Link>
       </div>
+      <ThemeButton />
     </div>
   );
 }
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <Link href={STUDIO_HOME} className="flex min-w-0 items-center gap-2.5">
-      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-zinc-900 text-white shadow-[0_1px_2px_rgba(0,0,0,0.12)]">
-        <Clapperboard className="h-3.5 w-3.5" />
-      </span>
+    <Link href={STUDIO_HOME} className="flex min-w-0 items-center gap-2.5" aria-label="Ohara Studio">
+      <span className="st-logo grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-[15px] font-bold">O</span>
       {compact ? null : (
-        <span className="flex min-w-0 flex-col leading-none">
-          <span className="truncate text-[13px] font-semibold tracking-tight text-zinc-950">Ohara Studio</span>
-          <span className="mt-0.5 truncate text-[10px] font-medium text-zinc-400">Stream Workspace</span>
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="truncate text-[15px] font-bold tracking-tight text-st-ink">Ohara Studio</span>
+          <span className="truncate text-xs text-st-subtle">Panel del stream</span>
         </span>
       )}
     </Link>
@@ -292,75 +318,105 @@ export default function StudioShell({ children }: { children: React.ReactNode })
   const mobileMore = immersive ? STUDIO_SECTIONS : STUDIO_SECTIONS.filter((s) => !s.mobile);
   const moreActive = Boolean(section && !section.mobile);
 
+  const tabs = section?.tabs ? (
+    <nav
+      className={cn("flex min-w-0 items-center overflow-x-auto", immersive ? "flex-1 gap-1" : "gap-[22px]")}
+      aria-label={`Pestañas de ${section.label}`}
+    >
+      {section.tabs.map((tab) => {
+        const active = activeTab?.href === tab.href;
+        return (
+          <Link
+            key={tab.href}
+            href={tab.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "relative inline-flex shrink-0 items-center text-sm font-medium transition-colors",
+              immersive ? "h-8 rounded-st-sm px-2.5 text-[13px]" : "h-11",
+              immersive
+                ? active
+                  ? "bg-st-muted font-semibold text-st-ink"
+                  : "text-st-subtle hover:bg-st-hover hover:text-st-ink"
+                : active
+                  ? "text-st-ink"
+                  : "text-st-subtle hover:text-st-ink"
+            )}
+          >
+            <span className="sm:hidden">{tab.short ?? tab.label}</span>
+            <span className="hidden sm:inline">{tab.label}</span>
+            {!immersive ? (
+              <span className={cn("absolute inset-x-0 -bottom-px h-0.5 rounded-full", active ? "bg-st-gold" : "bg-transparent")} />
+            ) : null}
+          </Link>
+        );
+      })}
+    </nav>
+  ) : null;
+
   return (
-    <div className="flex h-[100dvh] w-full min-w-0 bg-zinc-50 text-zinc-950">
-      {/* Barra lateral neutra (escritorio) */}
+    <div className="flex h-[100dvh] w-full min-w-0 bg-st-canvas text-st-ink">
+      {/* Barra lateral agrupada (escritorio) */}
       <aside
         className={cn(
-          "hidden shrink-0 flex-col border-r border-zinc-200 bg-zinc-50 text-zinc-600 transition-[width] duration-150 lg:flex",
-          collapsed ? "w-14" : "w-56"
+          "hidden shrink-0 flex-col border-r border-st-border bg-st-sidebar text-st-text transition-[width] duration-150 lg:flex",
+          collapsed ? "w-16" : "w-[236px]"
         )}
       >
-        <div className={cn("flex h-12 shrink-0 items-center border-b border-zinc-200/80", collapsed ? "justify-center px-2" : "px-3.5")}>
+        <div className={cn("flex h-14 shrink-0 items-center", collapsed ? "justify-center px-2" : "px-4")}>
           <Brand compact={collapsed} />
         </div>
 
-        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2.5" aria-label="Secciones de Ohara Studio">
-          {!collapsed ? (
-            <span className="px-2 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              Operación
-            </span>
-          ) : null}
-          {STUDIO_SECTIONS.map((item, index) => {
-            const Icon = ICONS[item.key];
-            const active = section?.key === item.key;
-            return (
-              <div key={item.key} className="flex flex-col">
-                {index === 4 ? (
-                  collapsed ? (
-                    <div className="mx-1.5 my-2 h-px bg-zinc-200" />
-                  ) : (
-                    <span className="mt-3 px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                      Sistema
-                    </span>
-                  )
-                ) : null}
-                <Link
-                  href={item.href}
-                  title={collapsed ? `${item.label} — ${item.hint}` : item.hint}
-                  aria-label={item.label}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "group relative flex h-8 items-center gap-2.5 rounded-lg text-[13px] transition-colors",
-                    collapsed ? "justify-center px-0" : "px-2.5",
-                    active
-                      ? "bg-zinc-200/75 font-semibold text-zinc-950"
-                      : "font-medium text-zinc-600 hover:bg-zinc-200/45 hover:text-zinc-950"
-                  )}
-                >
-                  <Icon className={cn("h-4 w-4 shrink-0", active ? "text-zinc-950" : "text-zinc-400 group-hover:text-zinc-700")} />
-                  {collapsed ? null : <span className="truncate">{item.label}</span>}
-                  {item.key === "en-vivo" && status?.live?.online ? (
-                    <span
-                      className={cn(
-                        "h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-rose-500",
-                        collapsed ? "absolute right-2 top-2" : "ml-auto"
-                      )}
-                    />
-                  ) : null}
-                </Link>
-              </div>
-            );
-          })}
+        <nav className="flex flex-1 flex-col gap-4 overflow-y-auto px-2.5 pb-3 pt-2" aria-label="Secciones de Ohara Studio">
+          {STUDIO_GROUPS.map((group, gi) => (
+            <div key={group.key} className="flex flex-col gap-0.5">
+              {collapsed ? (
+                gi > 0 ? <div className="mx-2 mb-1.5 h-px bg-st-border" /> : null
+              ) : (
+                <span className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-st-subtle">
+                  {group.label}
+                </span>
+              )}
+              {STUDIO_SECTIONS.filter((item) => item.group === group.key).map((item) => {
+                const Icon = ICONS[item.key];
+                const active = section?.key === item.key;
+                return (
+                  <Link
+                    key={item.key}
+                    href={item.href}
+                    title={collapsed ? `${item.label} — ${item.hint}` : item.hint}
+                    aria-label={item.label}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "group relative flex h-[38px] items-center gap-2.5 rounded-st-sm text-sm font-medium transition-colors",
+                      collapsed ? "justify-center px-0" : "px-2.5",
+                      active ? "st-nav-active" : "text-st-text hover:bg-st-hover hover:text-st-ink"
+                    )}
+                  >
+                    <Icon className={cn("h-[18px] w-[18px] shrink-0", active ? "" : "text-st-subtle group-hover:text-st-ink")} />
+                    {collapsed ? null : <span className="truncate">{item.label}</span>}
+                    {item.key === "en-vivo" && status?.live?.online ? (
+                      <span
+                        className={cn(
+                          "h-[7px] w-[7px] shrink-0 rounded-full bg-st-live-dot st-pulse",
+                          collapsed ? "absolute right-2 top-2" : "ml-auto"
+                        )}
+                      />
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </nav>
 
-        <div className="flex flex-col gap-0.5 border-t border-zinc-200/80 p-2">
+        <div className="flex flex-col gap-0.5 border-t border-st-border p-2.5">
           <button
             type="button"
             onClick={() => setSidebarOverride(!collapsed)}
             title={collapsed ? "Expandir barra lateral" : "Colapsar barra lateral"}
+            aria-label={collapsed ? "Expandir barra lateral" : "Colapsar barra lateral"}
             className={cn(
-              "flex h-8 items-center gap-2.5 rounded-lg text-xs font-medium text-zinc-500 transition-colors hover:bg-zinc-200/45 hover:text-zinc-900",
+              "flex h-9 items-center gap-2.5 rounded-st-sm text-[13px] font-medium text-st-subtle transition-colors hover:bg-st-hover hover:text-st-ink",
               collapsed ? "justify-center px-0" : "px-2.5"
             )}
           >
@@ -370,8 +426,9 @@ export default function StudioShell({ children }: { children: React.ReactNode })
           <Link
             href="/admin"
             title="Volver a Ohara TCG"
+            aria-label="Volver a Ohara TCG"
             className={cn(
-              "flex h-8 items-center gap-2.5 rounded-lg text-xs font-medium text-zinc-500 transition-colors hover:bg-zinc-200/45 hover:text-zinc-900",
+              "flex h-9 items-center gap-2.5 rounded-st-sm text-[13px] font-medium text-st-subtle transition-colors hover:bg-st-hover hover:text-st-ink",
               collapsed ? "justify-center px-0" : "px-2.5"
             )}
           >
@@ -382,14 +439,19 @@ export default function StudioShell({ children }: { children: React.ReactNode })
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Encabezado único compacto (48px): sección + pestañas inline + estado */}
-        <header className="z-30 flex h-12 shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3 sm:gap-3 sm:px-4">
+        {/* Barra de arriba: título (+ descripción) · estado · voz · modo */}
+        <header
+          className={cn(
+            "z-30 flex shrink-0 items-center gap-2 border-b border-st-border bg-st-surface px-3 sm:gap-3 sm:px-7",
+            immersive ? "h-12 sm:px-4" : "h-14"
+          )}
+        >
           {immersive ? (
             <button
               type="button"
               onClick={() => setMoreOpen(true)}
               aria-label="Secciones de Ohara Studio"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-zinc-200 bg-white text-zinc-700 transition-colors hover:bg-zinc-50 lg:hidden"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-st-sm border border-st-border bg-st-surface text-st-text transition-colors hover:bg-st-hover lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
@@ -399,47 +461,34 @@ export default function StudioShell({ children }: { children: React.ReactNode })
             </div>
           )}
 
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-sm font-semibold tracking-tight text-zinc-950">
+          <div className={cn("flex min-w-0 flex-col", immersive ? "shrink-0" : "flex-1")}>
+            <h1 className={cn("truncate font-semibold tracking-tight text-st-ink", immersive ? "text-[15px]" : "text-base sm:text-lg")}>
               {section?.label ?? "Ohara Studio"}
             </h1>
-            {section && !section.tabs ? (
-              <span className="hidden truncate text-xs text-zinc-400 md:inline">— {section.hint}</span>
+            {section && !immersive ? (
+              <span className="hidden truncate text-[13px] text-st-subtle md:block">{section.hint}</span>
             ) : null}
           </div>
 
-          {section?.tabs ? (
+          {immersive && tabs ? (
             <>
-              <span className="hidden h-4 w-px shrink-0 bg-zinc-200 sm:block" />
-              <nav className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto" aria-label={`Pestañas de ${section.label}`}>
-                {section.tabs.map((tab) => {
-                  const active = activeTab?.href === tab.href;
-                  return (
-                    <Link
-                      key={tab.href}
-                      href={tab.href}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "inline-flex h-7 shrink-0 items-center rounded-md px-2.5 text-xs font-medium transition-colors",
-                        active ? "bg-zinc-100 font-semibold text-zinc-950" : "text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900"
-                      )}
-                    >
-                      <span className="sm:hidden">{tab.short ?? tab.label}</span>
-                      <span className="hidden sm:inline">{tab.label}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
+              <span className="hidden h-4 w-px shrink-0 bg-st-border sm:block" />
+              {tabs}
             </>
-          ) : (
+          ) : immersive ? (
             <div className="flex-1" />
-          )}
+          ) : null}
 
           <StatusPills status={status} now={now} micOn={micOn} micStarting={micStarting} onToggleMic={handleToggleMic} />
         </header>
 
+        {/* Pestañas de la sección (fila propia, raya dorada en la activa) */}
+        {!immersive && tabs ? (
+          <div className="shrink-0 border-b border-st-border bg-st-surface px-3 sm:px-7">{tabs}</div>
+        ) : null}
+
         {/* Área de contenido */}
-        <section className="flex min-h-0 w-full min-w-0 flex-1 overflow-auto bg-zinc-50">
+        <section className="flex min-h-0 w-full min-w-0 flex-1 overflow-auto bg-st-canvas">
           {onVoice ? null : children}
           {voiceMounted ? (
             <div className={onVoice ? "flex w-full min-w-0" : "hidden"}>
@@ -458,7 +507,7 @@ export default function StudioShell({ children }: { children: React.ReactNode })
         {/* Barra inferior (celular) */}
         <nav
           className={cn(
-            "shrink-0 grid-cols-5 border-t border-zinc-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden",
+            "shrink-0 grid-cols-5 border-t border-st-border bg-st-sidebar pb-[env(safe-area-inset-bottom)] lg:hidden",
             immersive ? "hidden" : "grid"
           )}
           aria-label="Secciones de Ohara Studio"
@@ -472,11 +521,18 @@ export default function StudioShell({ children }: { children: React.ReactNode })
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-14 min-w-0 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors",
-                  active ? "font-semibold text-zinc-950" : "text-zinc-400"
+                  "flex h-14 min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
+                  active ? "font-semibold text-st-ink" : "text-st-subtle"
                 )}
               >
-                <Icon className={cn("h-4 w-4", active ? "text-zinc-950" : "text-zinc-400")} />
+                <span
+                  className={cn(
+                    "grid h-7 w-11 place-items-center rounded-full transition-colors",
+                    active ? "st-nav-active" : ""
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                </span>
                 <span className="max-w-full truncate px-0.5">{item.label.replace(" 24/7", "")}</span>
               </Link>
             );
@@ -485,11 +541,13 @@ export default function StudioShell({ children }: { children: React.ReactNode })
             type="button"
             onClick={() => setMoreOpen(true)}
             className={cn(
-              "flex h-14 min-w-0 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors",
-              moreActive ? "font-semibold text-zinc-950" : "text-zinc-400"
+              "flex h-14 min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",
+              moreActive ? "font-semibold text-st-ink" : "text-st-subtle"
             )}
           >
-            <MoreHorizontal className="h-4 w-4" />
+            <span className={cn("grid h-7 w-11 place-items-center rounded-full", moreActive ? "st-nav-active" : "")}>
+              <MoreHorizontal className="h-4 w-4" />
+            </span>
             Más
           </button>
         </nav>
@@ -497,17 +555,17 @@ export default function StudioShell({ children }: { children: React.ReactNode })
 
       {/* Menú «Más» en celular */}
       {moreOpen ? (
-        <div className="fixed inset-0 z-50 flex items-end bg-zinc-950/40 backdrop-blur-[1px] lg:hidden" onClick={() => setMoreOpen(false)}>
+        <div className="fixed inset-0 z-50 flex items-end bg-st-ink/30 backdrop-blur-[1px] lg:hidden" onClick={() => setMoreOpen(false)}>
           <div
-            className="w-full rounded-t-2xl border-t border-zinc-200 bg-white p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-zinc-700 shadow-lg"
+            className="max-h-[85dvh] w-full overflow-y-auto rounded-t-[20px] border-t border-st-border bg-st-raised p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-st-text shadow-st-pop"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="mb-2 flex items-center justify-between border-b border-zinc-100 px-2 pb-2.5">
+            <div className="mb-2 flex items-center justify-between border-b border-st-border-soft px-2 pb-2.5">
               <Brand />
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
-                className="grid h-8 w-8 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                className="grid h-9 w-9 place-items-center rounded-st-sm text-st-subtle hover:bg-st-hover hover:text-st-ink"
                 aria-label="Cerrar"
               >
                 <X className="h-4 w-4" />
@@ -522,14 +580,14 @@ export default function StudioShell({ children }: { children: React.ReactNode })
                     key={item.key}
                     href={item.href}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
-                      active ? "bg-zinc-100 text-zinc-950" : "hover:bg-zinc-50"
+                      "flex items-center gap-3 rounded-st-md px-3 py-2.5 transition-colors",
+                      active ? "bg-st-muted text-st-ink" : "hover:bg-st-hover"
                     )}
                   >
-                    <Icon className={cn("h-4 w-4 shrink-0", active ? "text-zinc-950" : "text-zinc-400")} />
+                    <Icon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-st-gold" : "text-st-subtle")} />
                     <span className="flex min-w-0 flex-col">
-                      <span className="text-sm font-semibold">{item.label}</span>
-                      <span className="truncate text-xs text-zinc-500">{item.hint}</span>
+                      <span className="text-sm font-semibold text-st-ink">{item.label}</span>
+                      <span className="truncate text-xs text-st-subtle">{item.hint}</span>
                     </span>
                   </Link>
                 );

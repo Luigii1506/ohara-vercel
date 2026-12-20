@@ -1,4 +1,7 @@
 /** @type {import('tailwindcss').Config} */
+/** Ohara Studio v2 (docs/STUDIO_DESIGN_SYSTEM.md): tokens `st-*` = variables CSS de [data-studio] (Marfil / Noche). */
+const st = (v: string) => `rgb(var(--st-${v}) / <alpha-value>)`;
+const stState = (s: string) => ({ ink: st(`${s}-ink`), soft: st(`${s}-soft`), line: st(`${s}-line`), dot: st(`${s}-dot`), strong: st(`${s}-strong`) });
 module.exports = {
   darkMode: ["class"],
   content: [
@@ -9,6 +12,33 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        st: {
+          canvas: st("canvas"),
+          sidebar: st("sidebar"),
+          surface: st("surface"),
+          raised: st("raised"),
+          muted: st("muted"),
+          hover: st("hover"),
+          border: st("border"),
+          "border-soft": st("border-soft"),
+          ink: st("ink"),
+          text: st("text"),
+          subtle: st("subtle"),
+          faint: st("faint"),
+          primary: st("primary"),
+          "on-primary": st("on-primary"),
+          "primary-hover": st("primary-hover"),
+          gold: st("gold"),
+          "gold-ink": st("gold-ink"),
+          "gold-soft": st("gold-soft"),
+          "on-gold": st("on-gold"),
+          focus: st("focus"),
+          "on-strong": st("on-strong"),
+          live: stState("live"),
+          ok: stState("ok"),
+          warn: stState("warn"),
+          info: stState("info"),
+        },
         primary: {
           DEFAULT: "hsl(var(--primary))",
           orange: "#D48D3B",
@@ -64,6 +94,9 @@ module.exports = {
       },
       boxShadow: {
         xs: "0px 1px 2px 0px rgba(16, 24, 40, 0.05)",
+        "st-xs": "0 1px 2px rgb(var(--st-shadow) / 0.06)",
+        "st-card": "0 10px 30px -12px rgb(var(--st-shadow) / 0.25)",
+        "st-pop": "0 12px 32px -12px rgb(var(--st-shadow) / 0.3)",
       },
       maxWidth: {
         "10xl": "1440px",
@@ -71,9 +104,15 @@ module.exports = {
       fontFamily: {
         inter: ["Inter", "sans-serif"],
         spaceGrotesk: ["Space Grotesk", "sans-serif"],
+        "st-sans": ["var(--font-geist-sans)", "system-ui", "sans-serif"],
+        "st-mono": ["var(--font-geist-mono)", "ui-monospace", "monospace"],
       },
       borderRadius: {
         "10": "10px",
+        "st-sm": "8px",
+        st: "10px",
+        "st-md": "12px",
+        "st-lg": "14px",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",

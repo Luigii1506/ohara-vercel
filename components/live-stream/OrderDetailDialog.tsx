@@ -102,9 +102,9 @@ const shortTime = (value: string) =>
   new Date(value).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
 
 const STATUS_STYLE: Record<LiveStreamOrderStatusValue, string> = {
-  PENDING: "bg-amber-100 text-amber-800",
-  OPENED: "bg-emerald-100 text-emerald-800",
-  REJECTED: "bg-slate-200 text-slate-500",
+  PENDING: "bg-st-warn-soft text-st-warn-ink",
+  OPENED: "bg-st-ok-soft text-st-ok-ink",
+  REJECTED: "bg-st-border text-st-subtle",
 };
 
 /** Estados que ya no existen pero siguen en historiales viejos. */
@@ -112,7 +112,7 @@ const LEGACY_STATUS_LABEL: Record<string, string> = { ACCEPTED: "Aceptada", DONE
 
 function StatusBadge({ status }: { status: LiveStreamOrderStatusValue }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[status] ?? "bg-slate-100 text-slate-500"}`}>
+    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[status] ?? "bg-st-muted text-st-subtle"}`}>
       {LIVE_STREAM_ORDER_STATUS_LABEL[status] ?? LEGACY_STATUS_LABEL[status] ?? status}
     </span>
   );
@@ -122,9 +122,9 @@ function StatusBadge({ status }: { status: LiveStreamOrderStatusValue }) {
 function Field({ label, children, copy }: { label: string; children: React.ReactNode; copy?: string | null }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-slate-50 px-3 py-2">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{label}</span>
-      <span className="flex min-w-0 items-center gap-1.5 break-all text-sm font-semibold text-slate-900">
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-st-hover px-3 py-2">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-st-subtle">{label}</span>
+      <span className="flex min-w-0 items-center gap-1.5 break-all text-sm font-semibold text-st-ink">
         {children}
         {copy && (
           <button
@@ -136,7 +136,7 @@ function Field({ label, children, copy }: { label: string; children: React.React
                 setTimeout(() => setCopied(false), 1200);
               });
             }}
-            className="shrink-0 text-slate-400 hover:text-slate-700"
+            className="shrink-0 text-st-subtle hover:text-st-text"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
           </button>
@@ -149,7 +149,7 @@ function Field({ label, children, copy }: { label: string; children: React.React
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <h3 className="text-sm font-black text-slate-900">{title}</h3>
+      <h3 className="text-sm font-black text-st-ink">{title}</h3>
       {children}
     </section>
   );
@@ -218,9 +218,9 @@ export default function OrderDetailDialog({
       <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto overflow-x-hidden p-4 sm:w-full sm:p-6">
         <DialogTitle className="sr-only">Detalle de la orden</DialogTitle>
         {error ? (
-          <p className="text-sm text-red-600">{error}</p>
+          <p className="text-sm text-st-live-ink">{error}</p>
         ) : !order || !detail ? (
-          <p className="py-10 text-center text-sm text-slate-400">Cargando…</p>
+          <p className="py-10 text-center text-sm text-st-subtle">Cargando…</p>
         ) : (
           <div className="flex min-w-0 flex-col gap-5">
             {/* Encabezado */}
@@ -229,7 +229,7 @@ export default function OrderDetailDialog({
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={order.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
               ) : (
-                <span className="grid h-12 w-12 place-items-center rounded-full bg-slate-900 text-lg font-black uppercase text-white">
+                <span className="grid h-12 w-12 place-items-center rounded-full bg-st-primary text-lg font-black uppercase text-st-on-primary">
                   {order.username.slice(0, 1)}
                 </span>
               )}
@@ -237,36 +237,36 @@ export default function OrderDetailDialog({
                 <Link
                   href={customerHrefForViewer(order)}
                   title="Ver ficha del cliente"
-                  className="truncate text-xl font-black text-slate-900 hover:underline"
+                  className="truncate text-xl font-black text-st-ink hover:underline"
                 >
                   {order.username}
                 </Link>
                 <span className="flex flex-wrap items-center gap-1.5">
                   <StatusBadge status={order.status} />
                   {order.firstPurchase && (
-                    <span className="rounded-full bg-pink-100 px-2 py-0.5 text-xs font-semibold text-pink-700">
+                    <span className="rounded-full bg-st-gold-soft px-2 py-0.5 text-xs font-semibold text-st-gold-ink">
                       1ª compra con nosotros
                     </span>
                   )}
                   {voided && (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">
+                    <span className="rounded-full bg-st-live-soft px-2 py-0.5 text-xs font-semibold text-st-live-ink">
                       Cancelada en Palmstreet ({platformState})
                     </span>
                   )}
                   {order.origin === "backfill" && (
                     <span
-                      className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700"
+                      className="rounded-full bg-st-info-soft px-2 py-0.5 text-xs font-semibold text-st-info-ink"
                       title="No llegó el aviso en vivo; se recuperó de la lista de órdenes de Palmstreet"
                     >
                       Recuperada de la lista
                     </span>
                   )}
                   {order.externalOrderId ? (
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                    <span className="rounded-full bg-st-ok-soft px-2 py-0.5 text-xs font-semibold text-st-ok-ink">
                       ✓ Verificada por Palmstreet
                     </span>
                   ) : (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500">
+                    <span className="rounded-full bg-st-muted px-2 py-0.5 text-xs font-semibold text-st-subtle">
                       Manual / sin verificar
                     </span>
                   )}
@@ -286,7 +286,7 @@ export default function OrderDetailDialog({
                 {items.length > 1 && (
                   <div className="col-span-2 flex flex-col gap-1 sm:col-span-3">
                     {items.map((item, index) => (
-                      <div key={index} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-1.5 text-sm">
+                      <div key={index} className="flex items-center justify-between gap-2 rounded-xl bg-st-hover px-3 py-1.5 text-sm">
                         <span className="min-w-0 truncate">
                           {(item.quantity ?? 1) > 1 && <b>{item.quantity}× </b>}
                           {item.title ?? "(producto)"}
@@ -316,7 +316,7 @@ export default function OrderDetailDialog({
                 )}
                 {platformState && (
                   <Field label="Estado en Palmstreet">
-                    <span className={voided ? "text-red-700" : ""}>{platformState}</span>
+                    <span className={voided ? "text-st-live-ink" : ""}>{platformState}</span>
                   </Field>
                 )}
                 {order.productId && (
@@ -359,24 +359,24 @@ export default function OrderDetailDialog({
 
             {/* Historial */}
             <Section title="Historial">
-              <ol className="flex flex-col gap-1.5 border-l-2 border-slate-200 pl-3">
+              <ol className="flex flex-col gap-1.5 border-l-2 border-st-border pl-3">
                 <li className="flex flex-col">
-                  <span className="text-sm font-semibold text-slate-900">
+                  <span className="text-sm font-semibold text-st-ink">
                     {order.origin === "backfill" ? "Compra (recuperada de la lista de Palmstreet)" : "Compra registrada"}
                   </span>
-                  <span className="text-xs text-slate-500">{fullDate(order.createdAt)}</span>
+                  <span className="text-xs text-st-subtle">{fullDate(order.createdAt)}</span>
                 </li>
                 {history.map((entry, index) => (
                   <li key={index} className="flex flex-col">
                     {entry.from === entry.status ? (
                       // Cambio en la plataforma que no movió la cola.
-                      <span className="text-sm font-semibold text-slate-900">Cambio en Palmstreet</span>
+                      <span className="text-sm font-semibold text-st-ink">Cambio en Palmstreet</span>
                     ) : (
-                      <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-st-ink">
                         → <StatusBadge status={entry.status} />
                       </span>
                     )}
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-st-subtle">
                       {fullDate(entry.at)}
                       {entry.by ? ` · ${entry.by}` : ""}
                     </span>
@@ -396,7 +396,7 @@ export default function OrderDetailDialog({
                         type="button"
                         onClick={() => onOpenOrder(row.id)}
                         className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm ${
-                          row.id === order.id ? "bg-slate-900 text-white" : "bg-slate-50 text-slate-800 hover:bg-slate-100"
+                          row.id === order.id ? "bg-st-primary text-st-on-primary" : "bg-st-hover text-st-text hover:bg-st-muted"
                         }`}
                       >
                         <span className="flex min-w-0 flex-col">
@@ -423,13 +423,13 @@ export default function OrderDetailDialog({
             {/* Chat */}
             <Section title="Lo que escribió en este live">
               {detail.buyer.chat.length === 0 ? (
-                <p className="text-sm text-slate-400">No escribió nada en el chat.</p>
+                <p className="text-sm text-st-subtle">No escribió nada en el chat.</p>
               ) : (
-                <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-xl bg-slate-50 p-2">
+                <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-xl bg-st-hover p-2">
                   {detail.buyer.chat.map((message) => (
                     <li key={message.id} className="flex gap-2 text-sm">
-                      <span className="shrink-0 text-xs text-slate-400">{shortTime(message.createdAt)}</span>
-                      <span className="break-words text-slate-800">{message.text}</span>
+                      <span className="shrink-0 text-xs text-st-subtle">{shortTime(message.createdAt)}</span>
+                      <span className="break-words text-st-text">{message.text}</span>
                     </li>
                   ))}
                 </ul>
@@ -438,24 +438,24 @@ export default function OrderDetailDialog({
 
             {/* Datos originales */}
             {payload && (
-              <details className="rounded-xl border border-slate-200 p-2">
-                <summary className="cursor-pointer text-sm font-semibold text-slate-600">
+              <details className="rounded-xl border border-st-border p-2">
+                <summary className="cursor-pointer text-sm font-semibold text-st-subtle">
                   Aviso en vivo de Palmstreet
                 </summary>
-                <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-900 p-2 text-[11px] text-slate-100">
+                <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-st-primary p-2 text-[11px] text-st-on-primary">
                   {JSON.stringify(payload, null, 2)}
                 </pre>
               </details>
             )}
             {order.platformData && (
-              <details className="rounded-xl border border-slate-200 p-2">
-                <summary className="cursor-pointer text-sm font-semibold text-slate-600">
+              <details className="rounded-xl border border-st-border p-2">
+                <summary className="cursor-pointer text-sm font-semibold text-st-subtle">
                   Lista de órdenes de Palmstreet
                   {order.platformSyncedAt && (
-                    <span className="font-normal text-slate-400"> · actualizada {fullDate(order.platformSyncedAt)}</span>
+                    <span className="font-normal text-st-subtle"> · actualizada {fullDate(order.platformSyncedAt)}</span>
                   )}
                 </summary>
-                <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-slate-900 p-2 text-[11px] text-slate-100">
+                <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-st-primary p-2 text-[11px] text-st-on-primary">
                   {JSON.stringify(order.platformData, null, 2)}
                 </pre>
               </details>
@@ -478,7 +478,7 @@ function OrderVideo({ video, username, orderNumber }: { video: Detail["video"]; 
   if (!recording) {
     return (
       <Section title="Video">
-        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+        <p className="rounded-xl bg-st-hover px-3 py-2 text-xs text-st-subtle">
           Aún no tenemos la repetición de este live. Abre tus lives pasados en el portal de Palmstreet con la extensión 0.5.0
           (la trae sola) o pega el link de «Ver repetición» en Live Assistant → Lives.
         </p>
@@ -488,7 +488,7 @@ function OrderVideo({ video, username, orderNumber }: { video: Detail["video"]; 
   if (!isPlayable(recording)) {
     return (
       <Section title="Video">
-        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">La repetición ya caducó en Palmstreet (~71 días).</p>
+        <p className="rounded-xl bg-st-hover px-3 py-2 text-xs text-st-subtle">La repetición ya caducó en Palmstreet (~71 días).</p>
       </Section>
     );
   }
@@ -496,7 +496,7 @@ function OrderVideo({ video, username, orderNumber }: { video: Detail["video"]; 
   if (!video?.dispatchedAt) {
     return (
       <Section title="Video">
-        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">
+        <p className="rounded-xl bg-st-hover px-3 py-2 text-xs text-st-subtle">
           El clip sale cuando la marcas como despachada (abriste su sobre).
         </p>
       </Section>
@@ -516,14 +516,14 @@ function OrderVideo({ video, username, orderNumber }: { video: Detail["video"]; 
   return (
     <Section title="Video">
       {start === null ? (
-        <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">El despacho cae fuera de la grabación.</p>
+        <p className="rounded-xl bg-st-hover px-3 py-2 text-xs text-st-subtle">El despacho cae fuera de la grabación.</p>
       ) : open ? (
         <RecordingPlayer liveId={recording.liveId} url={recording.playUrl} startSec={start} marks={marks} clip={clip} fileBase={`ohara-${safeName}`} />
       ) : (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-3 py-2.5 text-sm font-bold text-white hover:bg-violet-700"
+          className="flex items-center justify-center gap-2 rounded-xl bg-st-primary px-3 py-2.5 text-sm font-bold text-st-on-primary hover:bg-st-primary-hover"
         >
           <Film className="h-4 w-4" />
           Ver el clip del despacho ({dispatchedClock})
@@ -557,7 +557,7 @@ function ShippingLinkButton({ username, userId }: { username: string; userId: st
       type="button"
       onClick={copy}
       disabled={state === "busy"}
-      className="flex items-center justify-center gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900 ring-1 ring-amber-200 hover:bg-amber-100 disabled:opacity-60"
+      className="flex items-center justify-center gap-2 rounded-xl bg-st-warn-soft px-3 py-2 text-sm font-bold text-st-warn-ink ring-1 ring-st-warn-line hover:bg-st-warn-soft disabled:opacity-60"
     >
       {state === "busy" ? <Loader2 className="h-4 w-4 animate-spin" /> : state === "copied" ? <Check className="h-4 w-4" /> : <Link2 className="h-4 w-4" />}
       {state === "copied" ? "Link copiado: pégalo en el chat" : state === "error" ? "No se pudo, intenta otra vez" : "Copiar link de envío para este comprador"}

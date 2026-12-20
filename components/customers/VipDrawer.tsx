@@ -60,11 +60,11 @@ export default function VipDrawer({
       <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col md:max-h-[calc(85vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
         <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-2">
           <div className="flex flex-col">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-zinc-950">
-              <Crown className="h-4 w-4 fill-amber-400 text-amber-500" /> VIPs
-              <span className="text-xs font-medium tabular-nums text-zinc-400">{active}</span>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-st-ink">
+              <Crown className="h-4 w-4 fill-st-warn-dot text-st-warn-ink" /> VIPs
+              <span className="text-xs font-medium tabular-nums text-st-subtle">{active}</span>
             </h2>
-            <span className="text-xs text-zinc-500">Sus compras se saltan la fila. Quien se suscribe en el live entra solo.</span>
+            <span className="text-xs text-st-subtle">Sus compras se saltan la fila. Quien se suscribe en el live entra solo.</span>
           </div>
           <StudioIconButton size="sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
             <X className="h-4 w-4" />
@@ -92,7 +92,7 @@ export default function VipDrawer({
               Agregar
             </StudioButton>
           </div>
-          <label className="flex items-center gap-2 text-xs text-zinc-500">
+          <label className="flex items-center gap-2 text-xs text-st-subtle">
             Solo si canceló, tiene acceso hasta
             <StudioInput
               type="date"
@@ -116,7 +116,7 @@ export default function VipDrawer({
           </div>
         )}
 
-        <ul className="min-h-0 flex-1 divide-y divide-zinc-100 overflow-y-auto px-5">
+        <ul className="min-h-0 flex-1 divide-y divide-st-border-soft overflow-y-auto px-5">
           {sorted.map((vip) => (
             <li
               key={vip.id}
@@ -127,10 +127,10 @@ export default function VipDrawer({
                 href={vip.customerId ? customerHref(vip.customerId) : customerHrefForViewer(vip)}
                 className="group flex min-w-0 flex-1 items-center gap-2 py-2.5"
               >
-                <span className={`min-w-0 flex-1 truncate text-sm font-medium group-hover:underline ${vip.active ? "text-zinc-950" : "text-zinc-400 line-through"}`}>
+                <span className={`min-w-0 flex-1 truncate text-sm font-medium group-hover:underline ${vip.active ? "text-st-ink" : "text-st-subtle line-through"}`}>
                   {vip.username}
                 </span>
-                <span className="shrink-0 text-xs text-zinc-400">
+                <span className="shrink-0 text-xs text-st-subtle">
                   {[
                     vip.until ? `hasta ${untilLabel(vip.until)}` : null,
                     vip.createdBy?.startsWith("Palmstreet") ? "auto" : null,
@@ -139,7 +139,7 @@ export default function VipDrawer({
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-300" />
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-st-faint" />
               </Link>
               <StudioIconButton
                 size="sm"
@@ -147,17 +147,17 @@ export default function VipDrawer({
                 aria-label={`Quitar a ${vip.username} de VIPs`}
                 disabled={busy === `vip-del-${vip.id}`}
                 onClick={() => act({ action: "vip_remove", id: vip.id }, `vip-del-${vip.id}`)}
-                className="text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                className="text-st-subtle hover:bg-st-live-soft hover:text-st-live-ink"
               >
                 <X className="h-3.5 w-3.5" />
               </StudioIconButton>
             </li>
           ))}
-          {!vips.length && <li className="py-6 text-center text-sm text-zinc-400">Nadie todavía.</li>}
+          {!vips.length && <li className="py-6 text-center text-sm text-st-subtle">Nadie todavía.</li>}
         </ul>
 
         {footer ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-zinc-100 px-5 py-3 text-xs text-zinc-400">
+          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-t border-st-border-soft px-5 py-3 text-xs text-st-subtle">
             {footer}
           </div>
         ) : null}

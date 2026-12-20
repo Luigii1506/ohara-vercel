@@ -264,7 +264,7 @@ export default function CustomersClient() {
       <MergeCompareDrawer group={review} onClose={() => setReview(null)} onMerge={mergeInto} />
 
       {/* Barra sticky de búsqueda, filtros y acciones */}
-      <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2.5 border-b border-zinc-200/80 bg-zinc-50/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2.5 border-b border-st-border/80 bg-st-canvas/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6">
         <StudioToolbar>
           <StudioSearchInput
             value={query}
@@ -274,7 +274,7 @@ export default function CustomersClient() {
             containerClassName="min-w-[200px] flex-1"
           />
           <StudioButton variant="secondary" onClick={() => setShowVips(true)} aria-label="Gestionar VIPs">
-            <Crown className="h-3.5 w-3.5 text-amber-500" />
+            <Crown className="h-3.5 w-3.5 text-st-warn-ink" />
             <span>Gestionar VIPs</span>
             <StudioBadge tone="warning">{vips.filter((v) => v.active).length}</StudioBadge>
           </StudioButton>
@@ -307,7 +307,7 @@ export default function CustomersClient() {
             }))}
           />
           {items ? (
-            <span className="text-xs tabular-nums text-zinc-500">
+            <span className="text-xs tabular-nums text-st-subtle">
               {visible.length === counts.all ? `${counts.all} personas` : `${visible.length} de ${counts.all}`}
             </span>
           ) : null}
@@ -317,7 +317,7 @@ export default function CustomersClient() {
       {!items && loading ? (
         <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
           {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className="h-[76px] animate-pulse rounded-xl border border-zinc-200 bg-white" />
+            <div key={i} className="h-[76px] animate-pulse rounded-xl border border-st-border bg-st-surface" />
           ))}
         </div>
       ) : visible.length === 0 ? (
@@ -363,32 +363,32 @@ function DuplicatesCard({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="overflow-hidden rounded-xl border border-sky-200 bg-sky-50/50">
+    <section className="overflow-hidden rounded-xl border border-st-info-line bg-st-info-soft/50">
       <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center gap-2.5 px-4 py-3 text-left">
-        <Link2 className="h-4 w-4 shrink-0 text-sky-600" />
+        <Link2 className="h-4 w-4 shrink-0 text-st-info-ink" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <b className="text-sm font-semibold text-sky-950">¿Son la misma persona? · {groups.length}</b>
-          <span className="text-xs text-sky-800/80">
+          <b className="text-sm font-semibold text-st-info-ink">¿Son la misma persona? · {groups.length}</b>
+          <span className="text-xs text-st-info-ink/80">
             Fichas distintas con el mismo nombre. «Comparar» te enseña cada una antes de unir; nada se une solo.
           </span>
         </span>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-sky-700 transition ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`h-4 w-4 shrink-0 text-st-info-ink transition ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <ul className="divide-y divide-sky-100 border-t border-sky-200/70 bg-white">
+        <ul className="divide-y divide-st-info-line border-t border-st-info-line/70 bg-st-surface">
           {groups.map((group) => {
             const all = [group.main, ...group.others];
             return (
               <li key={group.key} className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center">
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                  <b className="truncate text-sm font-semibold text-zinc-950">
-                    {group.main.name} <span className="font-normal text-zinc-400">· {all.length} fichas</span>
+                  <b className="truncate text-sm font-semibold text-st-ink">
+                    {group.main.name} <span className="font-normal text-st-subtle">· {all.length} fichas</span>
                   </b>
                   <span className="flex flex-wrap gap-1.5">
                     {all.map((c) => (
                       <span
                         key={c.id}
-                        className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-zinc-200 bg-zinc-50 py-0.5 pl-0.5 pr-2 text-[11px] text-zinc-600"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-st-border bg-st-hover py-0.5 pl-0.5 pr-2 text-[11px] text-st-subtle"
                       >
                         <Avatar name={c.name} url={c.avatarUrl} size={18} />
                         <span className="truncate">
@@ -423,71 +423,71 @@ function CustomerRow({ customer: c }: { customer: CustomerListItem }) {
   return (
     <Link
       href={`/studio/clientes/${c.id}`}
-      className="flex h-full items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 transition-colors hover:border-zinc-300 hover:bg-zinc-50/50"
+      className="flex h-full items-center gap-3 rounded-xl border border-st-border bg-st-surface px-4 py-3 transition-colors hover:border-st-subtle/40 hover:bg-st-hover/50"
     >
       <span className="relative shrink-0">
         <Avatar name={c.name} url={c.avatarUrl} size={40} />
         {c.vip && (
-          <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-amber-400 ring-2 ring-white">
-            <Crown className="h-3 w-3 text-amber-950" />
+          <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full bg-st-warn-dot ring-2 ring-st-surface">
+            <Crown className="h-3 w-3 text-st-warn-ink" />
           </span>
         )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
-          <b className="truncate text-sm font-semibold text-zinc-950">{c.name}</b>
+          <b className="truncate text-sm font-semibold text-st-ink">{c.name}</b>
           {onPalmstreet && (
             <span title="Palmstreet" className="shrink-0">
-              <Radio className="h-3 w-3 text-rose-500" aria-label="Palmstreet" />
+              <Radio className="h-3 w-3 text-st-live-ink" aria-label="Palmstreet" />
             </span>
           )}
           {onFolder && (
             <span title="Carpeta" className="shrink-0">
-              <FolderOpen className="h-3 w-3 text-sky-500" aria-label="Carpeta" />
+              <FolderOpen className="h-3 w-3 text-st-info-ink" aria-label="Carpeta" />
             </span>
           )}
         </span>
         {c.optOut ? (
-          <span className="flex min-w-0 items-center gap-1 text-xs text-rose-600">
+          <span className="flex min-w-0 items-center gap-1 text-xs text-st-live-ink">
             <Ban className="h-3 w-3 shrink-0" /> Pidió !olvidame
           </span>
         ) : c.museSummary ? (
-          <span className="line-clamp-1 text-xs text-zinc-500">{c.museSummary}</span>
+          <span className="line-clamp-1 text-xs text-st-subtle">{c.museSummary}</span>
         ) : null}
-        <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-zinc-400">
+        <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-st-subtle">
           {seen && <span className="shrink-0">{seen}</span>}
           {c.messages > 0 && <span className="shrink-0 tabular-nums">{c.messages.toLocaleString("es-MX")} msgs</span>}
           {c.lives > 1 && <span className="shrink-0 tabular-nums">{c.lives} lives</span>}
           {c.hasMuse && (
             <span title="Tiene perfil de Muse" className="shrink-0">
-              <Sparkles className="h-3 w-3 text-zinc-400" aria-label="Perfil de Muse" />
+              <Sparkles className="h-3 w-3 text-st-subtle" aria-label="Perfil de Muse" />
             </span>
           )}
           {c.hasAddress && (
             <span title="Tiene dirección guardada" className="shrink-0">
-              <MapPin className="h-3 w-3 text-emerald-500" aria-label="Tiene dirección" />
+              <MapPin className="h-3 w-3 text-st-ok-ink" aria-label="Tiene dirección" />
             </span>
           )}
           {(c.hasNotes || c.museNotes) && (
             <span title="Tiene notas" className="shrink-0">
-              <StickyNote className="h-3 w-3 text-amber-500" aria-label="Tiene notas" />
+              <StickyNote className="h-3 w-3 text-st-warn-ink" aria-label="Tiene notas" />
             </span>
           )}
         </span>
       </span>
       {c.stats.salesCount > 0 && (
         <span className="flex shrink-0 flex-col items-end">
-          <b className="text-sm font-semibold tabular-nums text-zinc-950">{mxn(c.stats.totalMxn)}</b>
+          <b className="text-sm font-semibold tabular-nums text-st-ink">{mxn(c.stats.totalMxn)}</b>
           {c.stats.toShip > 0 ? (
-            <span className="text-xs font-medium text-amber-700">{c.stats.toShip} por enviar</span>
+            <span className="text-xs font-medium text-st-warn-ink">{c.stats.toShip} por enviar</span>
           ) : (
-            <span className="text-xs text-zinc-400">
+            <span className="text-xs text-st-subtle">
               {c.stats.salesCount} compra{c.stats.salesCount === 1 ? "" : "s"}
             </span>
           )}
         </span>
       )}
-      <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-st-faint" />
     </Link>
   );
 }

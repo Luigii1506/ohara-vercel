@@ -147,18 +147,18 @@ export default function RecordingPlayer({
           onPause={() => setPlaying(false)}
         />
         {error ? (
-          <p className="absolute inset-x-3 top-3 rounded-lg bg-rose-600/95 p-2 text-center text-xs font-medium text-white">{error}</p>
+          <p className="absolute inset-x-3 top-3 rounded-lg bg-st-live-strong/95 p-2 text-center text-xs font-medium text-st-on-strong">{error}</p>
         ) : null}
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-1.5">
-        <button type="button" onClick={() => jump(now - 10)} className="flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
+        <button type="button" onClick={() => jump(now - 10)} className="flex h-7 items-center gap-1 rounded-lg border border-st-border bg-st-surface px-2.5 text-xs font-medium text-st-text hover:bg-st-hover">
           <RotateCcw className="h-3.5 w-3.5" /> 10 s
         </button>
-        <button type="button" onClick={toggle} className="flex h-7 items-center gap-1 rounded-lg bg-zinc-900 px-3 text-xs font-medium tabular-nums text-white hover:bg-zinc-800">
+        <button type="button" onClick={toggle} className="flex h-7 items-center gap-1 rounded-lg bg-st-primary px-3 text-xs font-medium tabular-nums text-st-on-primary hover:bg-st-primary-hover">
           {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />} {clock(now)}
         </button>
-        <button type="button" onClick={() => jump(now + 10)} className="flex h-7 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50">
+        <button type="button" onClick={() => jump(now + 10)} className="flex h-7 items-center gap-1 rounded-lg border border-st-border bg-st-surface px-2.5 text-xs font-medium text-st-text hover:bg-st-hover">
           10 s <RotateCw className="h-3.5 w-3.5" />
         </button>
         {marks.map((mark) => (
@@ -166,7 +166,7 @@ export default function RecordingPlayer({
             key={mark.label}
             type="button"
             onClick={() => jump(mark.sec)}
-            className="h-7 rounded-lg border border-sky-200 bg-sky-50 px-2.5 text-xs font-medium tabular-nums text-sky-800 hover:bg-sky-100"
+            className="h-7 rounded-lg border border-st-info-line bg-st-info-soft px-2.5 text-xs font-medium tabular-nums text-st-info-ink hover:bg-st-info-soft"
           >
             {mark.label} · {clock(mark.sec)}
           </button>
@@ -246,8 +246,8 @@ export function DownloadButton({
         aria-label={label}
         className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border transition-colors ${
           state === "error"
-            ? "border-rose-200 bg-rose-50 text-rose-600"
-            : "border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950"
+            ? "border-st-live-line bg-st-live-soft text-st-live-ink"
+            : "border-st-border bg-st-surface text-st-subtle hover:border-st-subtle/40 hover:bg-st-hover hover:text-st-ink"
         }`}
       >
         {state === "busy" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
@@ -261,13 +261,13 @@ export function DownloadButton({
       disabled={state === "busy"}
       className={`flex h-9 w-full min-w-0 items-center gap-2 rounded-lg border px-3 text-left text-xs font-medium transition-colors disabled:opacity-60 ${
         primary
-          ? "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800"
-          : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 hover:bg-zinc-50 hover:text-zinc-950"
+          ? "border-st-primary bg-st-primary text-st-on-primary hover:bg-st-primary-hover"
+          : "border-st-border bg-st-surface text-st-text hover:border-st-subtle/40 hover:bg-st-hover hover:text-st-ink"
       }`}
     >
       {state === "busy" ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> : <Download className="h-3.5 w-3.5 shrink-0" />}
       <span className="min-w-0 flex-1 truncate">{state === "busy" ? "Preparando el mp4…" : label}</span>
-      {state === "error" && error ? <span className="shrink-0 text-[11px] font-medium text-rose-500">{error}</span> : null}
+      {state === "error" && error ? <span className="shrink-0 text-[11px] font-medium text-st-live-ink">{error}</span> : null}
     </button>
   );
 }

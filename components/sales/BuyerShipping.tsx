@@ -154,8 +154,8 @@ export default function BuyerShipping({
   const a = info.address;
   const tone =
     info.state === "ready"
-      ? "border-emerald-200/80 bg-emerald-50/50"
-      : "border-amber-200 bg-amber-50/60";
+      ? "border-st-ok-line/80 bg-st-ok-soft/50"
+      : "border-st-warn-line bg-st-warn-soft/60";
 
   return (
     <div className={`mx-4 mb-3 flex flex-col gap-2.5 rounded-xl border p-3 text-sm ${tone}`}>
@@ -163,47 +163,47 @@ export default function BuyerShipping({
       <div className="flex items-start gap-2">
         <MapPin
           className={`mt-0.5 h-4 w-4 shrink-0 ${
-            info.state === "ready" ? "text-emerald-600" : "text-amber-600"
+            info.state === "ready" ? "text-st-ok-ink" : "text-st-warn-ink"
           }`}
         />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           {info.state === "ready" && a ? (
             <>
-              <span className="truncate font-semibold text-zinc-900">
+              <span className="truncate font-semibold text-st-ink">
                 {a.recipientName} · {a.phone.replace(/^(\d{2})(\d{4})(\d{4})$/, "$1 $2 $3")}
               </span>
-              <span className="line-clamp-2 text-xs text-zinc-600">
+              <span className="line-clamp-2 text-xs text-st-subtle">
                 {[a.street, a.interior ? `Int. ${a.interior}` : "", a.colonia, `${a.city}, ${a.state}`, a.postalCode].filter(Boolean).join(", ")}
               </span>
-              <span className="text-[11px] text-zinc-400">Dirección {VERIFIED[a.verifiedBy] ?? ""}</span>
+              <span className="text-[11px] text-st-subtle">Dirección {VERIFIED[a.verifiedBy] ?? ""}</span>
             </>
           ) : info.state === "review" ? (
             <>
-              <span className="font-semibold text-amber-950">Cambió su dirección por el link: revísala antes de la guía</span>
+              <span className="font-semibold text-st-warn-ink">Cambió su dirección por el link: revísala antes de la guía</span>
               {a ? (
-                <span className="text-xs text-amber-900">
+                <span className="text-xs text-st-warn-ink">
                   <b>Nueva:</b> {[a.street, a.colonia, `${a.city}, ${a.state}`, a.postalCode].filter(Boolean).join(", ")}
                 </span>
               ) : null}
               {info.previous ? (
-                <span className="text-xs text-amber-800/80">
+                <span className="text-xs text-st-warn-ink/80">
                   <b>Antes:</b> {[info.previous.street, info.previous.colonia, `${info.previous.city}, ${info.previous.state}`].filter(Boolean).join(", ")}
                 </span>
               ) : null}
             </>
           ) : info.state === "extras" ? (
             <>
-              <span className="font-semibold text-amber-950">
+              <span className="font-semibold text-st-warn-ink">
                 Dirección de Palmstreet{info.base ? ` · ${info.base.city}, ${info.base.state}` : ""}
               </span>
-              <span className="text-xs text-amber-900/90">
+              <span className="text-xs text-st-warn-ink/90">
                 Sin teléfono: la guía sale con esta dirección y el teléfono lo escribes tú en J&T. O mándale su link para que lo dé.
               </span>
             </>
           ) : (
             <>
-              <span className="font-semibold text-amber-950">Sin dirección</span>
-              <span className="text-xs text-amber-900/90">Mándale su link o escríbela tú si ya te la pasó.</span>
+              <span className="font-semibold text-st-warn-ink">Sin dirección</span>
+              <span className="text-xs text-st-warn-ink/90">Mándale su link o escríbela tú si ya te la pasó.</span>
             </>
           )}
         </div>
@@ -262,19 +262,19 @@ export default function BuyerShipping({
               {shipment ? "Abrir J&T otra vez" : "Generar guía"} · {unshipped.length}
             </StudioButton>
           </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-zinc-500">
-            {unpacked ? <span className="font-semibold text-amber-700">{unpacked} sin empacar todavía</span> : <span>Todo empacado</span>}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-st-subtle">
+            {unpacked ? <span className="font-semibold text-st-warn-ink">{unpacked} sin empacar todavía</span> : <span>Todo empacado</span>}
             {a ? (
               <button
                 type="button"
                 onClick={() => navigator.clipboard.writeText(addressText(a)).then(() => say("ok", "Dirección copiada"))}
-                className="flex items-center gap-1 hover:text-zinc-900"
+                className="flex items-center gap-1 hover:text-st-ink"
               >
                 <ClipboardCopy className="h-3.5 w-3.5" /> Copiar dirección
               </button>
             ) : null}
             {ps ? (
-              <button type="button" onClick={sendLink} className="flex items-center gap-1 hover:text-zinc-900">
+              <button type="button" onClick={sendLink} className="flex items-center gap-1 hover:text-st-ink">
                 <Link2 className="h-3.5 w-3.5" /> {a ? "Link para que la cambie" : "Mandar link para su teléfono"}
               </button>
             ) : null}
@@ -285,13 +285,13 @@ export default function BuyerShipping({
       {/* Guía abierta: el número la cierra y deja enviadas esas ventas */}
       {shipment ? (
         <form
-          className="flex flex-col gap-1.5 rounded-lg border border-zinc-200 bg-white p-2.5"
+          className="flex flex-col gap-1.5 rounded-lg border border-st-border bg-st-surface p-2.5"
           onSubmit={(event) => {
             event.preventDefault();
             if (tracking.trim()) saveTracking();
           }}
         >
-          <span className="text-[11px] font-medium text-zinc-500">
+          <span className="text-[11px] font-medium text-st-subtle">
             Guía abierta en J&T · {shipment.saleKeys.length} venta{shipment.saleKeys.length === 1 ? "" : "s"}
           </span>
           <div className="flex gap-2">

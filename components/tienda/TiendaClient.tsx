@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import type { TiendaData, TiendaFolder } from "@/lib/tienda/hub";
+import type { RankEntry, TiendaRanking } from "@/lib/tienda/ranking";
 import { HELP, FAQ, type HelpKey } from "@/components/tienda/help";
 import {
   HelpButton,
@@ -53,6 +54,7 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
     { id: "live", label: live.online ? "🔴 En vivo" : "📺 Live" },
     ...(folders.length ? [{ id: "carpetas", label: "🗂️ Carpetas" }] : []),
     ...(mystery || data.hasMysteryResults ? [{ id: "mystery", label: "🎁 Mystery" }] : []),
+    ...(data.ranking ? [{ id: "ranking", label: "👑 Ranking" }] : []),
     { id: "compras", label: "📦 Mis compras" },
     { id: "intercambios", label: "🔁 Intercambios" },
     { id: "envio", label: "🏠 Envío" },
@@ -228,6 +230,19 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
                 ) : null}
               </div>
             </div>
+          </Section>
+        ) : null}
+
+        {/* ───────── Ranking de la semana ───────── */}
+        {data.ranking ? (
+          <Section
+            id="ranking"
+            emoji="👑"
+            title="Ranking de la semana"
+            subtitle="Los que más compraron esta semana se ganan su título. Cada lunes se reinicia."
+            onHelp={() => setHelp("ranking")}
+          >
+            <Ranking ranking={data.ranking} />
           </Section>
         ) : null}
 
@@ -483,6 +498,128 @@ function Tile({
         {cta} →
       </span>
       <StretchedLink href={href} label={title} />
+    </div>
+  );
+}
+
+// ─── Ranking ──────────────────────────────────────────────────────────────
+
+const GOLD = "#FFC83D";
+
+const weekLabel = (iso: string) => {
+  const start = new Date(iso);
+  const end = new Date(start.getTime() + 6 * 86_400_000);
+  const day = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, day: "numeric" });
+  const month = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, month: "short" });
+  const sameMonth = month.format(start) === month.format(end);
+  return sameMonth
+    ? `Semana del ${day.format(start)} al ${day.format(end)} de ${month.format(end).replace(".", "")}`
+    : `Semana del ${day.format(start)} de ${month.format(start).replace(".", "")} al ${day.format(end)} de ${month.format(end).replace(".", "")}`;
+};
+
+function Avatar({ entry, size }: { entry: RankEntry; size: number }) {
+  const [broken, setBroken] = useState(false);
+  const ring = { width: size, height: size, boxShadow: `0 0 0 3px ${INK}` };
+  if (!entry.avatarUrl || broken) {
+    return (
+      <span className={`${display.className} flex shrink-0 items-center justify-center rounded-full bg-white`} style={{ ...ring, color: INK, fontSize: size * 0.45 }}>
+        {entry.username.charAt(0).toUpperCase()}
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={entry.avatarUrl}
+      alt=""
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setBroken(true)}
+      className="shrink-0 rounded-full bg-white object-cover"
+      style={ring}
+    />
+  );
+}
+
+function Ranking({ ranking }: { ranking: TiendaRanking }) {
+  const king = ranking.entries.find((e) => e.title === "king") ?? null;
+  const yonko = ranking.entries.filter((e) => e.title === "yonko");
+  const seats = Array.from({ length: 4 }, (_, i) => yonko[i] ?? null);
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Rey de los Piratas */}
+      <div className="shop-rise relative overflow-hidden rounded-2xl" style={{ background: GOLD, color: INK, boxShadow: sticker(6) }}>
+        <div className="shop-dots absolute inset-0 opacity-40" aria-hidden />
+        <div className="relative flex flex-col items-center gap-4 p-6 text-center sm:flex-row sm:p-8 sm:text-left">
+          <div className="relative shrink-0">
+            <span className="absolute -top-7 left-1/2 -translate-x-1/2 text-4xl" aria-hidden>
+              👑
+            </span>
+            {king ? (
+              <Avatar entry={king} size={104} />
+            ) : (
+              <span className="flex h-[104px] w-[104px] items-center justify-center rounded-full bg-black/15 text-4xl" style={{ boxShadow: `0 0 0 3px ${INK}` }}>
+                🏴‍☠️
+              </span>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-xs font-black uppercase tracking-[0.2em] opacity-70">Kaizoku-Ō</span>
+            <p className={`block ${display.className} text-3xl leading-none sm:text-4xl`}>Rey de los Piratas</p>
+            {king ? (
+              <p className={`block ${display.className} truncate text-2xl leading-tight`}>@{king.username}</p>
+            ) : (
+              <p className={`block ${display.className} text-2xl leading-tight opacity-70`}>El trono está vacío… ¿serás tú?</p>
+            )}
+            <p className="block max-w-xl text-sm font-bold leading-snug opacity-80">
+              El título máximo entre los piratas: solo quien conquista la Grand Line y llega a Laugh Tale. Esta semana, la corona es de quien
+              más compró en Ohara.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Los Cuatro Emperadores */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <p className={`block ${display.className} text-2xl leading-none`}>Los Cuatro Emperadores · Yonko</p>
+          <p className="block text-sm font-bold text-white/65">
+            Los cuatro capitanes más poderosos, que gobiernan el Nuevo Mundo como auténticos monarcas.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {seats.map((entry, i) =>
+            entry ? (
+              <div
+                key={entry.username}
+                className="shop-rise flex flex-col items-center gap-3 rounded-2xl p-4 text-center"
+                style={{ background: RED, boxShadow: sticker(5), animationDelay: `${80 + i * 60}ms` }}
+              >
+                <Avatar entry={entry} size={64} />
+                <div className="flex w-full min-w-0 flex-col gap-0.5">
+                  <p className={`block ${display.className} truncate text-lg leading-tight`}>@{entry.username}</p>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-white/80">Yonko</span>
+                </div>
+              </div>
+            ) : (
+              <div
+                key={`free-${i}`}
+                className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/25 p-4 text-center"
+              >
+                <span className="text-3xl opacity-60" aria-hidden>
+                  ⚓
+                </span>
+                <p className={`block ${display.className} text-lg leading-tight text-white/70`}>Lugar libre</p>
+                <span className="text-[11px] font-black uppercase tracking-wider text-white/45">¿Serás tú?</span>
+              </div>
+            )
+          )}
+        </div>
+      </div>
+
+      <p className="block text-center text-xs font-black uppercase tracking-wider text-white/50">
+        {weekLabel(ranking.weekStart)} · se reinicia el lunes
+      </p>
     </div>
   );
 }

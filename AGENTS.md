@@ -355,6 +355,17 @@ carpeta.
 
 ---
 
+## 👑 Ranking de la semana (`/tienda#ranking`)
+
+Los que más compraron de lunes a domingo (hora de México) con títulos de One Piece (dueño 2026-12-19): 1.º **Rey de los
+Piratas** (Kaizoku-Ō), 2.º–5.º **Yonko**. Cada lunes empieza de cero. `lib/tienda/ranking.ts` (`getTiendaRanking`,
+`unstable_cache` 5 min con la semana en la llave) suma por cliente con `loadSales` (live, Mystery y carpetas; cuentas unidas
+juntas). **Público: solo orden, @ de Palmstreet y foto; NUNCA montos.** Fuera: la cuenta de la tienda, `!olvidame` y quien
+no tiene cuenta de Palmstreet (su nombre web puede ser real). UI: `Ranking` en `components/tienda/TiendaClient.tsx` + «?» en
+`components/tienda/help.ts`.
+
+---
+
 ## 🔁 Intercambios (`/intercambios` + «!cambio» en el chat)
 
 La gente del live se regala o se vende cartas entre sí (dueño 2026-12-19). **Solo es DAR cartas** (no hay ida y vuelta)

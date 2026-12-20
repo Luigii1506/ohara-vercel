@@ -858,8 +858,8 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     (`loadGuideDirectory` → `GET /api/admin/shipping/board?view=directory`) con el destino con el que saldría su guía
     (mismo `destinationOf` + colonia oficial), ventas por enviar, guía en curso y última guía. «Generar guía» = `op: direct`
     (`createDirectShipment`): Shipment `origin: "direct"` en Preparadas, sin ventas o con sus ventas por enviar si el dueño
-    lo elige; si ya tiene una en curso abre esa. **N guías por cliente** (dueño 2026-12-19): «Otra guía» (en la fila, en
-    el panel de la guía y en «Abrir guías (N)») = `op: direct` con `another: true`, otra caja con su propio `OHARA-<id>`;
+    lo elige; **N guías por cliente** (dueño 2026-12-19): «Generar guía» SIEMPRE hace una nueva (`op: direct` con
+    `another: true`), otra caja con su propio `OHARA-<id>`; las que ya tiene en curso se abren tocando su etiqueta azul;
     las ventas solo van en una (para repartir: quitar ventas de una guía y la otra las toma). Usa el MISMO `ShipmentPanel` del tablero (paquete, contenido,
     «Llenar en J&T»); el número de guía regresa solo por `OHARA-<id>`. Sin ventas el panel dice «Cancelar guía». En el
     tablero salen como «Guía suelta». Clientes sin ventas en el año entran al tablero con `buyersOf` (`shippingForCustomers`).

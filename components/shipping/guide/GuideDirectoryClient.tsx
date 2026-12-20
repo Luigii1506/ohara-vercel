@@ -160,14 +160,20 @@ export default function GuideDirectoryClient() {
       await load(true);
       setPanel({ kind: "shipment", id });
       if (existing) setFlash({ tone: "info", text: "Ya tenía una guía en curso: es esta." });
-      else if (another) setFlash({ tone: "success", text: "Otra guía lista: es una caja aparte con su propio número de pedido." });
+      else if (another && rows.find((r) => r.customerId === customerId)?.actives.length)
+        setFlash({ tone: "success", text: "Guía nueva: es una caja aparte con su propio número de pedido." });
     });
 
+  // «Generar guía» SIEMPRE hace una nueva (dueño 2026-12-19: N guías por cliente). Las que ya tiene en
+  // curso se abren desde su etiqueta.
   const start = (row: GuideDirectoryRow) => {
+    if (row.pending.count) return setPanel({ kind: "choose", customerId: row.customerId, another: true });
+    void create(row.customerId, false, true);
+  };
+
+  const openGuides = (row: GuideDirectoryRow) => {
     if (row.actives.length > 1) return setPanel({ kind: "list", customerId: row.customerId });
-    if (row.active) return setPanel({ kind: "shipment", id: row.active.id });
-    if (row.pending.count) return setPanel({ kind: "choose", customerId: row.customerId, another: false });
-    void create(row.customerId, false);
+    if (row.active) setPanel({ kind: "shipment", id: row.active.id });
   };
 
   /** Otra guía más (otra caja) aunque ya tenga una en curso. */
@@ -290,7 +296,7 @@ export default function GuideDirectoryClient() {
                 busy={busy === `create-${row.customerId}`}
                 asking={busy === `ask-${row.customerId}`}
                 onStart={() => start(row)}
-                onAnother={() => another(row.customerId)}
+                onOpen={() => openGuides(row)}
                 onAsk={() => askData(row)}
               />
             ))}
@@ -347,7 +353,7 @@ export default function GuideDirectoryClient() {
             </ul>
             <StudioButton disabled={Boolean(busy)} onClick={() => another(panelList.customerId)}>
               {busy === `create-${panelList.customerId}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-              Otra guía
+              Generar otra guía
             </StudioButton>
           </Section>
         </Drawer>
@@ -382,7 +388,7 @@ export default function GuideDirectoryClient() {
                 title="Otra caja para este cliente, con su propio número de pedido en J&T"
               >
                 {busy === `create-${panelShipment.customerId}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                Otra guía para {panelShipment.name}
+                Generar otra guía para {panelShipment.name}
               </StudioButton>
             </div>
           ) : null}
@@ -397,14 +403,14 @@ function DirectoryRow({
   busy,
   asking,
   onStart,
-  onAnother,
+  onOpen,
   onAsk,
 }: {
   row: GuideDirectoryRow;
   busy: boolean;
   asking: boolean;
   onStart: () => void;
-  onAnother: () => void;
+  onOpen: () => void;
   onAsk: () => void;
 }) {
   const many = row.actives.length;
@@ -427,14 +433,18 @@ function DirectoryRow({
               {row.pending.count} por enviar
             </StudioBadge>
           ) : null}
-          {many > 1 ? (
-            <StudioBadge tone="info" title={row.actives.map((g) => g.jtOrderId).join(" · ")}>
-              {many} guías en curso
-            </StudioBadge>
-          ) : row.active ? (
-            <StudioBadge tone="info" title={row.active.jtOrderId}>
-              {row.active.status === "opened" ? "Guía preparada · ya en J&T" : "Guía preparada"}
-            </StudioBadge>
+          {many ? (
+            // Sus guías en curso: tocar la etiqueta las abre (una) o enseña la lista (varias).
+            <button type="button" onClick={onOpen} className="rounded-md transition hover:opacity-80" title={`Abrir · ${row.actives.map((g) => g.jtOrderId).join(" · ")}`}>
+              <StudioBadge tone="info" className="cursor-pointer underline-offset-2 hover:underline">
+                {many > 1
+                  ? `${many} guías en curso`
+                  : row.active?.status === "opened"
+                    ? "Guía preparada · ya en J&T"
+                    : "Guía preparada"}{" "}
+                →
+              </StudioBadge>
+            </button>
           ) : null}
         </div>
         {address ? (
@@ -461,15 +471,9 @@ function DirectoryRow({
           <span className="hidden sm:inline">Pedir datos</span>
         </StudioButton>
       ) : null}
-      {many ? (
-        <StudioButton size="sm" variant="ghost" disabled={busy} onClick={onAnother} title="Otra caja para este cliente (otra guía)">
-          <Plus className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Otra guía</span>
-        </StudioButton>
-      ) : null}
-      <StudioButton size="sm" variant={row.active ? "secondary" : "primary"} disabled={busy} onClick={onStart}>
+      <StudioButton size="sm" variant="primary" disabled={busy} onClick={onStart} title="Siempre hace una guía nueva (una caja con su propio número de pedido)">
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
-        {many > 1 ? `Abrir guías (${many})` : row.active ? "Abrir guía" : "Generar guía"}
+        Generar guía
       </StudioButton>
     </li>
   );

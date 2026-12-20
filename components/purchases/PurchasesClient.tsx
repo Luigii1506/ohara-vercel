@@ -1,29 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, Search, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ArrowLeft, ArrowRight, AtSign, ChevronRight, FolderOpen, KeyRound, Layers, Loader2, Search, X, type LucideIcon } from "lucide-react";
 import {
   HelpButton,
   HelpSheet,
-  INK,
-  LIME,
-  PANEL,
-  SKY,
   SheetClose,
   ShopEmpty,
   ShopHero,
   ShopSheet,
   ShopShell,
-  ShopSkeleton,
   ShopStat,
-  YELLOW,
-  btnDark,
+  btnGhost,
   btnInk,
-  btnLime,
-  display,
-  sticker,
 } from "@/components/shop/kit";
+import { DisplayTitle, Skeleton as OhSkeleton } from "@/components/oh";
+import { cn } from "@/lib/utils";
 import { HELP } from "@/components/tienda/help";
 import type { PurchaseCard, PurchaseFolder, PurchasesResult } from "@/lib/purchases/folderPurchases";
 
@@ -31,7 +24,8 @@ import type { PurchaseCard, PurchaseFolder, PurchasesResult } from "@/lib/purcha
  * /compras — las cartas que cada cliente nos compró en las carpetas.
  * Con cuenta (o desde el navegador donde compró) ve las suyas de TODAS sus
  * cuentas unidas, con precio y guía. Sin cuenta escribe su usuario exacto
- * (sin montos ni guía). Celular primero. Estilo de la tienda (components/shop/kit.tsx).
+ * (sin montos ni guía). Noir & Oro (docs/DESIGN_NOIR_ORO.md): en celular cada carpeta es una tarjeta con sus
+ * cartas en renglones; en escritorio la carpeta va a la izquierda y sus cartas en cuadrícula a la derecha.
  */
 
 const TZ = "America/Mexico_City";
@@ -46,6 +40,7 @@ const fullLabel = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { timeZone: TZ, weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }).format(
     new Date(iso)
   );
+const rise = (i: number) => ({ "--i": i }) as CSSProperties;
 const cleanUser = (value: string) => value.trim().replace(/^@+/, "").trim();
 
 function readGuestKey(): string | null {
@@ -123,31 +118,19 @@ export default function PurchasesClient() {
   const active: PurchasesResult | null = searched ? searched.result : hasMine ? mine : null;
   const searchVisible = !hasMine || showSearch || Boolean(searched);
 
+
   const [help, setHelp] = useState(false);
-  const title = searched ? (
-    <>
-      <span className="text-oh-gold-ink">COMPRAS DE</span>
-      <br />@{searched.result?.name ?? searched.user}
-    </>
-  ) : hasMine ? (
-    <>
-      <span className="text-oh-gold-ink">HOLA,</span>
-      <br />
-      {(mine?.name ?? "coleccionista").toUpperCase()}
-    </>
-  ) : (
-    <>
-      MIS
-      <br />
-      <span className="text-oh-gold-ink">COMPRAS</span>
-    </>
-  );
+  const titleProps = searched
+    ? { title: "Compras de", accent: `@${searched.result?.name ?? searched.user}` }
+    : hasMine
+      ? { title: "Hola,", accent: mine?.name ?? "coleccionista" }
+      : { title: "Mis", accent: "compras" };
 
   return (
     <ShopShell className="pb-20">
       <ShopHero
         tag="OHARA TCG · MIS COMPRAS"
-        title={title}
+        {...titleProps}
         compact
         help={<HelpButton onClick={() => setHelp(true)} label="¿Cómo funciona Mis compras?" />}
         subtitle={
@@ -171,13 +154,11 @@ export default function PurchasesClient() {
               }}
               className="flex w-full max-w-xl flex-col gap-2"
             >
-              <label htmlFor="usuario" className="text-sm font-black text-oh-ink">
+              <label htmlFor="usuario" className="text-sm font-semibold text-oh-ink">
                 {hasMine ? "Buscar compras sin cuenta" : "¿Compraste sin cuenta? Escribe tu usuario exacto"}
               </label>
-              <div className="flex items-center gap-2 rounded-full border border-oh-border bg-oh-surface p-1.5 pl-4" style={{ boxShadow: sticker(5, LIME) }}>
-                <span className="text-lg font-black text-oh-subtle" aria-hidden>
-                  @
-                </span>
+              <div className="flex h-14 items-center gap-2 rounded-full border border-oh-border bg-oh-surface pl-4 pr-1.5 text-oh-subtle shadow-oh-xs transition-colors focus-within:border-oh-gold focus-within:ring-2 focus-within:ring-oh-gold/30">
+                <AtSign className="h-[18px] w-[18px] shrink-0" aria-hidden />
                 <input
                   id="usuario"
                   ref={inputRef}
@@ -188,29 +169,29 @@ export default function PurchasesClient() {
                   autoCorrect="off"
                   spellCheck={false}
                   enterKeyHint="search"
-                  className="min-w-0 flex-1 bg-transparent py-2 text-base font-bold text-oh-ink outline-none placeholder:text-oh-subtle"
+                  className="h-full min-w-0 flex-1 bg-transparent font-oh-mono text-base text-oh-ink outline-none placeholder:font-oh-sans placeholder:text-oh-subtle"
                 />
                 {searched ? (
                   <button
                     type="button"
                     onClick={clearSearch}
                     aria-label="Quitar búsqueda"
-                    className="shop-press grid h-9 w-9 place-items-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
+                    className="oh-press grid h-10 w-10 shrink-0 place-items-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="h-4 w-4" aria-hidden />
                   </button>
                 ) : null}
-                <button type="submit" disabled={searching} className={`${btnInk} h-11 px-4`}>
-                  {searching ? <Loader2 className="h-5 w-5 animate-spin" /> : <Search className="h-5 w-5" />}
+                <button type="submit" disabled={searching} className={cn(btnInk, "h-11 shrink-0 px-4")}>
+                  {searching ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Search className="h-5 w-5" aria-hidden />}
                   <span className="hidden sm:inline">Buscar</span>
                 </button>
               </div>
-              <p className="block text-xs font-bold text-oh-subtle">
+              <p className="block text-[13px] leading-relaxed text-oh-subtle">
                 El mismo usuario de Palmstreet o el nombre que pusiste al pagar. Solo encuentra compras hechas sin cuenta y enseña
                 solo las cartas, nunca datos personales ni montos.
               </p>
               {searchError ? (
-                <p className="block shop-pop self-start rounded-xl bg-oh-live-soft px-3 py-1.5 text-sm font-semibold text-oh-live">
+                <p className="oh-fade block self-start rounded-full bg-oh-live-soft px-3.5 py-1.5 text-sm font-semibold text-oh-live">
                   {searchError}
                 </p>
               ) : null}
@@ -225,26 +206,27 @@ export default function PurchasesClient() {
                   setShowSearch(true);
                   window.setTimeout(() => inputRef.current?.focus(), 50);
                 }}
-                className={`${btnDark} h-10`}
+                className={cn(btnGhost, "h-11")}
               >
-                <Search className="h-4 w-4" /> Buscar compras sin cuenta
+                <Search className="h-4 w-4" aria-hidden /> Buscar compras sin cuenta
               </button>
             ) : null}
             {searched && hasMine ? (
-              <button type="button" onClick={clearSearch} className={`${btnDark} h-10`}>
-                ← Ver las mías
+              <button type="button" onClick={clearSearch} className={cn(btnGhost, "h-11")}>
+                <ArrowLeft className="h-4 w-4" aria-hidden /> Ver las mías
               </button>
             ) : null}
             {!loggedIn && !loadingMine ? (
-              <Link href="/login?callbackUrl=/compras" className={`${btnLime} h-10 text-base`} style={{ boxShadow: sticker(3, INK) }}>
-                Inicia sesión para ver las tuyas →
+              <Link href="/login?callbackUrl=/compras" className={cn(btnInk, "h-11")}>
+                Inicia sesión para ver las tuyas
+                <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             ) : null}
           </div>
         </div>
       </ShopHero>
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 pt-8 sm:px-8">
+      <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 pt-6 md:gap-6 md:px-8 md:pt-8">
         {(loadingMine && !searched) || searching ? (
           <Skeleton />
         ) : searched && !searched.result ? (
@@ -255,8 +237,9 @@ export default function PurchasesClient() {
           />
         ) : active && active.totals.cards === 0 ? (
           <ShopEmpty emoji="🛒" title="Todavía no hay compras" text="Cuando compres una carta en una carpeta, aparecerá aquí.">
-            <Link href="/tienda#carpetas" className={`${btnLime} mt-2 h-11`}>
-              Ver carpetas a la venta →
+            <Link href="/tienda#carpetas" className={cn(btnInk, "mt-2 h-11")}>
+              Ver carpetas a la venta
+              <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           </ShopEmpty>
         ) : active ? (
@@ -282,6 +265,9 @@ export default function PurchasesClient() {
 
 // ─── Piezas ─────────────────────────────────────────────────────────────────
 
+const priceOf = (card: PurchaseCard, view: PurchasesResult["view"]) =>
+  view === "private" ? (card.priceMxn ? mxn(card.priceMxn) : card.priceUsd ? usd(card.priceUsd) : null) : null;
+
 function Stats({ result }: { result: PurchasesResult }) {
   const { totals } = result;
   const paid =
@@ -289,18 +275,22 @@ function Stats({ result }: { result: PurchasesResult }) {
       ? [totals.spentMxn ? mxn(totals.spentMxn) : null, totals.spentUsd ? usd(totals.spentUsd) : null].filter(Boolean).join(" + ")
       : null;
   return (
-    <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:gap-4">
-      <ShopStat label={totals.cards === 1 ? "Carta" : "Cartas"} value={String(totals.cards)} color={LIME} />
-      <ShopStat label={totals.folders === 1 ? "Carpeta" : "Carpetas"} value={String(totals.folders)} color="#fff" />
+    <div className="grid grid-cols-2 gap-2.5 md:flex md:flex-wrap md:gap-3">
+      <ShopStat label={totals.cards === 1 ? "Carta" : "Cartas"} value={String(totals.cards)} />
+      <ShopStat label={totals.folders === 1 ? "Carpeta" : "Carpetas"} value={String(totals.folders)} />
       {paid ? (
-        <div className="col-span-2 sm:col-span-1">
-          <ShopStat label="Pagado" value={paid} color={YELLOW} />
+        <div className="col-span-2 md:col-span-1 [&_span.font-oh-mono]:text-oh-gold-ink">
+          <ShopStat label="Pagado" value={paid} />
         </div>
       ) : null}
     </div>
   );
 }
 
+/**
+ * Una carpeta con lo que compró ahí. Celular: tarjeta con renglones (imagen chica, nombre, código, fecha y precio).
+ * Escritorio: la carpeta a la izquierda y sus cartas en cuadrícula a la derecha.
+ */
 function FolderSection({
   folder,
   index,
@@ -312,27 +302,51 @@ function FolderSection({
   view: PurchasesResult["view"];
   onOpen: (card: PurchaseCard) => void;
 }) {
+  const count = `${folder.cards.length} carta${folder.cards.length === 1 ? "" : "s"}`;
   return (
-    <section className="shop-rise" style={{ animationDelay: `${index * 80}ms` }}>
-      <div className="mb-4 flex items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className={`${display.className} truncate text-2xl leading-none sm:text-3xl`}>
-            <span className="mr-2" aria-hidden>
-              🗂️
-            </span>
+    <section
+      className="oh-rise overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs md:grid md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]"
+      style={rise(index)}
+      aria-label={folder.name}
+    >
+      {/* Encabezado de la carpeta (arriba en celular, columna izquierda en escritorio). */}
+      <header className="flex items-center gap-3 border-b border-oh-border px-4 py-3.5 md:flex-col md:items-start md:gap-4 md:border-b-0 md:border-r md:bg-oh-muted/40 md:p-6">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
+          <FolderOpen className="h-5 w-5" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5 md:flex-none md:gap-1.5">
+          <DisplayTitle as="h2" className="truncate text-[22px] md:whitespace-normal md:text-[26px]">
             {folder.name}
-          </h2>
-          <p className="block text-sm font-bold text-oh-subtle">
-            {folder.cards.length} carta{folder.cards.length === 1 ? "" : "s"} · última compra {dayLabel(folder.lastAt)}
+          </DisplayTitle>
+          <p className="block truncate text-[13px] text-oh-subtle md:whitespace-normal md:text-sm">
+            <span className="font-oh-mono tabular-nums text-oh-ink">{count}</span>
+            <span className="md:hidden"> · {dayLabel(folder.lastAt)}</span>
+            <span className="hidden md:block">Última compra {dayLabel(folder.lastAt)}</span>
           </p>
         </div>
-        <Link href={`/lists/${folder.id}`} className={`${btnDark} h-9 shrink-0 px-3 text-xs`}>
-          Ver carpeta →
+        <Link
+          href={`/lists/${folder.id}`}
+          aria-label={`Ver la carpeta ${folder.name}`}
+          className={cn(btnGhost, "h-11 w-11 shrink-0 px-0 md:mt-auto md:w-full md:px-4")}
+        >
+          <span className="hidden md:inline">Ver carpeta</span>
+          <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
-      </div>
-      <ul className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 sm:gap-x-5 md:grid-cols-5 lg:grid-cols-6">
+      </header>
+
+      {/* Celular: renglones. */}
+      <ul className="divide-y divide-oh-border md:hidden">
         {folder.cards.map((card, i) => (
-          <li key={card.id} className="shop-pop" style={{ animationDelay: `${index * 80 + Math.min(i, 12) * 35}ms` }}>
+          <li key={card.id} className="oh-rise" style={rise(index + i)}>
+            <CardRow card={card} view={view} onOpen={() => onOpen(card)} />
+          </li>
+        ))}
+      </ul>
+
+      {/* Escritorio: cuadrícula. */}
+      <ul className="hidden grid-cols-4 gap-x-4 gap-y-5 p-6 md:grid lg:grid-cols-5">
+        {folder.cards.map((card, i) => (
+          <li key={card.id} className="oh-rise" style={rise(index + i)}>
             <CardTile card={card} view={view} onOpen={() => onOpen(card)} />
           </li>
         ))}
@@ -341,28 +355,49 @@ function FolderSection({
   );
 }
 
-function CardTile({ card, view, onOpen }: { card: PurchaseCard; view: PurchasesResult["view"]; onOpen: () => void }) {
-  const price = view === "private" ? (card.priceMxn ? mxn(card.priceMxn) : card.priceUsd ? usd(card.priceUsd) : null) : null;
+function CardRow({ card, view, onOpen }: { card: PurchaseCard; view: PurchasesResult["view"]; onOpen: () => void }) {
+  const price = priceOf(card, view);
   return (
-    <button type="button" onClick={onOpen} className="shop-tile group flex w-full flex-col gap-2 text-left focus:outline-none">
-      <div
-        className="relative w-full overflow-hidden rounded-xl bg-oh-muted group-focus-visible:outline group-focus-visible:outline-4 group-focus-visible:outline-oh-gold"
-        style={{ boxShadow: `0 0 0 2.5px #fff, 4px 4px 0 2.5px ${INK}` }}
-      >
+    <button
+      type="button"
+      onClick={onOpen}
+      className="oh-press flex min-h-[76px] w-full items-center gap-3 px-4 py-2.5 text-left outline-none hover:bg-oh-muted/50 focus-visible:bg-oh-muted"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={card.src}
+        alt=""
+        loading="lazy"
+        className="aspect-[63/88] w-11 shrink-0 rounded-md bg-oh-muted object-cover"
+      />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-[15px] font-semibold leading-tight text-oh-ink">{card.name}</span>
+        <span className="truncate text-xs text-oh-subtle">
+          <span className="font-oh-mono tabular-nums">{card.code}</span> · {dayLabel(card.boughtAt)}
+        </span>
+      </span>
+      {price ? <span className="shrink-0 font-oh-mono text-sm font-semibold tabular-nums text-oh-gold-ink">{price}</span> : null}
+      <ChevronRight className="h-4 w-4 shrink-0 text-oh-faint" aria-hidden />
+    </button>
+  );
+}
+
+function CardTile({ card, view, onOpen }: { card: PurchaseCard; view: PurchasesResult["view"]; onOpen: () => void }) {
+  const price = priceOf(card, view);
+  return (
+    <button type="button" onClick={onOpen} className="oh-press oh-lift group flex w-full flex-col gap-2 rounded-xl text-left outline-none">
+      <div className="oh-sheen relative w-full overflow-hidden rounded-[10px] bg-oh-muted shadow-oh-xs group-focus-visible:ring-2 group-focus-visible:ring-oh-gold group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-oh-surface">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={card.src} alt={card.name} loading="lazy" className="aspect-[63/88] w-full object-cover" />
         {price ? (
-          <span
-            className={`${display.className} absolute bottom-1.5 left-1.5 rounded-md px-1.5 py-0.5 text-[13px] leading-none`}
-            style={{ background: YELLOW, color: INK, boxShadow: `0 0 0 2px ${INK}` }}
-          >
+          <span className="absolute bottom-1.5 left-1.5 rounded-full bg-oh-raised/90 px-2 py-0.5 font-oh-mono text-xs font-semibold tabular-nums text-oh-gold-ink shadow-oh-xs backdrop-blur-sm">
             {price}
           </span>
         ) : null}
       </div>
       <div className="flex min-w-0 flex-col gap-0.5 px-0.5">
-        <span className="truncate text-[13px] font-black leading-tight">{card.name}</span>
-        <span className="truncate text-[11px] font-bold text-oh-subtle">{card.code}</span>
+        <span className="truncate text-[13px] font-semibold leading-tight text-oh-ink">{card.name}</span>
+        <span className="truncate font-oh-mono text-xs tabular-nums text-oh-subtle">{card.code}</span>
       </div>
     </button>
   );
@@ -386,41 +421,50 @@ function CardModal({
         { label: "Carpeta", value: folder.name },
         { label: "Comprada", value: fullLabel(card.boughtAt) },
         card.rarity ? { label: "Rareza", value: card.rarity } : null,
-        price ? { label: "Pagaste", value: price } : null,
-      ].filter(Boolean) as { label: string; value: string }[],
+        price ? { label: "Pagaste", value: price, money: true } : null,
+      ].filter(Boolean) as { label: string; value: string; money?: boolean }[],
     [card, folder.name, price]
   );
 
   return (
     <ShopSheet onClose={onClose} label={card.name} wide>
       <div className="flex min-h-0 flex-col overflow-y-auto md:flex-row">
-        <div className="shop-halftone flex shrink-0 items-center justify-center p-6 md:w-[46%] md:p-8">
+        <div className="flex shrink-0 items-center justify-center bg-oh-muted p-6 md:w-[46%] md:p-8">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={card.src}
             alt={card.name}
-            className="shop-pop aspect-[63/88] max-h-[40dvh] w-auto -rotate-2 rounded-2xl object-cover md:max-h-[58dvh]"
-            style={{ boxShadow: `0 0 0 3px #fff, 8px 8px 0 3px ${LIME}` }}
+            className="oh-fade aspect-[63/88] max-h-[40dvh] w-auto rounded-xl object-cover shadow-oh-card md:max-h-[58dvh]"
           />
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 p-5 sm:p-7">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 p-5 md:p-7">
           <div className="flex items-start gap-3">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-xs font-black text-oh-subtle">{card.code}</span>
-              <h3 className={`${display.className} text-3xl leading-tight`}>{card.name}</h3>
+              <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">{card.code}</span>
+              <DisplayTitle as="h3" className="text-[28px] leading-tight md:text-3xl">
+                {card.name}
+              </DisplayTitle>
             </div>
             <SheetClose onClose={onClose} />
           </div>
-          <dl className="flex flex-col divide-y divide-oh-border overflow-hidden rounded-2xl bg-oh-muted">
+          <dl className="flex flex-col divide-y divide-oh-border overflow-hidden rounded-2xl border border-oh-border bg-oh-surface">
             {rows.map((row) => (
-              <div key={row.label} className="flex flex-col gap-0.5 px-4 py-2.5">
-                <dt className="text-[11px] font-black uppercase tracking-wider text-oh-subtle">{row.label}</dt>
-                <dd className="text-sm font-bold text-oh-ink first-letter:uppercase">{row.value}</dd>
+              <div key={row.label} className="flex flex-col gap-0.5 px-4 py-3">
+                <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-oh-subtle">{row.label}</dt>
+                <dd
+                  className={cn(
+                    "text-[15px] text-oh-ink first-letter:uppercase",
+                    row.money && "font-oh-mono font-semibold tabular-nums text-oh-gold-ink",
+                  )}
+                >
+                  {row.value}
+                </dd>
               </div>
             ))}
           </dl>
-          <Link href={`/lists/${folder.id}`} className={`${btnInk} mt-auto h-12`}>
-            Ver la carpeta →
+          <Link href={`/lists/${folder.id}`} className={cn(btnInk, "mt-auto h-12")}>
+            Ver la carpeta
+            <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>
       </div>
@@ -429,43 +473,63 @@ function CardModal({
 }
 
 function Intro() {
-  const steps = [
-    { emoji: "🔑", color: LIME, title: "Con tu cuenta", text: "Inicia sesión y aquí salen solas todas tus compras, de todas tus cuentas." },
-    { emoji: "@", color: SKY, title: "Sin cuenta", text: "Si compraste sin cuenta, escribe arriba tu usuario exacto y presiona Enter." },
-    { emoji: "🗂️", color: YELLOW, title: "Todo junto", text: "Todas tus cartas, ordenadas por carpeta, con la fecha en que las compraste." },
+  const steps: { icon: LucideIcon; title: string; text: string }[] = [
+    { icon: KeyRound, title: "Con tu cuenta", text: "Inicia sesión y aquí salen solas todas tus compras, de todas tus cuentas." },
+    { icon: AtSign, title: "Sin cuenta", text: "Si compraste sin cuenta, escribe arriba tu usuario exacto y presiona Enter." },
+    { icon: Layers, title: "Todo junto", text: "Todas tus cartas, ordenadas por carpeta, con la fecha en que las compraste." },
   ];
   return (
-    <div className="grid gap-5 sm:grid-cols-3">
+    <ol className="grid gap-3 md:grid-cols-3 md:gap-5">
       {steps.map((step, i) => (
-        <div
+        <li
           key={step.title}
-          className="shop-rise flex flex-col gap-2 rounded-2xl p-5"
-          style={{ background: PANEL, boxShadow: sticker(5, "#2e2e2e"), animationDelay: `${i * 80}ms` }}
+          className="oh-rise flex items-start gap-4 rounded-2xl border border-oh-border bg-oh-surface p-4 shadow-oh-xs md:flex-col md:gap-3 md:p-6"
+          style={rise(i)}
         >
-          <span
-            className={`${display.className} grid h-12 w-12 place-items-center rounded-xl text-2xl`}
-            style={{ background: step.color, color: INK, boxShadow: `0 0 0 2.5px ${INK}, 3px 3px 0 2.5px ${INK}` }}
-            aria-hidden
-          >
-            {step.emoji}
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
+            <step.icon className="h-5 w-5" />
           </span>
-          <h3 className={`${display.className} mt-1 text-xl`}>{step.title}</h3>
-          <p className="block text-sm font-bold text-oh-subtle">{step.text}</p>
-        </div>
+          <div className="flex min-w-0 flex-col gap-1">
+            <DisplayTitle as="h3" className="text-xl md:text-2xl">
+              {step.title}
+            </DisplayTitle>
+            <p className="block text-sm leading-relaxed text-oh-subtle md:text-[15px]">{step.text}</p>
+          </div>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }
 
 function Skeleton() {
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-5 md:gap-6">
       {[0, 1].map((i) => (
-        <div key={i} className="flex flex-col gap-4">
-          <ShopSkeleton className="h-8 w-56" />
-          <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-            {Array.from({ length: 6 }).map((_, j) => (
-              <ShopSkeleton key={j} className="aspect-[63/88]" />
+        <div
+          key={i}
+          className="overflow-hidden rounded-2xl border border-oh-border bg-oh-surface md:grid md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]"
+        >
+          <div className="flex items-center gap-3 border-b border-oh-border p-4 md:flex-col md:items-start md:border-b-0 md:border-r md:p-6">
+            <OhSkeleton className="h-11 w-11" />
+            <div className="flex flex-1 flex-col gap-2">
+              <OhSkeleton className="h-6 w-40" />
+              <OhSkeleton className="h-4 w-24" />
+            </div>
+          </div>
+          <div className="flex flex-col divide-y divide-oh-border md:hidden">
+            {Array.from({ length: 3 }).map((_, j) => (
+              <div key={j} className="flex items-center gap-3 px-4 py-2.5">
+                <OhSkeleton className="aspect-[63/88] w-11 rounded-md" />
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <OhSkeleton className="h-4 w-3/4" />
+                  <OhSkeleton className="h-3 w-1/2" />
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden grid-cols-4 gap-4 p-6 md:grid lg:grid-cols-5">
+            {Array.from({ length: 5 }).map((_, j) => (
+              <OhSkeleton key={j} className="aspect-[63/88]" />
             ))}
           </div>
         </div>

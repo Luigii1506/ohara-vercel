@@ -3,10 +3,12 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { ChevronDown, Globe } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 /**
  * Piezas compartidas de Cameos (/master-sets y /master-sets/[slug]): mismas
- * pastillas, mismos números, mismo tono que el resto de Ohara (crema + negro).
+ * pastillas, mismos números. Noir & Oro (docs/DESIGN_NOIR_ORO.md): tokens `oh-*`
+ * (Marfil / Noche), pastillas en píldora, lo elegido en oro, números en mono.
  */
 
 import { REGIONS, type PriceField } from "./cameoConstants";
@@ -45,7 +47,7 @@ export function useUrlParams() {
   return { set, pending, query: searchParams.toString() };
 }
 
-/** Pastilla de filtro: misma en todas las vistas. */
+/** Pastilla de filtro: misma en todas las vistas. Elegida = oro. */
 export function Chip({
   active,
   onClick,
@@ -62,44 +64,45 @@ export function Chip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition active:scale-[0.97] ${
+      className={cn(
+        "oh-press flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
         active
-          ? "bg-neutral-950 text-white shadow-sm"
-          : "bg-white text-neutral-600 ring-1 ring-black/[0.07] hover:text-neutral-950"
-      }`}
+          ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+          : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30",
+      )}
     >
       {children}
       {count !== undefined && (
-        <span className={`tabular-nums ${active ? "text-white/55" : "text-neutral-400"}`}>{count}</span>
+        <span className={cn("font-oh-mono text-xs tabular-nums", active ? "text-oh-gold-ink/75" : "text-oh-subtle")}>{count}</span>
       )}
     </button>
   );
 }
 
-/** Fila de pastillas que se desliza en celular sin cortar el borde. */
+/** Fila de pastillas que se desliza en celular sin cortar el borde; en escritorio se acomodan en renglones. */
 export function ChipRow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
-      <div className="flex w-max gap-1.5">{children}</div>
+    <div className="oh-scroll-x -mx-4 px-4 md:mx-0 md:overflow-visible md:px-0">
+      <div className="flex w-max gap-2 md:w-auto md:flex-wrap">{children}</div>
     </div>
   );
 }
 
-/** Idioma: pastillas en escritorio, menú compacto en celular. */
+/** Idioma: menú compacto (select nativo) en celular, pastillas en escritorio. */
 export function RegionPicker({ region }: { region: string }) {
   const { set } = useUrlParams();
   const current = REGIONS.find((item) => item.value === region) ?? REGIONS[0];
   return (
     <>
-      <label className="relative flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-white pl-3 pr-2.5 text-[13px] font-semibold text-neutral-800 ring-1 ring-black/[0.07] md:hidden">
-        <Globe className="h-3.5 w-3.5 text-neutral-400" />
+      <label className="oh-press relative flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface pl-3.5 pr-3 text-sm font-semibold text-oh-ink focus-within:ring-2 focus-within:ring-oh-gold md:hidden">
+        <Globe className="h-4 w-4 text-oh-subtle" aria-hidden />
         {current.label}
-        <ChevronDown className="h-3.5 w-3.5 text-neutral-400" />
+        <ChevronDown className="h-4 w-4 text-oh-subtle" aria-hidden />
         <select
           value={current.value}
           onChange={(event) => set({ region: event.target.value })}
           aria-label="Idioma de las cartas"
-          className="absolute inset-0 cursor-pointer opacity-0"
+          className="absolute inset-0 cursor-pointer text-base opacity-0"
         >
           {REGIONS.map((item) => (
             <option key={item.value} value={item.value}>
@@ -121,7 +124,7 @@ export function RegionPicker({ region }: { region: string }) {
   );
 }
 
-/** Market / Median: dos botones, sin switch. */
+/** Market / Median: dos botones en píldora (nunca se mezclan: cada uno es su propio precio). */
 export function PriceSegment({ value }: { value: PriceField }) {
   const { set } = useUrlParams();
   const options: { value: PriceField; label: string; hint: string }[] = [
@@ -129,7 +132,7 @@ export function PriceSegment({ value }: { value: PriceField }) {
     { value: "midPrice", label: "Median", hint: "Listed Median de TCGplayer" },
   ];
   return (
-    <div className="flex h-9 shrink-0 items-center rounded-full bg-white p-1 ring-1 ring-black/[0.07]">
+    <div className="flex h-10 shrink-0 items-center gap-0.5 rounded-full bg-oh-muted p-1" role="group" aria-label="Precio">
       {options.map((option) => (
         <button
           key={option.value}
@@ -137,9 +140,10 @@ export function PriceSegment({ value }: { value: PriceField }) {
           title={option.hint}
           onClick={() => set({ priceField: option.value })}
           aria-pressed={value === option.value}
-          className={`h-7 rounded-full px-3 text-xs font-semibold transition ${
-            value === option.value ? "bg-neutral-950 text-white" : "text-neutral-500 hover:text-neutral-950"
-          }`}
+          className={cn(
+            "oh-press h-8 rounded-full px-3.5 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+            value === option.value ? "bg-oh-primary text-oh-on-primary shadow-oh-xs" : "text-oh-subtle hover:text-oh-ink",
+          )}
         >
           {option.label}
         </button>
@@ -148,7 +152,7 @@ export function PriceSegment({ value }: { value: PriceField }) {
   );
 }
 
-/** Número con su etiqueta arriba (apilado, como en el resto de la app). */
+/** Número con su etiqueta arriba (apilado, como en el resto de la app). `dark` = el número estrella, en oro. */
 export function Stat({
   label,
   value,
@@ -162,25 +166,32 @@ export function Stat({
 }) {
   const box =
     tone === "dark"
-      ? "bg-neutral-950 text-white"
+      ? "border-transparent bg-oh-gold-soft"
       : tone === "good"
-        ? "bg-emerald-50 text-emerald-900 ring-1 ring-emerald-600/10"
-        : "bg-white text-neutral-950 ring-1 ring-black/[0.06]";
-  const muted = tone === "dark" ? "text-white/55" : tone === "good" ? "text-emerald-700/70" : "text-neutral-500";
+        ? "border-transparent bg-oh-ok-soft"
+        : "border-oh-border bg-oh-surface shadow-oh-xs";
+  const muted = tone === "dark" ? "text-oh-gold-ink/80" : tone === "good" ? "text-oh-ok" : "text-oh-subtle";
+  const ink = tone === "dark" ? "text-oh-gold-ink" : tone === "good" ? "text-oh-ok" : "text-oh-ink";
   return (
-    <div className={`flex min-w-0 flex-col gap-0.5 rounded-2xl px-3.5 py-3 ${box} ${className}`}>
-      <span className={`text-[11px] font-semibold uppercase tracking-[0.08em] ${muted}`}>{label}</span>
-      <span className="truncate text-xl font-black tabular-nums tracking-tight md:text-2xl">{value}</span>
+    <div className={cn("flex min-w-0 flex-col gap-0.5 rounded-2xl border px-3.5 py-3", box, className)}>
+      <span className={cn("text-[11px] font-semibold uppercase tracking-[0.14em]", muted)}>{label}</span>
+      <span className={cn("truncate font-oh-mono text-xl font-semibold tabular-nums md:text-2xl", ink)}>{value}</span>
     </div>
   );
 }
 
-/** Barra de «cuántas tengo». */
+/** Barra de «cuántas tengo» (oro). */
 export function Progress({ value, className = "" }: { value: number; className?: string }) {
   return (
-    <div className={`h-1.5 overflow-hidden rounded-full bg-black/[0.06] ${className}`}>
+    <div
+      className={cn("h-1.5 overflow-hidden rounded-full bg-oh-muted", className)}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(Math.max(0, Math.min(100, value)))}
+    >
       <div
-        className="h-full rounded-full bg-emerald-500 transition-[width] duration-500"
+        className="h-full rounded-full bg-oh-gold transition-[width] duration-500 ease-oh"
         style={{ width: `${Math.max(0, Math.min(100, value))}%` }}
       />
     </div>

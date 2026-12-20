@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpDown, Check, ChevronDown, Layers, Loader2, Minus, Plus, Search, SlidersHorizontal, X, ZoomIn } from "lucide-react";
 import LazyImage from "@/components/LazyImage";
 import FiltersSidebar from "@/components/FiltersSidebar";
-import { ShopSheet, display } from "@/components/shop/kit";
+import { ShopSheet } from "@/components/shop/kit";
+import { DisplayTitle, SearchField } from "@/components/oh";
+import { cn } from "@/lib/utils";
 import { usePaginatedCards, useCardsCount } from "@/hooks/useCards";
 import { useRegion } from "@/components/region/RegionProvider";
 import { sortByCollectionOrder } from "@/lib/cards/sort";
@@ -15,7 +17,8 @@ import { TRANSFER_MAX_QTY } from "@/lib/transfers/types";
 /**
  * Catálogo completo de /card-list con todos sus filtros (mismo patrón que
  * Proxies): base + alternas como cartas sueltas. Tocar una la agrega al
- * intercambio; con ± se cambia cuántas.
+ * intercambio; con ± se cambia cuántas. Noir & Oro: 3 columnas en celular, 3–5 en escritorio (con el panel
+ * del intercambio a la derecha); filtros y orden en hoja (celular) / diálogo (escritorio).
  */
 
 export type CatalogTile = { id: number; code: string; name: string; src: string; rarity: string | null; alternateArt: string | null };
@@ -202,34 +205,31 @@ export default function TransferCatalog({
   return (
     <section className="flex min-w-0 flex-col gap-3">
       {/* Buscar + filtros: se quedan arriba al bajar */}
-      <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2 border-b border-oh-border bg-oh-bg/90 px-4 pb-3 pt-3 backdrop-blur sm:-mx-8 sm:px-8 lg:mx-0 lg:rounded-2xl lg:border lg:border-oh-border lg:bg-oh-surface/95 lg:px-3">
-        <div className="flex items-center gap-2 rounded-full border border-oh-border bg-oh-surface px-4 ring-2 ring-transparent transition focus-within:border-oh-gold focus-within:ring-oh-gold/30">
-          <Search className="h-4 w-4 shrink-0 text-oh-subtle" />
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Busca por nombre, código o efecto…"
-            className="h-11 min-w-0 flex-1 bg-transparent text-[15px] font-bold text-oh-ink placeholder:font-semibold placeholder:text-oh-subtle focus:outline-none"
-            enterKeyHint="search"
-          />
-          {search ? (
-            <button type="button" onClick={() => setSearch("")} className="rounded-full p-1 text-oh-subtle hover:text-oh-ink" aria-label="Borrar búsqueda">
-              <X className="h-4 w-4" />
-            </button>
-          ) : null}
-        </div>
+      <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2.5 border-b border-oh-border bg-oh-bg/90 px-4 pb-3 pt-3 backdrop-blur-xl md:mx-0 md:rounded-2xl md:border md:bg-oh-surface/95 md:px-3 md:shadow-oh-xs">
+        <SearchField
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          onClear={() => setSearch("")}
+          placeholder="Busca por nombre, código o efecto…"
+          enterKeyHint="search"
+          aria-label="Buscar cartas"
+          wrapperClassName="h-12"
+        />
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setFiltersOpen(true)}
-            className={`shop-press inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-black transition ${
-              totalFilters ? "bg-oh-gold-soft text-oh-gold-ink" : "border border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
-            }`}
+            className={cn(
+              "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+              totalFilters
+                ? "bg-oh-gold-soft text-oh-gold-ink"
+                : "border border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30",
+            )}
           >
-            <SlidersHorizontal className="h-4 w-4" />
+            <SlidersHorizontal className="h-4 w-4" aria-hidden />
             Filtros
             {totalFilters ? (
-              <span className="grid h-5 min-w-[20px] place-items-center rounded-full bg-oh-primary px-1.5 text-[11px] font-black text-oh-on-primary">
+              <span className="grid h-5 min-w-[20px] place-items-center rounded-full bg-oh-primary px-1.5 font-oh-mono text-[11px] tabular-nums text-oh-on-primary">
                 {totalFilters}
               </span>
             ) : null}
@@ -238,45 +238,56 @@ export default function TransferCatalog({
             type="button"
             onClick={() => setBaseOnly(!baseOnly)}
             aria-pressed={!baseOnly}
-            className={`shop-press inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-black transition ${
-              baseOnly ? "border border-oh-border bg-oh-surface text-oh-subtle hover:border-oh-ink/30" : "border border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
-            }`}
+            className={cn(
+              "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-4 text-sm font-semibold outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold",
+              baseOnly ? "text-oh-subtle" : "text-oh-ink",
+            )}
             title={baseOnly ? "Solo se ven las versiones normales" : "Se ven normales y alternas"}
           >
-            <Layers className="h-4 w-4" />
+            <Layers className="h-4 w-4" aria-hidden />
             {baseOnly ? "Solo normales" : "Con alternas"}
           </button>
           <button
             type="button"
             onClick={() => setSortOpen(true)}
-            className="shop-press ml-auto inline-flex h-10 min-w-0 items-center gap-1.5 rounded-xl border border-oh-border bg-oh-surface px-3 text-sm font-black text-oh-ink transition hover:border-oh-ink/30"
+            className="oh-press ml-auto inline-flex h-10 min-w-0 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
           >
-            <ArrowUpDown className="h-4 w-4 shrink-0" />
-            <span className="hidden truncate sm:inline">{sortLabel}</span>
-            <span className="sm:hidden">Orden</span>
-            <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
+            <ArrowUpDown className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="hidden truncate lg:inline">{sortLabel}</span>
+            <span className="lg:hidden">Orden</span>
+            <ChevronDown className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
           </button>
         </div>
-        <p className="block text-xs font-bold text-oh-subtle">
-          {typeof total === "number" ? `${total.toLocaleString("es-MX")} cartas` : "Cargando cartas…"}
-          {isFetching && !isLoading ? <Loader2 className="ml-1.5 inline h-3 w-3 animate-spin" /> : null}
+        <p className="block px-1 text-xs text-oh-subtle">
+          {typeof total === "number" ? (
+            <>
+              <span className="font-oh-mono tabular-nums text-oh-ink">{total.toLocaleString("es-MX")}</span> cartas
+            </>
+          ) : (
+            "Cargando cartas…"
+          )}
+          {isFetching && !isLoading ? <Loader2 className="ml-1.5 inline h-3 w-3 animate-spin" aria-hidden /> : null}
         </p>
       </div>
 
       {isLoading && !tiles.length ? (
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-3 md:gap-3 lg:grid-cols-4 xl:grid-cols-5">
           {Array.from({ length: 15 }).map((_, index) => (
-            <div key={index} className="shop-shimmer aspect-[63/88] rounded-xl" />
+            <div key={index} className="oh-skeleton aspect-[63/88] rounded-[10px]" aria-hidden />
           ))}
         </div>
       ) : !tiles.length ? (
-        <div className="rounded-2xl border border-oh-border bg-oh-surface px-6 py-14 text-center">
-          <p className="text-4xl" aria-hidden>🔎</p>
-          <p className="block mt-2 text-base font-black text-oh-ink">No hay cartas con esos filtros</p>
-          <p className="block mt-1 text-sm font-bold text-oh-subtle">Prueba con otro nombre o quita algún filtro.</p>
+        <div className="oh-rise flex flex-col items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface px-6 py-14 text-center shadow-oh-xs">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
+            <Search className="h-6 w-6" />
+          </span>
+          <DisplayTitle as="h3" className="text-2xl">
+            No hay cartas con esos filtros
+          </DisplayTitle>
+          <p className="block text-[15px] text-oh-subtle">Prueba con otro nombre o quita algún filtro.</p>
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-3 md:gap-3 lg:grid-cols-4 xl:grid-cols-5">
           {tiles.map((tile, index) => {
             const picked = selected.get(tile.id);
             return (
@@ -284,11 +295,12 @@ export default function TransferCatalog({
                 <button
                   type="button"
                   onClick={() => onAdd(tile)}
-                  className={`block w-full overflow-hidden rounded-xl transition active:scale-[0.97] ${
+                  className={cn(
+                    "oh-press block w-full overflow-hidden rounded-[10px] outline-none transition-[transform,box-shadow] focus-visible:ring-2 focus-visible:ring-oh-gold",
                     picked
-                      ? "-translate-y-0.5 ring-[3px] ring-oh-gold ring-offset-2 ring-offset-oh-bg"
-                      : "ring-1 ring-oh-border hover:-translate-y-1"
-                  }`}
+                      ? "ring-[3px] ring-oh-gold ring-offset-2 ring-offset-oh-bg"
+                      : "ring-1 ring-oh-border [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-oh-card",
+                  )}
                   aria-label={`Agregar ${tile.name} ${tile.code}`}
                 >
                   <LazyImage
@@ -303,34 +315,34 @@ export default function TransferCatalog({
                 <button
                   type="button"
                   onClick={() => setZoom(tile)}
-                  className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-white opacity-90 backdrop-blur transition hover:bg-black/80"
+                  className="oh-press absolute right-1 top-1 grid h-9 w-9 place-items-center rounded-full bg-oh-raised/85 text-oh-ink shadow-oh-xs backdrop-blur-sm outline-none hover:bg-oh-raised focus-visible:ring-2 focus-visible:ring-oh-gold"
                   aria-label="Ver en grande"
                 >
-                  <ZoomIn className="h-3.5 w-3.5" />
+                  <ZoomIn className="h-4 w-4" aria-hidden />
                 </button>
                 {picked ? (
-                  <div className="shop-pop absolute inset-x-1.5 bottom-1.5 flex items-center justify-between rounded-full bg-oh-gold p-0.5 text-oh-on-gold shadow-lg">
+                  <div className="oh-fade absolute inset-x-1 bottom-7 flex items-center justify-between rounded-full bg-oh-gold p-0.5 text-oh-on-gold shadow-oh-card">
                     <button
                       type="button"
                       onClick={() => onSetQty(tile.id, picked.quantity - 1)}
-                      className="grid h-7 w-7 place-items-center rounded-full hover:bg-black/10"
+                      className="oh-press grid h-8 w-8 place-items-center rounded-full hover:bg-oh-on-gold/10"
                       aria-label="Una menos"
                     >
-                      <Minus className="h-3.5 w-3.5" />
+                      <Minus className="h-4 w-4" aria-hidden />
                     </button>
-                    <span className="text-sm font-black tabular-nums">{picked.quantity}</span>
+                    <span className="font-oh-mono text-sm font-semibold tabular-nums">{picked.quantity}</span>
                     <button
                       type="button"
                       onClick={() => onSetQty(tile.id, Math.min(TRANSFER_MAX_QTY, picked.quantity + 1))}
-                      className="grid h-7 w-7 place-items-center rounded-full hover:bg-black/10"
+                      className="oh-press grid h-8 w-8 place-items-center rounded-full hover:bg-oh-on-gold/10"
                       aria-label="Una más"
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus className="h-4 w-4" aria-hidden />
                     </button>
                   </div>
                 ) : null}
-                <p className="mt-1.5 block truncate px-0.5 text-[11px] font-bold text-oh-subtle">
-                  {tile.code}
+                <p className="mt-1.5 block truncate px-0.5 text-[11px] text-oh-subtle">
+                  <span className="font-oh-mono tabular-nums">{tile.code}</span>
                   {tile.alternateArt ? <span className="text-oh-gold-ink"> · {tile.alternateArt}</span> : null}
                 </p>
               </div>
@@ -343,23 +355,25 @@ export default function TransferCatalog({
       </div>
 
       {filtersOpen ? (
-        <ShopSheet onClose={() => setFiltersOpen(false)} label="Filtros" wide panelClassName="sm:h-[80dvh]">
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-oh-border px-5 pb-3 pt-3 sm:pt-5">
-            <p className={`block ${display.className} text-2xl leading-none`}>Filtros</p>
+        <ShopSheet onClose={() => setFiltersOpen(false)} label="Filtros" wide panelClassName="md:h-[80dvh]">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-oh-border px-5 pb-3 pt-2 md:pt-6">
+            <DisplayTitle as="h2" className="text-[26px] md:text-[28px]">
+              Filtros
+            </DisplayTitle>
             <button
               type="button"
               onClick={() => setFiltersOpen(false)}
-              className="grid h-9 w-9 place-items-center rounded-full bg-oh-muted text-oh-subtle transition hover:bg-oh-border"
+              className="oh-press grid h-10 w-10 place-items-center rounded-full bg-oh-muted text-oh-ink outline-none hover:bg-oh-border focus-visible:ring-2 focus-visible:ring-oh-gold"
               aria-label="Cerrar"
             >
-              <X className="h-4 w-4" />
+              <X className="h-[18px] w-[18px]" aria-hidden />
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <FiltersSidebar
               variant="inline"
               hideHeader
-              contentClassName="grid grid-cols-1 gap-2 p-4 sm:grid-cols-2 sm:p-5 [&>*]:min-w-0"
+              contentClassName="grid grid-cols-1 gap-2 p-4 md:grid-cols-2 md:p-5 [&>*]:min-w-0"
               isOpen={filtersOpen}
               setIsOpen={setFiltersOpen}
               search={search}
@@ -397,14 +411,14 @@ export default function TransferCatalog({
               type="button"
               onClick={clearFilters}
               disabled={!totalFilters}
-              className="shop-press h-12 rounded-full bg-oh-muted px-4 text-sm font-black text-oh-subtle transition hover:bg-oh-border disabled:opacity-40"
+              className="oh-press h-12 rounded-full border border-oh-border bg-oh-surface px-5 text-sm font-semibold text-oh-ink hover:border-oh-ink/30 disabled:opacity-45"
             >
               Quitar filtros
             </button>
             <button
               type="button"
               onClick={() => setFiltersOpen(false)}
-              className="shop-press h-12 flex-1 rounded-full bg-oh-primary text-[15px] font-semibold text-oh-on-primary"
+              className="oh-press h-12 flex-1 rounded-full bg-oh-primary text-[15px] font-semibold text-oh-on-primary hover:brightness-110"
             >
               {typeof total === "number" ? `Ver ${total.toLocaleString("es-MX")} cartas` : "Ver cartas"}
             </button>
@@ -414,15 +428,17 @@ export default function TransferCatalog({
 
       {sortOpen ? (
         <ShopSheet onClose={() => setSortOpen(false)} label="Ordenar cartas">
-          <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-3 sm:pt-5">
-            <p className={`block ${display.className} text-2xl leading-none`}>Ordenar</p>
+          <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-2 md:pt-6">
+            <DisplayTitle as="h2" className="text-[26px] md:text-[28px]">
+              Ordenar
+            </DisplayTitle>
             <button
               type="button"
               onClick={() => setSortOpen(false)}
-              className="grid h-9 w-9 place-items-center rounded-full bg-oh-muted text-oh-subtle transition hover:bg-oh-border"
+              className="oh-press grid h-10 w-10 place-items-center rounded-full bg-oh-muted text-oh-ink outline-none hover:bg-oh-border focus-visible:ring-2 focus-visible:ring-oh-gold"
               aria-label="Cerrar"
             >
-              <X className="h-4 w-4" />
+              <X className="h-[18px] w-[18px]" aria-hidden />
             </button>
           </div>
           <div className="flex flex-col gap-1.5 overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1">
@@ -436,17 +452,18 @@ export default function TransferCatalog({
                     setSelectedSort(option.value);
                     setSortOpen(false);
                   }}
-                  className={`shop-press flex items-center gap-3 rounded-2xl px-4 py-3 text-left transition ${
-                    active ? "bg-oh-primary text-oh-on-primary" : "hover:bg-oh-muted"
-                  }`}
+                  className={cn(
+                    "oh-press flex min-h-14 items-center gap-3 rounded-2xl px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+                    active ? "bg-oh-gold-soft text-oh-gold-ink" : "text-oh-ink hover:bg-oh-muted",
+                  )}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-black">{option.label}</span>
-                    <span className={`block text-xs font-bold ${active ? "text-oh-on-primary/70" : "text-oh-subtle"}`}>{option.description}</span>
+                    <span className="block text-[15px] font-semibold">{option.label}</span>
+                    <span className={cn("block text-[13px]", active ? "text-oh-gold-ink/80" : "text-oh-subtle")}>{option.description}</span>
                   </span>
                   {active ? (
                     <span className="grid h-7 w-7 place-items-center rounded-full bg-oh-gold text-oh-on-gold">
-                      <Check className="h-4 w-4" />
+                      <Check className="h-4 w-4" aria-hidden />
                     </span>
                   ) : null}
                 </button>
@@ -458,18 +475,23 @@ export default function TransferCatalog({
 
       {zoom ? (
         <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-6 backdrop-blur-sm"
+          className="oh-fade fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-6 font-oh-sans backdrop-blur-sm"
           onClick={() => setZoom(null)}
           role="dialog"
           aria-modal="true"
+          aria-label={zoom.name}
         >
           <div className="flex max-h-full w-full max-w-sm flex-col items-center gap-4" onClick={(event) => event.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={zoom.src} alt={zoom.name} className="shop-pop max-h-[65vh] w-auto rounded-2xl" style={{ boxShadow: "0 0 0 3px #fff, 8px 8px 0 3px #E0FF1A" }} />
-            <div className="text-center text-white">
-              <p className="block text-xl font-black">{zoom.name}</p>
+            <img
+              src={zoom.src}
+              alt={zoom.name}
+              className="max-h-[65vh] w-auto rounded-2xl object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
+            />
+            <div className="flex flex-col items-center gap-1 text-center text-white">
+              <p className="block font-oh-display text-2xl leading-tight">{zoom.name}</p>
               <p className="block text-sm text-white/70">
-                {zoom.code}
+                <span className="font-oh-mono tabular-nums">{zoom.code}</span>
                 {zoom.alternateArt ? ` · ${zoom.alternateArt}` : ""}
               </p>
             </div>
@@ -480,15 +502,15 @@ export default function TransferCatalog({
                   onAdd(zoom);
                   setZoom(null);
                 }}
-                className="shop-press inline-flex items-center gap-1.5 rounded-xl bg-oh-gold px-5 py-2.5 text-sm font-black text-oh-on-gold"
+                className="oh-press inline-flex h-12 items-center gap-2 rounded-full bg-oh-gold px-6 text-[15px] font-semibold text-oh-on-gold outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >
-                {selected.has(zoom.id) ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                {selected.has(zoom.id) ? <Check className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
                 {selected.has(zoom.id) ? "Una más" : "Agregar"}
               </button>
               <button
                 type="button"
                 onClick={() => setZoom(null)}
-                className="shop-press rounded-xl bg-white/10 px-5 py-2.5 text-sm font-black text-white ring-2 ring-white/20 hover:bg-white/20"
+                className="oh-press inline-flex h-12 items-center rounded-full border border-white/25 bg-white/10 px-6 text-[15px] font-semibold text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-oh-gold"
               >
                 Cerrar
               </button>

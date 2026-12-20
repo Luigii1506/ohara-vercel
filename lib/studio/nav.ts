@@ -6,7 +6,7 @@
 
 export const STUDIO_HOME = "/studio/en-vivo";
 
-export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "historial" | "muse" | "ajustes";
+export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "archivos" | "historial" | "muse" | "ajustes";
 
 /** short: nombre corto para el celular (pestañas en la línea del encabezado). */
 export type StudioTab = { href: string; label: string; short?: string };
@@ -58,6 +58,8 @@ export const STUDIO_SECTIONS: StudioSection[] = [
   { key: "clientes", href: "/studio/clientes", label: "Clientes", hint: "Cada persona: compras, chat, Muse, VIP y envío", mobile: true },
   // Rey de los Piratas + 4 Yonko: qué sale en el stream cuando compran o entran (dueño 2026-12-19).
   { key: "ranking", href: "/studio/ranking", label: "Ranking", hint: "Rey de los Piratas y Yonko: su momento en el stream al comprar o entrar" },
+  // Lo que hay en R2: copiar el link sin buscarlo y ver qué subí dos veces (dueño 2026-12-19).
+  { key: "archivos", href: "/studio/archivos", label: "Archivos", hint: "Videos, imágenes y sonidos de R2: ver, copiar el link y encontrar repetidos" },
   { key: "historial", href: "/studio/historial", label: "Historial de lives", hint: "Resumen, conversación y repetición de cada live" },
   { key: "muse", href: "/studio/muse", label: "Muse", hint: "Ohara chan: conexión, lore y vista previa" },
   {

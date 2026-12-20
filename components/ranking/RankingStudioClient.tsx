@@ -29,8 +29,9 @@ import {
   type RankMomentConfig,
   type RankMomentRule,
   type RankLook,
-  type RankCardPosition,
-  CARD_POSITION_LABEL,
+  type RankCardAt,
+  CARD_PRESETS,
+  clampCardAt,
   type RankRepeat,
   type RankSeatKey,
   type RankTrigger,
@@ -275,6 +276,7 @@ export default function RankingStudioClient() {
                   trigger={trigger}
                   rule={config.seats[seat][trigger]}
                   holder={seatView?.username ?? null}
+                  holderAvatar={seatView?.avatarUrl ?? null}
                   onChange={(mutate) => update((d) => mutate(d.seats[seat][trigger]))}
                   onTest={(target) => test(seat, trigger, target)}
                   onAir={panel.onAir}
@@ -376,11 +378,83 @@ const REPEAT_OPTIONS: Record<RankTrigger, { value: RankRepeat; label: string }[]
   ],
 };
 
+/** Lienzo del overlay (710×1265) en chico: arrastra su foto y nombre a donde va encima del video. */
+const CANVAS = { w: 710, h: 1265 };
+const SAFE = { left: 82, top: 240, width: 538, height: 414 };
+
+function CardPlacer({
+  videoUrl,
+  name,
+  avatarUrl,
+  king,
+  at,
+  onCommit,
+}: {
+  videoUrl: string;
+  name: string;
+  avatarUrl: string | null;
+  king: boolean;
+  at: RankCardAt;
+  onCommit: (at: RankCardAt) => void;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<RankCardAt | null>(null);
+  const pos = drag ?? at;
+  const width = 144;
+  const scale = width / CANVAS.w;
+  const ring = king ? "#FFC83D" : "#FF3B3B";
+  const atOf = (e: React.PointerEvent) => {
+    const r = box.current!.getBoundingClientRect();
+    return clampCardAt({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
+  };
+  const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <div
+        ref={box}
+        className="relative cursor-grab touch-none select-none overflow-hidden rounded-md bg-zinc-900 active:cursor-grabbing"
+        style={{ width, height: (width * CANVAS.h) / CANVAS.w }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDrag(atOf(e));
+        }}
+        onPointerMove={(e) => {
+          if (drag) setDrag(atOf(e));
+        }}
+        onPointerUp={(e) => {
+          if (!drag) return;
+          onCommit(atOf(e));
+          setDrag(null);
+        }}
+        title="Arrastra su foto y nombre"
+      >
+        <video src={`${videoUrl}#t=1`} muted playsInline preload="metadata" className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+        <div
+          className="pointer-events-none absolute border border-dashed border-white/60"
+          style={{ left: pct(SAFE.left, CANVAS.w), top: pct(SAFE.top, CANVAS.h), width: pct(SAFE.width, CANVAS.w), height: pct(SAFE.height, CANVAS.h) }}
+        />
+        <div
+          className="pointer-events-none absolute"
+          style={{ left: `${pos.x}%`, top: `${pos.y}%`, transform: `translate(-50%, -50%) scale(${scale})` }}
+        >
+          <div className="flex items-center gap-4 whitespace-nowrap rounded-2xl bg-white py-3 pl-3 pr-6 text-[40px] font-black leading-none text-zinc-950" style={{ boxShadow: `0 0 0 4px ${ring}` }}>
+            <Avatar url={avatarUrl} name={name} size={72} />
+            @{name.replace(/^@/, "")}
+          </div>
+        </div>
+      </div>
+      <span className="max-w-[144px] text-center text-[10px] leading-tight text-zinc-500">Lo punteado: donde Palmstreet no tapa</span>
+    </div>
+  );
+}
+
 function RuleEditor({
   seat,
   trigger,
   rule,
   holder,
+  holderAvatar,
   onChange,
   onTest,
   onAir,
@@ -390,6 +464,7 @@ function RuleEditor({
   trigger: RankTrigger;
   rule: RankMomentRule;
   holder: string | null;
+  holderAvatar: string | null;
   onChange: (mutate: (rule: RankMomentRule) => void) => void;
   onTest: (target: "preview" | "obs") => void;
   onAir: boolean;
@@ -496,25 +571,45 @@ function RuleEditor({
               </span>
               <span className="text-xs tabular-nums text-zinc-500">{rule.video.durationMs ? secs(rule.video.durationMs) : "¿duración?"}</span>
             </div>
-            <video src={rule.video.url} muted playsInline controls className="aspect-[9/16] max-h-56 w-auto self-center rounded-md bg-zinc-900" />
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-zinc-700">Su foto y nombre encima del video</span>
-              <StudioSegmented<RankCardPosition | "off">
-                size="xs"
-                value={rule.showCard ? rule.cardPosition : "off"}
-                options={[
-                  { value: "off", label: "No" },
-                  { value: "top", label: CARD_POSITION_LABEL.top },
-                  { value: "middle", label: CARD_POSITION_LABEL.middle },
-                  { value: "bottom", label: CARD_POSITION_LABEL.bottom },
-                ]}
-                onChange={(v) =>
-                  onChange((r) => {
-                    r.showCard = v !== "off";
-                    if (v !== "off") r.cardPosition = v;
-                  })
-                }
-              />
+            <div className="flex flex-wrap items-start justify-center gap-3">
+              <video src={rule.video.url} muted playsInline controls className="aspect-[9/16] h-64 w-auto rounded-md bg-zinc-900" />
+              {rule.showCard ? (
+                <CardPlacer
+                  videoUrl={rule.video.url}
+                  name={holder ?? "usuario"}
+                  avatarUrl={holderAvatar}
+                  king={seat === "king"}
+                  at={rule.cardAt}
+                  onCommit={(at) => onChange((r) => void (r.cardAt = at))}
+                />
+              ) : null}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex flex-col">
+                  <span className="text-xs font-medium text-zinc-800">Letrero encima del video</span>
+                  <span className="text-[11px] text-zinc-500">Su foto y su @. Apágalo si el video ya lo dice.</span>
+                </span>
+                <StudioSegmented<"on" | "off">
+                  size="xs"
+                  value={rule.showCard ? "on" : "off"}
+                  options={[
+                    { value: "on", label: "Sí" },
+                    { value: "off", label: "No" },
+                  ]}
+                  onChange={(v) => onChange((r) => void (r.showCard = v === "on"))}
+                />
+              </div>
+              {rule.showCard ? (
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="text-xs text-zinc-500">Arrástralo en el recuadro o:</span>
+                  {CARD_PRESETS.map((p) => (
+                    <StudioButton key={p.label} size="xs" variant="ghost" onClick={() => onChange((r) => void (r.cardAt = { ...p.at }))}>
+                      {p.label}
+                    </StudioButton>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <label className="flex items-center gap-2 text-xs text-zinc-700">
               <input

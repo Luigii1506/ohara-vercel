@@ -146,9 +146,27 @@ function MomentCard({ moment, compact }: { moment: LiveOverlayRankMoment; compac
   );
 }
 
-/** Con video: su foto y nombre arriba, en medio o abajo de la zona segura. */
-const CARD_ALIGN = { top: "items-start", middle: "items-center", bottom: "items-end" } as const;
-const CARD_ORIGIN = { top: "top center", middle: "center", bottom: "bottom center" } as const;
+
+/** Encima del video: solo un rectángulo con su foto y su @ (dueño 2026-12-19: el letrero grande tapaba el video). */
+function NameTag({ moment }: { moment: LiveOverlayRankMoment }) {
+  const king = moment.seat === "king";
+  return (
+    <div
+      className="flex max-w-full items-center gap-4 rounded-2xl py-3 pl-3 pr-6"
+      style={{
+        background: PALM.white,
+        color: PALM.ink,
+        boxShadow: `0 0 0 4px ${king ? GOLD : PALM.red}, ${stickerShadow(6)}`,
+        animation: `rank-tag-in .5s cubic-bezier(.34,1.56,.64,1) .15s both, rank-fade-out .4s ease-in ${Math.max(800, moment.durationMs - 400)}ms forwards`,
+      }}
+    >
+      <span className="shrink-0">
+        <Avatar moment={moment} size={72} ring={king ? GOLD : PALM.red} />
+      </span>
+      <span className="min-w-0 truncate whitespace-nowrap text-[40px] leading-none">{handle(moment.username)}</span>
+    </div>
+  );
+}
 
 export function RankMomentScene({ moment, className = "" }: { moment: LiveOverlayRankMoment; className?: string }) {
   const king = moment.seat === "king";
@@ -157,7 +175,7 @@ export function RankMomentScene({ moment, className = "" }: { moment: LiveOverla
   const video = moment.video && !videoFailed ? moment.video : null;
   const showCard = !video || moment.showCard;
   const wanted = !video && moment.look === "wanted";
-  const cardPosition = moment.cardPosition ?? "bottom";
+  const cardAt = moment.cardAt ?? { x: 50, y: 48 };
 
   // Con sonido; si el navegador no deja (vista previa sin clic), mudo.
   useEffect(() => {
@@ -197,9 +215,18 @@ export function RankMomentScene({ moment, className = "" }: { moment: LiveOverla
         >
           <WantedPoster moment={moment} />
         </div>
+      ) : video && showCard ? (
+        // Donde lo dejó el dueño (arrastrándolo en Studio → Ranking).
+        <div
+          className={`${className} pointer-events-none absolute z-[58]`}
+          // max-content: sin él, a la mitad del lienzo solo le cabría medio ancho y cortaba el nombre.
+          style={{ left: `${cardAt.x}%`, top: `${cardAt.y}%`, transform: "translate(-50%, -50%)", width: "max-content", maxWidth: "92%" }}
+        >
+          <NameTag moment={moment} />
+        </div>
       ) : showCard ? (
         <div
-          className={`${className} pointer-events-none absolute z-[58] flex justify-center ${video ? CARD_ALIGN[cardPosition] : "items-center"}`}
+          className={`${className} pointer-events-none absolute z-[58] flex items-center justify-center`}
           style={{ left: SAFE_ZONE.left, top: SAFE_ZONE.top, width: SAFE_ZONE.width, height: SAFE_ZONE.height }}
         >
           {/* Rayos detrás de la tarjeta */}
@@ -217,8 +244,8 @@ export function RankMomentScene({ moment, className = "" }: { moment: LiveOverla
               }}
             />
           ) : null}
-          <div className="relative" style={video ? { transform: "scale(.78)", transformOrigin: CARD_ORIGIN[cardPosition] } : undefined}>
-            <MomentCard moment={moment} compact={Boolean(video)} />
+          <div className="relative">
+            <MomentCard moment={moment} compact={false} />
           </div>
         </div>
       ) : null}
@@ -337,6 +364,7 @@ const RANK_KEYFRAMES = `
 @keyframes rank-card-in { 0% { opacity: 0; transform: scale(.3) rotate(-8deg); } 60% { opacity: 1; transform: scale(1.06) rotate(2deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
 @keyframes rank-card-out { to { opacity: 0; transform: scale(.85) translateY(20px); } }
 @keyframes rank-fade-out { to { opacity: 0; } }
+@keyframes rank-tag-in { 0% { opacity: 0; transform: translateY(24px) scale(.9); } 100% { opacity: 1; transform: none; } }
 @keyframes rank-rays-in { from { opacity: 0; scale: .4; } to { opacity: 1; scale: 1; } }
 @keyframes rank-spin { to { rotate: 360deg; } }
 @keyframes rank-avatar-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }

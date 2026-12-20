@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { CheckoutSettings, CheckoutSummary } from "@/lib/lists/checkoutTypes";
-import { salePrice, type ListPricing } from "@/lib/lists/pricing";
+import { listRate, salePrice, type ListPricing } from "@/lib/lists/pricing";
 import { customerHrefForClaim, customerHrefForViewer } from "@/lib/customers/links";
 
 /**
@@ -45,7 +45,7 @@ export const CART_HOLD_MS = 30 * 60 * 1000;
  */
 export const CART_PRESENCE_MS = 5 * 60 * 1000;
 export const CART_MAX_ITEMS = 60;
-export type ClaimKind = "claim" | "cart";
+export type ClaimKind = "claim" | "cart" | "manual";
 /** Pago en proceso en Mercado Pago: lo suyo no vence mientras tanto. */
 const PAYMENT_IN_PROGRESS = ["pending", "in_process", "authorized"];
 
@@ -201,6 +201,8 @@ export type SoldBuyer = {
   href: string | null;
   /** Mystery: número de pool. */
   poolId?: number;
+  /** Venta de la carpeta (pagada aquí o a mano): para «Quitar venta». */
+  claimId?: number;
   /**
    * Empaque (misma regla que Pedidos → Empaque, lib/sales/packing.ts): pending = falta empacar ·
    * packed = empacada · shipped = ya se envió. Sin valor = vendida a mano (no se empaca aquí).
@@ -361,7 +363,7 @@ export async function getClaimsView(
   if (isOwner) {
     const buyers = new Map<string, ClaimBuyer>();
     for (const row of rows) {
-      const key = row.userId !== null ? `u:${row.userId}` : `g:${row.guestKey ?? `claim-${row.id}`}`;
+      const key = row.buyerKey ?? (row.userId !== null ? `u:${row.userId}` : `g:${row.guestKey ?? `claim-${row.id}`}`);
       const buyer =
         buyers.get(key) ??
         ({
@@ -432,7 +434,7 @@ export async function soldBuyersOf(
       card: { select: { name: true, code: true, src: true } },
       claims: {
         where: { status: "PAID" },
-        select: { id: true, name: true, userId: true, guestKey: true, closedAt: true, price: true, currency: true },
+        select: { id: true, name: true, userId: true, guestKey: true, buyerKey: true, kind: true, closedAt: true, price: true, currency: true },
       },
       mysteryCard: {
         select: {
@@ -495,7 +497,8 @@ export async function soldBuyersOf(
       buyers.push({
         packing,
         name: claim.name,
-        via: "carpeta",
+        via: claim.kind === "manual" ? "mano" : "carpeta",
+        claimId: claim.id,
         at: claim.closedAt ? claim.closedAt.toISOString() : null,
         price: toNumber(claim.price),
         currency: claim.currency,
@@ -719,6 +722,94 @@ export async function applyOwnerOp(listId: number, claimIds: number[], op: Owner
       }
       if (op === "release") await voidPendingCheckouts(tx, listId, claims.map((c) => c.id), "Se liberó una carta");
       return { changed };
+    },
+    { maxWait: 20_000, timeout: 30_000 }
+  );
+}
+
+// ─── Venta a mano (dueño 2026-12-20: «me la compró de otra manera que no es Mercado Pago») ──
+
+export const MANUAL_KEY_PREFIX = "manual:";
+
+/**
+ * El dueño marca una carta vendida A ALGUIEN (pagó por fuera de Mercado Pago). Queda como un cobro pagado
+ * (`kind: "manual"`) con la cuenta del cliente en `buyerKey`: sale en Pedidos → Empaque, en su ficha y en
+ * sus «Mis compras» igual que si la hubiera pagado aquí. `guestKey` nunca va vacío (Prisma con NOT y null).
+ *
+ * Una carta ya marcada vendida «sin comprador» acepta comprador (así se le pone a las de antes). No se puede si
+ * alguien la está pagando, si está reservada para el Mystery o si ya tiene comprador.
+ */
+export async function sellManually(
+  listId: number,
+  input: { listCardId: number; buyerKey: string; name: string; price: number | null }
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      await lockListCard(tx, input.listCardId);
+      const card = await tx.userListCard.findFirst({
+        where: { id: input.listCardId, listId },
+        select: {
+          id: true,
+          quantity: true,
+          isSold: true,
+          isMissing: true,
+          customPrice: true,
+          customCurrency: true,
+          blendPrice: true,
+          list: { select: LIST_PRICING_SELECT },
+          card: { select: { midPrice: true, marketPrice: true, priceCurrency: true } },
+          claims: { where: { status: { in: ["ACTIVE", "PAID"] } }, select: { status: true, kind: true, guestKey: true, name: true } },
+          mysteryCard: { select: { draws: { where: { returnedAt: null, platform: { notIn: ["test", "test-obs"] } }, select: { id: true } } } },
+        },
+      });
+      if (!card) throw new ClaimError("Esa carta ya no está en la carpeta", 404);
+      if (card.isMissing) throw new ClaimError("Esa carta está marcada como faltante", 409);
+      const reserved = card.claims.find((c) => c.status === "ACTIVE" && isReservedKey(c.guestKey));
+      if (reserved) throw new ClaimError("Esa carta está en el Mystery: sácala del pool primero", 409);
+      const paying = card.claims.find((c) => c.status === "ACTIVE");
+      if (paying) throw new ClaimError(`${paying.name} la está pagando ahorita: espera a que termine o se libere`, 409);
+      const paid = card.claims.filter((c) => c.status === "PAID").length + (card.mysteryCard?.draws.length ?? 0);
+      if (paid >= Math.max(1, card.quantity)) throw new ClaimError("Esa carta ya tiene comprador", 409);
+
+      // Precio escrito = en la moneda de la carpeta; vacío = su precio de venta de ahora.
+      const now = priceOf(card);
+      const price = input.price ?? now.price;
+      const currency = input.price !== null ? (card.list?.displayCurrency || "USD").toUpperCase() : now.currency;
+      // La carpeta enseña `soldPrice` en USD (o en la moneda propia de la carta).
+      const rate = listRate(card.list);
+      const soldPrice =
+        price === null
+          ? null
+          : currency === "USD" || currency === (card.customCurrency || "USD").toUpperCase()
+            ? price
+            : rate
+              ? Math.round((price / rate) * 100) / 100
+              : null;
+      const claim = await tx.userListClaim.create({
+        data: {
+          listId,
+          listCardId: card.id,
+          guestKey: `${MANUAL_KEY_PREFIX}${createHash("sha256").update(`${card.id}:${Date.now()}:${Math.random()}`).digest("hex").slice(0, 24)}`,
+          buyerKey: input.buyerKey,
+          name: input.name.slice(0, 120),
+          kind: "manual",
+          status: "PAID",
+          price: price === null ? null : new Prisma.Decimal(price),
+          currency: price === null ? null : currency,
+          activatedAt: new Date(),
+          closedAt: new Date(),
+        },
+        select: { id: true },
+      });
+      if (paid + 1 >= Math.max(1, card.quantity)) {
+        await tx.userListCard.update({
+          where: { id: card.id },
+          data: card.isSold
+            ? { soldPrice: soldPrice === null ? undefined : new Prisma.Decimal(soldPrice) }
+            : { isSold: true, soldAt: new Date(), soldPrice: soldPrice === null ? null : new Prisma.Decimal(soldPrice) },
+        });
+      }
+      return { claimId: claim.id };
     },
     { maxWait: 20_000, timeout: 30_000 }
   );

@@ -1306,6 +1306,21 @@ const ListDetailPage = () => {
                     setShowLargeImage(false);
                     setShowCart(true);
                   }}
+                  currency={(list.displayCurrency || "USD").toUpperCase()}
+                  onSoldChange={(listCardId, sold) =>
+                    setList((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            cards: prev.cards.map((c) =>
+                              c.id === listCardId
+                                ? { ...c, isSold: sold, soldAt: sold ? c.soldAt ?? new Date().toISOString() : null }
+                                : c
+                            ),
+                          }
+                        : prev
+                    )
+                  }
                 />
               ) : null}
             </div>

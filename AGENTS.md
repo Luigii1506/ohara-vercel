@@ -308,6 +308,15 @@ carta) y las filas viejas se quedan como historial.
   y la orden enviada = `SaleFulfillment mystery:<orden>`). Solo se VE: empacar sigue en Pedidos → Empaque. El visor de una
   vendida dice «Por empacar / Empacada / Enviada» (`SoldBuyer.packing`) y en la carpeta misma (vista carpeta, cuadrícula y
   lista) cada vendida sin empacar lleva borde amarillo + franja «Por empacar» (`ListCard.toPack`, solo el dueño).
+- **Venta a mano** (dueño 2026-12-20: «me la compró de otra manera que no es Mercado Pago»): en el visor de la carta
+  (`ClaimPanel` → `SellToForm`), el dueño toca «Vendida a…» → busca al cliente (`/api/admin/customers?mode=search`: nombre o
+  @usuario de cualquiera de sus cuentas; si no está, «Usar @x (nuevo)» crea `ps:name:x`) y precio opcional en la moneda de la
+  carpeta (vacío = su precio de venta). `PATCH /api/lists/[id]/claims` `op: "sell"` → `sellManually`: `UserListClaim`
+  `kind: "manual"`, `PAID`, `buyerKey` = la cuenta del cliente (Palmstreet primero), `guestKey` interno `manual:…` (nunca null).
+  Manda `buyerKey` en Ventas/Pedidos (`folderBuyerKey`), «Mis compras», la ficha y «¿Quién la compró?»; entra a Empaque como
+  cualquier venta de carpeta. Una vendida «sin comprador registrado» acepta comprador («¿A quién se la vendiste?»).
+  «Quitar venta» = `op: unpaid` (vuelve a la venta). Rechaza (409) si alguien la está pagando, si es del Mystery o si ya tiene
+  comprador.
 - **¿Quién la compró?** (dueño 2026-12-18): el dueño toca una vendida en `/lists/[id]` y el visor (`ClaimPanel` →
   `SoldBox`) dice a quién: Mystery (@usuario, pool, valor), pagó en la carpeta, o «sin comprador registrado» (a mano),
   con link a su ficha de Studio. Datos: `ClaimsView.sold` (`soldBuyersOf`, solo para el dueño). 2+ compradores = aviso.

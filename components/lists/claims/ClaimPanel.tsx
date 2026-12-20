@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
-import { Check, Clock, Lock, ShoppingCart, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Clock, HandCoins, Lock, ShoppingCart, Undo2, X } from "lucide-react";
 import type { ClaimCardState, SoldBuyer } from "@/lib/lists/claims";
 import { timeLeft, type ListClaimsApi } from "./useListClaims";
+import { SellToForm } from "./SellToForm";
 
 /**
  * Debajo del precio en el visor de la carta. Solo se vende (ya no hay
@@ -16,38 +17,116 @@ export function ClaimPanel({
   isSold,
   claims,
   onOpenCart,
+  currency = "USD",
+  onSoldChange,
 }: {
   listCardId: number;
   isSold: boolean;
   claims: ListClaimsApi;
   onOpenCart: () => void;
+  /** Moneda de la carpeta (el precio de una venta a mano se escribe en ella). */
+  currency?: string;
+  /** La carta cambió de vendida / a la venta (venta a mano o «Quitar venta»): la carpeta se repinta. */
+  onSoldChange?: (listCardId: number, sold: boolean) => void;
 }) {
   const view = claims.view;
   const state: ClaimCardState | undefined = claims.stateOf(listCardId);
+  const [selling, setSelling] = useState(false);
 
   useEffect(() => {
     claims.clearError();
+    setSelling(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listCardId]);
 
   if (!view) return null;
-  if (isSold) return view.isOwner ? <SoldBox buyers={view.sold?.[listCardId] ?? []} /> : null;
+
+  // Dueño: vender a mano (pagó por fuera de Mercado Pago, dueño 2026-12-20).
+  const sell = async (buyer: string | number, price: number | null) => {
+    const ok = await claims.sellCard(listCardId, buyer, price);
+    if (ok) {
+      setSelling(false);
+      onSoldChange?.(listCardId, true);
+    }
+  };
+  const unsell = async (claimId: number, name: string) => {
+    if (!window.confirm(`¿Quitar la venta a ${name}? La carta vuelve a estar a la venta.`)) return;
+    const ok = await claims.ownerOp("unpaid", [claimId], `unsell-${claimId}`);
+    if (ok) onSoldChange?.(listCardId, false);
+  };
+
+  if (isSold) {
+    if (!view.isOwner) return null;
+    const buyers = view.sold?.[listCardId] ?? [];
+    const noBuyer = buyers.length === 1 && buyers[0].via === "mano" && !buyers[0].claimId;
+    return (
+      <Box>
+        {selling ? (
+          <SellToForm
+            title="¿A quién se la vendiste?"
+            submitLabel="Guardar comprador"
+            busy={claims.busy === `sell-${listCardId}`}
+            currency={currency}
+            onSubmit={sell}
+            onCancel={() => setSelling(false)}
+          />
+        ) : (
+          <>
+            <SoldBox buyers={buyers} busy={claims.busy} onUnsell={unsell} />
+            {noBuyer ? (
+              <button
+                type="button"
+                onClick={() => setSelling(true)}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
+              >
+                <HandCoins className="h-4 w-4" /> ¿A quién se la vendiste?
+              </button>
+            ) : null}
+          </>
+        )}
+        <ErrorLine message={claims.error} />
+      </Box>
+    );
+  }
   const mine = state?.mine;
   const available = (state?.held ?? 0) < (state?.quantity ?? 1);
 
   if (view.isOwner) {
-    if (!state) return null;
+    const free = !state?.reserved && !state?.paying && !state?.review;
     return (
       <Box>
-        <p className="text-sm text-white/90">
-          {state.reserved
-            ? `Reservada para ${state.names[0] ?? "ti"}`
-            : state.review
-              ? "Pagada: Mercado Pago está revisando el pago (no se suelta hasta que lo apruebe o lo rechace)"
-              : state.paying
-                ? "Alguien la está pagando ahorita"
-                : "A la venta"}
-        </p>
+        {selling ? (
+          <SellToForm
+            title="Vendida a…"
+            submitLabel="Marcar vendida"
+            busy={claims.busy === `sell-${listCardId}`}
+            currency={currency}
+            onSubmit={sell}
+            onCancel={() => setSelling(false)}
+          />
+        ) : (
+          <>
+            <p className="text-sm text-white/90">
+              {state?.reserved
+                ? `Reservada para ${state.names[0] ?? "ti"}`
+                : state?.review
+                  ? "Pagada: Mercado Pago está revisando el pago (no se suelta hasta que lo apruebe o lo rechace)"
+                  : state?.paying
+                    ? "Alguien la está pagando ahorita"
+                    : "A la venta"}
+            </p>
+            {free ? (
+              <button
+                type="button"
+                onClick={() => setSelling(true)}
+                className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
+              >
+                <HandCoins className="h-4 w-4" /> Vendida a…
+              </button>
+            ) : null}
+          </>
+        )}
+        <ErrorLine message={claims.error} />
       </Box>
     );
   }
@@ -184,7 +263,7 @@ export function ClaimPanel({
 const VIA_LABEL: Record<SoldBuyer["via"], string> = {
   mystery: "Mystery",
   carpeta: "Pagó en la carpeta",
-  mano: "Marcada vendida a mano",
+  mano: "Vendida a mano",
 };
 
 const money = (price: number | null, currency: string | null) =>
@@ -198,9 +277,17 @@ const when = (iso: string | null) =>
     : null;
 
 /** Solo el dueño: a quién se le vendió (o le salió en Mystery) esta carta. */
-function SoldBox({ buyers }: { buyers: SoldBuyer[] }) {
+function SoldBox({
+  buyers,
+  busy,
+  onUnsell,
+}: {
+  buyers: SoldBuyer[];
+  busy: string | null;
+  onUnsell: (claimId: number, name: string) => void;
+}) {
   return (
-    <Box>
+    <>
       <p className="text-xs font-semibold uppercase tracking-widest text-white/50">
         {buyers.length > 1 ? `Vendida ${buyers.length} veces` : "Vendida a"}
       </p>
@@ -233,6 +320,17 @@ function SoldBox({ buyers }: { buyers: SoldBuyer[] }) {
                 {packing ? (
                   <span className={`mt-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${packing.cls}`}>{packing.text}</span>
                 ) : null}
+                {/* Solo la venta a mano se quita aquí (la pagada con Mercado Pago se maneja en «Ventas»). */}
+                {buyer.via === "mano" && buyer.claimId ? (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => onUnsell(buyer.claimId!, buyer.name)}
+                    className="mt-1.5 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" /> Quitar venta
+                  </button>
+                ) : null}
               </div>
             );
           })}
@@ -243,7 +341,7 @@ function SoldBox({ buyers }: { buyers: SoldBuyer[] }) {
       {buyers.length > 1 ? (
         <p className="mt-2 text-xs font-semibold text-amber-300">Ojo: la carpeta tiene esta fila una vez.</p>
       ) : null}
-    </Box>
+    </>
   );
 }
 

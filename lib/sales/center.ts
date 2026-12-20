@@ -107,8 +107,9 @@ const MS_DAY = 24 * 60 * 60 * 1000;
 export class SalesError extends Error {}
 
 const psKey = (row: { userId: string | null; username: string }) => `ps:${viewerKeyOf(row)}`;
-const folderBuyerKey = (claim: { userId: number | null; guestKey: string | null }) =>
-  claim.userId ? `u:${claim.userId}` : `g:${claim.guestKey ?? "?"}`;
+/** Venta a mano (`buyerKey`, a quien el dueño se la vendió) → cuenta web → invitado. */
+const folderBuyerKey = (claim: { userId: number | null; guestKey: string | null; buyerKey: string | null }) =>
+  claim.buyerKey ?? (claim.userId ? `u:${claim.userId}` : `g:${claim.guestKey ?? "?"}`);
 
 const spotOf = (card: { page: number | null; row: number | null; column: number | null } | null | undefined) =>
   card?.page ? `Pág ${card.page}${card.row ? ` · F${card.row}` : ""}${card.column ? ` · C${card.column}` : ""}` : null;
@@ -181,6 +182,7 @@ export async function loadSales(
     const claimOr = [
       ...(webUserIds.length ? [{ userId: { in: webUserIds } }] : []),
       ...(guestKeys.length ? [{ guestKey: { in: guestKeys } }] : []),
+      { buyerKey: { in: identities.map((identity) => identity.key) } },
     ];
     if (claimOr.length) claimScope = { OR: claimOr };
     else skipClaims = true;
@@ -431,8 +433,9 @@ export async function loadSales(
       title: card ? `${card.name}` : "Carta",
       origin: claim.list.name,
       quantity: 1,
-      amountMxn: num(paidItem?.mxn),
-      amountUsd: paidItem ? null : num(claim.price),
+      // Con link de Mercado Pago: lo que pagó en pesos. Sin link (venta a mano): su precio en su moneda.
+      amountMxn: paidItem ? num(paidItem.mxn) : claim.currency?.toUpperCase() === "MXN" ? num(claim.price) : null,
+      amountUsd: paidItem || claim.currency?.toUpperCase() === "MXN" ? null : num(claim.price),
       imageUrl: card?.src ?? null,
       items: card
         ? [{ name: card.name, code: card.code, imageUrl: card.src, valueMxn: null, packed: Boolean(f?.packedAt), spot: spotOf(claim.listCard) }]

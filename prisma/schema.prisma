@@ -895,12 +895,16 @@ model UserListClaim {
   guestKey    String?
   /// Nombre que escribió (se ve en la carpeta: "Apartada por …").
   name        String
+  /// Venta a mano (`kind: "manual"`, dueño 2026-12-20: la pagó por fuera de Mercado Pago): la cuenta del cliente
+  /// a quien se le vendió ("ps:<viewerKey>", "u:<id>" o "g:<sha256>"). Manda sobre userId/guestKey en Ventas,
+  /// Mis compras y la ficha.
+  buyerKey    String?
   /// WhatsApp / usuario del stream (solo lo ve el dueño).
   contact     String?
   /// ACTIVE | WAITING | PAID | CANCELLED | RELEASED | EXPIRED (venció sin pagar)
   status      String       @default("ACTIVE")
   /// claim = apartado (solo con cuenta, 72 h) · cart = carta del carrito bloqueada
-  /// mientras se paga (con o sin cuenta, minutos).
+  /// mientras se paga (con o sin cuenta, minutos) · manual = el dueño la marcó vendida a alguien.
   kind        String       @default("claim")
   /// Si sigue ACTIVE a esta hora sin pagarse, se suelta sola (null = no vence:
   /// reservas del dueño, esperas).
@@ -922,6 +926,7 @@ model UserListClaim {
   @@index([listCardId, status])
   @@index([userId])
   @@index([guestKey])
+  @@index([buyerKey])
   @@index([status, expiresAt])
   @@index([status, closedAt])
 }

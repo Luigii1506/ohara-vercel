@@ -9,12 +9,14 @@ import {
   applyOwnerOp,
   getClaimsView,
   hashGuestKey,
+  sellManually,
   CLAIMS_ADMIN_ONLY,
   claimsAllowedFor,
   type ClaimViewer,
   type OwnerClaimOp,
 } from "@/lib/lists/claims";
 import { parseCheckoutSettings, withCheckouts } from "@/lib/lists/checkout";
+import { IDENTITY_KEY_RE, liveCustomerId, resolveCustomerRef } from "@/lib/customers";
 
 /**
  * Venta desde una carpeta (ya no hay apartados: solo carrito y pagar).
@@ -24,6 +26,7 @@ import { parseCheckoutSettings, withCheckouts } from "@/lib/lists/checkout";
  *   PATCH  (dueño) { claimsEnabled?, claimGuestLimit? } → ajustes
  *          (dueño) { op: "paid"|"unpaid"|"release", ids: number[] }
  *          (dueño) { checkoutPassFee? } → sumar la comisión de Mercado Pago al comprador
+ *          (dueño) { op: "sell", listCardId, buyer, price? } → vendida a mano a un cliente (pagó por fuera)
  *
  * La vista trae también los links de pago (lib/lists/checkout.ts): el de cada
  * comprador (dueño), el mío y los ajustes de cobro.
@@ -91,6 +94,21 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     if (!isOwner) throw new ClaimError("Solo el dueño de la carpeta", 403);
     const body = await request.json().catch(() => ({}));
 
+    if (body.op === "sell") {
+      const listCardId = Number(body.listCardId);
+      if (!Number.isInteger(listCardId) || listCardId <= 0) throw new ClaimError("Carta inválida", 400);
+      const buyer = await buyerOf(body.buyer);
+      let price: number | null = null;
+      if (body.price !== undefined && body.price !== null && body.price !== "") {
+        price = Number(body.price);
+        if (!Number.isFinite(price) || price < 0 || price > 1_000_000) throw new ClaimError("Precio inválido", 400);
+        price = Math.round(price * 100) / 100;
+      }
+      const result = await sellManually(list.id, { listCardId, ...buyer, price });
+      const view = await viewOf(ctx);
+      return NextResponse.json({ ok: true, ...result, view }, { headers: NO_STORE });
+    }
+
     if (body.op !== undefined) {
       if (!OWNER_CLAIM_OPS.includes(body.op)) throw new ClaimError("Acción inválida", 400);
       const ids = Array.isArray(body.ids) ? body.ids.map(Number) : [];
@@ -121,4 +139,36 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
   } catch (error) {
     return fail(error);
   }
+}
+
+const USERNAME_RE = /^[\w.\-\u00C0-\u00FF]{2,40}$/;
+const KEY_ORDER = ["ps:", "u:", "g:"];
+
+/**
+ * A quién se le vendió: un cliente de Studio (su id), una de sus cuentas ("ps:…") o un usuario de Palmstreet
+ * que todavía no es cliente (se crea como `ps:name:<usuario>`, igual que sus compras del live).
+ */
+async function buyerOf(raw: unknown): Promise<{ buyerKey: string; name: string }> {
+  const value = typeof raw === "number" ? String(raw) : typeof raw === "string" ? raw.trim() : "";
+  if (!value) throw new ClaimError("Elige a quién se la vendiste", 400);
+  let customerId: number | null = null;
+  if (/^\d+$/.test(value)) customerId = await liveCustomerId(Number(value));
+  else if (IDENTITY_KEY_RE.test(value)) customerId = await resolveCustomerRef(value);
+  else {
+    const username = value.replace(/^@+/, "");
+    if (!USERNAME_RE.test(username)) throw new ClaimError("Escribe su usuario de Palmstreet (sin espacios)", 400);
+    customerId = await resolveCustomerRef(`ps:name:${username.toLowerCase()}`, username);
+  }
+  if (!customerId) throw new ClaimError("No encontré a ese cliente", 404);
+  const customer = await prisma.customer.findUnique({
+    where: { id: customerId },
+    select: { name: true, identities: { select: { key: true, label: true }, orderBy: { id: "asc" } } },
+  });
+  if (!customer?.identities.length) throw new ClaimError("No encontré a ese cliente", 404);
+  // Palmstreet primero (así lo ve en el live y en Pedidos), luego cuenta web, luego invitado.
+  const identity = [...customer.identities].sort(
+    (a, b) => KEY_ORDER.findIndex((p) => a.key.startsWith(p)) - KEY_ORDER.findIndex((p) => b.key.startsWith(p))
+  )[0];
+  const label = identity.key.startsWith("ps:") ? `@${identity.label.replace(/^@+/, "")}` : customer.name;
+  return { buyerKey: identity.key, name: label || customer.name };
 }

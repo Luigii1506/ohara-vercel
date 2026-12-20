@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import {
   requireAuth,
   handleAuthError,
-  validateListOwnership,
 } from "@/lib/auth-helpers";
+import { listCan } from "@/lib/lists/access";
 
 // PUT /api/lists/[id]/cards/[cardId]/reposition
 // Mueve una carta ya colocada a otra posición dentro de la MISMA carpeta.
@@ -27,7 +27,7 @@ export async function PUT(
       return NextResponse.json({ error: "IDs inválidos" }, { status: 400 });
     }
 
-    const isOwner = await validateListOwnership(listId, user.id);
+    const isOwner = await listCan(listId, user.id, "editCards");
     if (!isOwner) {
       return NextResponse.json(
         { error: "Lista no encontrada o sin permisos" },

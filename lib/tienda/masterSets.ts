@@ -89,7 +89,7 @@ export function masterSetSlots(cardIds: number[]) {
 /** Carpetas Master Set de los ADMIN, para el interruptor de /tienda (solo ADMIN: va por /api/admin). */
 export async function loadMasterSetFolders(): Promise<TiendaFolder[]> {
   const lists = await prisma.userList.findMany({
-    where: { name: { startsWith: MASTER_SET_PREFIX }, user: { role: "ADMIN" } },
+    where: { masterSetCode: { not: null }, user: { role: "ADMIN" } },
     select: {
       id: true,
       name: true,
@@ -126,3 +126,77 @@ export async function loadMasterSetFolders(): Promise<TiendaFolder[]> {
       };
     });
 }
+
+/**
+ * Crea (o rehace con `rebuild`) la carpeta Master Set de un set para `ownerId`. Marcada con `masterSetCode` y
+ * `isDeletable: false` (dueño 2026-12-20: siempre existen y no se borran). Devuelve su id.
+ */
+export async function ensureMasterSetFolder(ownerId: number, code: string, opts: { rebuild?: boolean; title?: string | null } = {}) {
+  const existing = await prisma.userList.findFirst({
+    where: { userId: ownerId, OR: [{ masterSetCode: code }, { name: { startsWith: `${MASTER_SET_PREFIX}${code}` } }] },
+    select: { id: true, masterSetCode: true, isDeletable: true },
+  });
+  if (existing && !opts.rebuild) {
+    if (existing.masterSetCode !== code || existing.isDeletable) {
+      await prisma.userList.update({ where: { id: existing.id }, data: { masterSetCode: code, isDeletable: false } });
+    }
+    return { id: existing.id, created: false };
+  }
+  const cards = await masterSetCards(code);
+  const { slots, totalPages } = masterSetSlots(cards.map((c) => c.id));
+  const id = await prisma.$transaction(
+    async (tx) => {
+      const list = existing
+        ? await tx.userList.update({
+            where: { id: existing.id },
+            data: { totalPages, maxRows: MASTER_SET_ROWS, maxColumns: MASTER_SET_COLUMNS, isOrdered: true, masterSetCode: code, isDeletable: false },
+          })
+        : await tx.userList.create({
+            data: {
+              userId: ownerId,
+              name: masterSetName(code, opts.title ?? null),
+              description: `Master set de ${code}: ${cards.length} cartas × ${MASTER_SET_COPIES} (playset), sin alternas.`,
+              purpose: "GENERAL",
+              isOrdered: true,
+              maxRows: MASTER_SET_ROWS,
+              maxColumns: MASTER_SET_COLUMNS,
+              totalPages,
+              color: MASTER_SET_COLORS[code] ?? null,
+              isPublic: false,
+              isDeletable: false,
+              masterSetCode: code,
+            },
+          });
+      if (existing) await tx.userListCard.deleteMany({ where: { listId: list.id } });
+      await tx.userListCard.createMany({ data: slots.map((slot) => ({ listId: list.id, quantity: 1, ...slot })) });
+      return list.id;
+    },
+    { timeout: 60_000 }
+  );
+  return { id, created: !existing };
+}
+
+let lastEnsure = 0;
+/**
+ * Sale un set nuevo → su Master Set se crea solo (al abrir /lists un ADMIN, máx. una vez cada 10 min). Va para el
+ * dueño de las Master Set que ya existen; sin ninguna todavía no hace nada (la primera vez es el script).
+ */
+export async function ensureMissingMasterSets() {
+  if (Date.now() - lastEnsure < 10 * 60_000) return 0;
+  lastEnsure = Date.now();
+  const owner = await prisma.userList.findFirst({ where: { masterSetCode: { not: null } }, select: { userId: true } });
+  if (!owner) return 0;
+  const have = new Set(
+    (await prisma.userList.findMany({ where: { userId: owner.userId, masterSetCode: { not: null } }, select: { masterSetCode: true } })).map(
+      (row) => row.masterSetCode
+    )
+  );
+  const missing = (await masterSetCodes()).filter((code) => !have.has(code));
+  if (!missing.length) return 0;
+  const titles = new Map(
+    (await prisma.set.findMany({ where: { region: null, code: { in: missing } }, select: { code: true, title: true } })).map((s) => [s.code!, s.title])
+  );
+  for (const code of missing) await ensureMasterSetFolder(owner.userId, code, { title: titles.get(code) ?? null });
+  return missing.length;
+}
+

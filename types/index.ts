@@ -289,6 +289,16 @@ export interface UserList {
   currency?: string;
   displayCurrency?: string | null;
   exchangeRate?: number | string | null;
+  /** Master Set del sistema (código del set). */
+  masterSetCode?: string | null;
+  /** Pestaña de /lists (GET /api/lists). */
+  section?: "general" | "sale" | "master";
+  /** Mía o compartida conmigo (lib/lists/access.ts). */
+  access?: {
+    role: "OWNER" | "ADMIN" | "EDIT" | "SALES" | "VIEW";
+    roleLabel: string;
+    owner: { name: string; image: string | null } | null;
+  };
 }
 
 export interface UserListCard {

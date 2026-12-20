@@ -9,6 +9,8 @@ import {
   Share2,
   Pencil,
   Trash2,
+  UserPlus,
+  LogOut,
 } from "lucide-react";
 import {
   Popover,
@@ -25,6 +27,10 @@ interface CollectionCardProps {
   onEdit: (list: UserList) => void;
   onShare: (list: UserList) => void;
   onDelete: (list: UserList) => void;
+  /** Dar acceso a otra persona (solo el dueño). */
+  onShareAccess?: (list: UserList) => void;
+  /** Salir de una carpeta que me compartieron. */
+  onLeave?: (list: UserList) => void;
   onPreview: (list: UserList) => void;
   formatCurrency: (
     value: number,
@@ -40,9 +46,17 @@ export const CollectionCard: React.FC<CollectionCardProps> = ({
   onEdit,
   onShare,
   onDelete,
+  onShareAccess,
+  onLeave,
   onPreview,
   formatCurrency,
 }) => {
+  // Mía o compartida (lib/lists/access.ts): qué botones salen. El servidor lo vuelve a revisar.
+  const role = list.access?.role ?? "OWNER";
+  const isMine = role === "OWNER";
+  const canEditCards = role === "OWNER" || role === "ADMIN" || role === "EDIT";
+  const canEditSettings = role === "OWNER" || role === "ADMIN";
+  const sharedBy = !isMine ? list.access?.owner ?? null : null;
   const [showMenu, setShowMenu] = useState(false);
   const runAndClose = (action: () => void) => {
     setShowMenu(false);
@@ -90,6 +104,22 @@ export const CollectionCard: React.FC<CollectionCardProps> = ({
                 )}
               </div>
 
+              {sharedBy ? (
+                <div className="mt-2 flex w-fit max-w-full items-center gap-1.5 rounded-full bg-slate-50 py-0.5 pl-0.5 pr-2.5 text-xs text-slate-600 ring-1 ring-slate-200">
+                  {sharedBy.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={sharedBy.image} alt="" className="h-5 w-5 rounded-full object-cover" />
+                  ) : (
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold uppercase text-slate-600">
+                      {sharedBy.name.slice(0, 1)}
+                    </span>
+                  )}
+                  <span className="truncate">
+                    de <b className="font-semibold text-slate-800">{sharedBy.name.split(" ")[0]}</b> · {list.access?.roleLabel}
+                  </span>
+                </div>
+              ) : null}
+
               {hasValue && (
                 <p className="mt-2 text-base sm:text-lg font-bold text-slate-900">
                   {formatCurrency(list.totalValue!, list.currency, list)}
@@ -118,12 +148,14 @@ export const CollectionCard: React.FC<CollectionCardProps> = ({
         >
           Ver
         </button>
-        <button
-          onClick={() => onAddCards(list)}
-          className="flex-1 h-9 sm:h-10 rounded-md text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
-        >
-          Agregar
-        </button>
+        {canEditCards ? (
+          <button
+            onClick={() => onAddCards(list)}
+            className="flex-1 h-9 sm:h-10 rounded-md text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+          >
+            Agregar
+          </button>
+        ) : null}
         {/* Popover (portal): no lo recorta el overflow-hidden de la tarjeta. */}
         <Popover open={showMenu} onOpenChange={setShowMenu}>
           <PopoverTrigger asChild>
@@ -150,18 +182,39 @@ export const CollectionCard: React.FC<CollectionCardProps> = ({
                 label="Vista rápida"
                 onSelect={() => runAndClose(() => onPreview(list))}
               />
+              {isMine && onShareAccess && !list.isCollection ? (
+                <MenuItem
+                  icon={UserPlus}
+                  label="Dar acceso"
+                  hint="Invitar"
+                  onSelect={() => runAndClose(() => onShareAccess(list))}
+                />
+              ) : null}
               <MenuItem
                 icon={Share2}
-                label="Compartir"
+                label="Copiar enlace"
                 hint={list.isPublic ? undefined : "Privada"}
                 onSelect={() => runAndClose(() => onShare(list))}
               />
-              <MenuItem
-                icon={Pencil}
-                label="Editar"
-                onSelect={() => runAndClose(() => onEdit(list))}
-              />
-              {list.isDeletable && (
+              {canEditSettings ? (
+                <MenuItem
+                  icon={Pencil}
+                  label="Editar"
+                  onSelect={() => runAndClose(() => onEdit(list))}
+                />
+              ) : null}
+              {!isMine && onLeave && !list.masterSetCode ? (
+                <>
+                  <div className="my-1 h-px bg-slate-100" />
+                  <MenuItem
+                    icon={LogOut}
+                    label="Salir de la carpeta"
+                    destructive
+                    onSelect={() => runAndClose(() => onLeave(list))}
+                  />
+                </>
+              ) : null}
+              {isMine && list.isDeletable && (
                 <>
                   <div className="my-1 h-px bg-slate-100" />
                   <MenuItem

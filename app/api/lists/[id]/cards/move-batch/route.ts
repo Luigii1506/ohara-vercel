@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import {
   requireAuth,
   handleAuthError,
-  validateListOwnership,
 } from "@/lib/auth-helpers";
+import { listCan } from "@/lib/lists/access";
 
 // Convierte (page, row, column) a un índice lineal en orden de lectura (0-based)
 // y viceversa. Permite calcular "avanzar N casillas" con aritmética simple, sin
@@ -62,7 +62,7 @@ export async function PUT(
       );
     }
 
-    const isOwner = await validateListOwnership(listId, user.id);
+    const isOwner = await listCan(listId, user.id, "editCards");
     if (!isOwner) {
       return NextResponse.json(
         { error: "Lista no encontrada o sin permisos" },

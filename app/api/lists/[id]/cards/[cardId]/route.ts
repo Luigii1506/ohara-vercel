@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import {
   requireAuth,
   handleAuthError,
-  validateListOwnership,
 } from "@/lib/auth-helpers";
+import { getListAccess, listCan } from "@/lib/lists/access";
 import { supportsMissingStateForListPurpose } from "@/lib/lists/purpose";
 
 const parseCustomPrice = (value: any) => {
@@ -31,7 +31,9 @@ export async function PUT(
     }
 
     // Verificar que el usuario es propietario de la lista
-    const isOwner = await validateListOwnership(listId, user.id);
+    // Ver = existe para él; qué puede cambiar se decide abajo con lo que manda.
+    const access = await getListAccess(listId, user.id);
+    const isOwner = Boolean(access.list && access.can.view);
     if (!isOwner) {
       return NextResponse.json(
         {
@@ -54,6 +56,13 @@ export async function PUT(
       soldPrice,
       listCardId,
     } = body;
+
+    // Cartas, precios y faltantes = Editor. Marcar vendida / no vendida también lo puede quien maneja ventas.
+    const SOLD_KEYS = ["isSold", "soldPrice", "listCardId"];
+    const soldOnly = Object.keys(body ?? {}).every((key) => SOLD_KEYS.includes(key));
+    if (!access.can.editCards && !(soldOnly && access.can.manageSales)) {
+      return NextResponse.json({ error: "Tu permiso en esta carpeta no deja cambiar cartas" }, { status: 403 });
+    }
 
     // Buscar la carta en la lista
     const listCard = listCardId
@@ -272,7 +281,7 @@ export async function DELETE(
     }
 
     // Verificar que el usuario es propietario de la lista
-    const isOwner = await validateListOwnership(listId, user.id);
+    const isOwner = await listCan(listId, user.id, "editCards");
     if (!isOwner) {
       return NextResponse.json(
         {

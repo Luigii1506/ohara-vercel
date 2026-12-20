@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast } from "react-toastify";
 import {
@@ -15,7 +15,12 @@ import {
   FolderOpen,
   Copy,
   Share2,
+  Check,
+  X,
+  Users,
 } from "lucide-react";
+import { ShareDrawer } from "@/components/lists/sharing/ShareDrawer";
+import type { ListInvite } from "@/lib/lists/sharing";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -52,6 +57,17 @@ type ListsWorkspaceProps = {
   lockedPurpose?: ListPurpose | null;
 };
 
+type Section = "general" | "sale" | "master";
+
+const SECTIONS: { key: Section; label: string; hint: string }[] = [
+  { key: "general", label: "Mis carpetas", hint: "Tus carpetas y las que te compartieron." },
+  { key: "sale", label: "Venta", hint: "Las carpetas a la venta: tuyas y las que te compartieron." },
+  { key: "master", label: "Master Set", hint: "Una por set, 4 de cada carta. Siempre existen y no se borran." },
+];
+
+const sectionOf = (list: UserList): Section =>
+  list.section ?? (list.purpose === "INVENTORY" ? "sale" : "general");
+
 export function ListsWorkspace({
   title,
   createLabel,
@@ -64,8 +80,25 @@ export function ListsWorkspace({
   lockedPurpose = null,
 }: ListsWorkspaceProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { status } = useSession();
   const [lists, setLists] = useState<UserList[]>([]);
+  // Pestañas (dueño 2026-12-20): Mis carpetas · Venta · Master Set (solo ADMIN). ?tab= en la URL.
+  const [tab, setTabState] = useState<Section>(() => {
+    const t = searchParams?.get("tab");
+    return t === "venta" ? "sale" : t === "master" ? "master" : "general";
+  });
+  const setTab = (next: Section) => {
+    setTabState(next);
+    const params = new URLSearchParams(searchParams?.toString() ?? "");
+    if (next === "general") params.delete("tab");
+    else params.set("tab", next === "sale" ? "venta" : "master");
+    const qs = params.toString();
+    router.replace(qs ? `?${qs}` : "?", { scroll: false });
+  };
+  const [invites, setInvites] = useState<ListInvite[]>([]);
+  const [inviteBusy, setInviteBusy] = useState<number | null>(null);
+  const [shareAccess, setShareAccess] = useState<UserList | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isInputClear, setIsInputClear] = useState(false);
@@ -178,8 +211,17 @@ export function ListsWorkspace({
     sortBy,
   ]);
 
+  const tabCounts = useMemo(() => {
+    const counts: Record<Section, number> = { general: 0, sale: 0, master: 0 };
+    for (const list of lists) counts[sectionOf(list)] += 1;
+    return counts;
+  }, [lists]);
+  // Una pestaña vacía (que no sea «Mis carpetas») no se enseña: regresa a la primera.
+  const activeTab: Section = tab !== "general" && tabCounts[tab] === 0 ? "general" : tab;
+
   const filteredAndSortedLists = useMemo(() => {
     const filtered = lists.filter((list) => {
+      if (sectionOf(list) !== activeTab) return false;
       const matchesSearch =
         list.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (list.description || "")
@@ -257,6 +299,7 @@ export function ListsWorkspace({
     return filtered;
   }, [
     lists,
+    activeTab,
     searchTerm,
     selectedType,
     selectedPurpose,
@@ -274,6 +317,7 @@ export function ListsWorkspace({
       if (response.ok) {
         const data = await response.json();
         setLists(data.lists || []);
+        setInvites(data.invites || []);
       } else if (response.status === 401 || response.status === 403) {
         router.replace("/login");
       } else {
@@ -338,6 +382,40 @@ export function ListsWorkspace({
     } catch {
       const match = trimmed.match(/\/lists\/(\d+)/);
       return match?.[1] ? Number.parseInt(match[1], 10) : null;
+    }
+  };
+
+  // Invitación a una carpeta compartida: aceptar (me sale con mis carpetas) o rechazar.
+  const answerInvite = async (invite: ListInvite, accept: boolean) => {
+    setInviteBusy(invite.listId);
+    try {
+      const res = await fetch("/api/lists/invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listId: invite.listId, accept }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || "No se pudo");
+      toast.success(accept ? `Ya tienes «${invite.listName}»` : "Invitación rechazada");
+      if (accept) setTab(invite.sale ? "sale" : "general");
+      await fetchLists();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo");
+    } finally {
+      setInviteBusy(null);
+    }
+  };
+
+  const leaveList = async (list: UserList) => {
+    if (!window.confirm(`¿Salir de «${list.name}»? Ya no la vas a ver hasta que te vuelvan a invitar.`)) return;
+    try {
+      const res = await fetch(`/api/lists/${list.id}/members?userId=self`, { method: "DELETE" });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error || "No se pudo");
+      toast.success(`Saliste de «${list.name}»`);
+      await fetchLists();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo");
     }
   };
 
@@ -415,7 +493,8 @@ export function ListsWorkspace({
         hasFilters={hasActiveFilters}
         onCreateCollection={() => {
           const params = new URLSearchParams();
-          if (purposeBaseline !== "all") params.set("purpose", purposeBaseline);
+          if (activeTab === "sale") params.set("purpose", "INVENTORY");
+          else if (purposeBaseline !== "all") params.set("purpose", purposeBaseline);
           router.push(`/lists/create${params.toString() ? `?${params.toString()}` : ""}`);
         }}
         onImport={() => setImportModalOpen(true)}
@@ -477,6 +556,84 @@ export function ListsWorkspace({
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        {invites.length ? (
+          <div className="mb-6 flex flex-col gap-2">
+            {invites.map((invite) => (
+              <div
+                key={invite.listId}
+                className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:p-4"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <span
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white"
+                    style={{ backgroundColor: invite.color || "#0f172a" }}
+                  >
+                    <Users className="h-5 w-5" />
+                  </span>
+                  <div className="flex min-w-0 flex-col">
+                    <p className="truncate text-sm text-slate-700">
+                      <b className="font-semibold text-slate-900">{invite.owner.name}</b> te compartió{" "}
+                      <b className="font-semibold text-slate-900">«{invite.listName}»</b>
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {invite.sale ? "Carpeta de venta" : "Carpeta"} · como <b className="font-semibold">{invite.roleLabel}</b>
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    disabled={inviteBusy !== null}
+                    onClick={() => answerInvite(invite, false)}
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-50 disabled:opacity-50 sm:flex-none"
+                  >
+                    <X className="h-4 w-4" /> Rechazar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={inviteBusy !== null}
+                    onClick={() => answerInvite(invite, true)}
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 sm:flex-none"
+                  >
+                    {inviteBusy === invite.listId ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                    Aceptar
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {tabCounts.sale > 0 || tabCounts.master > 0 ? (
+          <div className="mb-6 flex flex-col gap-2">
+            <div className="flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 sm:w-fit">
+              {SECTIONS.filter((section) => section.key === "general" || tabCounts[section.key] > 0).map((section) => {
+                const active = activeTab === section.key;
+                return (
+                  <button
+                    key={section.key}
+                    type="button"
+                    onClick={() => setTab(section.key)}
+                    className={`inline-flex h-9 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-sm font-semibold transition sm:flex-none ${
+                      active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {section.label}
+                    <span
+                      className={`rounded-full px-1.5 py-px text-[11px] tabular-nums ${
+                        active ? "bg-slate-900 text-white" : "bg-slate-200 text-slate-600"
+                      }`}
+                    >
+                      {tabCounts[section.key]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-slate-500">{SECTIONS.find((section) => section.key === activeTab)?.hint}</p>
+          </div>
+        ) : null}
+
         <ActiveFilters
           searchTerm={searchTerm}
           selectedType={selectedType}
@@ -525,6 +682,8 @@ export function ListsWorkspace({
                 onEdit={(value) => router.push(`/lists/${value.id}/edit`)}
                 onShare={(value) => setShareModal({ open: true, list: value })}
                 onDelete={(value) => setDeleteModal({ open: true, list: value })}
+                onShareAccess={(value) => setShareAccess(value)}
+                onLeave={leaveList}
                 onPreview={async (value) => {
                   setPreviewDrawer({
                     open: true,
@@ -556,6 +715,16 @@ export function ListsWorkspace({
           </div>
         )}
       </div>
+
+      {shareAccess ? (
+        <ShareDrawer
+          isOpen
+          onClose={() => setShareAccess(null)}
+          listId={shareAccess.id}
+          listName={shareAccess.name}
+          isSale={sectionOf(shareAccess) === "sale"}
+        />
+      ) : null}
 
       <ListsFiltersSidebar
         isOpen={showFiltersSidebar}

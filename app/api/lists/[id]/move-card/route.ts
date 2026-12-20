@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import {
   requireAuth,
   handleAuthError,
-  validateListOwnership,
 } from "@/lib/auth-helpers";
+import { listCan } from "@/lib/lists/access";
 
 // POST /api/lists/[id]/move-card - Mover carta entre listas
 export async function POST(
@@ -55,8 +55,8 @@ export async function POST(
 
     // Verificar que el usuario es propietario de ambas listas
     const [isSourceOwner, isTargetOwner] = await Promise.all([
-      validateListOwnership(sourceListId, user.id),
-      validateListOwnership(targetListId, user.id),
+      listCan(sourceListId, user.id, "editCards"),
+      listCan(targetListId, user.id, "editCards"),
     ]);
 
     if (!isSourceOwner || !isTargetOwner) {

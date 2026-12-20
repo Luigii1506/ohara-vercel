@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth-config";
+import { listCan } from "@/lib/lists/access";
 
 // POST: Toggle backcard (agregar si no existe, quitar si existe)
 export async function POST(
@@ -88,12 +89,9 @@ export async function POST(
     });
     console.log("🎴 Todas las listas del usuario REAL:", userLists);
 
-    const list = await prisma.userList.findFirst({
-      where: {
-        id: listId,
-        userId: realUserId,
-      },
-    });
+    const list = (await listCan(listId, realUserId, "editCards"))
+      ? await prisma.userList.findUnique({ where: { id: listId } })
+      : null; // dueño o compartida con permiso de cartas (lib/lists/access.ts)
 
     console.log("🎴 Lista encontrada:", list ? `Sí (${list.name})` : "No");
 

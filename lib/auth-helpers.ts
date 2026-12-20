@@ -152,7 +152,8 @@ export async function validateListAccess(listId: number, userId: number) {
       id: listId,
       OR: [
         { userId: userId }, // Es propietario
-        { isPublic: true }  // Es pública
+        { isPublic: true },  // Es pública
+        { members: { some: { userId, status: "ACCEPTED" } } } // Se la compartieron (lib/lists/access.ts)
       ]
     },
     include: {

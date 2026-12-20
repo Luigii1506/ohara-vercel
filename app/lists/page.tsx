@@ -1,7 +1,10 @@
+import { Suspense } from "react";
 import { ListsWorkspace } from "@/components/lists/ListsWorkspace";
 
 export default function ListsPage() {
+  // Suspense: ListsWorkspace lee ?tab= (useSearchParams).
   return (
+    <Suspense fallback={null}>
     <ListsWorkspace
       title="Mis Carpetas"
       createLabel="Nueva Carpeta"
@@ -12,5 +15,6 @@ export default function ListsPage() {
       searchPlaceholder="Buscar carpetas..."
       defaultPurpose="all"
     />
+    </Suspense>
   );
 }

@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
+import { listCan } from "@/lib/lists/access";
 import { prisma } from "@/lib/prisma";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { CLAIMS_ADMIN_ONLY, ClaimError, claimsAllowedFor, hashGuestKey, type ClaimViewer } from "@/lib/lists/claims";
@@ -29,7 +30,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       select: { id: true, userId: true, isPublic: true, claimsEnabled: true, user: { select: { role: true } } },
     });
     const isOwner = Boolean(list && userId !== null && list.userId === userId);
-    if (!list || (!list.isPublic && !isOwner)) throw new ClaimError("Carpeta no encontrada", 404);
+    // Privada: solo quien tiene acceso (dueño o compartida, lib/lists/access.ts).
+    if (!list || (!list.isPublic && !(await listCan(list.id, userId, "view")))) throw new ClaimError("Carpeta no encontrada", 404);
     if (!claimsAllowedFor(list.user?.role)) throw new ClaimError(CLAIMS_ADMIN_ONLY, 403);
     if (isOwner) throw new ClaimError("Es tu carpeta: no puedes comprarte a ti mismo", 409);
     const viewer: ClaimViewer = { userId, guestKey: hashGuestKey(request.headers.get("x-claim-key")) };

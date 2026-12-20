@@ -2,11 +2,8 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import {
-  requireAuth,
-  handleAuthError,
-  validateListOwnership,
-} from "@/lib/auth-helpers";
+import { requireAuth, handleAuthError } from "@/lib/auth-helpers";
+import { getListAccess, ROLE_LABEL } from "@/lib/lists/access";
 import { parsePricingSettings } from "@/lib/lists/pricingSettings";
 import { refreshAutoRate } from "@/lib/lists/listRate";
 import {
@@ -51,25 +48,9 @@ export async function GET(
 
     const skip = limit ? (page - 1) * limit : 0;
 
-    // Configurar condiciones de acceso según si hay usuario autenticado
-    let whereConditions: any;
-
-    if (user) {
-      // Para acceso autenticado, permitir propias o públicas
-      whereConditions = {
-        id: listId,
-        OR: [
-          { userId: user.id }, // Es propietario
-          { isPublic: true }, // Es pública
-        ],
-      };
-    } else {
-      // Para acceso sin autenticación, solo permitir listas públicas
-      whereConditions = {
-        id: listId,
-        isPublic: true,
-      };
-    }
+    // Dueño, alguien con quien se compartió (lib/lists/access.ts) o pública.
+    const access = await getListAccess(listId, user ? user.id : null);
+    const whereConditions = access.can.view ? { id: listId } : { id: -1 };
 
     // Carpeta en pesos con tipo de cambio automático: el del día (se guarda en exchangeRate).
     await refreshAutoRate(listId);
@@ -107,9 +88,7 @@ export async function GET(
     }
 
     // Verificar si el usuario es propietario
-    if (user) {
-      isOwner = list.userId === user.id;
-    }
+    isOwner = access.role === "OWNER";
 
     // Construir filtros de búsqueda con validaciones
     const whereClause: any = { listId };
@@ -233,6 +212,13 @@ export async function GET(
         pages: limit ? Math.ceil(totalCards / limit) : 1,
       },
       isOwner,
+      // Carpeta compartida: su permiso y qué puede hacer (la UI se arma con `can`, el servidor lo vuelve a revisar).
+      access: {
+        role: access.role,
+        roleLabel: access.role ? ROLE_LABEL[access.role] : null,
+        can: access.can,
+        ownerName: access.role && access.role !== "OWNER" ? list.user?.name ?? null : null,
+      },
     });
   } catch (error) {
     console.error("Error in GET /api/lists/[id]:", error);
@@ -264,16 +250,16 @@ export async function PUT(
       );
     }
 
-    // Verificar que el usuario es propietario de la lista
-    const isOwner = await validateListOwnership(listId, user.id);
-    if (!isOwner) {
-      return NextResponse.json(
-        {
-          error: "Lista no encontrada o sin permisos",
-        },
-        { status: 404 }
-      );
+    // Dueño o alguien con permiso de ajustes (Administrador). Lo del dinero (Mercado Pago) solo el dueño.
+    const access = await getListAccess(listId, user.id);
+    if (!access.list || !access.can.view) {
+      return NextResponse.json({ error: "Lista no encontrada o sin permisos" }, { status: 404 });
     }
+    if (!access.can.editSettings) {
+      return NextResponse.json({ error: "Tu permiso en esta carpeta no deja cambiar sus ajustes" }, { status: 403 });
+    }
+    const owner = await prisma.user.findUnique({ where: { id: access.list.userId }, select: { id: true, role: true } });
+    const ownerRole = owner?.role ?? null;
 
     let body;
     try {
@@ -337,10 +323,12 @@ export async function PUT(
       purpose !== undefined ? normalizeListPurpose(purpose) : undefined;
 
     // Moneda, tipo de cambio y precio de venta (lib/lists/pricingSettings.ts).
-    const pricing = await parsePricingSettings(body, user.role, true);
+    // Lo que se puede en la carpeta depende de su DUEÑO (ADMIN), no de quien la edita.
+    const pricing = await parsePricingSettings(body, ownerRole, true);
     if ("error" in pricing) {
       return NextResponse.json({ error: pricing.error }, { status: 400 });
     }
+    if (!access.can.payments) delete pricing.data.mpAccount;
 
     if (
       totalPages !== undefined &&
@@ -398,7 +386,7 @@ export async function PUT(
 
     if (
       normalizedPurpose !== undefined &&
-      !isListPurposeAllowedForRole(user.role, normalizedPurpose)
+      !isListPurposeAllowedForRole(ownerRole, normalizedPurpose)
     ) {
       return NextResponse.json(
         { error: "No tienes permiso para usar ese tipo de carpeta" },
@@ -419,7 +407,7 @@ export async function PUT(
 
       const existingList = await prisma.userList.findFirst({
         where: {
-          userId: user.id,
+          userId: currentList.userId,
           name: name.trim(),
           id: { not: listId },
         },

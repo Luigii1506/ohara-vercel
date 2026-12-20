@@ -474,9 +474,13 @@ entra un ADMIN (`middleware.ts` protege `/studio` igual que `/admin`). Es una de
 las 10 páginas sueltas en /admin eran confusas.
 
 - **Design System de Studio** (`docs/STUDIO_DESIGN_SYSTEM.md`, primitivas en `components/studio/ui/`):
-  - Tema **claro neutro estilo Linear / Vercel** (`bg-zinc-50` canvas, `bg-white` tarjetas, bordes `border-zinc-200`, tipografía `Inter` en `app/studio/layout.tsx`, `tabular-nums`).
-  - **Monocromático** (`zinc-900` para acción primaria; colores solo para estados semánticos: Live/Error `rose`, OK `emerald`, Alerta `amber`, Info `sky`).
-  - **Prohibido en `/studio`**: fondo beige `#f0ecdc`, vistas `bg-neutral-950` completas, `rounded-3xl`, inputs/selects `rounded-full`, `max-w-3xl` para tablas/listas, o repetir `<h1>` dentro de la página (`StudioShell` es dueño del encabezado de 48 px).
+  - **v2 «Marfil y Tinta» + modo oscuro «Noche»** (decisión del dueño 2026-12-20; TODO Studio ya migrado): tokens `st-*`
+    como variables CSS en `[data-studio]` (`data-studio-theme="noche"` cambia sus valores; se elige en Ajustes →
+    Apariencia o con la luna de arriba, guardado en `localStorage["ohara-studio-theme"]`: marfil | noche | sistema),
+    letra Geist + Geist Mono. Tinta = acción principal, oro = dónde estás (y Mystery), rojo/verde/ámbar/azul = estados.
+    Nunca `zinc-*`, `dark:`, `text-white` ni hex sueltos (salvo colores del juego y lo que va sobre video `bg-black`).
+    Dentro de `bg-st-primary` todo va en `st-on-primary` (en Noche la tinta es clara).
+  - **Prohibido en `/studio`**: `rounded-3xl`, inputs/selects `rounded-full`, `max-w-3xl` para tablas/listas, gradientes de fondo, emojis como íconos, o repetir `<h1>` dentro de la página (`StudioShell` es dueño del encabezado).
   - Usar siempre las primitivas de `@/components/studio/ui` (`StudioPage`, `StudioToolbar`, `StudioCard`, `StudioButton`, `StudioInput`, `StudioSearchInput`, `StudioSelect`, `StudioSegmented`, `StudioTabs`, `StudioBadge`, `StudioBanner`, `StudioStat`, `StudioEmpty`).
 - **Marco** (`components/studio/StudioShell.tsx`, `app/studio/layout.tsx`):
   - Barra lateral en escritorio; abajo en celular, con «Más» para el resto.

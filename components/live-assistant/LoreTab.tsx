@@ -86,7 +86,7 @@ export default function LoreTab({ onChanged }: { onChanged: () => void }) {
         ) : null}
 
         <label className="relative flex items-center">
-          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-zinc-400" />
+          <Search className="pointer-events-none absolute left-3 h-4 w-4 text-st-subtle" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar en el lore o @usuario" className={`${inputClass} pl-9`} />
         </label>
         <div className="flex flex-wrap items-center gap-2">
@@ -102,7 +102,7 @@ export default function LoreTab({ onChanged }: { onChanged: () => void }) {
             <button
               type="button"
               onClick={() => setShowHidden((v) => !v)}
-              className="ml-auto flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-950"
+              className="ml-auto flex items-center gap-1 text-xs font-medium text-st-subtle hover:text-st-ink"
             >
               {showHidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               {showHidden ? "Esconder ocultos" : `Ver ocultos (${hiddenCount})`}
@@ -124,7 +124,7 @@ export default function LoreTab({ onChanged }: { onChanged: () => void }) {
       <ul className="grid gap-3 md:grid-cols-2">
         {items.map((l) =>
           editing === l.id ? (
-            <li key={l.id} className="rounded-xl border border-zinc-300 bg-white p-4 md:col-span-2">
+            <li key={l.id} className="rounded-xl border border-st-subtle/40 bg-st-surface p-4 md:col-span-2">
               <LoreForm
                 initial={{ kind: l.kind, title: l.title, text: l.text, usernames: l.usernames.join(" ") }}
                 busy={busy === `edit${l.id}`}
@@ -135,8 +135,8 @@ export default function LoreTab({ onChanged }: { onChanged: () => void }) {
           ) : (
             <li
               key={l.id}
-              className={`flex flex-col gap-2 rounded-xl border bg-white p-4 transition-colors ${
-                l.hidden ? "border-dashed border-zinc-300 opacity-60" : l.pinned ? "border-amber-200" : "border-zinc-200"
+              className={`flex flex-col gap-2 rounded-xl border bg-st-surface p-4 transition-colors ${
+                l.hidden ? "border-dashed border-st-subtle/40 opacity-60" : l.pinned ? "border-st-warn-line" : "border-st-border"
               }`}
             >
               <div className="flex items-start gap-2">
@@ -146,13 +146,13 @@ export default function LoreTab({ onChanged }: { onChanged: () => void }) {
                       {LORE_KIND[l.kind]?.emoji} {LORE_KIND[l.kind]?.label ?? l.kind}
                     </Chip>
                     {l.pinned ? (
-                      <Chip tone="border-amber-200 bg-amber-50 text-amber-800">
+                      <Chip tone="border-st-warn-line bg-st-warn-soft text-st-warn-ink">
                         <Pin className="h-3 w-3" /> Fijado
                       </Chip>
                     ) : null}
-                    {l.hidden ? <Chip tone="border-zinc-200 bg-zinc-100 text-zinc-500">Oculto</Chip> : null}
+                    {l.hidden ? <Chip tone="border-st-border bg-st-muted text-st-subtle">Oculto</Chip> : null}
                   </div>
-                  <h3 className="text-sm font-semibold text-zinc-950">{l.title}</h3>
+                  <h3 className="text-sm font-semibold text-st-ink">{l.title}</h3>
                 </div>
                 <div className="-mr-1 -mt-1 flex shrink-0">
                   <IconButton icon={Pencil} label="Editar" disabled={busy !== null} onClick={() => setEditing(l.id)} />
@@ -178,11 +178,11 @@ export default function LoreTab({ onChanged }: { onChanged: () => void }) {
                   />
                 </div>
               </div>
-              <p className="block text-sm leading-relaxed text-zinc-700">{cleanText(l.text)}</p>
+              <p className="block text-sm leading-relaxed text-st-text">{cleanText(l.text)}</p>
               {l.usernames.length ? (
                 <div className="flex flex-wrap gap-1.5">
                   {l.usernames.map((u) => (
-                    <button key={u} type="button" onClick={() => setQ(u)} className="text-xs font-medium text-zinc-500 hover:text-zinc-950">
+                    <button key={u} type="button" onClick={() => setQ(u)} className="text-xs font-medium text-st-subtle hover:text-st-ink">
                       @{u}
                     </button>
                   ))}
@@ -212,7 +212,7 @@ function LoreForm({
   const valid = draft.title.trim() && draft.text.trim();
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3.5">
+    <div className="flex flex-col gap-3 rounded-xl border border-st-border bg-st-hover p-3.5">
       <Segmented
         value={draft.kind}
         onChange={(kind) => set({ kind })}

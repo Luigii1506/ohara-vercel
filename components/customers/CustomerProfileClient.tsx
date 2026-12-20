@@ -142,7 +142,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
           title="Cliente no encontrado"
           description="No encontramos una ficha con ese identificador."
           action={
-            <Link href="/studio/clientes" className="text-xs font-medium text-zinc-900 underline underline-offset-2">
+            <Link href="/studio/clientes" className="text-xs font-medium text-st-ink underline underline-offset-2">
               Ver todos los clientes
             </Link>
           }
@@ -153,7 +153,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
 
   return (
     <StudioPage size="default">
-      <Link href="/studio/clientes" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-950">
+      <Link href="/studio/clientes" className="inline-flex w-fit items-center gap-1.5 text-xs font-medium text-st-subtle hover:text-st-ink">
         <ArrowLeft className="h-3.5 w-3.5" /> Clientes
       </Link>
 
@@ -165,8 +165,8 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
 
       {!profile ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <div className="h-64 animate-pulse rounded-xl border border-zinc-200 bg-white" />
-          <div className="h-80 animate-pulse rounded-xl border border-zinc-200 bg-white" />
+          <div className="h-64 animate-pulse rounded-xl border border-st-border bg-st-surface" />
+          <div className="h-80 animate-pulse rounded-xl border border-st-border bg-st-surface" />
         </div>
       ) : (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
@@ -236,8 +236,8 @@ function Hero({
         <span className="relative shrink-0">
           <Avatar name={profile.name} url={profile.avatarUrl} size={52} />
           {vipActive && (
-            <span className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-amber-400 ring-2 ring-white">
-              <Crown className="h-3.5 w-3.5 text-amber-950" />
+            <span className="absolute -right-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-st-warn-dot ring-2 ring-st-surface">
+              <Crown className="h-3.5 w-3.5 text-st-warn-ink" />
             </span>
           )}
         </span>
@@ -266,8 +266,8 @@ function Hero({
             </form>
           ) : (
             <button type="button" onClick={() => setEditing(true)} className="group flex min-w-0 items-center gap-1.5 text-left">
-              <h2 className="truncate text-lg font-semibold tracking-tight text-zinc-950">{profile.name}</h2>
-              <Pencil className="h-3.5 w-3.5 shrink-0 text-zinc-300 group-hover:text-zinc-600" />
+              <h2 className="truncate text-lg font-semibold tracking-tight text-st-ink">{profile.name}</h2>
+              <Pencil className="h-3.5 w-3.5 shrink-0 text-st-faint group-hover:text-st-subtle" />
             </button>
           )}
           <div className="flex flex-wrap gap-1.5">
@@ -290,14 +290,14 @@ function Hero({
               <MoreHorizontal className="h-4 w-4" />
             </StudioIconButton>
           </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 rounded-xl border-zinc-200 p-1.5 shadow-lg">
+          <PopoverContent align="end" className="w-72 rounded-xl border-st-border p-1.5 shadow-lg">
             <MenuButton
               onClick={() => {
                 setMenuOpen(false);
                 onMerge();
               }}
             >
-              <Link2 className="h-4 w-4 text-zinc-400" /> Es la misma persona que…
+              <Link2 className="h-4 w-4 text-st-subtle" /> Es la misma persona que…
             </MenuButton>
             {profile.identities.length > 1 &&
               profile.identities.map((identity) => (
@@ -308,9 +308,9 @@ function Hero({
                     act({ op: "split", key: identity.key });
                   }}
                 >
-                  <Unlink className="h-4 w-4 shrink-0 text-zinc-400" />
+                  <Unlink className="h-4 w-4 shrink-0 text-st-subtle" />
                   <span className="truncate">
-                    Separar {identity.label} <span className="text-zinc-400">· {IDENTITY[identity.kind].label}</span>
+                    Separar {identity.label} <span className="text-st-subtle">· {IDENTITY[identity.kind].label}</span>
                   </span>
                 </MenuButton>
               ))}
@@ -319,20 +319,20 @@ function Hero({
       </div>
 
       {/* Números */}
-      <div className="grid grid-cols-2 gap-px border-t border-zinc-100 bg-zinc-100">
+      <div className="grid grid-cols-2 gap-px border-t border-st-border-soft bg-st-muted">
         <Stat label="Gastado" value={mxn(profile.stats.totalMxn)} />
         <Stat label="Compras" value={String(profile.stats.salesCount)} />
-        <Stat label="Por enviar" value={String(profile.stats.toShip)} tone={profile.stats.toShip ? "text-amber-700" : undefined} />
+        <Stat label="Por enviar" value={String(profile.stats.toShip)} tone={profile.stats.toShip ? "text-st-warn-ink" : undefined} />
         <Stat label="Mensajes" value={profile.stats.messages.toLocaleString("es-MX")} />
       </div>
 
       {/* VIP */}
       {profile.palmstreet && (
-        <div className="flex items-center gap-3 border-t border-zinc-100 px-4 py-3">
-          <Crown className={`h-4 w-4 shrink-0 ${vipActive ? "text-amber-500" : "text-zinc-300"}`} />
+        <div className="flex items-center gap-3 border-t border-st-border-soft px-4 py-3">
+          <Crown className={`h-4 w-4 shrink-0 ${vipActive ? "text-st-warn-ink" : "text-st-faint"}`} />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-xs font-semibold text-zinc-900">{vipActive ? "VIP activo" : profile.vip ? "VIP vencido" : "No es VIP"}</span>
-            <span className="truncate text-[11px] text-zinc-500">
+            <span className="text-xs font-semibold text-st-ink">{vipActive ? "VIP activo" : profile.vip ? "VIP vencido" : "No es VIP"}</span>
+            <span className="truncate text-[11px] text-st-subtle">
               {vipActive
                 ? profile.vip?.until
                   ? `Hasta ${dateLabel(profile.vip.until)} · pasa primero en la fila`
@@ -356,9 +356,9 @@ function Hero({
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="flex flex-col bg-white px-4 py-2.5">
-      <span className="text-[11px] font-medium text-zinc-500">{label}</span>
-      <b className={`text-base font-semibold tabular-nums ${tone ?? "text-zinc-950"}`}>{value}</b>
+    <div className="flex flex-col bg-st-surface px-4 py-2.5">
+      <span className="text-[11px] font-medium text-st-subtle">{label}</span>
+      <b className={`text-base font-semibold tabular-nums ${tone ?? "text-st-ink"}`}>{value}</b>
     </div>
   );
 }
@@ -368,7 +368,7 @@ function MenuButton({ children, onClick }: { children: React.ReactNode; onClick:
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-st-text hover:bg-st-muted"
     >
       {children}
     </button>
@@ -410,7 +410,7 @@ function BirthdayCard({
 
   return (
     <StudioCard className="flex flex-col gap-2.5 p-4">
-      <span className="flex items-center justify-between gap-2 text-xs font-semibold text-zinc-900">
+      <span className="flex items-center justify-between gap-2 text-xs font-semibold text-st-ink">
         <span>🎂 Cumpleaños</span>
         {soon ? <StudioBadge tone={soon === "hoy" ? "success" : "info"}>{soon === "hoy" ? "¡Hoy!" : soon}</StudioBadge> : null}
       </span>
@@ -457,7 +457,7 @@ function BirthdayCard({
           </StudioButton>
         ) : null}
       </div>
-      <span className="text-[11px] leading-snug text-zinc-500">
+      <span className="text-[11px] leading-snug text-st-subtle">
         {invalid
           ? "Esa fecha no existe."
           : birthday?.source === "chat" && birthday.text
@@ -481,10 +481,10 @@ function Notes({ initial, onSave }: { initial: string; onSave: (notes: string) =
     setSaved((await onSave(value)) ? "saved" : "idle");
   };
   return (
-    <StudioCard className="flex flex-col gap-2.5 border-amber-200/80 bg-amber-50/40 p-4">
-      <span className="flex items-center justify-between text-xs font-semibold text-amber-900">
+    <StudioCard className="flex flex-col gap-2.5 border-st-warn-line/80 bg-st-warn-soft/40 p-4">
+      <span className="flex items-center justify-between text-xs font-semibold text-st-warn-ink">
         Notas privadas
-        <span className="font-normal text-amber-800/70">Solo tú · Muse nunca las ve</span>
+        <span className="font-normal text-st-warn-ink/70">Solo tú · Muse nunca las ve</span>
       </span>
       <StudioTextarea
         value={value}
@@ -494,7 +494,7 @@ function Notes({ initial, onSave }: { initial: string; onSave: (notes: string) =
         }}
         rows={value.split("\n").length > 2 ? 4 : 3}
         placeholder="Le gustan los Luffy alternos, paga rápido, prefiere envío a la oficina…"
-        className="border-amber-200/80 bg-white/90 focus-visible:border-amber-400"
+        className="border-st-warn-line/80 bg-st-surface/90 focus-visible:border-st-warn-dot"
       />
       <div className="flex items-center gap-2">
         <StudioButton size="sm" variant="primary" disabled={!dirty || saved === "saving"} onClick={commit}>
@@ -502,9 +502,9 @@ function Notes({ initial, onSave }: { initial: string; onSave: (notes: string) =
           Guardar
         </StudioButton>
         {dirty ? (
-          <span className="text-xs font-medium text-amber-800">Sin guardar</span>
+          <span className="text-xs font-medium text-st-warn-ink">Sin guardar</span>
         ) : saved === "saved" ? (
-          <span className="text-xs font-medium text-emerald-700">Guardado</span>
+          <span className="text-xs font-medium text-st-ok-ink">Guardado</span>
         ) : null}
       </div>
     </StudioCard>
@@ -550,22 +550,22 @@ function ChatTab({ profile }: { profile: Profile }) {
         placeholder="Buscar en lo que ha escrito…"
       />
       {profile.stats.messages > profile.chat.length && (
-        <span className="px-1 text-xs text-zinc-400">
+        <span className="px-1 text-xs text-st-subtle">
           Últimos {profile.chat.length} de {profile.stats.messages.toLocaleString("es-MX")} mensajes
         </span>
       )}
       {groups.map(([key, messages]) => (
         <StudioCard key={key} className="overflow-hidden">
-          <header className="flex items-center gap-2 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2 text-xs font-medium text-zinc-600">
-            <Radio className="h-3.5 w-3.5 text-rose-500" />
+          <header className="flex items-center gap-2 border-b border-st-border-soft bg-st-hover/70 px-4 py-2 text-xs font-medium text-st-subtle">
+            <Radio className="h-3.5 w-3.5 text-st-live-ink" />
             Live {dateLabel(messages[0].liveStartedAt ?? messages[0].at)}
-            <span className="tabular-nums text-zinc-400">· {messages.length}</span>
+            <span className="tabular-nums text-st-subtle">· {messages.length}</span>
           </header>
           <ul className="flex flex-col gap-1.5 px-4 py-3">
             {messages.map((message) => (
               <li key={message.id} className="flex gap-3 text-sm">
-                <span className="w-10 shrink-0 pt-px text-xs tabular-nums text-zinc-400">{timeLabel(message.at)}</span>
-                <span className="min-w-0 flex-1 break-words text-zinc-800">{message.text}</span>
+                <span className="w-10 shrink-0 pt-px text-xs tabular-nums text-st-subtle">{timeLabel(message.at)}</span>
+                <span className="min-w-0 flex-1 break-words text-st-text">{message.text}</span>
               </li>
             ))}
           </ul>
@@ -634,28 +634,28 @@ function MuseTab({
   return (
     <div className="flex flex-col gap-3">
       <StudioCard className="flex flex-col gap-3 p-4">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-600">
-          <Sparkles className="h-3.5 w-3.5 text-zinc-400" /> Lo que Ohara chan sabe
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-st-subtle">
+          <Sparkles className="h-3.5 w-3.5 text-st-subtle" /> Lo que Ohara chan sabe
         </span>
         {p?.summary ? (
-          <p className="block text-sm leading-relaxed text-zinc-800">{p.summary}</p>
+          <p className="block text-sm leading-relaxed text-st-text">{p.summary}</p>
         ) : (
-          <p className="block text-sm text-zinc-500">Todavía sin perfil: se arma cuando escribe lo suficiente (o al terminar el live).</p>
+          <p className="block text-sm text-st-subtle">Todavía sin perfil: se arma cuando escribe lo suficiente (o al terminar el live).</p>
         )}
-        {p?.vibe && <p className="block text-xs italic text-zinc-500">{p.vibe}</p>}
+        {p?.vibe && <p className="block text-xs italic text-st-subtle">{p.vibe}</p>}
         <div className="grid grid-cols-3 gap-2">
           <MiniStat label="Mensajes" value={muse.messageCount.toLocaleString("es-MX")} />
           <MiniStat label="Lives" value={String(muse.livesCount)} />
           <MiniStat label="Desde" value={dateLabel(muse.firstSeenAt)} />
         </div>
-        {aliases.length > 0 && <span className="text-xs text-zinc-500">Antes: {aliases.map((a) => `@${a}`).join(", ")}</span>}
+        {aliases.length > 0 && <span className="text-xs text-st-subtle">Antes: {aliases.map((a) => `@${a}`).join(", ")}</span>}
       </StudioCard>
 
       {/* Tus notas para Muse: mandan sobre lo que arma la IA. Las notas privadas de arriba NUNCA le llegan. */}
       <StudioCard className="flex flex-col gap-2.5 p-4">
-        <span className="flex items-center justify-between text-xs font-semibold text-zinc-700">
+        <span className="flex items-center justify-between text-xs font-semibold text-st-text">
           Tus notas para Muse
-          <span className="font-normal text-zinc-400">Muse las lee y mandan sobre la IA</span>
+          <span className="font-normal text-st-subtle">Muse las lee y mandan sobre la IA</span>
         </span>
         <StudioTextarea
           value={notes}
@@ -667,7 +667,7 @@ function MuseTab({
           <StudioButton size="sm" variant="primary" disabled={!notesDirty || busy} onClick={() => act({ op: "muse", ownerNotes: notes })}>
             <Check className="h-3.5 w-3.5" /> Guardar
           </StudioButton>
-          {notesDirty && <span className="text-xs font-medium text-amber-700">Sin guardar</span>}
+          {notesDirty && <span className="text-xs font-medium text-st-warn-ink">Sin guardar</span>}
         </div>
       </StudioCard>
 
@@ -682,7 +682,7 @@ function MuseTab({
           {p.facts.length > 0 && <List label="Datos" items={p.facts.map((f) => f.text)} />}
           {p.moments.length > 0 && <List label="Momentos" items={p.moments.map((m) => m.text)} />}
           {muse.profiledAt && (
-            <span className="text-[11px] text-zinc-400">Perfil armado por la IA el {dateLabel(muse.profiledAt)} con lo que escribió en el chat.</span>
+            <span className="text-[11px] text-st-subtle">Perfil armado por la IA el {dateLabel(muse.profiledAt)} con lo que escribió en el chat.</span>
           )}
         </StudioCard>
       )}
@@ -690,8 +690,8 @@ function MuseTab({
       {extra && extra.lore.length > 0 && (
         <StudioCard className="flex flex-col gap-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-zinc-600">Sale en el lore</span>
-            <Link href="/studio/muse?tab=lore" className="text-[11px] font-medium text-zinc-400 hover:text-zinc-900">
+            <span className="text-xs font-semibold text-st-subtle">Sale en el lore</span>
+            <Link href="/studio/muse?tab=lore" className="text-[11px] font-medium text-st-subtle hover:text-st-ink">
               Ver lore →
             </Link>
           </div>
@@ -700,7 +700,7 @@ function MuseTab({
               <Link
                 key={l.id}
                 href="/studio/muse?tab=lore"
-                className={`rounded-md border px-2 py-0.5 text-xs font-medium transition-opacity hover:opacity-80 ${LORE_KIND[l.kind as keyof typeof LORE_KIND]?.tone ?? "border-zinc-200 bg-zinc-50 text-zinc-700"}`}
+                className={`rounded-md border px-2 py-0.5 text-xs font-medium transition-opacity hover:opacity-80 ${LORE_KIND[l.kind as keyof typeof LORE_KIND]?.tone ?? "border-st-border bg-st-hover text-st-text"}`}
               >
                 {LORE_KIND[l.kind as keyof typeof LORE_KIND]?.emoji ?? "📌"} {l.title}
               </Link>
@@ -710,9 +710,9 @@ function MuseTab({
       )}
 
       {extra?.preview && (
-        <details className="rounded-xl border border-zinc-200 bg-white px-4 py-3">
-          <summary className="cursor-pointer text-xs font-semibold text-zinc-700">Lo que recibe Muse si pregunta por @{muse.username}</summary>
-          <pre className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-zinc-50 p-3 font-mono text-xs text-zinc-700">{extra.preview}</pre>
+        <details className="rounded-xl border border-st-border bg-st-surface px-4 py-3">
+          <summary className="cursor-pointer text-xs font-semibold text-st-text">Lo que recibe Muse si pregunta por @{muse.username}</summary>
+          <pre className="mt-2 whitespace-pre-wrap break-words rounded-lg bg-st-hover p-3 font-mono text-xs text-st-text">{extra.preview}</pre>
         </details>
       )}
 
@@ -747,9 +747,9 @@ function MuseTab({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col rounded-lg border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-center">
-      <span className="text-[11px] text-zinc-500">{label}</span>
-      <b className="truncate text-sm font-semibold tabular-nums text-zinc-900">{value}</b>
+    <div className="flex flex-col rounded-lg border border-st-border/80 bg-st-hover px-3 py-2 text-center">
+      <span className="text-[11px] text-st-subtle">{label}</span>
+      <b className="truncate text-sm font-semibold tabular-nums text-st-ink">{value}</b>
     </div>
   );
 }
@@ -758,7 +758,7 @@ function Chips({ label, items, quote, tone = "neutral" }: { label: string; items
   if (!items?.length) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-semibold text-zinc-600">{label}</span>
+      <span className="text-xs font-semibold text-st-subtle">{label}</span>
       <div className="flex flex-wrap gap-1.5">
         {items.map((item) => (
           <StudioBadge key={item} tone={tone}>
@@ -773,11 +773,11 @@ function Chips({ label, items, quote, tone = "neutral" }: { label: string; items
 function List({ label, items }: { label: string; items: string[] }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-semibold text-zinc-600">{label}</span>
+      <span className="text-xs font-semibold text-st-subtle">{label}</span>
       <ul className="flex flex-col gap-1">
         {items.slice(0, 12).map((item) => (
-          <li key={item} className="flex gap-2 text-sm text-zinc-700">
-            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-zinc-300" />
+          <li key={item} className="flex gap-2 text-sm text-st-text">
+            <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-st-faint/50" />
             <span className="min-w-0 flex-1">{item}</span>
           </li>
         ))}
@@ -804,32 +804,32 @@ function HistoryTab({ profile }: { profile: Profile }) {
   const rows = all ? h.rows : h.rows.slice(0, 25);
   return (
     <StudioCard className="overflow-hidden">
-      <header className="flex flex-col gap-0.5 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2.5">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-600">
-          <History className="h-3.5 w-3.5 text-zinc-400" /> {h.orders} orden{h.orders === 1 ? "" : "es"} en Palmstreet
+      <header className="flex flex-col gap-0.5 border-b border-st-border-soft bg-st-hover/70 px-4 py-2.5">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-st-subtle">
+          <History className="h-3.5 w-3.5 text-st-subtle" /> {h.orders} orden{h.orders === 1 ? "" : "es"} en Palmstreet
         </span>
-        <span className="text-[11px] text-zinc-500 tabular-nums">
+        <span className="text-[11px] text-st-subtle tabular-nums">
           {mxn(h.listMxn)} a precio de lista · {dateLabel(h.firstAt)} – {dateLabel(h.lastAt)}
         </span>
       </header>
-      <ul className="divide-y divide-zinc-100">
+      <ul className="divide-y divide-st-border-soft">
         {rows.map((row) => {
           const status = row.status ? ORDER_STATUS[row.status] : null;
           return (
             <li key={`${row.orderNumber}-${row.itemTitle}`} className="flex items-center gap-3 px-4 py-2.5">
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm text-zinc-900">
+                <span className="truncate text-sm text-st-ink">
                   {row.quantity > 1 ? `${row.quantity}× ` : ""}
                   {row.itemTitle || "—"}
                 </span>
-                <span className="truncate text-[11px] text-zinc-400 tabular-nums">
+                <span className="truncate text-[11px] text-st-subtle tabular-nums">
                   {dateLabel(row.orderedAt)} {timeLabel(row.orderedAt)} · {row.orderNumber}
                   {row.pickup ? " · recoge" : ""}
                   {row.seenLive ? "" : " · antes de Ohara"}
                 </span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
-                <span className="text-sm font-medium tabular-nums text-zinc-900">{mxn(row.priceMxn * row.quantity)}</span>
+                <span className="text-sm font-medium tabular-nums text-st-ink">{mxn(row.priceMxn * row.quantity)}</span>
                 {status ? <StudioBadge tone={status.tone}>{status.label}</StudioBadge> : row.status ? <StudioBadge>{row.status}</StudioBadge> : null}
               </span>
             </li>
@@ -837,12 +837,12 @@ function HistoryTab({ profile }: { profile: Profile }) {
         })}
       </ul>
       {h.rows.length > rows.length || h.orders > h.rows.length ? (
-        <div className="flex items-center justify-between border-t border-zinc-100 px-4 py-2 text-[11px] text-zinc-400">
+        <div className="flex items-center justify-between border-t border-st-border-soft px-4 py-2 text-[11px] text-st-subtle">
           <span>
             {rows.length} de {h.orders}
           </span>
           {h.rows.length > rows.length && (
-            <button type="button" onClick={() => setAll(true)} className="font-medium text-zinc-700 hover:text-zinc-950">
+            <button type="button" onClick={() => setAll(true)} className="font-medium text-st-text hover:text-st-ink">
               Ver todas
             </button>
           )}
@@ -874,12 +874,12 @@ function ShippingTab({ profile }: { profile: Profile }) {
   return (
     <div className="flex flex-col gap-3">
       <StudioCard className="flex flex-col gap-3 p-4">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-600">
-          <MapPin className="h-3.5 w-3.5 text-zinc-400" /> Dirección con la que sale su guía
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-st-subtle">
+          <MapPin className="h-3.5 w-3.5 text-st-subtle" /> Dirección con la que sale su guía
         </span>
         {a ? (
-          <div className="flex flex-col gap-0.5 text-sm text-zinc-800">
-            <b className="font-semibold text-zinc-950">{a.recipientName}</b>
+          <div className="flex flex-col gap-0.5 text-sm text-st-text">
+            <b className="font-semibold text-st-ink">{a.recipientName}</b>
             <span>
               {a.street}
               {a.interior ? `, int. ${a.interior}` : ""}
@@ -887,8 +887,8 @@ function ShippingTab({ profile }: { profile: Profile }) {
             <span>
               {a.colonia || "—"}, {a.city}, {a.state} · CP {a.postalCode}
             </span>
-            {a.references && <span className="text-zinc-500">{a.references}</span>}
-            <span className="mt-1 flex flex-wrap gap-x-3 text-xs text-zinc-500">
+            {a.references && <span className="text-st-subtle">{a.references}</span>}
+            <span className="mt-1 flex flex-wrap gap-x-3 text-xs text-st-subtle">
               <span>Tel. {a.phone || "—"}</span>
               {a.email && <span>{a.email}</span>}
               <span>
@@ -897,7 +897,7 @@ function ShippingTab({ profile }: { profile: Profile }) {
             </span>
           </div>
         ) : (
-          <p className="block text-sm text-zinc-500">Todavía no tenemos su dirección.</p>
+          <p className="block text-sm text-st-subtle">Todavía no tenemos su dirección.</p>
         )}
         {missing.length ? (
           <StudioBanner tone="warning">Le falta {missing.join(", ")} para la guía.</StudioBanner>
@@ -905,13 +905,13 @@ function ShippingTab({ profile }: { profile: Profile }) {
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/studio/pedidos/envios?q=${q}`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-st-border bg-st-surface px-3 text-xs font-medium text-st-text hover:bg-st-hover"
           >
             <MapPin className="h-3.5 w-3.5" /> Ver en Direcciones
           </Link>
           <Link
             href={`/studio/pedidos/guias?q=${q}`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-50"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-st-border bg-st-surface px-3 text-xs font-medium text-st-text hover:bg-st-hover"
           >
             <Truck className="h-3.5 w-3.5" /> Ver en Envíos J&amp;T
           </Link>
@@ -919,19 +919,19 @@ function ShippingTab({ profile }: { profile: Profile }) {
       </StudioCard>
 
       <StudioCard className="overflow-hidden">
-        <header className="flex items-center gap-1.5 border-b border-zinc-100 bg-zinc-50/70 px-4 py-2.5 text-xs font-semibold text-zinc-600">
-          <Truck className="h-3.5 w-3.5 text-zinc-400" /> Guías
+        <header className="flex items-center gap-1.5 border-b border-st-border-soft bg-st-hover/70 px-4 py-2.5 text-xs font-semibold text-st-subtle">
+          <Truck className="h-3.5 w-3.5 text-st-subtle" /> Guías
         </header>
         {live.length === 0 ? (
           <StudioEmpty icon={Truck} title="Sin guías todavía" description="Se arman en Pedidos → Envíos J&T." />
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-st-border-soft">
             {live.map((s) => (
               <li key={s.id} className="flex items-center gap-3 px-4 py-3">
-                <Package className="h-4 w-4 shrink-0 text-zinc-400" />
+                <Package className="h-4 w-4 shrink-0 text-st-subtle" />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-sm font-medium text-zinc-900">{SHIPMENT_STATUS[s.status] ?? s.status}</span>
-                  <span className="truncate text-xs text-zinc-400">
+                  <span className="text-sm font-medium text-st-ink">{SHIPMENT_STATUS[s.status] ?? s.status}</span>
+                  <span className="truncate text-xs text-st-subtle">
                     {dateLabel(s.createdAt)} · {s.saleKeys.length ? `${s.saleKeys.length} venta${s.saleKeys.length === 1 ? "" : "s"}` : `${s.orderIds.length} orden${s.orderIds.length === 1 ? "" : "es"}`}
                     {s.trackingNumber ? ` · guía ${s.trackingNumber}` : ""}
                   </span>
@@ -941,7 +941,7 @@ function ShippingTab({ profile }: { profile: Profile }) {
           </ul>
         )}
         {cancelled ? (
-          <p className="border-t border-zinc-100 px-4 py-2 text-[11px] text-zinc-400">
+          <p className="border-t border-st-border-soft px-4 py-2 text-[11px] text-st-subtle">
             {cancelled} cancelada{cancelled === 1 ? "" : "s"} sin mostrar.
           </p>
         ) : null}

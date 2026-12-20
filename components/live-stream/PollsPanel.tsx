@@ -113,7 +113,7 @@ function useNow(active: boolean) {
 function VoterAvatar({ voter, color, size = 20 }: { voter: PollVoter; color: string; size?: number }) {
   return (
     <span
-      className="grid shrink-0 place-items-center overflow-hidden rounded-full border-2 bg-zinc-800 text-[10px] font-semibold uppercase text-white"
+      className="grid shrink-0 place-items-center overflow-hidden rounded-full border-2 bg-st-primary-hover text-[10px] font-semibold uppercase text-st-on-primary"
       style={{ width: size, height: size, borderColor: color }}
       title={voter.username}
     >
@@ -161,7 +161,7 @@ function ResultBars({
               type="button"
               onClick={() => !showAllVoters && setOpen(open === option.key ? null : option.key)}
               className={`relative h-12 overflow-hidden rounded-xl text-left transition ${
-                dark ? "bg-white/5" : "bg-zinc-100"
+                dark ? "bg-st-on-primary/5" : "bg-st-muted"
               } ${showAllVoters ? "cursor-default" : "cursor-pointer"}`}
               style={top && poll.totalVotes ? { boxShadow: `inset 0 0 0 2px ${color}` } : undefined}
             >
@@ -172,23 +172,23 @@ function ResultBars({
               <span className="relative flex h-full items-center gap-2.5 px-3">
                 <span
                   className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 text-[11px] font-semibold"
-                  style={{ borderColor: color, background: dark ? "#09090b" : "#fff", color: dark ? "#fff" : "#09090b" }}
+                  style={{ borderColor: color, background: dark ? "rgb(var(--st-primary))" : "rgb(var(--st-surface))", color: dark ? "rgb(var(--st-on-primary))" : "rgb(var(--st-ink))" }}
                 >
                   {index + 1}
                 </span>
                 {option.emojis[0] ? <span className="text-lg leading-none">{option.emojis[0]}</span> : null}
                 <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                  <span className={`flex items-center gap-1 truncate text-sm font-semibold ${dark ? "text-white" : "text-zinc-950"}`}>
+                  <span className={`flex items-center gap-1 truncate text-sm font-semibold ${dark ? "text-st-on-primary" : "text-st-ink"}`}>
                     {closed && top && poll.totalVotes ? "👑 " : ""}
                     {option.label}
                   </span>
-                  <span className={`truncate text-[11px] ${dark ? "text-white/60" : "text-zinc-500"}`}>
+                  <span className={`truncate text-[11px] ${dark ? "text-st-on-primary/60" : "text-st-subtle"}`}>
                     {triggers.join(" · ")}
                   </span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end leading-tight">
-                  <span className={`text-base font-semibold tabular-nums ${dark ? "text-white" : "text-zinc-950"}`}>{pct}%</span>
-                  <span className={`text-[11px] tabular-nums ${dark ? "text-white/60" : "text-zinc-500"}`}>
+                  <span className={`text-base font-semibold tabular-nums ${dark ? "text-st-on-primary" : "text-st-ink"}`}>{pct}%</span>
+                  <span className={`text-[11px] tabular-nums ${dark ? "text-st-on-primary/60" : "text-st-subtle"}`}>
                     {option.count} {option.count === 1 ? "voto" : "votos"}
                   </span>
                 </span>
@@ -196,22 +196,22 @@ function ResultBars({
             </button>
 
             {votersVisible && (option.voters.length > 0 || !showAllVoters) ? (
-              <div className={`flex flex-wrap items-center gap-1.5 rounded-lg px-2.5 py-2 ${dark ? "bg-white/5" : "bg-zinc-50 border border-zinc-100"}`}>
+              <div className={`flex flex-wrap items-center gap-1.5 rounded-lg px-2.5 py-2 ${dark ? "bg-st-on-primary/5" : "bg-st-hover border border-st-border-soft"}`}>
                 {option.voters.length === 0 ? (
-                  <span className={`text-xs ${dark ? "text-white/50" : "text-zinc-400"}`}>Sin votos en esta opción</span>
+                  <span className={`text-xs ${dark ? "text-st-on-primary/50" : "text-st-subtle"}`}>Sin votos en esta opción</span>
                 ) : (
                   option.voters.map((voter) => (
                     <span
                       key={`${voter.username}:${voter.updatedAt}`}
                       title={voter.text ? `Escribió: "${voter.text}"` : voter.username}
                       className={`inline-flex items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2 text-xs ${
-                        dark ? "bg-white/10 text-white" : "bg-white text-zinc-700 ring-1 ring-zinc-200"
+                        dark ? "bg-st-on-primary/10 text-st-on-primary" : "bg-st-surface text-st-text ring-1 ring-st-border"
                       }`}
                     >
                       <VoterAvatar voter={voter} color={color} size={18} />
                       <span className="font-medium">{voter.username}</span>
                       {voter.text ? (
-                        <span className={`max-w-[120px] truncate text-[11px] ${dark ? "text-white/50" : "text-zinc-400"}`}>
+                        <span className={`max-w-[120px] truncate text-[11px] ${dark ? "text-st-on-primary/50" : "text-st-subtle"}`}>
                           “{voter.text}”
                         </span>
                       ) : null}
@@ -244,22 +244,22 @@ function LivePollCard({ poll, act, busy }: { poll: Poll; act: Act; busy: string 
     .slice(0, 8);
 
   const darkBtn =
-    "inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/10 px-2.5 text-xs font-medium text-white transition-colors hover:bg-white/20 disabled:opacity-40";
+    "inline-flex h-8 items-center gap-1.5 rounded-lg bg-st-on-primary/10 px-2.5 text-xs font-medium text-st-on-primary transition-colors hover:bg-st-on-primary/20 disabled:opacity-40";
 
   return (
-    <div className="flex flex-col gap-3.5 rounded-xl border border-zinc-800 bg-zinc-950 p-4 text-white">
+    <div className="flex flex-col gap-3.5 rounded-xl border border-st-primary bg-st-primary p-4 text-st-on-primary">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
-                active ? "bg-rose-600 text-white" : "bg-white text-zinc-950"
+                active ? "bg-st-live-strong text-st-on-strong" : "bg-st-on-primary text-st-primary"
               }`}
             >
-              {active ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> : null}
+              {active ? <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-st-on-strong" /> : null}
               {active ? "Encuesta en vivo" : "Resultado"}
             </span>
-            <span className="text-[11px] text-white/50">
+            <span className="text-[11px] text-st-on-primary/50">
               {poll.showOnOverlay ? "Visible en OBS" : "Oculta en OBS"} · <span className="tabular-nums">{poll.totalVotes}</span>{" "}
               {poll.totalVotes === 1 ? "voto" : "votos"}
             </span>
@@ -269,13 +269,13 @@ function LivePollCard({ poll, act, busy }: { poll: Poll; act: Act; busy: string 
         <div className="flex shrink-0 flex-col items-end">
           {active && left !== null ? (
             <>
-              <span className={`text-3xl font-semibold tabular-nums leading-none ${urgent ? "animate-pulse text-rose-400" : ""}`}>
+              <span className={`text-3xl font-semibold tabular-nums leading-none ${urgent ? "animate-pulse text-st-live-dot" : ""}`}>
                 {left > 0 ? fmtClock(left) : "0:00"}
               </span>
-              <span className="mt-0.5 text-[10px] uppercase text-white/45">{left > 0 ? "restante" : "cerrando…"}</span>
+              <span className="mt-0.5 text-[10px] uppercase text-st-on-primary/45">{left > 0 ? "restante" : "cerrando…"}</span>
             </>
           ) : active ? (
-            <span className="text-xs font-medium text-white/60">Manual</span>
+            <span className="text-xs font-medium text-st-on-primary/60">Manual</span>
           ) : (
             <span className="text-2xl font-semibold tabular-nums leading-none">{poll.totalVotes}</span>
           )}
@@ -283,9 +283,9 @@ function LivePollCard({ poll, act, busy }: { poll: Poll; act: Act; busy: string 
       </div>
 
       {fraction !== null && active ? (
-        <div className="h-1 overflow-hidden rounded-full bg-white/10">
+        <div className="h-1 overflow-hidden rounded-full bg-st-on-primary/10">
           <div
-            className={`h-full rounded-full transition-[width] duration-300 ease-linear ${urgent ? "bg-rose-400" : "bg-white"}`}
+            className={`h-full rounded-full transition-[width] duration-300 ease-linear ${urgent ? "bg-st-live-dot" : "bg-st-on-primary"}`}
             style={{ width: `${fraction * 100}%` }}
           />
         </div>
@@ -295,28 +295,28 @@ function LivePollCard({ poll, act, busy }: { poll: Poll; act: Act; busy: string 
 
       {recent.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-white/40">Últimos votos (clic en una barra para ver todos):</span>
+          <span className="text-[11px] text-st-on-primary/40">Últimos votos (clic en una barra para ver todos):</span>
           {recent.map((voter) => (
             <span
               key={`${voter.username}:${voter.updatedAt}`}
-              className="flex items-center gap-1 rounded-full bg-white/10 py-0.5 pl-0.5 pr-2 text-[11px]"
+              className="flex items-center gap-1 rounded-full bg-st-on-primary/10 py-0.5 pl-0.5 pr-2 text-[11px]"
             >
               <VoterAvatar voter={voter} color={colorByKey[voter.optionKey] ?? "#fff"} size={18} />
               <span className="font-medium">{voter.username}</span>
-              <span className="text-white/50">→ {labelByKey[voter.optionKey]}</span>
+              <span className="text-st-on-primary/50">→ {labelByKey[voter.optionKey]}</span>
             </span>
           ))}
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+      <div className="flex flex-wrap items-center gap-2 border-t border-st-on-primary/10 pt-3">
         {active ? (
           <>
             <button
               type="button"
               disabled={busy === key("close")}
               onClick={() => run("close", { action: "close_poll" })}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-zinc-950 transition-colors hover:bg-zinc-200 disabled:opacity-40"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-st-on-primary px-3 text-xs font-semibold text-st-primary transition-opacity hover:opacity-90 disabled:opacity-40"
             >
               <Square className="h-3.5 w-3.5 fill-current" /> Terminar y revelar
             </button>
@@ -347,7 +347,7 @@ function LivePollCard({ poll, act, busy }: { poll: Poll; act: Act; busy: string 
               type="button"
               disabled={busy === key("relaunch")}
               onClick={() => run("relaunch", { action: "relaunch_poll" })}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-40"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-st-on-primary px-3 text-xs font-semibold text-st-primary hover:opacity-90 disabled:opacity-40"
             >
               <Play className="h-3.5 w-3.5 fill-current" /> Relanzar
             </button>
@@ -376,22 +376,22 @@ function PastPollRow({ poll, act, busy }: { poll: Poll; act: Act; busy: string |
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center gap-2 px-4 py-3 transition-colors hover:bg-zinc-50/70">
+      <div className="flex items-center gap-2 px-4 py-3 transition-colors hover:bg-st-hover/70">
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
         >
           <ChevronDown
-            className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform ${open ? "rotate-180 text-zinc-700" : ""}`}
+            className={`h-4 w-4 shrink-0 text-st-subtle transition-transform ${open ? "rotate-180 text-st-text" : ""}`}
           />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-semibold text-zinc-950">{poll.question}</span>
-            <span className="flex items-center gap-2 text-xs text-zinc-500">
+            <span className="truncate text-sm font-semibold text-st-ink">{poll.question}</span>
+            <span className="flex items-center gap-2 text-xs text-st-subtle">
               <span>{ago(poll.closedAt ?? poll.createdAt)}</span>
               <span>·</span>
               <span className="inline-flex items-center gap-1 tabular-nums">
-                <Users className="h-3 w-3 text-zinc-400" />
+                <Users className="h-3 w-3 text-st-subtle" />
                 {poll.totalVotes} {poll.totalVotes === 1 ? "voto" : "votos"}
               </span>
               {poll.durationSec ? (
@@ -403,16 +403,16 @@ function PastPollRow({ poll, act, busy }: { poll: Poll; act: Act; busy: string |
             </span>
           </div>
           {winners.length === 1 ? (
-            <span className="hidden shrink-0 rounded-md border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-900 sm:inline">
+            <span className="hidden shrink-0 rounded-md border border-st-border bg-st-muted px-2 py-0.5 text-xs font-medium text-st-ink sm:inline">
               👑 {winners[0].emojis[0] ? `${winners[0].emojis[0]} ` : ""}
               {winners[0].label} · <span className="tabular-nums">{pctOf(winners[0].count, poll.totalVotes)}%</span>
             </span>
           ) : winners.length > 1 ? (
-            <span className="hidden shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 sm:inline">
+            <span className="hidden shrink-0 rounded-md bg-st-muted px-2 py-0.5 text-xs font-medium text-st-subtle sm:inline">
               Empate
             </span>
           ) : (
-            <span className="hidden shrink-0 rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-400 sm:inline">
+            <span className="hidden shrink-0 rounded-md bg-st-muted px-2 py-0.5 text-xs font-medium text-st-subtle sm:inline">
               Sin votos
             </span>
           )}
@@ -435,7 +435,7 @@ function PastPollRow({ poll, act, busy }: { poll: Poll; act: Act; busy: string |
             onClick={() => {
               if (window.confirm("¿Borrar esta encuesta y sus votos?")) act({ action: "delete_poll", pollId: poll.id }, key("delete"));
             }}
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-zinc-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-st-subtle transition-colors hover:bg-st-live-soft hover:text-st-live-ink"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -444,10 +444,10 @@ function PastPollRow({ poll, act, busy }: { poll: Poll; act: Act; busy: string |
 
       {/* Detalle completo: barras de resultado + quién votó en cada opción */}
       {open ? (
-        <div className="flex flex-col gap-3 border-t border-zinc-100 bg-zinc-50/40 px-4 py-3.5">
+        <div className="flex flex-col gap-3 border-t border-st-border-soft bg-st-hover/40 px-4 py-3.5">
           <ResultBars poll={poll} showAllVoters />
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span className="text-[11px] text-zinc-400">
+            <span className="text-[11px] text-st-subtle">
               Pasa el cursor sobre cualquier persona para ver qué escribió exactamente en el chat.
             </span>
             <StudioButton
@@ -533,11 +533,11 @@ export default function PollsPanel({
 
       {/* Compositor rápido para crear al momento */}
       <StudioCard className="w-full">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-st-border-soft px-4 py-3">
           <div className="flex flex-col">
-            <h2 className="text-sm font-semibold text-zinc-950">Nueva encuesta</h2>
-            <span className="text-xs text-zinc-500">
-              Sale directo en OBS al lanzar. El chat vota con <b className="font-medium text-zinc-700">1, 2…</b>, letra o emoji.
+            <h2 className="text-sm font-semibold text-st-ink">Nueva encuesta</h2>
+            <span className="text-xs text-st-subtle">
+              Sale directo en OBS al lanzar. El chat vota con <b className="font-medium text-st-text">1, 2…</b>, letra o emoji.
             </span>
           </div>
           <StudioSegmented
@@ -562,9 +562,9 @@ export default function PollsPanel({
 
           <div className="grid gap-2 sm:grid-cols-2">
             {options.map((option, index) => (
-              <div key={index} className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-zinc-50/50 p-2">
+              <div key={index} className="flex items-center gap-2 rounded-lg border border-st-border bg-st-hover/50 p-2">
                 <span
-                  className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 bg-white text-[11px] font-semibold text-zinc-900"
+                  className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 bg-st-surface text-[11px] font-semibold text-st-ink"
                   style={{ borderColor: colorOf(index) }}
                 >
                   {index + 1}
@@ -588,7 +588,7 @@ export default function PollsPanel({
                     type="button"
                     title="Quitar opción"
                     onClick={() => setOptions(options.filter((_, i) => i !== index))}
-                    className="grid h-8 w-7 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-rose-600"
+                    className="grid h-8 w-7 shrink-0 place-items-center rounded-md text-st-subtle hover:bg-st-muted hover:text-st-live-ink"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -631,17 +631,17 @@ export default function PollsPanel({
       {/* Historial de encuestas: clic para ver resultados completos y votantes */}
       {past.length > 0 ? (
         <StudioCard className="w-full">
-          <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2.5">
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-700">
-              <History className="h-3.5 w-3.5 text-zinc-400" />
+          <div className="flex items-center justify-between border-b border-st-border-soft px-4 py-2.5">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-st-text">
+              <History className="h-3.5 w-3.5 text-st-subtle" />
               Encuestas anteriores
-              <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] tabular-nums text-zinc-500">
+              <span className="rounded bg-st-muted px-1.5 py-0.5 text-[10px] tabular-nums text-st-subtle">
                 {past.length}
               </span>
             </span>
-            <span className="text-[11px] text-zinc-400">Haz clic en una encuesta para ver resultados y votantes</span>
+            <span className="text-[11px] text-st-subtle">Haz clic en una encuesta para ver resultados y votantes</span>
           </div>
-          <div className="divide-y divide-zinc-100">
+          <div className="divide-y divide-st-border-soft">
             {past.map((poll) => (
               <PastPollRow key={poll.id} poll={poll} act={act} busy={busy} />
             ))}

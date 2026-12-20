@@ -57,10 +57,10 @@ function SwitchRow({
   return (
     <div className="flex items-center justify-between gap-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
-        <Icon className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+        <Icon className="h-3.5 w-3.5 shrink-0 text-st-subtle" />
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-xs font-medium text-zinc-900">{label}</span>
-          {sub ? <span className="truncate text-[11px] text-zinc-400">{sub}</span> : null}
+          <span className="truncate text-xs font-medium text-st-ink">{label}</span>
+          {sub ? <span className="truncate text-[11px] text-st-subtle">{sub}</span> : null}
         </div>
       </div>
       <button
@@ -70,11 +70,11 @@ function SwitchRow({
         disabled={disabled}
         onClick={onToggle}
         className={`relative h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-45 ${
-          checked ? "bg-emerald-600" : "bg-zinc-200"
+          checked ? "bg-st-ok-strong" : "bg-st-border"
         }`}
       >
         <span
-          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${
+          className={`absolute top-0.5 h-4 w-4 rounded-full bg-st-surface shadow-sm transition-all ${
             checked ? "left-[18px]" : "left-0.5"
           }`}
         />
@@ -151,52 +151,52 @@ export default function ObsLayersPopover({
           type="button"
           className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
             activeCount > 0
-              ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-50"
-              : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+              ? "border-st-ok-line bg-st-ok-soft/70 text-st-ok-ink hover:bg-st-ok-soft"
+              : "border-st-border bg-st-surface text-st-text hover:bg-st-hover"
           }`}
           title="Ver y controlar todo lo que aparece en OBS"
         >
           <span
             className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-              activeCount > 0 ? "bg-emerald-500" : "bg-zinc-300"
+              activeCount > 0 ? "bg-st-ok-dot" : "bg-st-faint/50"
             }`}
           />
           <MonitorPlay className="h-3.5 w-3.5 shrink-0" />
           <span>En OBS</span>
           {activeCount > 0 ? (
-            <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-emerald-800">
+            <span className="rounded bg-st-surface/80 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-st-ok-ink">
               {activeCount}
             </span>
           ) : null}
         </button>
       </PopoverTrigger>
 
-      <PopoverContent align="end" className="w-[340px] rounded-xl border-zinc-200 p-0 shadow-lg">
-        <div className="flex items-center justify-between border-b border-zinc-100 px-3.5 py-2.5">
+      <PopoverContent align="end" className="w-[340px] rounded-xl border-st-border p-0 shadow-lg">
+        <div className="flex items-center justify-between border-b border-st-border-soft px-3.5 py-2.5">
           <div className="flex flex-col">
-            <span className="text-xs font-semibold text-zinc-950">Capas en OBS</span>
-            <span className="text-[11px] text-zinc-400">Todo lo que ven tus viewers en pantalla</span>
+            <span className="text-xs font-semibold text-st-ink">Capas en OBS</span>
+            <span className="text-[11px] text-st-subtle">Todo lo que ven tus viewers en pantalla</span>
           </div>
           {overlayUrl ? (
             <a
               href={overlayUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-st-border bg-st-surface px-2 text-[11px] font-medium text-st-text hover:bg-st-hover"
             >
               Ver <ExternalLink className="h-3 w-3" />
             </a>
           ) : null}
         </div>
 
-        <div className="divide-y divide-zinc-100 px-3.5 py-1">
+        <div className="divide-y divide-st-border-soft px-3.5 py-1">
           {/* 1. Carta en pantalla */}
           <div className="flex items-center justify-between gap-2 py-2.5">
             <div className="flex min-w-0 items-center gap-2">
-              <Layers className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+              <Layers className="h-3.5 w-3.5 shrink-0 text-st-subtle" />
               <div className="flex min-w-0 flex-col">
-                <span className="text-xs font-medium text-zinc-900">Carta en pantalla</span>
-                <span className="truncate text-[11px] text-zinc-400">
+                <span className="text-xs font-medium text-st-ink">Carta en pantalla</span>
+                <span className="truncate text-[11px] text-st-subtle">
                   {liveCard ? `${liveCard.code} · ${liveCard.name}` : "Ninguna"}
                 </span>
               </div>
@@ -212,8 +212,8 @@ export default function ObsLayersPopover({
           {queue && streamAct ? (
             <div className="flex flex-col gap-2 py-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-2 text-xs font-medium text-zinc-900">
-                  <Package className="h-3.5 w-3.5 text-zinc-400" />
+                <span className="flex items-center gap-2 text-xs font-medium text-st-ink">
+                  <Package className="h-3.5 w-3.5 text-st-subtle" />
                   Fila de compras
                 </span>
                 <div className="flex items-center gap-1">
@@ -271,10 +271,10 @@ export default function ObsLayersPopover({
             <div className="flex flex-col gap-2 py-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <Vote className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  <Vote className="h-3.5 w-3.5 shrink-0 text-st-subtle" />
                   <div className="flex min-w-0 flex-col">
-                    <span className="text-xs font-medium text-zinc-900">Encuesta</span>
-                    <span className="truncate text-[11px] text-zinc-400">{focusPoll.question}</span>
+                    <span className="text-xs font-medium text-st-ink">Encuesta</span>
+                    <span className="truncate text-[11px] text-st-subtle">{focusPoll.question}</span>
                   </div>
                 </div>
                 <button
@@ -289,11 +289,11 @@ export default function ObsLayersPopover({
                     )
                   }
                   className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
-                    focusPoll.showOnOverlay ? "bg-emerald-600" : "bg-zinc-200"
+                    focusPoll.showOnOverlay ? "bg-st-ok-strong" : "bg-st-border"
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${
+                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-st-surface shadow-sm transition-all ${
                       focusPoll.showOnOverlay ? "left-[18px]" : "left-0.5"
                     }`}
                   />
@@ -301,7 +301,7 @@ export default function ObsLayersPopover({
               </div>
               {focusPoll.showOnOverlay ? (
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-400">Posición en pantalla</span>
+                  <span className="text-[11px] text-st-subtle">Posición en pantalla</span>
                   <StudioSegmented
                     size="xs"
                     value={focusPoll.overlayPosition === "bottom" ? "bottom" : "top"}

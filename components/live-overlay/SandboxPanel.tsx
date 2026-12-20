@@ -63,9 +63,9 @@ export default function SandboxPanel({
   const pending = orders.filter((o) => o.status === "PENDING");
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 p-3.5">
+    <section className="flex flex-col gap-3 rounded-xl border border-dashed border-st-warn-line bg-st-warn-soft/50 p-3.5">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-900">
+        <h2 className="mr-auto flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-st-warn-ink">
           <FlaskConical className="h-4 w-4" />
           Sandbox local (solo pruebas)
         </h2>
@@ -74,13 +74,13 @@ export default function SandboxPanel({
             href={`/overlay/${overlayToken}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-amber-200 bg-white px-2 text-xs font-medium text-amber-900 hover:bg-amber-50"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-st-warn-line bg-st-surface px-2 text-xs font-medium text-st-warn-ink hover:bg-st-warn-soft"
           >
             Overlay de prueba <ExternalLink className="h-3 w-3" />
           </a>
         ) : null}
       </div>
-      <p className="text-xs text-amber-900/80">
+      <p className="text-xs text-st-warn-ink/80">
         Compras y chat simulados para ensayar sin tocar producción.
       </p>
 
@@ -130,7 +130,7 @@ export default function SandboxPanel({
               send(`chat-${side}`, { op: "chat", side, text: numbers[side] });
             }}
           >
-            <span className={`text-xs font-semibold ${side === "a" ? "text-rose-600" : "text-blue-600"}`}>
+            <span className={`text-xs font-semibold ${side === "a" ? "text-st-live-ink" : "text-st-info-ink"}`}>
               {side === "a" ? "Rojo" : "Azul"}:
             </span>
             <StudioInput
@@ -152,7 +152,7 @@ export default function SandboxPanel({
           if (chatUser.trim() && chatText.trim()) send("chat-free", { op: "chat", username: chatUser, text: chatText });
         }}
       >
-        <span className="text-xs font-medium text-amber-900">Chat como</span>
+        <span className="text-xs font-medium text-st-warn-ink">Chat como</span>
         <StudioInput value={chatUser} onChange={(e) => setChatUser(e.target.value)} placeholder="@usuario" className="h-8 w-28 text-xs" />
         <StudioInput value={chatText} onChange={(e) => setChatText(e.target.value)} placeholder="mensaje (ej. 30)" className="h-8 min-w-0 flex-1 text-xs" />
         <StudioButton type="submit" variant="secondary" size="sm" disabled={busy !== null}>
@@ -162,11 +162,11 @@ export default function SandboxPanel({
 
       {/* Órdenes */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs font-medium tabular-nums text-amber-900">
+        <span className="text-xs font-medium tabular-nums text-st-warn-ink">
           En fila: {pending.length} · total: {orders.length}
         </span>
         {pending.slice(0, 12).map((o) => (
-          <span key={o.id} className="rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700">
+          <span key={o.id} className="rounded-md border border-st-border bg-st-surface px-2 py-0.5 text-[11px] font-medium text-st-text">
             @{o.username}
           </span>
         ))}

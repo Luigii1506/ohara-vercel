@@ -180,7 +180,7 @@ export function AddressFields({
               className={inputCls(errors?.colonia)}
             />
             {colonias.length && !officialOnly ? (
-              <button type="button" onClick={() => setManualColonia(false)} className="self-start text-xs font-semibold text-sky-700 hover:underline">
+              <button type="button" onClick={() => setManualColonia(false)} className="self-start text-xs font-semibold text-sky-700 hover:underline [[data-studio]_&]:text-st-info-ink">
                 Elegir de la lista
               </button>
             ) : null}
@@ -218,16 +218,25 @@ export function AddressFields({
 }
 
 const inputCls = (error?: string) =>
-  `h-10 w-full rounded-lg border bg-white px-3 text-base text-zinc-950 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/15 sm:text-sm ${
-    error ? "border-rose-400 bg-rose-50" : "border-zinc-200"
+  `h-10 w-full rounded-lg border bg-white px-3 text-base text-zinc-950 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/15 sm:text-sm ${STUDIO_INPUT} ${
+    error ? `border-rose-400 bg-rose-50 ${STUDIO_INPUT_ERROR}` : `border-zinc-200 ${STUDIO_INPUT_OK}`
   }`;
+
+/**
+ * Dentro de Ohara Studio (`[data-studio]`, Marfil o Noche) los campos usan los tokens st-*; en las páginas públicas
+ * (/envio, link personal) se quedan como estaban. Ver docs/STUDIO_DESIGN_SYSTEM.md.
+ */
+const STUDIO_INPUT =
+  "[[data-studio]_&]:rounded-st [[data-studio]_&]:text-st-ink [[data-studio]_&]:placeholder:text-st-faint [[data-studio]_&]:focus:border-st-gold [[data-studio]_&]:focus:ring-[3px] [[data-studio]_&]:focus:ring-st-focus/35";
+const STUDIO_INPUT_OK = "[[data-studio]_&]:border-st-border [[data-studio]_&]:bg-st-surface";
+const STUDIO_INPUT_ERROR = "[[data-studio]_&]:border-st-live-line [[data-studio]_&]:bg-st-live-soft";
 
 function Field({ label, error, hint, wide, children }: { label: string; error?: string; hint?: string; wide?: boolean; children: React.ReactNode }) {
   return (
     <label className={`flex flex-col gap-1.5 ${wide ? "sm:col-span-2" : ""}`}>
-      <span className="text-xs font-medium text-zinc-700">{label}</span>
+      <span className="text-xs font-medium text-zinc-700 [[data-studio]_&]:text-st-text">{label}</span>
       {children}
-      {error ? <span className="text-xs font-medium text-rose-600">{error}</span> : hint ? <span className="text-xs text-zinc-500">{hint}</span> : null}
+      {error ? <span className="text-xs font-medium text-rose-600 [[data-studio]_&]:text-st-live-ink">{error}</span> : hint ? <span className="text-xs text-zinc-500 [[data-studio]_&]:text-st-subtle">{hint}</span> : null}
     </label>
   );
 }
@@ -235,8 +244,8 @@ function Field({ label, error, hint, wide, children }: { label: string; error?: 
 /** Resumen de una dirección (texto plano, en líneas). */
 export function AddressSummary({ address, className = "" }: { address: Partial<AddressDraft>; className?: string }) {
   return (
-    <div className={`flex flex-col gap-0.5 text-sm text-zinc-800 ${className}`}>
-      <span className="font-semibold text-zinc-950">{address.recipientName}</span>
+    <div className={`flex flex-col gap-0.5 text-sm text-zinc-800 [[data-studio]_&]:text-st-text ${className}`}>
+      <span className="font-semibold text-zinc-950 [[data-studio]_&]:text-st-ink">{address.recipientName}</span>
       <span>{address.phone}{address.email ? ` · ${address.email}` : ""}</span>
       <span>
         {address.street}
@@ -248,7 +257,7 @@ export function AddressSummary({ address, className = "" }: { address: Partial<A
       <span>
         {address.city}, {address.state}
       </span>
-      {address.references ? <span className="text-zinc-500">{address.references}</span> : null}
+      {address.references ? <span className="text-zinc-500 [[data-studio]_&]:text-st-subtle">{address.references}</span> : null}
     </div>
   );
 }

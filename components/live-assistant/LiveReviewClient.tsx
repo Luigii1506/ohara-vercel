@@ -98,7 +98,7 @@ export default function LiveReviewClient({ liveId }: { liveId: string }) {
     return (
       <StudioPage size="default">
         <BackLink />
-        <div className="flex items-center justify-center gap-2 py-24 text-sm text-zinc-500">
+        <div className="flex items-center justify-center gap-2 py-24 text-sm text-st-subtle">
           <Loader2 className="h-4 w-4 animate-spin" /> Cargando el live…
         </div>
       </StudioPage>
@@ -115,11 +115,11 @@ export default function LiveReviewClient({ liveId }: { liveId: string }) {
     <StudioPage size="default">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <BackLink />
-        <h2 className="text-base font-semibold text-zinc-950">{formatLongDay(data.startedAt)}</h2>
-        <span className="text-sm tabular-nums text-zinc-500">
+        <h2 className="text-base font-semibold text-st-ink">{formatLongDay(data.startedAt)}</h2>
+        <span className="text-sm tabular-nums text-st-subtle">
           {formatTime(data.startedAt)} – {formatTime(data.endedAt)} · {hoursOf(duration)}
         </span>
-        {rec?.archived ? <Chip tone="border-emerald-200 bg-emerald-50 text-emerald-700">Respaldado en Ohara</Chip> : null}
+        {rec?.archived ? <Chip tone="border-st-ok-line bg-st-ok-soft text-st-ok-ink">Respaldado en Ohara</Chip> : null}
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-6">
@@ -128,7 +128,7 @@ export default function LiveReviewClient({ liveId }: { liveId: string }) {
         <StudioStat label="Compradores" value={number(k.buyers)} sub={data.topBuyers[0] ? `top: @${data.topBuyers[0].username}` : undefined} />
         <StudioStat
           label="Sin enviar"
-          value={<span className={k.unshipped ? "text-amber-700" : "text-emerald-700"}>{number(k.unshipped)}</span>}
+          value={<span className={k.unshipped ? "text-st-warn-ink" : "text-st-ok-ink"}>{number(k.unshipped)}</span>}
           sub={k.mysteryPacks ? `${k.mysteryPacks} cartas Mystery` : data.orders.some((o) => o.fromExport) ? "sin datos de envío" : undefined}
         />
         <StudioStat label="Chat" value={k.chats ? number(k.chats) : "—"} sub={k.chats ? `${number(k.chatters)} personas` : "antes de conectar el chat"} />
@@ -148,7 +148,7 @@ export default function LiveReviewClient({ liveId }: { liveId: string }) {
               compact
             />
           ) : (
-            <StudioCard className="p-6 text-center text-sm text-zinc-500">{rec ? "La repetición ya no existe en Palmstreet." : "Este live no tiene video."}</StudioCard>
+            <StudioCard className="p-6 text-center text-sm text-st-subtle">{rec ? "La repetición ya no existe en Palmstreet." : "Este live no tiene video."}</StudioCard>
           )}
           {rec && playable ? <ActivityMap data={data} duration={duration} now={now} onJump={jump} /> : null}
           {rec && playable ? <Downloads liveId={liveId} durationSec={rec.durationSec} now={now} day={day} /> : null}
@@ -176,7 +176,7 @@ export default function LiveReviewClient({ liveId }: { liveId: string }) {
 
 function BackLink() {
   return (
-    <Link href="/studio/historial" className="inline-flex items-center gap-1 text-sm font-medium text-zinc-500 hover:text-zinc-900">
+    <Link href="/studio/historial" className="inline-flex items-center gap-1 text-sm font-medium text-st-subtle hover:text-st-ink">
       <ArrowLeft className="h-4 w-4" /> Historial
     </Link>
   );
@@ -193,15 +193,15 @@ function ActivityMap({ data, duration, now, onJump }: { data: LiveReview; durati
   }, [data, duration]);
   if (!duration) return null;
   return (
-    <div className="flex flex-col gap-1 rounded-xl border border-zinc-200 bg-white p-3">
-      <div className="flex items-center justify-between text-[11px] text-zinc-500">
+    <div className="flex flex-col gap-1 rounded-xl border border-st-border bg-st-surface p-3">
+      <div className="flex items-center justify-between text-[11px] text-st-subtle">
         <span className="font-medium">Actividad</span>
         <span className="flex items-center gap-2">
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-sm bg-zinc-300" /> chat
+            <span className="h-2 w-2 rounded-sm bg-st-faint/50" /> chat
           </span>
           <span className="flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" /> compra
+            <span className="h-2 w-2 rounded-full bg-st-ok-dot" /> compra
           </span>
         </span>
       </div>
@@ -216,17 +216,17 @@ function ActivityMap({ data, duration, now, onJump }: { data: LiveReview; durati
       >
         <div className="absolute inset-x-0 bottom-3 top-0 flex items-end gap-px">
           {bins.map((n, i) => (
-            <div key={i} className="flex-1 rounded-t-sm bg-zinc-200" style={{ height: `${Math.max(4, (n / max) * 100)}%` }} />
+            <div key={i} className="flex-1 rounded-t-sm bg-st-border" style={{ height: `${Math.max(4, (n / max) * 100)}%` }} />
           ))}
         </div>
         <div className="absolute inset-x-0 bottom-0 h-2.5">
           {buys.map((x, i) => (
-            <span key={i} className="absolute top-0.5 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-emerald-500" style={{ left: `${x * 100}%` }} />
+            <span key={i} className="absolute top-0.5 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-st-ok-dot" style={{ left: `${x * 100}%` }} />
           ))}
         </div>
-        <div className="absolute bottom-0 top-0 w-0.5 bg-rose-500" style={{ left: `${Math.min(100, (now / duration) * 100)}%` }} />
+        <div className="absolute bottom-0 top-0 w-0.5 bg-st-live-dot" style={{ left: `${Math.min(100, (now / duration) * 100)}%` }} />
       </button>
-      <div className="flex justify-between text-[10px] tabular-nums text-zinc-400">
+      <div className="flex justify-between text-[10px] tabular-nums text-st-subtle">
         <span>0:00</span>
         <span>{clock(duration)}</span>
       </div>
@@ -239,10 +239,10 @@ function Downloads({ liveId, durationSec, now, day }: { liveId: string; duration
   const parts = Math.ceil(durationSec / PART_SEC);
   const from = Math.max(0, now - 5);
   return (
-    <details className="group rounded-xl border border-zinc-200 bg-white">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-zinc-600">
+    <details className="group rounded-xl border border-st-border bg-st-surface">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-st-subtle">
         <span>Bajar a tu compu (mp4) · opcional</span>
-        <span className="text-zinc-400 transition group-open:rotate-180">▾</span>
+        <span className="text-st-subtle transition group-open:rotate-180">▾</span>
       </summary>
       <div className="flex flex-col gap-1.5 px-2 pb-2">
         <DownloadButton liveId={liveId} from={from} to={from + 60} name={`ohara-live-${day}-${Math.floor(now)}s`} label={`1 min desde ${clock(from)}`} />
@@ -296,7 +296,7 @@ function FeedPanel({ feed, synced, now, onJump }: { feed: ReviewFeedItem[]; sync
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-st-border-soft px-3 py-2">
         <StudioSegmented
           size="xs"
           value={filter}
@@ -317,7 +317,7 @@ function FeedPanel({ feed, synced, now, onJump }: { feed: ReviewFeedItem[]; sync
           containerClassName="min-w-0 flex-1 sm:max-w-xs"
         />
         {synced && !searching ? (
-          <span className="ml-auto text-[11px] tabular-nums text-zinc-400">al {clock(now)} del video</span>
+          <span className="ml-auto text-[11px] tabular-nums text-st-subtle">al {clock(now)} del video</span>
         ) : null}
       </div>
       <div
@@ -331,7 +331,7 @@ function FeedPanel({ feed, synced, now, onJump }: { feed: ReviewFeedItem[]; sync
         {!feed.length ? (
           <StudioEmpty icon={MessagesSquare} title="Sin chat" description="Este live fue antes de conectar el chat a Ohara." />
         ) : !shown.length ? (
-          <p className="py-10 text-center text-sm text-zinc-400">{searching ? "Nada coincide." : "Dale play: el chat aparece al ritmo del video."}</p>
+          <p className="py-10 text-center text-sm text-st-subtle">{searching ? "Nada coincide." : "Dale play: el chat aparece al ritmo del video."}</p>
         ) : (
           <ul className="flex flex-col gap-1">
             {shown.map((item) => (
@@ -344,7 +344,7 @@ function FeedPanel({ feed, synced, now, onJump }: { feed: ReviewFeedItem[]; sync
         <button
           type="button"
           onClick={() => setFollow(true)}
-          className="mx-auto -mt-12 mb-3 flex items-center gap-1 rounded-full bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white shadow-lg"
+          className="mx-auto -mt-12 mb-3 flex items-center gap-1 rounded-full bg-st-primary px-3 py-1.5 text-xs font-medium text-st-on-primary shadow-lg"
         >
           <ArrowDown className="h-3.5 w-3.5" /> Seguir el video
         </button>
@@ -356,38 +356,38 @@ function FeedPanel({ feed, synced, now, onJump }: { feed: ReviewFeedItem[]; sync
 function FeedRow({ item, onJump }: { item: ReviewFeedItem; onJump: (sec: number) => void }) {
   const time =
     item.sec !== null ? (
-      <button type="button" onClick={() => onJump(item.sec! - 3)} className="shrink-0 pt-0.5 font-mono text-[10px] tabular-nums text-zinc-400 hover:text-sky-700" title="Ir a ese momento">
+      <button type="button" onClick={() => onJump(item.sec! - 3)} className="shrink-0 pt-0.5 font-mono text-[10px] tabular-nums text-st-subtle hover:text-st-info-ink" title="Ir a ese momento">
         {clock(item.sec)}
       </button>
     ) : (
-      <span className="shrink-0 pt-0.5 font-mono text-[10px] tabular-nums text-zinc-300">{formatTime(item.at)}</span>
+      <span className="shrink-0 pt-0.5 font-mono text-[10px] tabular-nums text-st-faint">{formatTime(item.at)}</span>
     );
   if (item.kind === "voice" || item.kind === "assistant") {
     const bot = item.kind === "assistant";
     return (
-      <li className={cn("flex gap-2 rounded-lg px-2 py-1.5", bot ? "bg-violet-50" : "bg-amber-50")}>
+      <li className={cn("flex gap-2 rounded-lg px-2 py-1.5", bot ? "bg-st-info-soft" : "bg-st-gold-soft")}>
         {time}
-        <span className={cn("flex shrink-0 items-center gap-1 text-xs font-semibold", bot ? "text-violet-700" : "text-amber-800")}>
+        <span className={cn("flex shrink-0 items-center gap-1 text-xs font-semibold", bot ? "text-st-info-ink" : "text-st-gold-ink")}>
           {bot ? <Bot className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />} {bot ? "Ohara chan" : "Tú"}
         </span>
-        <span className="min-w-0 text-sm text-zinc-800">{item.text}</span>
+        <span className="min-w-0 text-sm text-st-text">{item.text}</span>
       </li>
     );
   }
   if (item.kind === "purchase") {
     return (
-      <li className="flex gap-2 rounded-lg bg-emerald-50 px-2 py-1.5">
+      <li className="flex gap-2 rounded-lg bg-st-ok-soft px-2 py-1.5">
         {time}
-        <ShoppingBag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-        <span className="min-w-0 text-sm text-emerald-900">{item.text}</span>
+        <ShoppingBag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-st-ok-ink" />
+        <span className="min-w-0 text-sm text-st-ok-ink">{item.text}</span>
       </li>
     );
   }
   return (
-    <li className={cn("flex gap-2 px-2 py-0.5", item.mine && "rounded-lg bg-sky-50")}>
+    <li className={cn("flex gap-2 px-2 py-0.5", item.mine && "rounded-lg bg-st-info-soft")}>
       {time}
-      <span className="min-w-0 text-sm leading-snug text-zinc-800">
-        <span className={cn("mr-1.5 font-semibold", item.mine ? "text-sky-700" : "text-zinc-500")}>{item.username ?? "?"}</span>
+      <span className="min-w-0 text-sm leading-snug text-st-text">
+        <span className={cn("mr-1.5 font-semibold", item.mine ? "text-st-info-ink" : "text-st-subtle")}>{item.username ?? "?"}</span>
         {item.text}
       </span>
     </li>
@@ -431,7 +431,7 @@ function OrdersPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-zinc-100 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-st-border-soft px-3 py-2">
         <StudioSegmented
           size="xs"
           value={filter}
@@ -453,15 +453,15 @@ function OrdersPanel({
         />
       </div>
       {orders.some((o) => o.fromExport) ? (
-        <p className="border-b border-zinc-100 bg-zinc-50 px-3 py-1.5 text-[11px] text-zinc-500">
+        <p className="border-b border-st-border-soft bg-st-hover px-3 py-1.5 text-[11px] text-st-subtle">
           Live de antes de conectar Ohara: las órdenes salen del export de Palmstreet (sin despacho ni empacado).
         </p>
       ) : null}
-      <ul className="h-[68vh] divide-y divide-zinc-100 overflow-y-auto">
+      <ul className="h-[68vh] divide-y divide-st-border-soft overflow-y-auto">
         {list.length ? (
           list.map((o) => <OrderRow key={o.key} order={o} current={o.key === currentKey} onJump={onJump} liveId={liveId} day={day} />)
         ) : (
-          <li className="py-10 text-center text-sm text-zinc-400">Nada por aquí.</li>
+          <li className="py-10 text-center text-sm text-st-subtle">Nada por aquí.</li>
         )}
       </ul>
     </div>
@@ -471,61 +471,61 @@ function OrdersPanel({
 function OrderRow({ order: o, current, onJump, liveId, day }: { order: ReviewOrder; current: boolean; onJump: (sec: number) => void; liveId: string; day: string }) {
   const type = o.saleType ? SALE_TYPE[o.saleType] ?? o.saleType : null;
   return (
-    <li className={cn("flex flex-col gap-2 px-3 py-2.5", current && "bg-sky-50/70", o.voided && "opacity-60")}>
+    <li className={cn("flex flex-col gap-2 px-3 py-2.5", current && "bg-st-info-soft/70", o.voided && "opacity-60")}>
       <div className="flex items-start gap-2.5">
         {o.sec !== null ? (
           <button
             type="button"
             onClick={() => onJump(o.sec! - 5)}
-            className="mt-0.5 flex h-6 shrink-0 items-center gap-1 rounded-md border border-zinc-200 bg-white px-1.5 font-mono text-[11px] tabular-nums text-zinc-600 hover:border-sky-300 hover:text-sky-700"
+            className="mt-0.5 flex h-6 shrink-0 items-center gap-1 rounded-md border border-st-border bg-st-surface px-1.5 font-mono text-[11px] tabular-nums text-st-subtle hover:border-st-info-line hover:text-st-info-ink"
             title="Ver cuando compró"
           >
             <Play className="h-3 w-3" /> {clock(o.sec)}
           </button>
         ) : (
-          <span className="mt-1 w-14 shrink-0 font-mono text-[11px] tabular-nums text-zinc-400">{formatTime(o.at)}</span>
+          <span className="mt-1 w-14 shrink-0 font-mono text-[11px] tabular-nums text-st-subtle">{formatTime(o.at)}</span>
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             {o.customerHref ? (
-              <Link href={o.customerHref} className="truncate text-sm font-semibold text-zinc-950 hover:underline">
+              <Link href={o.customerHref} className="truncate text-sm font-semibold text-st-ink hover:underline">
                 @{o.username}
               </Link>
             ) : (
-              <span className="truncate text-sm font-semibold text-zinc-950">@{o.username}</span>
+              <span className="truncate text-sm font-semibold text-st-ink">@{o.username}</span>
             )}
-            {o.priceMxn !== null ? <span className="text-sm tabular-nums text-zinc-700">{o.priceMxn ? mxn(o.priceMxn) : "Gratis"}</span> : null}
-            {type ? <span className="text-[11px] text-zinc-400">{type}</span> : null}
+            {o.priceMxn !== null ? <span className="text-sm tabular-nums text-st-text">{o.priceMxn ? mxn(o.priceMxn) : "Gratis"}</span> : null}
+            {type ? <span className="text-[11px] text-st-subtle">{type}</span> : null}
           </div>
-          <span className="text-xs text-zinc-600">
+          <span className="text-xs text-st-subtle">
             {o.product}
             {o.quantity > 1 && !o.fromExport ? ` ×${o.quantity}` : ""}
           </span>
           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            {o.voided ? <Chip tone="border-rose-200 bg-rose-50 text-rose-700">{o.voided}</Chip> : null}
+            {o.voided ? <Chip tone="border-st-live-line bg-st-live-soft text-st-live-ink">{o.voided}</Chip> : null}
             {o.dispatchedAt ? (
-              <Chip tone="border-zinc-200 bg-zinc-50 text-zinc-600">
+              <Chip tone="border-st-border bg-st-hover text-st-subtle">
                 Despachada {o.openToSec !== null ? `en el ${clock(Math.max(0, o.openToSec - 15))}` : `a las ${formatTime(o.dispatchedAt)}`}
               </Chip>
             ) : null}
             {o.mystery.length ? (
-              <Chip tone="border-violet-200 bg-violet-50 text-violet-700">
+              <Chip tone="border-st-info-line bg-st-info-soft text-st-info-ink">
                 <Gift className="h-3 w-3" /> Mystery
               </Chip>
             ) : null}
             {o.packedAt ? (
-              <Chip tone="border-emerald-200 bg-emerald-50 text-emerald-700">
+              <Chip tone="border-st-ok-line bg-st-ok-soft text-st-ok-ink">
                 <Package className="h-3 w-3" /> Empacada
               </Chip>
             ) : null}
             {o.shippedAt ? (
-              <Chip tone="border-emerald-200 bg-emerald-50 text-emerald-700">
+              <Chip tone="border-st-ok-line bg-st-ok-soft text-st-ok-ink">
                 <Truck className="h-3 w-3" /> Enviada{o.tracking ? ` · ${o.tracking}` : ""}
               </Chip>
             ) : !o.voided && !o.fromExport ? (
-              <Chip tone="border-amber-200 bg-amber-50 text-amber-800">Sin enviar</Chip>
+              <Chip tone="border-st-warn-line bg-st-warn-soft text-st-warn-ink">Sin enviar</Chip>
             ) : null}
-            {o.orderNumber ? <span className="font-mono text-[10px] text-zinc-400">#{o.orderNumber}</span> : null}
+            {o.orderNumber ? <span className="font-mono text-[10px] text-st-subtle">#{o.orderNumber}</span> : null}
           </div>
         </div>
         {o.openFromSec !== null ? (
@@ -542,16 +542,16 @@ function OrderRow({ order: o, current, onJump, liveId, day }: { order: ReviewOrd
       {o.mystery.length ? (
         <div className="flex flex-wrap gap-1.5 pl-[4.25rem]">
           {o.mystery.map((m, i) => (
-            <span key={i} className={cn("flex items-center gap-1.5 rounded-md border border-zinc-200 bg-white py-0.5 pl-0.5 pr-2", m.returned && "opacity-50 line-through")}>
+            <span key={i} className={cn("flex items-center gap-1.5 rounded-md border border-st-border bg-st-surface py-0.5 pl-0.5 pr-2", m.returned && "opacity-50 line-through")}>
               {m.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={m.imageUrl} alt="" className="h-8 w-6 rounded object-cover" loading="lazy" />
               ) : null}
               <span className="flex flex-col leading-tight">
-                <span className="text-[11px] font-medium text-zinc-800">{m.name}</span>
-                <span className="font-mono text-[10px] text-zinc-400">{m.code}</span>
+                <span className="text-[11px] font-medium text-st-text">{m.name}</span>
+                <span className="font-mono text-[10px] text-st-subtle">{m.code}</span>
               </span>
-              {m.packed ? <Check className="h-3 w-3 text-emerald-600" /> : null}
+              {m.packed ? <Check className="h-3 w-3 text-st-ok-ink" /> : null}
             </span>
           ))}
         </div>
@@ -578,17 +578,17 @@ function SummaryPanel({ data, onReload }: { data: LiveReview; onReload: () => vo
       setBusy(false);
     }
   };
-  const label = "text-[11px] font-medium uppercase tracking-wide text-zinc-400";
+  const label = "text-[11px] font-medium uppercase tracking-wide text-st-subtle";
   return (
     <div className="flex h-[72vh] flex-col gap-5 overflow-y-auto p-4">
       {d?.summary ? (
         <div className="flex flex-col gap-1">
           <span className={label}>Qué pasó</span>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-700">{d.summary}</p>
-          {d.data.mood ? <span className="text-xs text-zinc-500">Ánimo: {d.data.mood}</span> : null}
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-st-text">{d.summary}</p>
+          {d.data.mood ? <span className="text-xs text-st-subtle">Ánimo: {d.data.mood}</span> : null}
         </div>
       ) : (
-        <p className="text-sm text-zinc-500">{data.kpis.chats ? "Sin resumen todavía." : "Este live fue antes de conectar el chat: no hay resumen de Muse."}</p>
+        <p className="text-sm text-st-subtle">{data.kpis.chats ? "Sin resumen todavía." : "Este live fue antes de conectar el chat: no hay resumen de Muse."}</p>
       )}
       {d?.data.topics.length ? (
         <div className="flex flex-wrap gap-1.5">
@@ -602,13 +602,13 @@ function SummaryPanel({ data, onReload }: { data: LiveReview; onReload: () => vo
         {data.topBuyers.length ? (
           <div className="flex flex-col gap-2">
             <span className={label}>Los que más compraron</span>
-            <ul className="flex flex-col divide-y divide-zinc-100 rounded-lg border border-zinc-200">
+            <ul className="flex flex-col divide-y divide-st-border-soft rounded-lg border border-st-border">
               {data.topBuyers.map((b, i) => (
                 <li key={b.username} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
-                  <span className="truncate font-medium text-zinc-800">
+                  <span className="truncate font-medium text-st-text">
                     {i === 0 ? "👑 " : ""}@{b.username}
                   </span>
-                  <span className="shrink-0 tabular-nums text-zinc-500">
+                  <span className="shrink-0 tabular-nums text-st-subtle">
                     {b.orders} · {mxn(b.mxn)}
                   </span>
                 </li>
@@ -621,7 +621,7 @@ function SummaryPanel({ data, onReload }: { data: LiveReview; onReload: () => vo
             <span className={label}>Los que más hablaron</span>
             <div className="flex flex-wrap gap-1.5">
               {data.topChatters.map((t, i) => (
-                <Chip key={t.username} tone={i === 0 ? "border-amber-200 bg-amber-50 text-amber-800" : undefined}>
+                <Chip key={t.username} tone={i === 0 ? "border-st-warn-line bg-st-warn-soft text-st-warn-ink" : undefined}>
                   @{t.username} · {t.n}
                 </Chip>
               ))}
@@ -635,7 +635,7 @@ function SummaryPanel({ data, onReload }: { data: LiveReview; onReload: () => vo
           <span className={label}>Momentos</span>
           <ul className="flex flex-col gap-1.5">
             {d.data.moments.map((m, i) => (
-              <li key={i} className="flex gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-xs text-zinc-800">
+              <li key={i} className="flex gap-2 rounded-lg border border-st-border/80 bg-st-hover px-3 py-2 text-xs text-st-text">
                 <span>⭐</span>
                 <span className="min-w-0">{m.text}</span>
               </li>
@@ -649,9 +649,9 @@ function SummaryPanel({ data, onReload }: { data: LiveReview; onReload: () => vo
           <span className={label}>Preguntas sin responder</span>
           <ul className="flex flex-col gap-1.5">
             {d.data.openQuestions.map((q, i) => (
-              <li key={i} className="flex flex-col rounded-lg border border-sky-200/80 bg-sky-50/70 px-3 py-2 text-xs">
-                <span className="font-semibold text-sky-900">@{q.username}</span>
-                <span className="text-sky-950">{q.question}</span>
+              <li key={i} className="flex flex-col rounded-lg border border-st-info-line/80 bg-st-info-soft/70 px-3 py-2 text-xs">
+                <span className="font-semibold text-st-info-ink">@{q.username}</span>
+                <span className="text-st-info-ink">{q.question}</span>
               </li>
             ))}
           </ul>
@@ -659,12 +659,12 @@ function SummaryPanel({ data, onReload }: { data: LiveReview; onReload: () => vo
       ) : null}
 
       {data.kpis.chats && !d?.consolidatedAt ? (
-        <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
+        <div className="flex flex-wrap items-center gap-2 border-t border-st-border-soft pt-3">
           <StudioButton size="sm" variant="secondary" disabled={busy} onClick={finish}>
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Generar resumen completo
           </StudioButton>
-          <span className="text-xs text-zinc-500">Resumen final, perfiles y lore de este live (para Muse).</span>
-          {note ? <span className="text-xs text-rose-600">{note}</span> : null}
+          <span className="text-xs text-st-subtle">Resumen final, perfiles y lore de este live (para Muse).</span>
+          {note ? <span className="text-xs text-st-live-ink">{note}</span> : null}
         </div>
       ) : null}
     </div>

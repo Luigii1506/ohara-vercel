@@ -786,14 +786,14 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const total = history.reduce((s, h) => s + (h.card.price ?? 0), 0);
 
   return (
-    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-zinc-50 text-zinc-950">
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-st-hover text-st-ink">
       {/* Barra superior del workspace (alineada a 44px con el resto de Studio) */}
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-zinc-200 bg-white px-4">
+      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-st-border bg-st-surface px-4">
         <div className="flex min-w-0 items-center gap-2">
-          <ScanLine className="h-4 w-4 shrink-0 text-zinc-500" />
+          <ScanLine className="h-4 w-4 shrink-0 text-st-subtle" />
           <select
             aria-label="Cámara"
-            className="h-8 max-w-[220px] cursor-pointer rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-900 transition-colors hover:border-zinc-300 focus-visible:border-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15"
+            className="h-8 max-w-[220px] cursor-pointer rounded-lg border border-st-border bg-st-surface px-2.5 text-xs font-medium text-st-ink transition-colors hover:border-st-subtle/40 focus-visible:border-st-subtle/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-focus/15"
             value={deviceId}
             onChange={(e) => setDeviceId(e.target.value)}
           >
@@ -807,11 +807,11 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
           <button
             type="button"
             onClick={() => (forceNext.current = true)}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-zinc-900 px-3 text-xs font-medium text-white transition-colors hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-st-primary px-3 text-xs font-medium text-st-on-primary transition-colors hover:bg-st-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-focus/15"
           >
             <Camera className="h-3.5 w-3.5" />
             <span>Escanear ya</span>
-            <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium text-zinc-200 sm:inline">
+            <kbd className="hidden rounded bg-st-on-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-st-on-primary/70 sm:inline">
               Espacio
             </kbd>
           </button>
@@ -824,25 +824,25 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                 ? "Lee la carta del recuadro y la pone en grande en el stream con su precio (también con el pedal)"
                 : `Lee la carta del recuadro y la muestra en el stream con su precio ${pedalSeconds} s (también con el pedal)`
             }
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-900 transition-colors hover:border-zinc-300 hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15 disabled:opacity-50"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-st-border bg-st-surface px-3 text-xs font-medium text-st-ink transition-colors hover:border-st-subtle/40 hover:bg-st-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-focus/15 disabled:opacity-50"
           >
-            {pedalMode === "hit" ? <Flame className="h-3.5 w-3.5 text-rose-500" /> : <Send className="h-3.5 w-3.5 text-zinc-500" />}
+            {pedalMode === "hit" ? <Flame className="h-3.5 w-3.5 text-st-live-ink" /> : <Send className="h-3.5 w-3.5 text-st-subtle" />}
             <span>{pedalMode === "hit" ? "¡HIT! al stream" : `Mostrar ${pedalSeconds} s`}</span>
-            <kbd className="hidden rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500 sm:inline">H</kbd>
+            <kbd className="hidden rounded bg-st-muted px-1.5 py-0.5 text-[10px] font-medium text-st-subtle sm:inline">H</kbd>
           </button>
           <span
-            className={`hidden items-center gap-1.5 text-xs md:inline-flex ${pedalReady ? "text-emerald-700" : "text-zinc-400"}`}
+            className={`hidden items-center gap-1.5 text-xs md:inline-flex ${pedalReady ? "text-st-ok-ink" : "text-st-subtle"}`}
             title={pedalReady ? "El pedal (scan_hit) lee la carta y la manda al stream desde esta pestaña" : "Sin conexión con el overlay: el pedal no llega"}
           >
-            <span className={`h-1.5 w-1.5 rounded-full ${pedalReady ? "bg-emerald-500" : "bg-zinc-300"}`} />
+            <span className={`h-1.5 w-1.5 rounded-full ${pedalReady ? "bg-st-ok-dot" : "bg-st-faint/50"}`} />
             Pedal {pedalReady ? "listo" : "sin conexión"}
           </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2 text-xs text-zinc-500">
+        <div className="flex shrink-0 items-center gap-2 text-xs text-st-subtle">
           <span className="hidden sm:inline">
-            Total escaneado: <b className="font-semibold tabular-nums text-zinc-950">{usd(total)}</b>
-            {usdMxn ? <span className="ml-1 tabular-nums text-zinc-400">({mxn(total * usdMxn)})</span> : null}
+            Total escaneado: <b className="font-semibold tabular-nums text-st-ink">{usd(total)}</b>
+            {usdMxn ? <span className="ml-1 tabular-nums text-st-subtle">({mxn(total * usdMxn)})</span> : null}
           </span>
         </div>
       </div>
@@ -853,7 +853,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
           {/* Monitor de cámara */}
           <div className="min-w-0 flex-1">
             <div
-              className="relative mx-auto max-w-full cursor-crosshair overflow-hidden rounded-xl border border-zinc-200 bg-zinc-950 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+              className="relative mx-auto max-w-full cursor-crosshair overflow-hidden rounded-xl border border-st-border bg-black shadow-st-xs"
               // Cámara vertical (celular): el cuadro toma su forma y cabe en la pantalla (78 % del alto).
               style={videoSize && videoSize.h > videoSize.w ? { width: `min(100%, ${((78 * videoSize.w) / videoSize.h).toFixed(2)}vh)` } : undefined}
               title="Clic para poner la zona ahí"
@@ -873,7 +873,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                 style={mirror ? { transform: "scaleX(-1)" } : undefined}
               />
               {camError ? (
-                <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/90 p-6 text-center text-sm text-rose-300">
+                <div className="absolute inset-0 flex items-center justify-center bg-black/90 p-6 text-center text-sm text-red-300">
                   {camError}
                 </div>
               ) : null}
@@ -881,9 +881,9 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                 <div
                   className={`pointer-events-none absolute rounded-lg border-2 transition-colors ${
                     tag?.state === "reading" || tag?.state === "picking"
-                      ? "border-amber-400"
+                      ? "border-st-warn-dot"
                       : tag?.state === "done"
-                        ? "border-emerald-400"
+                        ? "border-st-ok-dot"
                         : "border-dashed border-white/60"
                   }`}
                   style={{ left: `${shownLeft}%`, top: `${boxPct.top}%`, width: `${boxPct.width}%`, height: `${boxPct.height}%` }}
@@ -914,7 +914,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
             {hitNotice ? (
               <div
                 className={`mt-2 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
-                  hitNotice.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"
+                  hitNotice.ok ? "border-st-ok-line bg-st-ok-soft text-st-ok-ink" : "border-st-warn-line bg-st-warn-soft text-st-warn-ink"
                 }`}
               >
                 <span className="min-w-0 truncate">{hitNotice.text}</span>
@@ -923,7 +923,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                 </button>
               </div>
             ) : null}
-            <p className="mt-2 text-xs text-zinc-500">
+            <p className="mt-2 text-xs text-st-subtle">
               Haz clic en cualquier punto del video para centrar el recuadro de lectura donde colocas la carta.
             </p>
           </div>
@@ -931,27 +931,27 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
           {/* Controles + historial */}
           <aside className="flex w-full shrink-0 flex-col gap-4 xl:w-[360px]">
             <ShadowPanel status={embedStatus} shadow={shadow} stats={sampleStats} onMark={markSample} onChoose={() => setShadow((s) => (s ? { ...s, choosing: true } : s))} />
-            <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <div className="flex items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
-                <Layers className="h-3.5 w-3.5 text-zinc-400" />
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Sets que abres</h2>
+            <section className="overflow-hidden rounded-xl border border-st-border bg-st-surface shadow-st-xs">
+              <div className="flex items-center gap-1.5 border-b border-st-border-soft px-4 py-2.5">
+                <Layers className="h-3.5 w-3.5 text-st-subtle" />
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-st-subtle">Sets que abres</h2>
               </div>
               <div className="flex flex-col gap-2 p-4">
                 <div className="flex flex-wrap gap-1.5">
                   {sets.map((code) => (
-                    <span key={code} className="inline-flex h-7 items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 pl-2.5 pr-1 text-xs font-medium tabular-nums text-zinc-900">
+                    <span key={code} className="inline-flex h-7 items-center gap-1 rounded-md border border-st-border bg-st-hover pl-2.5 pr-1 text-xs font-medium tabular-nums text-st-ink">
                       {code}
                       <button
                         type="button"
                         aria-label={`Quitar ${code}`}
                         onClick={() => saveSets(sets.filter((c) => c !== code))}
-                        className="rounded p-0.5 text-zinc-400 hover:bg-zinc-200 hover:text-zinc-700"
+                        className="rounded p-0.5 text-st-subtle hover:bg-st-border hover:text-st-text"
                       >
                         <X className="h-3 w-3" />
                       </button>
                     </span>
                   ))}
-                  {sets.length === 0 ? <span className="text-xs text-zinc-400">Todos los sets</span> : null}
+                  {sets.length === 0 ? <span className="text-xs text-st-subtle">Todos los sets</span> : null}
                 </div>
                 <input
                   value={setDraft}
@@ -961,21 +961,21 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                   }}
                   onBlur={addSet}
                   placeholder="Agregar set (OP19, EB06…) y Enter"
-                  className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus-visible:border-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15"
+                  className="h-8 rounded-lg border border-st-border bg-st-surface px-2.5 text-xs text-st-ink placeholder:text-st-faint focus-visible:border-st-subtle/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-st-focus/15"
                 />
-                <p className="text-[11px] leading-snug text-zinc-400">
+                <p className="text-[11px] leading-snug text-st-subtle">
                   Solo busca en estos sets (más rápido y sin confundir alternas de otros). Si la carta no es de aquí, busca en todos.
                 </p>
               </div>
             </section>
 
-            <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <div className="flex items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
-                <Flame className="h-3.5 w-3.5 text-zinc-400" />
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Pedal</h2>
+            <section className="overflow-hidden rounded-xl border border-st-border bg-st-surface shadow-st-xs">
+              <div className="flex items-center gap-1.5 border-b border-st-border-soft px-4 py-2.5">
+                <Flame className="h-3.5 w-3.5 text-st-subtle" />
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-st-subtle">Pedal</h2>
               </div>
               <div className="flex flex-col gap-2 p-4">
-                <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-100 p-0.5 text-xs font-medium">
+                <div className="grid grid-cols-2 gap-1 rounded-lg bg-st-muted p-0.5 text-xs font-medium">
                   {(
                     [
                       ["card", "Mostrar carta"],
@@ -986,14 +986,14 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                       key={mode}
                       type="button"
                       onClick={() => savePedal({ mode, seconds: pedalSeconds })}
-                      className={`h-7 rounded-md transition-colors ${pedalMode === mode ? "bg-white text-zinc-900 shadow-sm" : "text-zinc-500 hover:text-zinc-800"}`}
+                      className={`h-7 rounded-md transition-colors ${pedalMode === mode ? "bg-st-surface text-st-ink shadow-sm" : "text-st-subtle hover:text-st-text"}`}
                     >
                       {label}
                     </button>
                   ))}
                 </div>
                 {pedalMode === "card" ? (
-                  <div className="flex items-center justify-between gap-2 text-xs text-zinc-600">
+                  <div className="flex items-center justify-between gap-2 text-xs text-st-subtle">
                     <span>Tiempo en pantalla</span>
                     <div className="flex gap-1">
                       {PEDAL_SECONDS.map((sec) => (
@@ -1002,7 +1002,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                           type="button"
                           onClick={() => savePedal({ mode: pedalMode, seconds: sec })}
                           className={`h-7 min-w-[40px] rounded-md border px-2 tabular-nums transition-colors ${
-                            pedalSeconds === sec ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300"
+                            pedalSeconds === sec ? "border-st-primary bg-st-primary text-st-on-primary" : "border-st-border bg-st-surface text-st-text hover:border-st-subtle/40"
                           }`}
                         >
                           {sec} s
@@ -1011,7 +1011,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                     </div>
                   </div>
                 ) : null}
-                <p className="text-[11px] leading-snug text-zinc-400">
+                <p className="text-[11px] leading-snug text-st-subtle">
                   {pedalMode === "card"
                     ? `Al pisar el pedal lee la carta y sale en el stream como «mostrar carta», con su precio, ${pedalSeconds} s; luego se quita sola.`
                     : "Al pisar el pedal lee la carta y sale la escena ¡HIT! (rayos, confeti y valor en pesos, 9 s)."}
@@ -1019,9 +1019,9 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
               </div>
             </section>
 
-            <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <div className="border-b border-zinc-100 px-4 py-2.5">
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Ajustes</h2>
+            <section className="overflow-hidden rounded-xl border border-st-border bg-st-surface shadow-st-xs">
+              <div className="border-b border-st-border-soft px-4 py-2.5">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-st-subtle">Ajustes</h2>
               </div>
               <div className="flex flex-col gap-1 p-4 text-sm">
                 <Toggle label="Leer antes (al quedarse quieta, sin mandarla)" on={auto} set={setAuto} />
@@ -1032,10 +1032,10 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                   label={overlayToken ? "Mandar al overlay del stream" : "Mandar al overlay (falta LIVE_OVERLAY_TOKEN)"}
                   on={toOverlay && Boolean(overlayToken)}
                   set={(v) => overlayToken && setToOverlay(v)}
-                  icon={<Send className="h-3.5 w-3.5 text-zinc-400" />}
+                  icon={<Send className="h-3.5 w-3.5 text-st-subtle" />}
                 />
                 <Toggle label="Carta acostada (horizontal)" on={zone.landscape} set={(v) => setZone((z) => ({ ...z, landscape: v }))} />
-                <div className="mt-3 flex flex-col gap-2.5 border-t border-zinc-100 pt-3">
+                <div className="mt-3 flex flex-col gap-2.5 border-t border-st-border-soft pt-3">
                   <Slider label="Zona: tamaño" value={zone.size} min={0.3} max={1} step={0.02} onChange={(v) => setZone((z) => ({ ...z, size: v }))} />
                   <Slider label="Zona: horizontal" value={zone.cx} min={0} max={1} step={0.01} onChange={(v) => setZone((z) => ({ ...z, cx: mirror ? 1 - v : v }))} display={mirror ? 1 - zone.cx : zone.cx} />
                   <Slider label="Zona: vertical" value={zone.cy} min={0} max={1} step={0.01} onChange={(v) => setZone((z) => ({ ...z, cy: v }))} />
@@ -1043,50 +1043,50 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
               </div>
             </section>
 
-            <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <div className="flex items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
-                <Eye className="h-3.5 w-3.5 text-zinc-400" />
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Detector</h2>
+            <section className="overflow-hidden rounded-xl border border-st-border bg-st-surface shadow-st-xs">
+              <div className="flex items-center gap-1.5 border-b border-st-border-soft px-4 py-2.5">
+                <Eye className="h-3.5 w-3.5 text-st-subtle" />
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-st-subtle">Detector</h2>
               </div>
               <div className="flex flex-col gap-2 p-4 text-xs">
                 <Meter label="Movimiento" value={meter.motion} threshold={stillT} hint="debajo de la línea = quieta" />
                 <Meter label="Cambio vs. lo último reconocido" value={meter.change} threshold={changeT} hint="arriba de la línea = algo nuevo" />
-                <div className="mt-2 flex flex-col gap-2.5 border-t border-zinc-100 pt-3">
+                <div className="mt-2 flex flex-col gap-2.5 border-t border-st-border-soft pt-3">
                   <Slider label="Quieta si el movimiento es menor a" value={stillT} min={0.005} max={0.1} step={0.005} onChange={setStillT} />
                   <Slider label="Nuevo si cambió más de" value={changeT} min={0.02} max={0.3} step={0.01} onChange={setChangeT} />
                 </div>
               </div>
             </section>
 
-            <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-2.5">
-                <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                  Salieron <span className="tabular-nums text-zinc-400">({history.length})</span>
+            <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-st-border bg-st-surface shadow-st-xs">
+              <div className="flex items-center justify-between border-b border-st-border-soft px-4 py-2.5">
+                <h2 className="text-xs font-semibold uppercase tracking-wide text-st-subtle">
+                  Salieron <span className="tabular-nums text-st-subtle">({history.length})</span>
                 </h2>
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-sm font-semibold tabular-nums text-emerald-700">{usd(total)}</span>
-                  {usdMxn ? <span className="text-[11px] tabular-nums text-zinc-400">{mxn(total * usdMxn)}</span> : null}
+                  <span className="text-sm font-semibold tabular-nums text-st-ok-ink">{usd(total)}</span>
+                  {usdMxn ? <span className="text-[11px] tabular-nums text-st-subtle">{mxn(total * usdMxn)}</span> : null}
                 </div>
               </div>
-              <ul className="flex max-h-[380px] flex-col divide-y divide-zinc-100 overflow-y-auto p-1.5 text-sm">
+              <ul className="flex max-h-[380px] flex-col divide-y divide-st-border-soft overflow-y-auto p-1.5 text-sm">
                 {history.map((h) => (
                   <li key={`${h.card.id}-${h.at}`}>
                     <button
                       type="button"
                       onClick={() => showFinal(h.card, [], 0)}
-                      className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-zinc-50"
+                      className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors hover:bg-st-hover"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={h.card.imageUrl ?? ""} alt="" className="h-11 w-auto rounded border border-zinc-200/80" />
+                      <img src={h.card.imageUrl ?? ""} alt="" className="h-11 w-auto rounded border border-st-border/80" />
                       <div className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-sm font-medium text-zinc-950">{h.card.name}</span>
-                        <span className="truncate text-[11px] text-zinc-500">
+                        <span className="truncate text-sm font-medium text-st-ink">{h.card.name}</span>
+                        <span className="truncate text-[11px] text-st-subtle">
                           {h.card.code} · {h.card.alternateArt ?? "Normal"}
                         </span>
                       </div>
                       <span
                         className={`shrink-0 text-sm font-semibold tabular-nums ${
-                          h.card.price && h.card.price >= HIT_USD ? "text-amber-600" : "text-zinc-700"
+                          h.card.price && h.card.price >= HIT_USD ? "text-st-warn-ink" : "text-st-text"
                         }`}
                       >
                         {h.card.price !== null ? usd(h.card.price) : "—"}
@@ -1095,7 +1095,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                   </li>
                 ))}
                 {history.length === 0 ? (
-                  <li className="px-4 py-8 text-center text-xs text-zinc-400">
+                  <li className="px-4 py-8 text-center text-xs text-st-subtle">
                     Pon una carta dentro del recuadro y déjala quieta un momento.
                   </li>
                 ) : null}
@@ -1119,15 +1119,15 @@ function PriceTag({
 }) {
   if (tag.state === "error") {
     return (
-      <div className="rounded-2xl border border-red-400/40 bg-black/80 p-3 text-sm text-red-200 backdrop-blur">
+      <div className="rounded-2xl border border-st-live-dot/40 bg-black/80 p-3 text-sm text-red-200 backdrop-blur">
         {tag.message}
       </div>
     );
   }
   if (tag.state === "reading" || tag.state === "picking") {
     return (
-      <div className="flex flex-col gap-1 rounded-2xl border border-amber-400/40 bg-black/80 p-3 backdrop-blur">
-        <span className="flex items-center gap-2 text-sm font-semibold text-amber-300">
+      <div className="flex flex-col gap-1 rounded-2xl border border-st-warn-dot/40 bg-black/80 p-3 backdrop-blur">
+        <span className="flex items-center gap-2 text-sm font-semibold text-st-warn-dot">
           <Loader2 className="h-4 w-4 animate-spin" />
           {tag.state === "reading" ? "Leyendo carta…" : tag.name ?? "Carta"}
         </span>
@@ -1143,7 +1143,7 @@ function PriceTag({
   return (
     <div
       className={`animate-in fade-in slide-in-from-left-2 flex flex-col gap-2 rounded-2xl border bg-black/85 p-3 shadow-2xl backdrop-blur duration-300 ${
-        hit ? "border-amber-400 shadow-amber-500/30" : "border-white/20"
+        hit ? "border-st-warn-dot shadow-amber-500/30" : "border-white/20"
       }`}
     >
       <div className="flex gap-3">
@@ -1151,7 +1151,7 @@ function PriceTag({
         <img src={card.imageUrl ?? ""} alt="" className="h-24 w-auto rounded-md" />
         <div className="flex min-w-0 flex-col">
           {hit ? (
-            <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-400">
+            <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-st-warn-dot">
               <Sparkles className="h-3 w-3" /> Hit
             </span>
           ) : null}
@@ -1168,7 +1168,7 @@ function PriceTag({
       <div className="flex flex-col">
         {card.price !== null ? (
           <>
-            <span className={`text-3xl font-black leading-none ${hit ? "text-amber-300" : "text-emerald-400"}`}>
+            <span className={`text-3xl font-black leading-none ${hit ? "text-st-warn-dot" : "text-st-ok-dot"}`}>
               {usd(card.price)}
             </span>
             {usdMxn ? <span className="text-sm text-white/70">≈ {mxn(card.price * usdMxn)}</span> : null}
@@ -1186,7 +1186,7 @@ function PriceTag({
                 key={v.id}
                 onClick={() => onPick(v)}
                 title={`${v.code} · ${v.alternateArt ?? "Normal"} · ${v.price !== null ? usd(v.price) : "sin precio"}`}
-                className={`overflow-hidden rounded border ${v.id === card.id ? "border-emerald-400" : "border-white/10 opacity-70 hover:opacity-100"}`}
+                className={`overflow-hidden rounded border ${v.id === card.id ? "border-st-ok-dot" : "border-white/10 opacity-70 hover:opacity-100"}`}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={v.imageUrl ?? ""} alt="" className="h-10 w-auto" />
@@ -1203,11 +1203,11 @@ function PriceTag({
 function Toggle({ label, on, set, icon }: { label: string; on: boolean; set: (v: boolean) => void; icon?: React.ReactNode }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3 py-1.5">
-      <span className="flex items-center gap-1.5 text-[13px] text-zinc-700">
+      <span className="flex items-center gap-1.5 text-[13px] text-st-text">
         {icon}
         {label}
       </span>
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-4 w-4 rounded accent-zinc-900" />
+      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-4 w-4 rounded accent-st-ink" />
     </label>
   );
 }
@@ -1232,11 +1232,11 @@ function Slider({
   const shown = display ?? value;
   return (
     <label className="flex flex-col gap-1">
-      <span className="flex justify-between text-xs text-zinc-600">
+      <span className="flex justify-between text-xs text-st-subtle">
         <span>{label}</span>
-        <span className="font-medium tabular-nums text-zinc-900">{shown.toFixed(3)}</span>
+        <span className="font-medium tabular-nums text-st-ink">{shown.toFixed(3)}</span>
       </span>
-      <input type="range" min={min} max={max} step={step} value={shown} onChange={(e) => onChange(Number(e.target.value))} className="accent-zinc-900" />
+      <input type="range" min={min} max={max} step={step} value={shown} onChange={(e) => onChange(Number(e.target.value))} className="accent-st-ink" />
     </label>
   );
 }
@@ -1245,15 +1245,15 @@ function Meter({ label, value, threshold, hint }: { label: string; value: number
   const scale = 0.3;
   return (
     <div className="flex flex-col gap-1 py-1">
-      <span className="flex justify-between text-xs text-zinc-600">
+      <span className="flex justify-between text-xs text-st-subtle">
         <span>{label}</span>
-        <span className="font-medium tabular-nums text-zinc-900">{value.toFixed(3)}</span>
+        <span className="font-medium tabular-nums text-st-ink">{value.toFixed(3)}</span>
       </span>
-      <div className="relative h-2 overflow-hidden rounded-full bg-zinc-100">
-        <div className="h-full bg-zinc-900 transition-[width] duration-100" style={{ width: `${Math.min(100, (value / scale) * 100)}%` }} />
-        <div className="absolute top-0 h-full w-0.5 bg-amber-500" style={{ left: `${Math.min(100, (threshold / scale) * 100)}%` }} />
+      <div className="relative h-2 overflow-hidden rounded-full bg-st-muted">
+        <div className="h-full bg-st-primary transition-[width] duration-100" style={{ width: `${Math.min(100, (value / scale) * 100)}%` }} />
+        <div className="absolute top-0 h-full w-0.5 bg-st-warn-dot" style={{ left: `${Math.min(100, (threshold / scale) * 100)}%` }} />
       </div>
-      <span className="text-[11px] text-zinc-400">{hint}</span>
+      <span className="text-[11px] text-st-subtle">{hint}</span>
     </div>
   );
 }
@@ -1292,15 +1292,15 @@ function ShadowPanel({
       ].filter((c, i, all) => all.findIndex((o) => o.id === c.id) === i)
     : [];
   return (
-    <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-      <div className="flex items-center gap-1.5 border-b border-zinc-100 px-4 py-2.5">
-        <Fingerprint className="h-3.5 w-3.5 text-zinc-400" />
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Huella de imagen</h2>
+    <section className="overflow-hidden rounded-xl border border-st-border bg-st-surface shadow-st-xs">
+      <div className="flex items-center gap-1.5 border-b border-st-border-soft px-4 py-2.5">
+        <Fingerprint className="h-3.5 w-3.5 text-st-subtle" />
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-st-subtle">Huella de imagen</h2>
       </div>
-      <div className="flex flex-col gap-2.5 p-4 text-xs text-zinc-600">
+      <div className="flex flex-col gap-2.5 p-4 text-xs text-st-subtle">
         {status.phase === "loading" ? (
           <span className="inline-flex items-center gap-1.5">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-zinc-400" />
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-st-subtle" />
             Descargando el modelo (solo la primera vez){status.pct !== null ? ` · ${status.pct}%` : "…"}
           </span>
         ) : status.phase === "building" ? (
@@ -1308,40 +1308,40 @@ function ShadowPanel({
             <span className="tabular-nums">
               Preparando huellas de cartas US {status.done.toLocaleString("es-MX")} / {status.total.toLocaleString("es-MX")}
             </span>
-            <div className="h-1 overflow-hidden rounded-full bg-zinc-100">
-              <div className="h-full bg-zinc-900 transition-[width]" style={{ width: `${Math.min(100, (100 * status.done) / Math.max(1, status.total))}%` }} />
+            <div className="h-1 overflow-hidden rounded-full bg-st-muted">
+              <div className="h-full bg-st-primary transition-[width]" style={{ width: `${Math.min(100, (100 * status.done) / Math.max(1, status.total))}%` }} />
             </div>
           </div>
         ) : status.phase === "ready" ? (
           <span className="tabular-nums">
             Lista · {status.cards.toLocaleString("es-MX")} cartas US ·{" "}
-            {status.device === "webgpu" ? "tarjeta gráfica" : <span className="text-amber-700">procesador (lento)</span>}
+            {status.device === "webgpu" ? "tarjeta gráfica" : <span className="text-st-warn-ink">procesador (lento)</span>}
           </span>
         ) : (
-          <span className="text-rose-600">No cargó: {status.message}</span>
+          <span className="text-st-live-ink">No cargó: {status.message}</span>
         )}
 
         {shadow ? (
-          <div className="flex flex-col gap-2 rounded-lg border border-zinc-100 bg-zinc-50/70 p-3">
+          <div className="flex flex-col gap-2 rounded-lg border border-st-border-soft bg-st-hover/70 p-3">
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-[11px] text-zinc-400">Huella</span>
+                <span className="text-[11px] text-st-subtle">Huella</span>
                 {best ? (
-                  <span className="truncate font-medium text-zinc-900">
-                    {best.card.code} {best.card.alt ? <span className="font-normal text-zinc-500">· {best.card.alt}</span> : null}
+                  <span className="truncate font-medium text-st-ink">
+                    {best.card.code} {best.card.alt ? <span className="font-normal text-st-subtle">· {best.card.alt}</span> : null}
                   </span>
                 ) : (
-                  <span className="text-zinc-400">sin resultado</span>
+                  <span className="text-st-subtle">sin resultado</span>
                 )}
                 {best ? (
-                  <span className="tabular-nums text-[11px] text-zinc-500">
+                  <span className="tabular-nums text-[11px] text-st-subtle">
                     {best.raw.toFixed(3)} · margen {margin !== null ? margin.toFixed(3) : "—"} · {Math.round(shadow.ms)} ms
                     {shadow.rectified ? "" : " · sin enderezar"}
                   </span>
                 ) : null}
                 {pick ? (
                   <span
-                    className={`w-fit rounded px-1.5 py-0.5 text-[10px] font-medium ${pick.sure ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}
+                    className={`w-fit rounded px-1.5 py-0.5 text-[10px] font-medium ${pick.sure ? "bg-st-ok-soft text-st-ok-ink" : "bg-st-warn-soft text-st-warn-ink"}`}
                   >
                     {pick.sure ? "Versión segura" : "Versión por confirmar"} · {VERSION_METHOD[pick.method]}
                     {!pick.sure && pick.alternatives.length
@@ -1351,38 +1351,38 @@ function ShadowPanel({
                 ) : null}
               </div>
               <div className="flex shrink-0 flex-col items-end gap-0.5">
-                <span className="text-[11px] text-zinc-400">Claude</span>
-                <span className="font-medium text-zinc-900">{shadow.llmCode}</span>
+                <span className="text-[11px] text-st-subtle">Claude</span>
+                <span className="font-medium text-st-ink">{shadow.llmCode}</span>
                 {best ? (
-                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${agree ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
+                  <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${agree ? "bg-st-ok-soft text-st-ok-ink" : "bg-st-warn-soft text-st-warn-ink"}`}>
                     {agree ? "Igual" : "Distinto"}
                   </span>
                 ) : null}
               </div>
             </div>
             {shadow.verdict ? (
-              <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700">
+              <span className="inline-flex items-center gap-1 text-[11px] text-st-ok-ink">
                 <Check className="h-3 w-3" /> Guardado {shadow.verdict === "ok" ? "(era la de Claude)" : "(era otra)"}
               </span>
             ) : shadow.choosing ? (
               <div className="flex flex-col gap-1.5">
-                <span className="text-[11px] text-zinc-500">¿Cuál era?</span>
+                <span className="text-[11px] text-st-subtle">¿Cuál era?</span>
                 <div className="flex flex-wrap gap-1">
                   {choices.map((c) => (
                     <button
                       key={c.id}
                       type="button"
                       onClick={() => onMark(c.id, c.id === shadow.llmCardId ? "ok" : "wrong")}
-                      className="h-7 rounded-md border border-zinc-200 bg-white px-2 text-[11px] text-zinc-800 hover:border-zinc-300"
+                      className="h-7 rounded-md border border-st-border bg-st-surface px-2 text-[11px] text-st-text hover:border-st-subtle/40"
                     >
                       {c.code}
-                      {c.label ? <span className="text-zinc-400"> · {c.label}</span> : null}
+                      {c.label ? <span className="text-st-subtle"> · {c.label}</span> : null}
                     </button>
                   ))}
                   <button
                     type="button"
                     onClick={() => onMark(null, "wrong")}
-                    className="h-7 rounded-md border border-zinc-200 bg-white px-2 text-[11px] text-zinc-500 hover:border-zinc-300"
+                    className="h-7 rounded-md border border-st-border bg-st-surface px-2 text-[11px] text-st-subtle hover:border-st-subtle/40"
                   >
                     Ninguna
                   </button>
@@ -1393,14 +1393,14 @@ function ShadowPanel({
                 <button
                   type="button"
                   onClick={() => onMark(shadow.llmCardId, "ok")}
-                  className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-zinc-900 text-[11px] font-medium text-white hover:bg-zinc-800"
+                  className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md bg-st-primary text-[11px] font-medium text-st-on-primary hover:bg-st-primary-hover"
                 >
                   <Check className="h-3 w-3" /> Claude acertó
                 </button>
                 <button
                   type="button"
                   onClick={onChoose}
-                  className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-zinc-200 bg-white text-[11px] font-medium text-zinc-800 hover:border-zinc-300"
+                  className="inline-flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-st-border bg-st-surface text-[11px] font-medium text-st-text hover:border-st-subtle/40"
                 >
                   <X className="h-3 w-3" /> Era otra
                 </button>
@@ -1410,11 +1410,11 @@ function ShadowPanel({
         ) : null}
 
         {stats && stats.total > 0 ? (
-          <span className="tabular-nums text-[11px] text-zinc-500">
+          <span className="tabular-nums text-[11px] text-st-subtle">
             Revisadas {stats.total}: huella acertó {stats.embedOk}/{stats.withEmbed} · Claude {stats.llmOk}/{stats.total}
           </span>
         ) : null}
-        <p className="text-[11px] leading-snug text-zinc-400">
+        <p className="text-[11px] leading-snug text-st-subtle">
           Con «Huella primero» la carta sale al instante si la huella está segura; si duda, sale lo de Claude. Marca
           ✓/✗ para medir cuál acierta más con tu cámara.
         </p>

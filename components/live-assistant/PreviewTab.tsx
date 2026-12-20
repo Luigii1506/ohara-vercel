@@ -53,7 +53,7 @@ export default function PreviewTab() {
             options={TOOLS.map((t) => ({ value: t.key, label: t.label }))}
           />
         </div>
-        <p className="block text-xs text-zinc-600">{current.help}</p>
+        <p className="block text-xs text-st-subtle">{current.help}</p>
         <form
           className="flex flex-col gap-2 sm:flex-row"
           onSubmit={(e) => {
@@ -77,7 +77,7 @@ export default function PreviewTab() {
           description={`${number(result.chars)} caracteres · ${(result.ms / 1000).toFixed(1)} s`}
           action={<CopyButton text={result.text} />}
         >
-          <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-zinc-200/80 bg-zinc-50 p-3 font-mono text-xs leading-relaxed text-zinc-800">
+          <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-st-border/80 bg-st-hover p-3 font-mono text-xs leading-relaxed text-st-text">
             {result.text}
           </pre>
         </Card>

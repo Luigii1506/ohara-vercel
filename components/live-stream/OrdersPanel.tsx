@@ -143,7 +143,7 @@ const byQueue = (a: Order, b: Order) =>
   a.createdAt.localeCompare(b.createdAt) ||
   a.id - b.id;
 
-const card = "overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]";
+const card = "overflow-hidden rounded-xl border border-st-border bg-st-surface shadow-st-xs";
 
 export function OrdersTab({
   orders,
@@ -199,12 +199,12 @@ export function OrdersTab({
           stats={{ orders: sold.length, total: totalLabel }}
         />
       ) : (
-        <p className="flex items-baseline gap-3 px-1 text-sm text-slate-500">
+        <p className="flex items-baseline gap-3 px-1 text-sm text-st-subtle">
           <span>
-            <b className="tabular-nums text-slate-900">{sold.length}</b> órdenes
+            <b className="tabular-nums text-st-ink">{sold.length}</b> órdenes
           </span>
-          {totalLabel && <b className="tabular-nums text-slate-900">{totalLabel}</b>}
-          <span className="text-xs text-slate-400">· live pasado</span>
+          {totalLabel && <b className="tabular-nums text-st-ink">{totalLabel}</b>}
+          <span className="text-xs text-st-subtle">· live pasado</span>
         </p>
       )}
 
@@ -236,7 +236,7 @@ export function OrdersTab({
             onClick={() => setShowVips(true)}
             title="VIPs: sus compras se saltan la fila"
           >
-            <Crown className="h-3.5 w-3.5 text-amber-500" />
+            <Crown className="h-3.5 w-3.5 text-st-warn-ink" />
             <span className="tabular-nums">{activeVips}</span>
           </StudioButton>
           <StudioIconButton
@@ -271,7 +271,7 @@ export function OrdersTab({
           />
           {/* En PENDING pero fuera de la fila (ej. cancelada en Palmstreet): no se arrastran. */}
           {visible.some((order) => order.queuePosition === null) ? (
-            <ol className="divide-y divide-slate-100 border-t border-slate-100">
+            <ol className="divide-y divide-st-border-soft border-t border-st-border-soft">
               {visible
                 .filter((order) => order.queuePosition === null)
                 .map((order) => (
@@ -283,7 +283,7 @@ export function OrdersTab({
           ) : null}
         </div>
       ) : (
-        <ol className={`${card} divide-y divide-slate-100`}>
+        <ol className={`${card} divide-y divide-st-border-soft`}>
           {visible.map((order) => (
             <li key={order.id}>
               <OrderRow order={order} act={act} busy={busy} onOpen={onOpen} showStatus={filter === "all"} />
@@ -305,7 +305,7 @@ export function OrdersTab({
               type="button"
               disabled={busy === "shoutout-sub"}
               onClick={() => act({ action: "shoutout_test", kind: "sub" }, "shoutout-sub")}
-              className="font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-40"
+              className="font-semibold text-st-subtle hover:text-st-ink disabled:opacity-40"
             >
               ⭐ Suscripción
             </button>
@@ -313,7 +313,7 @@ export function OrdersTab({
               type="button"
               disabled={busy === "shoutout-tip"}
               onClick={() => act({ action: "shoutout_test", kind: "tip" }, "shoutout-tip")}
-              className="font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-40"
+              className="font-semibold text-st-subtle hover:text-st-ink disabled:opacity-40"
             >
               💸 Propina
             </button>
@@ -362,18 +362,18 @@ function NowCard({
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <Avatar name={head.username} url={head.avatarUrl} size={44} />
             <div className="flex min-w-0 flex-col">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600">Turno actual</span>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-st-ok-ink">Turno actual</span>
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className="truncate text-base font-semibold tracking-tight text-zinc-950">{head.username}</span>
-                {head.vip && <Crown className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" />}
+                <span className="truncate text-base font-semibold tracking-tight text-st-ink">{head.username}</span>
+                {head.vip && <Crown className="h-3.5 w-3.5 shrink-0 fill-st-warn-dot text-st-warn-ink" />}
               </span>
-              <span className="truncate text-xs text-zinc-500">
-                {head.quantity > 1 && <b className="font-semibold text-zinc-700">{head.quantity}× </b>}
+              <span className="truncate text-xs text-st-subtle">
+                {head.quantity > 1 && <b className="font-semibold text-st-text">{head.quantity}× </b>}
                 {head.productName}
               </span>
               {following && (
-                <span className="mt-0.5 truncate text-[11px] text-zinc-400">
-                  Sigue <b className="font-medium text-zinc-600">{following.username}</b>
+                <span className="mt-0.5 truncate text-[11px] text-st-subtle">
+                  Sigue <b className="font-medium text-st-subtle">{following.username}</b>
                   {following.vip && " 👑"}
                 </span>
               )}
@@ -381,8 +381,8 @@ function NowCard({
           </div>
         ) : (
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Turno actual</span>
-            <span className="text-base font-semibold tracking-tight text-zinc-300">Fila vacía</span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-st-subtle">Turno actual</span>
+            <span className="text-base font-semibold tracking-tight text-st-faint">Fila vacía</span>
           </div>
         )}
         <div className="flex items-center gap-1.5">
@@ -409,18 +409,18 @@ function NowCard({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 bg-zinc-50/70 px-4 py-2 text-xs text-zinc-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-st-border-soft bg-st-hover/70 px-4 py-2 text-xs text-st-subtle">
         <span className="flex items-baseline gap-2.5">
           <span>
-            <b className="font-semibold tabular-nums text-zinc-900">{queue.total}</b> en fila
+            <b className="font-semibold tabular-nums text-st-ink">{queue.total}</b> en fila
           </span>
           <span>
-            <b className="font-semibold tabular-nums text-zinc-900">{stats.orders}</b> órd.
+            <b className="font-semibold tabular-nums text-st-ink">{stats.orders}</b> órd.
           </span>
-          {stats.total && <b className="font-semibold tabular-nums text-zinc-900">{stats.total}</b>}
+          {stats.total && <b className="font-semibold tabular-nums text-st-ink">{stats.total}</b>}
         </span>
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-500" title="Cambia la vista de la fila desde el botón «En OBS» arriba">
-          <span className={`h-1.5 w-1.5 rounded-full ${view !== "off" || boardOn ? "bg-emerald-500" : "bg-zinc-300"}`} />
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-st-subtle" title="Cambia la vista de la fila desde el botón «En OBS» arriba">
+          <span className={`h-1.5 w-1.5 rounded-full ${view !== "off" || boardOn ? "bg-st-ok-dot" : "bg-st-faint/50"}`} />
           OBS: {obsLabel}
         </span>
       </div>
@@ -429,9 +429,9 @@ function NowCard({
 }
 
 const STATUS_TEXT: Record<LiveStreamOrderStatusValue, string> = {
-  PENDING: "text-amber-600",
-  OPENED: "text-emerald-600",
-  REJECTED: "text-slate-400",
+  PENDING: "text-st-warn-ink",
+  OPENED: "text-st-ok-ink",
+  REJECTED: "text-st-subtle",
 };
 
 function OrderRow({
@@ -466,7 +466,7 @@ function OrderRow({
         {dragHandle ?? <span className="w-1" />}
         {position !== undefined && (
           <span
-            className={`w-5 shrink-0 text-center text-xs font-bold tabular-nums ${position === 1 ? "text-emerald-600" : "text-slate-400"}`}
+            className={`w-5 shrink-0 text-center text-xs font-bold tabular-nums ${position === 1 ? "text-st-ok-ink" : "text-st-subtle"}`}
           >
             {position}
           </span>
@@ -480,13 +480,13 @@ function OrderRow({
           <Avatar name={order.username} url={order.avatarUrl} size={36} />
           <span className="flex min-w-0 flex-col">
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className={`truncate font-semibold text-slate-900 ${order.status === "REJECTED" ? "line-through" : ""}`}>
+              <span className={`truncate font-semibold text-st-ink ${order.status === "REJECTED" ? "line-through" : ""}`}>
                 {order.username}
               </span>
-              {order.vip && <Crown className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" />}
+              {order.vip && <Crown className="h-3.5 w-3.5 shrink-0 fill-st-warn-dot text-st-warn-ink" />}
               {voided && (
                 <span
-                  className="shrink-0 text-[11px] font-semibold text-red-600"
+                  className="shrink-0 text-[11px] font-semibold text-st-live-ink"
                   title={`Palmstreet: ${[order.platformStatus, order.paymentStatus].filter(Boolean).join(" / ")}`}
                 >
                   cancelada
@@ -498,17 +498,17 @@ function OrderRow({
                 </span>
               )}
             </span>
-            <span className="truncate text-sm text-slate-500">
-              {order.quantity > 1 && <b className="font-semibold text-slate-700">{order.quantity}× </b>}
+            <span className="truncate text-sm text-st-subtle">
+              {order.quantity > 1 && <b className="font-semibold text-st-text">{order.quantity}× </b>}
               {order.productName}
               {price && <span className="sm:hidden"> · {price}</span>}
             </span>
-            {order.note && !editingNote && <span className="truncate text-xs italic text-slate-400">“{order.note}”</span>}
+            {order.note && !editingNote && <span className="truncate text-xs italic text-st-subtle">“{order.note}”</span>}
           </span>
         </button>
         <span className="hidden shrink-0 flex-col items-end sm:flex">
-          {price && <span className="text-sm font-semibold tabular-nums text-slate-700">{price}</span>}
-          <span className="text-xs tabular-nums text-slate-400">{timeOf(order.createdAt).slice(0, 5)}</span>
+          {price && <span className="text-sm font-semibold tabular-nums text-st-text">{price}</span>}
+          <span className="text-xs tabular-nums text-st-subtle">{timeOf(order.createdAt).slice(0, 5)}</span>
         </span>
         {order.status === "PENDING" && (
           <button
@@ -517,7 +517,7 @@ function OrderRow({
             onClick={() => setStatus("OPENED")}
             title="Despachar esta orden"
             aria-label={`Despachar la orden de ${order.username}`}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-slate-400 ring-1 ring-slate-200 hover:bg-emerald-50 hover:text-emerald-700 hover:ring-emerald-200 disabled:opacity-40"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-st-subtle ring-1 ring-st-border hover:bg-st-ok-soft hover:text-st-ok-ink hover:ring-st-ok-line disabled:opacity-40"
           >
             <Check className="h-4 w-4" />
           </button>
@@ -592,14 +592,14 @@ function RowMenu({
     fn();
   };
   const item =
-    "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-40";
+    "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm text-st-text hover:bg-st-muted disabled:opacity-40";
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
           aria-label={`Más opciones de la orden de ${order.username}`}
-          className="grid h-9 w-8 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          className="grid h-9 w-8 shrink-0 place-items-center rounded-full text-st-subtle hover:bg-st-muted hover:text-st-text"
         >
           <MoreHorizontal className="h-4 w-4" />
         </button>
@@ -607,25 +607,25 @@ function RowMenu({
       <PopoverContent align="end" className="w-52 rounded-2xl p-1.5">
         {order.status === "PENDING" ? (
           <button type="button" disabled={disabled} onClick={run(() => onStatus("REJECTED"))} className={item}>
-            <X className="h-4 w-4 text-slate-400" /> Rechazar
+            <X className="h-4 w-4 text-st-subtle" /> Rechazar
           </button>
         ) : (
           <button type="button" disabled={disabled} onClick={run(() => onStatus("PENDING"))} className={item}>
-            <RotateCcw className="h-4 w-4 text-slate-400" /> Regresar a la fila
+            <RotateCcw className="h-4 w-4 text-st-subtle" /> Regresar a la fila
           </button>
         )}
         <button type="button" disabled={vipBusy} onClick={run(onVip)} className={item}>
-          <Crown className={`h-4 w-4 ${order.vip ? "fill-amber-400 text-amber-500" : "text-slate-400"}`} />
+          <Crown className={`h-4 w-4 ${order.vip ? "fill-st-warn-dot text-st-warn-ink" : "text-st-subtle"}`} />
           {order.vip ? "Quitar VIP" : "Hacer VIP"}
         </button>
         <button type="button" disabled={disabled} onClick={run(onNote)} className={item}>
-          <MessageSquare className="h-4 w-4 text-slate-400" /> {order.note ? "Editar nota" : "Agregar nota"}
+          <MessageSquare className="h-4 w-4 text-st-subtle" /> {order.note ? "Editar nota" : "Agregar nota"}
         </button>
         <button type="button" onClick={run(onOpen)} className={item}>
-          <ReceiptText className="h-4 w-4 text-slate-400" /> Ver la orden
+          <ReceiptText className="h-4 w-4 text-st-subtle" /> Ver la orden
         </button>
         <Link href={customerHrefForViewer(order)} className={item}>
-          <UserRound className="h-4 w-4 text-slate-400" /> Ver cliente
+          <UserRound className="h-4 w-4 text-st-subtle" /> Ver cliente
         </Link>
       </PopoverContent>
     </Popover>
@@ -672,7 +672,7 @@ function SortableQueue({
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ol className="divide-y divide-slate-100">
+        <ol className="divide-y divide-st-border-soft">
           {ids.map((id, index) => (
             <SortableOrderRow
               key={id}
@@ -712,7 +712,7 @@ function SortableOrderRow({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`bg-white ${isDragging ? "relative z-10 rounded-2xl shadow-xl ring-1 ring-slate-900/10" : ""}`}
+      className={`bg-st-surface ${isDragging ? "relative z-10 rounded-2xl shadow-xl ring-1 ring-st-focus/10" : ""}`}
     >
       <OrderRow
         order={order}
@@ -729,7 +729,7 @@ function SortableOrderRow({
               {...listeners}
               aria-label={`Mover la orden de ${order.username}`}
               title="Arrastra para mover"
-              className="grid h-9 w-6 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-slate-300 hover:bg-slate-100 hover:text-slate-600 active:cursor-grabbing"
+              className="grid h-9 w-6 shrink-0 cursor-grab touch-none place-items-center rounded-lg text-st-faint hover:bg-st-muted hover:text-st-subtle active:cursor-grabbing"
             >
               <GripVertical className="h-4 w-4" />
             </button>
@@ -860,7 +860,7 @@ export default function LiveOrdersPanel() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-st-subtle">
           {data?.queue.liveId ? `Live ${data.queue.liveId.slice(0, 10)}…` : "Sin live detectado"}
         </span>
         <button
@@ -870,7 +870,7 @@ export default function LiveOrdersPanel() {
             setSoundOn((on) => !on);
           }}
           className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-            soundOn ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"
+            soundOn ? "bg-st-primary text-st-on-primary" : "bg-st-surface text-st-subtle ring-1 ring-st-border"
           }`}
         >
           {soundOn ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
@@ -883,7 +883,7 @@ export default function LiveOrdersPanel() {
         </StudioBanner>
       )}
       {!data ? (
-        <p className="py-10 text-center text-sm text-slate-400">Cargando órdenes…</p>
+        <p className="py-10 text-center text-sm text-st-subtle">Cargando órdenes…</p>
       ) : (
         <OrdersTab
           orders={data.orders}

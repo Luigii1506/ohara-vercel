@@ -67,9 +67,9 @@ const PERIODS = [
 ] as const;
 
 const CHANNEL: Record<SaleChannel, { label: string; icon: typeof Radio; tone: string; dot: string }> = {
-  stream: { label: "Stream", icon: Radio, tone: "bg-sky-50 text-sky-700", dot: "bg-sky-500" },
-  mystery: { label: "Mystery", icon: Gift, tone: "bg-violet-50 text-violet-700", dot: "bg-violet-500" },
-  folder: { label: "Carpeta", icon: FolderOpen, tone: "bg-amber-50 text-amber-800", dot: "bg-amber-500" },
+  stream: { label: "Stream", icon: Radio, tone: "bg-st-info-soft text-st-info-ink", dot: "bg-st-info-dot" },
+  mystery: { label: "Mystery", icon: Gift, tone: "bg-st-gold-soft text-st-gold-ink", dot: "bg-st-gold" },
+  folder: { label: "Carpeta", icon: FolderOpen, tone: "bg-st-warn-soft text-st-warn-ink", dot: "bg-st-warn-dot" },
 };
 
 const STAGES: [StageFilter, string][] = [
@@ -355,13 +355,13 @@ export default function SalesClient() {
                   <MoreHorizontal className="h-4 w-4" />
                 </StudioIconButton>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-64 rounded-xl border-zinc-200 p-1.5 shadow-lg">
+              <PopoverContent align="end" className="w-64 rounded-xl border-st-border p-1.5 shadow-lg">
                 <button
                   type="button"
                   onClick={() => setShowBefore(true)}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-st-text hover:bg-st-muted"
                 >
-                  <Truck className="h-4 w-4 text-zinc-400" /> Marcar enviadas las de antes de…
+                  <Truck className="h-4 w-4 text-st-subtle" /> Marcar enviadas las de antes de…
                 </button>
               </PopoverContent>
             </Popover>
@@ -381,7 +381,7 @@ export default function SalesClient() {
         )}
 
         {/* Controles sticky */}
-        <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2 border-b border-zinc-200/80 bg-zinc-50/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2 border-b border-st-border/80 bg-st-canvas/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6">
           <StudioToolbar>
             <StudioSearchInput
               value={query}
@@ -427,7 +427,7 @@ export default function SalesClient() {
         {!data ? (
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-44 animate-pulse rounded-xl border border-zinc-200 bg-white" />
+              <div key={i} className="h-44 animate-pulse rounded-xl border border-st-border bg-st-surface" />
             ))}
           </div>
         ) : visible.length === 0 ? (
@@ -587,27 +587,27 @@ function BuyerCard({
   const shippingOwnsPrimary = Boolean(showsShippingBox && toPack.length === 0);
 
   return (
-    <article className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+    <article className="overflow-hidden rounded-xl border border-st-border bg-st-surface">
       {!compact && (
-        <div className="flex items-start gap-3 border-b border-zinc-100 px-4 py-3.5">
+        <div className="flex items-start gap-3 border-b border-st-border-soft px-4 py-3.5">
           <Avatar name={name} url={buyer?.avatarUrl ?? null} size={40} />
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="flex min-w-0 items-center gap-1.5">
               {buyer ? (
-                <Link href={`/studio/clientes/${buyer.customerId}`} className="truncate text-sm font-semibold text-zinc-950 hover:underline">
+                <Link href={`/studio/clientes/${buyer.customerId}`} className="truncate text-sm font-semibold text-st-ink hover:underline">
                   {name}
                 </Link>
               ) : (
-                <b className="truncate text-sm font-semibold text-zinc-950">{name}</b>
+                <b className="truncate text-sm font-semibold text-st-ink">{name}</b>
               )}
               {channels.map((channel) => (
                 <span key={channel} className={`h-1.5 w-1.5 shrink-0 rounded-full ${CHANNEL[channel].dot}`} title={CHANNEL[channel].label} />
               ))}
             </span>
             {buyer && alsoKnownAs(buyer).length ? (
-              <span className="truncate text-xs text-zinc-400">también {alsoKnownAs(buyer).join(", ")}</span>
+              <span className="truncate text-xs text-st-subtle">también {alsoKnownAs(buyer).join(", ")}</span>
             ) : null}
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-zinc-500">
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-st-subtle">
               {buyer?.contact && (
                 <span className="flex min-w-0 items-center gap-1">
                   <MessageCircle className="h-3 w-3 shrink-0" />
@@ -623,8 +623,8 @@ function BuyerCard({
             </span>
           </div>
           <div className="flex shrink-0 flex-col items-end">
-            <b className="text-sm font-semibold tabular-nums text-zinc-950">{mxn(total)}</b>
-            <span className="text-[11px] text-zinc-400">
+            <b className="text-sm font-semibold tabular-nums text-st-ink">{mxn(total)}</b>
+            <span className="text-[11px] text-st-subtle">
               {sales.length} venta{sales.length === 1 ? "" : "s"}
             </span>
           </div>
@@ -640,22 +640,22 @@ function BuyerCard({
                   <MoreHorizontal className="h-4 w-4" />
                 </StudioIconButton>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-64 rounded-xl border-zinc-200 p-1.5 shadow-lg">
+              <PopoverContent align="end" className="w-64 rounded-xl border-st-border p-1.5 shadow-lg">
                 <button
                   type="button"
                   onClick={() => {
                     setMenuOpen(false);
                     onMerge();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-st-text hover:bg-st-muted"
                 >
-                  <Link2 className="h-4 w-4 text-zinc-400" /> Es la misma persona que…
+                  <Link2 className="h-4 w-4 text-st-subtle" /> Es la misma persona que…
                 </button>
                 <Link
                   href={`/studio/clientes/${buyer.customerId}`}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-st-text hover:bg-st-muted"
                 >
-                  <UserRound className="h-4 w-4 text-zinc-400" /> Ver ficha del cliente
+                  <UserRound className="h-4 w-4 text-st-subtle" /> Ver ficha del cliente
                 </Link>
                 {buyer.identities.length > 1 &&
                   buyer.identities.map((m) => (
@@ -666,11 +666,11 @@ function BuyerCard({
                         setMenuOpen(false);
                         onUnmerge(m.key);
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-st-text hover:bg-st-muted"
                     >
-                      <Unlink className="h-4 w-4 shrink-0 text-zinc-400" />
+                      <Unlink className="h-4 w-4 shrink-0 text-st-subtle" />
                       <span className="truncate">
-                        Separar {m.label} <span className="text-zinc-400">· {IDENTITY_LABEL[m.kind]}</span>
+                        Separar {m.label} <span className="text-st-subtle">· {IDENTITY_LABEL[m.kind]}</span>
                       </span>
                     </button>
                   ))}
@@ -681,7 +681,7 @@ function BuyerCard({
       )}
 
       {twin && !compact && (
-        <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-900">
+        <div className="mx-4 mt-3 flex items-center gap-2 rounded-lg border border-st-info-line bg-st-info-soft px-3 py-2 text-xs text-st-info-ink">
           <Link2 className="h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 flex-1">
             ¿Es <b>{twin.name}</b> de {sideOf(twin) === "ps" ? "Palmstreet" : "la carpeta"}?
@@ -692,7 +692,7 @@ function BuyerCard({
         </div>
       )}
 
-      <ul className="divide-y divide-zinc-100">
+      <ul className="divide-y divide-st-border-soft">
         {sales.map((sale) => (
           <SaleRow key={sale.key} sale={sale} busy={busy} onPack={onPack} readOnly={readOnly} />
         ))}
@@ -701,15 +701,15 @@ function BuyerCard({
       {shippingSlot ? <div className="pt-3">{shippingSlot}</div> : null}
 
       {readOnly && sales.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-zinc-100 bg-zinc-50/70 px-4 py-3 text-xs text-zinc-600">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-st-border-soft bg-st-hover/70 px-4 py-3 text-xs text-st-subtle">
           <span>
-            <b className="font-semibold tabular-nums text-zinc-900">{toPack.length}</b> por empacar
+            <b className="font-semibold tabular-nums text-st-ink">{toPack.length}</b> por empacar
           </span>
           <span>
-            <b className="font-semibold tabular-nums text-zinc-900">{toShip.length}</b> por enviar
+            <b className="font-semibold tabular-nums text-st-ink">{toShip.length}</b> por enviar
           </span>
           <span>
-            <b className="font-semibold tabular-nums text-zinc-900">{shipped.length}</b> enviadas
+            <b className="font-semibold tabular-nums text-st-ink">{shipped.length}</b> enviadas
             {shipped.find((sale) => sale.trackingNumber)?.trackingNumber
               ? ` · última guía ${shipped.find((sale) => sale.trackingNumber)!.trackingNumber}`
               : ""}
@@ -719,7 +719,7 @@ function BuyerCard({
 
       {/* Acciones del paquete completo */}
       {!readOnly && (toPack.length > 0 || toShip.length > 0 || shipped.length > 0) && (
-        <div className="flex flex-col gap-2 border-t border-zinc-100 bg-zinc-50/70 px-4 py-3">
+        <div className="flex flex-col gap-2 border-t border-st-border-soft bg-st-hover/70 px-4 py-3">
           {shipping ? (
             <form
               className="flex items-center gap-2"
@@ -771,7 +771,7 @@ function BuyerCard({
                 </StudioButton>
               )}
               {shipped.length > 0 && (
-                <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-emerald-700">
+                <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-st-ok-ink">
                   <Truck className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">
                     Enviado {shortDate(shipped[0].shippedAt!)}
@@ -803,7 +803,7 @@ function SaleThumb({ sale }: { sale: Sale }) {
   const meta = CHANNEL[sale.channel];
   if (sale.imageUrl) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={sale.imageUrl} alt="" className="h-14 w-10 shrink-0 rounded-md object-cover ring-1 ring-zinc-900/10" />;
+    return <img src={sale.imageUrl} alt="" className="h-14 w-10 shrink-0 rounded-md object-cover ring-1 ring-st-focus/10" />;
   }
   return (
     <span className={`grid h-14 w-10 shrink-0 place-items-center rounded-md ${meta.tone}`}>
@@ -850,24 +850,24 @@ function SaleRow({ sale, busy, onPack, readOnly = false }: { sale: Sale; busy: b
         <SaleThumb sale={sale} />
       </button>
       <button type="button" onClick={() => openSale(sale)} className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
-        <span className="truncate text-sm font-semibold text-zinc-900">
+        <span className="truncate text-sm font-semibold text-st-ink">
           {sale.quantity > 1 && sale.channel !== "mystery" ? `${sale.quantity}× ` : ""}
           {sale.title}
         </span>
         {/* Mystery: cada carta con su lugar en la carpeta (para sacarla al empacar). */}
         {cards.map((card, index) => (
-          <span key={index} className="flex min-w-0 items-center gap-1.5 text-xs text-zinc-600">
+          <span key={index} className="flex min-w-0 items-center gap-1.5 text-xs text-st-subtle">
             {cards.length > 1 && <span className="truncate font-medium">{card.name}</span>}
             <span className="shrink-0 font-mono text-[11px]">{card.code}</span>
-            {card.spot && <span className="truncate text-zinc-400">· {card.spot}</span>}
-            {card.tier === "hit" && <span className="shrink-0 text-[10px] font-bold text-orange-600">HIT</span>}
+            {card.spot && <span className="truncate text-st-subtle">· {card.spot}</span>}
+            {card.tier === "hit" && <span className="shrink-0 text-[10px] font-bold text-st-warn-ink">HIT</span>}
           </span>
         ))}
         {facts.some(Boolean) && (
-          <span className="truncate text-xs text-zinc-600">{facts.filter(Boolean).join(" · ")}</span>
+          <span className="truncate text-xs text-st-subtle">{facts.filter(Boolean).join(" · ")}</span>
         )}
-        {sale.note && <span className="truncate text-xs italic text-zinc-500">“{sale.note}”</span>}
-        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-zinc-400">
+        {sale.note && <span className="truncate text-xs italic text-st-subtle">“{sale.note}”</span>}
+        <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-st-subtle">
           <StudioBadge tone={sale.channel === "stream" ? "info" : sale.channel === "folder" ? "warning" : "neutral"}>
             {meta.label}
           </StudioBadge>
@@ -880,30 +880,30 @@ function SaleRow({ sale, busy, onPack, readOnly = false }: { sale: Sale; busy: b
             {/* "Live 12 dic" ya trae la fecha. */}
             {sale.origin.startsWith("Live ") ? sale.origin : `${sale.origin} · ${shortDate(sale.at)}`}
           </span>
-          {sale.flag === "no_card" && <span className="text-amber-600">· 1+ sin carta</span>}
+          {sale.flag === "no_card" && <span className="text-st-warn-ink">· 1+ sin carta</span>}
         </span>
       </button>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         <div className="flex items-center gap-1.5">
-          <span className={`text-sm font-semibold tabular-nums ${giveaway ? "text-rose-600" : "text-zinc-800"}`}>
+          <span className={`text-sm font-semibold tabular-nums ${giveaway ? "text-st-live-ink" : "text-st-text"}`}>
             {giveaway ? "Regalo" : priceOf(sale)}
           </span>
           {sale.shippedAt ? (
             <span
               title={`Enviado ${shortDate(sale.shippedAt)}`}
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-600"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-st-ok-soft text-st-ok-ink"
             >
               <Truck className="h-4 w-4" />
             </span>
           ) : !tracksPacking(sale.channel) ? (
             // Stream: se prepara en el live; aquí solo se ve (sin palomita de empacado).
-            <span title="Stream: se prepara en el live" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-zinc-300">
+            <span title="Stream: se prepara en el live" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-st-faint">
               <Radio className="h-4 w-4" />
             </span>
           ) : readOnly ? (
             <span
               title={packed ? "Empacada" : "Por empacar"}
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${packed ? "bg-emerald-50 text-emerald-600" : "bg-zinc-50 text-zinc-300"}`}
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${packed ? "bg-st-ok-soft text-st-ok-ink" : "bg-st-hover text-st-faint"}`}
             >
               {packed ? <Check className="h-4 w-4" strokeWidth={2.5} /> : <Package className="h-4 w-4" />}
             </span>
@@ -917,8 +917,8 @@ function SaleRow({ sale, busy, onPack, readOnly = false }: { sale: Sale; busy: b
               aria-pressed={packed}
               className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg border transition-colors disabled:opacity-60 ${
                 packed
-                  ? "border-emerald-600 bg-emerald-600 text-white"
-                  : "border-zinc-200 bg-white text-zinc-300 hover:border-emerald-300 hover:text-emerald-600"
+                  ? "border-st-ok-dot bg-st-ok-strong text-st-on-strong"
+                  : "border-st-border bg-st-surface text-st-faint hover:border-st-ok-line hover:text-st-ok-ink"
               }`}
             >
               <Check className="h-4 w-4" strokeWidth={2.5} />
@@ -929,7 +929,7 @@ function SaleRow({ sale, busy, onPack, readOnly = false }: { sale: Sale; busy: b
           <button
             type="button"
             onClick={() => openSale(sale)}
-            className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[11px] font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
+            className="inline-flex items-center gap-1 rounded-md border border-st-border bg-st-hover px-2 py-0.5 text-[11px] font-medium text-st-subtle hover:bg-st-muted hover:text-st-ink"
           >
             <Film className="h-3 w-3" /> Video
           </button>
@@ -962,8 +962,8 @@ function FolderSaleDrawer({ sale, buyer, onClose }: { sale: Sale | null; buyer: 
       <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col overflow-y-auto px-5 pb-6 pt-2" onPointerDown={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-col">
-            <h2 className="truncate text-base font-semibold text-zinc-950">{card?.name ?? "Carta"}</h2>
-            <span className="font-mono text-xs text-zinc-500">{card?.code}</span>
+            <h2 className="truncate text-base font-semibold text-st-ink">{card?.name ?? "Carta"}</h2>
+            <span className="font-mono text-xs text-st-subtle">{card?.code}</span>
           </div>
           <StudioIconButton size="sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
             <X className="h-4 w-4" />
@@ -972,15 +972,15 @@ function FolderSaleDrawer({ sale, buyer, onClose }: { sale: Sale | null; buyer: 
         <div className="mt-4 flex gap-4">
           {card?.imageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={card.imageUrl} alt="" className="w-32 shrink-0 self-start rounded-lg ring-1 ring-zinc-900/10 sm:w-40" />
+            <img src={card.imageUrl} alt="" className="w-32 shrink-0 self-start rounded-lg ring-1 ring-st-focus/10 sm:w-40" />
           ) : null}
           <dl className="grid min-w-0 flex-1 grid-cols-1 gap-2 text-sm">
             {rows
               .filter(([, value]) => value)
               .map(([label, value]) => (
                 <div key={label} className="flex min-w-0 flex-col">
-                  <dt className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">{label}</dt>
-                  <dd className="break-words text-zinc-800">{value}</dd>
+                  <dt className="text-[11px] font-medium uppercase tracking-wide text-st-subtle">{label}</dt>
+                  <dd className="break-words text-st-text">{value}</dd>
                 </div>
               ))}
           </dl>
@@ -1039,11 +1039,11 @@ function DateList({
     <div className="flex flex-col gap-4">
       {days.map((day) => (
         <section key={dayKey(day[0].at)} className="flex flex-col gap-1.5">
-          <h2 className="flex items-baseline justify-between px-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+          <h2 className="flex items-baseline justify-between px-1 text-xs font-semibold uppercase tracking-wide text-st-subtle">
             <span>{dayLabel(day[0].at)}</span>
-            <span className="tabular-nums text-zinc-400">{mxn(day.reduce((sum, sale) => sum + (sale.amountMxn ?? 0), 0))}</span>
+            <span className="tabular-nums text-st-subtle">{mxn(day.reduce((sum, sale) => sum + (sale.amountMxn ?? 0), 0))}</span>
           </h2>
-          <ul className="divide-y divide-zinc-100 overflow-hidden rounded-xl border border-zinc-200 bg-white">
+          <ul className="divide-y divide-st-border-soft overflow-hidden rounded-xl border border-st-border bg-st-surface">
             {runsOf(day).map((run) => {
               const buyer = buyersByKey.get(run[0].buyerKey);
               return (
@@ -1051,7 +1051,7 @@ function DateList({
                   <button
                     type="button"
                     onClick={() => buyer && onBuyer(buyer.name)}
-                    className="flex items-center gap-1.5 px-4 pt-2.5 text-left text-xs font-medium text-zinc-500 hover:text-zinc-950"
+                    className="flex items-center gap-1.5 px-4 pt-2.5 text-left text-xs font-medium text-st-subtle hover:text-st-ink"
                   >
                     <Avatar name={buyer?.name ?? "?"} url={buyer?.avatarUrl ?? null} size={18} />
                     {buyer?.name ?? "Comprador"}
@@ -1115,19 +1115,19 @@ function ShipBeforeDrawer({
       <div className="flex flex-col gap-4 px-5 pb-6 pt-2" onPointerDown={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col">
-            <h2 className="text-base font-semibold text-zinc-950">Ya enviadas</h2>
-            <span className="text-xs text-zinc-500">Marca como empacado y enviado todo lo vendido antes de un día.</span>
+            <h2 className="text-base font-semibold text-st-ink">Ya enviadas</h2>
+            <span className="text-xs text-st-subtle">Marca como empacado y enviado todo lo vendido antes de un día.</span>
           </div>
           <StudioIconButton size="sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
             <X className="h-4 w-4" />
           </StudioIconButton>
         </div>
-        <label className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-zinc-700">
+        <label className="flex items-center justify-between gap-3 rounded-xl border border-st-border bg-st-hover px-3.5 py-2.5 text-sm text-st-text">
           Antes del
           <StudioInput type="date" controlSize="sm" value={date} onChange={(event) => setDate(event.target.value)} className="w-auto" />
         </label>
         {period !== "all" && (
-          <button type="button" onClick={onShowAll} className="text-left text-xs font-medium text-zinc-500 underline hover:text-zinc-900">
+          <button type="button" onClick={onShowAll} className="text-left text-xs font-medium text-st-subtle underline hover:text-st-ink">
             Solo cuenta lo del periodo elegido: ver «Todo» para incluir lo más viejo
           </button>
         )}
@@ -1171,7 +1171,7 @@ export function CustomerSales({ customerId }: { customerId: number; onChange?: (
         </StudioBanner>
       )}
       {!data && loading ? (
-        <div className="h-40 animate-pulse rounded-xl border border-zinc-200 bg-white" />
+        <div className="h-40 animate-pulse rounded-xl border border-st-border bg-st-surface" />
       ) : sales.length === 0 ? (
         <StudioEmpty icon={Package} title="Sin compras" description="Todavía no tiene compras registradas." />
       ) : (
@@ -1189,9 +1189,9 @@ export function CustomerSales({ customerId }: { customerId: number; onChange?: (
             onMergeWith={() => {}}
             onUnmerge={() => {}}
           />
-          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-st-subtle">
             <span>Empacar, enviar y guías:</span>
-            <Link href={`/studio/pedidos/guias${q ? `?q=${q}` : ""}`} className="inline-flex items-center gap-1 font-medium text-zinc-900 hover:underline">
+            <Link href={`/studio/pedidos/guias${q ? `?q=${q}` : ""}`} className="inline-flex items-center gap-1 font-medium text-st-ink hover:underline">
               <Truck className="h-3.5 w-3.5" /> Ir a Envíos J&amp;T
             </Link>
           </div>

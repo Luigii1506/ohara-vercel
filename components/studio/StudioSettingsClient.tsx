@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Check, Copy, ExternalLink, Keyboard, MonitorPlay, Puzzle, RefreshCw } from "lucide-react";
+import { Check, Copy, ExternalLink, Keyboard, MonitorPlay, Palette, Puzzle, RefreshCw } from "lucide-react";
+import { cn } from "@/lib/utils";
 import {
   StudioBadge,
   StudioBanner,
@@ -12,6 +13,8 @@ import {
   StudioIconButton,
   StudioPage,
   studioButtonClass,
+  useStudioTheme,
+  type StudioThemeChoice,
 } from "@/components/studio/ui";
 
 /**
@@ -40,12 +43,90 @@ function agoText(iso: string | null, now: number) {
   return `hace ${Math.round(h / 24)} d`;
 }
 
+const THEME_OPTIONS: { value: StudioThemeChoice; label: string; hint: string }[] = [
+  { value: "marfil", label: "Marfil", hint: "Claro, para el día" },
+  { value: "noche", label: "Noche", hint: "Oscuro, para el live de noche" },
+  { value: "sistema", label: "Como el sistema", hint: "Sigue a tu compu o celular" },
+];
+
+/** Miniatura del modo: pinta con SUS propios tokens (data-studio-theme en el recuadro). */
+function ThemeSwatch({ mode }: { mode: "marfil" | "noche" }) {
+  return (
+    <div data-studio="" data-studio-theme={mode} className="flex h-full w-full gap-1.5 bg-st-canvas p-2">
+      <div className="flex w-5 flex-col gap-1 rounded-sm bg-st-sidebar p-1">
+        <span className="h-1.5 w-full rounded-[2px] bg-st-primary" />
+        <span className="h-1.5 w-full rounded-[2px] bg-st-border" />
+        <span className="h-1.5 w-full rounded-[2px] bg-st-border" />
+      </div>
+      <div className="flex flex-1 flex-col gap-1 rounded-sm border border-st-border bg-st-surface p-1.5">
+        <span className="h-1.5 w-2/3 rounded-[2px] bg-st-ink" />
+        <span className="h-1 w-1/2 rounded-[2px] bg-st-faint" />
+        <div className="mt-auto flex gap-1">
+          <span className="h-2 w-6 rounded-[2px] bg-st-primary" />
+          <span className="h-2 w-2 rounded-full bg-st-gold" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AppearanceCard() {
+  const { choice, setChoice } = useStudioTheme();
+  return (
+    <StudioCard>
+      <StudioCardHeader icon={Palette} title="Apariencia" description="Se guarda en este navegador. También cambia con la luna de arriba." />
+      <StudioCardBody>
+        <div role="radiogroup" aria-label="Modo de Studio" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {THEME_OPTIONS.map((opt) => {
+            const on = choice === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setChoice(opt.value)}
+                className={cn(
+                  "flex flex-col overflow-hidden rounded-st-md border text-left transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-st-focus/35",
+                  on ? "border-st-gold ring-1 ring-st-gold" : "border-st-border hover:border-st-subtle/40"
+                )}
+              >
+                <div className="flex h-20 overflow-hidden border-b border-st-border-soft">
+                  {opt.value === "sistema" ? (
+                    <>
+                      <div className="w-1/2 overflow-hidden"><ThemeSwatch mode="marfil" /></div>
+                      <div className="w-1/2 overflow-hidden"><ThemeSwatch mode="noche" /></div>
+                    </>
+                  ) : (
+                    <ThemeSwatch mode={opt.value} />
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+                  <div className="flex min-w-0 flex-col">
+                    <span className="text-[13px] font-semibold text-st-ink">{opt.label}</span>
+                    <span className="truncate text-xs text-st-subtle">{opt.hint}</span>
+                  </div>
+                  {on ? (
+                    <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-st-gold text-st-on-gold">
+                      <Check className="h-3 w-3" />
+                    </span>
+                  ) : null}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </StudioCardBody>
+    </StudioCard>
+  );
+}
+
 function StatusRow({ label, hint, ok, statusText }: { label: string; hint: string; ok: boolean; statusText: ReactNode }) {
   return (
     <li className="flex items-center justify-between gap-3 px-4 py-3">
       <div className="flex min-w-0 flex-col">
-        <span className="text-xs font-medium text-zinc-900">{label}</span>
-        <span className="truncate text-[11px] text-zinc-500">{hint}</span>
+        <span className="text-xs font-medium text-st-ink">{label}</span>
+        <span className="truncate text-[11px] text-st-subtle">{hint}</span>
       </div>
       <StudioBadge tone={ok ? "success" : "warning"} dot>
         {statusText}
@@ -112,6 +193,8 @@ export default function StudioSettingsClient({
         </StudioBanner>
       ) : null}
 
+      <AppearanceCard />
+
       {/* Overlay OBS */}
       <StudioCard>
         <StudioCardHeader
@@ -139,7 +222,7 @@ export default function StudioSettingsClient({
         <StudioCardBody className="flex flex-col gap-3">
           {overlayUrl ? (
             <div className="flex min-w-0 items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-700">
+              <code className="min-w-0 flex-1 truncate rounded-lg border border-st-border bg-st-hover px-3 py-2 text-xs text-st-text">
                 {overlayUrl}
               </code>
               <StudioButton variant="primary" size="md" onClick={copy}>
@@ -172,7 +255,7 @@ export default function StudioSettingsClient({
           }
         />
         <StudioCardBody className="flex flex-col gap-3">
-          <p className="text-xs leading-relaxed text-zinc-600">
+          <p className="text-xs leading-relaxed text-st-subtle">
             Lee el chat, las compras, el stock y las direcciones de Palmstreet mientras mantengas abierta la pestaña del live o Seller Hub.
           </p>
           {extConnected && ext?.outdated ? (
@@ -196,7 +279,7 @@ export default function StudioSettingsClient({
           description="Resumen de configuración (las llaves viven en variables de entorno)."
         />
         <StudioCardBody className="p-0">
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-st-border-soft">
             <StatusRow
               label="Teclado Logitech (MX Creative Keypad)"
               hint="Atajos físicos para fila, break y duelo (/api/live/device)"

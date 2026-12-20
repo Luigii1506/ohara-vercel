@@ -236,11 +236,11 @@ export default function LiveStreamClient() {
           <>
             <Link
               href="/studio/en-vivo"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 hover:text-zinc-950"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-st-border bg-st-surface px-2.5 text-xs font-medium text-st-text transition-colors hover:bg-st-hover hover:text-st-ink"
             >
               <ChevronLeft className="h-3.5 w-3.5" /> En vivo
             </Link>
-            <span className="h-4 w-px bg-zinc-200" />
+            <span className="h-4 w-px bg-st-border" />
             <StatusLine live={live} hasData={Boolean(data)} />
           </>
         }
@@ -272,24 +272,24 @@ export default function LiveStreamClient() {
                   className="relative"
                 >
                   <MoreHorizontal className="h-4 w-4" />
-                  {data?.rawCount ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-amber-500" /> : null}
+                  {data?.rawCount ? <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-st-warn-dot" /> : null}
                 </StudioIconButton>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-60 rounded-xl border-zinc-200 p-1">
+              <PopoverContent align="end" className="w-60 rounded-xl border-st-border p-1">
                 <button
                   type="button"
                   onClick={() => {
                     setMenuOpen(false);
                     setTab("debug");
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 hover:bg-zinc-100"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-st-text hover:bg-st-muted"
                 >
-                  <Bug className="h-3.5 w-3.5 text-zinc-400" />
+                  <Bug className="h-3.5 w-3.5 text-st-subtle" />
                   <span className="flex-1">Eventos sin reconocer</span>
-                  {data?.rawCount ? <span className="tabular-nums text-zinc-400">{data.rawCount}</span> : null}
+                  {data?.rawCount ? <span className="tabular-nums text-st-subtle">{data.rawCount}</span> : null}
                 </button>
                 {live?.extVersion && (
-                  <p className="block px-2.5 pb-1.5 pt-1 text-[11px] text-zinc-400">
+                  <p className="block px-2.5 pb-1.5 pt-1 text-[11px] text-st-subtle">
                     Extensión v{live.extVersion}
                     {live.tabCount && live.tabCount > 1 ? ` · ${live.tabCount} pestañas` : ""}
                   </p>
@@ -316,13 +316,13 @@ export default function LiveStreamClient() {
         items={[
           { key: "orders", label: "Compras", badge: counts.active || null },
           { key: "chat", label: "Chat" },
-          { key: "polls", label: "Encuestas", badge: activePoll ? activePoll.totalVotes : null, dot: activePoll ? "bg-sky-500 animate-pulse" : undefined },
+          { key: "polls", label: "Encuestas", badge: activePoll ? activePoll.totalVotes : null, dot: activePoll ? "bg-st-info-dot animate-pulse" : undefined },
           { key: "shipping", label: "Envíos" },
         ]}
       />
 
       {!data ? (
-        <p className="py-16 text-center text-sm text-zinc-400">Cargando…</p>
+        <p className="py-16 text-center text-sm text-st-subtle">Cargando…</p>
       ) : tab === "orders" ? (
         <OrdersTab
           orders={data.orders}
@@ -395,19 +395,19 @@ export function LiveQueueRail({
   const live = data?.live ?? null;
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col bg-zinc-50">
+    <div className="flex min-h-0 w-full flex-1 flex-col bg-st-hover">
       {/* Barra superior limpia y sin íconos misteriosos (alineada a 44px) */}
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-zinc-200 bg-white px-3">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-st-border bg-st-surface px-3">
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="text-[13px] font-semibold text-zinc-950">
+          <span className="text-[13px] font-semibold text-st-ink">
             {showChat ? "Chat" : "Fila de compras"}
           </span>
           {!showChat && counts.active > 0 ? (
-            <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-zinc-700">
+            <span className="rounded bg-st-muted px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-st-text">
               {counts.active}
             </span>
           ) : null}
-          <span className="h-3.5 w-px shrink-0 bg-zinc-200" />
+          <span className="h-3.5 w-px shrink-0 bg-st-border" />
           <div className="min-w-0 truncate">
             <StatusLine live={live} hasData={Boolean(data)} />
           </div>
@@ -456,18 +456,18 @@ export function LiveQueueRail({
       ) : null}
 
       {!data ? (
-        <p className="py-16 text-center text-sm text-zinc-400">Cargando…</p>
+        <p className="py-16 text-center text-sm text-st-subtle">Cargando…</p>
       ) : showChat ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2 px-3 py-3">
           <div className="flex items-center justify-between">
             <button
               type="button"
               onClick={() => setShowChat(false)}
-              className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 hover:text-zinc-900"
+              className="inline-flex items-center gap-1 text-xs font-medium text-st-subtle hover:text-st-ink"
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Volver a la fila
             </button>
-            <span className="text-[11px] text-zinc-400">Solo lectura · Palmstreet</span>
+            <span className="text-[11px] text-st-subtle">Solo lectura · Palmstreet</span>
           </div>
           <ChatTab events={data.events} activePoll={activePoll} fill />
         </div>
@@ -520,23 +520,23 @@ const isOver = (live: LiveHealth) => Boolean(live.endedAt) || Date.now() - Date.
 
 /** Una línea de estado: al aire / terminó / sin señal / sin conectar. */
 function StatusLine({ live, hasData }: { live: LiveHealth | null; hasData: boolean }) {
-  if (!hasData) return <span className="text-xs text-zinc-400">Cargando…</span>;
+  if (!hasData) return <span className="text-xs text-st-subtle">Cargando…</span>;
   if (!live) {
     return (
-      <span className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
-        <span className="h-1.5 w-1.5 rounded-full bg-zinc-300" /> Sin conectar
+      <span className="flex items-center gap-1.5 text-xs font-medium text-st-subtle">
+        <span className="h-1.5 w-1.5 rounded-full bg-st-faint/50" /> Sin conectar
       </span>
     );
   }
   if (live.online) {
     return (
       <span
-        className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700"
+        className="flex items-center gap-1.5 text-xs font-semibold text-st-ok-ink"
         title={`Último latido ${timeOf(live.lastSeenAt)}`}
       >
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" /> Al aire
+        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-st-ok-dot" /> Al aire
         {typeof live.viewerCount === "number" && (
-          <span className="flex items-center gap-1 font-normal tabular-nums text-zinc-500">
+          <span className="flex items-center gap-1 font-normal tabular-nums text-st-subtle">
             · <Users className="h-3 w-3" /> {live.viewerCount}
           </span>
         )}
@@ -545,14 +545,14 @@ function StatusLine({ live, hasData }: { live: LiveHealth | null; hasData: boole
   }
   if (isOver(live)) {
     return (
-      <span className="flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-zinc-500">
-        <span className="h-1.5 w-1.5 rounded-full bg-zinc-300" /> Terminó · {liveLabel(live.endedAt ?? live.lastSeenAt)}
+      <span className="flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-st-subtle">
+        <span className="h-1.5 w-1.5 rounded-full bg-st-faint/50" /> Terminó · {liveLabel(live.endedAt ?? live.lastSeenAt)}
       </span>
     );
   }
   return (
-    <span className="flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-rose-600">
-      <span className="h-1.5 w-1.5 rounded-full bg-rose-500" /> Sin señal · {ago(live.lastSeenAt)}
+    <span className="flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-st-live-ink">
+      <span className="h-1.5 w-1.5 rounded-full bg-st-live-dot" /> Sin señal · {ago(live.lastSeenAt)}
     </span>
   );
 }
@@ -590,7 +590,7 @@ function HealthBanners({
                 type="button"
                 onClick={() => onSelectLive(id)}
                 className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                  data.liveId === id ? "bg-amber-900 text-white" : "bg-white text-amber-900 ring-1 ring-amber-200"
+                  data.liveId === id ? "bg-st-warn-strong text-st-on-strong" : "bg-st-surface text-st-warn-ink ring-1 ring-st-warn-line"
                 }`}
               >
                 {row ? liveLabel(row.firstSeenAt) : `${id.slice(0, 8)}…`}
@@ -720,8 +720,8 @@ function ChatTab({ events, activePoll, fill = false }: { events: LiveEvent[]; ac
         />
       </div>
       {activePoll && (
-        <p className="flex items-center gap-2 px-1 text-xs text-sky-700">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-500" />
+        <p className="flex items-center gap-2 px-1 text-xs text-st-info-ink">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-st-info-dot" />
           Encuesta activa: <b className="truncate font-semibold">{activePoll.question}</b>
         </p>
       )}
@@ -731,7 +731,7 @@ function ChatTab({ events, activePoll, fill = false }: { events: LiveEvent[]; ac
           const el = event.currentTarget;
           stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
-        className={`flex ${fill ? "min-h-0 flex-1" : "h-[65vh]"} flex-col overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]`}
+        className={`flex ${fill ? "min-h-0 flex-1" : "h-[65vh]"} flex-col overflow-y-auto rounded-xl border border-st-border bg-st-surface p-1.5 shadow-st-xs`}
       >
         {visible.length === 0 ? (
           <EmptyState icon={MessageSquare} title="Sin mensajes" text="Aparecen aquí mientras la extensión lee el broadcast." />
@@ -747,14 +747,14 @@ function ChatLine({ event }: { event: LiveEvent }) {
   const time = timeOf(event.createdAt).slice(0, 5);
   if (event.kind === "chat") {
     return (
-      <div className="flex items-start gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-zinc-50">
+      <div className="flex items-start gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-st-hover">
         <Avatar name={event.username} url={event.avatarUrl} size={26} />
         <div className="flex min-w-0 flex-col">
           <span className="flex items-baseline gap-2 text-xs">
-            <b className="truncate font-semibold text-zinc-900">{event.username ?? "—"}</b>
-            <span className="shrink-0 tabular-nums text-zinc-400">{time}</span>
+            <b className="truncate font-semibold text-st-ink">{event.username ?? "—"}</b>
+            <span className="shrink-0 tabular-nums text-st-subtle">{time}</span>
           </span>
-          <span className="whitespace-pre-wrap break-words text-[13px] leading-snug text-zinc-700">{event.text}</span>
+          <span className="whitespace-pre-wrap break-words text-[13px] leading-snug text-st-text">{event.text}</span>
         </div>
       </div>
     );
@@ -762,12 +762,12 @@ function ChatLine({ event }: { event: LiveEvent }) {
   // Compras, avisos, entradas: una línea discreta.
   const tone =
     event.kind === "purchase"
-      ? "text-emerald-700"
+      ? "text-st-ok-ink"
       : event.kind === "purchase_hint"
-        ? "text-amber-700"
+        ? "text-st-warn-ink"
         : event.kind === "broadcast"
-          ? "text-sky-700"
-          : "text-zinc-400";
+          ? "text-st-info-ink"
+          : "text-st-subtle";
   const icon = event.kind === "purchase" || event.kind === "purchase_hint" ? "🛍️" : event.kind === "join" ? "👋" : "·";
   return (
     <div className={`flex items-baseline gap-2 px-2 py-1 pl-[2.6rem] text-xs ${tone}`}>
@@ -776,7 +776,7 @@ function ChatLine({ event }: { event: LiveEvent }) {
         {event.username && <b>{event.username} </b>}
         {event.text ?? (event.kind === "join" ? "entró" : "")}
       </span>
-      <span className="shrink-0 tabular-nums text-zinc-400">{time}</span>
+      <span className="shrink-0 tabular-nums text-st-subtle">{time}</span>
     </div>
   );
 }
@@ -802,7 +802,7 @@ function DebugTab({
         <StudioButton variant="ghost" size="sm" onClick={onBack}>
           <ChevronLeft className="h-3.5 w-3.5" /> Volver
         </StudioButton>
-        <h2 className="flex-1 text-sm font-semibold text-zinc-950">Eventos sin reconocer</h2>
+        <h2 className="flex-1 text-sm font-semibold text-st-ink">Eventos sin reconocer</h2>
         <StudioButton variant="secondary" size="sm" onClick={reload}>
           Recargar
         </StudioButton>
@@ -817,24 +817,24 @@ function DebugTab({
           Borrar
         </StudioButton>
       </div>
-      <p className="text-xs text-zinc-500">
-        Frames que el parser no entiende. Con ellos se ajusta <code className="rounded bg-zinc-100 px-1 py-0.5 text-[11px]">lib/live-stream/palmstreet.ts</code> (sin reinstalar la extensión).
+      <p className="text-xs text-st-subtle">
+        Frames que el parser no entiende. Con ellos se ajusta <code className="rounded bg-st-muted px-1 py-0.5 text-[11px]">lib/live-stream/palmstreet.ts</code> (sin reinstalar la extensión).
       </p>
       {events.length === 0 ? (
         <StudioCard>
           <EmptyState icon={Bug} title="Nada raro" text="Todos los eventos se entendieron." />
         </StudioCard>
       ) : (
-        <StudioCard className="divide-y divide-zinc-100">
+        <StudioCard className="divide-y divide-st-border-soft">
           {events
             .slice()
             .reverse()
             .map((event) => (
               <details key={event.id} className="px-4 py-2.5 text-sm">
                 <summary className="cursor-pointer">
-                  <b className="font-medium text-zinc-900">{event.text}</b> <span className="text-xs tabular-nums text-zinc-400">{timeOf(event.createdAt)}</span>
+                  <b className="font-medium text-st-ink">{event.text}</b> <span className="text-xs tabular-nums text-st-subtle">{timeOf(event.createdAt)}</span>
                 </summary>
-                <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-zinc-950 p-3 text-[11px] text-zinc-100">
+                <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-st-primary p-3 text-[11px] text-st-on-primary">
                   {JSON.stringify(event.payload, null, 2)}
                 </pre>
               </details>

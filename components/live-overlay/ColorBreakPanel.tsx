@@ -67,19 +67,19 @@ export default function ColorBreakPanel({
   return (
     <StudioCard className="w-full">
       {/* Encabezado estándar de juego */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-st-border-soft px-4 py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[conic-gradient(#FF3B3B,#FFD60A,#22C55E,#2F7BFF,#7C4DFF,#2A2A2E,#FF3B3B)] text-sm">
             🎨
           </span>
           <div className="flex min-w-0 flex-col">
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-zinc-950">Break de colores</h2>
+              <h2 className="text-sm font-semibold text-st-ink">Break de colores</h2>
               <StudioBadge tone={cb.active ? "success" : "neutral"} dot>
                 {cb.active ? "En pantalla" : "Oculto"}
               </StudioBadge>
             </div>
-            <span className="truncate text-xs text-zinc-500">{phaseLabel}</span>
+            <span className="truncate text-xs text-st-subtle">{phaseLabel}</span>
           </div>
         </div>
 
@@ -90,18 +90,18 @@ export default function ColorBreakPanel({
           disabled={actionLoading === "cb-active"}
           onClick={() => act({ action: "color_break_active", active: !cb.active }, "cb-active")}
           className={`flex items-center gap-3 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:opacity-50 ${
-            cb.active ? "border-emerald-200 bg-emerald-50/70" : "border-zinc-200 bg-zinc-50 hover:border-zinc-300"
+            cb.active ? "border-st-ok-line bg-st-ok-soft/70" : "border-st-border bg-st-hover hover:border-st-subtle/40"
           }`}
         >
-          <span className="text-xs font-medium text-zinc-700">
+          <span className="text-xs font-medium text-st-text">
             {cb.active ? "Visible en OBS" : "Mostrar en OBS"}
           </span>
           <span
             aria-hidden
-            className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${cb.active ? "bg-emerald-600" : "bg-zinc-300"}`}
+            className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${cb.active ? "bg-st-ok-strong" : "bg-st-faint/50"}`}
           >
             <span
-              className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${
+              className={`absolute top-0.5 h-4 w-4 rounded-full bg-st-surface shadow-sm transition-all ${
                 cb.active ? "left-[18px]" : "left-0.5"
               }`}
             />
@@ -110,24 +110,24 @@ export default function ColorBreakPanel({
       </div>
 
       {/* Guía rápida paso a paso */}
-      <div className="border-b border-zinc-100 bg-zinc-50/80 px-4 py-2 text-xs text-zinc-500">
-        <b className="font-medium text-zinc-700">Cómo funciona:</b> 1) Los 6 colores se asignan solos con órdenes{" "}
+      <div className="border-b border-st-border-soft bg-st-hover/80 px-4 py-2 text-xs text-st-subtle">
+        <b className="font-medium text-st-text">Cómo funciona:</b> 1) Los 6 colores se asignan solos con órdenes{" "}
         {COLOR_BREAK_COLORS.map((c, i) => (
           <span key={c}>
             {i ? ", " : ""}
-            <span className="font-medium text-zinc-700">Break {COLOR_BREAK_META[c].label}</span>
+            <span className="font-medium text-st-text">Break {COLOR_BREAK_META[c].label}</span>
           </span>
         ))}{" "}
-        (o edítalos con el lápiz) · 2) Enciende «Mostrar en OBS» · 3) Pulsa <b className="font-medium text-zinc-700">+1</b> en el color que salga en cada sobre.
+        (o edítalos con el lápiz) · 2) Enciende «Mostrar en OBS» · 3) Pulsa <b className="font-medium text-st-text">+1</b> en el color que salga en cada sobre.
       </div>
 
       {/* Cuerpo */}
       <div className="flex flex-col gap-4 p-4">
         {/* Progreso de la caja */}
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
+          <div className="flex items-center justify-between text-xs font-medium text-st-subtle">
             <span>Progreso de la caja</span>
-            <span className="tabular-nums text-zinc-700">
+            <span className="tabular-nums text-st-text">
               {status.opened}/{cb.boxSize} sobres
             </span>
           </div>
@@ -138,7 +138,7 @@ export default function ColorBreakPanel({
                 <span
                   key={i}
                   title={pack ? `Sobre ${i + 1}: ${COLOR_BREAK_META[pack.color].label}` : `Sobre ${i + 1}`}
-                  className={`h-3.5 rounded ${pack ? "" : "border border-dashed border-zinc-200 bg-zinc-50"}`}
+                  className={`h-3.5 rounded ${pack ? "" : "border border-dashed border-st-border bg-st-hover"}`}
                   style={pack ? { background: COLOR_BREAK_META[pack.color].hex } : undefined}
                 />
               );
@@ -171,7 +171,7 @@ export default function ColorBreakPanel({
         ) : null}
 
         {/* Acciones generales */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
+        <div className="flex flex-wrap items-center gap-2 border-t border-st-border-soft pt-3">
           <StudioButton
             variant="secondary"
             size="md"
@@ -187,7 +187,7 @@ export default function ColorBreakPanel({
           <div className="ml-auto">
             {confirmReset ? (
               <span className="flex items-center gap-2">
-                <span className="text-xs font-medium text-zinc-600">¿Borrar lugares y sobres?</span>
+                <span className="text-xs font-medium text-st-subtle">¿Borrar lugares y sobres?</span>
                 <StudioButton variant="secondary" size="sm" onClick={() => setConfirmReset(false)}>
                   No
                 </StudioButton>
@@ -244,16 +244,16 @@ function SeatCard({
 
   return (
     <div
-      className={`relative flex flex-col overflow-hidden rounded-xl border bg-white transition-colors ${
-        seat.username ? "border-zinc-200" : "border-dashed border-zinc-300"
+      className={`relative flex flex-col overflow-hidden rounded-xl border bg-st-surface transition-colors ${
+        seat.username ? "border-st-border" : "border-dashed border-st-subtle/40"
       }`}
     >
       {/* Banda de color */}
       <div
         className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide"
         style={{
-          background: seat.username ? meta.hex : "#F4F4F5",
-          color: seat.username ? meta.text : "#71717A",
+          background: seat.username ? meta.hex : "rgb(var(--st-muted))",
+          color: seat.username ? meta.text : "rgb(var(--st-subtle))",
         }}
       >
         {seat.username ? null : <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: meta.hex }} />}
@@ -331,11 +331,11 @@ function SeatCard({
               )
             ) : null}
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className={`truncate text-xs font-semibold ${seat.username ? "text-zinc-950" : "text-zinc-400"}`}>
+              <span className={`truncate text-xs font-semibold ${seat.username ? "text-st-ink" : "text-st-subtle"}`}>
                 {seat.username ? `@${seat.username}` : "Disponible"}
               </span>
               {!seat.username ? (
-                <span className="truncate text-[11px] text-zinc-400">“Break {meta.label}”</span>
+                <span className="truncate text-[11px] text-st-subtle">“Break {meta.label}”</span>
               ) : null}
             </span>
             <StudioIconButton
@@ -363,7 +363,7 @@ function SeatCard({
           >
             <Minus className="h-4 w-4" />
           </StudioIconButton>
-          <span className={`min-w-0 flex-1 text-center font-semibold leading-none tabular-nums text-zinc-950 ${compact ? "text-2xl" : "text-3xl"}`}>
+          <span className={`min-w-0 flex-1 text-center font-semibold leading-none tabular-nums text-st-ink ${compact ? "text-2xl" : "text-3xl"}`}>
             {seat.count}
           </span>
           <button

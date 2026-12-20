@@ -3,14 +3,12 @@
 import { useState, useEffect, useCallback } from "react";
 import {
   Loader2,
-  Users,
   Download,
   FileDown,
   AlertCircle,
   Info,
 } from "lucide-react";
-import BaseDrawer from "@/components/ui/BaseDrawer";
-import { Button } from "@/components/ui/button";
+import { Button, ResponsiveModal, Skeleton } from "@/components/oh";
 import { toast } from "react-toastify";
 
 declare global {
@@ -639,159 +637,164 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
     [listId, fetchReport]
   );
 
+  // Celular: PDF / CSV van en la barra fija de abajo de la hoja. Escritorio: en la barra de abajo del diálogo.
+  const exportBar = data ? (
+    <div className="flex items-center gap-2 md:justify-end">
+      <Button
+        variant="primary"
+        size="md"
+        onClick={exportPdf}
+        disabled={generatingPdf}
+        className="flex-1 md:flex-none"
+      >
+        {generatingPdf ? (
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+        ) : (
+          <FileDown className="h-4 w-4" aria-hidden />
+        )}
+        PDF
+      </Button>
+      <Button variant="secondary" size="md" onClick={exportCsv} className="flex-1 md:flex-none">
+        <Download className="h-4 w-4" aria-hidden />
+        CSV
+      </Button>
+    </div>
+  ) : undefined;
+
   return (
-    <BaseDrawer
-      isOpen={isOpen}
-      onClose={onClose}
-      desktopModal
-      desktopMaxWidth="max-w-2xl"
-      maxHeight="85vh"
+    <ResponsiveModal
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title="Reporte de consignación"
+      description={listName}
+      size="lg"
+      footer={exportBar}
     >
-      <div onPointerDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-white">
-            <Users className="h-4.5 w-4.5" />
+      <div className="flex flex-col gap-3">
+        {loading && (
+          <div className="flex flex-col gap-3" aria-busy>
+            <Skeleton className="h-20 w-full rounded-2xl" />
+            {Array.from({ length: 2 }).map((_, i) => (
+              <Skeleton key={i} className="h-[132px] w-full rounded-2xl" />
+            ))}
           </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate text-base font-bold text-slate-900">
-              Reporte de consignación
-            </h3>
-            <p className="truncate text-xs text-slate-500">{listName}</p>
+        )}
+
+        {error && !loading && (
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-live-soft text-oh-live">
+              <AlertCircle className="h-6 w-6" aria-hidden />
+            </span>
+            <p className="block text-[15px] text-oh-live">{error}</p>
+            <Button size="sm" variant="secondary" onClick={fetchReport}>
+              Reintentar
+            </Button>
           </div>
-          {data && (
-            <div className="flex items-center gap-1.5 shrink-0">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={exportPdf}
-                disabled={generatingPdf}
-                className="gap-1.5"
-              >
-                {generatingPdf ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <FileDown className="h-3.5 w-3.5" />
-                )}
-                PDF
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={exportCsv}
-                className="gap-1.5"
-              >
-                <Download className="h-3.5 w-3.5" />
-                CSV
-              </Button>
-            </div>
-          )}
-        </div>
+        )}
 
-        <div className="max-h-[70vh] overflow-y-auto px-4 py-4">
-          {loading && (
-            <div className="flex h-40 items-center justify-center">
-              <Loader2 className="h-6 w-6 animate-spin text-slate-300" />
-            </div>
-          )}
-
-          {error && !loading && (
-            <div className="flex flex-col items-center gap-2 py-10 text-center">
-              <AlertCircle className="h-8 w-8 text-red-400" />
-              <p className="text-sm text-red-500">{error}</p>
-              <Button size="sm" variant="outline" onClick={fetchReport}>
-                Reintentar
-              </Button>
-            </div>
-          )}
-
-          {data && !loading && !error && (
-            <div className="space-y-3">
-              <div className="flex gap-2 rounded-xl border border-purple-200 bg-purple-50 p-3">
-                <Info className="h-4 w-4 shrink-0 text-purple-500 mt-0.5" />
-                <p className="text-xs text-purple-800">
-                  <span className="font-semibold">¿Cómo asigno cartas a alguien?</span>{" "}
-                  En la carpeta, abre "Opciones" → "Modo asignar consignatario",
-                  toca las cartas que quieras y luego{" "}
-                  <span className="font-semibold">"Asignar a…"</span>. Para
-                  cambiar de color, renombrar o desligar a un consignatario,
-                  usa "Opciones" → "Consignatarios". Las cartas sin asignar
-                  cuentan como tuyas. Este panel es solo una vista previa —
-                  para llevártelo usa PDF o CSV arriba.
-                </p>
-              </div>
-
-              {data.groups.map((g) => (
-                <div
-                  key={g.consignorId ?? "mine"}
-                  className="rounded-xl border border-slate-200 p-3"
-                >
-                  <div className="mb-2 flex flex-col gap-0.5">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="h-3 w-3 rounded-full flex-shrink-0"
-                        style={{ backgroundColor: g.color || (g.consignorId === null ? "#0f172a" : "#94a3b8") }}
-                      />
-                      <p className="truncate text-sm font-bold text-slate-900">{g.name}</p>
-                    </div>
-                    <p className="text-lg font-bold text-slate-900">
-                      {formatCurrency(g.totalValue)}
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    <div className="flex flex-col gap-0.5 rounded-lg bg-slate-50 p-2">
-                      <span className="text-slate-400">Total</span>
-                      <span className="font-semibold text-slate-700">
-                        {g.totalCards} cartas · {g.totalQuantity} unid.
-                      </span>
-                    </div>
-                    <div className="flex flex-col gap-0.5 rounded-lg bg-emerald-50 p-2">
-                      <span className="text-emerald-500">Vendido</span>
-                      <span className="font-semibold text-emerald-700">
-                        {g.soldQuantity} unid. · {formatCurrency(g.soldValue)}
-                      </span>
-                    </div>
-                    <div className="flex flex-col gap-0.5 rounded-lg bg-amber-50 p-2">
-                      <span className="text-amber-500">Disponible</span>
-                      <span className="font-semibold text-amber-700">
-                        {g.availableQuantity} unid. · {formatCurrency(g.availableValue)}
-                      </span>
-                    </div>
-                  </div>
-                  {g.consignorId !== null && g.totalCards > 0 && (
-                    <button
-                      onClick={() => handleUnassignAll(g.consignorId as number, g.name)}
-                      disabled={unassigningId === g.consignorId}
-                      className="mt-2 w-full text-xs font-medium py-1.5 rounded-md border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-700 disabled:opacity-40 transition-colors"
-                    >
-                      {unassigningId === g.consignorId
-                        ? "Desligando…"
-                        : `Desligar todas sus cartas (${g.totalCards})`}
-                    </button>
-                  )}
-                </div>
-              ))}
-
-              <div className="rounded-xl bg-slate-900 p-3 text-white">
-                <div className="mb-2 flex flex-col gap-0.5">
-                  <p className="text-sm font-bold">Total de la carpeta</p>
-                  <p className="text-lg font-bold">{formatCurrency(data.grandTotal.totalValue)}</p>
-                </div>
-                <div className="flex flex-col gap-1 text-xs text-slate-300">
-                  <span>{data.grandTotal.totalCards} cartas</span>
-                  <span>Vendido: {formatCurrency(data.grandTotal.soldValue)}</span>
-                  <span>Disponible: {formatCurrency(data.grandTotal.availableValue)}</span>
-                </div>
-              </div>
-
-              <p className="text-[11px] text-slate-400 text-center pt-1">
-                "Vendido" usa el precio real de venta. "Disponible" es un
-                valor estimado (precio personalizado o market price).
+        {data && !loading && !error && (
+          <>
+            <div className="flex gap-2.5 rounded-2xl bg-oh-gold-soft p-3.5">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
+              <p className="block text-[13px] leading-relaxed text-oh-ink">
+                <span className="font-semibold">¿Cómo asigno cartas a alguien?</span>{" "}
+                En la carpeta, abre "Opciones" → "Modo asignar consignatario",
+                toca las cartas que quieras y luego{" "}
+                <span className="font-semibold">"Asignar a…"</span>. Para
+                cambiar de color, renombrar o desligar a un consignatario,
+                usa "Opciones" → "Consignatarios". Las cartas sin asignar
+                cuentan como tuyas. Este panel es solo una vista previa —
+                para llevártelo usa PDF o CSV.
               </p>
             </div>
-          )}
-        </div>
+
+            {data.groups.map((g, index) => (
+              <div
+                key={g.consignorId ?? "mine"}
+                className="oh-rise rounded-2xl border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs"
+                style={{ "--i": index } as React.CSSProperties}
+              >
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {/* Color del consignatario = dato; «Yo» sin color usa la tinta del tema. */}
+                    <span
+                      className={
+                        "h-3 w-3 flex-shrink-0 rounded-full ring-1 ring-oh-border " +
+                        (!g.color && g.consignorId === null ? "bg-oh-ink" : "")
+                      }
+                      style={
+                        g.color
+                          ? { backgroundColor: g.color }
+                          : g.consignorId === null
+                            ? undefined
+                            : { backgroundColor: "#94a3b8" }
+                      }
+                    />
+                    <p className="block truncate text-[15px] font-semibold text-oh-ink">{g.name}</p>
+                  </div>
+                  <p className="block shrink-0 font-oh-mono text-lg font-semibold tabular-nums text-oh-gold-ink">
+                    {formatCurrency(g.totalValue)}
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-3">
+                  <div className="flex flex-col gap-0.5 rounded-xl bg-oh-muted p-2.5">
+                    <span className="font-semibold text-oh-subtle">Total</span>
+                    <span className="font-oh-mono font-semibold tabular-nums text-oh-ink">
+                      {g.totalCards} cartas · {g.totalQuantity} unid.
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 rounded-xl bg-oh-ok-soft p-2.5">
+                    <span className="font-semibold text-oh-ok">Vendido</span>
+                    <span className="font-oh-mono font-semibold tabular-nums text-oh-ink">
+                      {g.soldQuantity} unid. · {formatCurrency(g.soldValue)}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5 rounded-xl bg-oh-warn-soft p-2.5">
+                    <span className="font-semibold text-oh-warn">Disponible</span>
+                    <span className="font-oh-mono font-semibold tabular-nums text-oh-ink">
+                      {g.availableQuantity} unid. · {formatCurrency(g.availableValue)}
+                    </span>
+                  </div>
+                </div>
+                {g.consignorId !== null && g.totalCards > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleUnassignAll(g.consignorId as number, g.name)}
+                    disabled={unassigningId === g.consignorId}
+                    className="oh-press mt-3 flex h-10 w-full items-center justify-center rounded-full border border-oh-border bg-oh-surface text-[13px] font-semibold text-oh-ink hover:border-oh-ink/30 disabled:opacity-45"
+                  >
+                    {unassigningId === g.consignorId
+                      ? "Desligando…"
+                      : `Desligar todas sus cartas (${g.totalCards})`}
+                  </button>
+                )}
+              </div>
+            ))}
+
+            <div className="rounded-2xl bg-oh-primary p-4 text-oh-on-primary">
+              <div className="mb-2 flex items-baseline justify-between gap-3">
+                <p className="block font-oh-display text-xl">Total de la carpeta</p>
+                <p className="block font-oh-mono text-xl font-semibold tabular-nums">
+                  {formatCurrency(data.grandTotal.totalValue)}
+                </p>
+              </div>
+              <div className="flex flex-col gap-1 font-oh-mono text-xs tabular-nums opacity-80">
+                <span>{data.grandTotal.totalCards} cartas</span>
+                <span>Vendido: {formatCurrency(data.grandTotal.soldValue)}</span>
+                <span>Disponible: {formatCurrency(data.grandTotal.availableValue)}</span>
+              </div>
+            </div>
+
+            <p className="block pt-1 text-center text-xs text-oh-subtle">
+              "Vendido" usa el precio real de venta. "Disponible" es un
+              valor estimado (precio personalizado o market price).
+            </p>
+          </>
+        )}
       </div>
-    </BaseDrawer>
+    </ResponsiveModal>
   );
 };
 

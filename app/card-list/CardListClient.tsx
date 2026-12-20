@@ -60,6 +60,7 @@ import {
   SlidersHorizontal,
   X,
   HelpCircle,
+  AlertCircle,
 } from "lucide-react";
 import ClearFiltersButton from "@/components/ClearFiltersButton";
 import { useSession } from "next-auth/react";
@@ -1415,17 +1416,16 @@ const CardListClient = ({
   // Mostrar error si falla la carga
   if (cardsError) {
     return (
-      <div className="flex items-center justify-center h-screen">
-        <div className="text-center">
-          <h2 className="text-xl font-bold text-red-600 mb-2">
-            Error al cargar cartas
-          </h2>
-          <p className="text-gray-600">
-            {cardsError instanceof Error
+      <div className="flex min-h-[70dvh] items-center justify-center bg-oh-bg px-4">
+        <OhEmptyState
+          icon={<AlertCircle className="h-6 w-6" aria-hidden />}
+          title="Error al cargar cartas"
+          description={
+            cardsError instanceof Error
               ? cardsError.message
-              : "Unexpected error"}
-          </p>
-        </div>
+              : "Ocurrió un error inesperado"
+          }
+        />
       </div>
     );
   }
@@ -1558,13 +1558,13 @@ const CardListClient = ({
           </div>
 
           {/* {showSearchTips && !showSearchModal && (
-            <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-sm text-slate-700">
+            <div className="rounded-xl border border-oh-border bg-oh-gold-soft p-3 text-sm text-oh-ink">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex flex-col">
-                  <p className="font-semibold text-slate-900">
+                  <p className="font-semibold text-oh-ink">
                     {t("cardList.search.bannerTitle")}
                   </p>
-                  <p className="text-xs text-slate-600">
+                  <p className="text-xs text-oh-subtle">
                     {t("cardList.search.bannerDescription")}
                   </p>
                 </div>
@@ -1574,7 +1574,7 @@ const CardListClient = ({
                     setShowSearchTips(false);
                     markSearchTipsSeen();
                   }}
-                  className="h-7 w-7 rounded-full border border-blue-100 bg-white text-slate-500 hover:text-slate-700"
+                  className="h-7 w-7 rounded-full border border-oh-border bg-oh-surface text-oh-subtle hover:text-oh-ink"
                 >
                   <X className="h-4 w-4 mx-auto" />
                   <span className="sr-only">{t("cardList.search.close")}</span>
@@ -1605,7 +1605,7 @@ const CardListClient = ({
                 <button
                   type="button"
                   onClick={() => setShowSearchChips(false)}
-                  className="text-xs font-semibold text-slate-400 hover:text-slate-600"
+                  className="text-xs font-semibold text-oh-subtle hover:text-oh-ink"
                 >
                   {t("cardList.search.chipsHide")}
                 </button>
@@ -1616,7 +1616,7 @@ const CardListClient = ({
                     key={example.label}
                     type="button"
                     onClick={() => handleSearchExample(example.label)}
-                    className="whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm active:scale-95"
+                    className="whitespace-nowrap rounded-full border border-oh-border bg-oh-surface px-3 py-1.5 text-xs font-semibold text-oh-ink shadow-oh-xs active:scale-95"
                   >
                     {example.label}
                   </button>
@@ -1627,7 +1627,7 @@ const CardListClient = ({
             <button
               type="button"
               onClick={() => setShowSearchChips(true)}
-              className="self-start text-xs font-semibold text-slate-500"
+              className="self-start text-xs font-semibold text-oh-subtle"
             >
               {t("cardList.search.chipsShow")}
             </button>
@@ -2155,15 +2155,17 @@ const CardListClient = ({
               )}
 
               {viewSelected === "text" && (
-                <div className="grid gap-3 lg:gap-5 grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-4 3xl:grid-cols-[repeat(auto-fit,_minmax(350px,_1fr))] justify-items-center">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 xl:grid-cols-3 2xl:grid-cols-4">
                   {filteredCards?.slice(0, visibleCount).map((card, index) => {
                     const handleCardClick = () => {
                       handleOpenCard(card, card);
                     };
 
                     return (
-                      <div key={card._id || card.id} onClick={handleCardClick}>
+                      <div key={card._id || card.id} onClick={handleCardClick} className="min-w-0">
                         <StoreCard
+                          look="public"
+                          index={index}
                           card={card}
                           searchTerm={search}
                           viewSelected={viewSelected}

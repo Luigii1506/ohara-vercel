@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { matchColonia } from "@/lib/shipping/colonia";
 import { fieldCls } from "@/components/shop/kit";
 
@@ -11,8 +12,15 @@ import { fieldCls } from "@/components/shop/kit";
  * si el C.P. no está en el catálogo (no hay lista).
  */
 const inputCls = fieldCls;
+const errorCls = "border-oh-live ring-oh-live/25";
 
-type CpInfo = { state: string; city?: string; municipality?: string; colonias: string[]; found: boolean };
+type CpInfo = {
+  state: string;
+  city?: string;
+  municipality?: string;
+  colonias: string[];
+  found: boolean;
+};
 
 export function ColoniaPicker({
   postalCode,
@@ -48,7 +56,8 @@ export function ColoniaPicker({
         onInfo?.(data);
         const official = matchColonia(data.colonias ?? [], value);
         if (official && official !== value) onChange(official);
-        else if (!official && data.colonias?.length === 1 && !value) onChange(data.colonias[0]);
+        else if (!official && data.colonias?.length === 1 && !value)
+          onChange(data.colonias[0]);
         // Escrita antes y fuera de la lista: se borra para que elija una oficial.
         if (!official && value && data.colonias?.length) onChange("");
       })
@@ -61,12 +70,20 @@ export function ColoniaPicker({
   }, [cp]);
 
   if (cp.length !== 5) {
-    return <span className="text-xs text-oh-subtle">Escribe tu código postal para ver tus colonias.</span>;
+    return (
+      <span className="flex h-12 items-center rounded-full border border-dashed border-oh-border px-4 text-[15px] text-oh-subtle">
+        Primero escribe tu código postal
+      </span>
+    );
   }
   if (loading && !info) {
     return (
-      <span className="flex items-center gap-2 text-xs text-oh-subtle">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Buscando colonias…
+      <span
+        className="flex h-12 items-center gap-2 rounded-full border border-oh-border bg-oh-muted px-4 text-[15px] text-oh-subtle"
+        aria-live="polite"
+      >
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Buscando
+        colonias…
       </span>
     );
   }
@@ -74,29 +91,48 @@ export function ColoniaPicker({
   return (
     <div className="flex flex-col gap-2">
       {colonias.length ? (
-        <select
-          value={colonias.includes(value) ? value : ""}
-          onChange={(e) => onChange(e.target.value)}
-          className={`${inputCls} ${error ? "ring-oh-live" : ""}`}
-        >
-          <option value="">Elige tu colonia ({colonias.length})…</option>
-          {colonias.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <select
+            value={colonias.includes(value) ? value : ""}
+            onChange={(e) => onChange(e.target.value)}
+            className={cn(inputCls, "appearance-none pr-11", error && errorCls)}
+          >
+            <option value="">Elige tu colonia ({colonias.length})…</option>
+            {colonias.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-oh-subtle"
+            aria-hidden
+          />
+        </div>
       ) : (
         <>
-          <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="Escribe tu colonia" className={`${inputCls} ${error ? "ring-oh-live" : ""}`} />
-          <span className="block text-xs text-oh-warn">No encontramos ese C.P. en el catálogo de Correos: revísalo.</span>
+          <input
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="Escribe tu colonia"
+            className={cn(inputCls, error && errorCls)}
+          />
+          <span className="block rounded-2xl bg-oh-warn-soft px-4 py-2.5 text-[13px] font-medium text-oh-warn">
+            No encontramos ese C.P. en el catálogo de Correos: revísalo.
+          </span>
         </>
       )}
-      {colonias.length ? <span className="text-xs font-bold text-oh-subtle">¿No aparece tu colonia? Revisa tu código postal.</span> : null}
+      {colonias.length ? (
+        <span className="px-1 text-[13px] text-oh-subtle">
+          ¿No aparece tu colonia? Revisa tu código postal.
+        </span>
+      ) : null}
       {info?.found && (info.city || info.state) ? (
-        <span className="flex items-center gap-1 text-xs text-oh-subtle">
-          <Check className="h-3.5 w-3.5 text-oh-ok" />
-          {[info.city || info.municipality, info.state].filter(Boolean).join(", ")}
+        <span className="flex items-center gap-1.5 px-1 text-[13px] text-oh-subtle">
+          <Check className="h-4 w-4 shrink-0 text-oh-ok" aria-hidden />
+          {[info.city || info.municipality, info.state]
+            .filter(Boolean)
+            .join(", ")}
         </span>
       ) : null}
     </div>

@@ -64,7 +64,8 @@ function Avatar({ size = 36 }: { size?: number }) {
 }
 
 function ThemeIconButton({ size = "md" }: { size?: "sm" | "md" }) {
-  const { mode, toggle } = useTheme();
+  const { mode, toggle, paused } = useTheme();
+  if (paused) return null;
   return (
     <IconButton aria-label={mode === "noche" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} onClick={toggle} size={size}>
       {mode === "noche" ? <Sun className="h-[18px] w-[18px]" aria-hidden /> : <Moon className="h-[18px] w-[18px]" aria-hidden />}

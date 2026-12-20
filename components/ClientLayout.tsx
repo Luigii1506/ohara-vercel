@@ -22,6 +22,8 @@ export default function ClientLayout({
   const isUserStorePage = pathname.startsWith("/user-store");
   const isOverlayPage = pathname.startsWith("/overlay");
   const isCheckoutPage = pathname.startsWith("/pago/");
+  // /admin: herramientas internas con su estilo de siempre → siempre en claro (en Noche se verían cajas blancas).
+  const isAdminPage = pathname === "/admin" || pathname.startsWith("/admin/");
   // Ohara Studio trae su propio marco (barra lateral): sin la navegación de cartas.
   const isStudioPage = pathname === "/studio" || pathname.startsWith("/studio/");
 
@@ -48,7 +50,7 @@ export default function ClientLayout({
   // Noir & Oro (docs/DESIGN_NOIR_ORO.md F1): barra arriba (escritorio o celular), contenido que se desplaza
   // y, en celular, pestañas abajo. Fondo, letra y color van aquí (no en <body>: el overlay de OBS es transparente).
   return (
-    <ThemeProvider>
+    <ThemeProvider paused={isAdminPage}>
       <RegionProvider>
         <I18nProvider>
           <AnnouncementGate />

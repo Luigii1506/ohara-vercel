@@ -10,7 +10,7 @@ export const Skeleton = ({
 }) => {
   return (
     <div
-      className={`animate-pulse bg-gradient-to-r from-slate-200 to-slate-300 rounded ${className}`}
+      className={`oh-skeleton rounded-lg ${className}`}
       {...props}
     />
   );
@@ -21,7 +21,7 @@ export const ListsSidebarSkeleton = () => {
   return (
     <div className="p-3 space-y-2">
       {/* Header skeleton */}
-      <div className="border-b border-slate-200 pb-4">
+      <div className="border-b border-oh-border pb-4">
         <div className="flex items-center justify-between">
           <div className="space-y-2">
             <Skeleton className="h-5 w-20" />
@@ -32,7 +32,7 @@ export const ListsSidebarSkeleton = () => {
       </div>
 
       {/* Search skeleton */}
-      <div className="space-y-3 border-b border-slate-200 pb-3">
+      <div className="space-y-3 border-b border-oh-border pb-3">
         <Skeleton className="h-10 w-full" />
         <div className="flex gap-2">
           <Skeleton className="h-10 flex-1" />
@@ -111,7 +111,7 @@ export const CardsSidebarSkeleton = () => {
   return (
     <div className="p-3 space-y-3">
       {/* Header skeleton */}
-      <div className="border-b border-slate-200 pb-4">
+      <div className="border-b border-oh-border pb-4">
         <div className="flex items-center gap-3">
           <Skeleton className="w-8 h-8" />
           <div className="space-y-2">
@@ -122,7 +122,7 @@ export const CardsSidebarSkeleton = () => {
       </div>
 
       {/* Search and filters skeleton */}
-      <div className="space-y-3 border-b border-slate-200 pb-3">
+      <div className="space-y-3 border-b border-oh-border pb-3">
         <Skeleton className="h-10 w-full" />
         <div className="flex items-center gap-2">
           <Skeleton className="h-10 w-20" />
@@ -139,7 +139,7 @@ export const CardsSidebarSkeleton = () => {
       {/* Cards grid skeleton */}
       <div className="grid gap-3 grid-cols-3">
         {[...Array(9)].map((_, i) => (
-          <div key={i} className="rounded-lg border shadow p-3 bg-white">
+          <div key={i} className="rounded-2xl border border-oh-border shadow-oh-xs p-3 bg-oh-surface">
             <Skeleton className="w-full aspect-[2.5/3.5] rounded mb-2" />
             <div className="space-y-1">
               <Skeleton className="h-3 w-16 mx-auto" />
@@ -173,7 +173,7 @@ export const MainContentSkeleton = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex gap-1 bg-slate-100 p-1 rounded-lg">
+            <div className="flex gap-1 bg-oh-muted p-1 rounded-full">
               <Skeleton className="h-8 w-16" />
               <Skeleton className="h-8 w-20" />
             </div>
@@ -200,7 +200,7 @@ export const MainContentSkeleton = () => {
       <div className="h-full flex items-center justify-center">
         <div className="relative">
           {/* Folder outline */}
-          <div className="w-80 h-96 bg-gradient-to-br from-slate-200 to-slate-300 rounded-lg relative animate-pulse">
+          <div className="w-80 h-96 rounded-2xl border border-oh-border bg-oh-muted relative">
             {/* Grid positions */}
             <div className="absolute inset-4 grid grid-cols-3 gap-2">
               {[...Array(9)].map((_, i) => (
@@ -223,9 +223,9 @@ export const MainContentSkeleton = () => {
 export const SimpleListSkeleton = () => {
   return (
     <div className="max-w-4xl mx-auto">
-      <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+      <div className="bg-oh-surface rounded-2xl shadow-oh-xs border border-oh-border p-6">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200">
+        <div className="flex items-center justify-between mb-6 pb-4 border-b border-oh-border">
           <div className="flex items-center gap-2">
             <Skeleton className="w-5 h-5" />
             <Skeleton className="h-5 w-32" />
@@ -238,7 +238,7 @@ export const SimpleListSkeleton = () => {
           {[...Array(5)].map((_, i) => (
             <div
               key={i}
-              className="flex items-center gap-4 p-4 bg-slate-50 rounded-lg border border-slate-200"
+              className="flex items-center gap-4 p-4 bg-oh-muted rounded-xl border border-oh-border"
             >
               {/* Card image */}
               <Skeleton className="w-20 h-28 rounded-lg" />
@@ -252,7 +252,7 @@ export const SimpleListSkeleton = () => {
               </div>
 
               {/* Quantity controls */}
-              <div className="flex items-center gap-3 bg-white rounded-lg border p-2">
+              <div className="flex items-center gap-3 bg-oh-surface rounded-xl border border-oh-border p-2">
                 <Skeleton className="w-8 h-8 rounded-md" />
                 <Skeleton className="w-6 h-5" />
                 <Skeleton className="w-8 h-8 rounded-md" />
@@ -274,9 +274,9 @@ export const TableSkeleton = ({
   columns?: number;
 }) => {
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-slate-200">
+    <div className="bg-oh-surface rounded-2xl shadow-oh-xs border border-oh-border">
       {/* Table header skeleton */}
-      <div className="p-4 border-b border-slate-200">
+      <div className="p-4 border-b border-oh-border">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-4">
             <Skeleton className="h-6 w-32" />
@@ -302,7 +302,7 @@ export const TableSkeleton = ({
       <div className="overflow-x-auto">
         <table className="w-full">
           <thead>
-            <tr className="bg-slate-50">
+            <tr className="bg-oh-muted">
               <th className="p-4 text-left">
                 <Skeleton className="w-4 h-4" />
               </th>
@@ -315,7 +315,7 @@ export const TableSkeleton = ({
           </thead>
           <tbody>
             {[...Array(rows)].map((_, rowIndex) => (
-              <tr key={rowIndex} className="border-b border-slate-100">
+              <tr key={rowIndex} className="border-b border-oh-border">
                 <td className="p-4">
                   <Skeleton className="w-4 h-4" />
                 </td>
@@ -343,7 +343,7 @@ export const TableSkeleton = ({
       </div>
 
       {/* Pagination skeleton */}
-      <div className="flex items-center justify-between p-4 border-t border-slate-200">
+      <div className="flex items-center justify-between p-4 border-t border-oh-border">
         <div className="flex items-center gap-2">
           <Skeleton className="h-4 w-16" />
           <Skeleton className="h-8 w-16" />
@@ -399,7 +399,7 @@ export const CardDetailSkeleton = () => {
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-slate-200">
+      <div className="border-b border-oh-border">
         <div className="flex gap-8">
           {[...Array(4)].map((_, i) => (
             <Skeleton key={i} className="h-10 w-20" />
@@ -428,11 +428,11 @@ export const CardDetailSkeleton = () => {
 // Skeleton para página de lista de cartas
 export const CardListPageSkeleton = () => {
   return (
-    <div className="bg-[#f2eede] flex-1 overflow-hidden flex flex-col max-h-dvh">
+    <div className="bg-oh-bg flex-1 overflow-hidden flex flex-col max-h-dvh">
       {/* Header y filtros */}
-      <div className="bg-white w-full">
+      <div className="bg-oh-surface w-full">
         {/* Desktop filters */}
-        <div className="justify-center border-b border-[#f5f5f5] py-3 px-5 hidden md:flex gap-5">
+        <div className="justify-center border-b border-oh-border py-3 px-5 hidden md:flex gap-5">
           <Skeleton className="h-10 w-full max-w-md" />
           <div className="flex gap-3">
             <Skeleton className="h-10 w-32" />
@@ -442,7 +442,7 @@ export const CardListPageSkeleton = () => {
         </div>
 
         {/* Mobile filters */}
-        <div className="flex md:hidden p-3 flex-col gap-3 border-b border-[#f5f5f5]">
+        <div className="flex md:hidden p-3 flex-col gap-3 border-b border-oh-border">
           <Skeleton className="h-10 w-full" />
           <div className="flex justify-between items-center gap-2">
             <div className="flex gap-2">
@@ -458,7 +458,7 @@ export const CardListPageSkeleton = () => {
       </div>
 
       {/* Results bar */}
-      <div className="py-2 px-4 border-b bg-white flex justify-between">
+      <div className="py-2 px-4 border-b border-oh-border bg-oh-surface flex justify-between">
         <Skeleton className="h-6 w-32" />
         <div className="flex flex-row gap-3 items-center">
           <Skeleton className="h-10 w-32" />
@@ -476,7 +476,7 @@ export const CardListPageSkeleton = () => {
           {[...Array(24)].map((_, i) => (
             <div
               key={i}
-              className="w-full max-w-[450px] border rounded-lg shadow p-3 bg-white"
+              className="w-full max-w-[450px] border border-oh-border rounded-2xl shadow-oh-xs p-3 bg-oh-surface"
             >
               <Skeleton className="w-full aspect-[2.5/3.5] rounded mb-2" />
               <div className="flex flex-col items-center gap-1">
@@ -494,7 +494,7 @@ export const CardListPageSkeleton = () => {
 // Skeleton para página completa
 export const PageSkeleton = () => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-4">
+    <div className="min-h-screen bg-oh-bg p-4">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Page header */}
         <div className="flex items-center justify-between">
@@ -514,7 +514,7 @@ export const PageSkeleton = () => {
             <TableSkeleton />
           </div>
           <div className="col-span-12 lg:col-span-4">
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
+            <div className="bg-oh-surface rounded-2xl shadow-oh-xs border border-oh-border p-6 space-y-4">
               <Skeleton className="h-6 w-32" />
               <div className="space-y-3">
                 {[...Array(4)].map((_, i) => (

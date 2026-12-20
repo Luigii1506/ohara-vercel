@@ -1,14 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import type { AddressFieldErrors, AddressInput } from "@/lib/shipping/address";
+import { cn } from "@/lib/utils";
+import { fieldCls } from "@/components/shop/kit";
 
 /**
  * Campos de una dirección de envío en México. El C.P. trae el estado y la
  * lista de colonias (si no está la suya, la escribe). Lo usan el formulario
  * público (/envio) y el panel del dueño.
+ *
+ * `look`: "studio" (por defecto, el panel del dueño: NO cambiar su aspecto) o "public" (Noir & Oro, solo
+ * desde /envio y el link personal).
  */
+export type AddressLook = "studio" | "public";
 
 export type AddressDraft = { [K in Exclude<keyof AddressInput, "fixesPalmstreetCp">]-?: string };
 
@@ -39,6 +45,7 @@ export function AddressFields({
   compact = false,
   emailRequired = false,
   officialOnly = false,
+  look = "studio",
 }: {
   value: AddressDraft;
   onChange: (next: AddressDraft) => void;
@@ -48,6 +55,8 @@ export function AddressFields({
   emailRequired?: boolean;
   /** Formularios del comprador: SOLO colonias oficiales de su C.P. (dueño 2026-12-19). El panel del dueño puede escribirla. */
   officialOnly?: boolean;
+  /** Aspecto: "studio" (por defecto) o "public" (Noir & Oro). */
+  look?: AddressLook;
 }) {
   const [colonias, setColonias] = useState<string[]>([]);
   const [lookup, setLookup] = useState<"idle" | "loading" | "found" | "none">("idle");
@@ -95,11 +104,13 @@ export function AddressFields({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value.postalCode]);
 
-  const grid = compact ? "grid gap-3 sm:grid-cols-2" : "grid gap-4 sm:grid-cols-2";
+  const pub = look === "public";
+  const grid = pub ? "grid gap-5 sm:grid-cols-2 sm:gap-x-4" : compact ? "grid gap-3 sm:grid-cols-2" : "grid gap-4 sm:grid-cols-2";
+  const inputCls = (error?: string) => (pub ? publicInputCls(error) : studioInputCls(error));
 
   return (
     <div className={grid}>
-      <Field label="Nombre completo de quien recibe" error={errors?.recipientName} wide>
+      <Field look={look} label="Nombre completo de quien recibe" error={errors?.recipientName} wide>
         <input
           value={value.recipientName}
           onChange={(e) => set("recipientName", e.target.value)}
@@ -109,7 +120,7 @@ export function AddressFields({
           className={inputCls(errors?.recipientName)}
         />
       </Field>
-      <Field label="Teléfono (10 dígitos)" error={errors?.phone}>
+      <Field look={look} label="Teléfono (10 dígitos)" error={errors?.phone}>
         <input
           value={value.phone}
           onChange={(e) => set("phone", e.target.value.replace(/[^\d+\s-]/g, ""))}
@@ -119,7 +130,7 @@ export function AddressFields({
           className={inputCls(errors?.phone)}
         />
       </Field>
-      <Field label={emailRequired ? "Correo" : "Correo (opcional)"} error={errors?.email}>
+      <Field look={look} label={emailRequired ? "Correo" : "Correo (opcional)"} error={errors?.email}>
         <input
           value={value.email}
           onChange={(e) => set("email", e.target.value)}
@@ -131,6 +142,7 @@ export function AddressFields({
         />
       </Field>
       <Field
+        look={look}
         label="Código postal"
         error={errors?.postalCode}
         hint={lookup === "loading" ? "Buscando colonias…" : lookup === "none" ? "No encontramos ese C.P.: escribe tu colonia." : undefined}
@@ -144,11 +156,14 @@ export function AddressFields({
             placeholder="5 dígitos"
             className={inputCls(errors?.postalCode)}
           />
-          {lookup === "loading" ? <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-slate-400" /> : null}
+          {lookup === "loading" ? (
+            <Loader2 className={pub ? "absolute right-4 top-4 h-4 w-4 animate-spin text-oh-subtle" : "absolute right-3 top-3 h-4 w-4 animate-spin text-slate-400"} />
+          ) : null}
         </div>
       </Field>
-      <Field label="Colonia" error={errors?.colonia}>
+      <Field look={look} label="Colonia" error={errors?.colonia}>
         {colonias.length && !manualColonia ? (
+          <SelectBox pub={pub}>
           <select
             value={colonias.includes(value.colonia) ? value.colonia : ""}
             onChange={(e) => {
@@ -157,7 +172,7 @@ export function AddressFields({
                 set("colonia", "");
               } else set("colonia", e.target.value);
             }}
-            className={inputCls(errors?.colonia)}
+            className={pub ? cn(inputCls(errors?.colonia), "appearance-none pr-11") : inputCls(errors?.colonia)}
           >
             <option value="">Elige tu colonia</option>
             {colonias.map((c) => (
@@ -167,9 +182,10 @@ export function AddressFields({
             ))}
             {officialOnly ? null : <option value={OTHER}>Otra colonia (escribirla)</option>}
           </select>
+          </SelectBox>
         ) : null}
         {colonias.length && !manualColonia && officialOnly ? (
-          <span className="mt-1 block text-xs text-slate-500">¿No aparece tu colonia? Revisa tu código postal.</span>
+          <span className={pub ? "block px-1 text-[13px] text-oh-subtle" : "mt-1 block text-xs text-slate-500"}>¿No aparece tu colonia? Revisa tu código postal.</span>
         ) : null}
         {colonias.length && !manualColonia ? null : (
           <div className="flex flex-col gap-1">
@@ -180,20 +196,28 @@ export function AddressFields({
               className={inputCls(errors?.colonia)}
             />
             {colonias.length && !officialOnly ? (
-              <button type="button" onClick={() => setManualColonia(false)} className="self-start text-xs font-semibold text-sky-700 hover:underline">
+              <button
+                type="button"
+                onClick={() => setManualColonia(false)}
+                className={
+                  pub
+                    ? "oh-press self-start px-1 text-[13px] font-semibold text-oh-gold-ink underline decoration-oh-gold/60 underline-offset-4"
+                    : "self-start text-xs font-semibold text-sky-700 hover:underline"
+                }
+              >
                 Elegir de la lista
               </button>
             ) : null}
           </div>
         )}
       </Field>
-      <Field label="Estado" error={errors?.state}>
+      <Field look={look} label="Estado" error={errors?.state}>
         <input value={value.state} onChange={(e) => set("state", e.target.value)} autoComplete="address-level1" className={inputCls(errors?.state)} />
       </Field>
-      <Field label="Ciudad o municipio" error={errors?.city}>
+      <Field look={look} label="Ciudad o municipio" error={errors?.city}>
         <input value={value.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" className={inputCls(errors?.city)} />
       </Field>
-      <Field label="Calle y número" error={errors?.street} wide>
+      <Field look={look} label="Calle y número" error={errors?.street} wide>
         <input
           value={value.street}
           onChange={(e) => set("street", e.target.value)}
@@ -202,10 +226,10 @@ export function AddressFields({
           className={inputCls(errors?.street)}
         />
       </Field>
-      <Field label="Número interior (opcional)" error={errors?.interior} hint="Solo el interior: «21», «Depto 4». No repitas la calle.">
+      <Field look={look} label="Número interior (opcional)" error={errors?.interior} hint="Solo el interior: «21», «Depto 4». No repitas la calle.">
         <input value={value.interior} onChange={(e) => set("interior", e.target.value)} placeholder="Depto, edificio…" className={inputCls(errors?.interior)} />
       </Field>
-      <Field label="Entre calles y referencias (opcional)" error={errors?.references}>
+      <Field look={look} label="Entre calles y referencias (opcional)" error={errors?.references}>
         <input
           value={value.references}
           onChange={(e) => set("references", e.target.value)}
@@ -217,12 +241,41 @@ export function AddressFields({
   );
 }
 
-const inputCls = (error?: string) =>
+const studioInputCls = (error?: string) =>
   `h-10 w-full rounded-lg border bg-white px-3 text-base text-zinc-950 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/15 sm:text-sm ${
     error ? "border-rose-400 bg-rose-50" : "border-zinc-200"
   }`;
 
-function Field({ label, error, hint, wide, children }: { label: string; error?: string; hint?: string; wide?: boolean; children: React.ReactNode }) {
+/** Noir & Oro: campo en píldora (16 px) y borde rojo con error. */
+const publicInputCls = (error?: string) => cn(fieldCls, error && "border-oh-live ring-oh-live/25");
+
+/** Flecha propia para el select en píldora (lo público). */
+function SelectBox({ pub, children }: { pub: boolean; children: React.ReactNode }) {
+  if (!pub) return <>{children}</>;
+  return (
+    <div className="relative">
+      {children}
+      <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-oh-subtle" aria-hidden />
+    </div>
+  );
+}
+
+type FieldProps = { label: string; error?: string; hint?: string; wide?: boolean; children: React.ReactNode };
+
+function Field({ label, error, hint, wide, children, look = "studio" }: FieldProps & { look?: AddressLook }) {
+  if (look === "public") {
+    return (
+      <label className={cn("flex min-w-0 flex-col gap-2", wide && "sm:col-span-2")}>
+        <span className="text-sm font-semibold text-oh-ink">{label}</span>
+        {children}
+        {error ? (
+          <span className="px-1 text-[13px] font-semibold leading-snug text-oh-live">{error}</span>
+        ) : hint ? (
+          <span className="px-1 text-[13px] leading-snug text-oh-subtle">{hint}</span>
+        ) : null}
+      </label>
+    );
+  }
   return (
     <label className={`flex flex-col gap-1.5 ${wide ? "sm:col-span-2" : ""}`}>
       <span className="text-xs font-medium text-zinc-700">{label}</span>
@@ -233,7 +286,38 @@ function Field({ label, error, hint, wide, children }: { label: string; error?: 
 }
 
 /** Resumen de una dirección (texto plano, en líneas). */
-export function AddressSummary({ address, className = "" }: { address: Partial<AddressDraft>; className?: string }) {
+export function AddressSummary({
+  address,
+  className = "",
+  look = "studio",
+}: {
+  address: Partial<AddressDraft>;
+  className?: string;
+  /** Aspecto: "studio" (por defecto) o "public" (Noir & Oro). */
+  look?: AddressLook;
+}) {
+  if (look === "public") {
+    return (
+      <div className={cn("flex flex-col gap-1 text-[15px] leading-relaxed text-oh-ink", className)}>
+        <span className="font-semibold">{address.recipientName}</span>
+        <span className="text-oh-subtle">
+          <span className="font-oh-mono tabular-nums">{address.phone}</span>
+          {address.email ? ` · ${address.email}` : ""}
+        </span>
+        <span>
+          {address.street}
+          {address.interior ? `, Int. ${address.interior}` : ""}
+        </span>
+        <span>
+          Col. {address.colonia}, C.P. <span className="font-oh-mono tabular-nums">{address.postalCode}</span>
+        </span>
+        <span>
+          {address.city}, {address.state}
+        </span>
+        {address.references ? <span className="text-oh-subtle">{address.references}</span> : null}
+      </div>
+    );
+  }
   return (
     <div className={`flex flex-col gap-0.5 text-sm text-zinc-800 ${className}`}>
       <span className="font-semibold text-zinc-950">{address.recipientName}</span>

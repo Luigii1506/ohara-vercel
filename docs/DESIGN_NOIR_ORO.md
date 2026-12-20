@@ -114,10 +114,17 @@ Cada fase se prueba en celular (390 px) y escritorio (1280 px), en Marfil y en N
 | **F3 Carpetas** `/lists`, `/lists/[id]`, crear, agregar cartas | Pestañas, invitaciones, tarjeta de carpeta (lista / cuadrícula), compartir, vista de carpeta (páginas, cuadrícula, lista), visor de carta, carrito y «Mis compras», panel «Ventas» | Hecho («Agregar cartas», historial y reporte incluidos) |
 | **F4 Proxies** `/proxies` | Catálogo, selección con ×N, barra «Generar PDF» (abajo / lateral), vista previa | Hecho |
 | **F5 Tienda** `/tienda` | Encabezado, ranking, accesos, carpetas a la venta, Mystery, preguntas | Hecho (el kit de la tienda ya pinta /compras, /intercambios y /envio con tokens) |
-| **F6 Secundarias** | `/compras`, `/intercambios`, `/mystery`, `/master-sets` (Cameos), `/login` + `LoginModal`, `/pago`, 404 / sin conexión / sin permiso | Hecho. Falta: `/envio` a fondo (`AddressFields`, que comparte Studio), `StoreCard` (vista «Descripción»), el PDF del reporte (sigue en inglés) |
+| **F6 Secundarias** | `/compras`, `/intercambios`, `/mystery`, `/master-sets` (Cameos), `/login` + `LoginModal`, `/pago`, 404 / sin conexión / sin permiso | Hecho, incluido `/envio` (`AddressFields`/`AddressSummary` con `look="public"`; Studio sigue con su aspecto), `StoreCard` (`look="public"` en la vista «Descripción»), avisos, esqueletos y consignatarios. Falta: el PDF del reporte (sigue en inglés) |
 | **F7 Cierre** | Revisión de contraste y movimiento, Lighthouse en celular, unir con `feat/studio-marfil`, una sola letra | Pendiente |
 
 ### Notas de lo que ya se hizo
+
+- **Alcance (dueño 2026-12-20): SOLO lo que sale en el menú** (Cartas, Carpetas, Tienda, Proxies y «Más»: Mis compras,
+  Intercambios, Mi dirección, Mystery, Cameos). Las páginas ocultas (deckbuilder, decks, eventos, torneos, colección,
+  mercado, productos, logs, simulador, escáner…) se quedan como están.
+- `/admin` va siempre en Marfil (`ThemeProvider paused`, el script de tema la salta y no se muestra el botón de modo):
+  son herramientas internas con su estilo de siempre.
+- Ojo: `app/globals.css` trae `p { all: unset }` (todo `<p>` es inline): un `<p>` con márgenes o `max-w-*` necesita `block`.
 
 - `BaseDrawer` ya es oscuro en Noche. Los ~35 lugares que lo usan y aún traen `bg-white`/`text-slate-*` adentro se
   arreglan en su fase; mientras, en Noche alguno puede verse con poco contraste.

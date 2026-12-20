@@ -352,63 +352,63 @@ export const highlightText = (
           result.push(
             React.cloneElement(Rested_1, {
               key: `Rested_1-${index}-${svgIndex}`,
-              style: { display: "inline", verticalAlign: "middle" },
+              style: { display: "inline", verticalAlign: "middle", fill: "currentColor" },
             })
           );
         } else if (svgPart === "//4") {
           result.push(
             React.cloneElement(Rested_4, {
               key: `Rested_4-${index}-${svgIndex}`,
-              style: { display: "inline", verticalAlign: "middle" },
+              style: { display: "inline", verticalAlign: "middle", fill: "currentColor" },
             })
           );
         } else if (svgPart === "//2") {
           result.push(
             React.cloneElement(Rested_2, {
               key: `Rested_2-${index}-${svgIndex}`,
-              style: { display: "inline", verticalAlign: "middle" },
+              style: { display: "inline", verticalAlign: "middle", fill: "currentColor" },
             })
           );
         } else if (svgPart === "//3") {
           result.push(
             React.cloneElement(Rested_3, {
               key: `Rested_3-${index}-${svgIndex}`,
-              style: { display: "inline", verticalAlign: "middle" },
+              style: { display: "inline", verticalAlign: "middle", fill: "currentColor" },
             })
           );
         } else if (svgPart === "//5") {
           result.push(
             React.cloneElement(Rested_5, {
               key: `Rested_5-${index}-${svgIndex}`,
-              style: { display: "inline", verticalAlign: "middle" },
+              style: { display: "inline", verticalAlign: "middle", fill: "currentColor" },
             })
           );
         } else if (svgPart === "//6") {
           result.push(
             React.cloneElement(Rested_6, {
               key: `Rested_6-${index}-${svgIndex}`,
-              style: { display: "inline", verticalAlign: "middle" },
+              style: { display: "inline", verticalAlign: "middle", fill: "currentColor" },
             })
           );
         } else if (svgPart === "//7") {
           result.push(
             React.cloneElement(Rested_7, {
               key: `Rested_7-${index}-${svgIndex}`,
-              style: { display: "inline", verticalAlign: "middle" },
+              style: { display: "inline", verticalAlign: "middle", fill: "currentColor" },
             })
           );
         } else if (svgPart === "//8") {
           result.push(
             React.cloneElement(Rested_8, {
               key: `Rested_8-${index}-${svgIndex}`,
-              style: { display: "inline", verticalAlign: "middle" },
+              style: { display: "inline", verticalAlign: "middle", fill: "currentColor" },
             })
           );
         } else if (svgPart === "//9") {
           result.push(
             React.cloneElement(Rested_9, {
               key: `Rested_9-${index}-${svgIndex}`,
-              style: { display: "inline", verticalAlign: "middle" },
+              style: { display: "inline", verticalAlign: "middle", fill: "currentColor" },
             })
           );
         } else {

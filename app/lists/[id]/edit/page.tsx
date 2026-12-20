@@ -11,13 +11,18 @@ import {
   type ListPricingValue,
 } from "@/components/lists/ListPricingFields";
 import { normalizePriceSource } from "@/lib/lists/pricing";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+import {
+  Badge,
+  Button,
+  DisplayTitle,
+  EmptyState,
+  Eyebrow,
+  IconButton,
+  Segmented,
+  Skeleton,
+  Surface,
+} from "@/components/oh";
 import {
   ArrowLeft,
   Grid3X3,
@@ -39,10 +44,11 @@ import {
   Edit3,
   Tag,
   DollarSign,
+  Check,
+  Loader2,
 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "react-toastify";
-import { PageSkeleton } from "@/components/skeletons";
 import {
   getCreatableListPurposesForRole,
   LIST_PURPOSE_LABELS,
@@ -216,43 +222,46 @@ const EditListPage = () => {
   };
 
   const colorOptions = [
-    { value: "#3b82f6", label: "Azul", class: "bg-blue-500" },
-    { value: "#10b981", label: "Verde", class: "bg-emerald-500" },
-    { value: "#f59e0b", label: "Amarillo", class: "bg-amber-500" },
-    { value: "#ef4444", label: "Rojo", class: "bg-red-500" },
-    { value: "#8b5cf6", label: "Morado", class: "bg-violet-500" },
-    { value: "#06b6d4", label: "Cian", class: "bg-cyan-500" },
-    { value: "#f97316", label: "Naranja", class: "bg-orange-500" },
-    { value: "#ec4899", label: "Rosa", class: "bg-pink-500" },
-    { value: "#64748b", label: "Gris", class: "bg-slate-500" },
-    { value: "#059669", label: "Esmeralda", class: "bg-emerald-600" },
-    { value: "#dc2626", label: "Rojo Oscuro", class: "bg-red-600" },
-    { value: "#7c3aed", label: "Violeta", class: "bg-violet-600" },
+    { value: "#3b82f6", label: "Azul" },
+    { value: "#10b981", label: "Verde" },
+    { value: "#f59e0b", label: "Amarillo" },
+    { value: "#ef4444", label: "Rojo" },
+    { value: "#8b5cf6", label: "Morado" },
+    { value: "#06b6d4", label: "Cian" },
+    { value: "#f97316", label: "Naranja" },
+    { value: "#ec4899", label: "Rosa" },
+    { value: "#64748b", label: "Gris" },
+    { value: "#059669", label: "Esmeralda" },
+    { value: "#dc2626", label: "Rojo Oscuro" },
+    { value: "#7c3aed", label: "Violeta" },
   ];
 
   const getListTypeConfig = () => {
     if (list?.isOrdered) {
       return {
-        icon: <Layout className="h-5 w-5" />,
+        icon: <Layout className="h-4 w-4" aria-hidden />,
         label: "Carpeta",
-        badgeColor: "bg-blue-100 text-blue-800 border-blue-300",
         description: "Cartas organizadas en páginas con posiciones específicas",
       };
     }
 
     return {
-      icon: <List className="h-5 w-5" />,
+      icon: <List className="h-4 w-4" aria-hidden />,
       label: "Lista",
-      badgeColor: "bg-slate-100 text-slate-800 border-slate-300",
       description: "Lista flexible sin orden específico",
     };
   };
 
   if (loading) {
     return (
-      <div className="h-full flex items-center justify-center p-4 w-full">
-        <div className="w-full max-w-4xl mx-auto">
-          <PageSkeleton />
+      <div className="w-full bg-oh-bg px-4 py-6 md:px-8 md:py-10">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-12 w-2/3" />
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <Skeleton className="h-[420px] rounded-2xl" />
+            <Skeleton className="hidden h-[260px] rounded-2xl lg:block" />
+          </div>
         </div>
       </div>
     );
@@ -260,711 +269,422 @@ const EditListPage = () => {
 
   if (!list) {
     return (
-      <div className="h-full flex items-center justify-center p-4 w-full">
-        <Card className="w-full max-w-md shadow-xl border-0 bg-white/90 backdrop-blur-sm">
-          <CardContent className="text-center py-16">
-            <AlertCircle className="h-12 w-12 mx-auto mb-4 text-red-500" />
-            <h2 className="text-xl font-semibold text-slate-900 mb-2">
-              Lista no encontrada
-            </h2>
-            <p className="text-slate-600 mb-6">
-              La lista que buscas no existe o no tienes permisos para editarla.
-            </p>
+      <div className="flex h-full w-full items-center justify-center bg-oh-bg p-4">
+        <EmptyState
+          icon={<AlertCircle className="h-6 w-6" aria-hidden />}
+          title="Lista no encontrada"
+          description="La lista que buscas no existe o no tienes permisos para editarla."
+          action={
             <Link href="/lists">
               <Button>Volver a las listas</Button>
             </Link>
-          </CardContent>
-        </Card>
+          }
+        />
       </div>
     );
   }
 
   if (list.isCollection) {
     return (
-      <div className="h-full flex items-center justify-center p-4 w-full">
-        <Card className="w-full max-w-md shadow-xl border-0 bg-white/90 backdrop-blur-sm">
-          <CardContent className="text-center py-16">
-            <Lock className="h-12 w-12 mx-auto mb-4 text-amber-500" />
-            <h2 className="text-xl font-semibold text-slate-900 mb-2">
-              No se puede editar
-            </h2>
-            <p className="text-slate-600 mb-6">
-              La colección no se puede modificar.
-            </p>
+      <div className="flex h-full w-full items-center justify-center bg-oh-bg p-4">
+        <EmptyState
+          icon={<Lock className="h-6 w-6" aria-hidden />}
+          title="No se puede editar"
+          description="La colección no se puede modificar."
+          action={
             <Link href={`/lists/${listId}`}>
               <Button>Volver a la lista</Button>
             </Link>
-          </CardContent>
-        </Card>
+          }
+        />
       </div>
     );
   }
 
   const typeConfig = getListTypeConfig();
+  const canSave = !saving && Boolean(formData.name.trim());
+  const saveLabel = saving ? (
+    <>
+      <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+      Guardando...
+    </>
+  ) : (
+    <>
+      <Save className="mr-2 h-4 w-4" aria-hidden />
+      Guardar Cambios
+    </>
+  );
+
+  const stats = (
+    <dl className="grid grid-cols-2 gap-2">
+      <Stat label="Cartas totales" value={list._count.cards} />
+      {list.isOrdered && (
+        <>
+          <Stat label="Páginas" value={list.totalPages} />
+          <Stat label="Configuración" value={`${list.maxRows}×${list.maxColumns}`} />
+        </>
+      )}
+      <Stat label="Fecha creación" value={new Date(list.createdAt).toLocaleDateString("es-ES")} small />
+      <Stat label="Última actualización" value={new Date(list.updatedAt).toLocaleDateString("es-ES")} small />
+    </dl>
+  );
 
   return (
-    <div className="h-full p-2 sm:p-4 lg:p-8 w-full">
-      <div className="max-w-4xl mx-auto space-y-6 pb-5">
-        {/* Breadcrumbs */}
-        <div className="flex items-center gap-2 text-sm text-slate-600">
-          <Link
-            href="/lists"
-            className="hover:text-blue-600 transition-colors flex items-center gap-1"
-          >
-            <Home className="h-4 w-4" />
-            <span>Listas</span>
-          </Link>
-          <ChevronRightBreadcrumb className="h-4 w-4" />
-          <Link
-            href={`/lists/${listId}`}
-            className="hover:text-blue-600 transition-colors"
-          >
-            <span>{list.name}</span>
-          </Link>
-          <ChevronRightBreadcrumb className="h-4 w-4" />
-          <span className="text-slate-900 font-medium">Editar</span>
-        </div>
+    <div className="flex min-h-full w-full flex-col bg-oh-bg font-oh-sans text-oh-ink">
+      <form id="edit-list-form" onSubmit={handleSubmit} className="flex min-h-full flex-1 flex-col">
+        <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-6 pt-4 md:px-8 md:pb-12 md:pt-8">
+          {/* Migas (escritorio) */}
+          <nav aria-label="Ruta" className="mb-5 hidden items-center gap-1.5 text-sm text-oh-subtle md:flex">
+            <Link href="/lists" className="flex items-center gap-1 hover:text-oh-ink">
+              <Home className="h-4 w-4" aria-hidden />
+              <span>Listas</span>
+            </Link>
+            <ChevronRightBreadcrumb className="h-4 w-4 text-oh-faint" aria-hidden />
+            <Link href={`/lists/${listId}`} className="max-w-[18rem] truncate hover:text-oh-ink">
+              {list.name}
+            </Link>
+            <ChevronRightBreadcrumb className="h-4 w-4 text-oh-faint" aria-hidden />
+            <span className="font-medium text-oh-ink">Editar</span>
+          </nav>
 
-        {/* Main Container Card */}
-        <Card className="shadow-2xl border-0 bg-white">
-          <CardHeader
-            className="border-b p-6 rounded-t-xl"
-            style={{
-              background: formData.color
-                ? `linear-gradient(135deg, ${formData.color}15, ${formData.color}08)`
-                : "linear-gradient(135deg, #f8fafc, #f1f5f9)",
-            }}
-          >
-            {/* Header */}
-            <div className="flex flex-col gap-6">
-              {/* Top Row - Back button */}
-              <div className="flex items-center justify-between">
-                <Link href={`/lists/${listId}`}>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="touch-manipulation"
-                  >
-                    <ArrowLeft className="h-4 w-4 mr-2" />
-                    <span className="hidden sm:inline">Volver</span>
-                  </Button>
-                </Link>
-
-                <Button
-                  type="submit"
-                  form="edit-list-form"
-                  disabled={saving || !formData.name.trim()}
-                  className="touch-manipulation"
-                  style={{
-                    backgroundColor: formData.color || "#3b82f6",
-                    borderColor: formData.color || "#3b82f6",
-                  }}
-                >
-                  {saving ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span className="ml-2 hidden sm:inline">
-                        Guardando...
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="h-4 w-4 sm:mr-2" />
-                      <span className="hidden sm:inline">Guardar</span>
-                      <span className="sm:hidden">Guardar</span>
-                    </>
-                  )}
-                </Button>
+          {/* Encabezado */}
+          <header className="oh-rise flex items-start gap-3 md:items-end md:justify-between">
+            <Link href={`/lists/${listId}`} className="md:hidden" aria-label="Volver">
+              <IconButton aria-label="Volver" tone="ghost" tabIndex={-1}>
+                <ArrowLeft className="h-5 w-5" aria-hidden />
+              </IconButton>
+            </Link>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className="h-2.5 w-2.5 shrink-0 rounded-full ring-2 ring-oh-surface"
+                  style={{ backgroundColor: formData.color || "#3b82f6" }}
+                />
+                <Eyebrow className="truncate">{list.name}</Eyebrow>
               </div>
-
-              {/* Title Section */}
-              <div className="text-center">
-                <div className="flex items-center justify-center gap-3 mb-3">
-                  <div
-                    className="p-3 rounded-xl shadow-sm"
-                    style={{
-                      backgroundColor: formData.color
-                        ? `${formData.color}20`
-                        : "#f1f5f9",
-                      color: formData.color || "#64748b",
-                    }}
-                  >
-                    <Edit3 className="h-5 w-5" />
-                  </div>
-                </div>
-
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 mb-3 leading-tight">
-                  Editar Carpeta
-                </h1>
-
-                <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
-                  <Badge className={`${typeConfig.badgeColor} border`}>
-                    {typeConfig.label}
+              <DisplayTitle className="text-[30px] md:text-5xl">Editar Carpeta</DisplayTitle>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge tone="neutral">
+                  {typeConfig.icon}
+                  {typeConfig.label}
+                </Badge>
+                <Badge tone="gold">
+                  <Tag className="h-3 w-3" aria-hidden />
+                  {LIST_PURPOSE_LABELS[formData.purpose]}
+                </Badge>
+                {formData.isPublic && (
+                  <Badge tone="ok">
+                    <Eye className="h-3 w-3" aria-hidden />
+                    Pública
                   </Badge>
-                  <Badge variant="outline" className="border-slate-300">
-                    <Tag className="h-3 w-3 mr-1" />
-                    {LIST_PURPOSE_LABELS[formData.purpose]}
-                  </Badge>
-                  {formData.isPublic && (
-                    <Badge variant="outline" className="border-slate-300">
-                      <Eye className="h-3 w-3 mr-1" />
-                      Pública
-                    </Badge>
-                  )}
-                  {list.isCollection && (
-                    <Badge
-                      variant="outline"
-                      className="border-amber-300 text-amber-700"
-                    >
-                      <Lock className="h-3 w-3 mr-1" />
-                      Colección
-                    </Badge>
-                  )}
-                </div>
-
-                <p className="text-slate-600 text-lg leading-relaxed max-w-2xl mx-auto">
-                  Modifica la configuración y el uso de tu carpeta
-                </p>
-              </div>
-
-              {/* Preview Stats */}
-              <div className="flex flex-wrap items-center justify-center gap-6 text-sm text-slate-600">
-                <div className="flex items-center gap-2">
-                  <BarChart3 className="h-4 w-4" />
-                  <span className="font-medium">{list._count.cards}</span>
-                  <span>cartas</span>
-                </div>
-
-                {list.isOrdered && (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <Layout className="h-4 w-4" />
-                      <span className="font-medium">
-                        {formData.maxRows}×{formData.maxColumns}
-                      </span>
-                      <span>grilla</span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">{list.totalPages}</span>
-                      <span>páginas</span>
-                    </div>
-                  </>
                 )}
-
-                <div className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4" />
-                  <span>
-                    Creada{" "}
-                    {new Date(list.createdAt).toLocaleDateString("es-ES")}
-                  </span>
-                </div>
+                <span className="ml-1 font-oh-mono text-[12.5px] tabular-nums text-oh-subtle">
+                  {list._count.cards} cartas
+                  {list.isOrdered ? ` · ${formData.maxRows}×${formData.maxColumns} · ${list.totalPages} páginas` : ""}
+                </span>
               </div>
+              <p className="text-[15px] text-oh-subtle">Modifica la configuración y el uso de tu carpeta</p>
             </div>
-          </CardHeader>
+            <div className="hidden shrink-0 items-center gap-2 md:flex">
+              <Link href={`/lists/${listId}`}>
+                <Button variant="secondary" tabIndex={-1}>
+                  <ArrowLeft className="mr-2 h-4 w-4" aria-hidden />
+                  Cancelar
+                </Button>
+              </Link>
+              <Button type="submit" disabled={!canSave}>
+                {saveLabel}
+              </Button>
+            </div>
+          </header>
 
-          <CardContent className="p-6">
-            <form
-              id="edit-list-form"
-              onSubmit={handleSubmit}
-              className="space-y-8"
-            >
-              {/* Basic Information */}
-              <div className="space-y-6">
-                <div className="space-y-3">
-                  <Label
-                    htmlFor="name"
-                    className="text-base font-semibold text-slate-900"
-                  >
+          <div className="mt-6 grid gap-4 md:mt-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
+            {/* Columna principal */}
+            <div className="flex min-w-0 flex-col gap-4">
+              <Section i={0} icon={<Edit3 className="h-4 w-4" aria-hidden />} title="Datos">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="name" className="text-sm font-semibold text-oh-ink">
                     Nombre de la carpeta *
-                  </Label>
-                  <Input
+                  </label>
+                  <input
                     id="name"
                     name="name"
                     value={formData.name}
                     onChange={handleInputChange}
                     placeholder="Ej: Binder de torneo, Master set de Ace..."
-                    className="h-12 text-base"
+                    className={FIELD}
                     required
                   />
                 </div>
-
-                <div className="space-y-3">
-                  <Label
-                    htmlFor="description"
-                    className="text-base font-semibold text-slate-900"
-                  >
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="description" className="text-sm font-semibold text-oh-ink">
                     Descripción
-                  </Label>
-                  <Textarea
+                  </label>
+                  <textarea
                     id="description"
                     name="description"
                     value={formData.description}
                     onChange={handleInputChange}
                     placeholder="Describe el propósito de esta lista..."
-                    className="min-h-[100px] text-base resize-none"
+                    className={`${FIELD} h-auto min-h-[104px] resize-none rounded-2xl py-3`}
                     rows={4}
                   />
                 </div>
 
                 {isAdmin ? (
-                  <div className="space-y-3">
-                    <Label className="text-base font-semibold text-slate-900">
-                      Uso de la carpeta
-                    </Label>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      {creatablePurposes.map((purpose) => (
-                        <Button
-                          key={purpose}
-                          type="button"
-                          variant={
-                            formData.purpose === purpose ? "default" : "outline"
-                          }
-                          onClick={() =>
-                            setFormData((prev) => ({
-                              ...prev,
-                              purpose,
-                            }))
-                          }
-                          className={`h-12 justify-between ${
-                            formData.purpose === purpose
-                              ? "bg-slate-900 hover:bg-slate-800 text-white"
-                              : "text-slate-700 hover:bg-slate-50"
-                          }`}
-                        >
-                          <span>{LIST_PURPOSE_LABELS[purpose]}</span>
-                          {formData.purpose === purpose && (
-                            <Tag className="h-4 w-4" />
-                          )}
-                        </Button>
-                      ))}
-                    </div>
-                    <p className="text-sm text-slate-500">
-                      Usa General para binders, proyectos y faltantes. El modo
-                      de venta solo está disponible para administradores.
+                  <div className="flex flex-col gap-2">
+                    <span className="text-sm font-semibold text-oh-ink">Uso de la carpeta</span>
+                    <Segmented
+                      full
+                      ariaLabel="Uso de la carpeta"
+                      value={formData.purpose}
+                      onChange={(purpose) => setFormData((prev) => ({ ...prev, purpose }))}
+                      options={creatablePurposes.map((purpose) => ({
+                        value: purpose,
+                        label: LIST_PURPOSE_LABELS[purpose],
+                      }))}
+                    />
+                    <p className="text-xs text-oh-subtle">
+                      Usa General para binders, proyectos y faltantes. El modo de venta solo está disponible para
+                      administradores.
                     </p>
                   </div>
                 ) : null}
-              </div>
+              </Section>
 
-              {/* Configuration Cards */}
-              <div className="grid gap-6">
-                {/* List Type Card (Read-only) */}
-                <Card className="border border-slate-200 shadow-sm">
-                  <CardContent className="p-6">
-                    <div className="flex items-center gap-3 mb-4">
-                      {typeConfig.icon}
-                      <h3 className="text-lg font-semibold text-slate-900">
-                        Tipo de Lista
-                      </h3>
-                      <Badge className={`${typeConfig.badgeColor} border`}>
-                        {typeConfig.label}
-                      </Badge>
+              {/* Tipo (solo lectura) + grilla */}
+              <Section
+                i={1}
+                icon={typeConfig.icon}
+                title="Tipo de Lista"
+                aside={<Badge tone="neutral">{typeConfig.label}</Badge>}
+              >
+                <div className="flex items-start gap-3 rounded-xl bg-oh-muted p-3">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-oh-subtle" aria-hidden />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-oh-ink">Configuración Fija</p>
+                    <p className="text-sm text-oh-subtle">
+                      El tipo de lista no se puede cambiar después de la creación.
+                      {list.isOrdered && ` Configuración actual: ${list.maxRows}×${list.maxColumns} por página.`}
+                    </p>
+                  </div>
+                </div>
+              </Section>
+
+              {list.isOrdered && (
+                <Section i={2} icon={<Grid3X3 className="h-4 w-4" aria-hidden />} title="Configuración de Grilla">
+                  <div className="flex items-start gap-3 rounded-xl bg-oh-warn-soft p-3">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-oh-warn" aria-hidden />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-oh-warn">Cambios en la Grilla</p>
+                      <p className="text-sm text-oh-ink/80">
+                        Modificar el tamaño de la grilla puede afectar las cartas existentes. Úsalo con precaución.
+                      </p>
                     </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <Stepper
+                      label="Filas por página"
+                      value={formData.maxRows}
+                      onChange={(v) => handleNumberChange("maxRows", v)}
+                    />
+                    <Stepper
+                      label="Columnas por página"
+                      value={formData.maxColumns}
+                      onChange={(v) => handleNumberChange("maxColumns", v)}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-xl border border-oh-border px-4 py-3">
+                    <span className="text-sm text-oh-subtle">Capacidad por página:</span>
+                    <span className="font-oh-mono text-sm font-semibold tabular-nums text-oh-gold-ink">
+                      {formData.maxRows * formData.maxColumns} cartas
+                    </span>
+                  </div>
+                </Section>
+              )}
 
-                    <div className="p-4 bg-blue-50 rounded-xl border border-blue-200">
-                      <div className="flex items-start gap-3">
-                        <div className="p-2 bg-blue-100 rounded-lg">
-                          <Info className="h-4 w-4 text-blue-600" />
-                        </div>
-                        <div>
-                          <h4 className="font-medium text-blue-900 mb-1">
-                            Configuración Fija
-                          </h4>
-                          <p className="text-sm text-blue-700">
-                            El tipo de lista no se puede cambiar después de la
-                            creación.
-                            {list.isOrdered &&
-                              ` Configuración actual: ${list.maxRows}×${list.maxColumns} por página.`}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Ordered List Settings */}
-                {list.isOrdered && (
-                  <Card className="border border-slate-200 shadow-sm">
-                    <CardContent className="p-6">
-                      <div className="space-y-4">
-                        <div className="flex items-center gap-3">
-                          <Layout className="h-5 w-5 text-slate-600" />
-                          <h3 className="text-lg font-semibold text-slate-900">
-                            Configuración de Grilla
-                          </h3>
-                        </div>
-
-                        <div className="p-4 bg-amber-50 rounded-xl border border-amber-200">
-                          <div className="flex items-start gap-3 mb-4">
-                            <div className="p-2 bg-amber-100 rounded-lg">
-                              <AlertCircle className="h-4 w-4 text-amber-600" />
-                            </div>
-                            <div>
-                              <h4 className="font-medium text-amber-900 mb-1">
-                                Cambios en la Grilla
-                              </h4>
-                              <p className="text-sm text-amber-700">
-                                Modificar el tamaño de la grilla puede afectar
-                                las cartas existentes. Úsalo con precaución.
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <Label className="text-sm font-medium text-slate-900">
-                                Filas por página
-                              </Label>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() =>
-                                    handleNumberChange(
-                                      "maxRows",
-                                      formData.maxRows - 1
-                                    )
-                                  }
-                                  disabled={formData.maxRows <= 1}
-                                  className="h-10 w-10 p-0 touch-manipulation"
-                                >
-                                  <Minus className="h-4 w-4" />
-                                </Button>
-                                <Input
-                                  type="number"
-                                  value={formData.maxRows}
-                                  onChange={(e) =>
-                                    handleNumberChange(
-                                      "maxRows",
-                                      parseInt(e.target.value) || 1
-                                    )
-                                  }
-                                  min={1}
-                                  max={10}
-                                  className="w-20 text-center h-10"
-                                />
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() =>
-                                    handleNumberChange(
-                                      "maxRows",
-                                      formData.maxRows + 1
-                                    )
-                                  }
-                                  disabled={formData.maxRows >= 10}
-                                  className="h-10 w-10 p-0 touch-manipulation"
-                                >
-                                  <Plus className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </div>
-
-                            <div className="space-y-2">
-                              <Label className="text-sm font-medium text-slate-900">
-                                Columnas por página
-                              </Label>
-                              <div className="flex items-center gap-2">
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() =>
-                                    handleNumberChange(
-                                      "maxColumns",
-                                      formData.maxColumns - 1
-                                    )
-                                  }
-                                  disabled={formData.maxColumns <= 1}
-                                  className="h-10 w-10 p-0 touch-manipulation"
-                                >
-                                  <Minus className="h-4 w-4" />
-                                </Button>
-                                <Input
-                                  type="number"
-                                  value={formData.maxColumns}
-                                  onChange={(e) =>
-                                    handleNumberChange(
-                                      "maxColumns",
-                                      parseInt(e.target.value) || 1
-                                    )
-                                  }
-                                  min={1}
-                                  max={10}
-                                  className="w-20 text-center h-10"
-                                />
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() =>
-                                    handleNumberChange(
-                                      "maxColumns",
-                                      formData.maxColumns + 1
-                                    )
-                                  }
-                                  disabled={formData.maxColumns >= 10}
-                                  className="h-10 w-10 p-0 touch-manipulation"
-                                >
-                                  <Plus className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="mt-4 p-3 bg-white rounded-lg border border-amber-200">
-                            <p className="text-sm text-slate-700 text-center">
-                              <span className="font-medium">
-                                Capacidad por página:
-                              </span>{" "}
-                              <span className="text-amber-600 font-semibold">
-                                {formData.maxRows * formData.maxColumns} cartas
-                              </span>
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Visibility Card */}
-                <Card className="border border-slate-200 shadow-sm">
-                  <CardContent className="p-6">
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-3">
-                          {formData.isPublic ? (
-                            <Eye className="h-5 w-5 text-green-600" />
-                          ) : (
-                            <EyeOff className="h-5 w-5 text-slate-500" />
-                          )}
-                          <h3 className="text-lg font-semibold text-slate-900">
-                            Visibilidad
-                          </h3>
-                        </div>
-                        <p className="text-slate-600">
-                          {formData.isPublic
-                            ? "Otros usuarios podrán ver esta lista"
-                            : "Solo tú podrás ver esta lista"}
-                        </p>
-                      </div>
-                      <Switch
-                        checked={formData.isPublic}
-                        onCheckedChange={(checked) =>
-                          handleSwitchChange("isPublic", checked)
-                        }
-                        className="touch-manipulation"
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Carpeta de venta: ocultar link de TCGplayer */}
+              {/* Visibilidad y link */}
+              <Section i={3} icon={formData.isPublic ? <Eye className="h-4 w-4" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />} title="Visibilidad">
+                <ToggleRow
+                  title={formData.isPublic ? "Pública" : "Privada"}
+                  hint={formData.isPublic ? "Otros usuarios podrán ver esta lista" : "Solo tú podrás ver esta lista"}
+                  checked={formData.isPublic}
+                  onChange={(checked) => handleSwitchChange("isPublic", checked)}
+                />
                 {isAdmin ? (
-                  <Card className="border border-slate-200 shadow-sm">
-                    <CardContent className="p-6">
-                      <div className="flex items-center justify-between">
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-3">
-                            <Tag className="h-5 w-5 text-slate-500" />
-                            <h3 className="text-lg font-semibold text-slate-900">
-                              Ocultar link de TCGplayer
-                            </h3>
-                          </div>
-                          <p className="text-slate-600">
-                            {formData.hideTcgLink
-                              ? "Solo se mostrará tu precio, sin redirigir a TCGplayer"
-                              : "Se mostrará el link para ver la carta en TCGplayer"}
-                          </p>
-                        </div>
-                        <Switch
-                          checked={formData.hideTcgLink}
-                          onCheckedChange={(checked) =>
-                            handleSwitchChange("hideTcgLink", checked)
-                          }
-                          className="touch-manipulation"
-                        />
-                      </div>
-                    </CardContent>
-                  </Card>
+                  <ToggleRow
+                    title="Ocultar link de TCGplayer"
+                    hint={
+                      formData.hideTcgLink
+                        ? "Solo se mostrará tu precio, sin redirigir a TCGplayer"
+                        : "Se mostrará el link para ver la carta en TCGplayer"
+                    }
+                    checked={formData.hideTcgLink}
+                    onChange={(checked) => handleSwitchChange("hideTcgLink", checked)}
+                  />
                 ) : null}
+              </Section>
 
-                {/* Moneda y precio de venta (solo admin) */}
-                {isAdmin ? (
-                  <Card className="border border-slate-200 shadow-sm">
-                    <CardContent className="p-6">
-                      <ListPricingFields value={pricing} onChange={setPricing} />
-                    </CardContent>
-                  </Card>
-                ) : null}
+              {/* Moneda y precio de venta (solo admin) */}
+              {isAdmin ? (
+                <Section i={4} icon={<DollarSign className="h-4 w-4" aria-hidden />} title="Venta">
+                  <ListPricingFields value={pricing} onChange={setPricing} />
+                </Section>
+              ) : null}
+            </div>
 
-                {/* Color Selection Card */}
-                <Card className="border border-slate-200 shadow-sm">
-                  <CardContent className="p-6">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-3">
-                        <Palette className="h-5 w-5 text-slate-600" />
-                        <h3 className="text-lg font-semibold text-slate-900">
-                          Color de la Lista
-                        </h3>
-                      </div>
+            {/* Columna lateral (abajo en celular) */}
+            <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
+              <Section i={5} icon={<Palette className="h-4 w-4" aria-hidden />} title="Color de la Lista">
+                <div className="grid grid-cols-6 gap-2.5">
+                  {colorOptions.map((color) => {
+                    const active = formData.color === color.value;
+                    return (
+                      <button
+                        key={color.value}
+                        type="button"
+                        aria-label={color.label}
+                        aria-pressed={active}
+                        title={color.label}
+                        onClick={() => setFormData((prev) => ({ ...prev, color: color.value }))}
+                        className={`oh-press flex aspect-square min-h-11 items-center justify-center rounded-full ring-offset-2 ring-offset-oh-surface transition ${
+                          active ? "ring-2 ring-oh-ink" : "hover:ring-2 hover:ring-oh-border"
+                        }`}
+                        style={{ backgroundColor: color.value }}
+                      >
+                        {active ? <Check className="h-4 w-4 text-white drop-shadow" aria-hidden /> : null}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-sm text-oh-subtle">
+                  Color seleccionado:{" "}
+                  <span className="font-semibold text-oh-ink">
+                    {colorOptions.find((c) => c.value === formData.color)?.label || "Personalizado"}
+                  </span>
+                </p>
+              </Section>
 
-                      <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-3">
-                        {colorOptions.map((color) => (
-                          <button
-                            key={color.value}
-                            type="button"
-                            onClick={() =>
-                              setFormData((prev) => ({
-                                ...prev,
-                                color: color.value,
-                              }))
-                            }
-                            className={`
-                              aspect-square rounded-xl border-2 transition-all duration-200 touch-manipulation
-                              ${color.class}
-                              ${
-                                formData.color === color.value
-                                  ? "border-slate-900 scale-110 shadow-lg"
-                                  : "border-slate-300 hover:border-slate-400 hover:scale-105"
-                              }
-                            `}
-                            title={color.label}
-                          />
-                        ))}
-                      </div>
+              <Section i={6} icon={<BarChart3 className="h-4 w-4" aria-hidden />} title="Estadísticas">
+                {stats}
+                <p className="flex items-center gap-1.5 text-xs text-oh-faint">
+                  <Calendar className="h-3.5 w-3.5" aria-hidden />
+                  Creada {new Date(list.createdAt).toLocaleDateString("es-ES")}
+                </p>
+              </Section>
+            </aside>
+          </div>
+        </div>
 
-                      <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg">
-                        <div
-                          className="w-6 h-6 rounded-lg border border-slate-300"
-                          style={{ backgroundColor: formData.color }}
-                        />
-                        <span className="text-sm text-slate-600">
-                          Color seleccionado:{" "}
-                          <span className="font-medium">
-                            {colorOptions.find(
-                              (c) => c.value === formData.color
-                            )?.label || "Personalizado"}
-                          </span>
-                        </span>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Statistics Card */}
-                <Card className="border border-slate-200 shadow-sm">
-                  <CardContent className="p-6">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-3">
-                        <BarChart3 className="h-5 w-5 text-slate-600" />
-                        <h3 className="text-lg font-semibold text-slate-900">
-                          Estadísticas
-                        </h3>
-                      </div>
-
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                        <div className="p-3 bg-slate-50 rounded-lg">
-                          <div className="text-2xl font-bold text-slate-900">
-                            {list._count.cards}
-                          </div>
-                          <div className="text-sm text-slate-600">
-                            Cartas totales
-                          </div>
-                        </div>
-
-                        {list.isOrdered && (
-                          <>
-                            <div className="p-3 bg-slate-50 rounded-lg">
-                              <div className="text-2xl font-bold text-slate-900">
-                                {list.totalPages}
-                              </div>
-                              <div className="text-sm text-slate-600">
-                                Páginas
-                              </div>
-                            </div>
-
-                            <div className="p-3 bg-slate-50 rounded-lg">
-                              <div className="text-2xl font-bold text-slate-900">
-                                {list.maxRows}×{list.maxColumns}
-                              </div>
-                              <div className="text-sm text-slate-600">
-                                Configuración
-                              </div>
-                            </div>
-                          </>
-                        )}
-
-                        <div className="p-3 bg-slate-50 rounded-lg">
-                          <div className="text-lg font-bold text-slate-900">
-                            {new Date(list.createdAt).toLocaleDateString(
-                              "es-ES"
-                            )}
-                          </div>
-                          <div className="text-sm text-slate-600">
-                            Fecha creación
-                          </div>
-                        </div>
-
-                        <div className="p-3 bg-slate-50 rounded-lg">
-                          <div className="text-lg font-bold text-slate-900">
-                            {new Date(list.updatedAt).toLocaleDateString(
-                              "es-ES"
-                            )}
-                          </div>
-                          <div className="text-sm text-slate-600">
-                            Última actualización
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex flex-col sm:flex-row gap-4 pt-6 border-t border-slate-200">
-                <Link href={`/lists/${listId}`} className="flex-1">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full h-12 touch-manipulation"
-                  >
-                    Cancelar
-                  </Button>
-                </Link>
-                <Button
-                  type="submit"
-                  disabled={saving || !formData.name.trim()}
-                  className="flex-1 h-12 touch-manipulation"
-                  style={{
-                    backgroundColor: formData.color || "#3b82f6",
-                    borderColor: formData.color || "#3b82f6",
-                  }}
-                >
-                  {saving ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span className="ml-2">Guardando...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Save className="h-4 w-4 mr-2" />
-                      Guardar Cambios
-                    </>
-                  )}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
+        {/* Barra de guardar (celular) */}
+        <div className="sticky bottom-0 z-20 flex gap-2 border-t border-oh-border bg-oh-bg/95 px-4 py-3 backdrop-blur md:hidden">
+          <Link href={`/lists/${listId}`} className="flex-1" tabIndex={-1}>
+            <Button variant="secondary" size="lg" block>
+              Cancelar
+            </Button>
+          </Link>
+          <Button type="submit" size="lg" className="flex-[2]" disabled={!canSave}>
+            {saveLabel}
+          </Button>
+        </div>
+      </form>
     </div>
   );
 };
+
+const FIELD =
+  "h-12 w-full rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink placeholder:text-oh-faint focus:border-oh-gold focus:outline-none focus:ring-2 focus:ring-oh-gold/30";
+
+function Section({
+  i,
+  icon,
+  title,
+  aside,
+  children,
+}: {
+  i: number;
+  icon: React.ReactNode;
+  title: string;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <Surface
+      as="section"
+      className="oh-rise flex flex-col gap-4 p-4 md:p-6"
+      style={{ "--i": i } as React.CSSProperties}
+    >
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-oh-gold-soft text-oh-gold-ink">
+          {icon}
+        </span>
+        <h2 className="flex-1 text-base font-semibold text-oh-ink">{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </Surface>
+  );
+}
+
+function ToggleRow({
+  title,
+  hint,
+  checked,
+  onChange,
+}: {
+  title: string;
+  hint: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 rounded-xl border border-oh-border px-4 py-3">
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-semibold text-oh-ink">{title}</span>
+        <span className="text-xs text-oh-subtle">{hint}</span>
+      </span>
+      <Switch
+        checked={checked}
+        onCheckedChange={onChange}
+        className="touch-manipulation data-[state=checked]:bg-oh-primary data-[state=unchecked]:bg-oh-muted"
+      />
+    </label>
+  );
+}
+
+function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-semibold text-oh-ink">{label}</span>
+      <div className="flex items-center gap-2">
+        <IconButton aria-label={`Menos ${label.toLowerCase()}`} onClick={() => onChange(value - 1)} disabled={value <= 1}>
+          <Minus className="h-4 w-4" aria-hidden />
+        </IconButton>
+        <input
+          type="number"
+          aria-label={label}
+          value={value}
+          onChange={(e) => onChange(parseInt(e.target.value) || 1)}
+          min={1}
+          max={10}
+          className="h-11 w-20 rounded-full border border-oh-border bg-oh-surface text-center font-oh-mono text-base tabular-nums text-oh-ink focus:border-oh-gold focus:outline-none focus:ring-2 focus:ring-oh-gold/30"
+        />
+        <IconButton aria-label={`Más ${label.toLowerCase()}`} onClick={() => onChange(value + 1)} disabled={value >= 10}>
+          <Plus className="h-4 w-4" aria-hidden />
+        </IconButton>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, small }: { label: string; value: React.ReactNode; small?: boolean }) {
+  return (
+    <div className="flex flex-col gap-0.5 rounded-xl bg-oh-muted px-3 py-2.5">
+      <dd className={`font-oh-mono font-semibold tabular-nums text-oh-ink ${small ? "text-sm" : "text-xl"}`}>{value}</dd>
+      <dt className="order-first text-[11px] text-oh-subtle">{label}</dt>
+    </div>
+  );
+}
 
 export default EditListPage;

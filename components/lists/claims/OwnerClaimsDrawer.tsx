@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, Check, CheckCircle2, Clock, CreditCard, Loader2, Lock, Package, RotateCcw, Search, Settings2, ShoppingCart, User, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, CheckCircle2, Clock, CreditCard, Loader2, Lock, Package, RotateCcw, Settings2, ShoppingCart, User, X } from "lucide-react";
 import Link from "next/link";
 import { customerHref } from "@/lib/customers/links";
-import BaseDrawer from "@/components/ui/BaseDrawer";
+import { Badge, Button, Price, ResponsiveModal, SearchField, Segmented } from "@/components/oh";
 import { Switch } from "@/components/ui/switch";
 import type { ClaimBuyer, ClaimItem, ToPackItem } from "@/lib/lists/claims";
 import { timeLeft, type ListClaimsApi } from "./useListClaims";
@@ -88,110 +88,108 @@ export function OwnerClaimsDrawer({
   ];
 
   return (
-    <BaseDrawer isOpen={isOpen} onClose={onClose} desktopModal desktopMaxWidth="max-w-2xl" maxHeight="90vh">
-      {/* Un solo scroll; el encabezado con las pestañas se queda arriba. */}
-      <div
-        className="flex h-[calc(90dvh-2.25rem)] flex-col overflow-y-auto overscroll-contain md:h-[calc(85vh-1rem)]"
-        onPointerDown={(event) => event.stopPropagation()}
-      >
-        <div className="sticky top-0 z-10 flex flex-col gap-3 border-b border-slate-200 bg-white px-5 pb-3 pt-2">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex flex-col">
-              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-                <ShoppingCart className="h-5 w-5 text-emerald-600" /> Ventas
-              </h2>
-              <p className="text-xs text-slate-500">
-                {summary ? `Vendido ${formatMoney(paidUsd, "USD")}` : "Cargando…"}
-                {view && !view.enabled ? " · venta apagada" : ""}
-              </p>
-            </div>
-            <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100">
-              <X className="h-5 w-5" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key)}
-                className={`flex h-9 items-center justify-center gap-1.5 rounded-lg px-1 text-xs font-semibold transition-colors ${
-                  current === t.key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                {t.key === "settings" ? <Settings2 className="h-3.5 w-3.5" /> : null}
-                <span className="truncate">{t.label}</span>
-                {t.count !== undefined ? (
-                  <span
-                    className={`rounded-full px-1.5 text-[10px] tabular-nums ${
-                      t.count
-                        ? t.key === "active"
-                          ? "bg-sky-100 text-sky-700"
+    <ResponsiveModal
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title="Ventas"
+      description={
+        <>
+          {summary ? (
+            <>
+              Vendido <span className="font-oh-mono font-semibold tabular-nums text-oh-gold-ink">{formatMoney(paidUsd, "USD")}</span>
+            </>
+          ) : (
+            "Cargando…"
+          )}
+          {view && !view.enabled ? " · venta apagada" : ""}
+        </>
+      }
+      size="lg"
+      fullOnMobile
+    >
+      {/* Un solo scroll; las pestañas y el buscador se quedan arriba. */}
+      <div className="sticky top-0 z-10 -mx-5 flex flex-col gap-3 border-b border-oh-border bg-oh-raised px-5 pb-3 pt-1 md:-mx-7 md:px-7">
+        <div className="oh-scroll-x -mx-1 px-1">
+          <Segmented<Tab>
+            ariaLabel="Ventas"
+            value={current}
+            onChange={setTab}
+            className="min-w-max"
+            options={tabs.map((t) => ({
+              value: t.key,
+              label: (
+                <span className="flex items-center gap-1.5">
+                  {t.key === "settings" ? <Settings2 className="h-3.5 w-3.5" aria-hidden /> : null}
+                  {t.label}
+                  {t.count !== undefined && t.count > 0 ? (
+                    <span
+                      className={`rounded-full px-1.5 font-oh-mono text-[11px] tabular-nums ${
+                        current === t.key
+                          ? "bg-oh-on-primary/15"
                           : t.key === "pack"
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-emerald-100 text-emerald-700"
-                        : "bg-slate-200 text-slate-500"
-                    }`}
-                  >
-                    {t.count}
-                  </span>
-                ) : null}
-              </button>
+                            ? "bg-oh-warn-soft text-oh-warn"
+                            : t.key === "active"
+                              ? "bg-oh-gold-soft text-oh-gold-ink"
+                              : "bg-oh-ok-soft text-oh-ok"
+                      }`}
+                    >
+                      {t.count}
+                    </span>
+                  ) : t.count !== undefined ? (
+                    <span className="font-oh-mono text-[11px] tabular-nums opacity-60">0</span>
+                  ) : null}
+                </span>
+              ),
+            }))}
+          />
+        </div>
+
+        {current !== "settings" ? (
+          <SearchField
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onClear={() => setQuery("")}
+            placeholder="Buscar comprador o carta…"
+            wrapperClassName="h-11 shadow-none"
+          />
+        ) : null}
+      </div>
+
+      <div className="flex flex-col gap-3 pt-4">
+        {claims.error ? <p className="rounded-xl bg-oh-live-soft px-3 py-2 text-sm font-semibold text-oh-live">{claims.error}</p> : null}
+        {view?.alerts?.length ? (
+          <div className="flex flex-col gap-2 rounded-2xl bg-oh-live-soft p-3.5">
+            <span className="flex items-center gap-1.5 text-[15px] font-semibold text-oh-live">
+              <AlertTriangle className="h-4 w-4" aria-hidden /> Pagos por revisar
+            </span>
+            {view.alerts.map((alert) => (
+              <div key={alert.checkoutId} className="flex flex-col text-sm text-oh-ink">
+                <span className="font-semibold">
+                  {alert.buyerName} · <span className="font-oh-mono tabular-nums">{mxn(alert.totalMxn)}</span> · {when(alert.at)} · cobro #
+                  {alert.checkoutId}
+                </span>
+                <span className="text-oh-subtle">{alert.note}</span>
+              </div>
             ))}
           </div>
-
-          {current !== "settings" ? (
-            <label className="flex h-9 items-center gap-2 rounded-lg bg-white px-3 ring-1 ring-slate-200 focus-within:ring-slate-400">
-              <Search className="h-4 w-4 shrink-0 text-slate-400" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar comprador o carta…"
-                className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-400"
-              />
-              {query ? (
-                <button type="button" onClick={() => setQuery("")} aria-label="Borrar búsqueda" className="text-slate-400 hover:text-slate-700">
-                  <X className="h-4 w-4" />
-                </button>
-              ) : null}
-            </label>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-3 px-5 pb-6 pt-4">
-          {claims.error ? <p className="text-sm font-semibold text-red-600">{claims.error}</p> : null}
-          {view?.alerts?.length ? (
-            <div className="flex flex-col gap-2 rounded-2xl bg-red-50 p-3 ring-1 ring-red-200">
-              <span className="flex items-center gap-1.5 text-sm font-bold text-red-800">
-                <AlertTriangle className="h-4 w-4" /> Pagos por revisar
-              </span>
-              {view.alerts.map((alert) => (
-                <div key={alert.checkoutId} className="flex flex-col text-xs text-red-900">
-                  <span className="font-semibold">
-                    {alert.buyerName} · {mxn(alert.totalMxn)} · {when(alert.at)} · cobro #{alert.checkoutId}
-                  </span>
-                  <span>{alert.note}</span>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          {current === "active" ? (
-            <ActiveTab buyers={buyers} claims={claims} formatMoney={formatMoney} sumUsd={sumUsd} matchItem={matchItem} enabled={Boolean(view?.enabled)} onJump={setTab} />
-          ) : current === "paid" ? (
-            <PaidTab buyers={buyers} claims={claims} formatMoney={formatMoney} sumUsd={sumUsd} matchItem={matchItem} onJump={setTab} />
-          ) : current === "pack" ? (
-            <PackTab
-              items={toPack.filter((item) => !q || norm(`${item.buyer} ${item.name} ${item.code}`).includes(q))}
-              total={toPack.length}
-              onOpenCard={onOpenCard}
-            />
-          ) : (
-            <SettingsTab claims={claims} />
-          )}
-        </div>
+        ) : null}
+        {current === "active" ? (
+          <ActiveTab buyers={buyers} claims={claims} formatMoney={formatMoney} sumUsd={sumUsd} matchItem={matchItem} enabled={Boolean(view?.enabled)} onJump={setTab} />
+        ) : current === "paid" ? (
+          <PaidTab buyers={buyers} claims={claims} formatMoney={formatMoney} sumUsd={sumUsd} matchItem={matchItem} onJump={setTab} />
+        ) : current === "pack" ? (
+          <PackTab
+            items={toPack.filter((item) => !q || norm(`${item.buyer} ${item.name} ${item.code}`).includes(q))}
+            total={toPack.length}
+            onOpenCard={onOpenCard}
+          />
+        ) : (
+          <SettingsTab claims={claims} />
+        )}
       </div>
-    </BaseDrawer>
+    </ResponsiveModal>
   );
 }
 
@@ -251,13 +249,13 @@ function ActiveBuyer({
   const reserved = buyer.key.startsWith("g:reserved:");
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+    <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs">
       <BuyerHeader
         buyer={buyer}
         right={
           <span className="flex flex-col items-end">
-            <span className="text-lg font-black tabular-nums text-sky-700">{formatMoney(sumUsd(active), "USD")}</span>
-            <span className="text-[11px] text-slate-500">
+            <Price className="text-lg">{formatMoney(sumUsd(active), "USD")}</Price>
+            <span className="text-xs text-oh-subtle">
               {reserved ? "reservada" : "pagando"} · {active.length} carta{active.length === 1 ? "" : "s"}
             </span>
           </span>
@@ -280,15 +278,15 @@ function ActiveBuyer({
               formatMoney={formatMoney}
               status={
                 paying && inReview ? (
-                  <StatusLine tone="amber" icon={<Clock className="h-3.5 w-3.5" />} text="Pago en revisión de Mercado Pago · no se suelta solo" />
+                  <StatusLine tone="warn" icon={<Clock className="h-3.5 w-3.5" />} text="Pago en revisión de Mercado Pago · no se suelta solo" />
                 ) : paying ? (
                   <StatusLine
-                    tone="sky"
+                    tone="gold"
                     icon={<ShoppingCart className="h-3.5 w-3.5" />}
                     text={item.expiresAt ? `Pagando ahora · ${timeLeft(item.expiresAt)}` : "Pagando ahora"}
                   />
                 ) : (
-                  <StatusLine tone="amber" icon={<Lock className="h-3.5 w-3.5" />} text="Reservada" />
+                  <StatusLine tone="warn" icon={<Lock className="h-3.5 w-3.5" />} text="Reservada" />
                 )
               }
               actions={
@@ -318,7 +316,7 @@ function ActiveBuyer({
           <button
             type="button"
             onClick={() => setExpanded((on) => !on)}
-            className="h-9 rounded-lg text-xs font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50"
+            className="oh-press h-10 rounded-full border border-oh-border text-sm font-semibold text-oh-subtle hover:text-oh-ink"
           >
             {expanded ? "Ver menos" : `Ver ${items.length - COLLAPSE_AFTER} más`}
           </button>
@@ -329,23 +327,25 @@ function ActiveBuyer({
       {reserved ? (
         <Link
           href="/studio/mystery"
-          className="flex h-10 items-center justify-center rounded-lg bg-slate-50 px-3 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100"
+          className="oh-press flex min-h-11 items-center justify-center rounded-full bg-oh-muted px-4 text-center text-sm font-semibold text-oh-subtle hover:text-oh-ink"
         >
           Son del Mystery: se manejan en Studio → Mystery
         </Link>
       ) : (
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-        <button
-          type="button"
+      <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
+        <Button
+          size="sm"
           disabled={claims.busy === bulkKey("paid")}
           onClick={() => claims.ownerOp("paid", active.map((c) => c.id), bulkKey("paid"))}
-          className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="h-11 md:h-10"
         >
-          {claims.busy === bulkKey("paid") ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-          Pagó todo ({active.length})
-        </button>
-        <button
-          type="button"
+          {claims.busy === bulkKey("paid") ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
+          Pagó todo (<span className="font-oh-mono tabular-nums">{active.length}</span>)
+        </Button>
+        <Button
+          variant="danger"
+          size="sm"
+          className="h-11 md:h-10"
           disabled={claims.busy === bulkKey("release")}
           onClick={() => {
             const co = buyer.checkout;
@@ -355,10 +355,9 @@ function ActiveBuyer({
               void claims.ownerOp("release", active.map((c) => c.id), bulkKey("release"));
             }
           }}
-          className="flex h-10 items-center justify-center gap-1.5 rounded-lg bg-white px-3 text-xs font-semibold text-red-600 ring-1 ring-red-200 hover:bg-red-50 disabled:opacity-50"
         >
-          <X className="h-4 w-4" /> Soltar todo
-        </button>
+          <X className="h-4 w-4" aria-hidden /> Soltar todo
+        </Button>
       </div>
       )}
     </div>
@@ -388,52 +387,48 @@ function PackTab({
   }
   return (
     <>
-      <div className="flex items-start justify-between gap-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-200">
+      <div className="flex items-start justify-between gap-3 rounded-2xl bg-oh-warn-soft p-3.5 text-sm text-oh-ink">
         <span>
           <b>{total}</b> carta{total === 1 ? "" : "s"} vendida{total === 1 ? "" : "s"} sin empacar, en el orden de la carpeta.
           Se marcan empacadas en Pedidos.
         </span>
         <Link
           href="/studio/pedidos"
-          className="flex shrink-0 items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 font-semibold text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100"
+          className="oh-press flex h-10 shrink-0 items-center gap-1 rounded-full bg-oh-surface px-3.5 font-semibold text-oh-ink shadow-oh-xs hover:brightness-95"
         >
-          Empaque <ArrowRight className="h-3.5 w-3.5" />
+          Empaque <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       </div>
       {!items.length ? <Empty text="Nada coincide con la búsqueda." /> : null}
       {Array.from(pages.entries()).map(([page, rows]) => (
         <div key={page} className="flex flex-col gap-1.5">
-          <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-            <Package className="h-3.5 w-3.5" /> {page} · {rows.length}
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">
+            <Package className="h-3.5 w-3.5" aria-hidden /> {page} · <span className="font-oh-mono">{rows.length}</span>
           </h3>
           {rows.map((item, i) => (
             <button
               key={`${item.listCardId}-${i}`}
               type="button"
               onClick={() => onOpenCard?.(item.listCardId)}
-              className="flex items-center gap-3 rounded-xl bg-white p-2 text-left ring-1 ring-slate-200 hover:bg-slate-50"
+              className="oh-press flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-2.5 text-left hover:border-oh-ink/30"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={item.src} alt="" className="h-14 w-10 shrink-0 rounded object-cover" />
+              <img src={item.src} alt="" className="h-[64px] w-[46px] shrink-0 rounded-[8px] object-cover" />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-sm font-semibold text-slate-900">{item.name}</span>
-                <span className="truncate text-[11px] text-slate-500">
-                  <span className="font-mono">{item.code}</span> · {item.buyer}
+                <span className="truncate text-[15px] font-semibold text-oh-ink">{item.name}</span>
+                <span className="truncate text-xs text-oh-subtle">
+                  <span className="font-oh-mono">{item.code}</span> · {item.buyer}
                   {item.at ? ` · ${when(item.at)}` : ""}
                 </span>
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
-                <span className="rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
+                <span className="rounded-full bg-oh-primary px-2 py-0.5 font-oh-mono text-[11px] font-semibold text-oh-on-primary">
                   {item.row ? `F${item.row}` : "—"}
                   {item.column ? ` · C${item.column}` : ""}
                 </span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
-                    item.via === "mystery" ? "bg-fuchsia-50 text-fuchsia-700" : "bg-emerald-50 text-emerald-700"
-                  }`}
-                >
+                <Badge tone={item.via === "mystery" ? "gold" : "neutral"} className="h-5 px-2 text-[10.5px]">
                   {item.via === "mystery" ? "Mystery" : "Carpeta"}
-                </span>
+                </Badge>
               </span>
             </button>
           ))}
@@ -482,13 +477,13 @@ function PaidTab({
           .sort((a, b) => (a.paidAt ?? a.createdAt).localeCompare(b.paidAt ?? b.createdAt));
         const paidMxnTotal = Math.round(paidCheckouts.reduce((sum, co) => sum + co.totalMxn, 0) * 100) / 100;
         return (
-          <div key={buyer.key} className="flex flex-col gap-2.5 rounded-2xl bg-white p-3 ring-1 ring-slate-200">
+          <div key={buyer.key} className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs">
             <BuyerHeader
               buyer={buyer}
               right={
                 <span className="flex flex-col items-end">
-                  <span className="text-lg font-black tabular-nums text-emerald-600">{formatMoney(total, "USD")}</span>
-                  <span className="text-[11px] text-slate-500">
+                  <Price className="text-lg">{formatMoney(total, "USD")}</Price>
+                  <span className="text-xs text-oh-subtle">
                     {items.length} carta{items.length === 1 ? "" : "s"} pagada{items.length === 1 ? "" : "s"}
                   </span>
                 </span>
@@ -507,7 +502,7 @@ function PaidTab({
                     formatMoney={formatMoney}
                     status={
                       <StatusLine
-                        tone="emerald"
+                        tone="ok"
                         icon={<CheckCircle2 className="h-3.5 w-3.5" />}
                         text={`Pagada${viaMp ? " con Mercado Pago" : ""}${item.closedAt ? ` · ${when(item.closedAt)}` : ""}`}
                       />
@@ -524,7 +519,7 @@ function PaidTab({
               })}
             </div>
             {paidCheckouts.length ? (
-              <div className="flex flex-col gap-1 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900 ring-1 ring-emerald-200">
+              <div className="flex flex-col gap-1 rounded-xl bg-oh-ok-soft px-3 py-2.5 text-sm text-oh-ink">
                 {paidCheckouts.length > 1 ? (
                   <span className="flex items-center gap-1.5 font-semibold">
                     <CreditCard className="h-4 w-4" /> Pagó {mxn(paidMxnTotal)} en {paidCheckouts.length} pagos
@@ -540,10 +535,10 @@ function PaidTab({
                       {co.paidAt ? ` · ${when(co.paidAt)}` : ""}
                       {paidCheckouts.length > 1 ? ` · ${co.itemCount} carta${co.itemCount === 1 ? "" : "s"}` : ""}
                     </span>
-                    {co.note ? <span className="pl-5 text-amber-800">{co.note}</span> : null}
+                    {co.note ? <span className="pl-5 text-oh-warn">{co.note}</span> : null}
                   </span>
                 ))}
-                <span className="text-[11px] text-emerald-800">Incluye la comisión de Mercado Pago si se la cobras al comprador.</span>
+                <span className="text-xs text-oh-subtle">Incluye la comisión de Mercado Pago si se la cobras al comprador.</span>
               </div>
             ) : null}
           </div>
@@ -559,11 +554,11 @@ function SettingsTab({ claims }: { claims: ListClaimsApi }) {
   const view = claims.view;
   return (
     <>
-      <div className="flex flex-col gap-3 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+      <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3.5">
         <label className="flex items-center justify-between gap-3">
-          <span className="flex flex-col">
-            <span className="text-sm font-semibold text-slate-900">Vender desde esta carpeta</span>
-            <span className="text-xs text-slate-500">Carrito para todos: pagan al momento con Mercado Pago. Apagarlo no toca lo vendido.</span>
+          <span className="flex flex-col gap-0.5">
+            <span className="text-[15px] font-semibold text-oh-ink">Vender desde esta carpeta</span>
+            <span className="text-sm text-oh-subtle">Carrito para todos: pagan al momento con Mercado Pago. Apagarlo no toca lo vendido.</span>
           </span>
           <Switch
             checked={Boolean(view?.enabled)}
@@ -581,7 +576,7 @@ function SettingsTab({ claims }: { claims: ListClaimsApi }) {
 // ─── Piezas ────────────────────────────────────────────────────────────────
 
 function Empty({ text }: { text: string }) {
-  return <p className="rounded-xl bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">{text}</p>;
+  return <p className="rounded-2xl bg-oh-muted px-4 py-10 text-center text-[15px] text-oh-subtle">{text}</p>;
 }
 
 function BuyerHeader({
@@ -599,8 +594,8 @@ function BuyerHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="flex min-w-0 flex-col">
-        <span className="flex items-center gap-1.5 truncate text-base font-bold text-slate-900">
-          <User className="h-4 w-4 shrink-0 text-slate-400" />
+        <span className="flex items-center gap-1.5 truncate text-base font-semibold text-oh-ink">
+          <User className="h-4 w-4 shrink-0 text-oh-subtle" aria-hidden />
           {/^(u:\d+|g:[0-9a-f]{64})$/.test(buyer.key) ? (
             <Link href={`${customerHref(buyer.key)}?name=${encodeURIComponent(buyer.name)}`} className="truncate hover:underline">
               {buyer.name}
@@ -608,16 +603,16 @@ function BuyerHeader({
           ) : (
             <span className="truncate">{buyer.name}</span>
           )}
-          <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${buyer.isGuest ? "bg-slate-100 text-slate-500" : "bg-indigo-100 text-indigo-700"}`}>
+          <Badge tone={buyer.isGuest ? "neutral" : "gold"} className="h-5 shrink-0 px-2 text-[10.5px]">
             {buyer.isGuest ? "sin cuenta" : "con cuenta"}
-          </span>
+          </Badge>
         </span>
-        {buyer.contact ? <span className="truncate text-xs text-slate-500">{buyer.contact}</span> : null}
+        {buyer.contact ? <span className="truncate text-sm text-oh-subtle">{buyer.contact}</span> : null}
         {more.length ? (
-          <span className="flex flex-wrap items-center gap-1 text-[11px] text-slate-400">
+          <span className="flex flex-wrap items-center gap-1 text-xs text-oh-subtle">
             También:
             {more.map((x) => (
-              <button key={x.tab} type="button" onClick={() => onJump(x.tab)} className="font-semibold text-slate-600 underline-offset-2 hover:underline">
+              <button key={x.tab} type="button" onClick={() => onJump(x.tab)} className="font-semibold text-oh-ink underline-offset-2 hover:underline">
                 {x.label}
               </button>
             ))}
@@ -630,14 +625,14 @@ function BuyerHeader({
 }
 
 const TONE = {
-  amber: "bg-amber-100 text-amber-800",
-  sky: "bg-sky-100 text-sky-700",
-  emerald: "bg-emerald-100 text-emerald-700",
+  warn: "bg-oh-warn-soft text-oh-warn",
+  gold: "bg-oh-gold-soft text-oh-gold-ink",
+  ok: "bg-oh-ok-soft text-oh-ok",
 } as const;
 
 function StatusLine({ tone, icon, text }: { tone: keyof typeof TONE; icon: React.ReactNode; text: string }) {
   return (
-    <span className={`inline-flex max-w-full items-center gap-1 self-start rounded-full px-2 py-0.5 text-[11px] font-semibold ${TONE[tone]}`}>
+    <span className={`inline-flex min-w-0 max-w-full items-center gap-1 self-start rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${TONE[tone]}`}>
       {icon}
       <span className="truncate">{text}</span>
     </span>
@@ -646,19 +641,19 @@ function StatusLine({ tone, icon, text }: { tone: keyof typeof TONE; icon: React
 
 function CardRow({ item, formatMoney, status, actions }: { item: Item; formatMoney: Money; status?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="flex gap-2.5 rounded-xl bg-slate-50 p-2">
+    <div className="flex gap-3 rounded-xl bg-oh-muted/70 p-2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={item.card.src} alt="" className="h-[64px] w-[46px] shrink-0 rounded-md object-cover" />
+      <img src={item.card.src} alt="" className="h-[64px] w-[46px] shrink-0 rounded-[8px] object-cover" />
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-semibold text-slate-900">{item.card.name}</span>
-            <span className="truncate font-mono text-[11px] text-slate-500">
+            <span className="truncate text-sm font-semibold text-oh-ink">{item.card.name}</span>
+            <span className="truncate font-oh-mono text-xs tabular-nums text-oh-subtle">
               {item.card.code}
               {item.card.page ? ` · pág. ${item.card.page}` : ""}
             </span>
           </div>
-          <span className="shrink-0 text-sm font-bold tabular-nums text-slate-800">{item.price !== null ? formatMoney(item.price, item.currency) : "—"}</span>
+          <Price className="shrink-0 text-sm">{item.price !== null ? formatMoney(item.price, item.currency) : "—"}</Price>
         </div>
         {status || actions ? (
           <div className="flex items-center justify-between gap-2">
@@ -691,8 +686,8 @@ function IconAction({
       aria-label={title}
       disabled={busy}
       onClick={onClick}
-      className={`grid h-9 w-9 shrink-0 place-items-center rounded-full ring-1 disabled:opacity-40 ${
-        danger ? "bg-white text-slate-400 ring-slate-200 hover:bg-red-50 hover:text-red-600" : "bg-white text-emerald-600 ring-emerald-200 hover:bg-emerald-50"
+      className={`oh-press grid h-10 w-10 shrink-0 place-items-center rounded-full border bg-oh-surface disabled:opacity-40 ${
+        danger ? "border-oh-border text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live" : "border-oh-ok/40 text-oh-ok hover:bg-oh-ok-soft"
       }`}
     >
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : children}

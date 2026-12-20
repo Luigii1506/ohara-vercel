@@ -144,16 +144,16 @@ export const FolderPage: React.FC<FolderPageProps> = ({
                 alt="Ohara"
                 className="mx-auto h-auto w-64 sm:w-72 opacity-90 drop-shadow-[0_10px_24px_rgba(0,0,0,0.7)]"
               />
-              <div className="mt-4 text-lg font-medium text-white">
+              <div className="mt-4 font-oh-display text-xl font-semibold tracking-tight text-white">
                 {listName}
               </div>
               {typeof cardCount === "number" && (
-                <div className="mt-1 text-sm text-slate-200">
+                <div className="mt-1 font-oh-mono text-sm tabular-nums text-white/70">
                   {cardCount} cartas
                 </div>
               )}
               {totalValueLabel && (
-                <div className="mt-1 text-sm font-semibold text-emerald-200">
+                <div className="mt-1 font-oh-mono text-sm font-semibold tabular-nums text-oh-gold">
                   {totalValueLabel}
                 </div>
               )}

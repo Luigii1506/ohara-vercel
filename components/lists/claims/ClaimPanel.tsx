@@ -5,6 +5,7 @@ import { Check, Clock, HandCoins, Lock, ShoppingCart, Undo2, X } from "lucide-re
 import type { ClaimCardState, SoldBuyer } from "@/lib/lists/claims";
 import { timeLeft, type ListClaimsApi } from "./useListClaims";
 import { SellToForm } from "./SellToForm";
+import { Badge, Button, Eyebrow } from "@/components/oh";
 
 /**
  * Debajo del precio en el visor de la carta. Solo se vende (ya no hay
@@ -74,13 +75,9 @@ export function ClaimPanel({
           <>
             <SoldBox buyers={buyers} busy={claims.busy} onUnsell={unsell} />
             {noBuyer ? (
-              <button
-                type="button"
-                onClick={() => setSelling(true)}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
-              >
-                <HandCoins className="h-4 w-4" /> ¿A quién se la vendiste?
-              </button>
+              <Button variant="secondary" size="sm" onClick={() => setSelling(true)} className="mt-1 self-start">
+                <HandCoins className="h-4 w-4" aria-hidden /> ¿A quién se la vendiste?
+              </Button>
             ) : null}
           </>
         )}
@@ -106,7 +103,7 @@ export function ClaimPanel({
           />
         ) : (
           <>
-            <p className="text-sm text-white/90">
+            <p className="text-[15px] text-oh-ink">
               {state?.reserved
                 ? `Reservada para ${state.names[0] ?? "ti"}`
                 : state?.review
@@ -116,13 +113,9 @@ export function ClaimPanel({
                     : "A la venta"}
             </p>
             {free ? (
-              <button
-                type="button"
-                onClick={() => setSelling(true)}
-                className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
-              >
-                <HandCoins className="h-4 w-4" /> Vendida a…
-              </button>
+              <Button variant="secondary" size="sm" onClick={() => setSelling(true)} className="self-start">
+                <HandCoins className="h-4 w-4" aria-hidden /> Vendida a…
+              </Button>
             ) : null}
           </>
         )}
@@ -134,8 +127,8 @@ export function ClaimPanel({
   if (mine?.status === "PAID") {
     return (
       <Box>
-        <p className="flex items-center justify-center gap-2 text-base font-bold text-emerald-300">
-          <Check className="h-5 w-5" /> Pagada · ¡es tuya!
+        <p className="flex items-center gap-2 text-base font-semibold text-oh-ok">
+          <Check className="h-5 w-5" aria-hidden /> Pagada · ¡es tuya!
         </p>
       </Box>
     );
@@ -146,15 +139,15 @@ export function ClaimPanel({
     const token = claims.cartToken ?? view.myCheckout?.token ?? null;
     return (
       <Box>
-        <p className="flex items-center justify-center gap-2 text-base font-bold text-amber-200">
-          <Clock className="h-5 w-5" /> Tu pago está en revisión
+        <p className="flex items-center gap-2 text-base font-semibold text-oh-warn">
+          <Clock className="h-5 w-5" aria-hidden /> Tu pago está en revisión
         </p>
-        <p className="mt-0.5 text-xs text-white/80">
+        <p className="text-sm leading-relaxed text-oh-subtle">
           <b>No pagues otra vez.</b> Si Mercado Pago lo aprueba, la carta es tuya; si lo rechaza, no se te cobra y vuelve
           a la venta. Mientras, nadie más puede comprarla.
         </p>
         {token ? (
-          <a href={`/pago/${token}`} className="mt-2 inline-block text-xs font-semibold text-white underline">
+          <a href={`/pago/${token}`} className="self-start text-sm font-semibold text-oh-ink underline underline-offset-4">
             Ver mi pago
           </a>
         ) : null}
@@ -168,20 +161,22 @@ export function ClaimPanel({
     const overdue = left === "vencido";
     return (
       <Box>
-        <p className="flex items-center justify-center gap-2 text-base font-bold text-emerald-300">
-          <Lock className="h-5 w-5" /> Te la guardamos mientras pagas
+        <p className="flex items-center gap-2 text-base font-semibold text-oh-ok">
+          <Lock className="h-5 w-5" aria-hidden /> Te la guardamos mientras pagas
         </p>
         {overdue ? (
-          <p className="mt-0.5 text-xs text-white/70">Estamos confirmando con Mercado Pago si alcanzó a pagarse.</p>
+          <p className="text-sm text-oh-subtle">Estamos confirmando con Mercado Pago si alcanzó a pagarse.</p>
         ) : left ? (
-          <p className="mt-0.5 text-xs text-white/70">Quedan {left}; si no se paga, se libera.</p>
+          <p className="text-sm text-oh-subtle">
+            Quedan <span className="font-oh-mono tabular-nums text-oh-ink">{left}</span>; si no se paga, se libera.
+          </p>
         ) : null}
         {claims.cartToken ? (
           <a
             href={`/pago/${claims.cartToken}`}
-            className="mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#009EE3] text-base font-bold text-white shadow-lg hover:bg-[#008ACB]"
+            className="oh-press mt-1 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-oh-primary text-base font-semibold text-oh-on-primary hover:brightness-110"
           >
-            <Lock className="h-4 w-4" /> Volver al pago
+            <Lock className="h-4 w-4" aria-hidden /> Volver al pago
           </a>
         ) : null}
       </Box>
@@ -193,8 +188,8 @@ export function ClaimPanel({
   if (state?.reserved) {
     return (
       <Box>
-        <p className="flex items-center justify-center gap-2 text-sm font-semibold text-amber-200">
-          <Lock className="h-4 w-4" /> Reservada · no está a la venta
+        <p className="flex items-center gap-2 text-[15px] font-semibold text-oh-warn">
+          <Lock className="h-4 w-4" aria-hidden /> Reservada · no está a la venta
         </p>
       </Box>
     );
@@ -206,7 +201,7 @@ export function ClaimPanel({
   if (!available) {
     return (
       <Box>
-        <p className="text-sm text-amber-200">
+        <p className="text-[15px] leading-relaxed text-oh-warn">
           {state?.review
             ? "Alguien ya la pagó y Mercado Pago está revisando el pago. Si no lo aprueba, vuelve a la venta."
             : "Alguien la está pagando ahorita. Si no termina, se libera en unos minutos."}
@@ -215,7 +210,7 @@ export function ClaimPanel({
           <button
             type="button"
             onClick={() => claims.removeFromCart(listCardId)}
-            className="mt-2 text-xs text-white/70 underline-offset-2 hover:underline"
+            className="self-start text-sm font-semibold text-oh-subtle underline-offset-4 hover:text-oh-ink hover:underline"
           >
             Quitar de mi carrito
           </button>
@@ -228,33 +223,20 @@ export function ClaimPanel({
     <Box>
       {inCart ? (
         <div className="flex w-full gap-2">
-          <button
-            type="button"
-            onClick={onOpenCart}
-            className="flex h-12 flex-[2] items-center justify-center gap-2 rounded-xl bg-fuchsia-500 text-base font-black text-white shadow-lg hover:bg-fuchsia-400"
-          >
-            <ShoppingCart className="h-5 w-5" />
-            Ver carrito ({claims.cart.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => claims.removeFromCart(listCardId)}
-            className="flex h-12 flex-1 items-center justify-center gap-1 rounded-xl bg-white/10 text-sm font-semibold text-white ring-1 ring-white/25 hover:bg-white/20"
-          >
-            <X className="h-4 w-4" /> Quitar
-          </button>
+          <Button size="lg" onClick={onOpenCart} className="flex-[2] px-4">
+            <ShoppingCart className="h-5 w-5" aria-hidden />
+            Ver carrito <span className="font-oh-mono tabular-nums">({claims.cart.length})</span>
+          </Button>
+          <Button variant="secondary" size="lg" onClick={() => claims.removeFromCart(listCardId)} className="flex-1 px-4">
+            <X className="h-4 w-4" aria-hidden /> Quitar
+          </Button>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => claims.addToCart(listCardId)}
-          disabled={claims.cart.length >= 60}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-fuchsia-500 text-base font-black uppercase tracking-wide text-white shadow-lg hover:bg-fuchsia-400 disabled:opacity-50"
-        >
-          <ShoppingCart className="h-5 w-5" /> Agregar al carrito
-        </button>
+        <Button size="lg" block onClick={() => claims.addToCart(listCardId)} disabled={claims.cart.length >= 60}>
+          <ShoppingCart className="h-5 w-5" aria-hidden /> Agregar al carrito
+        </Button>
       )}
-      <p className="mt-1 text-[11px] text-white/55">Pagas al momento con tarjeta o saldo de Mercado Pago.</p>
+      <p className="text-xs text-oh-subtle">Pagas al momento con tarjeta o saldo de Mercado Pago.</p>
       <ErrorLine message={claims.error} />
     </Box>
   );
@@ -288,11 +270,9 @@ function SoldBox({
 }) {
   return (
     <>
-      <p className="text-xs font-semibold uppercase tracking-widest text-white/50">
-        {buyers.length > 1 ? `Vendida ${buyers.length} veces` : "Vendida a"}
-      </p>
+      <Eyebrow>{buyers.length > 1 ? `Vendida ${buyers.length} veces` : "Vendida a"}</Eyebrow>
       {buyers.length ? (
-        <div className="mt-2 flex w-full flex-col gap-2">
+        <div className="flex w-full flex-col divide-y divide-oh-border">
           {buyers.map((buyer, i) => {
             const meta = [
               buyer.via === "mystery" && buyer.poolId ? `Mystery · pool #${buyer.poolId}` : VIA_LABEL[buyer.via],
@@ -301,34 +281,34 @@ function SoldBox({
             ].filter(Boolean);
             const packing =
               buyer.packing === "pending"
-                ? { text: "Por empacar", cls: "bg-amber-400/20 text-amber-200 ring-amber-300/40" }
+                ? { text: "Por empacar", tone: "warn" as const }
                 : buyer.packing === "packed"
-                  ? { text: "Empacada", cls: "bg-sky-400/20 text-sky-200 ring-sky-300/40" }
+                  ? { text: "Empacada", tone: "neutral" as const }
                   : buyer.packing === "shipped"
-                    ? { text: "Enviada", cls: "bg-emerald-400/20 text-emerald-200 ring-emerald-300/40" }
+                    ? { text: "Enviada", tone: "ok" as const }
                     : null;
             return (
-              <div key={i} className="flex flex-col items-center gap-0.5">
-                {buyer.href ? (
-                  <a href={buyer.href} className="text-base font-bold text-white underline-offset-4 hover:underline">
-                    {buyer.name}
-                  </a>
-                ) : (
-                  <span className="text-base font-bold text-white/80">{buyer.name}</span>
-                )}
-                <span className="text-xs text-white/60">{meta.join(" · ")}</span>
-                {packing ? (
-                  <span className={`mt-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${packing.cls}`}>{packing.text}</span>
-                ) : null}
+              <div key={i} className="flex flex-col items-start gap-1 py-2.5 first:pt-1 last:pb-0">
+                <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                  {buyer.href ? (
+                    <a href={buyer.href} className="text-base font-semibold text-oh-ink underline-offset-4 hover:underline">
+                      {buyer.name}
+                    </a>
+                  ) : (
+                    <span className="text-base font-semibold text-oh-ink">{buyer.name}</span>
+                  )}
+                  {packing ? <Badge tone={packing.tone}>{packing.text}</Badge> : null}
+                </div>
+                <span className="text-[13px] text-oh-subtle">{meta.join(" · ")}</span>
                 {/* Solo la venta a mano se quita aquí (la pagada con Mercado Pago se maneja en «Ventas»). */}
                 {buyer.via === "mano" && buyer.claimId ? (
                   <button
                     type="button"
                     disabled={busy !== null}
                     onClick={() => onUnsell(buyer.claimId!, buyer.name)}
-                    className="mt-1.5 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-white/60 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+                    className="oh-press -ml-2 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-muted hover:text-oh-ink disabled:opacity-40"
                   >
-                    <Undo2 className="h-3.5 w-3.5" /> Quitar venta
+                    <Undo2 className="h-4 w-4" aria-hidden /> Quitar venta
                   </button>
                 ) : null}
               </div>
@@ -336,10 +316,10 @@ function SoldBox({
           })}
         </div>
       ) : (
-        <p className="mt-1 text-sm text-white/70">Cargando…</p>
+        <p className="text-sm text-oh-subtle">Cargando…</p>
       )}
       {buyers.length > 1 ? (
-        <p className="mt-2 text-xs font-semibold text-amber-300">Ojo: la carpeta tiene esta fila una vez.</p>
+        <p className="text-sm font-semibold text-oh-warn">Ojo: la carpeta tiene esta fila una vez.</p>
       ) : null}
     </>
   );
@@ -349,7 +329,7 @@ function Box({ children }: { children: React.ReactNode }) {
   return (
     // El visor se cierra al tocar el fondo: aquí no.
     <div
-      className="mt-3 flex w-full max-w-sm flex-col items-center rounded-xl bg-black/40 p-3 text-center ring-1 ring-white/15"
+      className="flex w-full flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-4 text-left shadow-oh-xs"
       onClick={(event) => event.stopPropagation()}
     >
       {children}
@@ -358,5 +338,5 @@ function Box({ children }: { children: React.ReactNode }) {
 }
 
 function ErrorLine({ message }: { message: string | null }) {
-  return message ? <p className="mt-2 text-sm font-semibold text-red-300">{message}</p> : null;
+  return message ? <p className="rounded-xl bg-oh-live-soft px-3 py-2 text-sm font-semibold text-oh-live">{message}</p> : null;
 }

@@ -518,7 +518,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
     <div
       className={`${
         dimensions.showSinglePage ? "px-0" : "px-5"
-      }  py-2 rounded-lg`}
+      } rounded-[18px] py-2 shadow-oh-pop ring-1 ring-black/10`}
       style={{
         backgroundColor: color || "white",
       }}
@@ -545,27 +545,16 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                   variant="ghost"
                   size="lg"
                   className="absolute -left-8 top-1/2 -translate-y-1/2 z-30 group
-                    h-16 w-16 rounded-full 
-                    bg-gradient-to-r from-slate-800 to-slate-900 
-                    hover:from-slate-900 hover:to-black
-                    shadow-xl hover:shadow-2xl 
-                    border-2 border-slate-600/30 hover:border-slate-500/40
-                    transition-all duration-300 ease-out
-                    hover:scale-110 active:scale-95
-                    disabled:opacity-40 disabled:cursor-not-allowed
-                    disabled:hover:scale-100 disabled:bg-gray-500"
+                    oh-press h-14 w-14 rounded-full p-0
+                    border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
+                    hover:bg-oh-raised hover:border-oh-gold hover:text-oh-gold-ink
+                    disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <ChevronLeft
-                    className="h-16 w-16 text-white group-hover:text-gray-100 transition-colors duration-200"
-                    strokeWidth={4}
-                    stroke="white"
-                    fill="white"
-                    style={{
-                      filter:
-                        "drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.8)) drop-shadow(-1px -1px 2px rgba(255, 255, 255, 0.9))",
-                    }}
+                    className="!h-6 !w-6"
+                    strokeWidth={2.25}
+                    aria-hidden
                   />
-                  <div className="absolute inset-0 rounded-full bg-gradient-to-r from-white/0 via-white/15 to-white/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                 </Button>
 
                 {/* Next Button - Right side, slightly outside folder */}
@@ -575,38 +564,27 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                   variant="ghost"
                   size="lg"
                   className="absolute -right-8 top-1/2 -translate-y-1/2 z-30 group
-                    h-16 w-16 rounded-full 
-                    bg-gradient-to-r from-slate-800 to-slate-900 
-                    hover:from-slate-900 hover:to-black
-                    shadow-xl hover:shadow-2xl 
-                    border-2 border-slate-600/30 hover:border-slate-500/40
-                    transition-all duration-300 ease-out
-                    hover:scale-110 active:scale-95
-                    disabled:opacity-40 disabled:cursor-not-allowed
-                    disabled:hover:scale-100 disabled:bg-gray-500"
+                    oh-press h-14 w-14 rounded-full p-0
+                    border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
+                    hover:bg-oh-raised hover:border-oh-gold hover:text-oh-gold-ink
+                    disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <ChevronRight
-                    className="h-16 w-16 text-white group-hover:text-gray-100 transition-colors duration-200"
-                    strokeWidth={4}
-                    stroke="white"
-                    fill="white"
-                    style={{
-                      filter:
-                        "drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.8)) drop-shadow(-1px -1px 2px rgba(255, 255, 255, 0.9))",
-                    }}
+                    className="!h-6 !w-6"
+                    strokeWidth={2.25}
+                    aria-hidden
                   />
-                  <div className="absolute inset-0 rounded-full bg-gradient-to-r from-white/0 via-white/15 to-white/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                 </Button>
 
                 {/* Page Indicator - Top center - Shows both pages in desktop mode */}
                 <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-30">
-                  <div className="px-4 py-2 bg-gradient-to-r from-slate-800 to-slate-900 text-white text-sm font-medium rounded-full shadow-lg border border-white/10">
+                  <div className="whitespace-nowrap rounded-full border border-oh-border bg-oh-raised px-4 py-1.5 font-oh-mono text-[13px] tabular-nums text-oh-ink shadow-oh-card">
                     {currentPage === 0 ? (
                       <>
-                        <span className="text-blue-300">
+                        <span className="font-oh-sans font-semibold text-oh-gold-ink">
                           {t("folder.insideCover")}
                         </span>{" "}
-                        - <span className="text-blue-300">{t("folder.page")}</span>{" "}
+                        - <span className="font-oh-sans font-semibold text-oh-gold-ink">{t("folder.page")}</span>{" "}
                         1
                       </>
                     ) : (
@@ -614,12 +592,12 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                         {/* In desktop mode, currentPage is the flip book index */}
                         {/* Index 0 = Interior+Page1, Index 2 = Page2+Page3, Index 4 = Page4+Page5... */}
                         {/* So left page number = currentPage, right page = currentPage + 1 */}
-                        <span className="text-blue-300">
+                        <span className="font-oh-sans font-semibold text-oh-gold-ink">
                           {t("folder.pages")}
                         </span>{" "}
                         {Math.min(currentPage, totalPages)}-
                         {Math.min(currentPage + 1, totalPages)}
-                        <span className="text-slate-400">
+                        <span className="text-oh-subtle">
                           {" "}
                           {t("folder.of")} {totalPages}
                         </span>
@@ -640,27 +618,16 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                     disabled={currentPage <= 0}
                     variant="ghost"
                     size="lg"
-                    className="group h-14 w-14 rounded-full 
-                      bg-gradient-to-r from-slate-800 to-slate-900 
-                      hover:from-slate-900 hover:to-black
-                      shadow-xl hover:shadow-2xl 
-                      border-2 border-slate-600/30 hover:border-slate-500/40
-                      transition-all duration-300 ease-out
-                      hover:scale-110 active:scale-95
-                      disabled:opacity-40 disabled:cursor-not-allowed
-                      disabled:hover:scale-100 disabled:bg-gray-500"
+                    className="oh-press group h-12 w-12 rounded-full p-0
+                      border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
+                      hover:bg-oh-raised hover:text-oh-gold-ink
+                      disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <ChevronLeft
-                      className="h-10 w-10 text-white group-hover:text-gray-100 transition-colors duration-200"
-                      strokeWidth={4}
-                      stroke="white"
-                      fill="white"
-                      style={{
-                        filter:
-                          "drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.8)) drop-shadow(-1px -1px 2px rgba(255, 255, 255, 0.9))",
-                      }}
+                      className="!h-5 !w-5"
+                      strokeWidth={2.25}
+                      aria-hidden
                     />
-                    <div className="absolute inset-0 rounded-full bg-gradient-to-r from-white/0 via-white/15 to-white/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                   </Button>
 
                   <Button
@@ -668,27 +635,16 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                     disabled={currentPage >= (maxNavigablePage || totalPages)}
                     variant="ghost"
                     size="lg"
-                    className="group h-14 w-14 rounded-full 
-                      bg-gradient-to-r from-slate-800 to-slate-900 
-                      hover:from-slate-900 hover:to-black
-                      shadow-xl hover:shadow-2xl 
-                      border-2 border-slate-600/30 hover:border-slate-500/40
-                      transition-all duration-300 ease-out
-                      hover:scale-110 active:scale-95
-                      disabled:opacity-40 disabled:cursor-not-allowed
-                      disabled:hover:scale-100 disabled:bg-gray-500"
+                    className="oh-press group h-12 w-12 rounded-full p-0
+                      border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
+                      hover:bg-oh-raised hover:text-oh-gold-ink
+                      disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <ChevronRight
-                      className="h-10 w-10 text-white group-hover:text-gray-100 transition-colors duration-200"
-                      strokeWidth={4}
-                      stroke="white"
-                      fill="white"
-                      style={{
-                        filter:
-                          "drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.8)) drop-shadow(-1px -1px 2px rgba(255, 255, 255, 0.9))",
-                      }}
+                      className="!h-5 !w-5"
+                      strokeWidth={2.25}
+                      aria-hidden
                     />
-                    <div className="absolute inset-0 rounded-full bg-gradient-to-r from-white/0 via-white/15 to-white/0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
                   </Button>
                 </div>
               </>
@@ -699,7 +655,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
         {/* 📏 Center Divider Line - Only on Desktop (two pages side by side) */}
         {!dimensions.showSinglePage && (
           <div className="absolute left-1/2 top-0 bottom-0 z-20 flex items-center justify-center">
-            <div className="w-px h-full bg-gradient-to-b from-transparent via-slate-300/60 to-transparent"></div>
+            <div className="h-full w-px bg-gradient-to-b from-transparent via-white/25 to-transparent"></div>
             {/* <div className="absolute top-1/2 -translate-y-1/2 w-2 h-8 bg-gradient-to-b from-slate-400/40 via-slate-500/60 to-slate-400/40 rounded-full shadow-sm border-l border-r border-slate-300/30"></div> */}
           </div>
         )}

@@ -18,12 +18,12 @@ const SOURCE: Record<PaymentEventSource, string> = {
 };
 
 const OUTCOME: Record<PaymentEventOutcome, { label: string; className: string }> = {
-  paid: { label: "Pagado", className: "bg-emerald-100 text-emerald-700" },
-  noted: { label: "Anotado", className: "bg-sky-100 text-sky-700" },
-  seen: { label: "Ya se sabía", className: "bg-slate-100 text-slate-600" },
-  ignored: { label: "Ignorado", className: "bg-slate-100 text-slate-600" },
-  rejected: { label: "Rechazado", className: "bg-rose-100 text-rose-700" },
-  error: { label: "Error", className: "bg-rose-100 text-rose-700" },
+  paid: { label: "Pagado", className: "bg-oh-ok-soft text-oh-ok" },
+  noted: { label: "Anotado", className: "bg-oh-gold-soft text-oh-gold-ink" },
+  seen: { label: "Ya se sabía", className: "bg-oh-muted text-oh-subtle" },
+  ignored: { label: "Ignorado", className: "bg-oh-muted text-oh-subtle" },
+  rejected: { label: "Rechazado", className: "bg-oh-live-soft text-oh-live" },
+  error: { label: "Error", className: "bg-oh-live-soft text-oh-live" },
 };
 
 const dateTime = (iso: string) =>
@@ -43,46 +43,46 @@ const pesos = (n: number) => `$${n.toLocaleString("es-MX", { minimumFractionDigi
 function Health({ data }: { data: PaymentEventsSummary }) {
   const paid = Object.values(data.paidBy).reduce((a, b) => a + b, 0);
   const box = (tone: string, icon: React.ReactNode, title: string, text: string) => (
-    <div className={`flex gap-2.5 rounded-xl p-3 ring-1 ${tone}`}>
+    <div className={`flex gap-2.5 rounded-2xl p-3.5 ${tone}`}>
       <span className="mt-0.5 shrink-0">{icon}</span>
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-sm font-bold">{title}</span>
-        <span className="text-xs">{text}</span>
+        <span className="text-sm font-semibold">{title}</span>
+        <span className="text-sm text-oh-ink">{text}</span>
       </span>
     </div>
   );
   switch (data.health) {
     case "ok":
       return box(
-        "bg-emerald-50 text-emerald-900 ring-emerald-200",
+        "bg-oh-ok-soft text-oh-ok",
         <CheckCircle2 className="h-4 w-4" />,
         "Los avisos llegan bien",
         `Último aviso de un pago: ${data.lastWebhookOk ? `${ago(data.lastWebhookOk)} (${dateTime(data.lastWebhookOk)})` : "—"}.`
       );
     case "rejected":
       return box(
-        "bg-rose-50 text-rose-900 ring-rose-200",
+        "bg-oh-live-soft text-oh-live",
         <XCircle className="h-4 w-4" />,
         "Los avisos llegan, pero se rechazan",
         `${data.lastRejected?.detail ?? "Firma inválida"}. Último: ${data.lastRejected ? dateTime(data.lastRejected.at) : "—"}. Los pagos se siguen confirmando por la revisión automática.`
       );
     case "wrong_topic":
       return box(
-        "bg-amber-50 text-amber-900 ring-amber-200",
+        "bg-oh-warn-soft text-oh-warn",
         <AlertTriangle className="h-4 w-4" />,
         "Llegan avisos, pero no de «Pagos»",
         `Llegó un aviso de tipo «${data.lastIgnored?.topic ?? "?"}». En Mercado Pago → Tus integraciones → Webhooks marca el evento «Pagos».`
       );
     case "missing":
       return box(
-        "bg-amber-50 text-amber-900 ring-amber-200",
+        "bg-oh-warn-soft text-oh-warn",
         <AlertTriangle className="h-4 w-4" />,
         "No está llegando ningún aviso",
         `Hubo ${paid} pago${paid === 1 ? "" : "s"} y Mercado Pago no mandó aviso. Revisa en Mercado Pago → Webhooks que la URL lleve www: https://www.oharatcg.com/api/payments/mercadopago/webhook. Mientras, la revisión automática los confirma en máx. 2 min.`
       );
     default:
       return box(
-        "bg-slate-50 text-slate-700 ring-slate-200",
+        "bg-oh-muted text-oh-ink",
         <HelpCircle className="h-4 w-4" />,
         "Todavía no hay pagos en el registro",
         "En cuanto entre el primer pago aquí se ve si llegó el aviso de Mercado Pago."
@@ -97,30 +97,30 @@ function Health({ data }: { data: PaymentEventsSummary }) {
 const isLegacyCopy = (e: PaymentEventRow) =>
   e.source === "webhook" && ((e.topic ?? "").startsWith("ipn:") || (e.outcome === "rejected" && !e.action));
 
-const LEGACY = { label: "Copia (formato viejo)", className: "bg-slate-100 text-slate-500" };
+const LEGACY = { label: "Copia (formato viejo)", className: "bg-oh-muted text-oh-subtle" };
 
 function EventRow({ e }: { e: PaymentEventRow }) {
   const legacy = isLegacyCopy(e);
   const o = legacy ? LEGACY : OUTCOME[e.outcome] ?? OUTCOME.seen;
   return (
-    <li className="flex flex-col gap-1 rounded-lg bg-slate-50 px-2.5 py-2">
+    <li className="flex flex-col gap-1 rounded-xl bg-oh-muted/70 px-3 py-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-xs font-semibold text-slate-800">{SOURCE[e.source] ?? e.source}</span>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${o.className}`}>{o.label}</span>
+        <span className="truncate text-sm font-semibold text-oh-ink">{SOURCE[e.source] ?? e.source}</span>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${o.className}`}>{o.label}</span>
       </div>
-      <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-slate-500">
+      <div className="flex flex-wrap gap-x-2 gap-y-0.5 font-oh-mono text-[11px] tabular-nums text-oh-subtle">
         <span>{dateTime(e.at)}</span>
         {e.checkoutId ? <span>cobro #{e.checkoutId}</span> : null}
-        {e.accountLabel ? <span className="font-semibold text-[#009EE3]">{e.accountLabel}</span> : null}
+        {e.accountLabel ? <span className="font-semibold text-oh-gold-ink">{e.accountLabel}</span> : null}
         {e.amount !== null ? <span>{pesos(e.amount)}</span> : null}
         {e.mpStatus ? <span>MP: {e.mpStatus}</span> : null}
         {e.source === "webhook" && e.topic && e.topic !== "payment" ? <span>tipo: {e.topic.replace(/^ipn:/, "")}</span> : null}
         {e.httpStatus && e.httpStatus !== 200 && !legacy ? <span>respondimos {e.httpStatus}</span> : null}
       </div>
       {legacy ? (
-        <span className="text-[11px] text-slate-500">Mercado Pago manda cada aviso dos veces; esta copia no se usa (el aviso nuevo sí).</span>
+        <span className="text-xs text-oh-subtle">Mercado Pago manda cada aviso dos veces; esta copia no se usa (el aviso nuevo sí).</span>
       ) : e.detail ? (
-        <span className="text-[11px] text-slate-600">{e.detail}</span>
+        <span className="text-xs text-oh-subtle">{e.detail}</span>
       ) : null}
     </li>
   );
@@ -156,25 +156,25 @@ export function PaymentLogCard() {
   const auto = data ? data.paidBy.cron + data.paidBy.recheck : 0;
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-white p-3 ring-1 ring-slate-200">
+    <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3.5">
       <div className="flex items-start justify-between gap-3">
-        <span className="flex flex-col">
-          <span className="text-sm font-semibold text-slate-900">Registro de pagos de Mercado Pago</span>
-          <span className="text-xs text-slate-500">Avisos que llegan y cómo se confirmó cada pago (últimos 30 días, todas las carpetas).</span>
+        <span className="flex flex-col gap-0.5">
+          <span className="text-[15px] font-semibold text-oh-ink">Registro de pagos de Mercado Pago</span>
+          <span className="text-sm text-oh-subtle">Avisos que llegan y cómo se confirmó cada pago (últimos 30 días, todas las carpetas).</span>
         </span>
         <button
           type="button"
           onClick={() => void load()}
           disabled={loading}
           aria-label="Actualizar"
-          className="shrink-0 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 disabled:opacity-50"
+          className="oh-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink disabled:opacity-50"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
         </button>
       </div>
 
-      {error ? <p className="text-xs font-semibold text-rose-600">{error}</p> : null}
-      {!data && !error ? <Loader2 className="h-4 w-4 animate-spin self-center text-slate-400" /> : null}
+      {error ? <p className="text-sm font-semibold text-oh-live">{error}</p> : null}
+      {!data && !error ? <Loader2 className="h-4 w-4 animate-spin self-center text-oh-subtle" /> : null}
 
       {data ? (
         <>
@@ -186,24 +186,24 @@ export function PaymentLogCard() {
               { label: "Al regresar", value: data.paidBy.return + data.paidBy.leave },
               { label: "Automático", value: auto },
             ].map((s) => (
-              <div key={s.label} className="flex flex-col rounded-lg bg-slate-50 px-2 py-1.5">
-                <span className="text-lg font-bold tabular-nums text-slate-900">{s.value}</span>
-                <span className="text-[11px] text-slate-500">{s.label}</span>
+              <div key={s.label} className="flex flex-col rounded-xl bg-oh-muted/70 px-3 py-2">
+                <span className="font-oh-mono text-lg font-semibold tabular-nums text-oh-ink">{s.value}</span>
+                <span className="text-xs text-oh-subtle">{s.label}</span>
               </div>
             ))}
           </div>
-          <p className="-mt-1 text-[11px] text-slate-500">Pagos confirmados según el camino que llegó primero.</p>
+          <p className="-mt-1 text-xs text-oh-subtle">Pagos confirmados según el camino que llegó primero.</p>
 
           {events.length ? (
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-bold uppercase tracking-wide text-slate-500">Movimientos</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">Movimientos</span>
               <ul className="flex flex-col gap-1.5">
                 {shown.map((e) => (
                   <EventRow key={e.id} e={e} />
                 ))}
               </ul>
               {events.length > shown.length || showAll ? (
-                <button type="button" onClick={() => setShowAll((v) => !v)} className="self-start text-xs font-semibold text-slate-600 underline">
+                <button type="button" onClick={() => setShowAll((v) => !v)} className="self-start py-2 text-sm font-semibold text-oh-ink underline underline-offset-4">
                   {showAll ? "Ver menos" : `Ver los ${events.length}`}
                 </button>
               ) : null}

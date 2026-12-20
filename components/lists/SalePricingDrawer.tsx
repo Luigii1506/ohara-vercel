@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Calculator, Loader2, Settings2, Tag, X } from "lucide-react";
-import BaseDrawer from "@/components/ui/BaseDrawer";
+import { Calculator, Loader2, Settings2 } from "lucide-react";
+import { Badge, Button, Price, ResponsiveModal, Segmented } from "@/components/oh";
 import { Switch } from "@/components/ui/switch";
 import { PRICE_SOURCES, type ListPriceSource } from "@/lib/lists/pricing";
 
@@ -194,70 +194,69 @@ export function SalePricingDrawer({
   }, [running]);
 
   return (
-    <BaseDrawer
-      isOpen={isOpen}
-      onClose={safeClose}
-      preventClose={busy}
-      maxHeight="90vh"
-      desktopModal
-      desktopMaxWidth="max-w-lg"
-    >
-      <div className="flex flex-col gap-5 px-4 pb-4 pt-2 sm:px-6">
-        <div className="flex items-start justify-between gap-3">
-          <span className="flex flex-col">
-            <span className="flex items-center gap-2 text-lg font-bold text-slate-900">
-              <Tag className="h-5 w-5 text-sky-600" /> Precio de venta
-            </span>
-            <span className="text-xs text-slate-500">
-              {isOwner
-                ? "Lo que ve y paga la gente. Nada cambia hasta que tocas «Aceptar». Las cartas con precio propio no cambian."
-                : "No es tu carpeta: «Aceptar» solo cambia la vista en tu pantalla."}
-            </span>
-          </span>
-          <button
-            onClick={safeClose}
-            disabled={busy}
-            className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30"
-            aria-label="Cerrar"
-          >
-            <X className="h-5 w-5" />
-          </button>
+    <ResponsiveModal
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) safeClose();
+      }}
+      title="Precio de venta"
+      description={
+        isOwner
+          ? "Lo que ve y paga la gente. Nada cambia hasta que tocas «Aceptar». Las cartas con precio propio no cambian."
+          : "No es tu carpeta: «Aceptar» solo cambia la vista en tu pantalla."
+      }
+      size="md"
+      fullOnMobile
+      footer={
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={safeClose} disabled={busy} className="flex-1">
+            Cancelar
+          </Button>
+          <Button onClick={() => void apply()} disabled={busy || !dirty || minInvalid} className="flex-1">
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+            {minInvalid ? "Escribe el mínimo" : dirty ? "Aceptar" : "Sin cambios"}
+          </Button>
         </div>
-
+      }
+    >
+      <div className="flex flex-col gap-5 pt-1">
         {/* Fuente */}
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Precio de venta">
           {PRICE_SOURCES.map((option) => {
             const active = source === option.value;
             return (
               <button
                 key={option.value}
                 type="button"
+                role="radio"
+                aria-checked={active}
                 disabled={busy}
                 onClick={() => setSource(option.value)}
-                className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left ring-1 transition disabled:opacity-60 ${
-                  active ? "bg-sky-600 text-white ring-sky-600" : "bg-white text-slate-800 ring-slate-200 hover:bg-slate-50"
+                className={`oh-press flex min-h-[60px] items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left disabled:opacity-60 ${
+                  active ? "border-oh-gold bg-oh-gold-soft" : "border-oh-border bg-oh-surface hover:border-oh-ink/30"
                 }`}
               >
-                <span className="flex flex-col">
-                  <span className="text-sm font-semibold">
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="flex flex-wrap items-center gap-1.5 text-[15px] font-semibold text-oh-ink">
                     {option.label}
                     {priceSource === option.value ? (
-                      <span className={`ml-1.5 text-[10px] font-semibold uppercase ${active ? "text-sky-100" : "text-emerald-600"}`}>
-                        · actual
-                      </span>
+                      <Badge tone="ok" className="h-5 px-2 text-[10.5px] uppercase">
+                        actual
+                      </Badge>
                     ) : null}
                   </span>
                   {option.value === "blend" ? (
-                    <span className={`text-[11px] ${active ? "text-sky-100" : "text-slate-500"}`}>
-                      {stats.withBlend}/{stats.withProduct} cartas con Blend · las demás usan Listed Median
+                    <span className="text-xs text-oh-subtle">
+                      <span className="font-oh-mono tabular-nums">
+                        {stats.withBlend}/{stats.withProduct}
+                      </span>{" "}
+                      cartas con Blend · las demás usan Listed Median
                     </span>
                   ) : null}
                 </span>
-                <span className="flex flex-col items-end">
-                  <span className={`text-[10px] uppercase tracking-wide ${active ? "text-sky-100" : "text-slate-400"}`}>
-                    Total a la venta
-                  </span>
-                  <span className="text-sm font-bold tabular-nums">{totals[option.value]}</span>
+                <span className="flex shrink-0 flex-col items-end">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">Total a la venta</span>
+                  <Price className="text-sm">{totals[option.value]}</Price>
                 </span>
               </button>
             );
@@ -265,11 +264,11 @@ export function SalePricingDrawer({
         </div>
 
         {/* Mínimo */}
-        <div className="flex flex-col gap-2.5 rounded-xl p-3 ring-1 ring-slate-200">
+        <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-4">
           <label className="flex items-center justify-between gap-3">
-            <span className="flex flex-col">
-              <span className="text-sm font-semibold text-slate-900">Precio mínimo</span>
-              <span className="text-xs text-slate-500">
+            <span className="flex flex-col gap-0.5">
+              <span className="text-[15px] font-semibold text-oh-ink">Precio mínimo</span>
+              <span className="text-sm text-oh-subtle">
                 Lo que valga menos se vende a este precio (no cambia su Market ni su Median).
                 {draftMin ? ` Suben ${floored} carta${floored === 1 ? "" : "s"}.` : ""}
               </span>
@@ -287,128 +286,102 @@ export function SalePricingDrawer({
                 placeholder={currency === "MXN" ? "Ej. 50" : "Ej. 3"}
                 value={minText}
                 onChange={(e) => setMinText(e.target.value)}
-                className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm tabular-nums outline-none focus:border-slate-400"
+                className="h-12 w-full rounded-full border border-oh-border bg-oh-surface px-4 font-oh-mono text-base tabular-nums text-oh-ink outline-none placeholder:font-oh-sans placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
               />
-              <span className="shrink-0 text-sm font-semibold text-slate-700">{currency}</span>
+              <span className="shrink-0 font-oh-mono text-sm font-semibold text-oh-subtle">{currency}</span>
             </div>
           ) : null}
         </div>
 
         {/* Blend */}
         {isOwner ? (
-          <div className="flex flex-col gap-2.5 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
-            <span className="flex flex-col">
-              <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-                <Calculator className="h-4 w-4 text-slate-600" /> Calcular Avg + Low Blend
+          <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-muted/60 p-4">
+            <span className="flex flex-col gap-0.5">
+              <span className="flex items-center gap-1.5 text-[15px] font-semibold text-oh-ink">
+                <Calculator className="h-4 w-4 text-oh-gold-ink" aria-hidden /> Calcular Avg + Low Blend
               </span>
-              <span className="text-xs text-slate-500">
+              <span className="text-sm leading-relaxed text-oh-subtle">
                 Como el reporte: promedio de las últimas 3 ventas + el más barato de un vendedor Gold Star. Se guarda
                 en cada carta; no cambia el precio de venta.
                 {blendUpdatedAt ? ` Último cálculo: ${when(blendUpdatedAt)} (${blendCondition ?? "Near Mint"}).` : " Aún no se calcula."}
               </span>
             </span>
-            <div className="grid grid-cols-3 gap-1.5">
-              {CONDITIONS.map((c) => (
-                <button
-                  key={c.value}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setCondition(c.value)}
-                  className={`h-9 rounded-lg text-xs font-semibold ring-1 disabled:opacity-60 ${
-                    condition === c.value ? "bg-slate-900 text-white ring-slate-900" : "bg-white text-slate-700 ring-slate-200"
-                  }`}
-                >
-                  {c.label}
-                </button>
-              ))}
-            </div>
+            <Segmented<Condition>
+              ariaLabel="Condición"
+              full
+              value={condition}
+              onChange={(value) => {
+                if (!busy) setCondition(value);
+              }}
+              options={CONDITIONS}
+            />
 
             {running ? (
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+                <div className="flex items-center justify-between text-sm font-semibold text-oh-ink">
                   <span className="flex items-center gap-1.5">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    {progress.total === null
-                      ? "Empezando…"
-                      : `${progress.done} de ${progress.total} productos`}
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                    {progress.total === null ? (
+                      "Empezando…"
+                    ) : (
+                      <span>
+                        <span className="font-oh-mono tabular-nums">
+                          {progress.done} de {progress.total}
+                        </span>{" "}
+                        productos
+                      </span>
+                    )}
                   </span>
-                  <span className="tabular-nums text-slate-500">{elapsed} s</span>
+                  <span className="font-oh-mono tabular-nums text-oh-subtle">{elapsed} s</span>
                 </div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                <div className="h-2 overflow-hidden rounded-full bg-oh-border">
                   <div
-                    className={`h-full rounded-full bg-slate-900 transition-all ${progress.total === null ? "w-1/12 animate-pulse" : ""}`}
+                    className={`h-full rounded-full bg-oh-gold transition-all ${progress.total === null ? "w-1/12 animate-pulse" : ""}`}
                     style={progress.total ? { width: `${Math.max(4, (progress.done / progress.total) * 100)}%` } : undefined}
                   />
                 </div>
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs text-oh-subtle">
                   {counts.current.updated} con Blend · {counts.current.noSales} sin ventas. No cierres esta ventana.
                 </span>
               </div>
             ) : (
-              <button
-                type="button"
-                disabled={busy || stats.withProduct === 0}
-                onClick={() => void runBlend(0)}
-                className="flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
-              >
+              <Button block disabled={busy || stats.withProduct === 0} onClick={() => void runBlend(0)}>
                 {blendUpdatedAt ? "Volver a calcular Blend" : "Calcular Blend"}
-              </button>
+              </Button>
             )}
 
             {blendError ? (
-              <div className="flex items-center justify-between gap-2 rounded-lg bg-rose-50 px-2.5 py-2 text-xs text-rose-800 ring-1 ring-rose-200">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-oh-live-soft px-3 py-2.5 text-sm text-oh-live">
                 <span>
                   {blendError.message}
                   {blendError.offset > 0 ? ` (iba en ${blendError.offset}; lo calculado sí se guardó)` : ""}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => void runBlend(blendError.offset)}
-                  className="shrink-0 rounded-md bg-rose-600 px-2.5 py-1 font-semibold text-white hover:bg-rose-700"
-                >
+                <Button variant="danger" size="sm" onClick={() => void runBlend(blendError.offset)} className="shrink-0">
                   Reintentar
-                </button>
+                </Button>
               </div>
             ) : null}
-            {result ? <span className="text-xs font-medium text-emerald-700">{result}</span> : null}
+            {result ? <span className="text-sm font-medium text-oh-ok">{result}</span> : null}
           </div>
         ) : null}
 
         {/* Moneda */}
-        <div className="flex items-center justify-between gap-3 text-xs text-slate-600">
+        <div className="flex items-center justify-between gap-3 text-sm text-oh-subtle">
           <span>
             {currency === "MXN" && exchangeRate
               ? `Pesos · 1 USD = $${exchangeRate.toFixed(2)} MXN ${exchangeRateAuto ? "(automático, del día)" : "(fijo)"}`
               : "Dólares (USD)"}
           </span>
           {isOwner ? (
-            <Link href={`/lists/${listId}/edit`} className="flex items-center gap-1 font-semibold text-sky-700 hover:underline">
-              <Settings2 className="h-3.5 w-3.5" /> Moneda
+            <Link
+              href={`/lists/${listId}/edit`}
+              className="oh-press flex h-10 items-center gap-1.5 rounded-full px-3 font-semibold text-oh-ink hover:bg-oh-muted"
+            >
+              <Settings2 className="h-4 w-4" aria-hidden /> Moneda
             </Link>
           ) : null}
         </div>
-
-        {/* Aceptar / Cancelar */}
-        <div className="sticky bottom-0 -mx-4 flex gap-2 border-t border-slate-100 bg-white px-4 pt-3 sm:-mx-6 sm:px-6">
-          <button
-            type="button"
-            onClick={safeClose}
-            disabled={busy}
-            className="h-11 flex-1 rounded-lg bg-white text-sm font-semibold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 disabled:opacity-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="button"
-            onClick={() => void apply()}
-            disabled={busy || !dirty || minInvalid}
-            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-sky-600 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
-          >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {minInvalid ? "Escribe el mínimo" : dirty ? "Aceptar" : "Sin cambios"}
-          </button>
-        </div>
       </div>
-    </BaseDrawer>
+    </ResponsiveModal>
   );
 }

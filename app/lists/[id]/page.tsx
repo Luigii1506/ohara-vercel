@@ -2,18 +2,28 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, List, FileText, Copy, Loader2, Camera, Eye, Table2, Gift, ShoppingBag, ShoppingCart, Tag, UserPlus, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpen,
+  Camera,
+  Copy,
+  Eye,
+  FileText,
+  Gift,
+  LayoutGrid,
+  List,
+  Loader2,
+  Rows3,
+  UserPlus,
+} from "lucide-react";
 import { ShareDrawer } from "@/components/lists/sharing/ShareDrawer";
 import { NO_ACCESS, isSaleFolder, type ListCan, type ListRole } from "@/lib/lists/roles";
 import Link from "next/link";
 import { toast } from "react-toastify";
-import { MainContentSkeleton } from "@/components/skeletons";
 import { CardWithCollectionData } from "@/types";
 import { BookFlipContainer } from "@/components/folder";
 import { GridCard } from "@/components/folder/types";
 import { useFolderDimensions } from "@/hooks/useFolderDimensions";
-import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
 import { useUser } from "@/app/context/UserContext";
 import { CollectionReportDrawer } from "@/components/lists/report";
 import { SnapshotsDrawer } from "@/components/lists/snapshots";
@@ -37,20 +47,17 @@ import { pricingStatsFor } from "@/lib/lists/pricingStats";
 import {
   CartDrawer,
   ClaimPanel,
-  ClaimRibbon,
   MyClaimsDrawer,
   OwnerClaimsDrawer,
   claimBadgeOf,
   useListClaims,
   type ClaimBadge,
 } from "@/components/lists/claims";
-
-import { Oswald } from "next/font/google";
-
-const oswald = Oswald({
-  weight: ["200", "300", "400", "500", "600", "700"],
-  subsets: ["latin"],
-});
+import { Button, EmptyState, Skeleton, type ActionItem } from "@/components/oh";
+import { FolderHeader, type FolderView, type FolderViewOption } from "@/components/lists/folder-view/FolderHeader";
+import { CardTile } from "@/components/lists/folder-view/CardTile";
+import { CardViewer } from "@/components/lists/folder-view/CardViewer";
+import { FolderSaleBar, SaleActions, type SaleActionsProps } from "@/components/lists/folder-view/SaleActions";
 
 interface ListCard {
   id: number;
@@ -117,14 +124,17 @@ const ListDetailPage = () => {
 
   // Modo lista/tabla (?view=table): buscar, filtrar y ordenar en tabla.
   // Va en la URL para poder compartir el link ya en modo tabla.
-  const isTableView = searchParams?.get("view") === "table";
-  const setTableView = (on: boolean) => {
+  // Noir & Oro: también ?view=grid (la carpeta como cuadrícula); sin ?view = páginas (carpeta) o cuadrícula (lista).
+  const viewParam = searchParams?.get("view") ?? null;
+  const isTableView = viewParam === "table";
+  const setViewParam = (value: string | null) => {
     const next = new URLSearchParams(searchParams?.toString() ?? "");
-    if (on) next.set("view", "table");
+    if (value) next.set("view", value);
     else next.delete("view");
     const qs = next.toString();
     router.replace(qs ? `?${qs}` : "?", { scroll: false });
   };
+  const setTableView = (on: boolean) => setViewParam(on ? "table" : null);
 
   // States
   const [list, setList] = useState<UserList | null>(null);
@@ -205,9 +215,6 @@ const ListDetailPage = () => {
     if (claims.paymentNotice === "review" || claims.paymentNotice === "paid") setShowMyClaims(true);
   }, [claims.paymentNotice]);
   const claimsView = claimsOn ? claims.view : null;
-  // Con un panel de venta abierto, los botones flotantes se esconden (en
-  // el celular quedarían encima de la hoja).
-  const claimsDrawerOpen = showMyClaims || showOwnerClaims || showCart;
   const myClaims = claimsView?.mine ?? [];
 
   const activeSource: ListPriceSource = previewSource ?? normalizePriceSource(list?.priceSource);
@@ -409,11 +416,35 @@ const ListDetailPage = () => {
     Map<string, string | null>
   >(new Map());
 
+  // Espacio real del binder (debajo del encabezado y arriba de la barra de venta). El hook calcula con «la
+  // ventana menos un margen fijo»: le pasamos el área medida + ese margen. Celular/escritorio se decide con la
+  // ventana (mismo corte md que el CSS) para que el binder y el resto de la página cambien juntos.
+  const [binderEl, setBinderEl] = useState<HTMLDivElement | null>(null);
+  const [binderArea, setBinderArea] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    if (!binderEl || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setBinderArea((prev) =>
+        prev && Math.abs(prev.width - width) < 1 && Math.abs(prev.height - height) < 1 ? prev : { width, height }
+      );
+    });
+    observer.observe(binderEl);
+    return () => observer.disconnect();
+  }, [binderEl]);
+  const folderViewport = useMemo(() => {
+    if (!binderArea) return windowSize;
+    const mobile = windowSize.width < 768;
+    return mobile
+      ? { width: Math.min(binderArea.width, 767), height: Math.max(260, binderArea.height + 20) }
+      : { width: Math.max(binderArea.width, 768), height: Math.max(360, binderArea.height + 140) };
+  }, [binderArea, windowSize]);
+
   // Use the shared hook for folder dimensions
   const folderDimensions = useFolderDimensions(
     list?.maxRows || 3,
     list?.maxColumns || 3,
-    windowSize,
+    folderViewport,
     false // viewing mode (not editing)
   );
 
@@ -698,118 +729,35 @@ const ListDetailPage = () => {
   };
 
   // Compartir (dueño) o «de <dueño> · <permiso>» (a quien se la compartieron).
-  const renderShareControl = (variant: "floating" | "header") => {
-    if (!list || list.isCollection || viewingSnapshotId) return null;
-    const floating = variant === "floating";
-    if (access.can.share) {
-      return (
-        <button
-          type="button"
-          onClick={() => setShowShare(true)}
-          className={
-            floating
-              ? "flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 transition-all hover:scale-105 hover:bg-slate-50"
-              : "inline-flex h-9 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-          }
-          title="Dar acceso a otra persona"
-        >
-          <UserPlus className="h-4 w-4" />
-          <span className="hidden sm:inline">Compartir</span>
-        </button>
-      );
-    }
-    if (isMember && access.role !== "OWNER") {
-      return (
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 ${
-            floating ? "shadow-lg" : ""
-          }`}
-          title="Carpeta compartida contigo"
-        >
-          <Users className="h-3.5 w-3.5 text-slate-400" />
-          {access.ownerName ? `de ${access.ownerName.split(" ")[0]} · ` : ""}
-          {access.roleLabel}
-        </span>
-      );
-    }
-    return null;
-  };
+  const shareHere = Boolean(list && !list.isCollection && !viewingSnapshotId);
+  const canShareHere = shareHere && access.can.share;
+  const sharedWithMe = shareHere && !access.can.share && isMember && access.role !== "OWNER";
 
-  // Botones de la venta: carrito y "Mis compras" (público) / "Ventas" (dueño).
-  const renderClaimButtons = (variant: "floating" | "header") => {
+  // Botones de la venta: carrito y "Mis compras" (público) / "Ventas" (dueño). Mismas reglas de siempre.
+  const saleActions: SaleActionsProps | null = (() => {
     if (!claimsOn) return null;
-    const floating = variant === "floating";
     if (canSales) {
-      const pending = claimsView?.summary?.active ?? 0;
-      const alerts = claimsView?.alerts?.length ?? 0;
-      return (
-        <button
-          onClick={() => setShowOwnerClaims(true)}
-          className={
-            floating
-              ? "flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg transition-all hover:scale-105 hover:bg-amber-300"
-              : "flex h-9 items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800 hover:bg-amber-100"
-          }
-          title="Qué se está pagando y qué se vendió"
-        >
-          <ShoppingCart className="h-4 w-4" />
-          <span>Ventas</span>
-          {pending ? (
-            <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{pending}</span>
-          ) : null}
-          {alerts ? (
-            <span className="rounded-full bg-red-600 px-1.5 text-xs font-bold text-white" title="Pagos por revisar">
-              ⚠ {alerts}
-            </span>
-          ) : null}
-          {!claimsView?.enabled ? <span className="text-[10px] font-semibold uppercase opacity-70">apagado</span> : null}
-        </button>
-      );
+      return {
+        owner: true,
+        pending: claimsView?.summary?.active ?? 0,
+        alerts: claimsView?.alerts?.length ?? 0,
+        disabled: !claimsView?.enabled,
+        onOwner: () => setShowOwnerClaims(true),
+      };
     }
     const cartCount = claims.cart.length;
     const showMine = myClaims.length > 0;
     if (!claimsView?.enabled && !showMine && !cartCount) return null;
-    return (
-      <>
-        {claimsView?.enabled || cartCount ? (
-          <button
-            onClick={() => setShowCart(true)}
-            className={
-              floating
-                ? "flex items-center gap-2 rounded-full bg-fuchsia-500 px-4 py-2.5 text-sm font-bold text-white shadow-lg transition-all hover:scale-105 hover:bg-fuchsia-400"
-                : "flex h-9 items-center gap-2 rounded-md border border-fuchsia-300 bg-fuchsia-50 px-3 text-sm font-semibold text-fuchsia-800 hover:bg-fuchsia-100"
-            }
-            title="Tu carrito: paga al momento"
-          >
-            <ShoppingCart className="h-4 w-4" />
-            {cartCount ? (
-              <>
-                <span>Carrito</span>
-                <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{cartCount}</span>
-              </>
-            ) : (
-              <span className="whitespace-nowrap">{floating ? "Toca una carta para comprarla" : "Carrito"}</span>
-            )}
-          </button>
-        ) : null}
-        {showMine ? (
-          <button
-            onClick={() => setShowMyClaims(true)}
-            className={
-              floating
-                ? "flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg transition-all hover:scale-105 hover:bg-amber-300"
-                : "flex h-9 items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-800 hover:bg-amber-100"
-            }
-            title="Lo que pagaste en esta carpeta"
-          >
-            <ShoppingBag className="h-4 w-4" />
-            <span className="whitespace-nowrap">Mis compras</span>
-            <span className="rounded-full bg-slate-950 px-1.5 text-xs font-bold text-white">{myClaims.length}</span>
-          </button>
-        ) : null}
-      </>
-    );
-  };
+    return {
+      owner: false,
+      showCart: Boolean(claimsView?.enabled || cartCount),
+      cartCount,
+      showMine,
+      mineCount: myClaims.length,
+      onCart: () => setShowCart(true),
+      onMine: () => setShowMyClaims(true),
+    };
+  })();
 
   // Handle page change from flipbook
   const handlePageChange = (pageNumber: number) => {
@@ -840,7 +788,21 @@ const ListDetailPage = () => {
     }
   };
 
-  // Función para renderizar carpetas (isOrdered = true) sin scroll
+  // Precio, prefijo y link de TCGplayer de un mosaico (cuadrícula).
+  const tilePriceOf = (listCard: ListCard) => {
+    const soldPriceValue = getNumericPrice(listCard.soldPrice);
+    const priceValue = listCard.isSold
+      ? soldPriceValue ?? getListCardPriceValue(listCard)
+      : getListCardPriceValue(listCard);
+    if (priceValue === null) return { priceLabel: null, pricePrefix: "", tcgUrl: null };
+    return {
+      priceLabel: formatCurrency(priceValue, listCard.customCurrency || listCard.card.priceCurrency),
+      pricePrefix: listCard.isSold ? "Vendida en " : listCard.isMissing ? "Objetivo " : "",
+      tcgUrl: listCard.isSold ? null : getTcgUrl(listCard.card),
+    };
+  };
+
+  // Carpeta (isOrdered = true): el binder que se hojea, sin scroll.
   const renderOrderedList = () => {
     if (!list || !list.isOrdered) return null;
 
@@ -856,302 +818,105 @@ const ListDetailPage = () => {
     const totalPagesWithCover = totalPages; // 0 (interior) → 1 → 2 → ... → totalPages
 
     return (
-      <div className="h-full overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100 flex flex-col relative w-full">
-        {/* Navigation buttons are now inside BookFlipContainer */}
-
-        {/* Mobile Page Info - Top */}
-        {dims.showSinglePage && (
-          <div className="absolute top-4 left-4 right-4 flex justify-center z-10">
-            <div className="bg-black/80 backdrop-blur-sm text-white px-4 py-2 rounded-full text-sm font-medium shadow-lg">
-              {safePage === 0
-                ? "Cubierta Interior"
-                : `Página ${safePage} de ${totalPages}`}
-            </div>
-          </div>
-        )}
-
-        {/* Mobile navigation buttons are now inside BookFlipContainer */}
-
-        {/* Folder Container */}
-        <div className="flex-1 flex items-center justify-center p-2 sm:p-4 relative min-h-0">
-          <BookFlipContainer
-            name={list.name}
-            color={list.color || "white"}
-            dimensions={dims}
-            currentPage={safePage}
-            totalPages={totalPages}
-            maxRows={maxRows}
-            maxColumns={maxColumns}
-            cardCount={displayedCards.length}
-            // totalValueLabel={folderTotalLabel} // oculto: no mostrar el valor total en esta vista pública
-            shareUrl={shareUrl || undefined}
-            createGrid={createGrid}
-            getCardsForPage={getCardsForPage}
-            isEditing={false}
-            onCardClick={handleCardClick}
-            priceField={activeSource === "market" ? "marketPrice" : "midPrice"}
-            displayCurrency={list.displayCurrency}
-            exchangeRate={list.exchangeRate}
-            showInteriorPage={true} // page.tsx shows interior page on desktop
-            onPageChange={handlePageChange}
-            onNavigationReady={setNavigationFunctions}
-            // 🔄 Navigation inside folder
-            showNavigationButtons={true}
-            onNavigatePrev={navigatePrev}
-            onNavigateNext={navigateNext}
-            maxNavigablePage={totalPagesWithCover}
-          />
-        </div>
+      <div
+        ref={setBinderEl}
+        className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden px-0 pb-12 pt-2 md:px-6 md:pb-6 md:pt-8"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+        <BookFlipContainer
+          name={list.name}
+          color={list.color || "white"}
+          dimensions={dims}
+          currentPage={safePage}
+          totalPages={totalPages}
+          maxRows={maxRows}
+          maxColumns={maxColumns}
+          cardCount={displayedCards.length}
+          // totalValueLabel={folderTotalLabel} // oculto: no mostrar el valor total en esta vista pública
+          shareUrl={shareUrl || undefined}
+          createGrid={createGrid}
+          getCardsForPage={getCardsForPage}
+          isEditing={false}
+          onCardClick={handleCardClick}
+          priceField={activeSource === "market" ? "marketPrice" : "midPrice"}
+          displayCurrency={list.displayCurrency}
+          exchangeRate={list.exchangeRate}
+          showInteriorPage={true} // page.tsx shows interior page on desktop
+          onPageChange={handlePageChange}
+          onNavigationReady={setNavigationFunctions}
+          // 🔄 Navigation inside folder
+          showNavigationButtons={true}
+          onNavigatePrev={navigatePrev}
+          onNavigateNext={navigateNext}
+          maxNavigablePage={totalPagesWithCover}
+        />
       </div>
     );
   };
 
-  // Función para renderizar listas simples
-  const renderSimpleList = () => {
-    if (!list || list.isOrdered) return null;
-
+  // Cuadrícula: listas simples y la vista «Cuadrícula» de una carpeta (en el orden de la carpeta).
+  const renderGrid = () => {
+    if (!list) return null;
     const safeFilteredCards = displayedCards.filter(
-      (listCard) =>
-        listCard && listCard.card && listCard.card.name && listCard.card.code
+      (listCard) => listCard && listCard.card && listCard.card.name && listCard.card.code
     );
+    const ordered = list.isOrdered
+      ? [...safeFilteredCards].sort(
+          (a, b) =>
+            (a.page ?? 9999) - (b.page ?? 9999) ||
+            (a.row ?? 999) - (b.row ?? 999) ||
+            (a.column ?? 999) - (b.column ?? 999)
+        )
+      : safeFilteredCards;
 
     return (
-      <div className="h-screen overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100 flex flex-col">
-        {/* Header compacto */}
-        <div className="bg-white/80 backdrop-blur-sm border-b border-slate-200 px-6 py-3 flex-shrink-0">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Button
-                onClick={() => router.push("/lists")}
-                variant="ghost"
-                size="sm"
-                className="gap-2"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Volver
-              </Button>
-              <h1 className="text-lg font-bold text-slate-900">{list.name}</h1>
-            </div>
-            <div className="flex items-center gap-3">
-              {renderShareControl("header")}
-              {/* Importar (copiar) la lista a mi cuenta — solo si NO es mía y estoy logueado. */}
-              {!isMember && isLoggedIn && (
-                <Button
-                  onClick={handleImportList}
-                  disabled={importing}
-                  variant="outline"
-                  size="sm"
-                  className="gap-2 border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800"
-                >
-                  {importing ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
-                  <span className="hidden sm:inline">
-                    {importing ? "Importando…" : "Importar copia"}
-                  </span>
-                </Button>
-              )}
-              {isAdmin && (
-                <SalePriceMenu
-                  label={pricingLabel}
-                  active={activeSource}
-                  isOwner={canSettings}
-                  onPick={(source) => {
-                            setPricingDraftSource(source);
-                            setShowPricing(true);
-                          }}
-                  onOpenSettings={() => {
-                            setPricingDraftSource(null);
-                            setShowPricing(true);
-                          }}
-                />
-              )}
-              {isAdmin && (
-                <Button
-                  onClick={() => setShowReportDrawer(true)}
-                  variant="outline"
-                  size="sm"
-                  className="gap-2 border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:text-amber-800"
-                >
-                  <FileText className="h-4 w-4" />
-                  <span className="hidden sm:inline">Generate Report</span>
-                </Button>
-              )}
-              {isAdmin && isOwner && !list?.isCollection && !viewingSnapshotId && (
-                // La carpeta es el inventario físico: de aquí salen los pools de Mystery.
-                <Button asChild variant="outline" size="sm" className="gap-2 border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100">
-                  <Link href={`/studio/mystery?folder=${list?.id}#armar`} title="Armar un pool de Mystery Pack con cartas de esta carpeta">
-                    <Gift className="h-4 w-4" />
-                    <span className="hidden sm:inline">Armar Mystery</span>
-                  </Link>
-                </Button>
-              )}
-              {canEditCards && !list?.isCollection && (
-                <Button
-                  onClick={() => setShowSnapshotsDrawer(true)}
-                  variant="outline"
-                  size="sm"
-                  className="gap-2 border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                >
-                  <Camera className="h-4 w-4" />
-                  <span className="hidden sm:inline">Snapshots</span>
-                </Button>
-              )}
-              {renderClaimButtons("header")}
-              <Button
-                onClick={() => setTableView(true)}
-                variant="outline"
-                size="sm"
-                className="gap-2"
-                title="Ver como lista/tabla para buscar, filtrar y ordenar"
-              >
-                <Table2 className="h-4 w-4" />
-                <span className="hidden sm:inline">Modo lista</span>
-              </Button>
-              <div className="text-sm text-slate-600">
-                {safeFilteredCards.length} cartas
-              </div>
-            </div>
+      <div className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain">
+        {ordered.length > 0 ? (
+          <div className="grid grid-cols-3 gap-x-2.5 gap-y-5 px-3 pb-8 pt-4 sm:grid-cols-4 md:grid-cols-5 md:gap-x-4 md:gap-y-7 md:px-6 lg:grid-cols-6 lg:px-10 xl:grid-cols-7 2xl:grid-cols-8">
+            {ordered.map((listCard, index) => (
+              <CardTile
+                key={listCard.id}
+                index={index}
+                name={listCard.card.name}
+                code={listCard.card.code}
+                src={listCard.card.src}
+                quantity={listCard.quantity}
+                state={listCard}
+                {...tilePriceOf(listCard)}
+                onOpen={() => handleCardClick(listCard.card, listCard)}
+              />
+            ))}
           </div>
-        </div>
-
-        {/* Cards Grid - Sin scroll, usa todo el espacio disponible */}
-        <div className="flex-1 p-2 md:p-6 overflow-hidden">
-          {safeFilteredCards.length > 0 ? (
-            <div className="h-full overflow-y-auto">
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-                {safeFilteredCards.map((listCard) => (
-                  <div
-                    key={listCard.id}
-                    className="bg-white rounded-lg shadow-md overflow-hidden cursor-pointer hover:shadow-lg transition-all duration-200 hover:scale-105"
-                    onClick={() => handleCardClick(listCard.card, listCard)}
-                  >
-                    <div className="aspect-[3/4] relative">
-                      <img
-                        src={listCard.card.src}
-                        alt={listCard.card.name}
-                        className={`w-full h-full object-cover ${
-                          listCard.isSold ? "grayscale opacity-50" : ""
-                        }`}
-                      />
-                      {listCard.isMissing && (
-                        <div className="absolute left-2 top-2 rounded-full bg-amber-400 px-2 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-slate-950 shadow-md">
-                          Faltante
-                        </div>
-                      )}
-                      {listCard.isSold && (
-                        <div className="pointer-events-none absolute inset-x-[-15%] top-[38%] -rotate-[18deg] bg-slate-900/85 py-1 text-center text-[10px] font-black uppercase tracking-widest text-white shadow-md">
-                          Vendida
-                        </div>
-                      )}
-                      {listCard.isSold && listCard.toPack && (
-                        <>
-                          <div className="pointer-events-none absolute inset-0 ring-4 ring-inset ring-amber-400" />
-                          <div className="pointer-events-none absolute inset-x-0 top-0 bg-amber-400 py-1 text-center text-[10px] font-black uppercase tracking-wider text-slate-950">
-                            Por empacar
-                          </div>
-                        </>
-                      )}
-                      {listCard.claimBadge && !listCard.isSold && (
-                        <ClaimRibbon badge={listCard.claimBadge} />
-                      )}
-                      {listCard.quantity > 1 && (
-                        <div className="absolute -top-1 -right-1 bg-blue-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold border-2 border-white shadow-md">
-                          {listCard.quantity}
-                        </div>
-                      )}
-                    </div>
-                    <div className="p-3">
-                      <h3 className="font-semibold text-sm text-slate-900 truncate">
-                        {listCard.card.name}
-                      </h3>
-                      <p className="text-xs text-slate-500 font-mono">
-                        {listCard.card.code}
-                      </p>
-                      {(() => {
-                        const soldPriceValue = getNumericPrice(
-                          listCard.soldPrice
-                        );
-                        const priceValue = listCard.isSold
-                          ? soldPriceValue ?? getListCardPriceValue(listCard)
-                          : getListCardPriceValue(listCard);
-                        const tcgUrl = listCard.isSold
-                          ? null
-                          : getTcgUrl(listCard.card);
-                        if (priceValue !== null) {
-                          return (
-                            <div className="mt-1.5 space-y-1.5">
-                              <p
-                                className={`text-sm font-bold ${
-                                  listCard.isSold
-                                    ? "text-slate-500"
-                                    : listCard.isMissing
-                                      ? "text-amber-600"
-                                      : "text-emerald-600"
-                                }`}
-                              >
-                                {listCard.isSold
-                                  ? "Vendida en "
-                                  : listCard.isMissing
-                                    ? "Objetivo "
-                                    : ""}
-                                {formatCurrency(
-                                  priceValue,
-                                  listCard.customCurrency ||
-                                    listCard.card.priceCurrency
-                                )}
-                              </p>
-                              {tcgUrl && (
-                                <a
-                                  href={tcgUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={(event) => event.stopPropagation()}
-                                  className="inline-flex items-center gap-1.5 rounded-md border border-orange-200 bg-orange-50 px-2 py-1 text-xs font-semibold text-orange-700 hover:bg-orange-100"
-                                >
-                                  <TcgplayerLogo className="h-3.5 w-auto" />
-                                  Ver en TCGplayer
-                                </a>
-                              )}
-                            </div>
-                          );
-                        }
-                        return (
-                          <p className="text-xs text-gray-400 mt-1">No price</p>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="h-full flex items-center justify-center">
-              <div className="text-center">
-                <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <List className="h-8 w-8 text-slate-400" />
-                </div>
-                <h3 className="text-xl font-semibold text-slate-900 mb-2">
-                  Lista vacía
-                </h3>
-                <p className="text-slate-600">
-                  Tu lista está esperando las primeras cartas
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
+        ) : (
+          <EmptyState
+            icon={<List className="h-6 w-6" aria-hidden />}
+            title="Lista vacía"
+            description="Tu lista está esperando las primeras cartas"
+            className="h-full justify-center"
+          />
+        )}
       </div>
     );
   };
 
   if (loading) {
     return (
-      <div className="h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 w-full">
-        <div className="container mx-auto px-4 py-6 h-full">
-          <MainContentSkeleton />
+      <div className="flex w-full flex-col gap-5 px-4 py-5 md:px-10 md:py-8" aria-busy="true">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-3 w-20 rounded-full" />
+          <Skeleton className="h-9 w-2/3 md:h-11 md:w-1/3" />
+          <Skeleton className="h-4 w-40 rounded-full" />
+        </div>
+        <div className="grid grid-cols-3 gap-x-2.5 gap-y-5 md:grid-cols-5 md:gap-x-4 lg:grid-cols-6 xl:grid-cols-7">
+          {Array.from({ length: 14 }).map((_, i) => (
+            <div key={i} className="flex flex-col gap-2">
+              <Skeleton className="aspect-[63/88] w-full rounded-[10px]" />
+              <Skeleton className="h-3 w-3/4 rounded-full" />
+              <Skeleton className="h-3 w-1/2 rounded-full" />
+            </div>
+          ))}
         </div>
       </div>
     );
@@ -1159,55 +924,182 @@ const ListDetailPage = () => {
 
   if (!list) {
     return (
-      <div className="h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
-        <div className="text-center bg-white p-8 rounded-xl shadow-lg">
-          <h3 className="text-xl font-semibold text-slate-900 mb-2">
-            Lista no encontrada
-          </h3>
-          <p className="text-slate-600 mb-4">
-            La lista que buscas no existe o no tienes acceso a ella.
-          </p>
-          <Link href="/lists">
-            <Button className="bg-blue-600 hover:bg-blue-700">
-              <ArrowLeft className="h-4 w-4 mr-2" />
+      <div className="flex w-full items-center justify-center px-4">
+        <EmptyState
+          title="Lista no encontrada"
+          description="La lista que buscas no existe o no tienes acceso a ella."
+          action={
+            <Link
+              href="/lists"
+              className="oh-press mt-2 inline-flex h-11 items-center gap-2 rounded-full bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary hover:brightness-110"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden />
               Volver a las listas
-            </Button>
-          </Link>
-        </div>
+            </Link>
+          }
+        />
       </div>
     );
   }
 
-  return (
+  // ─── Vistas: carpeta (páginas) / cuadrícula / lista ───
+  const views: FolderViewOption[] = list.isOrdered
+    ? [
+        { value: "binder", label: "Carpeta", icon: <BookOpen className="h-4 w-4" aria-hidden /> },
+        { value: "grid", label: "Cuadrícula", icon: <LayoutGrid className="h-4 w-4" aria-hidden /> },
+        { value: "table", label: "Lista", icon: <Rows3 className="h-4 w-4" aria-hidden /> },
+      ]
+    : [
+        { value: "grid", label: "Cuadrícula", icon: <LayoutGrid className="h-4 w-4" aria-hidden /> },
+        { value: "table", label: "Lista", icon: <Rows3 className="h-4 w-4" aria-hidden /> },
+      ];
+  const currentView: FolderView = isTableView ? "table" : list.isOrdered && viewParam !== "grid" ? "binder" : "grid";
+  const changeView = (next: FolderView) => {
+    if (next === "table") setViewParam("table");
+    else if (next === "grid") setViewParam(list.isOrdered ? "grid" : null);
+    else setViewParam(null);
+  };
+
+  // ─── Acciones ───
+  const openPricingMenu = (
+    <SalePriceMenu
+      label={pricingLabel}
+      active={activeSource}
+      isOwner={canSettings}
+      onPick={(source) => {
+        setPricingDraftSource(source);
+        setShowPricing(true);
+      }}
+      onOpenSettings={() => {
+        setPricingDraftSource(null);
+        setShowPricing(true);
+      }}
+    />
+  );
+
+  const menuItems: ActionItem[] = [];
+  if (isAdmin) {
+    menuItems.push({
+      label: "Generate Report",
+      icon: <FileText className="h-4 w-4" aria-hidden />,
+      onSelect: () => setShowReportDrawer(true),
+    });
+  }
+  if (isAdmin && isOwner && !list.isCollection && !viewingSnapshotId) {
+    // La carpeta es el inventario físico: de aquí salen los pools de Mystery.
+    menuItems.push({
+      label: "Armar Mystery",
+      hint: "Armar un pool de Mystery Pack con cartas de esta carpeta",
+      icon: <Gift className="h-4 w-4" aria-hidden />,
+      onSelect: () => router.push(`/studio/mystery?folder=${list.id}#armar`),
+    });
+  }
+  if (canEditCards && !list.isCollection) {
+    menuItems.push({
+      label: "Snapshots",
+      hint: "Ver snapshots de esta carpeta",
+      icon: <Camera className="h-4 w-4" aria-hidden />,
+      onSelect: () => setShowSnapshotsDrawer(true),
+    });
+  }
+
+  const canImport = !isMember && isLoggedIn;
+  const mobileMenuItems: ActionItem[] = [];
+  if (canShareHere) {
+    mobileMenuItems.push({
+      label: "Compartir",
+      hint: "Dar acceso a otra persona",
+      icon: <UserPlus className="h-4 w-4" aria-hidden />,
+      onSelect: () => setShowShare(true),
+    });
+  }
+  if (canImport) {
+    mobileMenuItems.push({
+      label: importing ? "Importando…" : "Importar copia",
+      hint: "Crear una copia de esta lista en tu cuenta",
+      icon: importing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />,
+      disabled: importing,
+      onSelect: () => void handleImportList(),
+    });
+  }
+
+  const desktopActions = (
     <>
+      {saleActions ? <SaleActions variant="header" {...saleActions} /> : null}
+      {canShareHere ? (
+        <Button variant="secondary" onClick={() => setShowShare(true)} title="Dar acceso a otra persona">
+          <UserPlus className="h-4 w-4" aria-hidden />
+          Compartir
+        </Button>
+      ) : null}
+      {canImport ? (
+        <Button variant="secondary" onClick={handleImportList} disabled={importing} title="Crear una copia de esta lista en tu cuenta">
+          {importing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+          {importing ? "Importando…" : "Importar copia"}
+        </Button>
+      ) : null}
+      {isAdmin ? openPricingMenu : null}
+    </>
+  );
+
+  const totalPagesForLabel = Math.max(1, list.totalPages || 1);
+  const mobilePageLabel =
+    currentView === "binder" && folderDimensions.showSinglePage
+      ? currentPage <= 0
+        ? "Cubierta Interior"
+        : `Página ${currentPage} de ${totalPagesForLabel}`
+      : null;
+
+  // Visor de la carta abierta.
+  const selectedListCard =
+    selectedListCardId !== null ? displayedCards.find((c) => c.id === selectedListCardId) ?? null : null;
+  const viewerPriceValue = selectedCard
+    ? selectedListCard
+      ? getListCardPriceValue(selectedListCard)
+      : getCardPriceValue(selectedCard)
+    : null;
+
+  return (
+    <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col">
       {viewingSnapshotId && (
-        <div className="fixed inset-x-0 top-0 z-[65] flex items-center justify-between gap-3 bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-oh-gold/30 bg-oh-gold-soft px-4 py-2 text-sm text-oh-gold-ink md:px-10">
           <div className="flex min-w-0 items-center gap-2">
-            <Camera className="h-4 w-4 shrink-0 text-slate-300" />
-            <span className="truncate">
+            <Camera className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="truncate font-semibold">
               {loadingSnapshot
                 ? "Cargando snapshot…"
-                : `Viendo snapshot${
-                    snapshotData?.label ? `: ${snapshotData.label}` : ""
-                  }`}
+                : `Viendo snapshot${snapshotData?.label ? `: ${snapshotData.label}` : ""}`}
             </span>
           </div>
-          <button
-            onClick={() => goToSnapshot(null)}
-            className="flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-900 hover:bg-slate-100"
-          >
-            <Eye className="h-3.5 w-3.5" />
+          <Button size="sm" onClick={() => goToSnapshot(null)} className="shrink-0">
+            <Eye className="h-3.5 w-3.5" aria-hidden />
             Vista actual
-          </button>
+          </Button>
         </div>
       )}
-      {isTableView ? (
-        <div
-          className={`${list.isOrdered ? "h-full" : "h-screen"} w-full overflow-hidden ${
-            viewingSnapshotId ? "pt-10" : ""
-          }`}
-        >
+
+      <FolderHeader
+        title={list.name}
+        kindLabel={list.isOrdered ? "Carpeta" : "Lista"}
+        color={list.color}
+        cardCount={displayedCards.length}
+        valueLabel={isMember || isAdmin ? folderTotalLabel : null}
+        shared={sharedWithMe ? { ownerName: access.ownerName, roleLabel: access.roleLabel } : null}
+        pageLabel={mobilePageLabel}
+        onBack={() => router.push("/lists")}
+        view={currentView}
+        views={views}
+        onViewChange={changeView}
+        desktopActions={desktopActions}
+        mobileExtra={isAdmin ? openPricingMenu : null}
+        menuItems={menuItems}
+        mobileMenuItems={mobileMenuItems}
+      />
+
+      {currentView === "table" ? (
+        <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
           <ListTableView
+            embedded
             listName={list.name}
             isOrdered={list.isOrdered}
             cards={displayedCards}
@@ -1216,9 +1108,7 @@ const ListDetailPage = () => {
                 ? getNumericPrice(listCard.soldPrice) ?? getListCardPriceValue(listCard)
                 : getListCardPriceValue(listCard)
             }
-            getCurrency={(listCard) =>
-              listCard.customCurrency || listCard.card.priceCurrency
-            }
+            getCurrency={(listCard) => listCard.customCurrency || listCard.card.priceCurrency}
             toUsd={(price, currency) => usdForTotals(price, currency, pricing)}
             formatMoney={formatCurrency}
             getTcgUrl={getTcgUrl}
@@ -1227,168 +1117,63 @@ const ListDetailPage = () => {
             onExitTable={() => setTableView(false)}
             exitLabel={list.isOrdered ? "Modo carpeta" : "Modo cuadrícula"}
             showTotal={isMember || isAdmin}
-            actions={
-              <>
-                {renderShareControl("header")}
-                {renderClaimButtons("header")}
-                {!isMember && isLoggedIn && (
-                  <Button
-                    onClick={handleImportList}
-                    disabled={importing}
-                    variant="outline"
-                    size="sm"
-                    className="gap-2 border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800"
-                  >
-                    {importing ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Copy className="h-4 w-4" />
-                    )}
-                    <span className="hidden sm:inline">
-                      {importing ? "Importando…" : "Importar copia"}
-                    </span>
-                  </Button>
-                )}
-                {isAdmin && (
-                  <SalePriceMenu
-                    label={pricingLabel}
-                    active={activeSource}
-                    isOwner={canSettings}
-                    onPick={(source) => {
-                            setPricingDraftSource(source);
-                            setShowPricing(true);
-                          }}
-                    onOpenSettings={() => {
-                            setPricingDraftSource(null);
-                            setShowPricing(true);
-                          }}
-                  />
-                )}
-                {isAdmin && (
-                  <Button
-                    onClick={() => setShowReportDrawer(true)}
-                    variant="outline"
-                    size="sm"
-                    className="gap-2 border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:text-amber-800"
-                  >
-                    <FileText className="h-4 w-4" />
-                    <span className="hidden sm:inline">Report</span>
-                  </Button>
-                )}
-                {canEditCards && !list.isCollection && (
-                  <Button
-                    onClick={() => setShowSnapshotsDrawer(true)}
-                    variant="outline"
-                    size="sm"
-                    className="gap-2 border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                  >
-                    <Camera className="h-4 w-4" />
-                    <span className="hidden sm:inline">Snapshots</span>
-                  </Button>
-                )}
-              </>
-            }
           />
         </div>
-      ) : list.isOrdered ? (
-        <div
-          className="h-full overflow-hidden w-full"
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-        >
-          {renderOrderedList()}
-        </div>
+      ) : currentView === "binder" ? (
+        renderOrderedList()
       ) : (
-        renderSimpleList()
+        renderGrid()
       )}
 
-      {showLargeImage && selectedCard && (
-        <div
-          className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-75 z-[999999] px-5 overflow-auto"
-          onClick={() => setShowLargeImage(false)}
+      {/* Celular: carrito / «Mis compras» / «Ventas» abajo, al alcance del pulgar. En escritorio van arriba. */}
+      {saleActions ? (
+        <FolderSaleBar>
+          <SaleActions variant="bar" {...saleActions} />
+        </FolderSaleBar>
+      ) : null}
+
+      {selectedCard ? (
+        <CardViewer
+          open={showLargeImage}
+          onOpenChange={setShowLargeImage}
+          name={selectedCard.name}
+          code={selectedCard.code}
+          src={selectedCard.src}
+          state={selectedListCard ?? undefined}
+          priceLabel={
+            viewerPriceValue !== null
+              ? formatCurrency(viewerPriceValue, selectedListCard?.customCurrency || selectedCard.priceCurrency)
+              : null
+          }
+          tcgUrl={viewerPriceValue !== null ? getTcgUrl(selectedCard) : null}
         >
-          <div className="w-full max-w-3xl">
-            <div className="flex flex-col items-center gap-3 px-5 mb-3">
-              <img
-                src={selectedCard.src}
-                className={`max-w-full object-contain rounded-lg shadow-2xl ${
-                  claimsOn ? "max-h-[calc(100dvh-330px)]" : "max-h-[calc(100dvh-200px)]"
-                }`}
-                alt={selectedCard.name}
-              />
-              <div className="text-white text-lg font-[400] text-center px-5">
-                {(() => {
-                  const selectedListCard =
-                    selectedListCardId !== null ? displayedCards.find((c) => c.id === selectedListCardId) : null;
-                  const priceValue = selectedListCard
-                    ? getListCardPriceValue(selectedListCard)
-                    : getCardPriceValue(selectedCard);
-                  const tcgUrl = getTcgUrl(selectedCard);
-                  if (priceValue !== null) {
-                    return (
-                      <div className="flex flex-col">
-                        <span className="inline-block mt-3 px-6 py-3 bg-emerald-600 text-white text-xl font-bold rounded-lg shadow-lg">
-                          {formatCurrency(
-                            priceValue,
-                            selectedListCard?.customCurrency || selectedCard.priceCurrency
-                          )}
-                        </span>
-                        {tcgUrl && (
-                          <a
-                            href={tcgUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(event) => event.stopPropagation()}
-                            className="mt-3 inline-flex items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-100"
-                          >
-                            <TcgplayerLogo className="h-4 w-auto" />
-                            Ver en TCGplayer
-                          </a>
-                        )}
-                      </div>
-                    );
-                  }
-                  return null;
-                })()}
-              </div>
-              {claimsOn && selectedListCardId !== null ? (
-                <ClaimPanel
-                  listCardId={selectedListCardId}
-                  isSold={Boolean(list.cards.find((c) => c.id === selectedListCardId)?.isSold)}
-                  claims={claims}
-                  onOpenCart={() => {
-                    setShowLargeImage(false);
-                    setShowCart(true);
-                  }}
-                  currency={(list.displayCurrency || "USD").toUpperCase()}
-                  onSoldChange={(listCardId, sold) =>
-                    setList((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            cards: prev.cards.map((c) =>
-                              c.id === listCardId
-                                ? { ...c, isSold: sold, soldAt: sold ? c.soldAt ?? new Date().toISOString() : null }
-                                : c
-                            ),
-                          }
-                        : prev
-                    )
-                  }
-                />
-              ) : null}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Carrito y "Mis compras" (público) en carpetas: abajo a la izquierda, libre en el
-          celular (la pila de la derecha son solo íconos). */}
-      {list.isOrdered && !isTableView && !canSales && claimsOn && !claimsDrawerOpen ? (
-        <div className="fixed bottom-6 left-4 z-[60] flex max-w-[calc(100vw-6rem)] flex-col items-start gap-2 sm:left-6">
-          {renderClaimButtons("floating")}
-        </div>
+          {claimsOn && selectedListCardId !== null ? (
+            <ClaimPanel
+              listCardId={selectedListCardId}
+              isSold={Boolean(list.cards.find((c) => c.id === selectedListCardId)?.isSold)}
+              claims={claims}
+              onOpenCart={() => {
+                setShowLargeImage(false);
+                setShowCart(true);
+              }}
+              currency={(list.displayCurrency || "USD").toUpperCase()}
+              onSoldChange={(listCardId, sold) =>
+                setList((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        cards: prev.cards.map((c) =>
+                          c.id === listCardId
+                            ? { ...c, isSold: sold, soldAt: sold ? c.soldAt ?? new Date().toISOString() : null }
+                            : c
+                        ),
+                      }
+                    : prev
+                )
+              }
+            />
+          ) : null}
+        </CardViewer>
       ) : null}
 
       {/* Venta: mis compras y carrito (público) y el panel del dueño */}
@@ -1508,82 +1293,7 @@ const ListDetailPage = () => {
           onSelectSnapshot={goToSnapshot}
         />
       )}
-
-      {/* Floating Admin Report Button for Folders */}
-      {isAdmin && list?.isOrdered && !isTableView && !claimsDrawerOpen && (
-        <button
-          onClick={() => setShowReportDrawer(true)}
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-full shadow-lg transition-all hover:scale-105"
-          title="Generate Collection Report"
-        >
-          <FileText className="h-5 w-5" />
-          <span className="hidden sm:inline">Report</span>
-        </button>
-      )}
-
-      {/* Floating Snapshots Button para carpetas ordenadas (dueño, no Colección).
-          Anclado a la izquierda para no chocar con el stack de botones de la derecha. */}
-      {canEditCards && list?.isOrdered && !list?.isCollection && !isTableView && !claimsDrawerOpen && (
-        <button
-          onClick={() => setShowSnapshotsDrawer(true)}
-          className="fixed bottom-6 left-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 hover:bg-slate-800 text-white font-semibold rounded-full shadow-lg transition-all hover:scale-105"
-          title="Ver snapshots de esta carpeta"
-        >
-          <Camera className="h-5 w-5" />
-          <span className="hidden sm:inline">Snapshots</span>
-        </button>
-      )}
-
-      {/* Botones flotantes en carpetas: importar copia (si no es mía) + toggle admin.
-          Abajo-derecha, apilados ARRIBA del botón Report (la izquierda/arriba
-          chocaban con el navbar). */}
-      {list?.isOrdered && !isTableView && !claimsDrawerOpen && (
-        <div
-          className={`fixed right-6 z-[60] flex flex-col items-end gap-2 ${
-            isAdmin && list?.isOrdered ? "bottom-24" : "bottom-6"
-          }`}
-        >
-          {renderShareControl("floating")}
-          {canSales ? renderClaimButtons("floating") : null}
-          {!isMember && isLoggedIn && (
-            <button
-              onClick={handleImportList}
-              disabled={importing}
-              className="flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-all hover:scale-105 hover:bg-emerald-700 disabled:opacity-70"
-              title="Crear una copia de esta lista en tu cuenta"
-            >
-              {importing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Copy className="h-4 w-4" />
-              )}
-              <span className="hidden sm:inline">
-                {importing ? "Importando…" : "Importar copia"}
-              </span>
-            </button>
-          )}
-          {isAdmin && (
-            <button
-              onClick={() => setShowPricing(true)}
-              className="flex items-center gap-1.5 rounded-full bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg transition-all hover:scale-105 hover:bg-sky-700"
-              title="Solo admin: precio de venta de la carpeta"
-            >
-              <Tag className="h-4 w-4" />
-              {pricingLabel}
-            </button>
-          )}
-          {/* Modo lista/tabla: para todos (buscar, filtrar, ordenar). */}
-          <button
-            onClick={() => setTableView(true)}
-            className="flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-lg ring-1 ring-slate-200 transition-all hover:scale-105 hover:bg-slate-50"
-            title="Ver como lista/tabla para buscar, filtrar y ordenar"
-          >
-            <Table2 className="h-4 w-4" />
-            <span className="hidden sm:inline">Modo lista</span>
-          </button>
-        </div>
-      )}
-    </>
+    </div>
   );
 };
 

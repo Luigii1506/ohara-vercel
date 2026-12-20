@@ -6,7 +6,7 @@ import { CardWithCollectionData } from "@/types";
 import { GridCard, FolderDimensions } from "./types";
 import { convertForListDisplay } from "@/lib/lists/currency";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
-import { ClaimRibbon } from "@/components/lists/claims/ClaimBadge";
+import { CardStatusBadges } from "@/components/lists/folder-view/CardStatusBadges";
 
 interface CardGridProps {
   cards: GridCard[][];
@@ -157,10 +157,10 @@ export const CardGrid: React.FC<CardGridProps> = ({
                   >
                     <div
                       className={cn(
-                        "group relative rounded-[4%] shadow-md overflow-hidden transition-all duration-200 hover:shadow-lg",
+                        "group relative overflow-hidden rounded-[8px] shadow-oh-card transition-all duration-200 md:rounded-[10px]",
                         isEditing
                           ? "cursor-pointer hover:scale-105 active:cursor-grabbing"
-                          : "cursor-grab"
+                          : "oh-sheen cursor-pointer"
                       )}
                       style={{
                         width: `${dimensions.cardWidth}px`,
@@ -245,53 +245,38 @@ export const CardGrid: React.FC<CardGridProps> = ({
                         />
                       </div>
 
-                      {/* Faltante - prioridad visual sobre venta para carpetas objetivo */}
-                      {cell.existing?.isMissing && (
-                        <div className="pointer-events-none absolute left-1 top-1 z-10 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-slate-950 shadow-md">
-                          Faltante
-                        </div>
-                      )}
-
-                      {/* Vendida - Cinta diagonal, visible en cualquier vista */}
-                      {cell.existing?.isSold && (
-                        <div className="pointer-events-none absolute inset-x-[-15%] top-[38%] z-10 -rotate-[18deg] bg-slate-900/85 py-1 text-center text-[10px] font-black uppercase tracking-widest text-white shadow-md">
-                          Vendida
-                        </div>
-                      )}
-
-                      {/* Vendida y sin empacar (solo el dueño): borde amarillo + «Por empacar» */}
+                      {/* Vendida y sin empacar (solo el dueño): marco «Por empacar» (warn) */}
                       {cell.existing?.isSold && cell.existing?.toPack && (
-                        <>
-                          <div className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] ring-[3px] ring-inset ring-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.55)]" />
-                          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 bg-amber-400 py-0.5 text-center text-[9px] font-black uppercase tracking-wider text-slate-950">
-                            Por empacar
-                          </div>
-                        </>
+                        <div className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] ring-[3px] ring-inset ring-oh-warn" />
                       )}
 
-                      {/* Vendiéndose / reservada / en tu carrito (carpeta de venta compartida en el stream) */}
-                      {cell.existing?.claimBadge && !cell.existing?.isSold && (
-                        <ClaimRibbon badge={cell.existing.claimBadge} />
-                      )}
-
-                      {/* Consignatario - a quién le pertenece esta carta dentro de la carpeta */}
-                      {cell.existing?.consignor && (
-                        <div
-                          className="pointer-events-none absolute top-1 left-1 z-10 flex max-w-[85%] items-center gap-1 truncate rounded-full bg-black/70 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-md"
-                          title={cell.existing.consignor.name}
-                        >
-                          <span
-                            className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
-                            style={{ backgroundColor: cell.existing.consignor.color || "#a78bfa" }}
-                          />
-                          <span className="truncate">{cell.existing.consignor.name}</span>
+                      {/* Estado (Noir & Oro: insignias, no franjas): consignatario + Vendida / Por empacar /
+                          Faltante / venta de la carpeta (carrito, reservada, pagada…). Apiladas arriba a la izquierda. */}
+                      {(cell.existing?.consignor ||
+                        cell.existing?.isSold ||
+                        cell.existing?.isMissing ||
+                        cell.existing?.claimBadge) && (
+                        <div className="pointer-events-none absolute left-1 top-1 z-10 flex max-w-[calc(100%-0.5rem)] flex-col items-start gap-0.5">
+                          {cell.existing?.consignor && (
+                            <div
+                              className="flex max-w-full items-center gap-1 truncate rounded-full bg-black/70 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-oh-xs"
+                              title={cell.existing.consignor.name}
+                            >
+                              <span
+                                className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
+                                style={{ backgroundColor: cell.existing.consignor.color || "#a78bfa" }}
+                              />
+                              <span className="truncate">{cell.existing.consignor.name}</span>
+                            </div>
+                          )}
+                          <CardStatusBadges state={cell.existing} className="max-w-full [&>*]:max-w-full [&>*]:shadow-oh-xs" />
                         </div>
                       )}
 
                       {/* Quantity Badge - Shows in both viewing and editing modes */}
                       {cell.quantity && cell.quantity > 1 && (
-                        <div className="absolute -top-1 -right-1 bg-gradient-to-r from-blue-500 to-purple-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold border-2 border-white shadow-md z-10">
-                          <span className="text-sm">{cell.quantity}</span>
+                        <div className="absolute right-1 top-1 z-10 flex h-6 min-w-6 items-center justify-center rounded-full bg-oh-gold px-1.5 font-oh-mono text-xs font-semibold tabular-nums text-oh-on-gold shadow-oh-xs">
+                          ×{cell.quantity}
                         </div>
                       )}
 
@@ -345,7 +330,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
 
                         if (priceValue !== null) {
                           return (
-                            <div className="absolute -bottom-1 -left-1 bg-emerald-600 text-white rounded-md px-2 py-1 text-xs font-bold border-2 border-white shadow-lg z-10">
+                            <div className="absolute bottom-1 left-1 z-10 max-w-[calc(100%-0.5rem)] truncate rounded-full bg-oh-raised/95 px-2 py-0.5 font-oh-mono text-[11px] font-semibold tabular-nums text-oh-gold-ink shadow-oh-xs backdrop-blur md:text-xs">
                               {formatCurrency(priceValue, currencyValue)}
                             </div>
                           );
@@ -361,16 +346,16 @@ export const CardGrid: React.FC<CardGridProps> = ({
                       {isEditing && isSelectedForQueue && (
                         <div
                           className={cn(
-                            "pointer-events-none absolute inset-0 z-[15] flex items-center justify-center rounded-[4%]",
+                            "pointer-events-none absolute inset-0 z-[15] flex items-center justify-center rounded-[inherit]",
                             cardTapMode === "assign-select"
-                              ? "bg-purple-600/70"
-                              : "bg-indigo-600/70"
+                              ? "bg-oh-gold/75 text-oh-on-gold"
+                              : "bg-oh-primary/75 text-oh-on-primary"
                           )}
                         >
                           {cardTapMode === "assign-select" ? (
-                            <Check className="h-10 w-10 text-white drop-shadow-md" />
+                            <Check className="h-10 w-10 drop-shadow-md" />
                           ) : (
-                            <span className="text-4xl font-black text-white drop-shadow-md">
+                            <span className="font-oh-mono text-4xl font-semibold drop-shadow-md">
                               {queueOrder}
                             </span>
                           )}
@@ -403,7 +388,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                               <PopoverTrigger asChild>
                                 <button
                                   onClick={(e) => e.stopPropagation()}
-                                  className="w-8 h-8 flex items-center justify-center bg-slate-700/90 hover:bg-slate-800 text-white rounded-full shadow-lg"
+                                  className="oh-press flex h-9 w-9 items-center justify-center rounded-full border border-oh-border bg-oh-raised/95 text-oh-ink shadow-oh-card backdrop-blur"
                                   title="Opciones"
                                 >
                                   <MoreVertical className="h-4 w-4" />
@@ -413,7 +398,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                 align="end"
                                 side="top"
                                 sideOffset={6}
-                                className="w-52 p-1.5"
+                                className="w-56 rounded-2xl border-oh-border bg-oh-raised p-1.5 font-oh-sans text-oh-ink shadow-oh-pop"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 {onEditPrice && (
@@ -422,7 +407,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                       onEditPrice({ card: cell.card!, listCard: cell.existing });
                                       setOpenOptionsId(null);
                                     }}
-                                    className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-slate-700 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
+                                    className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-oh-muted"
                                   >
                                     <DollarSign className="h-4 w-4" />
                                     <span>Editar precio</span>
@@ -434,7 +419,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                       onToggleSold({ card: cell.card!, listCard: cell.existing });
                                       setOpenOptionsId(null);
                                     }}
-                                    className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 cursor-pointer"
+                                    className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-oh-muted"
                                   >
                                     <Tag className="h-4 w-4" />
                                     <span>
@@ -453,7 +438,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                       });
                                       setOpenOptionsId(null);
                                     }}
-                                    className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-slate-700 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
+                                    className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-oh-muted"
                                   >
                                     <Check className="h-4 w-4" />
                                     <span>
@@ -469,7 +454,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={() => setOpenOptionsId(null)}
-                                    className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-slate-700 hover:bg-sky-50 hover:text-sky-700 cursor-pointer"
+                                    className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-oh-muted"
                                   >
                                     <ExternalLink className="h-4 w-4" />
                                     <span>Ver en TCGplayer</span>
@@ -481,14 +466,14 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                       onUnassignConsignor({ card: cell.card!, listCard: cell.existing });
                                       setOpenOptionsId(null);
                                     }}
-                                    className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-slate-700 hover:bg-purple-50 hover:text-purple-700 cursor-pointer"
+                                    className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-oh-muted"
                                     title={`Quitar a ${cell.existing.consignor.name} de esta carta`}
                                   >
                                     <UserMinus className="h-4 w-4" />
                                     <span>Quitar consignatario</span>
                                   </div>
                                 )}
-                                <div className="border-t border-slate-100 my-1" />
+                                <div className="my-1 border-t border-oh-border" />
                                 <div
                                   onClick={() => {
                                     // Si hay una cola de mover/asignar en curso,
@@ -503,10 +488,10 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                     setOpenOptionsId(null);
                                   }}
                                   className={cn(
-                                    "flex items-center gap-2.5 px-3 py-2 rounded-md text-sm",
+                                    "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium",
                                     cardTapMode
-                                      ? "text-slate-300 cursor-not-allowed"
-                                      : "text-red-600 hover:bg-red-50 hover:text-red-700 cursor-pointer"
+                                      ? "cursor-not-allowed text-oh-faint"
+                                      : "cursor-pointer text-oh-live hover:bg-oh-live-soft"
                                   )}
                                   title={cardTapMode ? "Sal del modo de selección para eliminar cartas" : undefined}
                                 >
@@ -528,7 +513,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                   >
                     <div
                       className={cn(
-                        "group relative rounded-[4%] shadow-md overflow-hidden transition-all duration-200 hover:shadow-lg",
+                        "group relative overflow-hidden rounded-[8px] shadow-oh-card transition-all duration-200 md:rounded-[10px]",
                         isEditing && "cursor-pointer hover:scale-105"
                       )}
                       style={{
@@ -559,7 +544,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                               column: actualCol,
                             });
                           }}
-                          className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center text-white rounded-full shadow-lg bg-red-500 hover:bg-red-600 opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                          className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-oh-live text-oh-bg opacity-0 shadow-oh-card transition-opacity duration-200 group-hover:opacity-100"
                           title={
                             cell.backcardImageUrl
                               ? "Quitar sleeve"
@@ -574,17 +559,15 @@ export const CardGrid: React.FC<CardGridProps> = ({
                 ) : isEditing ? (
                   <div
                     className={cn(
-                      "flex items-center justify-center h-full text-slate-400 border-2 rounded-md transition-all cursor-pointer",
-                      isDropTarget &&
-                        "border-blue-500 bg-blue-100 ring-2 ring-blue-300",
+                      "flex h-full cursor-pointer items-center justify-center rounded-[8px] border-2 text-white/45 transition-all md:rounded-[10px]",
+                      isDropTarget && "border-oh-gold bg-oh-gold/20 ring-2 ring-oh-gold/50",
                       isAvailableForPlacement &&
-                        "border-green-400 bg-green-50 ring-2 ring-green-300 hover:border-green-500",
-                      canReplaceCard &&
-                        "ring-2 ring-orange-300 hover:ring-orange-400",
+                        "border-oh-ok bg-oh-ok/15 ring-2 ring-oh-ok/40 hover:border-oh-ok",
+                      canReplaceCard && "ring-2 ring-oh-warn/60 hover:ring-oh-warn",
                       !isDropTarget &&
                         !isAvailableForPlacement &&
                         !canReplaceCard &&
-                        "border-dashed border-slate-300 hover:border-slate-400 hover:bg-slate-50"
+                        "border-dashed border-white/20 hover:border-white/40 hover:bg-white/5"
                     )}
                     style={{
                       width: `${dimensions.cardWidth}px`,
@@ -625,15 +608,15 @@ export const CardGrid: React.FC<CardGridProps> = ({
                     <div className="text-center">
                       {isPlacingNow ? (
                         <>
-                          <Plus className="h-8 w-8 mx-auto mb-1 text-green-500" />
-                          <div className="text-xs text-green-600 font-medium">
+                          <Plus className="mx-auto mb-1 h-8 w-8 text-oh-ok" />
+                          <div className="text-xs font-medium text-oh-ok">
                             Colocar aquí
                           </div>
                         </>
                       ) : (
                         <>
                           <Plus className="h-6 w-6 mx-auto mb-1" />
-                          <div className="text-xs">
+                          <div className="font-oh-mono text-xs">
                             {actualRow},{actualCol}
                           </div>
                         </>
@@ -641,9 +624,9 @@ export const CardGrid: React.FC<CardGridProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-center h-full text-slate-500 border-2 border-dashed border-slate-600 rounded-md">
+                  <div className="flex h-full items-center justify-center rounded-[8px] border-2 border-dashed border-white/15 text-white/35 md:rounded-[10px]">
                     <div className="text-center">
-                      <div className="text-xs opacity-50">
+                      <div className="font-oh-mono text-xs opacity-70">
                         {actualRow}-{actualCol}
                       </div>
                     </div>

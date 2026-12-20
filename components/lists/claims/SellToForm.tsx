@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Loader2, Search, UserPlus, X } from "lucide-react";
 import type { CustomerListItem } from "@/lib/customers/profile";
+import { Button } from "@/components/oh";
 
 /**
  * Solo el dueño, en el visor de la carta: «Vendida a…» (dueño 2026-12-20: la pagó por fuera de Mercado Pago).
@@ -91,27 +92,32 @@ export function SellToForm({
   const priceOk = priceValue === null || (Number.isFinite(priceValue) && priceValue >= 0);
 
   return (
-    <div className="flex w-full flex-col gap-2 text-left">
+    <div className="flex w-full flex-col gap-2.5 text-left">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-semibold uppercase tracking-widest text-white/60">{title}</p>
-        <button type="button" onClick={onCancel} className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white" aria-label="Cerrar">
-          <X className="h-4 w-4" />
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-oh-subtle">{title}</p>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="oh-press -mr-1 flex h-9 w-9 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
+          aria-label="Cerrar"
+        >
+          <X className="h-4 w-4" aria-hidden />
         </button>
       </div>
 
       {picked ? (
-        <div className="flex items-center gap-2 rounded-lg bg-white/10 px-2.5 py-2 ring-1 ring-white/20">
+        <div className="flex items-center gap-2.5 rounded-2xl border border-oh-border bg-oh-muted px-3 py-2">
           <Avatar url={picked.avatarUrl} name={picked.name} />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-bold text-white">{picked.handle ?? picked.name}</span>
-            <span className="truncate text-[11px] text-white/60">
+            <span className="truncate text-sm font-semibold text-oh-ink">{picked.handle ?? picked.name}</span>
+            <span className="truncate text-xs text-oh-subtle">
               {picked.isNew ? "Cliente nuevo (usuario de Palmstreet)" : picked.handle ? picked.name : "Cliente"}
             </span>
           </span>
           <button
             type="button"
             onClick={() => setPicked(null)}
-            className="rounded-md px-2 py-1 text-xs font-semibold text-white/70 hover:bg-white/10 hover:text-white"
+            className="oh-press h-9 rounded-full px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-surface hover:text-oh-ink"
           >
             Cambiar
           </button>
@@ -119,19 +125,19 @@ export function SellToForm({
       ) : (
         <>
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-oh-subtle" aria-hidden />
             <input
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="@usuario o nombre"
-              className="h-10 w-full rounded-lg bg-white/10 pl-9 pr-3 text-sm text-white outline-none ring-1 ring-white/20 placeholder:text-white/40 focus:ring-white/50"
+              className="h-11 w-full rounded-full border border-oh-border bg-oh-surface pl-10 pr-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
             />
           </div>
           {needle ? (
             <div className="flex max-h-56 flex-col gap-1 overflow-y-auto">
               {all === null ? (
-                <p className="flex items-center gap-2 px-1 py-2 text-xs text-white/60">
+                <p className="flex items-center gap-2 px-1 py-2 text-sm text-oh-subtle">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> Buscando clientes…
                 </p>
               ) : null}
@@ -140,13 +146,13 @@ export function SellToForm({
                   key={String(o.ref)}
                   type="button"
                   onClick={() => setPicked(o)}
-                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left transition hover:bg-white/10"
+                  className="oh-press flex min-h-11 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-oh-muted"
                 >
                   <Avatar url={o.avatarUrl} name={o.name} />
                   <span className="flex min-w-0 flex-col">
-                    <span className="truncate text-sm font-semibold text-white">{o.handle ?? o.name}</span>
+                    <span className="truncate text-sm font-semibold text-oh-ink">{o.handle ?? o.name}</span>
                     {o.handle && norm(o.handle) !== norm(o.name) ? (
-                      <span className="truncate text-[11px] text-white/50">{o.name}</span>
+                      <span className="truncate text-xs text-oh-subtle">{o.name}</span>
                     ) : null}
                   </span>
                 </button>
@@ -157,44 +163,41 @@ export function SellToForm({
                   onClick={() =>
                     setPicked({ ref: needle, name: needle, handle: `@${needle}`, avatarUrl: null, isNew: true })
                   }
-                  className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-white/80 transition hover:bg-white/10"
+                  className="oh-press flex min-h-11 items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-oh-ink hover:bg-oh-muted"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10">
-                    <UserPlus className="h-4 w-4" />
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-oh-gold-soft text-oh-gold-ink">
+                    <UserPlus className="h-4 w-4" aria-hidden />
                   </span>
                   <span className="text-sm">
-                    Usar <b className="text-white">@{needle}</b> <span className="text-white/50">(nuevo)</span>
+                    Usar <b className="font-semibold">@{needle}</b> <span className="text-oh-subtle">(nuevo)</span>
                   </span>
                 </button>
               ) : null}
               {all !== null && !options.length && !canBeNew ? (
-                <p className="px-1 py-2 text-xs text-white/60">Nadie con ese nombre.</p>
+                <p className="px-1 py-2 text-sm text-oh-subtle">Nadie con ese nombre.</p>
               ) : null}
             </div>
           ) : null}
         </>
       )}
 
-      <label className="flex items-center gap-2 text-xs text-white/70">
-        <span className="shrink-0">Precio ({currency})</span>
+      <label className="flex items-center gap-3 text-sm text-oh-subtle">
+        <span className="shrink-0">
+          Precio (<span className="font-oh-mono">{currency}</span>)
+        </span>
         <input
           inputMode="decimal"
           value={price}
           onChange={(e) => setPrice(e.target.value)}
           placeholder="El de la carpeta"
-          className="h-9 min-w-0 flex-1 rounded-lg bg-white/10 px-3 text-sm text-white outline-none ring-1 ring-white/20 placeholder:text-white/40 focus:ring-white/50"
+          className="h-11 min-w-0 flex-1 rounded-full border border-oh-border bg-oh-surface px-4 font-oh-mono text-base tabular-nums text-oh-ink outline-none placeholder:font-oh-sans placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
         />
       </label>
 
-      <button
-        type="button"
-        disabled={!picked || !priceOk || busy}
-        onClick={() => picked && onSubmit(picked.ref, priceValue)}
-        className="mt-1 inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-500 text-sm font-bold text-white transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+      <Button block disabled={!picked || !priceOk || busy} onClick={() => picked && onSubmit(picked.ref, priceValue)} className="mt-1">
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Check className="h-4 w-4" aria-hidden />}
         {submitLabel}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -204,7 +207,7 @@ function Avatar({ url, name }: { url: string | null; name: string }) {
     // eslint-disable-next-line @next/next/no-img-element
     <img src={url} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
   ) : (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold uppercase text-white">
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-oh-primary text-xs font-semibold uppercase text-oh-on-primary">
       {norm(name).slice(0, 1) || "?"}
     </span>
   );

@@ -55,10 +55,24 @@ export type RankVideo = {
   onlyFor?: string | null;
 };
 
-/** Dónde va su foto y nombre encima del video (dentro de la zona segura). */
-export type RankCardPosition = "top" | "middle" | "bottom";
+/** Centro de su foto y nombre encima del video, en % del lienzo del overlay (710×1265). Lo arrastra el dueño. */
+export type RankCardAt = { x: number; y: number };
 
-export const CARD_POSITION_LABEL: Record<RankCardPosition, string> = { top: "Arriba", middle: "En medio", bottom: "Abajo" };
+export const CARD_PRESETS: { label: string; at: RankCardAt }[] = [
+  { label: "Arriba", at: { x: 50, y: 22 } },
+  { label: "En medio", at: { x: 50, y: 50 } },
+  { label: "Abajo", at: { x: 50, y: 78 } },
+  { label: "Hasta abajo", at: { x: 50, y: 92 } },
+];
+
+const DEFAULT_CARD_AT: RankCardAt = { x: 50, y: 48 };
+/** Lo de antes (Arriba / En medio / Abajo de la zona segura). */
+const LEGACY_CARD_AT: Record<string, RankCardAt> = { top: { x: 50, y: 23 }, middle: { x: 50, y: 35 }, bottom: { x: 50, y: 48 } };
+
+export const clampCardAt = (at: RankCardAt): RankCardAt => ({
+  x: Math.round(Math.min(95, Math.max(5, at.x)) * 10) / 10,
+  y: Math.round(Math.min(97, Math.max(3, at.y)) * 10) / 10,
+});
 
 export type RankMomentRule = {
   enabled: boolean;
@@ -70,8 +84,8 @@ export type RankMomentRule = {
   useVideo: boolean;
   /** Con video: también su foto, su @ y su título encima. */
   showCard: boolean;
-  /** Con video y `showCard`: dónde va. */
-  cardPosition: RankCardPosition;
+  /** Con video y `showCard`: dónde va (arrastrable en el panel). */
+  cardAt: RankCardAt;
   repeat: RankRepeat;
   /** Con repeat = "minutes". */
   minutes: number;
@@ -93,7 +107,7 @@ const rule = (enabled: boolean, repeat: RankRepeat, minutes = 10, look: RankLook
   video: null,
   useVideo: false,
   showCard: true,
-  cardPosition: "bottom",
+  cardAt: { ...DEFAULT_CARD_AT },
   repeat,
   minutes,
 });
@@ -136,6 +150,13 @@ const normalizeVideo = (raw: unknown): RankVideo | null => {
   };
 };
 
+const normalizeCardAt = (raw: unknown): RankCardAt | null => {
+  if (!isObj(raw)) return null;
+  const x = Number(raw.x);
+  const y = Number(raw.y);
+  return Number.isFinite(x) && Number.isFinite(y) ? clampCardAt({ x, y }) : null;
+};
+
 const normalizeRule = (raw: unknown, fallback: RankMomentRule): RankMomentRule => {
   if (!isObj(raw)) return { ...fallback };
   const minutes = Number(raw.minutes);
@@ -147,7 +168,7 @@ const normalizeRule = (raw: unknown, fallback: RankMomentRule): RankMomentRule =
     // Reglas de antes (sin `useVideo`): tener video = usarlo.
     useVideo: typeof raw.useVideo === "boolean" ? raw.useVideo : Boolean(video),
     showCard: typeof raw.showCard === "boolean" ? raw.showCard : fallback.showCard,
-    cardPosition: raw.cardPosition === "top" || raw.cardPosition === "middle" || raw.cardPosition === "bottom" ? raw.cardPosition : fallback.cardPosition,
+    cardAt: normalizeCardAt(raw.cardAt) ?? (typeof raw.cardPosition === "string" ? LEGACY_CARD_AT[raw.cardPosition] : undefined) ?? fallback.cardAt,
     repeat: raw.repeat === "always" || raw.repeat === "live" || raw.repeat === "minutes" ? raw.repeat : fallback.repeat,
     minutes: Number.isFinite(minutes) ? Math.min(240, Math.max(1, Math.round(minutes))) : fallback.minutes,
   };

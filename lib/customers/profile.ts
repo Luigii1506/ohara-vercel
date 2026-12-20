@@ -284,6 +284,11 @@ export async function customerProfile(id: number) {
       avatarUrl: true,
       ownerNotes: true,
       createdAt: true,
+      birthMonth: true,
+      birthDay: true,
+      birthdaySource: true,
+      birthdayText: true,
+      birthdayAt: true,
       identities: { select: { key: true, label: true, createdAt: true }, orderBy: { createdAt: "asc" } },
     },
   });
@@ -373,6 +378,16 @@ export async function customerProfile(id: number) {
     avatarUrl: customer.avatarUrl ?? viewer?.avatarUrl ?? users.find((u) => u.image)?.image ?? null,
     ownerNotes: customer.ownerNotes,
     createdAt: customer.createdAt.toISOString(),
+    birthday:
+      customer.birthMonth && customer.birthDay
+        ? {
+            month: customer.birthMonth,
+            day: customer.birthDay,
+            source: customer.birthdaySource === "owner" ? ("owner" as const) : ("chat" as const),
+            text: customer.birthdayText,
+            at: customer.birthdayAt?.toISOString() ?? null,
+          }
+        : null,
     identities: customer.identities.map((i) => ({
       key: i.key,
       label: i.label,

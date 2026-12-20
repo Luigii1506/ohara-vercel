@@ -16,6 +16,8 @@ import { applyDuelChatTargets, fillDuelSeats, type DuelChatMessage } from "./due
 import { applyWordGuesses, type WordGuessMessage } from "./wordGame";
 import { parseTransferCommand } from "@/lib/transfers/command";
 import { createChatTransfer } from "@/lib/transfers";
+import { saveBirthdaysFromChat, type BirthdayMessage } from "@/lib/customers/birthdays";
+import { BIRTHDAY_HINT_RE } from "@/lib/customers/birthday";
 import { parseDuelTarget } from "@/lib/live-overlay/duel";
 import { getLiveOverlayToken } from "@/lib/live-overlay/token";
 import {
@@ -236,6 +238,7 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
   const newOrderIds: number[] = [];
   const duelNumbers: DuelChatMessage[] = [];
   const wordGuesses: WordGuessMessage[] = [];
+  const birthdays: BirthdayMessage[] = [];
   let newVips = 0;
   let overlayTrades = false;
   const shoutouts: Parameters<typeof announceShoutout>[1][] = [];
@@ -422,6 +425,22 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     if (event.kind === "chat" && event.username && event.text) {
       wordGuesses.push({ userId: event.userId ?? null, username: event.username, avatarUrl: event.avatarUrl ?? null, text: event.text });
     }
+
+    // ── Procesador: cumpleaños («mi cumpleaños es el 18 de diciembre», «hoy es mi cumple») → ficha del cliente ──
+    if (event.kind === "chat" && event.username && event.text && BIRTHDAY_HINT_RE.test(event.text)) {
+      birthdays.push({
+        userId: event.userId ?? null,
+        username: event.username,
+        avatarUrl: event.avatarUrl ?? null,
+        text: event.text,
+        at: new Date(Math.min(event.at ?? Date.now(), Date.now())),
+        liveId,
+      });
+    }
+  }
+
+  if (birthdays.length) {
+    await saveBirthdaysFromChat(birthdays).catch((error) => console.error("[live-stream] birthdays failed:", error));
   }
 
   // Votos nuevos → el overlay los ve al instante (WebSocket del worker).

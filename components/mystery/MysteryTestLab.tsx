@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink, Flame, Loader2, MonitorPlay, Package, RotateCcw, ShoppingBag, Trash2, Zap } from "lucide-react";
+import { ExternalLink, Flame, Loader2, MonitorPlay, Package, Play, RotateCcw, Search, ShoppingBag, Trash2, Zap } from "lucide-react";
 import { StudioBanner, StudioSegmented, studioButtonClass } from "@/components/studio/ui";
 
 /**
@@ -38,6 +38,23 @@ const TIER_OPTIONS: { value: TestTier; label: string }[] = [
 ];
 
 const TIER_LABEL: Record<string, string> = { hit: "Hit", good: "Buena", normal: "Normal" };
+
+/** Una carta del pool (las copias juntas), lo que manda la pestaña Overlay. */
+export type TestLabCard = {
+  key: string;
+  name: string;
+  code: string;
+  imageUrl: string | null;
+  rarity: string | null;
+  alternateArt: string | null;
+  valueMxn: number | null;
+  tier: string;
+  available: number[];
+};
+
+type PickFilter = "all" | "hit" | "good" | "normal";
+const TIER_ORDER: Record<string, number> = { hit: 0, good: 1, normal: 2 };
+const money = (v: number) => `$${v.toLocaleString("es-MX")}`;
 const TIER_TONE: Record<string, string> = {
   hit: "bg-amber-100 text-amber-800",
   good: "bg-sky-100 text-sky-800",
@@ -96,12 +113,16 @@ export function MysteryTestLab({
   previewToken,
   videosEnabled,
   hasVideos,
+  cards = [],
 }: {
   poolId: number;
   previewToken: string | null;
   videosEnabled: boolean;
   hasVideos: boolean;
+  /** Cartas del pool para «Elegir carta». */
+  cards?: TestLabCard[];
 }) {
+  const [mode, setMode] = useState<"auto" | "pick">("auto");
   const [tier, setTier] = useState<TestTier>("random");
   const [obs, setObs] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -131,12 +152,20 @@ export function MysteryTestLab({
     };
   }, [pending, load]);
 
-  const buy = async (key: string, buyers: number, packs: number) => {
+  const buy = async (key: string, buyers: number, packs: number, card?: TestLabCard) => {
     if (obs && !window.confirm("¿Mandarlo también al overlay de OBS? Si estás en vivo, la gente lo va a ver.")) return;
     setBusy(key);
     setError(null);
     try {
-      await api({ op: "test_buy", poolId, buyers, packs, tier, obs });
+      await api({
+        op: "test_buy",
+        poolId,
+        buyers,
+        packs,
+        tier,
+        obs,
+        ...(card ? { card: { code: card.code, name: card.name, alternateArt: card.alternateArt } } : {}),
+      });
       await load();
       setNow(Date.now());
     } catch (e) {
@@ -197,6 +226,20 @@ export function MysteryTestLab({
             </p>
           </div>
 
+          <StudioSegmented
+            value={mode}
+            onChange={setMode}
+            fullWidth
+            options={[
+              { value: "auto", label: "Al azar o por nivel" },
+              { value: "pick", label: `Elegir carta${cards.length ? ` · ${cards.length}` : ""}` },
+            ]}
+          />
+
+          {mode === "pick" ? (
+            <CardPicker cards={cards} busy={busy} onPick={(card) => buy(`card:${card.key}`, 1, 1, card)} />
+          ) : (
+          <>
           <div className="flex flex-col gap-1.5">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Qué sale</span>
             <StudioSegmented value={tier} options={TIER_OPTIONS} onChange={setTier} fullWidth className="grid-cols-3 sm:grid-cols-6" />
@@ -237,6 +280,8 @@ export function MysteryTestLab({
               <span className="text-[11px] font-normal text-zinc-500">5 personas a la vez</span>
             </button>
           </div>
+          </>
+          )}
 
           <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2.5">
             <input type="checkbox" checked={obs} onChange={(e) => setObs(e.target.checked)} className="mt-0.5 h-4 w-4 accent-zinc-900" />
@@ -309,6 +354,100 @@ export function MysteryTestLab({
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+/**
+ * «Elegir carta»: las cartas del pool en miniatura (hits → buenas → normales, de más a menos valor). Tocar una = 1 sobre
+ * de prueba con ESA carta y su animación real (dueño 2026-12-19: «ver cómo se vería cuando sale»).
+ */
+function CardPicker({ cards, busy, onPick }: { cards: TestLabCard[]; busy: string | null; onPick: (card: TestLabCard) => void }) {
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<PickFilter>("all");
+  if (!cards.length) {
+    return <p className="py-6 text-center text-xs text-zinc-500">Este pool aún no tiene cartas. Agrégalas en «Agregar».</p>;
+  }
+  const count = (t: PickFilter) => (t === "all" ? cards.length : cards.filter((c) => c.tier === t).length);
+  const q = query.trim().toLowerCase();
+  const shown = cards
+    .filter((c) => (filter === "all" || c.tier === filter) && (!q || c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)))
+    .sort((a, b) => (TIER_ORDER[a.tier] ?? 3) - (TIER_ORDER[b.tier] ?? 3) || (b.valueMxn ?? 0) - (a.valueMxn ?? 0));
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="relative sm:w-56">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Nombre o código"
+            className="h-8 w-full rounded-lg border border-zinc-200 bg-white pl-8 pr-2.5 text-xs text-zinc-900 outline-none transition focus:border-zinc-400 focus:ring-2 focus:ring-zinc-900/10"
+          />
+        </div>
+        <StudioSegmented
+          size="xs"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: `Todas ${count("all")}` },
+            { value: "hit", label: `Hits ${count("hit")}` },
+            { value: "good", label: `Buenas ${count("good")}` },
+            { value: "normal", label: `Normales ${count("normal")}` },
+          ]}
+        />
+      </div>
+      {shown.length ? (
+        <div className="grid max-h-[420px] grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4 xl:grid-cols-6">
+          {shown.map((card) => {
+            const key = `card:${card.key}`;
+            const loading = busy === key;
+            return (
+              <button
+                key={card.key}
+                type="button"
+                disabled={busy !== null}
+                onClick={() => onPick(card)}
+                title={`Probar ${card.code} ${card.name}`}
+                className="group flex flex-col gap-1 rounded-lg border border-zinc-200 bg-white p-1.5 text-left transition hover:border-zinc-400 hover:shadow-sm disabled:cursor-wait disabled:opacity-60"
+              >
+                <span className="relative block overflow-hidden rounded-md bg-zinc-100">
+                  {card.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={card.imageUrl} alt="" loading="lazy" className="aspect-[5/7] w-full object-cover" />
+                  ) : (
+                    <span className="flex aspect-[5/7] w-full items-center justify-center p-1 text-center text-[10px] text-zinc-500">{card.name}</span>
+                  )}
+                  <span className={`absolute left-1 top-1 rounded px-1 py-0.5 text-[9px] font-semibold ${TIER_TONE[card.tier] ?? TIER_TONE.normal}`}>
+                    {card.tier === "hit" ? <Flame className="mr-0.5 inline h-2.5 w-2.5" /> : null}
+                    {TIER_LABEL[card.tier] ?? "Normal"}
+                  </span>
+                  <span
+                    className={`absolute inset-0 flex items-center justify-center bg-zinc-950/45 transition-opacity ${
+                      loading ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                    }`}
+                  >
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-zinc-900 shadow">
+                      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4 translate-x-px" />}
+                    </span>
+                  </span>
+                </span>
+                <span className="flex min-w-0 flex-col px-0.5">
+                  <span className="truncate text-[11px] font-medium text-zinc-900">{card.name}</span>
+                  <span className="flex items-center justify-between gap-1 text-[10px] text-zinc-500">
+                    <span className="truncate">{card.code}</span>
+                    <span className="shrink-0 tabular-nums text-zinc-700">{card.valueMxn != null ? money(card.valueMxn) : "—"}</span>
+                  </span>
+                  {!card.available.length ? <span className="text-[10px] text-zinc-400">Ya salió</span> : null}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="py-6 text-center text-xs text-zinc-500">Nada con ese filtro.</p>
+      )}
+      <p className="text-[11px] text-zinc-500">Toca una carta: sale en la vista previa como una compra real, con la animación de su nivel.</p>
     </div>
   );
 }

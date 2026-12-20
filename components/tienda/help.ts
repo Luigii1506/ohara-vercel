@@ -6,7 +6,7 @@
 
 import type { HelpContent } from "@/components/shop/kit";
 
-export type HelpKey = "live" | "carpetas" | "mystery" | "compras" | "envio" | "intercambios";
+export type HelpKey = "live" | "carpetas" | "mystery" | "compras" | "envio" | "intercambios" | "ranking";
 
 const LIME = "#E0FF1A";
 const YELLOW = "#FFE600";
@@ -112,6 +112,24 @@ export const HELP: Record<HelpKey, (ctx: { priceMxn: number | null }) => HelpCon
     notes: [
       "En el live también puedes escribir en el chat: !cambio OP12-004 @usuario",
       "Solo puedes darle cartas a quien ya está registrado en Ohara (ha comprado o platicado en el live).",
+    ],
+  }),
+
+  ranking: () => ({
+    title: "Ranking de la semana",
+    intro: "Los que más compraron la semana pasada en Ohara se ganan un título de One Piece.",
+    steps: [
+      "Cuenta todo lo que compras con nosotros de lunes a domingo: en el live de Palmstreet, Mystery Packs y carpetas.",
+      "Quien más compró es el Rey de los Piratas. Los cuatro siguientes son los Yonko.",
+      "Cada lunes sale el ranking de la semana que acaba de terminar. Lo que compras esta semana cuenta para el del próximo lunes.",
+    ],
+    terms: [
+      { label: "Rey de los Piratas", text: "El que más compró en la semana. Solo hay uno.", color: YELLOW, dark: true },
+      { label: "Yonko", text: "Los Cuatro Emperadores: del 2.º al 5.º lugar.", color: RED },
+    ],
+    notes: [
+      "Aparece tu usuario de Palmstreet y tu foto. Nunca mostramos cuánto compraste.",
+      "¿No quieres salir? Escribe !olvidame en el chat del live.",
     ],
   }),
 

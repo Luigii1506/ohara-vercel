@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useUser } from "@/app/context/UserContext";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import type { TiendaData, TiendaFolder } from "@/lib/tienda/hub";
+import type { RankEntry, TiendaRanking } from "@/lib/tienda/ranking";
 import { HELP, FAQ, type HelpKey } from "@/components/tienda/help";
 import {
   HelpButton,
@@ -19,6 +21,8 @@ import {
   SKY,
   ShopHero,
   ShopShell,
+  ShopSkeleton,
+  ShopTabs,
   YELLOW,
   display,
   sticker,
@@ -31,31 +35,21 @@ import {
  * y /envio. Celular primero.
  */
 
-const TZ = "America/Mexico_City";
 
-
-const lastLiveLabel = (iso: string | null) => {
-  if (!iso) return null;
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days <= 0) return "Último live: hoy";
-  if (days === 1) return "Último live: ayer";
-  if (days < 7) return `Último live: ${new Intl.DateTimeFormat("es-MX", { timeZone: TZ, weekday: "long" }).format(new Date(iso))}`;
-  return null;
-};
-
-export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData; palmstreetUrl: string | null }) {
+export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl?: string | null }) {
   const [help, setHelp] = useState<HelpKey | null>(null);
   const { status } = useSession();
   const loggedIn = status === "authenticated";
+  const isAdmin = useUser().role === "ADMIN";
   const { live, folders, mystery } = data;
 
   const nav: { id: string; label: string }[] = [
-    { id: "live", label: live.online ? "🔴 En vivo" : "📺 Live" },
-    ...(folders.length ? [{ id: "carpetas", label: "🗂️ Carpetas" }] : []),
-    ...(mystery || data.hasMysteryResults ? [{ id: "mystery", label: "🎁 Mystery" }] : []),
+    ...(data.ranking ? [{ id: "ranking", label: "👑 Ranking" }] : []),
     { id: "compras", label: "📦 Mis compras" },
     { id: "intercambios", label: "🔁 Intercambios" },
     { id: "envio", label: "🏠 Envío" },
+    ...(folders.length || isAdmin ? [{ id: "carpetas", label: "🗂️ Carpetas" }] : []),
+    ...(mystery || data.hasMysteryResults ? [{ id: "mystery", label: "🎁 Mystery" }] : []),
     { id: "dudas", label: "💬 Dudas" },
   ];
 
@@ -76,7 +70,7 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
         }
         subtitle={
           <p>
-            El live, nuestras carpetas, el Mystery Pack, tus compras, intercambios y tu envío. ¿Dudas? Toca el{" "}
+            Tus compras, intercambios, tu dirección, nuestras carpetas y el Mystery Pack. ¿Dudas? Toca el{" "}
             <span
               className="mx-0.5 inline-flex h-6 w-6 translate-y-[-1px] items-center justify-center rounded-full align-middle text-sm font-black"
               style={{ background: YELLOW, color: INK, boxShadow: `0 0 0 2px ${INK}` }}
@@ -106,47 +100,52 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
       </nav>
 
       <main className="mx-auto flex max-w-5xl flex-col gap-14 px-4 pb-24 pt-10 sm:px-8">
-        {/* ───────── Live ───────── */}
-        <Section id="live" emoji="📺" title="El live en Palmstreet" onHelp={() => setHelp("live")}>
-          <div
-            className="shop-rise relative overflow-hidden rounded-2xl p-5 sm:p-7"
-            style={{ background: live.online ? RED : "#1a1a1a", boxShadow: sticker(6, live.online ? "#fff" : "#2e2e2e") }}
+        {/* ───────── Ranking de la semana ───────── */}
+        {data.ranking ? (
+          <Section
+            id="ranking"
+            emoji="👑"
+            title="Ranking de la semana"
+            onHelp={() => setHelp("ranking")}
           >
-            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex flex-col gap-1.5">
-                {live.online ? (
-                  <span className="flex items-center gap-2 text-xs font-black uppercase tracking-wider">
-                    <span className="shop-pulse h-2.5 w-2.5 rounded-full bg-white" /> Estamos en vivo ahorita
-                  </span>
-                ) : (
-                  <span className="text-xs font-black uppercase tracking-wider text-white/60">{lastLiveLabel(live.lastAt) ?? "Abrimos sobres en vivo"}</span>
-                )}
-                <p className={`block ${display.className} text-2xl leading-tight sm:text-3xl`}>
-                  {live.online ? "¡Entra! Estamos abriendo sobres" : "Sobres, Mystery Packs, breaks y juegos"}
-                </p>
-                <p className="block text-sm font-bold text-white/75">Compras en Palmstreet y abrimos tu compra en vivo, con tu nombre.</p>
-              </div>
-              {palmstreetUrl ? (
-                <a
-                  href={palmstreetUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${display.className} shop-press inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-lg`}
-                  style={{ background: live.online ? "#fff" : LIME, color: INK, boxShadow: sticker(4, INK) }}
-                >
-                  {live.online ? "Entrar al live" : "Seguir en Palmstreet"} →
-                </a>
-              ) : (
-                <span className="shrink-0 rounded-xl px-4 py-3 text-sm font-black" style={{ background: "#fff", color: INK }}>
-                  Búscanos como «Ohara TCG» en Palmstreet
-                </span>
-              )}
-            </div>
-          </div>
-        </Section>
+            <Ranking ranking={data.ranking} />
+          </Section>
+        ) : null}
+
+        {/* ───────── Mis compras · Intercambios · Envío ───────── */}
+        <div className="grid grid-cols-1 gap-14 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-12 lg:grid-cols-3">
+          <Section id="compras" emoji="📦" title="Mis compras" onHelp={() => setHelp("compras")} small>
+            <Tile
+              href="/compras"
+              color={SKY}
+              title="Ver lo que compré"
+              text="Las cartas que compraste en nuestras carpetas, con o sin cuenta."
+              cta="Abrir mis compras"
+            />
+          </Section>
+          <Section id="intercambios" emoji="🔁" title="Intercambios" onHelp={() => setHelp("intercambios")} small>
+            <Tile
+              href="/intercambios"
+              color={MINT}
+              title="Dar cartas a alguien"
+              text="¿Le regalaste o vendiste cartas a alguien del live? Dínoslo aquí y le llegan."
+              cta={loggedIn ? "Abrir intercambios" : "Entrar y dar cartas"}
+              badge={loggedIn ? null : <NeedsLogin loggedIn={false} />}
+            />
+          </Section>
+          <Section id="envio" emoji="🏠" title="Mi dirección" onHelp={() => setHelp("envio")} small>
+            <Tile
+              href="/envio"
+              color={YELLOW}
+              title="Dejar mi dirección"
+              text="Para mandarte lo que compraste por J&T. Toma un minuto."
+              cta="Llenar mi dirección"
+            />
+          </Section>
+        </div>
 
         {/* ───────── Carpetas ───────── */}
-        {folders.length ? (
+        {folders.length || isAdmin ? (
           <Section
             id="carpetas"
             emoji="🗂️"
@@ -154,11 +153,7 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
             subtitle="Nuestras carpetas reales: elige tus cartas y paga con Mercado Pago."
             onHelp={() => setHelp("carpetas")}
           >
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              {folders.map((folder, i) => (
-                <FolderCard key={folder.id} folder={folder} index={i} />
-              ))}
-            </div>
+            <Folders folders={folders} isAdmin={isAdmin} />
           </Section>
         ) : null}
 
@@ -230,38 +225,6 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
             </div>
           </Section>
         ) : null}
-
-        {/* ───────── Mis compras · Intercambios · Envío ───────── */}
-        <div className="grid grid-cols-1 gap-14 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-12 lg:grid-cols-3">
-          <Section id="compras" emoji="📦" title="Mis compras" onHelp={() => setHelp("compras")} small>
-            <Tile
-              href="/compras"
-              color={SKY}
-              title="Ver lo que compré"
-              text="Las cartas que compraste en nuestras carpetas, con o sin cuenta."
-              cta="Abrir mis compras"
-            />
-          </Section>
-          <Section id="intercambios" emoji="🔁" title="Intercambios" onHelp={() => setHelp("intercambios")} small>
-            <Tile
-              href="/intercambios"
-              color={MINT}
-              title="Dar cartas a alguien"
-              text="¿Le regalaste o vendiste cartas a alguien del live? Dínoslo aquí y le llegan."
-              cta={loggedIn ? "Abrir intercambios" : "Entrar y dar cartas"}
-              badge={loggedIn ? null : <NeedsLogin loggedIn={false} />}
-            />
-          </Section>
-          <Section id="envio" emoji="🏠" title="Mi dirección" onHelp={() => setHelp("envio")} small>
-            <Tile
-              href="/envio"
-              color={YELLOW}
-              title="Dejar mi dirección"
-              text="Para mandarte lo que compraste por J&T. Toma un minuto."
-              cta="Llenar mi dirección"
-            />
-          </Section>
-        </div>
 
         {/* ───────── Dudas ───────── */}
         <Section id="dudas" emoji="💬" title="Preguntas rápidas">
@@ -408,6 +371,65 @@ function Fan({ cards, big = false }: { cards: { name: string; code: string; src:
   );
 }
 
+/**
+ * Carpetas de venta. Un ADMIN además tiene el interruptor «Master sets» (dueño 2026-12-19): las carpetas de cada
+ * set OP/EB con su playset (lib/tienda/masterSets.ts), que solo él ve; se piden a /api/admin al prenderlo.
+ */
+function Folders({ folders, isAdmin }: { folders: TiendaFolder[]; isAdmin: boolean }) {
+  const [view, setView] = useState<"sale" | "master">("sale");
+  const [master, setMaster] = useState<TiendaFolder[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!isAdmin || view !== "master" || master) return;
+    fetch("/api/admin/tienda/master-sets")
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((json: { folders: TiendaFolder[] }) => setMaster(json.folders))
+      .catch(() => setFailed(true));
+  }, [isAdmin, view, master]);
+  const shown = isAdmin && view === "master" ? master : folders;
+  return (
+    <div className="flex flex-col gap-5">
+      {isAdmin ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <ShopTabs
+            value={view}
+            onChange={(next) => {
+              setFailed(false);
+              setView(next);
+            }}
+            items={[
+              { value: "sale", label: "🛒 A la venta" },
+              { value: "master", label: "📚 Master sets" },
+            ]}
+          />
+          <span className="text-xs font-black uppercase tracking-wider text-white/45">Solo tú lo ves</span>
+        </div>
+      ) : null}
+      {shown === null ? (
+        failed ? (
+          <p className="block text-sm font-bold text-white/65">No se pudieron cargar los master sets. Recarga la página.</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            {[0, 1].map((i) => (
+              <ShopSkeleton key={i} className="h-72" />
+            ))}
+          </div>
+        )
+      ) : shown.length ? (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+          {shown.map((folder, i) => (
+            <FolderCard key={folder.id} folder={folder} index={i} />
+          ))}
+        </div>
+      ) : (
+        <p className="block text-sm font-bold text-white/65">
+          {view === "master" ? "Aún no hay carpetas Master Set." : "No hay carpetas a la venta ahorita."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function FolderCard({ folder, index }: { folder: TiendaFolder; index: number }) {
   const accent = /^#[0-9a-f]{6}$/i.test(folder.color ?? "") ? folder.color! : LIME;
   return (
@@ -424,7 +446,7 @@ function FolderCard({ folder, index }: { folder: TiendaFolder; index: number }) 
           <p className={`block ${display.className} text-2xl leading-tight text-white`}>{folder.name}</p>
           {folder.description ? <p className="line-clamp-2 text-sm font-bold text-white/60">{folder.description}</p> : null}
           <p className="block text-sm font-bold text-white/60">
-            {folder.available} {folder.available === 1 ? "carta disponible" : "cartas disponibles"}
+            {folder.meta ?? `${folder.available} ${folder.available === 1 ? "carta disponible" : "cartas disponibles"}`}
           </p>
         </div>
         <span
@@ -483,6 +505,120 @@ function Tile({
         {cta} →
       </span>
       <StretchedLink href={href} label={title} />
+    </div>
+  );
+}
+
+// ─── Ranking ──────────────────────────────────────────────────────────────
+
+const GOLD = "#FFC83D";
+const TZ = "America/Mexico_City";
+
+const weekLabel = (iso: string) => {
+  const start = new Date(iso);
+  const end = new Date(start.getTime() + 6 * 86_400_000);
+  const day = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, day: "numeric" });
+  const month = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, month: "short" });
+  const sameMonth = month.format(start) === month.format(end);
+  return sameMonth
+    ? `Semana del ${day.format(start)} al ${day.format(end)} de ${month.format(end).replace(".", "")}`
+    : `Semana del ${day.format(start)} de ${month.format(start).replace(".", "")} al ${day.format(end)} de ${month.format(end).replace(".", "")}`;
+};
+
+function Avatar({ entry, size }: { entry: RankEntry; size: number }) {
+  const [broken, setBroken] = useState(false);
+  const ring = { width: size, height: size, boxShadow: `0 0 0 3px ${INK}` };
+  if (!entry.avatarUrl || broken) {
+    return (
+      <span className={`${display.className} flex shrink-0 items-center justify-center rounded-full bg-white`} style={{ ...ring, color: INK, fontSize: size * 0.45 }}>
+        {entry.username.charAt(0).toUpperCase()}
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={entry.avatarUrl}
+      alt=""
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setBroken(true)}
+      className="shrink-0 rounded-full bg-white object-cover"
+      style={ring}
+    />
+  );
+}
+
+function Ranking({ ranking }: { ranking: TiendaRanking }) {
+  const king = ranking.entries.find((e) => e.title === "king") ?? null;
+  const yonko = ranking.entries.filter((e) => e.title === "yonko");
+  const seats = Array.from({ length: 4 }, (_, i) => yonko[i] ?? null);
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Rey de los Piratas */}
+      <div className="shop-rise relative overflow-hidden rounded-2xl" style={{ background: GOLD, color: INK, boxShadow: sticker(6) }}>
+        <div className="shop-dots absolute inset-0 opacity-40" aria-hidden />
+        <div className="relative flex flex-col items-center gap-4 p-6 text-center sm:flex-row sm:p-8 sm:text-left">
+          <div className="relative shrink-0">
+            <span className="absolute -top-7 left-1/2 -translate-x-1/2 text-4xl" aria-hidden>
+              👑
+            </span>
+            {king ? (
+              <Avatar entry={king} size={104} />
+            ) : (
+              <span className="flex h-[104px] w-[104px] items-center justify-center rounded-full bg-black/15 text-4xl" style={{ boxShadow: `0 0 0 3px ${INK}` }}>
+                🏴‍☠️
+              </span>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-xs font-black uppercase tracking-[0.2em] opacity-70">Kaizoku-Ō</span>
+            <p className={`block ${display.className} text-3xl leading-none sm:text-4xl`}>Rey de los Piratas</p>
+            {king ? (
+              <p className={`block ${display.className} truncate text-2xl leading-tight`}>@{king.username}</p>
+            ) : (
+              <p className={`block ${display.className} text-2xl leading-tight opacity-70`}>El trono quedó vacío… ¿serás tú?</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Los Cuatro Emperadores */}
+      <div className="flex flex-col gap-3">
+        <p className={`block ${display.className} text-2xl leading-none`}>Los Cuatro Emperadores · Yonko</p>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {seats.map((entry, i) =>
+            entry ? (
+              <div
+                key={entry.username}
+                className="shop-rise flex flex-col items-center gap-3 rounded-2xl p-4 text-center"
+                style={{ background: RED, boxShadow: sticker(5), animationDelay: `${80 + i * 60}ms` }}
+              >
+                <Avatar entry={entry} size={64} />
+                <div className="flex w-full min-w-0 flex-col gap-0.5">
+                  <p className={`block ${display.className} truncate text-lg leading-tight`}>@{entry.username}</p>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-white/80">Yonko</span>
+                </div>
+              </div>
+            ) : (
+              <div
+                key={`free-${i}`}
+                className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-white/25 p-4 text-center"
+              >
+                <span className="text-3xl opacity-60" aria-hidden>
+                  ⚓
+                </span>
+                <p className={`block ${display.className} text-lg leading-tight text-white/70`}>Lugar libre</p>
+                <span className="text-[11px] font-black uppercase tracking-wider text-white/45">¿Serás tú?</span>
+              </div>
+            )
+          )}
+        </div>
+      </div>
+
+      <p className="block text-center text-xs font-black uppercase tracking-wider text-white/50">
+        {weekLabel(ranking.weekStart)} · el lunes sale el nuevo
+      </p>
     </div>
   );
 }

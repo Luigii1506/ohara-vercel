@@ -10,6 +10,7 @@ import {
   splitIdentity,
 } from "@/lib/customers";
 import { customerProfile, updateCustomerMuse } from "@/lib/customers/profile";
+import { setCustomerBirthday } from "@/lib/customers/birthdays";
 import { addVip, OrderQueueError, removeVip } from "@/lib/live-stream/orderQueue";
 import { pushOverlayState } from "@/lib/live-stream/overlayPush";
 
@@ -20,6 +21,7 @@ import { pushOverlayState } from "@/lib/live-stream/overlayPush";
  *   GET                                         la ficha (con `id` vigente: tras unir, el de destino)
  *   POST { op: "notes", notes }                 notas privadas
  *   POST { op: "rename", name }
+ *   POST { op: "birthday", birthday }           cumpleaños { month, day } o null (borrar); manda sobre el chat
  *   POST { op: "merge", into }                  «Es la misma persona» (este pasa a `into`)
  *   POST { op: "split", key }                   separar una cuenta
  *   POST { op: "vip", on, until? }              VIP en su cuenta de Palmstreet
@@ -51,6 +53,16 @@ export async function POST(request: NextRequest, { params }: { params: { ref: st
       case "notes":
         await setCustomerNotes(id, body.notes);
         return NextResponse.json({ ok: true, id });
+      case "birthday": {
+        // { birthday: { month, day } } o { birthday: null } (borrar). Lo del dueño manda sobre el chat.
+        const b = body.birthday as { month?: unknown; day?: unknown } | null | undefined;
+        try {
+          await setCustomerBirthday(id, b ?? null);
+        } catch (error) {
+          return bad(error instanceof Error ? error.message : "Fecha inválida");
+        }
+        return NextResponse.json({ ok: true, id });
+      }
       case "rename":
         await renameCustomer(id, body.name);
         return NextResponse.json({ ok: true, id });

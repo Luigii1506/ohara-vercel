@@ -60,7 +60,7 @@ import { getLiveOverlayPreviewToken, getLiveOverlayToken } from "@/lib/live-over
  *   POST { op: "videos_enabled", enabled }
  *   POST { op: "layout", layout: { mode: "full"|"band", top, height, fit: "wide"|"window", focus, onlyOnSale } }
  *   GET ?tests=1               → fila de compras de prueba (pestaña Overlay)
- *   POST { op: "test_buy", poolId, buyers, packs, tier: random|normal|good|hit|empty, obs }
+ *   POST { op: "test_buy", poolId, buyers, packs, tier: random|normal|good|hit|empty, obs, card?: { code, name, alternateArt } }
  *        compras falsas: vista previa (y OBS con obs: true); no tocan pool, ventas ni Palmstreet
  *   POST { op: "test_clear" }  borra las pruebas
  */
@@ -210,6 +210,7 @@ export async function POST(request: NextRequest) {
           packs: body.packs,
           tier: body.tier,
           obs: body.obs === true,
+          card: body.card,
         });
         result = out;
         overlay = out.obs; // OBS solo si la prueba también va allá

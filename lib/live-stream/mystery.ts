@@ -1148,7 +1148,6 @@ export async function addMysteryProduct(
   const valueMxn = Math.round(Number(input.valueMxn));
   const qty = Math.trunc(Number(input.quantity));
   if (name.length < 2) throw new MysteryError("Escribe el nombre (p. ej. «Sobre OP-13»)");
-  if (!code) throw new MysteryError("Escribe el código corto (p. ej. OP13)");
   if (!/^https:\/\/\S+$/i.test(imageUrl)) throw new MysteryError("La imagen debe ser un link https");
   if (!(valueMxn > 0 && valueMxn <= 100_000)) throw new MysteryError("Pon el valor en pesos");
   if (!(qty >= 1 && qty <= 200)) throw new MysteryError("Cantidad entre 1 y 200");
@@ -1723,15 +1722,26 @@ type TestCard = {
 };
 
 /** Cartas para las pruebas: las del pool (sin tocarlas) o, si está vacío, unas del catálogo. */
-async function testCardsFor(pool: { id: number; priceMxn: number }): Promise<TestCard[]> {
+/** La carta que el dueño eligió para la prueba (pestaña Overlay → «Elegir carta»). */
+type TestPick = { code: string; name: string; alternateArt: string | null };
+
+const testPickOf = (value: unknown): TestPick | null => {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v.code !== "string" || typeof v.name !== "string" || !v.code.trim() || !v.name.trim()) return null;
+  return { code: v.code.slice(0, 40), name: v.name.slice(0, 200), alternateArt: typeof v.alternateArt === "string" ? v.alternateArt.slice(0, 80) : null };
+};
+
+async function testCardsFor(pool: { id: number; priceMxn: number }, only?: TestPick | null): Promise<TestCard[]> {
   const rate = await getUsdMxnRate()
     .then((r) => r.rate)
     .catch(() => null);
   const inPool = await prisma.mysteryPoolCard.findMany({
-    where: { poolId: pool.id },
+    where: { poolId: pool.id, ...(only ? { code: only.code, name: only.name, alternateArt: only.alternateArt } : {}) },
     select: { cardId: true, name: true, code: true, imageUrl: true, rarity: true, alternateArt: true, valueMxn: true },
-    take: 400,
+    take: only ? 1 : 400,
   });
+  if (only && !inPool.length) throw new MysteryError("Esa carta ya no está en el pool", 404);
   type Row = Omit<TestCard, "tier" | "valueMxn"> & { cardId: number | null; manual: number | null };
   let rows: Row[] = [];
   let prices = new Map<number, number>();
@@ -1775,12 +1785,21 @@ async function pruneMysteryTests() {
  * overlay de OBS, detrás de lo real). No sacan cartas del pool, no crean
  * órdenes, no salen en Ventas, Resultados, Empaque ni salud.
  */
-export async function createMysteryTestPurchases(input: { poolId: number; buyers?: unknown; packs?: unknown; tier?: unknown; obs?: unknown }) {
+export async function createMysteryTestPurchases(input: {
+  poolId: number;
+  buyers?: unknown;
+  packs?: unknown;
+  tier?: unknown;
+  obs?: unknown;
+  /** Una carta exacta del pool (sale con su nivel real): 1 compra de 1 sobre. */
+  card?: unknown;
+}) {
   const clamp = (v: unknown, max: number) => Math.min(max, Math.max(1, Math.trunc(Number(v ?? 1)) || 1));
-  const buyers = clamp(input.buyers, 10);
-  const packs = clamp(input.packs, 10);
+  const chosen = testPickOf(input.card);
+  const buyers = chosen ? 1 : clamp(input.buyers, 10);
+  const packs = chosen ? 1 : clamp(input.packs, 10);
   if (buyers * packs > 30) throw new MysteryError("Máximo 30 sobres por prueba");
-  const tier = TEST_TIERS.includes(input.tier as MysteryTestTier) ? (input.tier as MysteryTestTier) : "random";
+  const tier = chosen ? "random" : TEST_TIERS.includes(input.tier as MysteryTestTier) ? (input.tier as MysteryTestTier) : "random";
   const obs = input.obs === true;
   const pool = await prisma.mysteryPool.findUnique({ where: { id: input.poolId }, select: { id: true, priceMxn: true } });
   if (!pool) throw new MysteryError("Ese pool no existe", 404);
@@ -1795,7 +1814,7 @@ export async function createMysteryTestPurchases(input: { poolId: number; buyers
   }
   await pruneMysteryTests();
 
-  const [settings, cards] = await Promise.all([getMysterySettings(), tier === "empty" ? Promise.resolve([]) : testCardsFor(pool)]);
+  const [settings, cards] = await Promise.all([getMysterySettings(), tier === "empty" ? Promise.resolve([]) : testCardsFor(pool, chosen)]);
   if (tier !== "empty" && !cards.length) throw new MysteryError("No encontré cartas para la prueba", 409);
   const products = cards.filter((c) => isMysteryProduct(c));
   if (tier === "product" && !products.length)

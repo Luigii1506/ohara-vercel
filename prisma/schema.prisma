@@ -2504,6 +2504,14 @@ model Customer {
   ownerNotes   String?
   /// Se unió a otro cliente: sus identidades ya se movieron; queda para redirigir enlaces viejos.
   mergedIntoId Int?
+  /// Cumpleaños: solo día y mes (el año nunca). Ver lib/customers/birthday.ts.
+  birthMonth     Int?
+  birthDay       Int?
+  /// "chat" (lo dijo en el chat; lo último que dijo manda) | "owner" (lo puso el dueño; el chat ya no lo cambia).
+  birthdaySource String?
+  /// El mensaje de donde salió (sin el año, tal cual lo escribió) y cuándo.
+  birthdayText   String?
+  birthdayAt     DateTime?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
   identities   CustomerIdentity[]

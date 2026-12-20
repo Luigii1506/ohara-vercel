@@ -23,6 +23,7 @@ const SYSTEM = [
   "Actualiza el perfil anterior con los mensajes nuevos: conserva lo que siga siendo cierto, corrige lo que cambió, quita lo débil. Respeta los límites de cada lista.",
   "Cada dato (facts) y momento (moments) lleva el #id del mensaje de donde sale. Si no hay evidencia, no lo pongas.",
   "Si casi no hay información útil, deja el perfil corto; está bien.",
+  "El cumpleaños NO va en el perfil (ni en facts ni en avoid): Ohara lo guarda aparte y le dice al asistente cuándo felicitar.",
   SAFETY_RULES,
 ].join("\n\n");
 

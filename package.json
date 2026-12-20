@@ -34,6 +34,7 @@
     "sync:sequences": "node scripts/sync-sequences.js",
     "live-assistant:backfill": "tsx --tsconfig tsconfig.scripts.json scripts/live-assistant-backfill.ts",
     "customers:backfill": "tsx --tsconfig tsconfig.scripts.json scripts/customers-backfill.ts",
+    "customers:birthdays": "tsx --tsconfig tsconfig.scripts.json scripts/customers-birthdays.ts",
     "postal:import": "tsx --tsconfig tsconfig.scripts.json scripts/postal-import.ts",
     "palmstreet:import-orders": "tsx --tsconfig tsconfig.scripts.json scripts/palmstreet-import-orders.ts",
     "shipping:import-contacts": "tsx --tsconfig tsconfig.scripts.json scripts/shipping-import-contacts.ts",

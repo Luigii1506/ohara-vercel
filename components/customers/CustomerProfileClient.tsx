@@ -40,10 +40,12 @@ import {
   StudioInput,
   StudioPage,
   StudioSearchInput,
+  StudioSelect,
   StudioTabs,
   StudioTextarea,
 } from "@/components/studio/ui";
 import type { CustomerProfile } from "@/lib/customers/profile";
+import { birthdaySoon, MONTH_NAMES, validBirthday } from "@/lib/customers/birthday";
 import { streetIncomplete } from "@/lib/shipping/address";
 
 /**
@@ -171,6 +173,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
           {/* Columna izquierda: ficha + notas privadas */}
           <div className="flex flex-col gap-4 lg:sticky lg:top-4">
             <Hero profile={profile} busy={busy} act={act} onMerge={() => setMerging(true)} />
+            <BirthdayCard key={`b-${profile.id}`} birthday={profile.birthday} busy={busy} act={act} />
             <Notes key={profile.id} initial={profile.ownerNotes ?? ""} onSave={(notes) => act({ op: "notes", notes })} />
           </div>
 
@@ -373,6 +376,99 @@ function MenuButton({ children, onClick }: { children: React.ReactNode; onClick:
 }
 
 // ─── Notas privadas ───────────────────────────────────────────────────────
+
+/**
+ * Cumpleaños (solo día y mes). Llega solo cuando lo dice en el chat («mi cumpleaños es el …»); aquí se corrige o se
+ * pone a mano y eso manda sobre el chat. Se guarda al elegir (sin botón). Muse lo usa para felicitar.
+ */
+function BirthdayCard({
+  birthday,
+  busy,
+  act,
+}: {
+  birthday: NonNullable<CustomerProfile>["birthday"];
+  busy: boolean;
+  act: (payload: Record<string, unknown>) => Promise<boolean>;
+}) {
+  const [day, setDay] = useState(birthday ? String(birthday.day) : "");
+  const [month, setMonth] = useState(birthday ? String(birthday.month) : "");
+  useEffect(() => {
+    setDay(birthday ? String(birthday.day) : "");
+    setMonth(birthday ? String(birthday.month) : "");
+  }, [birthday]);
+  const save = (d: string, m: string) => {
+    if (!d || !m) return;
+    if (birthday && Number(d) === birthday.day && Number(m) === birthday.month) return;
+    if (!validBirthday(Number(m), Number(d))) return;
+    void act({ op: "birthday", birthday: { day: Number(d), month: Number(m) } });
+  };
+  const soon = birthday ? birthdaySoon(birthday, new Date(), 30) : null;
+  const invalid = Boolean(day && month && !validBirthday(Number(month), Number(day)));
+  const said = birthday?.at
+    ? new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" }).format(new Date(birthday.at)).replace(".", "")
+    : null;
+
+  return (
+    <StudioCard className="flex flex-col gap-2.5 p-4">
+      <span className="flex items-center justify-between gap-2 text-xs font-semibold text-zinc-900">
+        <span>🎂 Cumpleaños</span>
+        {soon ? <StudioBadge tone={soon === "hoy" ? "success" : "info"}>{soon === "hoy" ? "¡Hoy!" : soon}</StudioBadge> : null}
+      </span>
+      <div className="flex items-center gap-2">
+        <StudioSelect
+          controlSize="sm"
+          value={day}
+          disabled={busy}
+          aria-label="Día"
+          className="w-20"
+          onChange={(e) => {
+            setDay(e.target.value);
+            save(e.target.value, month);
+          }}
+        >
+          <option value="">Día</option>
+          {Array.from({ length: 31 }, (_, i) => (
+            <option key={i + 1} value={i + 1}>
+              {i + 1}
+            </option>
+          ))}
+        </StudioSelect>
+        <StudioSelect
+          controlSize="sm"
+          value={month}
+          disabled={busy}
+          aria-label="Mes"
+          className="min-w-0 flex-1"
+          onChange={(e) => {
+            setMonth(e.target.value);
+            save(day, e.target.value);
+          }}
+        >
+          <option value="">Mes</option>
+          {MONTH_NAMES.map((name, i) => (
+            <option key={name} value={i + 1}>
+              {name}
+            </option>
+          ))}
+        </StudioSelect>
+        {birthday ? (
+          <StudioButton size="sm" variant="ghost" disabled={busy} onClick={() => void act({ op: "birthday", birthday: null })}>
+            Quitar
+          </StudioButton>
+        ) : null}
+      </div>
+      <span className="text-[11px] leading-snug text-zinc-500">
+        {invalid
+          ? "Esa fecha no existe."
+          : birthday?.source === "chat" && birthday.text
+            ? `Lo dijo en el chat${said ? ` el ${said}` : ""}: «${birthday.text}»`
+            : birthday
+              ? "Lo pusiste tú: el chat ya no lo cambia."
+              : "Sin fecha. Se llena solo cuando escribe en el chat «mi cumpleaños es el …»."}
+      </span>
+    </StudioCard>
+  );
+}
 
 function Notes({ initial, onSave }: { initial: string; onSave: (notes: string) => Promise<boolean> }) {
   const [value, setValue] = useState(initial);

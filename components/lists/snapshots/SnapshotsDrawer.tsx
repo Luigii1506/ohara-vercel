@@ -1,11 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Camera, Loader2, Trash2, Eye } from "lucide-react";
-import BaseDrawer from "@/components/ui/BaseDrawer";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Camera, Loader2, Trash2, Eye, History } from "lucide-react";
 import { toast } from "react-toastify";
+import { cn } from "@/lib/utils";
+import { Button, EmptyState, ResponsiveModal, Skeleton } from "@/components/oh";
 import type { UserListSnapshot } from "@/types";
 
 interface SnapshotsDrawerProps {
@@ -113,138 +112,150 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
   const busy = creating || deletingId !== null;
 
   return (
-    <BaseDrawer
-      isOpen={isOpen}
-      onClose={() => !busy && onClose()}
-      preventClose={busy}
-      desktopModal
-      desktopMaxWidth="max-w-md"
-      maxHeight="70vh"
+    <ResponsiveModal
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+      title="Snapshots"
+      description={listName}
+      size="md"
     >
-      {/* onPointerDown stopPropagation: evita que BaseDrawer capture el
-          puntero para su gesto de "arrastrar para cerrar" y se robe los
-          clicks en los botones de este drawer (ver CardPreviewDialog). */}
-      <div onPointerDown={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-white">
-            <Camera className="h-4.5 w-4.5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="truncate text-base font-bold text-slate-900">
-              Snapshots
-            </h3>
-            <p className="truncate text-xs text-slate-500">{listName}</p>
-          </div>
+      <div className="flex flex-col gap-4">
+        {/* Crear: nota opcional + botón. Celular: apilados; escritorio: en una fila. */}
+        <div className="flex flex-col gap-2.5 rounded-2xl border border-oh-border bg-oh-muted/60 p-3.5 md:flex-row md:items-center">
+          <input
+            value={labelInput}
+            onChange={(e) => setLabelInput(e.target.value)}
+            placeholder="Nota (opcional), ej. Antes de la feria"
+            className={INPUT}
+          />
+          <Button
+            onClick={handleCreateSnapshot}
+            disabled={creating}
+            className="shrink-0"
+          >
+            {creating ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            ) : (
+              <Camera className="h-4 w-4" aria-hidden />
+            )}
+            Crear snapshot
+          </Button>
         </div>
 
-        <div className="max-h-[55vh] overflow-y-auto px-4 py-4">
-          <div className="mb-4 flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <Input
-              value={labelInput}
-              onChange={(e) => setLabelInput(e.target.value)}
-              placeholder="Nota (opcional), ej. Antes de la feria"
-              className="flex-1"
-            />
-            <Button
-              onClick={handleCreateSnapshot}
-              disabled={creating}
-              className="shrink-0 bg-slate-900 text-white hover:bg-slate-800"
-            >
-              {creating ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                "Crear snapshot"
-              )}
-            </Button>
+        {currentSnapshotId != null && (
+          <button
+            type="button"
+            onClick={() => {
+              onSelectSnapshot(null);
+              onClose();
+            }}
+            className="oh-press flex min-h-12 w-full items-center gap-2.5 rounded-2xl bg-oh-ok-soft px-4 text-left text-sm font-semibold text-oh-ok"
+          >
+            <Eye className="h-4 w-4 shrink-0" aria-hidden />
+            Volver a la vista actual (en vivo)
+          </button>
+        )}
+
+        {loading ? (
+          <div className="flex flex-col gap-2" aria-busy>
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Skeleton key={i} className="h-[76px] w-full rounded-2xl" />
+            ))}
           </div>
-
-          {currentSnapshotId != null && (
-            <button
-              type="button"
-              onClick={() => {
-                onSelectSnapshot(null);
-                onClose();
-              }}
-              className="mb-2 flex w-full items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-left text-sm font-semibold text-emerald-700 hover:bg-emerald-100"
-            >
-              <Eye className="h-4 w-4" />
-              Volver a la vista actual (en vivo)
-            </button>
-          )}
-
-          {loading ? (
-            <div className="flex h-32 items-center justify-center">
-              <Loader2 className="h-5 w-5 animate-spin text-slate-300" />
-            </div>
-          ) : snapshots.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-400">
-              Aún no hay snapshots. Crea uno para empezar a llevar el
-              historial de esta carpeta.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {snapshots.map((s) => (
-                <div
+        ) : snapshots.length === 0 ? (
+          <EmptyState
+            icon={<History className="h-6 w-6" aria-hidden />}
+            title="Aún no hay snapshots"
+            description="Crea uno para empezar a llevar el historial de esta carpeta."
+            className="py-10"
+          />
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {snapshots.map((s, index) => {
+              const active = s.id === currentSnapshotId;
+              return (
+                <li
                   key={s.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => {
-                    onSelectSnapshot(s.id);
-                    onClose();
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
+                  className="oh-rise"
+                  style={{ "--i": index } as React.CSSProperties}
+                >
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-current={active ? "true" : undefined}
+                    onClick={() => {
                       onSelectSnapshot(s.id);
                       onClose();
-                    }
-                  }}
-                  className={`w-full cursor-pointer rounded-xl border p-3 text-left transition-colors ${
-                    s.id === currentSnapshotId
-                      ? "border-slate-900 bg-slate-50"
-                      : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-slate-900">
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        onSelectSnapshot(s.id);
+                        onClose();
+                      }
+                    }}
+                    className={cn(
+                      "oh-press flex w-full cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+                      active
+                        ? "border-transparent bg-oh-gold-soft"
+                        : "border-oh-border bg-oh-surface hover:border-oh-ink/30"
+                    )}
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span
+                        className={cn(
+                          "truncate text-[15px] font-semibold",
+                          active ? "text-oh-gold-ink" : "text-oh-ink"
+                        )}
+                      >
                         {s.label || formatDate(s.createdAt)}
-                      </p>
+                      </span>
                       {s.label && (
-                        <p className="text-xs text-slate-400">
+                        <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">
                           {formatDate(s.createdAt)}
-                        </p>
+                        </span>
                       )}
+                      <span className="flex flex-wrap gap-x-3 gap-y-0.5 font-oh-mono text-xs tabular-nums text-oh-subtle">
+                        <span>{s.totalCards} cartas</span>
+                        <span>{s.totalUnique} únicas</span>
+                        <span className="text-oh-ok">
+                          {s.soldCount} vendidas ·{" "}
+                          {formatCurrency(s.soldValue, s.currency)}
+                        </span>
+                      </span>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <p className="text-sm font-bold text-slate-700">
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="font-oh-mono text-[15px] font-semibold tabular-nums text-oh-gold-ink">
                         {formatCurrency(s.totalValue, s.currency)}
-                      </p>
+                      </span>
                       <button
+                        type="button"
                         onClick={(e) => handleDelete(e, s.id)}
                         disabled={deletingId === s.id}
-                        className="rounded-full p-1 text-rose-400 hover:bg-rose-50 hover:text-rose-600"
+                        aria-label="Eliminar snapshot"
                         title="Eliminar snapshot"
+                        className="oh-press -mr-2 flex h-10 w-10 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live disabled:opacity-45"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        {deletingId === s.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                        ) : (
+                          <Trash2 className="h-4 w-4" aria-hidden />
+                        )}
                       </button>
                     </div>
                   </div>
-                  <div className="mt-1.5 flex gap-3 text-xs text-slate-500">
-                    <span>{s.totalCards} cartas</span>
-                    <span>{s.totalUnique} únicas</span>
-                    <span className="text-emerald-600">
-                      {s.soldCount} vendidas ·{" "}
-                      {formatCurrency(s.soldValue, s.currency)}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
-    </BaseDrawer>
+    </ResponsiveModal>
   );
 };
+
+const INPUT =
+  "h-12 w-full min-w-0 flex-1 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
 
 export default SnapshotsDrawer;

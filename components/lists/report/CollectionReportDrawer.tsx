@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { Button } from "@/components/ui/button";
-import { X, Check, FileDown, DollarSign, AlertCircle } from "lucide-react";
+import { Check, FileDown, DollarSign, AlertCircle, Loader2 } from "lucide-react";
 import { showSuccessToast, showErrorToast } from "@/lib/toastify";
-import BaseDrawer from "@/components/ui/BaseDrawer";
+import { Badge, Button, Dialog, Segmented, Sheet } from "@/components/oh";
 import type { CollectionReportData, ReportConditionFilter } from "@/types";
 
 const CONDITION_OPTIONS: { value: ReportConditionFilter; label: string }[] = [
@@ -12,57 +11,6 @@ const CONDITION_OPTIONS: { value: ReportConditionFilter; label: string }[] = [
   { value: "Lightly Played", label: "Lightly Played" },
   { value: "Combined", label: "Combinado" },
 ];
-
-// Simple Modal wrapper for desktop (avoids drag handler issues)
-const DesktopModal: React.FC<{
-  isOpen: boolean;
-  onClose: () => void;
-  children: React.ReactNode;
-  preventClose?: boolean;
-}> = ({ isOpen, onClose, children, preventClose }) => {
-  const [shouldRender, setShouldRender] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    if (isOpen) {
-      setShouldRender(true);
-      setTimeout(() => setIsVisible(true), 10);
-      document.body.style.overflow = "hidden";
-    } else {
-      setIsVisible(false);
-      setTimeout(() => setShouldRender(false), 300);
-      document.body.style.overflow = "";
-    }
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
-
-  if (!shouldRender) return null;
-
-  return (
-    <>
-      {/* Backdrop */}
-      <div
-        className={`fixed inset-0 z-[9999] bg-black/50 backdrop-blur-sm transition-opacity duration-300 ${
-          isVisible ? "opacity-100" : "opacity-0"
-        }`}
-        onClick={() => !preventClose && onClose()}
-      />
-      {/* Modal */}
-      <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4 pointer-events-none">
-        <div
-          className={`w-full max-w-lg bg-white rounded-2xl shadow-2xl pointer-events-auto transition-all duration-300 ${
-            isVisible ? "opacity-100 scale-100" : "opacity-0 scale-95"
-          }`}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {children}
-        </div>
-      </div>
-    </>
-  );
-};
 
 // Declare jsPDF type for window
 declare global {
@@ -893,245 +841,220 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
 
   const isLoading = status === "fetching" || status === "generating";
 
+  const conditionLabel = (value: ReportConditionFilter) =>
+    value === "Combined" ? "Combined (all conditions)" : value;
+
   // Content shared between mobile and desktop
   const content = (
-    <div className="pt-3">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 pb-2">
-        <h2 className="text-xl font-bold text-slate-900">Collection Report</h2>
-        <button
-          onClick={handleClose}
-          disabled={isLoading}
-          className="p-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors disabled:opacity-50"
-        >
-          <X className="h-5 w-5" />
-        </button>
+    <div className="flex flex-col gap-5">
+      {/* Lista */}
+      <div className="flex min-w-0 items-center gap-2 self-start rounded-full bg-oh-muted px-3 py-1.5">
+        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-oh-subtle">List</span>
+        <span className="min-w-0 truncate text-sm font-semibold text-oh-ink">{listName}</span>
       </div>
 
-      {/* Stats Bar */}
-      <div className="px-4 pb-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1.5 rounded-lg">
-            <span className="text-xs font-semibold text-slate-500">List</span>
-            <span className="text-sm font-bold text-slate-900 truncate max-w-[180px] sm:max-w-none">
-              {listName}
+      {/* Idle state */}
+      {status === "idle" && (
+        <div className="oh-rise flex flex-col gap-5 md:grid md:grid-cols-[1fr_1.1fr] md:items-start md:gap-8">
+          <div className="flex flex-col gap-3">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink">
+              <DollarSign className="h-7 w-7" aria-hidden />
             </span>
+            <h3 className="font-oh-display text-2xl leading-tight text-oh-ink">
+              Reporte de valor
+            </h3>
+            <p className="text-[15px] leading-relaxed text-oh-subtle">
+              Un PDF con 3 precios de referencia por carta (mezcla de ventas
+              recientes, Listed Median y Market Price) y una tabla del
+              120%&nbsp;→&nbsp;50% para toda la carpeta.
+            </p>
+          </div>
+
+          {/* Condition selector */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-4">
+            <span className="text-xs font-semibold text-oh-subtle">
+              Condición de las ventas (promedio de ventas recientes)
+            </span>
+            <Segmented<ReportConditionFilter>
+              ariaLabel="Condición de las ventas"
+              value={selectedCondition}
+              onChange={setSelectedCondition}
+              full
+              size="sm"
+              options={CONDITION_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+              }))}
+            />
+            <p className="text-xs leading-relaxed text-oh-subtle">
+              Filtra el promedio de ventas recientes y el precio «Low Listed»
+              (solo vendedores Gold Star, calificación ≥ 99.5 %) que usa «Avg + Low
+              Blend». Con Near Mint o Lightly Played, una carta sin vendedor Gold
+              Star en esa condición sale «N/A» en vez de mezclar el precio de otra
+              condición. Listed Median y Market Price siempre son el total de
+              TCGPlayer (todas las condiciones y vendedores).
+            </p>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Content */}
-      <div className="px-4 pb-6">
-        {/* Idle state */}
-        {status === "idle" && (
-          <div className="text-center py-8">
-            <div className="w-20 h-20 mx-auto bg-amber-100 rounded-full flex items-center justify-center mb-4">
-              <DollarSign className="w-10 h-10 text-amber-600" />
-            </div>
-            <h3 className="text-lg font-semibold text-slate-900 mb-2">
-              Generate Valuation Report
-            </h3>
-            <p className="text-sm text-slate-500 mb-6 max-w-xs mx-auto">
-              Create a professional PDF with 3 reference prices per card
-              (recent sales blend, listed median, market price) and a
-              120%&nbsp;→&nbsp;50% reference table for the whole collection.
-            </p>
-
-            {/* Condition selector */}
-            <div className="mb-6 text-left max-w-xs mx-auto">
-              <label className="text-xs font-semibold text-slate-500 mb-2 block">
-                Sales condition (recent sales average)
-              </label>
-              <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl">
-                {CONDITION_OPTIONS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setSelectedCondition(opt.value)}
-                    className={`flex-1 text-xs font-semibold py-2 rounded-lg transition-colors ${
-                      selectedCondition === opt.value
-                        ? "bg-white text-amber-600 shadow-sm"
-                        : "text-slate-500 hover:text-slate-700"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              <p className="text-[11px] text-slate-400 mt-2">
-                Filters the recent-sales average and the "Low Listed" price
-                (Gold Star sellers only, feedback ≥ 99.5%) used in "Avg + Low
-                Blend" — if picking Near Mint or Lightly Played, a card with
-                no Gold Star seller in that exact condition shows "N/A"
-                instead of mixing in a different condition's price. Listed
-                Median and Market Price stay TCGPlayer's aggregate (all
-                conditions/sellers) either way.
-              </p>
-            </div>
-
-            <Button
-              onClick={generateReport}
-              className="w-full h-12 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl"
-            >
-              <FileDown className="w-5 h-5 mr-2" />
-              Generate Report
-            </Button>
-            <p className="text-xs text-slate-400 mt-3">
-              This may take a few moments depending on the number of cards.
-            </p>
-          </div>
-        )}
-
-        {/* Loading state */}
-        {isLoading && (
-          <div className="text-center py-8">
-            <div className="w-20 h-20 mx-auto mb-4 relative">
-              <div className="absolute inset-0 border-4 border-amber-100 rounded-full" />
-              <div
-                className="absolute inset-0 border-4 border-amber-500 rounded-full animate-spin"
-                style={{
-                  borderTopColor: "transparent",
-                  borderRightColor: "transparent",
-                }}
-              />
-            </div>
-            <h3 className="text-lg font-semibold text-slate-900 mb-2">
+      {/* Loading state */}
+      {isLoading && (
+        <div className="oh-fade flex flex-col items-center gap-4 py-8 text-center" aria-live="polite">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink">
+            <Loader2 className="h-7 w-7 animate-spin" aria-hidden />
+          </span>
+          <div className="flex flex-col gap-1">
+            <h3 className="font-oh-display text-2xl leading-tight text-oh-ink">
               {status === "fetching"
-                ? "Fetching Sales Data..."
-                : "Generating PDF..."}
+                ? "Leyendo ventas…"
+                : "Armando el PDF…"}
             </h3>
-            <p className="text-sm text-slate-500 mb-4">{progress.message}</p>
-            {progress.total > 0 && progress.phase !== "fetching" && (
-              <div className="max-w-xs mx-auto">
-                <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-amber-500 transition-all duration-300"
-                    style={{
-                      width: `${(progress.current / progress.total) * 100}%`,
-                    }}
-                  />
-                </div>
-                <p className="text-xs text-slate-400 mt-2">
-                  {progress.current} / {progress.total}
-                </p>
-              </div>
-            )}
+            <p className="text-sm text-oh-subtle">{progress.message}</p>
           </div>
-        )}
-
-        {/* Ready state */}
-        {status === "ready" && reportData && (
-          <div className="text-center py-6">
-            <div className="w-20 h-20 mx-auto bg-green-100 rounded-full flex items-center justify-center mb-4">
-              <Check className="w-10 h-10 text-green-600" />
-            </div>
-            <h3 className="text-lg font-semibold text-slate-900 mb-1">
-              Report Ready!
-            </h3>
-            <p className="text-xs font-semibold text-amber-600 mb-3">
-              {reportData.condition === "Combined"
-                ? "Combined (all conditions)"
-                : reportData.condition}
-            </p>
-
-            {/* Quick stats */}
-            <div className="bg-slate-50 rounded-xl p-4 mb-4 text-left">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-xs text-slate-500">Cards</p>
-                  <p className="text-lg font-bold text-slate-900">
-                    {reportData.totalQuantity}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500">Avg + Low Blend</p>
-                  <p className="text-lg font-bold text-green-600">
-                    {formatCurrency(reportData.totalBlended)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500">Listed Median</p>
-                  <p className="text-lg font-bold text-amber-600">
-                    {formatCurrency(reportData.totalMidPrice)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-slate-500">Market Price</p>
-                  <p className="text-lg font-bold text-orange-600">
-                    {formatCurrency(reportData.totalMarketPrice)}
-                  </p>
-                </div>
+          {progress.total > 0 && progress.phase !== "fetching" && (
+            <div className="flex w-full max-w-sm flex-col gap-2">
+              <div
+                className="h-2 overflow-hidden rounded-full bg-oh-muted"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={progress.total}
+                aria-valuenow={progress.current}
+              >
+                <div
+                  className="h-full rounded-full bg-oh-gold transition-all duration-300"
+                  style={{
+                    width: `${(progress.current / progress.total) * 100}%`,
+                  }}
+                />
               </div>
-              <p className="text-[11px] text-slate-400 mt-3">
-                Full 120%&nbsp;→&nbsp;50% reference table is on the PDF cover
-                page.
+              <p className="font-oh-mono text-xs tabular-nums text-oh-subtle">
+                {progress.current} / {progress.total}
               </p>
             </div>
+          )}
+        </div>
+      )}
 
-            <div className="space-y-3">
-              <Button
-                onClick={downloadPDF}
-                className="w-full h-12 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl"
-              >
-                <FileDown className="w-5 h-5 mr-2" />
-                Download PDF Report
-              </Button>
-
-              <Button
-                onClick={resetState}
-                variant="ghost"
-                className="w-full h-10 text-slate-500 text-sm"
-              >
-                Generate Again
-              </Button>
+      {/* Ready state */}
+      {status === "ready" && reportData && (
+        <div className="oh-rise flex flex-col gap-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-oh-ok-soft text-oh-ok">
+              <Check className="h-6 w-6" aria-hidden />
+            </span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <h3 className="font-oh-display text-2xl leading-tight text-oh-ink">
+                ¡Reporte listo!
+              </h3>
+              <Badge tone="gold" className="self-start">
+                {conditionLabel(reportData.condition)}
+              </Badge>
             </div>
           </div>
-        )}
 
-        {/* Error state */}
-        {status === "error" && (
-          <div className="text-center py-8">
-            <div className="w-20 h-20 mx-auto bg-red-100 rounded-full flex items-center justify-center mb-4">
-              <AlertCircle className="w-10 h-10 text-red-600" />
-            </div>
-            <h3 className="text-lg font-semibold text-slate-900 mb-2">Error</h3>
-            <p className="text-sm text-red-500 mb-6 max-w-xs mx-auto">
-              {error || "An error occurred while generating the report."}
-            </p>
-            <Button
-              onClick={generateReport}
-              className="w-full h-12 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-xl"
-            >
-              Try Again
-            </Button>
-          </div>
-        )}
-      </div>
+          {/* Quick stats */}
+          <dl className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+            {[
+              { label: "Cartas", value: String(reportData.totalQuantity), gold: false },
+              { label: "Avg + Low Blend", value: formatCurrency(reportData.totalBlended), gold: true },
+              { label: "Listed Median", value: formatCurrency(reportData.totalMidPrice), gold: true },
+              { label: "Market Price", value: formatCurrency(reportData.totalMarketPrice), gold: true },
+            ].map((stat, index) => (
+              <div
+                key={stat.label}
+                className="oh-rise flex flex-col gap-1 rounded-2xl border border-oh-border bg-oh-surface p-3.5"
+                style={{ "--i": index } as React.CSSProperties}
+              >
+                <dt className="text-xs text-oh-subtle">{stat.label}</dt>
+                <dd
+                  className={`font-oh-mono text-lg font-semibold tabular-nums ${
+                    stat.gold ? "text-oh-gold-ink" : "text-oh-ink"
+                  }`}
+                >
+                  {stat.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-xs text-oh-subtle">
+            La tabla completa del 120%&nbsp;→&nbsp;50% va en la portada del PDF.
+          </p>
+        </div>
+      )}
+
+      {/* Error state */}
+      {status === "error" && (
+        <div className="oh-rise flex flex-col items-center gap-3 py-8 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-live-soft text-oh-live">
+            <AlertCircle className="h-7 w-7" aria-hidden />
+          </span>
+          <h3 className="font-oh-display text-2xl leading-tight text-oh-ink">Error</h3>
+          <p className="max-w-sm text-sm text-oh-live">
+            {error || "No se pudo armar el reporte."}
+          </p>
+        </div>
+      )}
     </div>
   );
 
-  // Use DesktopModal on desktop, BaseDrawer on mobile
+  // Botón principal abajo (fijo en la hoja / pie del diálogo), según el estado.
+  const footer =
+    status === "idle" ? (
+      <div className="flex flex-col gap-2">
+        <Button size="lg" block onClick={generateReport}>
+          <FileDown className="h-5 w-5" aria-hidden />
+          Generar reporte
+        </Button>
+        <p className="text-center text-xs text-oh-subtle">
+          Puede tardar un poco según cuántas cartas tenga la carpeta.
+        </p>
+      </div>
+    ) : status === "ready" && reportData ? (
+      <div className="flex flex-col gap-1 md:flex-row-reverse md:items-center md:gap-3">
+        <Button size="lg" block onClick={downloadPDF} className="md:w-auto md:flex-1">
+          <FileDown className="h-5 w-5" aria-hidden />
+          Descargar PDF
+        </Button>
+        <Button variant="ghost" onClick={resetState} className="text-oh-subtle">
+          Generar otra vez
+        </Button>
+      </div>
+    ) : status === "error" ? (
+      <Button size="lg" block onClick={generateReport}>
+        Intentar de nuevo
+      </Button>
+    ) : undefined;
+
+  const onOpenChange = (open: boolean) => {
+    if (!open) handleClose();
+  };
+
+  // Celular: hoja de pantalla completa. Escritorio: diálogo grande.
   if (isMobile) {
     return (
-      <BaseDrawer
-        isOpen={isOpen}
-        onClose={handleClose}
-        preventClose={isLoading}
-        maxHeight="90vh"
+      <Sheet
+        open={isOpen}
+        onOpenChange={onOpenChange}
+        title="Reporte de la carpeta"
+        footer={footer}
+        full
       >
         {content}
-      </BaseDrawer>
+      </Sheet>
     );
   }
 
   return (
-    <DesktopModal
-      isOpen={isOpen}
-      onClose={handleClose}
-      preventClose={isLoading}
+    <Dialog
+      open={isOpen}
+      onOpenChange={onOpenChange}
+      title="Reporte de la carpeta"
+      footer={footer}
+      size="lg"
     >
       {content}
-    </DesktopModal>
+    </Dialog>
   );
 };
 

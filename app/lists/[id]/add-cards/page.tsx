@@ -2,38 +2,30 @@
 
 import React, { useState, useEffect, Fragment, useRef, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import {
   ArrowLeft,
+  ArrowUpDown,
+  MoreHorizontal,
+  MousePointerClick,
+  SlidersHorizontal,
   List,
   Plus,
-  Search,
   Check,
   ChevronLeft,
   ChevronRight,
   X,
-  Home,
-  ChevronRight as ChevronRightBreadcrumb,
   Minus,
   RefreshCw,
   Eye,
   Trash2,
   Package,
   AlertCircle,
-  Info,
   Layers,
-  Filter,
   Share2,
   Download,
   Cog,
-  MoreVertical,
   AlertTriangle,
   Loader2,
-  DollarSign,
-  Tag,
   FilePlus2,
   Camera,
   FileText,
@@ -45,17 +37,12 @@ import {
 import Link from "next/link";
 import { toast } from "react-toastify";
 import { useSession } from "next-auth/react";
-import {
-  MainContentSkeleton,
-  CardsSidebarSkeleton,
-} from "@/components/skeletons";
 import { CardWithCollectionData } from "@/types";
 import { cn } from "@/lib/utils";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -66,14 +53,37 @@ import {
   TransitionChild,
 } from "@headlessui/react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import BaseDrawer from "@/components/ui/BaseDrawer";
+import {
+  ActionMenu,
+  Badge as OhBadge,
+  Button as OhButton,
+  Chip,
+  DisplayTitle,
+  EmptyState,
+  Eyebrow,
+  IconButton,
+  ResponsiveModal,
+  Segmented,
+  Sheet,
+  Skeleton,
+  useIsDesktop,
+} from "@/components/oh";
+import { versionTag } from "@/components/card-list/CardTile";
+import {
+  ConfirmAddButton,
+  PICK_GRID,
+  PendingBar,
+  PendingPanel,
+  PendingRow,
+  PendingSheet,
+  PickTile,
+} from "@/components/lists/add-cards/AddCardsPieces";
 import CardModal from "@/components/CardModal";
 import DonModal from "@/components/DonModal";
 import { useAllCards } from "@/hooks/useCards";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCardStore } from "@/store/cardStore";
 import type { CardsFilters } from "@/lib/cards/types";
-import { Oswald } from "next/font/google";
 import { BookFlipContainer } from "@/components/folder";
 import { GridCard } from "@/components/folder/types";
 import { useFolderDimensions } from "@/hooks/useFolderDimensions";
@@ -104,15 +114,8 @@ import { useRegion } from "@/components/region/RegionProvider";
 import FAB from "@/components/Fab";
 import StoreCard from "@/components/StoreCard";
 import { DON_CATEGORY, setOptions } from "@/helpers/constants";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { highlightText } from "@/helpers/functions";
 import { rarityFormatter } from "@/helpers/formatters";
-import Alternates from "@/public/assets/images/variantsICON_VERTICAL.svg";
 import {
   sortByCollectionOrder,
   compareByVariantThenCollectionOrder,
@@ -132,11 +135,6 @@ import {
   ConsignorManagerDrawer,
   type Consignor,
 } from "@/components/lists/consignors";
-
-const oswald = Oswald({
-  weight: ["200", "300", "400", "500", "600", "700"],
-  subsets: ["latin"],
-});
 
 const NO_COUNTER_LABEL = "No counter";
 const NO_TRIGGER_LABEL = "No trigger";
@@ -197,6 +195,7 @@ interface OrderedListChange {
 // Menú "Opciones" de la carpeta/lista: un solo componente reusado en las 4
 // variantes de header (desktop/mobile × carpeta/lista simple) en vez de que
 // cada una repita sus propios botones sueltos.
+// Noir & Oro: hoja de acciones en celular, menú desplegable en escritorio.
 const FolderOptionsMenu = ({
   listId,
   router,
@@ -251,25 +250,25 @@ const FolderOptionsMenu = ({
   variant?: "labeled" | "icon";
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const desktop = useIsDesktop();
 
   const items: Array<{
     label: string;
     icon: React.ReactNode;
     onClick: () => void;
-    hoverClass: string;
+    /** Modo prendido (mover / asignar): se pinta en oro. */
+    active?: boolean;
     disabled?: boolean;
   }> = [
     {
       label: "Ver lista",
       icon: <Eye className="h-4 w-4" />,
       onClick: () => router.push(`/lists/${listId}`),
-      hoverClass: "hover:bg-green-50 hover:text-green-700",
     },
     {
       label: "Configurar",
       icon: <Cog className="h-4 w-4" />,
       onClick: () => router.push(`/lists/${listId}/edit`),
-      hoverClass: "hover:bg-amber-50 hover:text-amber-700",
     },
     {
       label: "Compartir",
@@ -279,7 +278,6 @@ const FolderOptionsMenu = ({
         navigator.clipboard.writeText(url);
         toast.success("Enlace copiado");
       },
-      hoverClass: "hover:bg-purple-50 hover:text-purple-700",
     },
     ...(onRefresh
       ? [
@@ -291,7 +289,6 @@ const FolderOptionsMenu = ({
               <RefreshCw className="h-4 w-4" />
             ),
             onClick: onRefresh,
-            hoverClass: "hover:bg-slate-100 hover:text-slate-900",
             disabled: isRefreshing,
           },
         ]
@@ -300,7 +297,6 @@ const FolderOptionsMenu = ({
       label: "Exportar CSV",
       icon: <Download className="h-4 w-4" />,
       onClick: onExportCsv,
-      hoverClass: "hover:bg-blue-50 hover:text-blue-700",
     },
     ...(onExportZip
       ? [
@@ -312,7 +308,6 @@ const FolderOptionsMenu = ({
               <Download className="h-4 w-4" />
             ),
             onClick: onExportZip,
-            hoverClass: "hover:bg-blue-50 hover:text-blue-700",
             disabled: zipLoading,
           },
         ]
@@ -323,7 +318,6 @@ const FolderOptionsMenu = ({
             label: "Generar reporte",
             icon: <FileText className="h-4 w-4" />,
             onClick: onOpenReport,
-            hoverClass: "hover:bg-amber-50 hover:text-amber-700",
           },
         ]
       : []),
@@ -333,7 +327,6 @@ const FolderOptionsMenu = ({
             label: "Snapshots",
             icon: <Camera className="h-4 w-4" />,
             onClick: onOpenSnapshots,
-            hoverClass: "hover:bg-slate-100 hover:text-slate-900",
           },
         ]
       : []),
@@ -343,7 +336,6 @@ const FolderOptionsMenu = ({
             label: "Reporte de consignación",
             icon: <Users className="h-4 w-4" />,
             onClick: onOpenConsignmentReport,
-            hoverClass: "hover:bg-purple-50 hover:text-purple-700",
           },
         ]
       : []),
@@ -353,7 +345,6 @@ const FolderOptionsMenu = ({
             label: "Consignatarios",
             icon: <Palette className="h-4 w-4" />,
             onClick: onOpenConsignorManager,
-            hoverClass: "hover:bg-purple-50 hover:text-purple-700",
           },
         ]
       : []),
@@ -363,9 +354,7 @@ const FolderOptionsMenu = ({
             label: isMoveModeActive ? "Cancelar modo mover" : "Modo mover",
             icon: <Move className="h-4 w-4" />,
             onClick: onToggleMoveMode,
-            hoverClass: isMoveModeActive
-              ? "bg-indigo-50 text-indigo-700"
-              : "hover:bg-indigo-50 hover:text-indigo-700",
+            active: isMoveModeActive,
           },
         ]
       : []),
@@ -375,118 +364,157 @@ const FolderOptionsMenu = ({
             label: isAssignModeActive ? "Cancelar modo asignar" : "Modo asignar consignatario",
             icon: <UserCog className="h-4 w-4" />,
             onClick: onToggleAssignMode,
-            hoverClass: isAssignModeActive
-              ? "bg-purple-50 text-purple-700"
-              : "hover:bg-purple-50 hover:text-purple-700",
+            active: isAssignModeActive,
           },
         ]
       : []),
   ];
 
+  const run = (item: (typeof items)[number]) => {
+    if (item.disabled) return;
+    item.onClick();
+    setIsOpen(false);
+  };
+
+  // Fila: escritorio = compacta; celular = 56 px con el ícono en su cajita.
+  const rowClass = (tone: "default" | "active" | "danger", disabled?: boolean) =>
+    cn(
+      "oh-press flex w-full items-center text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-oh-gold",
+      desktop
+        ? "gap-3 rounded-xl px-3 py-2.5 text-sm font-medium"
+        : "min-h-14 gap-4 rounded-2xl px-3 text-base font-semibold",
+      tone === "active" && "bg-oh-gold-soft text-oh-gold-ink",
+      tone === "danger" && "text-oh-live hover:bg-oh-live-soft",
+      tone === "default" && "text-oh-ink hover:bg-oh-muted",
+      disabled ? "cursor-not-allowed opacity-45" : "cursor-pointer"
+    );
+  const iconOf = (icon: React.ReactNode) =>
+    desktop ? (
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center opacity-80">{icon}</span>
+    ) : (
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oh-muted">{icon}</span>
+    );
+
+  const body = (
+    <div className="flex flex-col gap-0.5">
+      {items.map((item) => (
+        <button
+          key={item.label}
+          type="button"
+          disabled={item.disabled}
+          onClick={() => run(item)}
+          className={rowClass(item.active ? "active" : "default", item.disabled)}
+        >
+          {iconOf(item.icon)}
+          <span className="min-w-0 truncate">{item.label}</span>
+        </button>
+      ))}
+
+      {pageTools && (
+        <>
+          <div className="my-1 border-t border-oh-border" />
+          <div className="flex flex-col gap-1.5 px-3 py-2">
+            <label className="text-xs font-semibold text-oh-subtle">
+              Ir a la página
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                value={pageTools.jumpToPageInput}
+                onChange={(e) => pageTools.onJumpToPageInputChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") pageTools.onJumpToPage();
+                }}
+                placeholder="Página #"
+                inputMode="numeric"
+                className={cn(OH_INPUT, desktop && "h-9 text-sm")}
+              />
+              <OhButton
+                onClick={pageTools.onJumpToPage}
+                variant="secondary"
+                size="sm"
+                className={cn("shrink-0", !desktop && "h-12 px-5 text-[15px]")}
+              >
+                Ir
+              </OhButton>
+            </div>
+          </div>
+          {pageTools.canInsertPage && (
+            <button
+              type="button"
+              onClick={() => {
+                pageTools.onInsertPage();
+                setIsOpen(false);
+              }}
+              className={rowClass("default")}
+            >
+              {iconOf(<FilePlus2 className="h-4 w-4" />)}
+              <span>Insertar página en blanco</span>
+            </button>
+          )}
+        </>
+      )}
+
+      <div className="my-1 border-t border-oh-border" />
+      <button
+        type="button"
+        onClick={() => {
+          onDeleteClick();
+          setIsOpen(false);
+        }}
+        className={rowClass("danger")}
+      >
+        {iconOf(<Trash2 className="h-4 w-4" />)}
+        <span>Eliminar</span>
+      </button>
+    </div>
+  );
+
+  const trigger = (onClick?: () => void) =>
+    variant === "icon" ? (
+      <IconButton aria-label="Opciones" title="Opciones" onClick={onClick}>
+        <MoreHorizontal className="h-5 w-5" aria-hidden />
+      </IconButton>
+    ) : (
+      <OhButton variant="secondary" onClick={onClick}>
+        Opciones
+        <MoreHorizontal className="h-5 w-5" aria-hidden />
+      </OhButton>
+    );
+
+  if (!desktop) {
+    return (
+      <>
+        {trigger(() => setIsOpen(true))}
+        <Sheet open={isOpen} onOpenChange={setIsOpen} title="Opciones">
+          {body}
+        </Sheet>
+      </>
+    );
+  }
+
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger asChild>
-        {variant === "icon" ? (
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-9 w-9 p-0 bg-white"
-            title="Opciones"
-          >
-            <MoreVertical className="h-4 w-4" />
-          </Button>
-        ) : (
-          <Button
-            size="lg"
-            variant="outline"
-            className="h-11 px-4 bg-white hover:bg-gray-50 font-medium text-base flex items-center gap-2"
-          >
-            Opciones
-            <MoreVertical className="h-5 w-5" />
-          </Button>
-        )}
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-56 p-1.5">
-        {items.map((item) => (
-          <div
-            key={item.label}
-            onClick={() => {
-              if (item.disabled) return;
-              item.onClick();
-              setIsOpen(false);
-            }}
-            className={cn(
-              "flex items-center gap-3 px-3 py-2 rounded-md text-sm text-gray-700 transition-colors cursor-pointer",
-              item.disabled ? "opacity-60 cursor-not-allowed" : item.hoverClass
-            )}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </div>
-        ))}
-
-        {pageTools && (
-          <>
-            <div className="border-t border-gray-100 my-1" />
-            <div className="px-3 py-2">
-              <label className="block text-xs font-medium text-gray-500 mb-1">
-                Ir a la página
-              </label>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  value={pageTools.jumpToPageInput}
-                  onChange={(e) => pageTools.onJumpToPageInputChange(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") pageTools.onJumpToPage();
-                  }}
-                  placeholder="Página #"
-                  inputMode="numeric"
-                  className="h-8 text-xs"
-                />
-                <Button
-                  onClick={pageTools.onJumpToPage}
-                  variant="outline"
-                  size="sm"
-                  className="h-8 px-2 text-xs shrink-0"
-                >
-                  Ir
-                </Button>
-              </div>
-            </div>
-            {pageTools.canInsertPage && (
-              <div
-                onClick={() => {
-                  pageTools.onInsertPage();
-                  setIsOpen(false);
-                }}
-                className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-gray-700 hover:bg-slate-100 hover:text-slate-900 transition-colors cursor-pointer"
-              >
-                <FilePlus2 className="h-4 w-4" />
-                <span>Insertar página en blanco</span>
-              </div>
-            )}
-          </>
-        )}
-
-        <div className="border-t border-gray-100 my-1" />
-        <div
-          onClick={() => {
-            onDeleteClick();
-            setIsOpen(false);
-          }}
-          className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors cursor-pointer"
-        >
-          <Trash2 className="h-4 w-4" />
-          <span>Eliminar</span>
-        </div>
+      <PopoverTrigger asChild>{trigger()}</PopoverTrigger>
+      <PopoverContent
+        align="end"
+        sideOffset={8}
+        className="oh-fade w-64 rounded-2xl border-oh-border bg-oh-raised p-1.5 font-oh-sans text-oh-ink shadow-oh-pop"
+      >
+        {body}
       </PopoverContent>
     </Popover>
   );
 };
 
-// Botón de filtros: un solo control (ícono + contador) en vez de un botón
-// "Filters" con texto más un botón separado para limpiar. La zona de
-// limpiar solo aparece, pegada al icono, cuando hay filtros activos.
+/** Input Noir & Oro (píldora, 16 px para que iOS no haga zoom). */
+const OH_INPUT =
+  "h-12 w-full min-w-0 flex-1 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30 disabled:opacity-60";
+
+const OH_CHIP =
+  "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold";
+
+// Botón de filtros: una píldora «Filtros» (con contador, en oro si hay
+// filtros) y, pegada, «Quitar filtros» solo cuando hay filtros activos.
 const FiltersButton = ({
   totalFilters,
   onOpenFilters,
@@ -499,43 +527,38 @@ const FiltersButton = ({
   onClearFilters: () => void;
 }) => {
   return (
-    <div className="inline-flex items-center rounded-lg border border-gray-200 bg-white overflow-hidden">
+    <>
       <button
         type="button"
         onClick={onOpenFilters}
+        aria-pressed={totalFilters > 0}
         className={cn(
-          "relative flex items-center justify-center h-9 w-9 transition-colors",
+          OH_CHIP,
           totalFilters > 0
-            ? "bg-blue-600 text-white hover:bg-blue-700"
-            : "text-gray-600 hover:bg-gray-50"
+            ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+            : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
         )}
         title="Filtros"
       >
-        <Filter className="h-4 w-4" />
+        <SlidersHorizontal className="h-4 w-4" aria-hidden />
+        Filtros
         {totalFilters > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[10px] font-bold text-blue-600 ring-2 ring-blue-600">
+          <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-oh-primary px-1.5 font-oh-mono text-[11px] tabular-nums text-oh-on-primary">
             {totalFilters}
           </span>
         )}
       </button>
       {isTouchable && (
-        <>
-          <div className="h-5 w-px bg-gray-200" />
-          <button
-            type="button"
-            onClick={onClearFilters}
-            className="flex items-center justify-center h-9 w-9 text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-            title="Limpiar filtros"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </>
+        <Chip onClick={onClearFilters} aria-label="Quitar todos los filtros" title="Limpiar filtros">
+          <X className="h-3.5 w-3.5" aria-hidden />
+          Quitar filtros
+        </Chip>
       )}
-    </div>
+    </>
   );
 };
 
-// Delete List Modal Component
+// Delete List Modal Component — hoja en celular, diálogo en escritorio.
 const DeleteListModal = ({
   list,
   isOpen,
@@ -566,91 +589,82 @@ const DeleteListModal = ({
   if (!list) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center shadow-sm">
-              <AlertTriangle className="w-6 h-6 text-red-600" />
-            </div>
-            <div>
-              <DialogTitle className="text-xl font-semibold text-gray-900">
-                Eliminar Lista
-              </DialogTitle>
-              <DialogDescription className="text-gray-600">
-                Esta acción no se puede deshacer
-              </DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-            <h4 className="font-semibold text-red-800 mb-2">
-              ¿Qué se eliminará?
-            </h4>
-            <ul className="text-sm text-red-700 space-y-1">
-              <li>
-                • La lista "<span className="font-medium">{list.name}</span>"
-              </li>
-              <li>• Todas las cartas de la lista</li>
-              {list.isOrdered && (
-                <li>
-                  • Configuración de páginas ({list.maxRows}×{list.maxColumns})
-                </li>
-              )}
-              <li>• Descripción y metadatos</li>
-            </ul>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Para confirmar, escribe el nombre de la lista:
-            </label>
-            <Input
-              type="text"
-              placeholder={`Escribe "${list.name}" para confirmar`}
-              value={confirmText}
-              onChange={(e) => setConfirmText(e.target.value)}
-              className="w-full"
-              disabled={isDeleting}
-              autoComplete="off"
-            />
-            {confirmText && confirmText !== list.name && (
-              <p className="text-sm text-red-600 mt-1">El nombre no coincide</p>
-            )}
-          </div>
-        </div>
-
-        <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
+    <ResponsiveModal
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      title="Eliminar Lista"
+      description="Esta acción no se puede deshacer"
+      size="sm"
+      footer={
+        <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+          <OhButton
+            variant="secondary"
             onClick={() => setIsOpen(false)}
             disabled={isDeleting}
           >
             Cancelar
-          </Button>
-          <Button
-            variant="destructive"
+          </OhButton>
+          <OhButton
+            variant="danger"
             onClick={handleConfirm}
             disabled={confirmText !== list.name || isDeleting}
-            className="bg-red-600 hover:bg-red-700"
           >
             {isDeleting ? (
               <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                 Eliminando...
               </>
             ) : (
               <>
-                <Trash2 className="w-4 h-4 mr-2" />
+                <Trash2 className="h-4 w-4" aria-hidden />
                 Eliminar Definitivamente
               </>
             )}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </OhButton>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2 rounded-2xl bg-oh-live-soft p-4">
+          <h4 className="flex items-center gap-2 font-semibold text-oh-live">
+            <AlertTriangle className="h-4 w-4" aria-hidden />
+            ¿Qué se eliminará?
+          </h4>
+          <ul className="flex flex-col gap-1 text-sm text-oh-ink">
+            <li>
+              • La lista "<span className="font-semibold">{list.name}</span>"
+            </li>
+            <li>• Todas las cartas de la lista</li>
+            {list.isOrdered && (
+              <li>
+                • Configuración de páginas (
+                <span className="font-oh-mono tabular-nums">
+                  {list.maxRows}×{list.maxColumns}
+                </span>
+                )
+              </li>
+            )}
+            <li>• Descripción y metadatos</li>
+          </ul>
+        </div>
+
+        <label className="flex flex-col gap-2 text-sm font-semibold text-oh-ink">
+          Para confirmar, escribe el nombre de la lista:
+          <input
+            type="text"
+            placeholder={`Escribe "${list.name}" para confirmar`}
+            value={confirmText}
+            onChange={(e) => setConfirmText(e.target.value)}
+            className={cn(OH_INPUT, "font-normal")}
+            disabled={isDeleting}
+            autoComplete="off"
+          />
+        </label>
+        {confirmText && confirmText !== list.name && (
+          <p className="-mt-2 text-sm text-oh-live">El nombre no coincide</p>
+        )}
+      </div>
+    </ResponsiveModal>
   );
 };
 
@@ -773,6 +787,11 @@ const AddCardsPage = () => {
   // orden en que se fueron agregando. Se acomodan desde `targetPosition` en
   // ese mismo orden, saltando casillas ocupadas.
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  // Celular: hoja con la lista de «N por agregar» (solo se ve; no cambia el carrito).
+  const [showPendingSheet, setShowPendingSheet] = useState(false);
+  useEffect(() => {
+    if (!showMobileCardModal || cartItems.length === 0) setShowPendingSheet(false);
+  }, [showMobileCardModal, cartItems.length]);
   const [isAddingBatch, setIsAddingBatch] = useState(false);
   // Pestañas del modal de Agregar cartas: Cartas individuales / Sets / Sleeves.
   const [addModalTab, setAddModalTab] = useState<"cards" | "sets" | "sleeves">(
@@ -3901,17 +3920,32 @@ const AddCardsPage = () => {
 
   if (loading) {
     return (
-      <div className="h-screen flex bg-white w-full">
-        {/* Sidebar Skeleton */}
-        <div className="bg-white w-[300px] md:w-[350px] lg:w-[400px] flex-shrink-0 border-r border-[#f5f5f5] min-h-0">
-          <CardsSidebarSkeleton />
-        </div>
-
-        {/* Main Content Skeleton */}
-        <div className="flex-1 min-h-0 bg-gradient-to-br from-blue-50 via-white to-purple-50">
-          <div className="container mx-auto px-4 py-6 h-full">
-            <MainContentSkeleton />
+      <div className="flex h-full w-full bg-oh-bg" aria-busy>
+        {/* Escritorio: catálogo a la izquierda */}
+        <div className="hidden w-[300px] shrink-0 flex-col gap-4 border-r border-oh-border bg-oh-surface p-4 md:flex lg:w-[400px] xl:w-[450px]">
+          <Skeleton className="h-3 w-20 rounded-full" />
+          <Skeleton className="h-12 w-full rounded-full" />
+          <div className="flex gap-2">
+            <Skeleton className="h-10 w-28 rounded-full" />
+            <Skeleton className="h-10 w-24 rounded-full" />
           </div>
+          <div className="grid grid-cols-3 gap-x-2.5 gap-y-4">
+            {Array.from({ length: 12 }).map((_, index) => (
+              <Skeleton key={index} className="aspect-[5/7] w-full rounded-[10px]" />
+            ))}
+          </div>
+        </div>
+        {/* Carpeta (celular y escritorio) */}
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-6">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+            <div className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-3 w-24 rounded-full" />
+              <Skeleton className="h-7 w-48 max-w-full" />
+            </div>
+            <Skeleton className="h-11 w-11 shrink-0 rounded-full md:w-32" />
+          </div>
+          <Skeleton className="min-h-[320px] w-full flex-1 rounded-2xl" />
         </div>
       </div>
     );
@@ -3919,52 +3953,323 @@ const AddCardsPage = () => {
 
   if (!list) {
     return (
-      <div className="h-full flex items-center justify-center p-4 w-full">
-        <Card className="w-full max-w-md shadow-xl border-0 bg-white/90 backdrop-blur-sm">
-          <CardContent className="text-center py-16">
-            <AlertCircle className="h-12 w-12 mx-auto mb-4 text-red-500" />
-            <h2 className="text-xl font-semibold text-slate-900 mb-2">
-              Lista no encontrada
-            </h2>
-            <p className="text-slate-600 mb-6">
-              La lista que buscas no existe o no tienes permisos para verla.
-            </p>
-            <Link href="/lists">
-              <Button>Volver a las listas</Button>
+      <div className="flex h-full w-full items-center justify-center bg-oh-bg p-4">
+        <EmptyState
+          icon={<AlertCircle className="h-6 w-6" aria-hidden />}
+          title="Lista no encontrada"
+          description="La lista que buscas no existe o no tienes permisos para verla."
+          action={
+            <Link href="/lists" className={OH_LINK_BUTTON}>
+              Volver a las listas
             </Link>
-          </CardContent>
-        </Card>
+          }
+        />
       </div>
     );
   }
 
   if (list && isOwner === false) {
     return (
-      <div className="h-full flex items-center justify-center p-4 w-full">
-        <Card className="w-full max-w-md shadow-xl border-0 bg-white/90 backdrop-blur-sm">
-          <CardContent className="text-center py-16">
-            <AlertTriangle className="h-12 w-12 mx-auto mb-4 text-amber-500" />
-            <h2 className="text-xl font-semibold text-slate-900 mb-2">
-              No tienes permisos
-            </h2>
-            <p className="text-slate-600 mb-6">
-              Tu permiso en esta carpeta no deja editar sus cartas.
-            </p>
-            <Link href="/lists">
-              <Button>Volver a las listas</Button>
+      <div className="flex h-full w-full items-center justify-center bg-oh-bg p-4">
+        <EmptyState
+          icon={<AlertTriangle className="h-6 w-6" aria-hidden />}
+          title="No tienes permisos"
+          description="Tu permiso en esta carpeta no deja editar sus cartas."
+          action={
+            <Link href="/lists" className={OH_LINK_BUTTON}>
+              Volver a las listas
             </Link>
-          </CardContent>
-        </Card>
+          }
+        />
       </div>
     );
   }
 
+  /* ─────────── Piezas compartidas (Noir & Oro) ─────────── */
+
+  // Modo asignar sin cartas tocadas: acceso directo a los consignatarios.
+  const assignHint = (
+    <div className="oh-rise mb-3 flex items-center justify-between gap-3 rounded-2xl border border-oh-border bg-oh-gold-soft/60 p-3">
+      <p className="text-[13px] leading-snug text-oh-ink">
+        Toca cartas para agregarlas a la cola de asignación.
+      </p>
+      <OhButton
+        size="sm"
+        variant="secondary"
+        onClick={() => setShowConsignorManager(true)}
+        className="shrink-0"
+      >
+        <Palette className="h-3.5 w-3.5" aria-hidden />
+        Ver consignatarios
+      </OhButton>
+    </div>
+  );
+
+  // Cartas seleccionadas (modo mover / asignar).
+  const selectionIndicator = (
+    <div className="oh-rise mb-3 flex flex-col gap-2 rounded-2xl border border-oh-gold/50 bg-oh-gold-soft p-3">
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-8 shrink-0 items-center justify-center rounded-md bg-oh-primary font-oh-mono text-sm font-semibold tabular-nums text-oh-on-primary">
+          {movingCards.length}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-oh-gold-ink">
+            {selectMode === "assign" ? "Asignar consignatario" : "Modo mover"}
+          </p>
+          <p className="text-xs leading-snug text-oh-ink/80">
+            {selectMode === "move" && isChoosingDestination
+              ? insertMode
+                ? "Modo insertar: lo que haya en la casilla se recorrerá"
+                : "Toca la casilla destino"
+              : `${movingCards.length} carta(s) seleccionada(s) — toca más cartas para agregarlas`}
+          </p>
+        </div>
+        <IconButton
+          aria-label="Cancelar"
+          title="Cancelar"
+          tone="ghost"
+          onClick={cancelMovingCards}
+          className="-mr-1"
+        >
+          <X className="h-4 w-4" aria-hidden />
+        </IconButton>
+      </div>
+
+      {selectMode === "move" && !isChoosingDestination && (
+        <OhButton
+          size="sm"
+          block
+          onClick={() => setIsChoosingDestination(true)}
+          disabled={movingCards.length === 0}
+        >
+          Elegir destino
+          <ChevronRight className="h-4 w-4" aria-hidden />
+        </OhButton>
+      )}
+
+      {selectMode === "move" && isChoosingDestination && (
+        <>
+          <OhButton
+            size="sm"
+            block
+            variant={insertMode ? "primary" : "secondary"}
+            aria-pressed={insertMode}
+            onClick={() => setInsertMode((prev) => !prev)}
+            title="En vez de acomodar en huecos vacíos, inserta aquí y recorre lo que ya había"
+          >
+            {insertMode ? <Check className="h-4 w-4" aria-hidden /> : null}
+            Insertar (recorre lo existente)
+          </OhButton>
+          <OhButton
+            size="sm"
+            block
+            variant="ghost"
+            onClick={() => setIsChoosingDestination(false)}
+            className="text-oh-subtle"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden />
+            Volver a editar selección
+          </OhButton>
+        </>
+      )}
+
+      {selectMode === "assign" && isAdmin && list && (
+        <ConsignorPicker
+          listId={list.id}
+          selectedListCardIds={movingCards.map((m) => m.listCardId)}
+          onAssigned={(consignor) =>
+            handleConsignorAssigned(
+              movingCards.map((m) => m.listCardId),
+              consignor
+            )
+          }
+          disabled={movingCards.length === 0}
+          trigger={
+            <button
+              type="button"
+              disabled={movingCards.length === 0}
+              className="oh-press inline-flex h-9 w-full items-center justify-center rounded-full bg-oh-primary px-3.5 text-[13px] font-semibold text-oh-on-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Asignar a…
+            </button>
+          }
+        />
+      )}
+    </div>
+  );
+
+  // Orden del catálogo (solo lo que de verdad cambia el orden).
+  const sortChoices = [
+    { value: "", label: "Orden de colección" },
+    { value: "Most variants", label: "Más variantes" },
+    { value: "Less variants", label: "Menos variantes" },
+  ];
+  const currentSortLabel = sortChoices.find((o) => o.value === selectedSort)?.label;
+  const sortChip = (
+    <ActionMenu
+      title="Ordenar"
+      items={sortChoices.map((option) => ({
+        label: option.label,
+        icon:
+          option.value === selectedSort ? (
+            <Check className="h-4 w-4" aria-hidden />
+          ) : (
+            <span className="h-4 w-4" />
+          ),
+        onSelect: () => setSelectedSort(option.value),
+      }))}
+      trigger={
+        <button
+          type="button"
+          className={cn(
+            OH_CHIP,
+            selectedSort
+              ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+              : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
+          )}
+        >
+          <ArrowUpDown className="h-4 w-4" aria-hidden />
+          <span className="max-w-[140px] truncate">
+            {selectedSort ? currentSortLabel : "Ordenar"}
+          </span>
+        </button>
+      }
+    />
+  );
+
+  const filtersAreTouchable =
+    selectedColors.length > 0 ||
+    selectedRarities.length > 0 ||
+    selectedCategories.length > 0 ||
+    selectedCounter !== "" ||
+    selectedTrigger !== "" ||
+    selectedEffects.length > 0 ||
+    selectedTypes.length > 0 ||
+    selectedSets.length > 0 ||
+    selectedCosts.length > 0 ||
+    selectedPower.length > 0 ||
+    selectedAttributes.length > 0 ||
+    selectedCodes.length > 0 ||
+    selectedAltArts.length > 0;
+
+  const priceLabelOf = (card: CardWithCollectionData) => {
+    const priceValue = getCardPriceValue(card);
+    return priceValue !== null ? formatCurrency(priceValue) : null;
+  };
+
+  // Carrito del modal «Agregar cartas»: totales y texto del botón principal.
+  const cartCardQty = cartCardItems.reduce((sum, s) => sum + s.quantity, 0);
+  const cartSleeveQty = cartSleeveItems.reduce((sum, s) => sum + s.quantity, 0);
+  const pendingCount = cartCardQty + cartSleeveQty;
+  const confirmLabel = (() => {
+    const parts = [];
+    if (cartCardQty > 0)
+      parts.push(`${cartCardQty} carta${cartCardQty !== 1 ? "s" : ""}`);
+    if (cartSleeveQty > 0)
+      parts.push(`${cartSleeveQty} sleeve${cartSleeveQty !== 1 ? "s" : ""}`);
+    return `Agregar ${parts.join(" y ")}`;
+  })();
+  const confirmButton = (
+    <ConfirmAddButton
+      label={confirmLabel}
+      busy={isAddingBatch || isApplyingSleeve}
+      disabled={isAddingBatch || isApplyingSleeve}
+      onConfirm={handleConfirmCart}
+    />
+  );
+  const pendingRows = cartItems.map((item, index) =>
+    item.kind === "sleeve" ? (
+      <PendingRow
+        key={`sleeve-${item.id}`}
+        index={index}
+        src={item.imageUrl}
+        name={item.name}
+        detail="Sleeve"
+        quantity={item.quantity}
+        onDecrement={() => updateStagedSleeveQuantity(item.id, -1)}
+        onIncrement={() => updateStagedSleeveQuantity(item.id, 1)}
+        onRemove={() => removeStagedSleeve(item.id)}
+      />
+    ) : (
+      <PendingRow
+        key={item.card.id}
+        index={index}
+        src={item.card.src}
+        name={item.card.name}
+        detail={item.card.code}
+        quantity={item.quantity}
+        onDecrement={() => updateAddSelectionQuantity(item.card.id, -1)}
+        onIncrement={() => updateAddSelectionQuantity(item.card.id, 1)}
+        onRemove={() => removeFromAddSelection(item.card.id)}
+      />
+    )
+  );
+
+  const optionsMenuProps = {
+    listId,
+    router,
+    onExportCsv: exportListToCsv,
+    onExportZip: isAdmin ? downloadImagesZip : undefined,
+    zipLoading,
+    onDeleteClick: handleDeleteClick,
+    onRefresh: handleRefreshCards,
+    isRefreshing,
+    onOpenSnapshots:
+      isOwner && !list?.isCollection
+        ? () => setShowSnapshotsDrawer(true)
+        : undefined,
+    onOpenReport: isAdmin ? () => setShowReportDrawer(true) : undefined,
+    onOpenConsignmentReport: isAdmin
+      ? () => setShowConsignmentReport(true)
+      : undefined,
+    onOpenConsignorManager: isAdmin
+      ? () => setShowConsignorManager(true)
+      : undefined,
+    onToggleAssignMode: isAdmin ? toggleAssignMode : undefined,
+    isAssignModeActive: selectMode === "assign",
+  };
+  const folderOptionsExtra = {
+    pageTools: {
+      jumpToPageInput,
+      onJumpToPageInputChange: setJumpToPageInput,
+      onJumpToPage: handleJumpToPage,
+      onInsertPage: openInsertPageDialog,
+      canInsertPage: Boolean(isOwner),
+    },
+    onToggleMoveMode: isOwner ? toggleMoveMode : undefined,
+    isMoveModeActive: selectMode === "move",
+  };
+
+  const salePriceMenu = isAdmin ? (
+    <SalePriceMenu
+      label={pricingLabel}
+      active={activeSource}
+      isOwner={Boolean(isOwner)}
+      onPick={(source) => {
+        setPricingDraftSource(source);
+        setShowPricing(true);
+      }}
+      onOpenSettings={() => {
+        setPricingDraftSource(null);
+        setShowPricing(true);
+      }}
+    />
+  ) : null;
+
+  const totalValueLabel =
+    folderTotalValue.totalValue > 0
+      ? formatCurrency(folderTotalValue.totalValue, folderTotalValue.currency)
+      : null;
+
   return (
-    <div className="h-full flex flex-col bg-gradient-to-br from-slate-50 to-slate-100 w-full">
-      <div className="flex-1 flex overflow-hidden">
+    <div className="flex h-full w-full flex-col bg-oh-bg text-oh-ink">
+      <div className="flex flex-1 overflow-hidden">
         {!isMobile && (
-          <div className="bg-white w-[300px] md:w-[300px] lg:w-[400px] xl:w-[450px] flex-shrink-0 border-r border-slate-200 min-h-0 flex flex-col">
-            <div className="justify-center border-b border-[#f5f5f5] py-3 px-5 hidden  gap-5">
+          <aside
+            aria-label="Catálogo de cartas"
+            className="flex min-h-0 w-[300px] shrink-0 flex-col border-r border-oh-border bg-oh-surface lg:w-[400px] xl:w-[450px]"
+          >
+            <div className="hidden justify-center gap-5 border-b border-oh-border px-5 py-3">
               <SearchFilters
                 search={search}
                 setSearch={setSearch}
@@ -3999,37 +4304,31 @@ const AddCardsPage = () => {
               />
             </div>
 
-            <div className="flex p-3 flex-col gap-3 border-b border-[#f5f5f5]">
-              <div className="flex items-center gap-2">
+            <div className="flex shrink-0 flex-col gap-3 border-b border-oh-border px-4 pb-3 pt-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <Eyebrow>Catálogo</Eyebrow>
+                <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">
+                  {allFilteredCards.length.toLocaleString()} cartas
+                </span>
+              </div>
+              <DropdownSearch
+                search={search}
+                setSearch={setSearch}
+                placeholder="Search..."
+                suggestionsEndpoint="/api/cards/search-suggestions"
+              />
+              <div className="oh-scroll-x -mx-4 flex items-center gap-2 px-4">
                 <FiltersButton
                   totalFilters={totalFilters}
                   onOpenFilters={() => setIsModalOpen(true)}
-                  isTouchable={
-                    selectedColors.length > 0 ||
-                    selectedRarities.length > 0 ||
-                    selectedCategories.length > 0 ||
-                    selectedCounter !== "" ||
-                    selectedTrigger !== "" ||
-                    selectedEffects.length > 0 ||
-                    selectedTypes.length > 0 ||
-                    selectedSets.length > 0 ||
-                    selectedCosts.length > 0 ||
-                    selectedPower.length > 0 ||
-                    selectedAttributes.length > 0 ||
-                    selectedCodes.length > 0 ||
-                    selectedAltArts.length > 0
-                  }
+                  isTouchable={filtersAreTouchable}
                   onClearFilters={clearAllFilters}
                 />
-                <div className="flex-1 min-w-0">
-                  <DropdownSearch
-                    search={search}
-                    setSearch={setSearch}
-                    placeholder="Search..."
-                    suggestionsEndpoint="/api/cards/search-suggestions"
-                  />
-                </div>
+                {sortChip}
               </div>
+              <p className="text-xs leading-snug text-oh-subtle">
+                Haz clic para ponerla en el primer hueco libre o arrástrala a la carpeta.
+              </p>
             </div>
             <Transition
               show={isModalOpen}
@@ -4075,7 +4374,7 @@ const AddCardsPage = () => {
             </Transition>
 
             <div
-              className="p-3 overflow-y-auto flex-1 min-h-0"
+              className="min-h-0 flex-1 overflow-y-auto px-4 py-4"
               ref={scrollContainerRef}
               onScroll={(e) => {
                 const scrollTop = (e.target as HTMLDivElement).scrollTop;
@@ -4093,115 +4392,14 @@ const AddCardsPage = () => {
                   carta, mostramos un acceso directo a ver/gestionar
                   consignatarios (colores, totales, desligar) — antes solo
                   aparecía tras seleccionar al menos una carta. */}
-              {selectMode === "assign" && movingCards.length === 0 && !isMobile && isAdmin && (
-                <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-purple-200 bg-purple-50 p-3">
-                  <p className="text-xs text-purple-800">
-                    Toca cartas para agregarlas a la cola de asignación.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowConsignorManager(true)}
-                    className="flex shrink-0 items-center gap-1.5 rounded-md bg-purple-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-purple-700"
-                  >
-                    <Palette className="h-3.5 w-3.5" />
-                    Ver consignatarios
-                  </button>
-                </div>
-              )}
+              {selectMode === "assign" && movingCards.length === 0 && !isMobile && isAdmin && assignHint}
 
               {/* Selected Card(s) Indicator */}
-              {movingCards.length > 0 && !isMobile && (
-                <div className="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-11 flex-shrink-0 rounded border border-blue-300 bg-blue-100 flex items-center justify-center text-blue-800 font-bold text-sm">
-                      {movingCards.length}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-blue-900 truncate">
-                        {selectMode === "assign" ? "Asignar consignatario" : "Modo mover"}
-                      </p>
-                      <p className="text-xs text-blue-700">
-                        {selectMode === "move" && isChoosingDestination
-                          ? insertMode
-                            ? "Modo insertar: lo que haya en la casilla se recorrerá"
-                            : "Toca la casilla destino"
-                          : `${movingCards.length} carta(s) seleccionada(s) — toca más cartas para agregarlas`}
-                      </p>
-                    </div>
-                    <button
-                      onClick={cancelMovingCards}
-                      className="p-1 hover:bg-blue-100 rounded-full"
-                      title="Cancelar"
-                    >
-                      <X className="h-4 w-4 text-blue-600" />
-                    </button>
-                  </div>
-
-                  {selectMode === "move" && !isChoosingDestination && (
-                    <button
-                      type="button"
-                      onClick={() => setIsChoosingDestination(true)}
-                      disabled={movingCards.length === 0}
-                      className="mt-2 w-full text-xs font-semibold py-1.5 rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                    >
-                      Elegir destino →
-                    </button>
-                  )}
-
-                  {selectMode === "move" && isChoosingDestination && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setInsertMode((prev) => !prev)}
-                        className={`mt-2 w-full text-xs font-medium py-1.5 rounded-md border transition-colors ${
-                          insertMode
-                            ? "bg-indigo-600 border-indigo-600 text-white"
-                            : "bg-white border-blue-200 text-blue-700 hover:bg-blue-100"
-                        }`}
-                        title="En vez de acomodar en huecos vacíos, inserta aquí y recorre lo que ya había"
-                      >
-                        {insertMode
-                          ? "✓ Insertar (recorre lo existente)"
-                          : "Insertar (recorre lo existente)"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsChoosingDestination(false)}
-                        className="mt-1.5 w-full text-xs font-medium py-1.5 rounded-md border bg-white border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors"
-                      >
-                        ← Volver a editar selección
-                      </button>
-                    </>
-                  )}
-
-                  {selectMode === "assign" && isAdmin && list && (
-                    <ConsignorPicker
-                      listId={list.id}
-                      selectedListCardIds={movingCards.map((m) => m.listCardId)}
-                      onAssigned={(consignor) =>
-                        handleConsignorAssigned(
-                          movingCards.map((m) => m.listCardId),
-                          consignor
-                        )
-                      }
-                      disabled={movingCards.length === 0}
-                      trigger={
-                        <button
-                          type="button"
-                          disabled={movingCards.length === 0}
-                          className="mt-2 w-full text-xs font-semibold py-1.5 rounded-md bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                        >
-                          Asignar a…
-                        </button>
-                      }
-                    />
-                  )}
-                </div>
-              )}
+              {movingCards.length > 0 && !isMobile && selectionIndicator}
 
               {viewSelected === "alternate" && (
-                <div className="flex flex-col gap-5">
-                  {cardListFilteredCards?.map((card) => {
+                <div className="flex flex-col gap-4">
+                  {cardListFilteredCards?.map((card, cardIndex) => {
                     const baseMatches = baseCardMatches(
                       card,
                       selectedSets,
@@ -4216,117 +4414,59 @@ const AddCardsPage = () => {
                     if (!baseMatches && filteredAlts.length === 0)
                       return null;
 
+                    const variants = (card?.alternates?.length ?? 0) + 1;
+
                     return (
-                      <div className="flex flex-col gap-5" key={card._id}>
-                        <div className="grid gap-3 grid-cols-2  mb-3">
-                          <Card>
-                            <CardContent className="p-5 h-full">
-                              <div className="h-full flex flex-col justify-around items-center relative">
-                                <div className="flex items-center justify-between flex-col mt-4">
-                                  <h2 className="text-lg font-black break-normal mb-2 text-center leading-tight line-clamp-2">
-                                    {highlightText(card?.name, search)}
-                                  </h2>
-                                  <p
-                                    className={`${oswald.className} text-md text-black leading-[16px] mb-4 font-[400]`}
-                                  >
-                                    {highlightText(card?.code, search)}
-                                  </p>
-                                  <div className="flex justify-between items-end flex-col gap-1 mb-1 mr-1">
-                                    <Badge
-                                      variant="secondary"
-                                      className="text-sm !bg-white text-black rounded-full min-w-[41px] text-center border border-[#000]"
-                                    >
-                                      <span className="text-center w-full font-black leading-[16px] mb-[2px]">
-                                        {card?.rarity
-                                          ? rarityFormatter(card.rarity)
-                                          : ""}
-                                      </span>
-                                    </Badge>
-                                  </div>
-                                  <div className="flex flex-col mt-2">
-                                    {card?.types.map((type) => (
-                                      <span
-                                        key={type.type}
-                                        className="text-[13px] leading-[15px] font-[200] text-center"
-                                      >
-                                        {highlightText(type.type, search)}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
+                      <section
+                        key={card._id}
+                        className={cn(
+                          "flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-bg p-3",
+                          cardIndex < 12 && "oh-rise"
+                        )}
+                        style={{ "--i": cardIndex % 12 } as React.CSSProperties}
+                      >
+                        <header className="flex items-start justify-between gap-3">
+                          <div className="flex min-w-0 flex-col gap-0.5">
+                            <h2 className="line-clamp-2 text-[15px] font-semibold leading-tight text-oh-ink">
+                              {highlightText(card?.name, search)}
+                            </h2>
+                            <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">
+                              {highlightText(card?.code, search)}
+                            </span>
+                            <span className="flex flex-wrap gap-x-2 text-xs text-oh-subtle">
+                              {card?.types.map((type) => (
+                                <span key={type.type}>
+                                  {highlightText(type.type, search)}
+                                </span>
+                              ))}
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-1.5">
+                            {card?.rarity ? (
+                              <OhBadge>{rarityFormatter(card.rarity)}</OhBadge>
+                            ) : null}
+                            <span className="flex items-center gap-1 font-oh-mono text-xs tabular-nums text-oh-subtle">
+                              <Layers className="h-3.5 w-3.5" aria-hidden />
+                              {variants}{" "}
+                              <span className="font-oh-sans">
+                                {card?.alternates?.length === 0 ? "variant" : "variants"}
+                              </span>
+                            </span>
+                          </div>
+                        </header>
 
-                                <div className="flex items-center gap-1 mt-3">
-                                  <img
-                                    src={Alternates.src}
-                                    alt="eye"
-                                    className="w-[35px] h-[35px] mt-1"
-                                  />
-                                  <div className="flex items-center flex-col">
-                                    <span className="font-bold text-2xl text-black leading-[30px]">
-                                      {(card?.alternates?.length ?? 0) + 1}
-                                    </span>
-                                    <span className="text-sm text-black leading-[13px]">
-                                      {card?.alternates?.length === 0
-                                        ? "variant"
-                                        : "variants"}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-
+                        <div className="grid grid-cols-2 gap-x-2.5 gap-y-4">
                           {baseMatches && (
-                            <Card
-                              onClick={() => handleSidebarCardClick(card)}
+                            <PickTile
+                              src={card?.src}
+                              name="Base"
+                              detail={card.sets?.map((set) => set.set.title).join(" · ")}
+                              highlighted={movingCatalogCardIds.has(card.id)}
+                              onAdd={() => handleSidebarCardClick(card)}
+                              onPreview={() => handleCardClick(card)}
                               draggable
-                              onDragStart={(e) =>
-                                handleDragStart(e, card, "sidebar")
-                              }
-                              className={`cursor-pointer transition-all duration-200 relative group ${
-                                movingCatalogCardIds.has(card.id)
-                                  ? "ring-2 ring-blue-500 bg-blue-50"
-                                  : "hover:shadow-md"
-                              }`}
-                            >
-                              <CardContent className="flex justify-center items-center p-4 flex-col h-full">
-                                <div className="flex justify-center items-center w-full relative">
-                                  <div className="w-[80%] m-auto cursor-pointer">
-                                    <LazyImage
-                                      src={card?.src}
-                                      fallbackSrc="/assets/images/backcard.webp"
-                                      alt={card?.name}
-                                      className="w-full"
-                                      size="small"
-                                    />
-                                  </div>
-                                  {/* Botón de ver carta en grande */}
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleCardClick(card);
-                                    }}
-                                    className="absolute top-1 right-1 w-6 h-6 bg-black/70 hover:bg-black/90 text-white rounded-full flex items-center justify-center opacity-100 transition-opacity duration-200 z-10"
-                                    title="Ver carta en grande"
-                                  >
-                                    <Eye className="w-3 h-3" />
-                                  </button>
-                                </div>
-                                <div>
-                                  <div className="text-center font-bold mt-2">
-                                    Base
-                                  </div>
-                                  {card.sets?.map((set) => (
-                                    <p
-                                      key={set.set.title}
-                                      className="text-[13px] leading-[15px] font-[200] text-center line-clamp-2"
-                                    >
-                                      {highlightText(set.set.title, search)}
-                                    </p>
-                                  ))}
-                                </div>
-                              </CardContent>
-                            </Card>
+                              onDragStart={(e) => handleDragStart(e, card, "sidebar")}
+                            />
                           )}
 
                           {filteredAlts.map((alt) => {
@@ -4335,69 +4475,29 @@ const AddCardsPage = () => {
                                 typeof item === "object" ? item.set.title : item
                               );
                             return (
-                              <Card
+                              <PickTile
                                 key={alt._id}
-                                onClick={() => handleSidebarCardClick(alt)}
+                                src={alt?.src}
+                                name={alt?.alternateArt || alt?.name}
+                                detail={setsArray?.join(" · ")}
+                                highlighted={movingCatalogCardIds.has(alt.id)}
+                                onAdd={() => handleSidebarCardClick(alt)}
+                                onPreview={() => handleCardClick(alt)}
                                 draggable
-                                onDragStart={(e) =>
-                                  handleDragStart(e, alt, "sidebar")
-                                }
-                                className={`cursor-pointer transition-all duration-200 relative group ${
-                                  movingCatalogCardIds.has(alt.id)
-                                    ? "ring-2 ring-blue-500 bg-blue-50"
-                                    : "hover:shadow-md"
-                                }`}
-                              >
-                                <CardContent className="flex justify-center items-center p-4 flex-col h-full">
-                                  <div className="flex justify-center items-center w-full relative">
-                                    <div className="w-[80%] m-auto cursor-pointer">
-                                      <LazyImage
-                                        src={alt?.src}
-                                        fallbackSrc="/assets/images/backcard.webp"
-                                        alt={alt?.name}
-                                        className="w-full"
-                                        size="small"
-                                      />
-                                    </div>
-                                    {/* Botón de ver carta en grande */}
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleCardClick(alt);
-                                      }}
-                                      className="absolute top-1 right-1 w-6 h-6 bg-black/70 hover:bg-black/90 text-white rounded-full flex items-center justify-center opacity-100 transition-opacity duration-200 z-10"
-                                      title="Ver carta en grande"
-                                    >
-                                      <Eye className="w-3 h-3" />
-                                    </button>
-                                  </div>
-                                  <div>
-                                    <div className="text-center font-bold mt-2">
-                                      {alt?.alternateArt}
-                                    </div>
-                                    {setsArray?.map((set) => (
-                                      <p
-                                        key={set}
-                                        className="text-[13px] leading-[15px] font-[200] text-center line-clamp-2"
-                                      >
-                                        {highlightText(set, search)}
-                                      </p>
-                                    ))}
-                                  </div>
-                                </CardContent>
-                              </Card>
+                                onDragStart={(e) => handleDragStart(e, alt, "sidebar")}
+                              />
                             );
                           })}
                         </div>
-                      </div>
+                      </section>
                     );
                   })}
                 </div>
               )}
 
               {viewSelected === "list" && (
-                <div className="grid gap-3 grid-cols-3 justify-items-center">
-                  {cardListFilteredCards?.map((card) => {
+                <div className="grid grid-cols-3 gap-x-2.5 gap-y-4">
+                  {cardListFilteredCards?.map((card, cardIndex) => {
                     const baseMatches = baseCardMatches(
                       card,
                       selectedSets,
@@ -4416,166 +4516,39 @@ const AddCardsPage = () => {
                     return (
                       <Fragment key={card._id}>
                         {baseMatches && (
-                          <div
-                            onClick={() => handleSidebarCardClick(card)}
+                          <PickTile
+                            src={card.src}
+                            name={card.name}
+                            code={card?.code}
+                            price={priceLabelOf(card)}
+                            tag={versionTag(card.alternateArt)}
+                            title={card?.sets?.[0]?.set?.title || "Sin set"}
+                            index={cardIndex}
+                            highlighted={movingCatalogCardIds.has(card.id)}
+                            onAdd={() => handleSidebarCardClick(card)}
+                            onPreview={() => handleCardClick(card)}
                             draggable
-                            onDragStart={(e) =>
-                              handleDragStart(e, card, "sidebar")
-                            }
-                            className={`w-full cursor-pointer max-w-[450px] transition-all duration-200 rounded-lg relative group ${
-                              movingCatalogCardIds.has(card.id)
-                                ? "ring-2 ring-blue-500 bg-blue-50"
-                                : ""
-                            }`}
-                          >
-                            <div className="border rounded-lg shadow pb-3 bg-white justify-center items-center flex flex-col relative">
-                              <div className="w-full cursor-pointer">
-                                <LazyImage
-                                  src={card.src}
-                                  fallbackSrc="/assets/images/backcard.webp"
-                                  alt={card.name}
-                                  className="w-full"
-                                  size="small"
-                                />
-                              </div>
-                              {/* Botón de ver carta en grande */}
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleCardClick(card);
-                                }}
-                                className="absolute top-2 right-2 w-6 h-6 bg-black/70 hover:bg-black/90 text-white rounded-full flex items-center justify-center opacity-100 transition-opacity duration-200 z-10"
-                                title="Ver carta en grande"
-                              >
-                                <Eye className="w-3 h-3" />
-                              </button>
-                              <TooltipProvider>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <div className="flex justify-center items-center w-full flex-col">
-                                      <span
-                                        className={`${oswald.className} text-[13px] font-bold mt-2`}
-                                      >
-                                        {highlightText(card?.code, search)}
-                                      </span>
-                                      {(() => {
-                                        const priceValue = getCardPriceValue(card);
-                                        if (priceValue !== null) {
-                                          return (
-                                            <span className="text-xs font-semibold text-emerald-600 mt-0.5">
-                                              {formatCurrency(priceValue)}
-                                            </span>
-                                          );
-                                        }
-                                        return (
-                                          <span className="text-[10px] font-medium text-gray-400 mt-0.5">
-                                            No price
-                                          </span>
-                                        );
-                                      })()}
-                                      <span className="text-center text-[13px] line-clamp-1 mt-1">
-                                        {highlightText(
-                                          card?.sets?.[0]?.set?.title ||
-                                            "Sin set",
-                                          search
-                                        )}
-                                      </span>
-                                    </div>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    <p>
-                                      {highlightText(
-                                        card?.sets?.[0]?.set?.title ||
-                                          "Sin set",
-                                        search
-                                      )}
-                                    </p>
-                                  </TooltipContent>
-                                </Tooltip>
-                              </TooltipProvider>
-                            </div>
-                          </div>
+                            onDragStart={(e) => handleDragStart(e, card, "sidebar")}
+                          />
                         )}
 
                         {filteredAlts.length > 0 &&
                           filteredAlts.map((alt) => (
-                            <div
+                            <PickTile
                               key={alt._id}
-                              onClick={() => handleSidebarCardClick(alt)}
+                              src={alt.src}
+                              name={alt.name || card.name}
+                              code={card?.code}
+                              price={priceLabelOf(alt)}
+                              tag={versionTag(alt.alternateArt)}
+                              title={alt?.sets?.[0]?.set?.title || "Sin set"}
+                              index={cardIndex}
+                              highlighted={movingCatalogCardIds.has(alt.id)}
+                              onAdd={() => handleSidebarCardClick(alt)}
+                              onPreview={() => handleCardClick(alt)}
                               draggable
-                              onDragStart={(e) =>
-                                handleDragStart(e, alt, "sidebar")
-                              }
-                              className={`w-full cursor-pointer max-w-[450px] transition-all duration-200 rounded-lg relative group ${
-                                movingCatalogCardIds.has(alt.id)
-                                  ? "ring-2 ring-blue-500 bg-blue-50"
-                                  : ""
-                              }`}
-                            >
-                              <div className="border rounded-lg shadow pb-3 bg-white justify-center items-center flex flex-col relative">
-                                <div className="w-full cursor-pointer">
-                                  <LazyImage
-                                    src={alt.src}
-                                    fallbackSrc="/assets/images/backcard.webp"
-                                    alt={alt.alias}
-                                    className="w-full"
-                                    size="small"
-                                  />
-                                </div>
-                                {/* Botón de ver carta en grande */}
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleCardClick(alt);
-                                  }}
-                                  className="absolute top-2 right-2 w-6 h-6 bg-black/70 hover:bg-black/90 text-white rounded-full flex items-center justify-center opacity-100 transition-opacity duration-200 z-10"
-                                  title="Ver carta en grande"
-                                >
-                                  <Eye className="w-3 h-3" />
-                                </button>
-                                <TooltipProvider>
-                                  <Tooltip>
-                                    <TooltipTrigger asChild>
-                                      <div className="flex justify-center items-center w-full flex-col">
-                                        <span
-                                          className={`${oswald.className} text-[13px] font-bold mt-2`}
-                                        >
-                                          {highlightText(card?.code, search)}
-                                        </span>
-                                        {(() => {
-                                          const priceValue = getCardPriceValue(alt);
-                                          if (priceValue !== null) {
-                                            return (
-                                              <span className="text-xs font-semibold text-emerald-600 mt-0.5">
-                                                {formatCurrency(priceValue)}
-                                              </span>
-                                            );
-                                          }
-                                          return (
-                                            <span className="text-[10px] font-medium text-gray-400 mt-0.5">
-                                              No price
-                                            </span>
-                                          );
-                                        })()}
-                                        <span className="text-center text-[13px] line-clamp-1 mt-1">
-                                          {highlightText(
-                                            alt?.sets?.[0]?.set?.title ||
-                                              "Sin set",
-                                            search
-                                          )}
-                                        </span>
-                                      </div>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                      <p>
-                                        {alt?.sets?.[0]?.set?.title ||
-                                          "Sin set"}
-                                      </p>
-                                    </TooltipContent>
-                                  </Tooltip>
-                                </TooltipProvider>
-                              </div>
-                            </div>
+                              onDragStart={(e) => handleDragStart(e, alt, "sidebar")}
+                            />
                           ))}
                       </Fragment>
                     );
@@ -4583,48 +4556,51 @@ const AddCardsPage = () => {
                 </div>
               )}
             </div>
-          </div>
+          </aside>
         )}
 
         <div className="flex-1 overflow-auto">
           {list.isOrdered ? (
-            <div className="p-2 sm:p-4 sm:pt-0 sm:pl-0 sm:pr-0 sm:pb-4 h-full">
-              <div className="h-full flex flex-col">
-                {/* Header con navegación y acciones - Una sola fila */}
+            <div className="h-full md:pb-4">
+              <div className="flex h-full flex-col">
+                {/* Escritorio: encabezado en una fila (título · páginas · valor y acciones) */}
                 {!isMobile && (
-                  <div className="flex items-center justify-between gap-4 flex-shrink-0 mb-4 px-4 pt-4">
-                    {/* Botón de regresar y título */}
-                    <Button
-                      variant="outline"
-                      size={isMobile ? "sm" : "lg"}
-                      onClick={() => router.push("/lists")}
-                      className={`shrink-0 h-11 px-4 text-gray-700 hover:text-gray-900 bg-white hover:bg-gray-50 border border-input hover:border-gray-300 rounded-md transition-all duration-200 active:scale-95 font-medium flex items-center gap-2 ${
-                        isMobile ? "h-11 px-4" : "h-9 px-3"
-                      }`}
-                    >
-                      <ArrowLeft className="h-5 w-5 transition-transform duration-200 hover:-translate-x-1" />
-                      {!isMobile && <span>Volver</span>}
-                    </Button>
+                  <div className="oh-rise flex shrink-0 items-center justify-between gap-4 px-6 pb-3 pt-5">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <IconButton
+                        aria-label="Volver a mis carpetas"
+                        title="Volver"
+                        onClick={() => router.push("/lists")}
+                      >
+                        <ArrowLeft className="h-5 w-5" aria-hidden />
+                      </IconButton>
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <Eyebrow>Agregar cartas</Eyebrow>
+                        <DisplayTitle className="truncate text-[26px] lg:text-[32px]">
+                          {list.name}
+                        </DisplayTitle>
+                      </div>
+                    </div>
 
                     {/* Navegación de páginas (centro) */}
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
+                    <div className="flex shrink-0 items-center gap-1 rounded-full border border-oh-border bg-oh-surface p-1 shadow-oh-xs">
+                      <IconButton
+                        aria-label="Página anterior"
+                        tone="ghost"
                         size="sm"
                         onClick={navigatePrev}
                         disabled={currentPage <= 0}
-                        className="h-8 w-8 p-0"
                       >
-                        <ChevronLeft className="h-4 w-4" />
-                      </Button>
+                        <ChevronLeft className="h-4 w-4" aria-hidden />
+                      </IconButton>
 
-                      <div className="text-center px-3">
-                        <div className="text-sm font-semibold text-slate-900">
+                      <div className="min-w-[104px] px-1 text-center">
+                        <div className="font-oh-mono text-sm font-semibold tabular-nums text-oh-ink">
                           {currentPage === 0
                             ? "Portada"
                             : `Página ${currentPage}`}
                         </div>
-                        <div className="text-xs text-slate-600">
+                        <div className="text-[11px] text-oh-subtle">
                           {currentPage === 0
                             ? "Cover"
                             : currentPage > getMaxUsedPage()
@@ -4633,157 +4609,65 @@ const AddCardsPage = () => {
                         </div>
                       </div>
 
-                      <Button
-                        variant="outline"
+                      <IconButton
+                        aria-label="Página siguiente"
+                        tone="ghost"
                         size="sm"
                         onClick={navigateNext}
                         disabled={currentPage >= getMaxNavigablePage()}
-                        className="h-8 w-8 p-0"
                       >
-                        <ChevronRight className="h-4 w-4" />
-                      </Button>
+                        <ChevronRight className="h-4 w-4" aria-hidden />
+                      </IconButton>
                     </div>
 
-                    {/* Total Folder Value */}
-                    {folderTotalValue.totalValue > 0 && (
-                      <div className="flex flex-col items-end">
-                        <span className="text-xs text-gray-500 font-medium">Valor Total</span>
-                        <span className="text-lg font-bold text-emerald-600">
-                          {formatCurrency(folderTotalValue.totalValue, folderTotalValue.currency)}
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Listed Median + Menú de opciones */}
-                    <div className="flex items-center gap-2">
-                      {isAdmin && (
-                        <SalePriceMenu
-                          label={pricingLabel}
-                          active={activeSource}
-                          isOwner={Boolean(isOwner)}
-                          onPick={(source) => {
-                            setPricingDraftSource(source);
-                            setShowPricing(true);
-                          }}
-                          onOpenSettings={() => {
-                            setPricingDraftSource(null);
-                            setShowPricing(true);
-                          }}
-                        />
+                    {/* Valor total + precio de venta + menú de opciones */}
+                    <div className="flex min-w-0 items-center justify-end gap-3">
+                      {totalValueLabel && (
+                        <div className="flex flex-col items-end">
+                          <span className="text-xs text-oh-subtle">Valor Total</span>
+                          <span className="font-oh-mono text-lg font-semibold tabular-nums text-oh-gold-ink">
+                            {totalValueLabel}
+                          </span>
+                        </div>
                       )}
+                      {salePriceMenu}
                       <FolderOptionsMenu
-                        listId={listId}
-                        router={router}
-                        onExportCsv={exportListToCsv}
-                        onExportZip={isAdmin ? downloadImagesZip : undefined}
-                        zipLoading={zipLoading}
-                        onDeleteClick={handleDeleteClick}
-                        onRefresh={handleRefreshCards}
-                        isRefreshing={isRefreshing}
-                        pageTools={{
-                          jumpToPageInput,
-                          onJumpToPageInputChange: setJumpToPageInput,
-                          onJumpToPage: handleJumpToPage,
-                          onInsertPage: openInsertPageDialog,
-                          canInsertPage: Boolean(isOwner),
-                        }}
-                        onOpenSnapshots={
-                          isOwner && !list?.isCollection
-                            ? () => setShowSnapshotsDrawer(true)
-                            : undefined
-                        }
-                        onOpenReport={isAdmin ? () => setShowReportDrawer(true) : undefined}
-                        onOpenConsignmentReport={
-                          isAdmin ? () => setShowConsignmentReport(true) : undefined
-                        }
-                        onOpenConsignorManager={
-                          isAdmin ? () => setShowConsignorManager(true) : undefined
-                        }
-                        onToggleMoveMode={isOwner ? toggleMoveMode : undefined}
-                        isMoveModeActive={selectMode === "move"}
-                        onToggleAssignMode={isAdmin ? toggleAssignMode : undefined}
-                        isAssignModeActive={selectMode === "assign"}
+                        {...optionsMenuProps}
+                        {...folderOptionsExtra}
                         variant="labeled"
                       />
                     </div>
                   </div>
                 )}
 
-                {/* New TopBar similar to lists/page.tsx */}
+                {/* Celular: fila compacta (volver · título y valor · acciones) */}
                 {isMobile && (
-                  <div className="flex items-center justify-between mb-4 p-3 bg-white min-h-0">
-                    <Button
-                      variant="outline"
-                      size="lg"
+                  <div className="oh-rise flex shrink-0 items-center gap-1.5 border-b border-oh-border/70 px-2 pb-2.5 pt-1.5">
+                    <IconButton
+                      aria-label="Volver a mis carpetas"
+                      tone="ghost"
                       onClick={() => router.push("/lists")}
-                      className="shrink-0 h-11 px-4 text-gray-700 hover:text-gray-900 bg-white hover:bg-gray-50 border border-gray-200 hover:border-gray-300 rounded-md transition-all duration-200 active:scale-95 shadow-sm hover:shadow-md font-medium flex items-center gap-2"
                     >
-                      <ArrowLeft className="h-5 w-5 transition-transform duration-200 hover:-translate-x-1" />
-                    </Button>
+                      <ArrowLeft className="h-5 w-5" aria-hidden />
+                    </IconButton>
 
-                    <div className="flex items-center gap-3">
-                      <div className="min-w-0 flex-1">
-                        <h1 className="font-bold text-gray-900 text-xl leading-tight">
-                          {list?.name || "Cargando..."}
-                        </h1>
-                        {/* Total Folder Value for mobile */}
-                        {folderTotalValue.totalValue > 0 && (
-                          <p className="text-sm font-bold text-emerald-600 mt-1">
-                            {formatCurrency(folderTotalValue.totalValue, folderTotalValue.currency)}
-                          </p>
-                        )}
-                      </div>
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <Eyebrow className="text-[11px]">Agregar cartas</Eyebrow>
+                      <h1 className="truncate font-oh-display text-[22px] leading-tight text-oh-ink">
+                        {list?.name || "Cargando..."}
+                      </h1>
+                      {totalValueLabel && (
+                        <p className="font-oh-mono text-[13px] font-semibold tabular-nums text-oh-gold-ink">
+                          {totalValueLabel}
+                        </p>
+                      )}
                     </div>
 
-                    {/* Action buttons */}
-                    <div className="flex items-center gap-2">
-                      {isAdmin && (
-                        <SalePriceMenu
-                          label={pricingLabel}
-                          active={activeSource}
-                          isOwner={Boolean(isOwner)}
-                          onPick={(source) => {
-                            setPricingDraftSource(source);
-                            setShowPricing(true);
-                          }}
-                          onOpenSettings={() => {
-                            setPricingDraftSource(null);
-                            setShowPricing(true);
-                          }}
-                        />
-                      )}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {salePriceMenu}
                       <FolderOptionsMenu
-                        listId={listId}
-                        router={router}
-                        onExportCsv={exportListToCsv}
-                        onExportZip={isAdmin ? downloadImagesZip : undefined}
-                        zipLoading={zipLoading}
-                        onDeleteClick={handleDeleteClick}
-                        onRefresh={handleRefreshCards}
-                        isRefreshing={isRefreshing}
-                        pageTools={{
-                          jumpToPageInput,
-                          onJumpToPageInputChange: setJumpToPageInput,
-                          onJumpToPage: handleJumpToPage,
-                          onInsertPage: openInsertPageDialog,
-                          canInsertPage: Boolean(isOwner),
-                        }}
-                        onOpenSnapshots={
-                          isOwner && !list?.isCollection
-                            ? () => setShowSnapshotsDrawer(true)
-                            : undefined
-                        }
-                        onOpenReport={isAdmin ? () => setShowReportDrawer(true) : undefined}
-                        onOpenConsignmentReport={
-                          isAdmin ? () => setShowConsignmentReport(true) : undefined
-                        }
-                        onOpenConsignorManager={
-                          isAdmin ? () => setShowConsignorManager(true) : undefined
-                        }
-                        onToggleMoveMode={isOwner ? toggleMoveMode : undefined}
-                        isMoveModeActive={selectMode === "move"}
-                        onToggleAssignMode={isAdmin ? toggleAssignMode : undefined}
-                        isAssignModeActive={selectMode === "assign"}
+                        {...optionsMenuProps}
+                        {...folderOptionsExtra}
                         variant="icon"
                       />
                     </div>
@@ -4793,17 +4677,15 @@ const AddCardsPage = () => {
                 {/* Folder Container with navigation logic from page.tsx */}
                 {list.isOrdered && (
                   <div
-                    className="h-full overflow-hidden bg-gradient-to-br from-slate-50 to-slate-100 flex flex-col relative w-full"
+                    className="relative flex h-full w-full flex-col overflow-hidden bg-oh-bg"
                     onTouchStart={handleTouchStart}
                     onTouchMove={handleTouchMove}
                     onTouchEnd={handleTouchEnd}
                   >
-                    {/* Navigation buttons are now inside BookFlipContainer */}
-
-                    {/* Mobile Page Info - Top (same as page.tsx) */}
+                    {/* Celular: página actual arriba */}
                     {folderDimensions.showSinglePage && (
-                      <div className="absolute top-4 left-4 right-4 flex justify-center z-10">
-                        <div className="bg-black/80 backdrop-blur-sm text-white px-4 py-2 rounded-full text-sm font-medium shadow-lg">
+                      <div className="pointer-events-none absolute left-4 right-4 top-3 z-10 flex justify-center">
+                        <div className="rounded-full border border-oh-border bg-oh-raised/90 px-4 py-1.5 font-oh-mono text-[13px] font-semibold tabular-nums text-oh-ink shadow-oh-card backdrop-blur">
                           {currentPage === 0
                             ? "Cubierta Interior"
                             : `Página ${currentPage} de ${Math.max(
@@ -4814,10 +4696,8 @@ const AddCardsPage = () => {
                       </div>
                     )}
 
-                    {/* Mobile navigation buttons are now inside BookFlipContainer */}
-
                     {/* Folder Container (same structure as page.tsx) */}
-                    <div className="flex-1 flex items-center justify-center p-2 sm:p-4 relative min-h-0">
+                    <div className="relative flex min-h-0 flex-1 items-center justify-center p-2 md:p-4">
                       <SalePriceContext.Provider value={saleValueOf}>
                       <BookFlipContainer
                         name={list.name}
@@ -4884,136 +4764,90 @@ const AddCardsPage = () => {
               </div>
             </div>
           ) : (
-            /* Clean List Design */
-            <div className="p-6 min-h-full bg-gradient-to-br from-slate-50 to-slate-100">
-              <div className="max-w-4xl mx-auto">
-                {/* Header con navegación y acciones para listas simples - Una sola fila */}
-                <div className="flex flex-col gap-3 mb-6">
+            /* Lista simple */
+            <div className="min-h-full bg-oh-bg px-4 py-4 md:p-6">
+              <div className="mx-auto max-w-4xl">
+                {/* Encabezado: escritorio en una fila, celular en dos */}
+                <div className="mb-5 flex flex-col gap-3 md:mb-6">
                   {/* Versión Desktop */}
                   {!isMobile && (
-                    <div className="flex items-center justify-between gap-4">
-                      {/* Botón de regresar y título */}
-                      <div className="flex items-center gap-3">
-                        <Button
-                          variant="outline"
+                    <div className="oh-rise flex items-end justify-between gap-4">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <OhButton
+                          variant="secondary"
                           size="sm"
                           onClick={() => router.push("/lists")}
-                          className="flex items-center gap-2"
                         >
-                          <ArrowLeft className="h-4 w-4" />
+                          <ArrowLeft className="h-4 w-4" aria-hidden />
                           Mis Listas
-                        </Button>
-                        <div className="flex items-center gap-2">
-                          <List className="h-5 w-5 text-blue-600" />
-                          <h1 className="text-xl font-bold text-slate-900">
+                        </OhButton>
+                        <div className="flex min-w-0 flex-col gap-0.5">
+                          <Eyebrow className="flex items-center gap-1.5">
+                            <List className="h-3.5 w-3.5" aria-hidden />
+                            Lista
+                          </Eyebrow>
+                          <DisplayTitle className="truncate text-[30px]">
                             {list.name}
-                          </h1>
+                          </DisplayTitle>
                         </div>
                       </div>
 
-                      {/* Información de la lista (centro) */}
-                      <div className="text-center">
-                        <p className="text-slate-600 font-medium">
-                          {simpleListCards.length} cartas en tu lista
+                      {/* Información de la lista */}
+                      <div className="flex flex-col items-end">
+                        <p className="text-sm text-oh-subtle">
+                          <span className="font-oh-mono tabular-nums text-oh-ink">
+                            {simpleListCards.length}
+                          </span>{" "}
+                          cartas en tu lista
                         </p>
-                        {/* Total Value for simple lists on desktop */}
-                        {folderTotalValue.totalValue > 0 && (
-                          <p className="text-lg font-bold text-emerald-600 mt-1">
-                            {formatCurrency(folderTotalValue.totalValue, folderTotalValue.currency)}
+                        {totalValueLabel && (
+                          <p className="font-oh-mono text-lg font-semibold tabular-nums text-oh-gold-ink">
+                            {totalValueLabel}
                           </p>
                         )}
                       </div>
 
-                      {/* Menú de opciones */}
-                      <FolderOptionsMenu
-                        listId={listId}
-                        router={router}
-                        onExportCsv={exportListToCsv}
-                        onExportZip={isAdmin ? downloadImagesZip : undefined}
-                        zipLoading={zipLoading}
-                        onDeleteClick={handleDeleteClick}
-                        onRefresh={handleRefreshCards}
-                        isRefreshing={isRefreshing}
-                        onOpenSnapshots={
-                          isOwner && !list?.isCollection
-                            ? () => setShowSnapshotsDrawer(true)
-                            : undefined
-                        }
-                        onOpenReport={isAdmin ? () => setShowReportDrawer(true) : undefined}
-                        onOpenConsignmentReport={
-                          isAdmin ? () => setShowConsignmentReport(true) : undefined
-                        }
-                        onOpenConsignorManager={
-                          isAdmin ? () => setShowConsignorManager(true) : undefined
-                        }
-                        onToggleAssignMode={isAdmin ? toggleAssignMode : undefined}
-                        isAssignModeActive={selectMode === "assign"}
-                        variant="labeled"
-                      />
+                      <FolderOptionsMenu {...optionsMenuProps} variant="labeled" />
                     </div>
                   )}
 
-                  {/* Versión Móvil - Una sola fila */}
+                  {/* Versión Móvil */}
                   {isMobile && (
-                    <div className="flex flex-col gap-2">
-                      {/* Fila móvil: Todo en una línea */}
-                      <div className="flex items-center justify-between gap-1 px-1">
-                        {/* Botón de regresar */}
-                        <Button
-                          variant="outline"
-                          size="sm"
+                    <div className="oh-rise flex flex-col gap-1.5">
+                      <div className="flex items-center gap-1.5">
+                        <IconButton
+                          aria-label="Volver a mis listas"
+                          tone="ghost"
                           onClick={() => router.push("/lists")}
-                          className="p-1"
+                          className="-ml-2"
                         >
-                          <ArrowLeft className="h-4 w-4" />
-                        </Button>
+                          <ArrowLeft className="h-5 w-5" aria-hidden />
+                        </IconButton>
 
-                        {/* Título centrado */}
-                        <div className="flex items-center gap-1 flex-1 justify-center">
-                          <List className="h-4 w-4 text-blue-600" />
-                          <h1 className="text-sm font-bold text-slate-900 truncate">
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <Eyebrow className="text-[11px]">Lista</Eyebrow>
+                          <h1 className="truncate font-oh-display text-[22px] leading-tight text-oh-ink">
                             {list.name}
                           </h1>
                         </div>
 
-                        {/* Menú de opciones */}
-                        <FolderOptionsMenu
-                          listId={listId}
-                          router={router}
-                          onExportCsv={exportListToCsv}
-                          onExportZip={isAdmin ? downloadImagesZip : undefined}
-                          zipLoading={zipLoading}
-                          onDeleteClick={handleDeleteClick}
-                          onRefresh={handleRefreshCards}
-                          isRefreshing={isRefreshing}
-                          onOpenSnapshots={
-                            isOwner && !list?.isCollection
-                              ? () => setShowSnapshotsDrawer(true)
-                              : undefined
-                          }
-                          onOpenReport={isAdmin ? () => setShowReportDrawer(true) : undefined}
-                          onOpenConsignmentReport={
-                            isAdmin ? () => setShowConsignmentReport(true) : undefined
-                          }
-                          onOpenConsignorManager={
-                            isAdmin ? () => setShowConsignorManager(true) : undefined
-                          }
-                          onToggleAssignMode={isAdmin ? toggleAssignMode : undefined}
-                          isAssignModeActive={selectMode === "assign"}
-                          variant="icon"
-                        />
+                        <FolderOptionsMenu {...optionsMenuProps} variant="icon" />
                       </div>
 
-                      {/* Información de la lista en segunda línea móvil */}
-                      <div className="text-center">
-                        <p className="text-xs text-slate-600">
-                          {simpleListCards.length} cartas en tu lista
-                        </p>
-                        {/* Total Value for simple lists on mobile */}
-                        {folderTotalValue.totalValue > 0 && (
-                          <p className="text-sm font-bold text-emerald-600 mt-1">
-                            {formatCurrency(folderTotalValue.totalValue, folderTotalValue.currency)}
-                          </p>
+                      <div className="flex items-center gap-2 pl-1 text-[13px] text-oh-subtle">
+                        <span>
+                          <span className="font-oh-mono tabular-nums text-oh-ink">
+                            {simpleListCards.length}
+                          </span>{" "}
+                          cartas en tu lista
+                        </span>
+                        {totalValueLabel && (
+                          <>
+                            <span aria-hidden className="text-oh-faint">·</span>
+                            <span className="font-oh-mono font-semibold tabular-nums text-oh-gold-ink">
+                              {totalValueLabel}
+                            </span>
+                          </>
                         )}
                       </div>
                     </div>
@@ -5022,7 +4856,7 @@ const AddCardsPage = () => {
 
                 {/* Drop Zone / List Container */}
                 <div
-                  className="bg-white rounded-xl shadow-sm border border-slate-200 min-h-96"
+                  className="min-h-96 rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs"
                   onDragOver={handleDragOver}
                   onDrop={(e) => {
                     e.preventDefault();
@@ -5033,84 +4867,91 @@ const AddCardsPage = () => {
                   }}
                 >
                   {simpleListCards.length === 0 ? (
-                    <div className="flex items-center justify-center min-h-96 text-center">
-                      <div className="max-w-md">
-                        <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                          <Plus className="h-8 w-8 text-slate-400" />
-                        </div>
-                        <h3 className="text-lg font-semibold text-slate-900 mb-2">
-                          Lista vacía
-                        </h3>
-                        <p className="text-slate-600 mb-4">
-                          Agrega cartas arrastrándolas desde la barra lateral o
-                          haciendo click en ellas
-                        </p>
-                        <div className="text-sm text-slate-500 space-y-1">
-                          <p>
-                            💡 <strong>Arrastra</strong> una carta aquí
-                          </p>
-                          <p>
-                            📋 <strong>Click</strong> en cartas del sidebar
-                          </p>
-                        </div>
-                      </div>
+                    <div className="flex min-h-96 items-center justify-center">
+                      <EmptyState
+                        icon={<Plus className="h-6 w-6" aria-hidden />}
+                        title="Lista vacía"
+                        description="Agrega cartas arrastrándolas desde la barra lateral o haciendo click en ellas"
+                        action={
+                          <ul className="flex flex-col gap-1.5 text-sm text-oh-subtle">
+                            <li className="flex items-center gap-2">
+                              <Move className="h-4 w-4 text-oh-gold-ink" aria-hidden />
+                              <span>
+                                <strong className="text-oh-ink">Arrastra</strong> una carta aquí
+                              </span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                              <MousePointerClick className="h-4 w-4 text-oh-gold-ink" aria-hidden />
+                              <span>
+                                <strong className="text-oh-ink">Click</strong> en cartas del sidebar
+                              </span>
+                            </li>
+                          </ul>
+                        }
+                      />
                     </div>
                   ) : (
-                    <div className="p-6">
+                    <div className="p-3 md:p-6">
                       {/* List Header */}
-                      <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-200">
-                        <h3 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
-                          <Layers className="h-5 w-5 text-blue-600" />
+                      <div className="mb-4 flex items-center justify-between gap-3 border-b border-oh-border px-1 pb-3 md:mb-5 md:pb-4">
+                        <h3 className="flex items-center gap-2 font-oh-display text-xl text-oh-ink">
+                          <Layers className="h-5 w-5 text-oh-gold-ink" aria-hidden />
                           Cartas en la lista
                         </h3>
-                        <div className="text-sm text-slate-600">
+                        <div className="text-sm text-oh-subtle">
                           Total:{" "}
-                          {simpleListCards.reduce(
-                            (sum, item) => sum + item.quantity,
-                            0
-                          )}{" "}
+                          <span className="font-oh-mono font-semibold tabular-nums text-oh-ink">
+                            {simpleListCards.reduce(
+                              (sum, item) => sum + item.quantity,
+                              0
+                            )}
+                          </span>{" "}
                           cartas
                         </div>
                       </div>
 
-                      {/* Cards Grid */}
-                      <div className="grid gap-4">
-                        {simpleListCards.map((item) => (
-                          <div
+                      {/* Cards */}
+                      <ul className="flex flex-col gap-2.5">
+                        {simpleListCards.map((item, index) => (
+                          <li
                             key={item.card.id}
-                            className="group relative flex items-center gap-4 p-4 bg-slate-50 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors"
+                            className={cn(
+                              "group relative flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-bg p-2.5 pr-3 transition-colors hover:border-oh-ink/30 md:gap-4 md:p-3",
+                              index < 12 && "oh-rise"
+                            )}
+                            style={{ "--i": index % 12 } as React.CSSProperties}
                           >
                             {/* Card Image */}
                             <div
-                              className="w-20 h-28 flex-shrink-0 cursor-pointer"
+                              className="oh-press w-16 shrink-0 cursor-pointer overflow-hidden rounded-[10px] ring-1 ring-oh-border/70 md:w-20"
                               onClick={() => handleCardClick(item.card)}
                             >
                               <LazyImage
                                 src={item.card.src}
                                 fallbackSrc="/assets/images/backcard.webp"
                                 alt={item.card.name}
-                                className="w-full rounded-lg shadow-sm"
+                                className="w-full"
                                 size="small"
                               />
                             </div>
 
                             {/* Card Info */}
                             <div
-                              className="flex-1 min-w-0 cursor-pointer"
+                              className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5"
                               onClick={() => handleCardClick(item.card)}
                             >
-                              <h4 className="font-semibold text-slate-900 mb-1 truncate">
+                              <h4 className="truncate font-semibold text-oh-ink">
                                 {item.card.name}
                               </h4>
-                              <p className="text-sm text-slate-600 mb-1">
+                              <p className="font-oh-mono text-[13px] tabular-nums text-oh-subtle">
                                 {item.card.code}
                               </p>
-                              <p className="text-xs text-slate-500">
+                              <p className="truncate text-xs text-oh-subtle">
                                 {item.card.set}
                               </p>
                               {item.card.types &&
                                 item.card.types.length > 0 && (
-                                  <p className="text-xs text-slate-500 mt-1">
+                                  <p className="hidden truncate text-xs text-oh-subtle md:block">
                                     {item.card.types
                                       .map((t) => t.type)
                                       .join(", ")}
@@ -5122,7 +4963,7 @@ const AddCardsPage = () => {
                                 const priceValue = getListCardPriceValue(item);
                                 if (priceValue !== null) {
                                   return (
-                                    <p className="text-sm font-bold text-emerald-600 mt-2">
+                                    <p className="mt-1 font-oh-mono text-sm font-semibold tabular-nums text-oh-gold-ink">
                                       {formatCurrency(
                                         priceValue,
                                         item.customCurrency ||
@@ -5136,50 +4977,56 @@ const AddCardsPage = () => {
                             </div>
 
                             {/* Quantity Controls */}
-                            <div className="flex items-center gap-3 bg-white rounded-lg border border-slate-200 p-2">
+                            <div className="flex shrink-0 items-center rounded-full border border-oh-border bg-oh-surface">
                               <button
+                                type="button"
+                                aria-label={`Una menos de ${item.card.name}`}
                                 onClick={() =>
                                   handleSimpleQuantityChange(
                                     item.card.id,
                                     item.quantity - 1
                                   )
                                 }
-                                className="w-8 h-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 rounded-md text-slate-700 transition-colors"
+                                className={OH_STEP}
                               >
-                                <Minus className="h-4 w-4" />
+                                <Minus className="h-4 w-4" aria-hidden />
                               </button>
 
-                              <span className="w-8 text-center font-semibold text-slate-900">
+                              <span className="min-w-[1.75rem] text-center font-oh-mono font-semibold tabular-nums text-oh-ink">
                                 {item.quantity}
                               </span>
 
                               <button
+                                type="button"
+                                aria-label={`Una más de ${item.card.name}`}
                                 onClick={() =>
                                   handleSimpleQuantityChange(
                                     item.card.id,
                                     item.quantity + 1
                                   )
                                 }
-                                className="w-8 h-8 flex items-center justify-center bg-blue-50 hover:bg-blue-100 rounded-md text-blue-700 transition-colors"
+                                className={OH_STEP}
                               >
-                                <Plus className="h-4 w-4" />
+                                <Plus className="h-4 w-4" aria-hidden />
                               </button>
                             </div>
 
-                            {/* Delete Button (appears on hover) */}
+                            {/* Quitar (escritorio: aparece al pasar el mouse) */}
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 handleSimpleQuantityChange(item.card.id, 0);
                               }}
-                              className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center bg-red-500 hover:bg-red-600 text-white rounded-full shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+                              className="oh-press absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full border border-oh-border bg-oh-raised text-oh-live shadow-oh-card transition-opacity duration-200 hover:bg-oh-live-soft md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
                               title="Eliminar carta"
+                              aria-label={`Eliminar ${item.card.name}`}
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-4 w-4" aria-hidden />
                             </button>
-                          </div>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     </div>
                   )}
                 </div>
@@ -5210,7 +5057,8 @@ const AddCardsPage = () => {
         )
       )}
 
-      {/* Mobile Card Selection Modal */}
+      {/* «Agregar cartas»: celular = pantalla completa (catálogo + barra «N por agregar»);
+          escritorio = filtros · catálogo · «Por agregar» a la derecha. */}
       {showMobileCardModal && (
         <Dialog
           open={showMobileCardModal}
@@ -5225,13 +5073,15 @@ const AddCardsPage = () => {
             }
           }}
         >
-          <DialogContent className="w-full h-full sm:w-[1400px] sm:max-w-[95vw] sm:h-[90vh] sm:max-h-[900px] p-0 flex flex-col rounded-none sm:rounded-lg overflow-hidden">
-            <DialogHeader className="px-5 py-3 border-b border-slate-200 flex-shrink-0">
-              <div className="flex items-center justify-between gap-2 pr-6">
-                <DialogTitle className="flex items-center gap-2">
-                  <Package className="h-5 w-5" />
+          <DialogContent className="flex h-full w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-oh-border bg-oh-bg p-0 font-oh-sans text-oh-ink sm:rounded-none md:h-[90vh] md:max-h-[900px] md:w-[1400px] md:max-w-[95vw] md:rounded-3xl [&>button:last-child]:hidden">
+            <DialogHeader className="flex shrink-0 flex-row items-center justify-between gap-3 space-y-0 border-b border-oh-border px-4 py-2.5 text-left md:px-6 md:py-4">
+              <div className="flex min-w-0 flex-col">
+                <Eyebrow className="truncate text-[11px] md:text-xs">{list.name}</Eyebrow>
+                <DialogTitle className="font-oh-display text-[24px] font-normal leading-tight tracking-[-0.015em] text-oh-ink md:text-[28px]">
                   Agregar cartas
                 </DialogTitle>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
                 {targetPosition && typeof targetBackcardImageUrl === "string" && (
                   <button
                     type="button"
@@ -5239,13 +5089,18 @@ const AddCardsPage = () => {
                       await toggleBackcardAt(targetPosition);
                       setShowMobileCardModal(false);
                     }}
-                    className="flex items-center gap-1.5 text-xs font-medium text-red-500 hover:text-red-600"
+                    className="oh-press inline-flex h-10 items-center gap-1.5 rounded-full bg-oh-live-soft px-3.5 text-[13px] font-semibold text-oh-live"
                     title="Quitar el sleeve colocado en esta casilla"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-3.5 w-3.5" aria-hidden />
                     Quitar sleeve
                   </button>
                 )}
+                <DialogClose asChild>
+                  <IconButton aria-label="Cerrar" tone="ghost">
+                    <X className="h-5 w-5" aria-hidden />
+                  </IconButton>
+                </DialogClose>
               </div>
             </DialogHeader>
 
@@ -5281,32 +5136,25 @@ const AddCardsPage = () => {
               setSelectedCodes={setSelectedCodes}
             />
 
-            {/* Body: filtros (columna izquierda, solo desktop) + grid (centro) + carrito "Seleccionadas" (columna derecha, solo desktop) */}
-            <div className="flex flex-1 min-h-0">
-              <div className="hidden sm:flex w-64 flex-shrink-0 min-h-0 flex-col">
-                <div className="flex border-b border-slate-200 bg-white flex-shrink-0">
-                  {(
-                    [
-                      { key: "cards", label: "Cartas" },
-                      { key: "sets", label: "Sets" },
-                      { key: "sleeves", label: "Sleeves" },
-                    ] as const
-                  ).map((tab) => (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setAddModalTab(tab.key)}
-                      className={`flex-1 px-2 py-2 text-xs font-semibold border-b-2 transition-colors ${
-                        addModalTab === tab.key
-                          ? "border-indigo-500 text-indigo-600"
-                          : "border-transparent text-slate-500 hover:text-slate-700"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+            {/* Body: filtros (columna izquierda, solo desktop) + grid (centro) + «Por agregar» (columna derecha, solo desktop) */}
+            <div className="flex min-h-0 flex-1">
+              <div className="hidden min-h-0 w-60 shrink-0 flex-col border-r border-oh-border bg-oh-surface md:flex lg:w-64">
+                <div className="shrink-0 border-b border-oh-border p-2">
+                  <Segmented<"cards" | "sets" | "sleeves">
+                    ariaLabel="Qué agregar"
+                    value={addModalTab}
+                    onChange={setAddModalTab}
+                    full
+                    size="sm"
+                    className="[&>button]:px-2"
+                    options={[
+                      { value: "cards", label: "Cartas" },
+                      { value: "sets", label: "Sets" },
+                      { value: "sleeves", label: "Sleeves" },
+                    ]}
+                  />
                 </div>
-                <div className="flex-1 min-h-0 flex">
+                <div className="flex min-h-0 flex-1">
                   {addModalTab === "cards" && (
                     <FiltersSidebar
                       variant="inline"
@@ -5343,17 +5191,17 @@ const AddCardsPage = () => {
                     />
                   )}
                   {addModalTab === "sets" && (
-                    <div className="flex h-full w-full flex-col bg-white border-r border-slate-200">
-                      <div className="px-3 py-2.5 border-b border-slate-200 flex-shrink-0">
+                    <div className="flex h-full w-full flex-col">
+                      <div className="shrink-0 p-3">
                         <input
                           type="text"
                           value={setsTabQuery}
                           onChange={(e) => setSetsTabQuery(e.target.value)}
                           placeholder="Buscar set..."
-                          className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                          className={cn(OH_INPUT, "h-10 text-sm")}
                         />
                       </div>
-                      <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1">
+                      <div className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3">
                         {setOptions
                           .filter((opt) =>
                             opt.label
@@ -5368,14 +5216,16 @@ const AddCardsPage = () => {
                               <button
                                 key={opt.value}
                                 type="button"
+                                aria-pressed={isActive}
                                 onClick={() =>
                                   setSelectedSets(isActive ? [] : [opt.value])
                                 }
-                                className={`text-left px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                                className={cn(
+                                  "oh-press rounded-xl px-3 py-2 text-left text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-oh-gold",
                                   isActive
-                                    ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-300"
-                                    : "text-slate-600 hover:bg-slate-50"
-                                }`}
+                                    ? "bg-oh-gold-soft text-oh-gold-ink"
+                                    : "text-oh-ink hover:bg-oh-muted"
+                                )}
                               >
                                 {opt.label}
                               </button>
@@ -5385,149 +5235,100 @@ const AddCardsPage = () => {
                     </div>
                   )}
                   {addModalTab === "sleeves" && (
-                    <div className="flex h-full w-full flex-col bg-white border-r border-slate-200">
-                      <div className="px-3 py-2.5 border-b border-slate-200 flex-shrink-0">
+                    <div className="flex h-full w-full flex-col">
+                      <div className="shrink-0 p-3">
                         <input
                           type="text"
                           value={sleevesTabQuery}
                           onChange={(e) => setSleevesTabQuery(e.target.value)}
                           placeholder="Buscar sleeve..."
-                          className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                          className={cn(OH_INPUT, "h-10 text-sm")}
                         />
                       </div>
-                      <div className="flex-1 overflow-y-auto p-3 text-xs text-slate-400">
+                      <p className="px-4 text-xs leading-relaxed text-oh-subtle">
                         Elige un reverso temático para colocarlo en la casilla
                         seleccionada.
-                      </div>
+                      </p>
                     </div>
                   )}
                 </div>
               </div>
-              <div className="flex-1 flex flex-col min-h-0">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
                 {addModalTab === "sleeves" ? (
-                  <div className="flex-1 overflow-y-auto p-4 min-h-0">
+                  <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
                     {typeof targetBackcardImageUrl === "string" && (
-                      <div className="mb-3 flex items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-                        <div className="h-14 w-10 flex-shrink-0 overflow-hidden rounded">
+                      <div className="oh-rise mb-4 flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3">
+                        <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md ring-1 ring-oh-border/70">
                           <LazyImage
                             src={targetBackcardImageUrl}
                             fallbackSrc="/assets/images/backcard.webp"
                             alt="Sleeve actual"
-                            className="w-full h-full object-cover"
+                            className="h-full w-full object-cover"
                             size="small"
                           />
                         </div>
-                        <p className="flex-1 text-sm text-indigo-900">
+                        <p className="flex-1 text-sm text-oh-ink">
                           Esta casilla ya tiene un sleeve colocado.
                         </p>
-                        <Button
+                        <OhButton
                           size="sm"
-                          variant="outline"
-                          className="flex-shrink-0 gap-1.5 border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700"
+                          variant="danger"
+                          className="shrink-0"
                           disabled={isApplyingSleeve || !targetPosition}
                           onClick={async () => {
                             if (!targetPosition) return;
                             await toggleBackcardAt(targetPosition);
                           }}
                         >
-                          <X className="h-3.5 w-3.5" />
+                          <X className="h-3.5 w-3.5" aria-hidden />
                           Quitar
-                        </Button>
+                        </OhButton>
                       </div>
                     )}
                     {isLoadingSleeves ? (
-                      <div className="flex items-center justify-center h-full gap-2 text-sm text-slate-400">
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Cargando sleeves...
+                      <div className={PICK_GRID} aria-busy>
+                        <span className="sr-only">Cargando sleeves...</span>
+                        {Array.from({ length: 10 }).map((_, index) => (
+                          <Skeleton key={index} className="aspect-[5/7] w-full rounded-[10px]" />
+                        ))}
                       </div>
                     ) : sleeveProducts.length === 0 ? (
-                      <div className="flex items-center justify-center h-full text-sm text-slate-400">
-                        No hay sleeves disponibles
-                      </div>
+                      <EmptyState
+                        icon={<Package className="h-6 w-6" aria-hidden />}
+                        title="No hay sleeves disponibles"
+                      />
                     ) : (
-                      <div className="grid gap-3 grid-cols-3 sm:grid-cols-3 lg:grid-cols-5">
+                      <div className={PICK_GRID}>
                         {sleeveProducts
                           .filter((p) =>
                             p.name
                               .toLowerCase()
                               .includes(sleevesTabQuery.toLowerCase())
                           )
-                          .map((p) => {
+                          .map((p, index) => {
                             const qty = cartSleeveItems.find((s) => s.id === p.id)
                               ?.quantity;
                             const canAdd = Boolean(targetPosition && p.imageUrl);
                             return (
-                              <div
+                              <PickTile
                                 key={p.id}
-                                className={cn(
-                                  "w-full rounded-lg border overflow-hidden bg-white transition-colors",
-                                  qty
-                                    ? "border-indigo-500 ring-1 ring-indigo-500"
-                                    : "border-slate-200 hover:border-slate-300"
-                                )}
-                              >
-                                <div className="relative p-1.5">
-                                  <LazyImage
-                                    src={p.imageUrl ?? "/assets/images/backcard.webp"}
-                                    fallbackSrc="/assets/images/backcard.webp"
-                                    alt={p.name}
-                                    className="w-full rounded-md"
-                                    size="small"
-                                  />
-                                  {qty ? (
-                                    <>
-                                      <div className="absolute inset-1.5 bg-black/30 rounded-md pointer-events-none" />
-                                      <div className="absolute top-2 right-2 bg-indigo-600 text-white text-[11px] font-bold min-w-[1.375rem] h-[1.375rem] px-1 rounded-full shadow flex items-center justify-center">
-                                        {qty}
-                                      </div>
-                                    </>
-                                  ) : null}
-                                </div>
-                                <div className="px-2 pb-2 flex flex-col gap-1.5">
-                                  <p className="text-xs font-medium text-zinc-700 truncate">
-                                    {p.name}
-                                  </p>
-                                  {qty ? (
-                                    <div className="flex items-stretch rounded-md overflow-hidden border border-zinc-300">
-                                      <button
-                                        onClick={() =>
-                                          updateStagedSleeveQuantity(p.id, -1)
-                                        }
-                                        className="flex-1 flex items-center justify-center py-1.5 hover:bg-zinc-100 transition-colors"
-                                      >
-                                        <Minus className="h-3.5 w-3.5 text-zinc-600" />
-                                      </button>
-                                      <span className="flex items-center justify-center min-w-[1.75rem] text-xs font-semibold text-zinc-800">
-                                        {qty}
-                                      </span>
-                                      <button
-                                        onClick={() =>
-                                          updateStagedSleeveQuantity(p.id, 1)
-                                        }
-                                        className="flex-1 flex items-center justify-center py-1.5 hover:bg-zinc-100 transition-colors"
-                                      >
-                                        <Plus className="h-3.5 w-3.5 text-zinc-600" />
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <button
-                                      disabled={!canAdd}
-                                      onClick={() =>
-                                        canAdd &&
-                                        handleSleevePick({
-                                          id: p.id,
-                                          name: p.name,
-                                          imageUrl: p.imageUrl!,
-                                        })
-                                      }
-                                      className="flex items-center justify-center gap-1 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-[11px] font-medium py-1.5 rounded-md transition-colors disabled:opacity-50"
-                                    >
-                                      <Plus className="h-3.5 w-3.5" />
-                                      Agregar
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
+                                src={p.imageUrl ?? "/assets/images/backcard.webp"}
+                                name={p.name}
+                                quantity={qty ?? 0}
+                                index={index}
+                                disabled={!canAdd}
+                                onAdd={() =>
+                                  canAdd &&
+                                  handleSleevePick({
+                                    id: p.id,
+                                    name: p.name,
+                                    imageUrl: p.imageUrl!,
+                                  })
+                                }
+                                onDecrement={() =>
+                                  updateStagedSleeveQuantity(p.id, -1)
+                                }
+                              />
                             );
                           })}
                       </div>
@@ -5535,30 +5336,8 @@ const AddCardsPage = () => {
                   </div>
                 ) : (
                   <>
-                <div className="px-4 py-3 border-b border-[#f5f5f5] bg-white flex items-center gap-2 flex-shrink-0">
-                  <div className="sm:hidden">
-                    <FiltersButton
-                      totalFilters={totalFilters}
-                      onOpenFilters={() => setShowAddCardsFiltersDrawer(true)}
-                      isTouchable={
-                        selectedColors.length > 0 ||
-                        selectedRarities.length > 0 ||
-                        selectedCategories.length > 0 ||
-                        selectedCounter !== "" ||
-                        selectedTrigger !== "" ||
-                        selectedEffects.length > 0 ||
-                        selectedTypes.length > 0 ||
-                        selectedSets.length > 0 ||
-                        selectedCosts.length > 0 ||
-                        selectedPower.length > 0 ||
-                        selectedAttributes.length > 0 ||
-                        selectedCodes.length > 0 ||
-                        selectedAltArts.length > 0
-                      }
-                      onClearFilters={clearAllFilters}
-                    />
-                  </div>
-                  <div className="flex-1 min-w-0">
+                <div className="flex shrink-0 flex-col gap-2.5 border-b border-oh-border bg-oh-bg px-4 pb-3 pt-3 md:flex-row md:items-center md:px-6">
+                  <div className="min-w-0 flex-1">
                     <DropdownSearch
                       search={search}
                       setSearch={setSearch}
@@ -5566,224 +5345,81 @@ const AddCardsPage = () => {
                       suggestionsEndpoint="/api/cards/search-suggestions"
                     />
                   </div>
-                  <ViewSwitch
-                    viewSelected={viewSelected}
-                    setViewSelected={setViewSelected}
-                    isImages={false}
-                  />
+                  <div className="oh-scroll-x -mx-4 flex items-center gap-2 px-4 md:mx-0 md:shrink-0 md:px-0">
+                    <span className="contents md:hidden">
+                      <FiltersButton
+                        totalFilters={totalFilters}
+                        onOpenFilters={() => setShowAddCardsFiltersDrawer(true)}
+                        isTouchable={filtersAreTouchable}
+                        onClearFilters={clearAllFilters}
+                      />
+                    </span>
+                    {sortChip}
+                    <ViewSwitch
+                      viewSelected={viewSelected}
+                      setViewSelected={setViewSelected}
+                      isImages={false}
+                    />
+                  </div>
                 </div>
 
                 {addModalTab === "sets" && selectedSets.length > 0 && (
-                  <div className="px-4 py-2 border-b border-[#f5f5f5] bg-indigo-50 flex items-center justify-between flex-shrink-0 gap-2">
-                    <p className="text-sm text-indigo-900 min-w-0 truncate">
+                  <div className="flex shrink-0 items-center justify-between gap-3 border-b border-oh-border bg-oh-gold-soft/60 px-4 py-2.5 md:px-6">
+                    <p className="min-w-0 truncate text-sm text-oh-ink">
                       <span className="font-semibold">
                         {setOptions.find((o) => o.value === selectedSets[0])
                           ?.label ?? selectedSets[0]}
                       </span>
                       {" — "}
-                      {allFilteredCards.length} carta
+                      <span className="font-oh-mono tabular-nums">
+                        {allFilteredCards.length}
+                      </span>{" "}
+                      carta
                       {allFilteredCards.length !== 1 ? "s" : ""}
                     </p>
-                    <Button
+                    <OhButton
                       size="sm"
-                      className="flex-shrink-0"
+                      className="shrink-0"
                       disabled={allFilteredCards.length === 0}
                       onClick={() => handleAddAllFromSet(allFilteredCards)}
                     >
                       Agregar todas
-                    </Button>
+                    </OhButton>
                   </div>
                 )}
 
                 {/* Content area */}
                 <div
-                  className="flex-1 overflow-y-auto p-4 min-h-0"
+                  className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3 md:px-6 md:pt-5"
                   ref={mobileModalScrollRef}
                 >
-                  {/* Carrito inline: solo en mobile, en desktop vive en la columna derecha */}
-                  {cartCardItems.length > 0 && (
-                    <div className="sm:hidden mb-3 p-3 bg-indigo-50 border border-indigo-200 rounded-lg space-y-2">
-                      <div className="flex items-center justify-between">
-                        <p className="text-sm font-semibold text-indigo-900">
-                          Seleccionadas (
-                          {cartCardItems.reduce((sum, s) => sum + s.quantity, 0)})
-                        </p>
-                        <button
-                          onClick={clearAddSelection}
-                          className="text-xs font-medium text-indigo-600 hover:underline"
-                        >
-                          Limpiar
-                        </button>
-                      </div>
-                      <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                        {cartCardItems.map((s) => (
-                          <div
-                            key={s.card.id}
-                            className="flex items-center gap-2 bg-white rounded-md p-1.5 border border-indigo-100"
-                          >
-                            <div className="w-6 h-8 flex-shrink-0">
-                              <LazyImage
-                                src={s.card.src}
-                                fallbackSrc="/assets/images/backcard.webp"
-                                alt={s.card.name}
-                                className="w-full rounded"
-                                size="small"
-                              />
-                            </div>
-                            <span className="flex-1 min-w-0 text-xs font-medium text-gray-800 truncate">
-                              {s.card.name}
-                            </span>
-                            <button
-                              onClick={() => updateAddSelectionQuantity(s.card.id, -1)}
-                              className="h-6 w-6 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 text-gray-700"
-                            >
-                              <Minus className="h-3 w-3" />
-                            </button>
-                            <span className="w-5 text-center text-xs font-semibold">
-                              {s.quantity}
-                            </span>
-                            <button
-                              onClick={() => updateAddSelectionQuantity(s.card.id, 1)}
-                              className="h-6 w-6 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 text-gray-700"
-                            >
-                              <Plus className="h-3 w-3" />
-                            </button>
-                            <button
-                              onClick={() => removeFromAddSelection(s.card.id)}
-                              className="h-6 w-6 flex items-center justify-center rounded text-gray-400 hover:text-red-600 hover:bg-red-50"
-                            >
-                              <X className="h-3 w-3" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <p className="mb-3 text-[13px] text-oh-subtle md:hidden">
+                    Toca una carta para sumarla. Usa − para quitar una.
+                  </p>
 
-                  {selectMode === "assign" && movingCards.length === 0 && isAdmin && (
-                    <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-purple-200 bg-purple-50 p-3">
-                      <p className="text-xs text-purple-800">
-                        Toca cartas para agregarlas a la cola de asignación.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setShowConsignorManager(true)}
-                        className="flex shrink-0 items-center gap-1.5 rounded-md bg-purple-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-purple-700"
-                      >
-                        <Palette className="h-3.5 w-3.5" />
-                        Ver consignatarios
-                      </button>
-                    </div>
-                  )}
+                  {selectMode === "assign" && movingCards.length === 0 && isAdmin && assignHint}
 
                   {/* Selected Card(s) Indicator */}
-              {movingCards.length > 0 && (
-                <div className="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-11 flex-shrink-0 rounded border border-blue-300 bg-blue-100 flex items-center justify-center text-blue-800 font-bold text-sm">
-                      {movingCards.length}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-blue-900 truncate">
-                        {selectMode === "assign" ? "Asignar consignatario" : "Modo mover"}
-                      </p>
-                      <p className="text-xs text-blue-700">
-                        {selectMode === "move" && isChoosingDestination
-                          ? insertMode
-                            ? "Modo insertar: lo que haya en la casilla se recorrerá"
-                            : "Toca la casilla destino"
-                          : `${movingCards.length} carta(s) seleccionada(s) — toca más cartas para agregarlas`}
-                      </p>
-                    </div>
-                    <button
-                      onClick={cancelMovingCards}
-                      className="p-1 hover:bg-blue-100 rounded-full"
-                      title="Cancelar"
-                    >
-                      <X className="h-4 w-4 text-blue-600" />
-                    </button>
-                  </div>
-
-                  {selectMode === "move" && !isChoosingDestination && (
-                    <button
-                      type="button"
-                      onClick={() => setIsChoosingDestination(true)}
-                      disabled={movingCards.length === 0}
-                      className="mt-2 w-full text-xs font-semibold py-1.5 rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                    >
-                      Elegir destino →
-                    </button>
-                  )}
-
-                  {selectMode === "move" && isChoosingDestination && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setInsertMode((prev) => !prev)}
-                        className={`mt-2 w-full text-xs font-medium py-1.5 rounded-md border transition-colors ${
-                          insertMode
-                            ? "bg-indigo-600 border-indigo-600 text-white"
-                            : "bg-white border-blue-200 text-blue-700 hover:bg-blue-100"
-                        }`}
-                        title="En vez de acomodar en huecos vacíos, inserta aquí y recorre lo que ya había"
-                      >
-                        {insertMode
-                          ? "✓ Insertar (recorre lo existente)"
-                          : "Insertar (recorre lo existente)"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setIsChoosingDestination(false)}
-                        className="mt-1.5 w-full text-xs font-medium py-1.5 rounded-md border bg-white border-slate-200 text-slate-500 hover:bg-slate-50 transition-colors"
-                      >
-                        ← Volver a editar selección
-                      </button>
-                    </>
-                  )}
-
-                  {selectMode === "assign" && isAdmin && list && (
-                    <ConsignorPicker
-                      listId={list.id}
-                      selectedListCardIds={movingCards.map((m) => m.listCardId)}
-                      onAssigned={(consignor) =>
-                        handleConsignorAssigned(
-                          movingCards.map((m) => m.listCardId),
-                          consignor
-                        )
-                      }
-                      disabled={movingCards.length === 0}
-                      trigger={
-                        <button
-                          type="button"
-                          disabled={movingCards.length === 0}
-                          className="mt-2 w-full text-xs font-semibold py-1.5 rounded-md bg-purple-600 text-white hover:bg-purple-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                        >
-                          Asignar a…
-                        </button>
-                      }
-                    />
-                  )}
-                </div>
-              )}
-
+                  {movingCards.length > 0 && selectionIndicator}
 
                   {addModalTab === "sets" && selectedSets.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center text-sm text-slate-400 gap-2 py-16">
-                      <Package className="h-8 w-8 text-slate-300" />
-                      Elige un set a la izquierda para ver sus cartas
-                    </div>
+                    <EmptyState
+                      icon={<Package className="h-6 w-6" aria-hidden />}
+                      title="Elige un set"
+                      description="Elige un set a la izquierda para ver sus cartas"
+                    />
                   ) : (
                     <>
                   {viewSelected === "text" && (
-                    <div className="grid gap-3 grid-cols-1 justify-items-center">
+                    <div className="grid grid-cols-1 justify-items-center gap-3">
                       {cardListFilteredCards?.map((card) => (
                         <Fragment key={card._id}>
                           <div
-                            className={`w-full cursor-pointer max-w-[450px] transition-all duration-200 rounded-lg ${
-                              cartCardItems.some((s) => s.card.id === card.id)
-                                ? "ring-2 ring-indigo-500"
-                                : ""
-                            }`}
+                            className={cn(
+                              "w-full max-w-[450px] cursor-pointer rounded-2xl transition-shadow duration-200",
+                              cartCardItems.some((s) => s.card.id === card.id) &&
+                                "shadow-[0_0_0_3px_rgb(var(--oh-gold-ink))]"
+                            )}
                             onClick={() => {
                               handleMobileCardPick(card);
                             }}
@@ -5811,8 +5447,8 @@ const AddCardsPage = () => {
                   )}
 
                   {viewSelected === "list" && (
-                    <div className="grid gap-1.5 grid-cols-3 sm:grid-cols-3 lg:grid-cols-5">
-                      {cardListFilteredCards?.map((card) => {
+                    <div className={PICK_GRID}>
+                      {cardListFilteredCards?.map((card, cardIndex) => {
                         const baseMatches = baseCardMatches(
                           card,
                           selectedSets,
@@ -5829,178 +5465,48 @@ const AddCardsPage = () => {
 
                         return (
                           <Fragment key={card._id}>
-                            {baseMatches &&
-                              (() => {
-                                const qty = cartCardItems.find(
-                                  (s) => s.card.id === card.id
-                                )?.quantity;
-                                return (
-                                  <div
-                                    className={cn(
-                                      "w-full rounded-lg border overflow-hidden bg-white transition-colors",
-                                      qty
-                                        ? "border-indigo-500 ring-1 ring-indigo-500"
-                                        : "border-slate-200 hover:border-slate-300"
-                                    )}
-                                  >
-                                    <div
-                                      className="relative p-1.5 cursor-pointer"
-                                      onClick={() => handleMobileCardPick(card)}
-                                    >
-                                      <LazyImage
-                                        src={card.src}
-                                        fallbackSrc="/assets/images/backcard.webp"
-                                        alt={card.name}
-                                        className="w-full rounded-md"
-                                        size="small"
-                                      />
-                                      {qty ? (
-                                        <>
-                                          <div className="absolute inset-1.5 bg-black/30 rounded-md pointer-events-none" />
-                                          <div className="absolute top-2 right-2 bg-indigo-600 text-white text-[11px] font-bold min-w-[1.375rem] h-[1.375rem] px-1 rounded-full shadow flex items-center justify-center">
-                                            {qty}
-                                          </div>
-                                        </>
-                                      ) : null}
-                                    </div>
-                                    <div className="px-2 pb-2 flex flex-col gap-1.5">
-                                      <div className="min-w-0 flex flex-col">
-                                        <p
-                                          className={`${oswald.className} text-xs font-bold text-zinc-800 truncate`}
-                                        >
-                                          {highlightText(card?.code, search)}
-                                        </p>
-                                        <p className="text-[10px] text-zinc-500 truncate">
-                                          {highlightText(
-                                            card?.sets?.[0]?.set?.title ||
-                                              "Sin set",
-                                            search
-                                          )}
-                                        </p>
-                                      </div>
-                                      {qty ? (
-                                        <div className="flex items-stretch rounded-md overflow-hidden border border-zinc-300">
-                                          <button
-                                            onClick={() =>
-                                              updateAddSelectionQuantity(
-                                                card.id,
-                                                -1
-                                              )
-                                            }
-                                            className="flex-1 flex items-center justify-center py-1.5 hover:bg-zinc-100 transition-colors"
-                                          >
-                                            <Minus className="h-3.5 w-3.5 text-zinc-600" />
-                                          </button>
-                                          <span className="flex items-center justify-center min-w-[1.75rem] text-xs font-semibold text-zinc-800">
-                                            {qty}
-                                          </span>
-                                          <button
-                                            onClick={() =>
-                                              updateAddSelectionQuantity(
-                                                card.id,
-                                                1
-                                              )
-                                            }
-                                            className="flex-1 flex items-center justify-center py-1.5 hover:bg-zinc-100 transition-colors"
-                                          >
-                                            <Plus className="h-3.5 w-3.5 text-zinc-600" />
-                                          </button>
-                                        </div>
-                                      ) : (
-                                        <button
-                                          onClick={() => handleMobileCardPick(card)}
-                                          className="flex items-center justify-center gap-1 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-[11px] font-medium py-1.5 rounded-md transition-colors"
-                                        >
-                                          <Plus className="h-3.5 w-3.5" />
-                                          Agregar
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })()}
+                            {baseMatches && (
+                              <PickTile
+                                src={card.src}
+                                name={card.name}
+                                code={card?.code}
+                                price={priceLabelOf(card)}
+                                tag={versionTag(card.alternateArt)}
+                                title={card?.sets?.[0]?.set?.title || "Sin set"}
+                                index={cardIndex}
+                                priority={cardIndex < 12}
+                                quantity={
+                                  cartCardItems.find((s) => s.card.id === card.id)
+                                    ?.quantity ?? 0
+                                }
+                                onAdd={() => handleMobileCardPick(card)}
+                                onDecrement={() =>
+                                  updateAddSelectionQuantity(card.id, -1)
+                                }
+                              />
+                            )}
 
                             {filteredAlts.length > 0 &&
-                              filteredAlts.map((alt) => {
-                                const altQty = cartCardItems.find(
-                                  (s) => s.card.id === alt.id
-                                )?.quantity;
-                                return (
-                                  <div
-                                    key={alt._id}
-                                    className={cn(
-                                      "w-full rounded-lg border overflow-hidden bg-white transition-colors",
-                                      altQty
-                                        ? "border-indigo-500 ring-1 ring-indigo-500"
-                                        : "border-slate-200 hover:border-slate-300"
-                                    )}
-                                  >
-                                    <div
-                                      className="relative p-1.5 cursor-pointer"
-                                      onClick={() => handleMobileCardPick(alt)}
-                                    >
-                                      <LazyImage
-                                        src={alt.src}
-                                        fallbackSrc="/assets/images/backcard.webp"
-                                        alt={alt.alias}
-                                        className="w-full rounded-md"
-                                        size="small"
-                                      />
-                                      {altQty ? (
-                                        <>
-                                          <div className="absolute inset-1.5 bg-black/30 rounded-md pointer-events-none" />
-                                          <div className="absolute top-2 right-2 bg-indigo-600 text-white text-[11px] font-bold min-w-[1.375rem] h-[1.375rem] px-1 rounded-full shadow flex items-center justify-center">
-                                            {altQty}
-                                          </div>
-                                        </>
-                                      ) : null}
-                                    </div>
-                                    <div className="px-2 pb-2 flex flex-col gap-1.5">
-                                      <div className="min-w-0 flex flex-col">
-                                        <p
-                                          className={`${oswald.className} text-xs font-bold text-zinc-800 truncate`}
-                                        >
-                                          {highlightText(card?.code, search)}
-                                        </p>
-                                        <p className="text-[10px] text-zinc-500 truncate">
-                                          {alt?.sets?.[0]?.set?.title || "Sin set"}
-                                        </p>
-                                      </div>
-                                      {altQty ? (
-                                        <div className="flex items-stretch rounded-md overflow-hidden border border-zinc-300">
-                                          <button
-                                            onClick={() =>
-                                              updateAddSelectionQuantity(alt.id, -1)
-                                            }
-                                            className="flex-1 flex items-center justify-center py-1.5 hover:bg-zinc-100 transition-colors"
-                                          >
-                                            <Minus className="h-3.5 w-3.5 text-zinc-600" />
-                                          </button>
-                                          <span className="flex items-center justify-center min-w-[1.75rem] text-xs font-semibold text-zinc-800">
-                                            {altQty}
-                                          </span>
-                                          <button
-                                            onClick={() =>
-                                              updateAddSelectionQuantity(alt.id, 1)
-                                            }
-                                            className="flex-1 flex items-center justify-center py-1.5 hover:bg-zinc-100 transition-colors"
-                                          >
-                                            <Plus className="h-3.5 w-3.5 text-zinc-600" />
-                                          </button>
-                                        </div>
-                                      ) : (
-                                        <button
-                                          onClick={() => handleMobileCardPick(alt)}
-                                          className="flex items-center justify-center gap-1 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-[11px] font-medium py-1.5 rounded-md transition-colors"
-                                        >
-                                          <Plus className="h-3.5 w-3.5" />
-                                          Agregar
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
+                              filteredAlts.map((alt) => (
+                                <PickTile
+                                  key={alt._id}
+                                  src={alt.src}
+                                  name={alt.name || card.name}
+                                  code={card?.code}
+                                  price={priceLabelOf(alt)}
+                                  tag={versionTag(alt.alternateArt)}
+                                  title={alt?.sets?.[0]?.set?.title || "Sin set"}
+                                  index={cardIndex}
+                                  quantity={
+                                    cartCardItems.find((s) => s.card.id === alt.id)
+                                      ?.quantity ?? 0
+                                  }
+                                  onAdd={() => handleMobileCardPick(alt)}
+                                  onDecrement={() =>
+                                    updateAddSelectionQuantity(alt.id, -1)
+                                  }
+                                />
+                              ))}
                           </Fragment>
                         );
                       })}
@@ -6013,195 +5519,102 @@ const AddCardsPage = () => {
                 )}
               </div>
 
-              {/* Columna derecha: carrito "Seleccionadas" (solo desktop) — cartas y sleeves juntos, persiste al cambiar de pestaña */}
-              <div className="hidden sm:flex w-72 flex-shrink-0 border-l border-slate-200 flex-col min-h-0">
-                <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
-                  <p className="text-sm font-semibold text-zinc-900">
-                    Seleccionadas (
-                    {cartCardItems.reduce((sum, s) => sum + s.quantity, 0) +
-                      cartSleeveItems.reduce((sum, s) => sum + s.quantity, 0)}
-                    )
-                  </p>
-                  {(cartCardItems.length > 0 || cartSleeveItems.length > 0) && (
-                    <button
-                      onClick={clearAddSelection}
-                      className="text-xs font-medium text-indigo-600 hover:underline"
-                    >
-                      Limpiar
-                    </button>
-                  )}
-                </div>
-                <div className="flex-1 overflow-y-auto p-3 space-y-2 min-h-0">
-                  {cartCardItems.length === 0 && cartSleeveItems.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center text-center px-4 py-10">
-                      <Package className="h-8 w-8 text-zinc-300 mb-2" />
-                      <p className="text-xs text-zinc-400">
-                        Las cartas o los sleeves que elijas aparecerán aquí
-                      </p>
-                    </div>
-                  ) : (
-                    cartItems.map((item) =>
-                      item.kind === "sleeve" ? (
-                        <div
-                          key={`sleeve-${item.id}`}
-                          className="flex items-center gap-2 bg-white rounded-md p-1.5 border border-indigo-200"
-                        >
-                          <div className="w-8 h-11 flex-shrink-0 overflow-hidden rounded">
-                            <LazyImage
-                              src={item.imageUrl}
-                              fallbackSrc="/assets/images/backcard.webp"
-                              alt={item.name}
-                              className="w-full h-full object-cover"
-                              size="small"
-                            />
-                          </div>
-                          <span className="flex-1 min-w-0 text-xs font-medium text-gray-800 truncate">
-                            {item.name}
-                          </span>
-                          <button
-                            onClick={() => updateStagedSleeveQuantity(item.id, -1)}
-                            className="h-6 w-6 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 text-gray-700"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <span className="w-5 text-center text-xs font-semibold">
-                            {item.quantity}
-                          </span>
-                          <button
-                            onClick={() => updateStagedSleeveQuantity(item.id, 1)}
-                            className="h-6 w-6 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 text-gray-700"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
-                          <button
-                            onClick={() => removeStagedSleeve(item.id)}
-                            className="h-6 w-6 flex items-center justify-center rounded text-gray-400 hover:text-red-600 hover:bg-red-50"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div
-                          key={item.card.id}
-                          className="flex items-center gap-2 bg-white rounded-md p-1.5 border border-zinc-200"
-                        >
-                          <div className="w-8 h-11 flex-shrink-0">
-                            <LazyImage
-                              src={item.card.src}
-                              fallbackSrc="/assets/images/backcard.webp"
-                              alt={item.card.name}
-                              className="w-full rounded"
-                              size="small"
-                            />
-                          </div>
-                          <span className="flex-1 min-w-0 text-xs font-medium text-gray-800 truncate">
-                            {item.card.name}
-                          </span>
-                          <button
-                            onClick={() =>
-                              updateAddSelectionQuantity(item.card.id, -1)
-                            }
-                            className="h-6 w-6 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 text-gray-700"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <span className="w-5 text-center text-xs font-semibold">
-                            {item.quantity}
-                          </span>
-                          <button
-                            onClick={() =>
-                              updateAddSelectionQuantity(item.card.id, 1)
-                            }
-                            className="h-6 w-6 flex items-center justify-center rounded bg-gray-100 hover:bg-gray-200 text-gray-700"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
-                          <button
-                            onClick={() => removeFromAddSelection(item.card.id)}
-                            className="h-6 w-6 flex items-center justify-center rounded text-gray-400 hover:text-red-600 hover:bg-red-50"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
-                      )
-                    )
-                  )}
-                </div>
-              </div>
+              {/* Escritorio: «Por agregar» a la derecha (cartas y sleeves juntos, persiste al cambiar de pestaña) */}
+              <PendingPanel
+                className="hidden md:flex"
+                count={pendingCount}
+                rows={pendingRows}
+                onClear={clearAddSelection}
+                confirm={confirmButton}
+              />
             </div>
 
+            {/* Celular: barra «N por agregar · Agregar» abajo (en el flujo, no flota) */}
             {(cartCardItems.length > 0 || cartSleeveItems.length > 0) && (
-              <div className="border-t border-slate-200 p-3 bg-white flex justify-end flex-shrink-0">
-                <Button
-                  onClick={handleConfirmCart}
-                  disabled={isAddingBatch || isApplyingSleeve}
-                  className="gap-2"
-                >
-                  {isAddingBatch || isApplyingSleeve ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Plus className="h-4 w-4" />
-                  )}
-                  {(() => {
-                    const cardQty = cartCardItems.reduce(
-                      (sum, s) => sum + s.quantity,
-                      0
-                    );
-                    const sleeveQty = cartSleeveItems.reduce(
-                      (sum, s) => sum + s.quantity,
-                      0
-                    );
-                    const parts = [];
-                    if (cardQty > 0)
-                      parts.push(`${cardQty} carta${cardQty !== 1 ? "s" : ""}`);
-                    if (sleeveQty > 0)
-                      parts.push(
-                        `${sleeveQty} sleeve${sleeveQty !== 1 ? "s" : ""}`
-                      );
-                    return `Agregar ${parts.join(" y ")}`;
-                  })()}
-                </Button>
-              </div>
+              <PendingBar
+                className="md:hidden"
+                count={pendingCount}
+                busy={isAddingBatch || isApplyingSleeve}
+                disabled={isAddingBatch || isApplyingSleeve}
+                onOpen={() => setShowPendingSheet(true)}
+                onConfirm={handleConfirmCart}
+              />
             )}
+
+            {/* Celular: la lista completa de lo que se va a agregar */}
+            <PendingSheet
+              open={showPendingSheet}
+              onOpenChange={setShowPendingSheet}
+              count={pendingCount}
+              rows={pendingRows}
+              onClear={clearAddSelection}
+              confirm={confirmButton}
+            />
           </DialogContent>
         </Dialog>
       )}
 
-      {/* Mobile Price Drawer */}
-      <BaseDrawer
-        isOpen={priceDrawerOpen}
-        onClose={() => {
-          if (!isPriceSaving) {
+      {/* Precio al agregar una carta: hoja en celular, diálogo en escritorio */}
+      <ResponsiveModal
+        open={priceDrawerOpen}
+        onOpenChange={(open) => {
+          if (!open && !isPriceSaving) {
             setPriceDrawerOpen(false);
             setPriceDraft(null);
             setTargetPosition(null);
           }
         }}
-        maxHeight="85vh"
-        showHandle
+        title="Agregar carta"
+        size="sm"
+        footer={
+          priceDraft ? (
+            <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+              <OhButton
+                variant="secondary"
+                onClick={() => {
+                  setPriceDrawerOpen(false);
+                  setPriceDraft(null);
+                  setTargetPosition(null);
+                }}
+              >
+                Cancelar
+              </OhButton>
+              <OhButton onClick={handleConfirmPrice} disabled={isPriceSaving}>
+                {isPriceSaving ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    Guardando...
+                  </>
+                ) : (
+                  "Agregar carta"
+                )}
+              </OhButton>
+            </div>
+          ) : undefined
+        }
       >
-        <div className="px-5 pb-6 pt-3">
-          {priceDraft && (
-            <>
-              <div className="flex items-center gap-3">
-                <div className="h-16 w-12 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-                  <LazyImage
-                    src={priceDraft.card.src}
-                    fallbackSrc="/assets/images/backcard.webp"
-                    alt={priceDraft.card.name}
-                    className="h-full w-full object-cover"
-                    size="small"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 truncate">
-                    {priceDraft.card.name}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    {priceDraft.card.code}
-                  </p>
-                  <p className="text-xs text-emerald-600 font-semibold mt-1">
-                    TCG:{" "}
+        {priceDraft && (
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3">
+              <div className="w-12 shrink-0 overflow-hidden rounded-[8px] ring-1 ring-oh-border/70">
+                <LazyImage
+                  src={priceDraft.card.src}
+                  fallbackSrc="/assets/images/backcard.webp"
+                  alt={priceDraft.card.name}
+                  className="w-full"
+                  size="small"
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-semibold text-oh-ink">
+                  {priceDraft.card.name}
+                </p>
+                <p className="font-oh-mono text-xs tabular-nums text-oh-subtle">
+                  {priceDraft.card.code}
+                </p>
+                <p className="mt-1 text-xs text-oh-subtle">
+                  TCG:{" "}
+                  <span className="font-oh-mono font-semibold tabular-nums text-oh-gold-ink">
                     {(() => {
                       const marketPrice = getCardPriceValue(priceDraft.card);
                       return marketPrice !== null
@@ -6211,385 +5624,216 @@ const AddCardsPage = () => {
                           )
                         : "Sin precio";
                     })()}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-oh-ink">Tu precio</p>
+                  <p className="text-xs text-oh-subtle">
+                    Se mostrara en tu carpeta y venta.
                   </p>
                 </div>
+                <OhBadge className="font-oh-mono">{priceCurrency}</OhBadge>
               </div>
 
-              <div className="mt-5 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      Tu precio
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      Se mostrara en tu carpeta y venta.
-                    </p>
-                  </div>
-                  <Badge variant="outline" className="text-[11px]">
-                    {priceCurrency}
-                  </Badge>
-                </div>
-
-                <div className="relative">
-                  <Input
-                    value={priceInput}
-                    onChange={(event) => setPriceInput(event.target.value)}
-                    inputMode="decimal"
-                    placeholder="0.00"
-                    className="h-11 text-base font-semibold pl-10"
-                  />
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm">
-                    $
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="text-xs"
-                    onClick={() => {
-                      const marketPrice = getCardPriceValue(priceDraft.card);
-                      if (marketPrice !== null) {
-                        setPriceInput(marketPrice.toFixed(2));
-                      }
-                    }}
-                  >
-                    Usar precio TCG
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="text-xs text-slate-500"
-                    onClick={() => setPriceInput("")}
-                  >
-                    Sin precio
-                  </Button>
-                </div>
+              <div className="relative">
+                <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-oh-mono text-base text-oh-subtle">
+                  $
+                </span>
+                <input
+                  value={priceInput}
+                  onChange={(event) => setPriceInput(event.target.value)}
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  className={cn(OH_INPUT, "pl-8 font-oh-mono font-semibold tabular-nums")}
+                />
               </div>
 
-              <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
-                <Button
-                  type="button"
-                  variant="outline"
+              <div className="flex flex-wrap items-center gap-2">
+                <Chip
                   onClick={() => {
-                    setPriceDrawerOpen(false);
-                    setPriceDraft(null);
-                    setTargetPosition(null);
+                    const marketPrice = getCardPriceValue(priceDraft.card);
+                    if (marketPrice !== null) {
+                      setPriceInput(marketPrice.toFixed(2));
+                    }
                   }}
                 >
-                  Cancelar
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleConfirmPrice}
-                  disabled={isPriceSaving}
-                  className="bg-slate-900 text-white hover:bg-slate-800"
-                >
-                  {isPriceSaving ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Guardando...
-                    </>
-                  ) : (
-                    "Agregar carta"
-                  )}
-                </Button>
+                  Usar precio TCG
+                </Chip>
+                <Chip onClick={() => setPriceInput("")} className="text-oh-subtle">
+                  Sin precio
+                </Chip>
               </div>
-            </>
-          )}
-        </div>
-      </BaseDrawer>
+            </div>
+          </div>
+        )}
+      </ResponsiveModal>
 
       {/* Insertar página en blanco */}
-      <Dialog open={insertPageOpen} onOpenChange={setInsertPageOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Insertar página en blanco</DialogTitle>
-            <DialogDescription>
-              Las páginas siguientes se recorren una posición — ninguna carta
-              se pierde ni cambia de página relativa.
-            </DialogDescription>
-          </DialogHeader>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Insertar después de la página #
-            </label>
-            <Input
-              value={insertAfterPageInput}
-              onChange={(e) => setInsertAfterPageInput(e.target.value)}
-              placeholder="Ej. 3"
-              inputMode="numeric"
-            />
-            <p className="mt-1 text-xs text-gray-500">
-              Usa 0 para insertarla antes de la página 1.
-            </p>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
+      <ResponsiveModal
+        open={insertPageOpen}
+        onOpenChange={setInsertPageOpen}
+        title="Insertar página en blanco"
+        description="Las páginas siguientes se recorren una posición — ninguna carta se pierde ni cambia de página relativa."
+        size="sm"
+        footer={
+          <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+            <OhButton
+              variant="secondary"
               onClick={() => setInsertPageOpen(false)}
               disabled={isInsertingPage}
             >
               Cancelar
-            </Button>
-            <Button
+            </OhButton>
+            <OhButton
               onClick={handleConfirmInsertPage}
               disabled={isInsertingPage}
             >
               {isInsertingPage ? "Insertando..." : "Insertar"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Edit Custom Price */}
-      {isMobile ? (
-        <BaseDrawer
-          isOpen={priceEditOpen}
-          onClose={() => {
-            if (!isPriceEditSaving) {
-              setPriceEditOpen(false);
-            }
-          }}
-          preventClose={isPriceEditSaving}
-          maxHeight="70vh"
-        >
-          <div className="p-4 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center">
-                <DollarSign className="h-5 w-5 text-amber-600" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold">Editar precio</h3>
-                <p className="text-sm text-gray-500">
-                  {priceEditCard?.name ?? "Carta seleccionada"}
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Precio personalizado
-                </label>
-                <Input
-                  value={priceEditInput}
-                  onChange={(e) => setPriceEditInput(e.target.value)}
-                  placeholder="Ej. 12.50"
-                  inputMode="decimal"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Moneda
-                </label>
-                <Input
-                  value={priceEditCurrency}
-                  onChange={(e) => setPriceEditCurrency(e.target.value)}
-                  placeholder="USD"
-                />
-              </div>
-            </div>
-
-            <div className="flex gap-2 pt-2">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setPriceEditOpen(false)}
-                disabled={isPriceEditSaving}
-              >
-                Cancelar
-              </Button>
-              <Button
-                className="flex-1 bg-slate-900 text-white hover:bg-slate-800"
-                onClick={handleSaveCustomPrice}
-                disabled={isPriceEditSaving}
-              >
-                {isPriceEditSaving ? "Guardando..." : "Guardar"}
-              </Button>
-            </div>
+            </OhButton>
           </div>
-        </BaseDrawer>
-      ) : (
-        <Dialog open={priceEditOpen} onOpenChange={setPriceEditOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Editar precio</DialogTitle>
-              <DialogDescription>
-                {priceEditCard?.name ?? "Carta seleccionada"}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Precio personalizado
-                </label>
-                <Input
-                  value={priceEditInput}
-                  onChange={(e) => setPriceEditInput(e.target.value)}
-                  placeholder="Ej. 12.50"
-                  inputMode="decimal"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Moneda
-                </label>
-                <Input
-                  value={priceEditCurrency}
-                  onChange={(e) => setPriceEditCurrency(e.target.value)}
-                  placeholder="USD"
-                />
-              </div>
-            </div>
-            <DialogFooter className="gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setPriceEditOpen(false)}
-                disabled={isPriceEditSaving}
-              >
-                Cancelar
-              </Button>
-              <Button
-                onClick={handleSaveCustomPrice}
-                disabled={isPriceEditSaving}
-              >
-                {isPriceEditSaving ? "Guardando..." : "Guardar"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
+        }
+      >
+        <label className="flex flex-col gap-2 text-sm font-semibold text-oh-ink">
+          Insertar después de la página #
+          <input
+            value={insertAfterPageInput}
+            onChange={(e) => setInsertAfterPageInput(e.target.value)}
+            placeholder="Ej. 3"
+            inputMode="numeric"
+            className={cn(OH_INPUT, "font-normal")}
+          />
+        </label>
+        <p className="mt-2 text-xs text-oh-subtle">
+          Usa 0 para insertarla antes de la página 1.
+        </p>
+      </ResponsiveModal>
 
-      {/* Mark as Sold / Available */}
-      {isMobile ? (
-        <BaseDrawer
-          isOpen={soldEditOpen}
-          onClose={() => {
-            if (!isSoldEditSaving) {
-              setSoldEditOpen(false);
-            }
-          }}
-          preventClose={isSoldEditSaving}
-          maxHeight="70vh"
-        >
-          <div className="p-4 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-full bg-emerald-100 flex items-center justify-center">
-                <Tag className="h-5 w-5 text-emerald-600" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold">
-                  {soldEditListCard?.isSold
-                    ? "Marcar como disponible"
-                    : "Marcar como vendida"}
-                </h3>
-                <p className="text-sm text-gray-500">
-                  {soldEditCard?.name ?? "Carta seleccionada"}
-                </p>
-              </div>
-            </div>
-
-            {soldEditListCard?.isSold ? (
-              <p className="text-sm text-gray-600">
-                Esta carta se mostrará de nuevo con su color normal y
-                disponible para la venta.
-              </p>
-            ) : (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Precio de venta
-                </label>
-                <Input
-                  value={soldEditPriceInput}
-                  onChange={(e) => setSoldEditPriceInput(e.target.value)}
-                  placeholder="Ej. 12.50"
-                  inputMode="decimal"
-                />
-              </div>
-            )}
-
-            <div className="flex gap-2 pt-2">
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => setSoldEditOpen(false)}
-                disabled={isSoldEditSaving}
-              >
-                Cancelar
-              </Button>
-              <Button
-                className="flex-1 bg-slate-900 text-white hover:bg-slate-800"
-                onClick={() =>
-                  handleToggleSoldStatus(!soldEditListCard?.isSold)
+      {/* Edit Custom Price — hoja en celular, diálogo en escritorio */}
+      <ResponsiveModal
+        open={priceEditOpen}
+        onOpenChange={
+          isMobile
+            ? (open) => {
+                if (!open && !isPriceEditSaving) {
+                  setPriceEditOpen(false);
                 }
-                disabled={isSoldEditSaving}
-              >
-                {isSoldEditSaving
-                  ? "Guardando..."
-                  : soldEditListCard?.isSold
-                    ? "Marcar disponible"
-                    : "Marcar vendida"}
-              </Button>
-            </div>
+              }
+            : setPriceEditOpen
+        }
+        title="Editar precio"
+        description={priceEditCard?.name ?? "Carta seleccionada"}
+        size="sm"
+        footer={
+          <div className="flex gap-2 md:justify-end">
+            <OhButton
+              variant="secondary"
+              className="flex-1 md:flex-none"
+              onClick={() => setPriceEditOpen(false)}
+              disabled={isPriceEditSaving}
+            >
+              Cancelar
+            </OhButton>
+            <OhButton
+              className="flex-1 md:flex-none"
+              onClick={handleSaveCustomPrice}
+              disabled={isPriceEditSaving}
+            >
+              {isPriceEditSaving ? "Guardando..." : "Guardar"}
+            </OhButton>
           </div>
-        </BaseDrawer>
-      ) : (
-        <Dialog open={soldEditOpen} onOpenChange={setSoldEditOpen}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>
-                {soldEditListCard?.isSold
-                  ? "Marcar como disponible"
-                  : "Marcar como vendida"}
-              </DialogTitle>
-              <DialogDescription>
-                {soldEditCard?.name ?? "Carta seleccionada"}
-              </DialogDescription>
-            </DialogHeader>
-            {soldEditListCard?.isSold ? (
-              <p className="text-sm text-gray-600">
-                Esta carta se mostrará de nuevo con su color normal y
-                disponible para la venta.
-              </p>
-            ) : (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Precio de venta
-                </label>
-                <Input
-                  value={soldEditPriceInput}
-                  onChange={(e) => setSoldEditPriceInput(e.target.value)}
-                  placeholder="Ej. 12.50"
-                  inputMode="decimal"
-                />
-              </div>
-            )}
-            <DialogFooter className="gap-2">
-              <Button
-                variant="outline"
-                onClick={() => setSoldEditOpen(false)}
-                disabled={isSoldEditSaving}
-              >
-                Cancelar
-              </Button>
-              <Button
-                onClick={() =>
-                  handleToggleSoldStatus(!soldEditListCard?.isSold)
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <label className="flex flex-col gap-2 text-sm font-semibold text-oh-ink">
+            Precio personalizado
+            <input
+              value={priceEditInput}
+              onChange={(e) => setPriceEditInput(e.target.value)}
+              placeholder="Ej. 12.50"
+              inputMode="decimal"
+              className={cn(OH_INPUT, "font-oh-mono font-normal tabular-nums")}
+            />
+          </label>
+          <label className="flex flex-col gap-2 text-sm font-semibold text-oh-ink">
+            Moneda
+            <input
+              value={priceEditCurrency}
+              onChange={(e) => setPriceEditCurrency(e.target.value)}
+              placeholder="USD"
+              className={cn(OH_INPUT, "font-oh-mono font-normal")}
+            />
+          </label>
+        </div>
+      </ResponsiveModal>
+
+      {/* Mark as Sold / Available — hoja en celular, diálogo en escritorio */}
+      <ResponsiveModal
+        open={soldEditOpen}
+        onOpenChange={
+          isMobile
+            ? (open) => {
+                if (!open && !isSoldEditSaving) {
+                  setSoldEditOpen(false);
                 }
-                disabled={isSoldEditSaving}
-              >
-                {isSoldEditSaving
-                  ? "Guardando..."
-                  : soldEditListCard?.isSold
-                    ? "Marcar disponible"
-                    : "Marcar vendida"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
+              }
+            : setSoldEditOpen
+        }
+        title={
+          soldEditListCard?.isSold
+            ? "Marcar como disponible"
+            : "Marcar como vendida"
+        }
+        description={soldEditCard?.name ?? "Carta seleccionada"}
+        size="sm"
+        footer={
+          <div className="flex gap-2 md:justify-end">
+            <OhButton
+              variant="secondary"
+              className="flex-1 md:flex-none"
+              onClick={() => setSoldEditOpen(false)}
+              disabled={isSoldEditSaving}
+            >
+              Cancelar
+            </OhButton>
+            <OhButton
+              className="flex-1 md:flex-none"
+              onClick={() =>
+                handleToggleSoldStatus(!soldEditListCard?.isSold)
+              }
+              disabled={isSoldEditSaving}
+            >
+              {isSoldEditSaving
+                ? "Guardando..."
+                : soldEditListCard?.isSold
+                  ? "Marcar disponible"
+                  : "Marcar vendida"}
+            </OhButton>
+          </div>
+        }
+      >
+        {soldEditListCard?.isSold ? (
+          <p className="text-[15px] leading-relaxed text-oh-subtle">
+            Esta carta se mostrará de nuevo con su color normal y
+            disponible para la venta.
+          </p>
+        ) : (
+          <label className="flex flex-col gap-2 text-sm font-semibold text-oh-ink">
+            Precio de venta
+            <input
+              value={soldEditPriceInput}
+              onChange={(e) => setSoldEditPriceInput(e.target.value)}
+              placeholder="Ej. 12.50"
+              inputMode="decimal"
+              className={cn(OH_INPUT, "font-oh-mono font-normal tabular-nums")}
+            />
+          </label>
+        )}
+      </ResponsiveModal>
 
       {/* Card Details Modal */}
       <Transition appear show={isOpen} as={Fragment}>
@@ -6605,7 +5849,7 @@ const AddCardsPage = () => {
         >
           <div
             className={`fixed inset-0 flex w-screen items-center justify-center p-4 transition-all duration-500 ease-in-out ${
-              isCardFetching ? "" : " bg-black/60"
+              isCardFetching ? "" : " bg-black/45 backdrop-blur-[4px]"
             }`}
           >
             <TransitionChild
@@ -6618,7 +5862,7 @@ const AddCardsPage = () => {
               leaveTo=""
             >
               <DialogPanel
-                className={`w-full max-w-4xl space-y-4 bg-white shadow-xl border transform transition-all rounded-lg`}
+                className="w-full max-w-4xl transform space-y-4 rounded-3xl border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop transition-all"
               >
                 {primaryModalBaseCard ? (
                   isPrimaryModalDon ? (
@@ -6650,10 +5894,10 @@ const AddCardsPage = () => {
         </HeadlessDialog>
       </Transition>
 
-      {/* Large Image Modal */}
+      {/* Carta en grande */}
       {showLargeImage && selectedCard && (
         <div
-          className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-75 z-[999999] px-5 overflow-auto"
+          className="oh-fade fixed inset-0 z-[999999] flex cursor-zoom-out items-center justify-center overflow-auto bg-black/85 px-5 font-oh-sans backdrop-blur-sm"
           onClick={() => {
             setShowLargeImage(false);
           }}
@@ -6661,37 +5905,34 @@ const AddCardsPage = () => {
             setShowLargeImage(false);
           }}
         >
-          <div className="w-full max-w-3xl">
-            <div className="text-white text-xl lg:text-2xl font-[400] text-center py-2 px-5">
-              Tap to close
-            </div>
-            <div className="flex flex-col items-center gap-3 px-5 mb-3">
-              <img
-                src={selectedCard.src}
-                className="max-w-full max-h-[calc(100dvh-200px)] object-contain rounded-lg shadow-2xl"
-                alt={selectedCard.name}
-              />
-              <div className="text-white text-lg font-[400] text-center px-5">
-                <span className={`${oswald.className} font-[500]`}>
-                  {selectedCard.code}
-                </span>
-                <br />
-                <span>{selectedCard.sets?.[0]?.set?.title || selectedCard.set}</span>
-                {(() => {
-                  const priceValue = getCardPriceValue(selectedCard);
-                  if (priceValue !== null) {
-                    return (
-                      <>
-                        <br />
-                        <span className="inline-block mt-3 px-6 py-3 bg-emerald-600 text-white text-xl font-bold rounded-lg shadow-lg">
-                          {formatCurrency(priceValue, selectedCard.priceCurrency)}
-                        </span>
-                      </>
-                    );
-                  }
-                  return null;
-                })()}
-              </div>
+          <div className="flex w-full max-w-3xl flex-col items-center gap-4">
+            <span className="text-sm font-medium text-white/75">
+              Toca para cerrar
+            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={selectedCard.src}
+              className="max-h-[calc(100dvh-220px)] max-w-full rounded-2xl object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
+              alt={selectedCard.name}
+            />
+            <div className="flex flex-col items-center gap-1 text-center text-white">
+              <span className="font-oh-mono text-lg font-semibold tabular-nums">
+                {selectedCard.code}
+              </span>
+              <span className="text-sm text-white/70">
+                {selectedCard.sets?.[0]?.set?.title || selectedCard.set}
+              </span>
+              {(() => {
+                const priceValue = getCardPriceValue(selectedCard);
+                if (priceValue !== null) {
+                  return (
+                    <span className="mt-3 inline-flex h-12 items-center rounded-full bg-oh-gold px-6 font-oh-mono text-xl font-semibold tabular-nums text-oh-on-gold shadow-oh-pop">
+                      {formatCurrency(priceValue, selectedCard.priceCurrency)}
+                    </span>
+                  );
+                }
+                return null;
+              })()}
             </div>
           </div>
         </div>
@@ -6778,5 +6019,11 @@ const AddCardsPage = () => {
     </div>
   );
 };
+
+const OH_LINK_BUTTON =
+  "oh-press inline-flex h-11 items-center justify-center rounded-full bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold";
+
+const OH_STEP =
+  "oh-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-oh-ink outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold md:h-9 md:w-9";
 
 export default AddCardsPage;

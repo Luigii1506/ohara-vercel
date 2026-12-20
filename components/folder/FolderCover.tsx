@@ -38,10 +38,10 @@ export const FolderCover: React.FC<FolderCoverProps> = ({
           <div className="text-2xl sm:text-3xl font-bold uppercase tracking-[0.18em] text-white">
             {name}
           </div>
-          <div className="mt-3 text-sm sm:text-base text-slate-200">
+          <div className="mt-3 font-oh-mono text-sm tabular-nums text-white/80 sm:text-base">
             {cardCount} cartas
           </div>
-          <div className="mt-1 text-xs uppercase tracking-[0.3em] text-slate-400">
+          <div className="mt-1 text-xs uppercase tracking-[0.3em] text-white/55">
             Carpeta Oficial
           </div>
         </div>

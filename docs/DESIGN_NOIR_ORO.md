@@ -111,10 +111,10 @@ Cada fase se prueba en celular (390 px) y escritorio (1280 px), en Marfil y en N
 | **F0 Fundamentos** | Tokens, letras, tema + script sin parpadeo, animaciones, `useIsDesktop`, primitivas `components/oh/` (Button, IconButton, Chip, Segmented, SearchField, Surface, Badge, Skeleton, Sheet, Dialog, ResponsiveModal, ActionMenu, PageHeader, ThemeToggle) | Hecho |
 | **F1 Marco** | `NavBar` nuevo: escritorio (barra completa) + celular (barra compacta + pestañas abajo + hoja «Más» con región, idioma, redes, admin). Fondo `oh-bg` en `ClientLayout` | Hecho |
 | **F2 Lista de cartas** `/card-list` | Encabezado, buscador, chips de filtros activos, filtros (hoja / panel), orden, cuadrícula (celular 3 col / escritorio 5–8), mosaico de carta, detalle de carta (hoja / diálogo), alternas, esqueletos | Hecho (falta revisar el detalle de carta nuevo) |
-| **F3 Carpetas** `/lists`, `/lists/[id]`, crear, agregar cartas | Pestañas, invitaciones, tarjeta de carpeta (lista / cuadrícula), compartir, vista de carpeta (páginas, cuadrícula, lista), visor de carta, carrito y «Mis compras», panel «Ventas» | Hecho, salvo «Agregar cartas», `SnapshotsDrawer` y `CollectionReportDrawer` |
+| **F3 Carpetas** `/lists`, `/lists/[id]`, crear, agregar cartas | Pestañas, invitaciones, tarjeta de carpeta (lista / cuadrícula), compartir, vista de carpeta (páginas, cuadrícula, lista), visor de carta, carrito y «Mis compras», panel «Ventas» | Hecho («Agregar cartas», historial y reporte incluidos) |
 | **F4 Proxies** `/proxies` | Catálogo, selección con ×N, barra «Generar PDF» (abajo / lateral), vista previa | Hecho |
 | **F5 Tienda** `/tienda` | Encabezado, ranking, accesos, carpetas a la venta, Mystery, preguntas | Hecho (el kit de la tienda ya pinta /compras, /intercambios y /envio con tokens) |
-| **F6 Secundarias** | `/compras` e `/intercambios` (acabar: imágenes con aro, pasos con emoji), `/mystery`, `/envio` (`AddressFields`, que comparte Studio), `/pago`, `LoginModal`, `/master-sets` (Cameos), «Agregar cartas» de carpeta, historial y reporte de carpeta | Pendiente |
+| **F6 Secundarias** | `/compras`, `/intercambios`, `/mystery`, `/master-sets` (Cameos), `/login` + `LoginModal`, `/pago`, 404 / sin conexión / sin permiso | Hecho. Falta: `/envio` a fondo (`AddressFields`, que comparte Studio), `StoreCard` (vista «Descripción»), el PDF del reporte (sigue en inglés) |
 | **F7 Cierre** | Revisión de contraste y movimiento, Lighthouse en celular, unir con `feat/studio-marfil`, una sola letra | Pendiente |
 
 ### Notas de lo que ya se hizo

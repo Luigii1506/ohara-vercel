@@ -390,8 +390,10 @@ export type GuideDirectoryRow = {
   destination: BoardDestination;
   /** Ventas por enviar que no están en ninguna guía. */
   pending: { count: number; totalMxn: number };
-  /** Guía en curso (preparada o en J&T): se abre esa en vez de hacer otra. */
+  /** Guía en curso más reciente (preparada o en J&T). */
   active: { id: number; status: "prepared" | "opened"; jtOrderId: string; direct: boolean } | null;
+  /** TODAS sus guías en curso (dueño 2026-12-19: N guías por cliente, una por caja). */
+  actives: { id: number; status: "prepared" | "opened"; jtOrderId: string; direct: boolean; sales: number }[];
   lastGuide: { trackingNumber: string | null; at: string } | null;
   /** Pedidos en el historial de Palmstreet (export) + ventas en Ohara. */
   orders: number;
@@ -422,7 +424,8 @@ export async function loadGuideDirectory() {
   const rows: GuideDirectoryRow[] = buyers.map((buyer) => {
     const todo = todoBy.get(buyer.customerId);
     const mine = board.shipments.filter((s) => s.customerId === buyer.customerId);
-    const active = mine.find((s) => s.status === "prepared" || s.status === "opened");
+    const inProgress = mine.filter((s) => s.status === "prepared" || s.status === "opened");
+    const active = inProgress[0];
     const last = mine.find((s) => s.status === "created");
     let orders = 0;
     let lastOrder = 0;
@@ -443,6 +446,13 @@ export async function loadGuideDirectory() {
       active: active
         ? { id: active.id, status: active.status as "prepared" | "opened", jtOrderId: active.jtOrderId, direct: active.sales.length === 0 }
         : null,
+      actives: inProgress.map((s) => ({
+        id: s.id,
+        status: s.status as "prepared" | "opened",
+        jtOrderId: s.jtOrderId,
+        direct: s.sales.length === 0,
+        sales: s.sales.length,
+      })),
       lastGuide: last ? { trackingNumber: last.trackingNumber, at: last.updatedAt } : null,
       orders: Math.max(orders, todo?.sales.length ?? 0),
       lastOrderAt: lastOrder ? new Date(lastOrder).toISOString() : null,
@@ -456,9 +466,17 @@ export type GuideDirectory = Awaited<ReturnType<typeof loadGuideDirectory>>;
 
 /**
  * Generar guía para un cliente: si ya tiene una en curso, esa; si no, una nueva en «Preparadas»
- * (sin ventas, o con sus ventas por enviar si `includeSales`).
+ * (sin ventas, o con sus ventas por enviar si `includeSales`). `another` = otra guía aunque ya tenga
+ * una en curso (dueño 2026-12-19: N guías por cliente, una por caja; cada una con su OHARA-<id>).
+ * Las ventas solo entran a una: `includeSales` toma las que no están en ninguna guía.
  */
-export async function createDirectShipment(input: { customerId: unknown; presetKey?: unknown; includeSales?: unknown; createdBy?: string | null }) {
+export async function createDirectShipment(input: {
+  customerId: unknown;
+  presetKey?: unknown;
+  includeSales?: unknown;
+  another?: unknown;
+  createdBy?: string | null;
+}) {
   let customerId = Number(input.customerId);
   if (!Number.isInteger(customerId) || customerId <= 0) throw new BoardError("Elige un cliente.");
   // Si lo unieron con otro, va el vigente.
@@ -470,7 +488,7 @@ export async function createDirectShipment(input: { customerId: unknown; presetK
   }
   const board = await loadShippingBoard();
   const open = board.shipments.find((s) => s.customerId === customerId && (s.status === "prepared" || s.status === "opened"));
-  if (open) return { id: open.id, existing: true };
+  if (open && input.another !== true) return { id: open.id, existing: true };
 
   const todo = board.todo.find((b) => b.customerId === customerId) ?? null;
   const [buyer] = todo ? [null] : await buyersOf([customerId]);

@@ -67,7 +67,7 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-7144475a'], (function (workbox) { 'use strict';
+define(['./workbox-4c4fdd18'], (function (workbox) { 'use strict';
 
   importScripts();
   self.skipWaiting();

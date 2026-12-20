@@ -494,7 +494,7 @@ las 10 páginas sueltas en /admin eran confusas.
   - En escritorio la mesa de control (`LiveDeskClient embedded`) va al centro con 5 pestañas limpias: **Cartas** (carga directa ordenada como `/card-list` + selector de set + filtros), **Encuestas** (compositor rápido + chips 1-clic + historial plegable), **Contadores**, **Juegos** (`Duelo 1vs1` y `Break de colores`) y **Efectos** (efectos en pantalla, sonidos rápidos y clips propios).
   - Al lado va el riel colapsable `LiveQueueRail` (en `LiveStreamClient.tsx`) dedicado 100% a la **Fila de compras**, con vista rápida del chat bajo demanda desde el botón «Chat».
   - En celular y tablet hay un selector simple de 2 vistas: **Fila de compras** · **En pantalla**. Las partes quedan montadas.
-  - La sección es «immersive»: la barra lateral queda solo con íconos y en celular hay menú ⋯ en vez de barra de abajo,
+  - La sección es «immersive»: encabezado compacto (la barra lateral NO se colapsa sola: abierta o colapsada la decide el dueño y se recuerda en `localStorage["ohara-studio-sidebar-collapsed"]`, dueño 2026-12-20) y en celular hay menú ⋯ en vez de barra de abajo,
     porque la mesa trae la suya.
 - **Links viejos**: `/admin/live-desk`, `/admin/live-stream` (→ la pantalla del live), `/admin/mystery`, `/admin/ventas`, `/admin/clientes`,
   `/admin/live-assistant`, `/admin/live-voz` y `/admin/live-scan` redirigen a su lugar en `next.config.mjs`.

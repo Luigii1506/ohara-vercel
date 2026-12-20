@@ -34,6 +34,8 @@ import { STUDIO_GROUPS, STUDIO_HOME, STUDIO_SECTIONS, STUDIO_VOICE_PATH, studioS
 import { useStudioTheme } from "@/components/studio/ui/theme";
 import { cn } from "@/lib/utils";
 
+const SIDEBAR_KEY = "ohara-studio-sidebar-collapsed";
+
 /**
  * Marco de Ohara Studio (/studio), v2 «Marfil y Tinta» + modo «Noche» (docs/STUDIO_DESIGN_SYSTEM.md §7):
  * barra lateral agrupada y colapsable (barra inferior en celular), barra de arriba con título, estado del
@@ -293,7 +295,24 @@ export default function StudioShell({ children }: { children: React.ReactNode })
   const voiceRef = useRef<LiveVoiceHandle>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   // null = automático (colapsada en En vivo, expandida en el resto).
-  const [sidebarOverride, setSidebarOverride] = useState<boolean | null>(null);
+  // Colapsado o no lo decide el dueño y se recuerda (dueño 2026-12-20: «cuando entre en vivo no quiero que se
+  // colapse automático»). Abierto por defecto en TODAS las secciones, también las «immersive».
+  const [collapsedPref, setCollapsedPref] = useState(false);
+  useEffect(() => {
+    try {
+      setCollapsedPref(window.localStorage.getItem(SIDEBAR_KEY) === "1");
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, []);
+  const setSidebarCollapsed = useCallback((value: boolean) => {
+    setCollapsedPref(value);
+    try {
+      window.localStorage.setItem(SIDEBAR_KEY, value ? "1" : "0");
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, []);
 
   // La voz se monta al abrir su página o al darle clic directo al botón «Voz» del header.
   const onVoice = pathname === STUDIO_VOICE_PATH;
@@ -313,7 +332,7 @@ export default function StudioShell({ children }: { children: React.ReactNode })
   }, [voiceMounted]);
 
   const immersive = Boolean(section?.immersive);
-  const collapsed = sidebarOverride ?? immersive;
+  const collapsed = collapsedPref;
   const mobileMain = STUDIO_SECTIONS.filter((s) => s.mobile);
   const mobileMore = immersive ? STUDIO_SECTIONS : STUDIO_SECTIONS.filter((s) => !s.mobile);
   const moreActive = Boolean(section && !section.mobile);
@@ -412,7 +431,7 @@ export default function StudioShell({ children }: { children: React.ReactNode })
         <div className="flex flex-col gap-0.5 border-t border-st-border p-2.5">
           <button
             type="button"
-            onClick={() => setSidebarOverride(!collapsed)}
+            onClick={() => setSidebarCollapsed(!collapsed)}
             title={collapsed ? "Expandir barra lateral" : "Colapsar barra lateral"}
             aria-label={collapsed ? "Expandir barra lateral" : "Colapsar barra lateral"}
             className={cn(

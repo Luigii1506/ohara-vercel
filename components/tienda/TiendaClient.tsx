@@ -51,10 +51,10 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
   const { live, folders, mystery } = data;
 
   const nav: { id: string; label: string }[] = [
+    ...(data.ranking ? [{ id: "ranking", label: "👑 Ranking" }] : []),
     { id: "live", label: live.online ? "🔴 En vivo" : "📺 Live" },
     ...(folders.length ? [{ id: "carpetas", label: "🗂️ Carpetas" }] : []),
     ...(mystery || data.hasMysteryResults ? [{ id: "mystery", label: "🎁 Mystery" }] : []),
-    ...(data.ranking ? [{ id: "ranking", label: "👑 Ranking" }] : []),
     { id: "compras", label: "📦 Mis compras" },
     { id: "intercambios", label: "🔁 Intercambios" },
     { id: "envio", label: "🏠 Envío" },
@@ -108,6 +108,19 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
       </nav>
 
       <main className="mx-auto flex max-w-5xl flex-col gap-14 px-4 pb-24 pt-10 sm:px-8">
+        {/* ───────── Ranking de la semana ───────── */}
+        {data.ranking ? (
+          <Section
+            id="ranking"
+            emoji="👑"
+            title="Ranking de la semana"
+            subtitle="Los que más compraron esta semana se ganan su título. Cada lunes se reinicia."
+            onHelp={() => setHelp("ranking")}
+          >
+            <Ranking ranking={data.ranking} />
+          </Section>
+        ) : null}
+
         {/* ───────── Live ───────── */}
         <Section id="live" emoji="📺" title="El live en Palmstreet" onHelp={() => setHelp("live")}>
           <div
@@ -230,19 +243,6 @@ export default function TiendaClient({ data, palmstreetUrl }: { data: TiendaData
                 ) : null}
               </div>
             </div>
-          </Section>
-        ) : null}
-
-        {/* ───────── Ranking de la semana ───────── */}
-        {data.ranking ? (
-          <Section
-            id="ranking"
-            emoji="👑"
-            title="Ranking de la semana"
-            subtitle="Los que más compraron esta semana se ganan su título. Cada lunes se reinicia."
-            onHelp={() => setHelp("ranking")}
-          >
-            <Ranking ranking={data.ranking} />
           </Section>
         ) : null}
 

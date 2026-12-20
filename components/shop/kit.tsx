@@ -483,9 +483,11 @@ export const SHOP_CSS = `
 .shop-press { transition: transform .12s ease, background-color .15s ease, color .15s ease, opacity .15s ease; }
 .shop-press:active:not(:disabled) { transform: translate(2px, 2px) scale(.98); }
 .shop-lift { transition: transform .2s cubic-bezier(.22,1,.36,1); }
-.shop-lift:hover { transform: translateY(-3px); }
+.shop-lift:hover { transform: translateY(-4px); }
+.shop-lift:active { transform: translateY(-1px) scale(.985); transition-duration: .08s; }
 .shop-tile { transition: transform .22s cubic-bezier(.34,1.56,.64,1); }
 .shop-tile:hover { transform: translateY(-4px) rotate(-1.2deg); }
+.shop-tile:active { transform: translateY(-1px) rotate(-.6deg) scale(.98); transition-duration: .08s; }
 .shop-shimmer {
   background: linear-gradient(100deg, #1c1c1c 30%, #2a2a2a 50%, #1c1c1c 70%);
   background-size: 300% 100%;
@@ -499,7 +501,9 @@ export const SHOP_CSS = `
 .shop-faq summary::-webkit-details-marker { display: none; }
 @keyframes shop-spin { to { transform: rotate(360deg); } }
 @keyframes shop-in { from { opacity: 0; transform: scale(.8) rotate(-4deg); } to { opacity: 1; transform: none; } }
-@keyframes shop-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+/* La entrada mueve «translate» (no «transform»): con fill-mode both, un transform se quedaba fijo y le ganaba al
+   :hover de .shop-lift/.shop-tile, por eso las tarjetas nunca se levantaban. */
+@keyframes shop-rise { from { opacity: 0; translate: 0 16px; } to { opacity: 1; translate: none; } }
 @keyframes shop-pop { from { opacity: 0; transform: scale(.85); } to { opacity: 1; transform: none; } }
 @keyframes shop-float { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
 @keyframes shop-pulse { 50% { opacity: .25; } }

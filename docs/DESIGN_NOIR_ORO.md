@@ -114,7 +114,7 @@ Cada fase se prueba en celular (390 px) y escritorio (1280 px), en Marfil y en N
 | **F3 Carpetas** `/lists`, `/lists/[id]`, crear, agregar cartas | Pestañas, invitaciones, tarjeta de carpeta (lista / cuadrícula), compartir, vista de carpeta (páginas, cuadrícula, lista), visor de carta, carrito y «Mis compras», panel «Ventas» | Hecho, salvo «Agregar cartas», `SnapshotsDrawer` y `CollectionReportDrawer` |
 | **F4 Proxies** `/proxies` | Catálogo, selección con ×N, barra «Generar PDF» (abajo / lateral), vista previa | Hecho |
 | **F5 Tienda** `/tienda` | Encabezado, ranking, accesos, carpetas a la venta, Mystery, preguntas | Hecho (el kit de la tienda ya pinta /compras, /intercambios y /envio con tokens) |
-| **F6 Secundarias** | `/compras` e `/intercambios` (acabar: imágenes con aro, pasos con emoji), `/mystery`, `/envio` (`AddressFields`, que comparte Studio), `/pago`, `LoginModal`, `/master-sets` (Cameos), detalle `/card-list/[id]`, «Agregar cartas» de carpeta, historial y reporte de carpeta | Pendiente |
+| **F6 Secundarias** | `/compras` e `/intercambios` (acabar: imágenes con aro, pasos con emoji), `/mystery`, `/envio` (`AddressFields`, que comparte Studio), `/pago`, `LoginModal`, `/master-sets` (Cameos), «Agregar cartas» de carpeta, historial y reporte de carpeta | Pendiente |
 | **F7 Cierre** | Revisión de contraste y movimiento, Lighthouse en celular, unir con `feat/studio-marfil`, una sola letra | Pendiente |
 
 ### Notas de lo que ya se hizo
@@ -124,6 +124,8 @@ Cada fase se prueba en celular (390 px) y escritorio (1280 px), en Marfil y en N
 - Studio/overlay: `ClientLayout` quita `data-theme` al entrar navegando (sin recargar), para que Studio no se quede en Noche.
 - Pendiente para `components/oh/`: un interruptor (switch) propio y título opcional en `ActionMenu` de escritorio.
 - `components/ListCard.tsx` no se usa en ningún lado (se puede borrar).
+- `/card-list/[id]` es una página vieja: lee `/api/admin/cards` (solo ADMIN), su detalle trae textos de ejemplo fijos y
+  solo la ligan 3 enlaces de `/admin/limitless-sync` (con id de carta, no de set). No se rediseñó: candidata a borrar.
 
 ### Al unir con Studio (`feat/studio-marfil`)
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, MoreHorizontal, Users } from "lucide-react";
-import { ActionMenu, DisplayTitle, Eyebrow, IconButton, Segmented, type ActionItem } from "@/components/oh";
+import { ActionMenu, DisplayTitle, IconButton, Segmented, type ActionItem } from "@/components/oh";
 import { cn } from "@/lib/utils";
 
 export type FolderView = "binder" | "grid" | "table";
@@ -97,104 +97,94 @@ export function FolderHeader({
       />
     ) : null;
 
-  const kind = (
-    <span className="flex items-center gap-2">
-      {color ? (
-        <span
-          aria-hidden
-          className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-oh-border"
-          style={{ backgroundColor: color }}
-        />
-      ) : null}
-      <Eyebrow>{kindLabel}</Eyebrow>
-    </span>
-  );
+  const dot = color ? (
+    <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-oh-border" style={{ backgroundColor: color }} />
+  ) : null;
 
+  const viewSwitch = (compact: boolean) =>
+    views.length > 1 ? (
+      <Segmented<FolderView>
+        ariaLabel="Cómo ver la carpeta"
+        value={view}
+        onChange={onViewChange}
+        className="shrink-0"
+        options={views.map((option) => ({
+          value: option.value,
+          label: compact ? (
+            <>
+              {option.icon}
+              <span className="sr-only">{option.label}</span>
+            </>
+          ) : (
+            <>
+              {option.icon}
+              <span className={cn("hidden xl:inline")}>{option.label}</span>
+              <span className="sr-only xl:hidden">{option.label}</span>
+            </>
+          ),
+        }))}
+      />
+    ) : null;
+
+  // Compacto a propósito (dueño 2026-12-20: «los espacios son importantes»): todo el alto que no usa el
+  // encabezado se lo lleva la carpeta.
   return (
     <>
-      {/* ─── Celular ─── */}
-      <header className="oh-rise flex shrink-0 flex-col gap-2.5 border-b border-oh-border/70 px-4 pb-3 pt-2.5 md:hidden">
-        <div className="flex items-center gap-2">
-          <IconButton aria-label="Volver a mis carpetas" tone="ghost" onClick={onBack} className="-ml-2">
+      {/* ─── Celular: 2 renglones (volver · título + datos · ⋯) y (venta/compartida · vistas) ─── */}
+      <header className="oh-rise flex shrink-0 flex-col gap-2 border-b border-oh-border/70 px-3 pb-2 pt-1.5 md:hidden">
+        <div className="flex items-center gap-1.5">
+          <IconButton aria-label="Volver a mis carpetas" tone="ghost" onClick={onBack} className="-ml-1 shrink-0">
             <ArrowLeft className="h-5 w-5" aria-hidden />
           </IconButton>
           <div className="flex min-w-0 flex-1 flex-col">
-            {kind}
-            <DisplayTitle className="truncate text-[24px] leading-tight">{title}</DisplayTitle>
+            <DisplayTitle className="truncate text-[21px] leading-tight">{title}</DisplayTitle>
+            <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap font-oh-mono text-[12px] text-oh-subtle">
+              {dot}
+              <span className="flex min-w-0 items-center gap-1.5 truncate">
+                {pageLabel ? (
+                  <>
+                    <span className="text-oh-ink">{pageLabel}</span>
+                    <span aria-hidden className="text-oh-faint">
+                      ·
+                    </span>
+                  </>
+                ) : null}
+                {meta}
+              </span>
+            </div>
           </div>
           {menuOf([...mobileMenuItems, ...menuItems])}
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 font-oh-mono text-[13px] text-oh-subtle">
-            {pageLabel ? (
-              <>
-                <span className="text-oh-ink">{pageLabel}</span>
-                <span aria-hidden className="text-oh-faint">
-                  ·
-                </span>
-              </>
-            ) : null}
-            {meta}
-          </div>
-          {views.length > 1 ? (
-            <Segmented<FolderView>
-              ariaLabel="Cómo ver la carpeta"
-              value={view}
-              onChange={onViewChange}
-              className="shrink-0"
-              options={views.map((option) => ({
-                value: option.value,
-                label: (
-                  <>
-                    {option.icon}
-                    <span className="sr-only">{option.label}</span>
-                  </>
-                ),
-              }))}
-            />
-          ) : null}
-        </div>
-        {sharedChip || mobileExtra ? (
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            {sharedChip ?? <span />}
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {sharedChip}
             {mobileExtra}
           </div>
-        ) : null}
+          {viewSwitch(true)}
+        </div>
       </header>
 
-      {/* ─── Escritorio ─── */}
-      <header className="oh-rise hidden shrink-0 items-end justify-between gap-6 px-6 pb-5 pt-6 md:flex lg:px-10">
-        <div className="flex min-w-0 items-start gap-3">
-          <IconButton aria-label="Volver a mis carpetas" onClick={onBack} className="mt-1">
+      {/* ─── Escritorio: un renglón ─── */}
+      <header className="oh-rise hidden shrink-0 items-center justify-between gap-4 px-6 pb-2 pt-4 md:flex lg:px-10">
+        <div className="flex min-w-0 items-center gap-3">
+          <IconButton aria-label="Volver a mis carpetas" onClick={onBack} className="shrink-0">
             <ArrowLeft className="h-5 w-5" aria-hidden />
           </IconButton>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            {kind}
-            <DisplayTitle className="truncate text-4xl lg:text-[44px]">{title}</DisplayTitle>
-            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-oh-mono text-sm text-oh-subtle">
+          <div className="flex min-w-0 flex-col">
+            <DisplayTitle className="truncate text-[26px] leading-tight lg:text-[30px]">{title}</DisplayTitle>
+            <div className="flex min-w-0 items-center gap-x-2 whitespace-nowrap font-oh-mono text-[13px] text-oh-subtle">
+              {dot}
+              <span className="font-oh-sans text-xs font-semibold uppercase tracking-[0.14em]">{kindLabel}</span>
+              <span aria-hidden className="text-oh-faint">
+                ·
+              </span>
               {meta}
               {sharedChip ? <span className="ml-1">{sharedChip}</span> : null}
             </div>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          {views.length > 1 ? (
-            <Segmented<FolderView>
-              ariaLabel="Cómo ver la carpeta"
-              value={view}
-              onChange={onViewChange}
-              options={views.map((option) => ({
-                value: option.value,
-                label: (
-                  <>
-                    {option.icon}
-                    <span className={cn("hidden xl:inline")}>{option.label}</span>
-                    <span className="sr-only xl:hidden">{option.label}</span>
-                  </>
-                ),
-              }))}
-            />
-          ) : null}
+          {viewSwitch(false)}
           {desktopActions}
           {menuOf(menuItems)}
         </div>

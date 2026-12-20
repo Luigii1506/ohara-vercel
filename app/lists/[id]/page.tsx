@@ -23,7 +23,7 @@ import { toast } from "react-toastify";
 import { CardWithCollectionData } from "@/types";
 import { BookFlipContainer } from "@/components/folder";
 import { GridCard } from "@/components/folder/types";
-import { useFolderDimensions } from "@/hooks/useFolderDimensions";
+import { fitFolderToArea } from "@/hooks/useFolderDimensions";
 import { useUser } from "@/app/context/UserContext";
 import { CollectionReportDrawer } from "@/components/lists/report";
 import { SnapshotsDrawer } from "@/components/lists/snapshots";
@@ -416,15 +416,17 @@ const ListDetailPage = () => {
     Map<string, string | null>
   >(new Map());
 
-  // Espacio real del binder (debajo del encabezado y arriba de la barra de venta). El hook calcula con «la
-  // ventana menos un margen fijo»: le pasamos el área medida + ese margen. Celular/escritorio se decide con la
-  // ventana (mismo corte md que el CSS) para que el binder y el resto de la página cambien juntos.
+  // Espacio real del binder (debajo del encabezado y arriba de la barra de venta): la carpeta se calcula para
+  // caber EXACTO ahí (fitFolderToArea: la carta más grande posible, sin estirar casillas). Celular/escritorio
+  // se decide con la ventana (mismo corte md que el CSS) para que el binder y el resto cambien juntos.
   const [binderEl, setBinderEl] = useState<HTMLDivElement | null>(null);
   const [binderArea, setBinderArea] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
     if (!binderEl || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
+      // Área escondida o a medio acomodar (cambio de vista/tamaño): no recalcular con ceros.
+      if (width < 50 || height < 50) return;
       setBinderArea((prev) =>
         prev && Math.abs(prev.width - width) < 1 && Math.abs(prev.height - height) < 1 ? prev : { width, height }
       );
@@ -432,20 +434,20 @@ const ListDetailPage = () => {
     observer.observe(binderEl);
     return () => observer.disconnect();
   }, [binderEl]);
-  const folderViewport = useMemo(() => {
-    if (!binderArea) return windowSize;
-    const mobile = windowSize.width < 768;
-    return mobile
-      ? { width: Math.min(binderArea.width, 767), height: Math.max(260, binderArea.height + 20) }
-      : { width: Math.max(binderArea.width, 768), height: Math.max(360, binderArea.height + 140) };
-  }, [binderArea, windowSize]);
-
-  // Use the shared hook for folder dimensions
-  const folderDimensions = useFolderDimensions(
-    list?.maxRows || 3,
-    list?.maxColumns || 3,
-    folderViewport,
-    false // viewing mode (not editing)
+  const folderIsMobile = windowSize.width < 768;
+  const folderDimensions = useMemo(
+    () =>
+      fitFolderToArea(
+        list?.maxRows || 3,
+        list?.maxColumns || 3,
+        // Antes de medir: una estimación con la ventana (se corrige en el primer cuadro).
+        binderArea ?? {
+          width: windowSize.width - (folderIsMobile ? 16 : 48),
+          height: windowSize.height - (folderIsMobile ? 330 : 240),
+        },
+        folderIsMobile
+      ),
+    [list?.maxRows, list?.maxColumns, binderArea, windowSize.width, windowSize.height, folderIsMobile]
   );
 
   // Helper functions for FolderContainer
@@ -820,7 +822,7 @@ const ListDetailPage = () => {
     return (
       <div
         ref={setBinderEl}
-        className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden px-0 pb-12 pt-2 md:px-6 md:pb-6 md:pt-8"
+        className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden px-2 pb-14 pt-2 md:px-6 md:pb-3 md:pt-6"
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
@@ -848,6 +850,7 @@ const ListDetailPage = () => {
           onNavigationReady={setNavigationFunctions}
           // 🔄 Navigation inside folder
           showNavigationButtons={true}
+          mobileNavBelow
           onNavigatePrev={navigatePrev}
           onNavigateNext={navigateNext}
           maxNavigablePage={totalPagesWithCover}
@@ -1043,14 +1046,6 @@ const ListDetailPage = () => {
     </>
   );
 
-  const totalPagesForLabel = Math.max(1, list.totalPages || 1);
-  const mobilePageLabel =
-    currentView === "binder" && folderDimensions.showSinglePage
-      ? currentPage <= 0
-        ? "Cubierta Interior"
-        : `Página ${currentPage} de ${totalPagesForLabel}`
-      : null;
-
   // Visor de la carta abierta.
   const selectedListCard =
     selectedListCardId !== null ? displayedCards.find((c) => c.id === selectedListCardId) ?? null : null;
@@ -1086,7 +1081,6 @@ const ListDetailPage = () => {
         cardCount={displayedCards.length}
         valueLabel={isMember || isAdmin ? folderTotalLabel : null}
         shared={sharedWithMe ? { ownerName: access.ownerName, roleLabel: access.roleLabel } : null}
-        pageLabel={mobilePageLabel}
         onBack={() => router.push("/lists")}
         view={currentView}
         views={views}

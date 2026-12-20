@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ensureCustomers, siblingKeys } from "@/lib/customers";
-import { RESERVED_KEY_PREFIX } from "@/lib/lists/claims";
+import { MANUAL_KEY_PREFIX, RESERVED_KEY_PREFIX } from "@/lib/lists/claims";
 
 /**
  * /compras — lo que un cliente nos compró en las carpetas (dueño 2026-12-19).
@@ -62,8 +62,13 @@ const SELECT = {
  * se crean aquí también, para que la búsqueda por usuario los encuentre.
  */
 async function ensureFolderBuyers() {
+  // Las ventas a mano ya traen su cliente (`buyerKey`): su `guestKey` es interno, no es un invitado.
   const rows = await prisma.userListClaim.findMany({
-    where: { status: "PAID", OR: [{ guestKey: null }, { NOT: { guestKey: { startsWith: RESERVED_KEY_PREFIX } } }] },
+    where: {
+      status: "PAID",
+      buyerKey: null,
+      OR: [{ guestKey: null }, { NOT: { guestKey: { startsWith: RESERVED_KEY_PREFIX } } }],
+    },
     distinct: ["userId", "guestKey"],
     select: { userId: true, guestKey: true, name: true, user: { select: { name: true, image: true } } },
   });
@@ -123,10 +128,15 @@ async function keysForUsername(raw: string) {
 
 async function loadPurchases(keys: string[], customerIds: number[], view: "private" | "public"): Promise<PurchasesResult> {
   const userIds = keys.filter((k) => k.startsWith("u:")).map((k) => Number(k.slice(2))).filter((n) => Number.isInteger(n));
-  const guestKeys = keys.filter((k) => k.startsWith("g:")).map((k) => k.slice(2)).filter((k) => !k.startsWith(RESERVED_KEY_PREFIX));
+  const guestKeys = keys
+    .filter((k) => k.startsWith("g:"))
+    .map((k) => k.slice(2))
+    .filter((k) => !k.startsWith(RESERVED_KEY_PREFIX) && !k.startsWith(MANUAL_KEY_PREFIX));
   const or = [
     ...(userIds.length ? [{ userId: { in: userIds } }] : []),
     ...(guestKeys.length ? [{ guestKey: { in: guestKeys } }] : []),
+    // Lo que el dueño le vendió a mano (dueño 2026-12-20), con cualquiera de sus cuentas.
+    ...(keys.length ? [{ buyerKey: { in: keys } }] : []),
   ];
 
   const customer = customerIds.length

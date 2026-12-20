@@ -275,6 +275,15 @@ export function useListClaims(listId: number | null) {
     [request, run]
   );
 
+  /** Dueño: vendida a mano a un cliente (pagó por fuera de Mercado Pago). */
+  const sellCard = useCallback(
+    (listCardId: number, buyer: string | number, price: number | null) =>
+      run(`sell-${listCardId}`, () =>
+        request("", { method: "PATCH", body: JSON.stringify({ op: "sell", listCardId, buyer, price }) })
+      ),
+    [request, run]
+  );
+
   const updateSettings = useCallback(
     (
       data: {
@@ -361,6 +370,7 @@ export function useListClaims(listId: number | null) {
     setProfile,
     recovered,
     ownerOp,
+    sellCard,
     updateSettings,
     refresh,
     recoveryLink,

@@ -16,5 +16,11 @@ export const customerHrefForViewer = (row: { userId?: string | null; username?: 
 export const customerHref = (ref: string | number) => `/studio/clientes/${encodeURIComponent(String(ref))}`;
 
 /** Ficha de quien compró en una carpeta (cuenta o invitado). */
-export const customerHrefForClaim = (row: { userId?: number | null; guestKey?: string | null }) =>
-  row.userId ? customerHref(`u:${row.userId}`) : row.guestKey ? customerHref(`g:${row.guestKey}`) : null;
+export const customerHrefForClaim = (row: { userId?: number | null; guestKey?: string | null; buyerKey?: string | null }) =>
+  row.buyerKey
+    ? customerHref(row.buyerKey)
+    : row.userId
+      ? customerHref(`u:${row.userId}`)
+      : row.guestKey
+        ? customerHref(`g:${row.guestKey}`)
+        : null;

@@ -271,7 +271,9 @@ carta) y las filas viejas se quedan como historial.
   carrito y el cobro: lo que se ve es lo que se cobra): precio propio de la carta → si no, `UserList.priceSource`
   (`median` Listed Median · `market` Market Price · `blend` Avg + Low Blend = `UserListCard.blendPrice`; si falta se cae a
   Median) → `UserList.minPrice` (en la moneda de la carpeta: en pesos sale en MXN exactos; NO aplica a precio propio ni a
-  cartas sin precio). Nunca toca Market/Median/Blend guardados. «Calcular Blend» (panel «Precio de venta» de la carpeta →
+  cartas sin precio). Nunca toca Market/Median/Blend guardados. **Carpetas de quien NO es ADMIN = SIEMPRE Market Price,
+  sin mínimo** (dueño 2026-12-20): el servidor lo aplica con `ownerPricing` en `GET /api/lists` y `/api/lists/[id]` (la columna
+  nace en «median»); el total de la tarjeta en `/lists` sale de `listTotalUsd`, la misma regla que por dentro. «Calcular Blend» (panel «Precio de venta» de la carpeta →
   `POST /api/lists/[id]/blend-prices`, tandas de 12 productos, misma fórmula del reporte en `lib/tcgplayer/salesBlend.ts`;
   sin ventas recientes = null). Moneda: `exchangeRateAuto` (MXN) guarda el del día en `exchangeRate` (`refreshAutoRate` al
   abrir la carpeta y al cobrar). Una carpeta en pesos COBRA con su tipo de cambio (`saleFxFor`); en dólares, con el del día.

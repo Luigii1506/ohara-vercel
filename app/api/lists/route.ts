@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from "next/server";
 import { parsePricingSettings } from "@/lib/lists/pricingSettings";
-import { listTotalUsd } from "@/lib/lists/pricing";
+import { listTotalUsd, ownerPricing } from "@/lib/lists/pricing";
 import { prisma } from "@/lib/prisma";
 import { isSaleFolder, ROLE_LABEL, sharedListRoles } from "@/lib/lists/access";
 import { pendingInvitesFor } from "@/lib/lists/sharing";
@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
         ...(isAdmin ? {} : { masterSetCode: null }),
       },
       include: {
-        user: { select: { name: true, image: true } },
+        user: { select: { name: true, image: true, role: true } },
         _count: {
           select: { cards: true },
         },
@@ -62,7 +62,9 @@ export async function GET(request: NextRequest) {
     });
 
     // Valor de cada carpeta = el mismo que enseña por dentro (su precio de venta, lib/lists/pricing.ts), en USD.
-    const listsWithTotal = lists.map((list) => {
+    const listsWithTotal = lists.map((rawList) => {
+      // Carpeta de alguien que no es ADMIN: siempre Market Price, sin mínimo.
+      const list = ownerPricing(rawList, rawList.user?.role === "ADMIN");
       const totalValue = listTotalUsd(list.cards, list);
       const currency = "USD";
 

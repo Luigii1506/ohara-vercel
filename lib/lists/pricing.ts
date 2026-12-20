@@ -59,6 +59,17 @@ export type SalePrice = {
   belowMin: number | null;
 };
 
+/**
+ * Precio que VALE para una carpeta según su dueño (decisión del dueño 2026-12-20): elegir
+ * Median / Blend y el mínimo es SOLO de las carpetas de un ADMIN; las de cualquier otra
+ * persona usan SIEMPRE Market Price y sin mínimo, aunque la fila guarde otra cosa (la
+ * columna nace en «median»). Lo aplica el servidor antes de responder (/api/lists y
+ * /api/lists/[id]), así todas las páginas lo heredan.
+ */
+export function ownerPricing<T extends ListPricing>(list: T, ownerIsAdmin: boolean): T {
+  return ownerIsAdmin ? list : { ...list, priceSource: "market", minPrice: null };
+}
+
 /** Precio de TCGplayer (USD) según la fuente elegida, con respaldo si falta. */
 export function tcgPrice(listCard: PricedListCard, source: ListPriceSource): { price: number | null; from: ListPriceSource | "none" } {
   const median = toNum(listCard.card.midPrice);

@@ -965,7 +965,8 @@ const ListDetailPage = () => {
     <SalePriceMenu
       label={pricingLabel}
       active={activeSource}
-      isOwner={canSettings}
+      // Guardar el precio solo si la carpeta es de un ADMIN (las demás siempre Market): si no, solo vista.
+      isOwner={canSettings && Boolean(list.claimsAvailable)}
       onPick={(source) => {
         setPricingDraftSource(source);
         setShowPricing(true);

@@ -417,7 +417,7 @@ function RuleEditor({
   const [link, setLink] = useState("");
   const file = useRef<HTMLInputElement>(null);
   // Lo que de verdad saldría esta semana (un video «solo para @x» no le sale a otro).
-  const video = holder ? videoFor(rule, holder) : rule.video;
+  const video = holder ? videoFor(rule, holder) : rule.useVideo ? rule.video : null;
   const duration = useMemo(() => momentDurationMs(seat, video, rule.look), [seat, video, rule.look]);
 
   const setVideo = async (url: string, name: string | null, local?: File) => {
@@ -425,7 +425,10 @@ function RuleEditor({
     try {
       const durationMs = await measureVideoMs(local ? URL.createObjectURL(local) : url);
       const video: RankVideo = { url, durationMs, name, muted: false };
-      onChange((r) => void (r.video = video));
+      onChange((r) => {
+        r.video = video;
+        r.useVideo = true;
+      });
     } finally {
       setBusy(false);
     }
@@ -455,22 +458,22 @@ function RuleEditor({
         <StudioField label="Animación">
           <StudioSegmented<RankLook | "video">
             size="xs"
-            value={rule.video ? "video" : rule.look}
+            value={rule.useVideo ? "video" : rule.look}
             options={[
               { value: "ohara", label: seat === "king" ? "Corona dorada" : "Tarjeta Yonko" },
               { value: "wanted", label: "Cartel WANTED" },
               { value: "video", label: "Video propio" },
             ]}
-            onChange={(v) => {
-              if (v === "video") {
-                if (!rule.video) file.current?.click();
-                return;
-              }
+            // Cambiar de animación NO borra el video: se queda guardado para regresar a él.
+            onChange={(v) =>
               onChange((r) => {
-                r.look = v;
-                r.video = null;
-              });
-            }}
+                if (v === "video") r.useVideo = true;
+                else {
+                  r.look = v;
+                  r.useVideo = false;
+                }
+              })
+            }
           />
         </StudioField>
 
@@ -495,7 +498,13 @@ function RuleEditor({
           }}
         />
 
-        {rule.video ? (
+        {!rule.useVideo ? (
+          rule.video ? (
+            <span className="text-xs text-zinc-500">
+              Video guardado: {rule.video.name || rule.video.url.split("/").pop()} · elige «Video propio» para usarlo.
+            </span>
+          ) : null
+        ) : rule.video ? (
           <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3">
             <div className="flex items-center gap-2">
               <Film className="h-4 w-4 shrink-0 text-zinc-500" />
@@ -526,6 +535,20 @@ function RuleEditor({
                 Esta semana el lugar es de @{holder}: le sale la animación propia, no este video.
               </span>
             ) : null}
+            {rule.video.onlyFor ? (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-700">
+                <span>Si es otra persona, sale:</span>
+                <StudioSegmented<RankLook>
+                  size="xs"
+                  value={rule.look}
+                  options={[
+                    { value: "ohara", label: seat === "king" ? "Corona dorada" : "Tarjeta Yonko" },
+                    { value: "wanted", label: "Cartel WANTED" },
+                  ]}
+                  onChange={(v) => onChange((r) => void (r.look = v))}
+                />
+              </div>
+            ) : null}
             <label className="flex items-center gap-2 text-xs text-zinc-700">
               <input type="checkbox" checked={rule.video.muted === true} onChange={(e) => onChange((r) => void (r.video && (r.video.muted = e.target.checked)))} />
               Sin sonido
@@ -541,6 +564,9 @@ function RuleEditor({
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-full text-xs text-zinc-500">
+              Sube el video. Mientras no haya, sale {rule.look === "wanted" ? "el cartel WANTED" : seat === "king" ? "la corona dorada" : "la tarjeta Yonko"}.
+            </span>
             <StudioButton size="xs" onClick={() => file.current?.click()} disabled={busy}>
               <Upload className="h-3.5 w-3.5" /> {busy ? "Subiendo…" : "Subir video"}
             </StudioButton>
@@ -549,7 +575,7 @@ function RuleEditor({
             </StudioButton>
           </div>
         )}
-        {linkOpen && !rule.video ? (
+        {linkOpen && rule.useVideo && !rule.video ? (
           <form
             className="flex gap-1.5"
             onSubmit={async (e) => {

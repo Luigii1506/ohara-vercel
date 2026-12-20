@@ -59,8 +59,10 @@ export type RankMomentRule = {
   enabled: boolean;
   /** Animación propia cuando no hay video. */
   look: RankLook;
-  /** Video propio (R2). null = la animación propia (`look`). */
+  /** Video propio (R2). Se queda guardado aunque se elija otra animación. */
   video: RankVideo | null;
+  /** true = sale el video (si hay y le toca); false = la animación propia (`look`). */
+  useVideo: boolean;
   /** Con video: también la tarjeta con su @ y su título encima. */
   showCard: boolean;
   repeat: RankRepeat;
@@ -82,6 +84,7 @@ const rule = (enabled: boolean, repeat: RankRepeat, minutes = 10, look: RankLook
   enabled,
   look,
   video: null,
+  useVideo: false,
   showCard: true,
   repeat,
   minutes,
@@ -106,7 +109,7 @@ export const handleKey = (username: string) => username.trim().replace(/^@+/, ""
 
 /** El video que le toca a quien ocupa el lugar (null = animación propia: no hay video o es de otra persona). */
 export function videoFor(rule: RankMomentRule, username: string): RankVideo | null {
-  if (!rule.video) return null;
+  if (!rule.useVideo || !rule.video) return null;
   if (rule.video.onlyFor && rule.video.onlyFor !== handleKey(username)) return null;
   return rule.video;
 }
@@ -128,10 +131,13 @@ const normalizeVideo = (raw: unknown): RankVideo | null => {
 const normalizeRule = (raw: unknown, fallback: RankMomentRule): RankMomentRule => {
   if (!isObj(raw)) return { ...fallback };
   const minutes = Number(raw.minutes);
+  const video = raw.video === undefined ? fallback.video : normalizeVideo(raw.video);
   return {
     enabled: typeof raw.enabled === "boolean" ? raw.enabled : fallback.enabled,
     look: raw.look === "ohara" || raw.look === "wanted" ? raw.look : fallback.look,
-    video: raw.video === undefined ? fallback.video : normalizeVideo(raw.video),
+    video,
+    // Reglas de antes (sin `useVideo`): tener video = usarlo.
+    useVideo: typeof raw.useVideo === "boolean" ? raw.useVideo : Boolean(video),
     showCard: typeof raw.showCard === "boolean" ? raw.showCard : fallback.showCard,
     repeat: raw.repeat === "always" || raw.repeat === "live" || raw.repeat === "minutes" ? raw.repeat : fallback.repeat,
     minutes: Number.isFinite(minutes) ? Math.min(240, Math.max(1, Math.round(minutes))) : fallback.minutes,

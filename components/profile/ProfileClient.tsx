@@ -905,12 +905,16 @@ function EarnGrid({ profile, onAddress }: { profile: MyProfile; onAddress: () =>
           </>
         ) : (
           <>
-            <p className="block">Déjala para mandarte lo que compras por J&T.</p>
+            <p className="block">
+              {profile.tasks.addressMissing.length
+                ? `Ya casi: falta ${listMissing(profile.tasks.addressMissing)}. Complétala y reclama.`
+                : "Déjala para mandarte lo que compras por J&T."}
+            </p>
             <Link
               href="/envio"
               className="oh-press inline-flex h-11 items-center justify-center gap-2 rounded-oh-control border border-oh-border-strong bg-oh-surface px-4 text-[15px] font-semibold text-oh-heading outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-primary"
             >
-              Dejar mi dirección
+              {profile.tasks.addressMissing.length ? "Completar mi dirección" : "Dejar mi dirección"}
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           </>
@@ -1220,4 +1224,18 @@ async function shrinkPhoto(file: File): Promise<Blob> {
   } catch {
     return file;
   }
+}
+
+const MISSING_LABEL: Record<string, string> = {
+  recipientName: "quién recibe",
+  street: "el número de tu casa",
+  phone: "tu teléfono",
+  colonia: "tu colonia",
+  email: "tu correo",
+};
+
+/** «tu correo y tu colonia» */
+function listMissing(fields: string[]) {
+  const words = fields.map((f) => MISSING_LABEL[f] ?? f);
+  return words.length > 1 ? `${words.slice(0, -1).join(", ")} y ${words[words.length - 1]}` : words[0];
 }

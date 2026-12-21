@@ -9,7 +9,7 @@ import {
   award,
   berryStatement,
   dailyState,
-  hasAddress,
+  addressCheck,
   palmstreetAccounts,
   syncLiveBerries,
   syncPurchaseBerries,
@@ -18,6 +18,7 @@ import {
 } from "@/lib/berries";
 import { DAILY_STREAK_BONUS, LINK_BONUS, LIVE_STREAK_BONUS, nextStreakBonus, PURCHASE_RATE } from "@/lib/berries/rules";
 import { expireIfInactive, redemptionsOf, type MyRedemption } from "@/lib/berries/rewards";
+import type { LinkMissing } from "@/lib/shipping/links";
 import { existingWebCustomerId, LINK_TTL_MS, pendingLinkOf, type WebUser } from "./link";
 
 /**
@@ -62,6 +63,8 @@ export type MyProfile = {
   tasks: {
     daily: { claimedToday: boolean; streak: number; week: { day: string; done: boolean }[]; next: { at: number; berries: number } | null };
     address: "claimed" | "ready" | "missing";
+    /** Qué le falta a su dirección para la guía (vacío = no tenemos nada suyo). */
+    addressMissing: LinkMissing[];
     link: boolean;
     lives: LiveStreak & { next: { at: number; berries: number } | null };
   };
@@ -151,10 +154,10 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
     if (live) lives = live;
   }
   if (customer) await expireIfInactive(customer.id).catch(() => 0);
-  const [statement, daily, addressOk, redemptions] = await Promise.all([
+  const [statement, daily, addressInfo, redemptions] = await Promise.all([
     customer ? berryStatement(customer.id) : Promise.resolve(null),
     customer ? dailyState(customer.id) : Promise.resolve(null),
-    linkedIdentity ? hasAddress(ps) : Promise.resolve(false),
+    linkedIdentity ? addressCheck(ps) : Promise.resolve({ complete: false, missing: [] as LinkMissing[] }),
     customer ? redemptionsOf(customer.id) : Promise.resolve([] as MyRedemption[]),
   ]);
 
@@ -222,7 +225,8 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
         week: daily ? weekOf(daily.today, daily.days) : [],
         next: nextStreakBonus(daily?.streak ?? 0, DAILY_STREAK_BONUS),
       },
-      address: statement?.claimed.address ? "claimed" : addressOk ? "ready" : "missing",
+      address: statement?.claimed.address ? "claimed" : addressInfo.complete ? "ready" : "missing",
+      addressMissing: addressInfo.missing,
       link: Boolean(linkedIdentity),
       lives: { ...lives, next: nextStreakBonus(lives.streak, LIVE_STREAK_BONUS) },
     },

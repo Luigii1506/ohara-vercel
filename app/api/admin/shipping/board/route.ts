@@ -87,8 +87,6 @@ export async function POST(request: NextRequest) {
           await createDirectShipment({
             customerId: body.customerId,
             presetKey: body.presetKey,
-            includeSales: body.includeSales,
-            another: body.another,
             createdBy: session?.user?.email ?? null,
           })
         );

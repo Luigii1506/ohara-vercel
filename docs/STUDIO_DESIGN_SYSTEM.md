@@ -278,6 +278,8 @@ Todas las vistas importan de aquí. Los nombres no cambian; cambian sus clases a
 - Presionado: `active:scale-[0.97]` (150 ms). Cargando: spinner 14 px en lugar del ícono, mismo ancho.
 - **En filas** (v2.1): la acción de la fila = `secondary` (Copiar link, Generar guía, Empacar, Aceptar); lo demás =
   `ghost`. Un `primary` dentro de una lista solo si es una barra de selección («Preparar 4», «Copiar 3 links»).
+  **Excepción del dueño (2026-12-20)**: en Generar guía, «Generar guía» va en `primary` en cada fila (es LA acción
+  de esa pantalla) y «Corregir» / «Pedir datos» en `secondary` con su texto visible: nunca `ghost` (no parecían botones).
 - **Seleccionado / prendido** (toggle, «solo repetidos», filtro activo): variante `gold` (o `StudioIconButton active`),
   NUNCA `primary`. La tinta es para actuar, no para decir «esto está elegido».
 

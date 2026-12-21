@@ -971,11 +971,13 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     = `jt_sync`. Las etiquetas se imprimen en J&T.
   - **Generar guía** (`/studio/guia`, sección propia; decisión del dueño 2026-12-16): directorio de TODOS los clientes
     (`loadGuideDirectory` → `GET /api/admin/shipping/board?view=directory`) con el destino con el que saldría su guía
-    (mismo `destinationOf` + colonia oficial), ventas por enviar, guía en curso y última guía. «Generar guía» = `op: direct`
-    (`createDirectShipment`): Shipment `origin: "direct"` en Preparadas, sin ventas o con sus ventas por enviar si el dueño
-    lo elige; **N guías por cliente** (dueño 2026-12-19): «Generar guía» SIEMPRE hace una nueva (`op: direct` con
-    `another: true`), otra caja con su propio `OHARA-<id>`; las que ya tiene en curso se abren tocando su etiqueta azul;
-    las ventas solo van en una (para repartir: quitar ventas de una guía y la otra las toma). Usa el MISMO `ShipmentPanel` del tablero (paquete, contenido,
+    (mismo `destinationOf` + colonia oficial) y «N por enviar» = SOLO cartas de Mystery y Carpeta sin enviar (`toShipCards`
+    en `lib/sales/packing.ts`, lo mismo que se empaca; lo del stream/tienda NO cuenta; la ficha de Clientes usa la misma
+    regla). **Sencillo** (dueño 2026-12-20: «nada de guías en curso, es confuso»): «Generar guía» = `op: direct`
+    (`createDirectShipment`) genera de una vez, sin preguntar qué va: Shipment `origin: "direct"` en Preparadas con sus
+    ventas de Mystery/Carpeta por enviar; si ya tiene una Preparada que no se mandó a J&T, la reutiliza (le suma esas ventas).
+    Sin «¿Qué va en esta guía?», sin etiquetas de guías en curso ni «última guía». Botones de la fila: «Corregir» y «Pedir
+    datos» `secondary` con texto, «Generar guía» `primary`. Usa el MISMO `ShipmentPanel` del tablero (paquete, contenido,
     «Llenar en J&T»); el número de guía regresa solo por `OHARA-<id>`. Sin ventas el panel dice «Cancelar guía». En el
     tablero salen como «Guía suelta». Clientes sin ventas en el año entran al tablero con `buyersOf` (`shippingForCustomers`).
   - **Direcciones con errores: 3 capas** (dueño 2026-12-20, caso belze_deuz: «falta calle» y era la calle SIN número):

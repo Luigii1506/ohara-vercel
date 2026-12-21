@@ -1301,14 +1301,6 @@ input[type="number"] {
     position: relative;
     overflow: hidden;
   }
-  /* Resplandor del encabezado azul (BandGlow): se mueve MUY lento (22–28 s). */
-  .oh-glow {
-    animation: oh-drift 22s ease-in-out infinite alternate;
-  }
-  .oh-glow-b {
-    animation-duration: 28s;
-    animation-direction: alternate-reverse;
-  }
   /* Aparecer al llegar con el scroll (dueño 2026-12-21: «animaciones premium inteligentes»): solo CSS, sin JS.
      El navegador lo ata al scroll (animation-timeline: view()); donde no existe, el bloque simplemente ya está.
      Lo que ya se ve al cargar no se anima (entra con oh-rise). Poner en secciones, NO en cada tarjeta de una lista larga. */
@@ -1408,10 +1400,6 @@ input[type="number"] {
     from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     to { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
   }
-  @keyframes oh-drift {
-    from { translate: 0 0; scale: 1; }
-    to { translate: 70px 30px; scale: 1.12; }
-  }
   @keyframes oh-reveal {
     from { opacity: 0; translate: 0 28px; }
     to { opacity: 1; translate: none; }
@@ -1425,7 +1413,7 @@ input[type="number"] {
     50% { opacity: 0.35; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .oh-rise, .oh-fade, .oh-sheet, .oh-dialog, .oh-overlay, .oh-live-dot, .oh-skeleton, .oh-glow, .oh-reveal,
+    .oh-rise, .oh-fade, .oh-sheet, .oh-dialog, .oh-overlay, .oh-live-dot, .oh-skeleton, .oh-reveal,
     .oh-sheet[data-state], .oh-dialog[data-state], .oh-overlay[data-state] {
       animation: none !important;
     }

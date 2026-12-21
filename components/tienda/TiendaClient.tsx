@@ -11,7 +11,7 @@ import type { TiendaData, TiendaFolder } from "@/lib/tienda/hub";
 import type { RankEntry, TiendaRanking } from "@/lib/tienda/ranking";
 import { HELP, FAQ, type HelpKey } from "@/components/tienda/help";
 import { HelpButton, HelpSheet, ShopShell, btnGhost, btnInk } from "@/components/shop/kit";
-import { Badge, BandGlow, DisplayTitle, Segmented, SheetCap, Skeleton } from "@/components/oh";
+import { Badge, DisplayTitle, Segmented, SheetCap, Skeleton } from "@/components/oh";
 
 /**
  * /tienda — todos los links de Ohara en un solo lugar, cada sección con su «¿Cómo funciona?» (dueño 2026-12-19).
@@ -37,7 +37,6 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
 
       {/* ───────── Portada (marino, sigue a la barra) ───────── */}
       <section className="relative border-t border-white/10 bg-oh-bar text-oh-on-bar" aria-labelledby="tienda-title">
-        <BandGlow />
         <div
           className={cn(
             // pb = lo de siempre + el inicio de la hoja (20/28 px).

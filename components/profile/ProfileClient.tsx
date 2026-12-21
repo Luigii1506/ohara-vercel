@@ -36,11 +36,10 @@ import {
   LIVE_STREAK_BONUS,
   PURCHASE_HOLD_DAYS,
   PURCHASE_RATE,
-  berriesToMxn,
   formatBerries,
 } from "@/lib/berries/rules";
 import { HelpButton, HelpSheet, LoginGate, ShopShell, type HelpContent } from "@/components/shop/kit";
-import { Badge, BandGlow, Button, DisplayTitle, PageSheet, ResponsiveModal, SheetCap, Skeleton } from "@/components/oh";
+import { Badge, Button, DisplayTitle, PageSheet, ResponsiveModal, SheetCap, Skeleton } from "@/components/oh";
 import { Party, post, useCountUp, type Celebration } from "@/components/profile/kit";
 
 /**
@@ -136,7 +135,7 @@ const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "
 
 const HELP: HelpContent = {
   title: "¿Cómo funcionan los Berries?",
-  intro: `Los Berries son los puntos de Ohara: 10 Berries valen $1 MXN. Pronto los podrás canjear en la tienda.`,
+  intro: `Los Berries son los puntos de Ohara. Pronto los podrás canjear en la tienda.`,
   steps: [
     `Compra en el live, en el Mystery o en las carpetas: ganas ${pct(PURCHASE_RATE.normal)} de lo que pagas (los VIP ${pct(PURCHASE_RATE.vip)}).`,
     `Vincula tu cuenta de Palmstreet (+${LINK_BONUS}) y deja tu dirección de envío (+${ADDRESS_BONUS}). Una sola vez.`,
@@ -439,7 +438,6 @@ function Hero({
       aria-labelledby="perfil-title"
     >
       {/* Resplandor dorado muy lento detrás de la identidad (decorativo; en su propia capa para no recortar la tarjeta). */}
-      <BandGlow />
       <div className="relative mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-8 pt-6 md:px-8 md:pt-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center lg:gap-12 lg:pb-8 lg:pt-8">
         <div className="flex min-w-0 flex-col gap-5">
           <span className="oh-rise text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-gold">Mi perfil</span>
@@ -533,7 +531,7 @@ function BountyCard({ profile, onHelp, onDaily }: { profile: MyProfile; onHelp: 
         <span className="sr-only">{formatBerries(profile.berries.balance)} Berries</span>
       </div>
       <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14px] text-oh-subtle">
-        <span>Berries · valen {mxn(berriesToMxn(profile.berries.balance))} MXN</span>
+        <span>Berries</span>
         {profile.berries.pending > 0 ? (
           <Badge tone="warn">
             <Clock className="h-3 w-3" aria-hidden />+{formatBerries(profile.berries.pending)} en camino
@@ -1435,8 +1433,6 @@ const PF_CSS = `
 .pf-band-in > :nth-child(3) { transition-delay: 140ms; }
 .pf-band[data-in="false"] .pf-band-in > * { opacity: 0; translate: 0 18px; }
 .pf-band[data-in="false"] .oh-rise { animation-play-state: paused; }
-
-/* Portada: resplandor que se mueve muy lento. */
 
 /* Inclinación 3D (useTilt) + luz dorada que sigue al mouse. */
 .pf-tilt { transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .7s var(--oh-ease); }

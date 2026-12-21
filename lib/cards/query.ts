@@ -1,4 +1,5 @@
 import type { Prisma, Card } from "@prisma/client";
+import { standardLegalWhere } from "@/lib/cards/legality";
 import prisma from "@/lib/prisma";
 import type {
   CardsFilters,
@@ -711,7 +712,9 @@ const buildWhere = (
   }
 
   if (filters.standardLegal) {
-    andConditions.push(withAlternates({ standardLegal: true }));
+    // Lo que se juega HOY (bloque vs fecha + baneadas + listas de Bandai): lib/cards/legality.ts. Todas las
+    // impresiones de una carta comparten código y bloque, así que basta con la base.
+    andConditions.push(standardLegalWhere());
   }
 
   if (filters.altArts?.length) {
@@ -1792,6 +1795,14 @@ export const buildDirectWhere = (filters: CardsFilters): Prisma.CardWhereInput =
       // card text — has-a-trigger means non-null/non-empty triggerCard.
       andConditions.push({ triggerCard: { not: null, notIn: [""] } });
     }
+  }
+
+  // Bloque y «solo lo que se juega»: el mismo criterio que la lista (si no, el contador y el valor no cuadran).
+  if (filters.regulationMarks?.length) {
+    andConditions.push({ regulationMark: { in: filters.regulationMarks } });
+  }
+  if (filters.standardLegal) {
+    andConditions.push(standardLegalWhere());
   }
 
   // Exclude categories (e.g., DON cards)

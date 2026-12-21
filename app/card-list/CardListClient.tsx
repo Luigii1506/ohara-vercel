@@ -390,9 +390,8 @@ const CardListClient = ({
   const [selectedBlocks, setSelectedBlocks] = useState<string[]>(
     getArrayParam("blocks", (initialFilters.regulationMarks ?? []).map(String))
   );
-  const [standardLegalOnly, setStandardLegalOnly] = useState<boolean>(
-    searchParams.get("standardLegal") === "true" || initialFilters.standardLegal === true
-  );
+  // Arranca en «solo lo que se juega» (page.tsx lo decide: `?standardLegal=false` = todas).
+  const [standardLegalOnly, setStandardLegalOnly] = useState<boolean>(initialFilters.standardLegal === true);
   const [selectedCosts, setSelectedCosts] = useState<string[]>(
     getArrayParam("costs", initialFilters.costs ?? [])
   );
@@ -1735,7 +1734,18 @@ const CardListClient = ({
             <OhEmptyState
               icon={<SlidersHorizontal className="h-6 w-6" aria-hidden />}
               title="Sin cartas"
-              description={t("cardList.noResults")}
+              description={
+                standardLegalOnly
+                  ? "No hay cartas que se jueguen en Standard con esta búsqueda. Puede que ya haya rotado o esté baneada."
+                  : t("cardList.noResults")
+              }
+              action={
+                standardLegalOnly ? (
+                  <OhButton variant="secondary" onClick={() => setStandardLegalOnly(false)}>
+                    Ver también las que no se juegan
+                  </OhButton>
+                ) : undefined
+              }
             />
           ) : (
             <>

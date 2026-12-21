@@ -81,6 +81,7 @@ export type CardFilterValues = {
   setSelectedCodes: Setter<string[]>;
   selectedBlocks?: string[];
   setSelectedBlocks?: Setter<string[]>;
+  /** «Solo lo que se juega en Standard»: PRENDIDO por defecto (dueño 2026-12-21). Solo cuenta como filtro apagado. */
   standardLegalOnly?: boolean;
   setStandardLegalOnly?: Setter<boolean>;
   disabledColors?: string[];
@@ -136,7 +137,7 @@ export function countCardFilters(
     f.selectedAltArts.length > 0,
     !quickHas(quick, "code") && f.selectedCodes.length > 0,
     (f.selectedBlocks?.length ?? 0) > 0,
-    !!f.standardLegalOnly,
+    !!f.setStandardLegalOnly && !f.standardLegalOnly,
   ].filter(Boolean).length;
 }
 
@@ -155,7 +156,7 @@ export function clearCardFilters(f: CardFilterValues) {
   f.setSelectedAltArts([]);
   f.setSelectedCodes([]);
   f.setSelectedBlocks?.([]);
-  f.setStandardLegalOnly?.(false);
+  f.setStandardLegalOnly?.(true);
 }
 
 /** Las pastillas de lo que está filtrado (cada una con su ×), para `ActiveFilterChips`. */
@@ -205,9 +206,9 @@ export function cardFilterChips(
   if (f.setSelectedBlocks && f.selectedBlocks?.length) {
     multi("block", f.selectedBlocks, blockOptions, f.setSelectedBlocks);
   }
-  if (f.standardLegalOnly && f.setStandardLegalOnly) {
+  if (f.setStandardLegalOnly && !f.standardLegalOnly) {
     const set = f.setStandardLegalOnly;
-    chips.push({ key: "legal", label: "Solo legal (Standard)", onRemove: () => set(false) });
+    chips.push({ key: "legal", label: "Con las que no se juegan", onRemove: () => set(true) });
   }
   return chips;
 }
@@ -329,21 +330,21 @@ export function CardFilterSections({
       {f.setSelectedBlocks || f.setStandardLegalOnly ? (
         <FilterSection icon={<ShieldCheck className={ICON} />} label="Formato">
           <div className="flex flex-col gap-3">
+            {f.setStandardLegalOnly ? (
+              <FilterChoice
+                options={[
+                  { value: "legal", label: "Solo las que se juegan" },
+                  { value: "all", label: "Todas (también rotadas y baneadas)" },
+                ]}
+                value={f.standardLegalOnly ? "legal" : "all"}
+                onChange={(value) => f.setStandardLegalOnly?.(value === "legal")}
+              />
+            ) : null}
             {f.setSelectedBlocks ? (
               <FilterMultiChoice
                 options={BLOCK_SHORT.map((option) => ({ ...option, label: `Bloque ${option.label}` }))}
                 selected={f.selectedBlocks ?? []}
                 onChange={f.setSelectedBlocks}
-              />
-            ) : null}
-            {f.setStandardLegalOnly ? (
-              <FilterChoice
-                options={[
-                  { value: "all", label: "Todas" },
-                  { value: "legal", label: "Solo legal (Standard)" },
-                ]}
-                value={f.standardLegalOnly ? "legal" : "all"}
-                onChange={(value) => f.setStandardLegalOnly?.(value === "legal")}
               />
             ) : null}
           </div>

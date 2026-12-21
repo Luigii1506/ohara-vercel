@@ -32,7 +32,7 @@ export type CardsFilters = {
   counter?: string;
   trigger?: string;
   regulationMarks?: number[]; // filtrar por bloque(s) de regulación (1-5)
-  standardLegal?: boolean; // solo cartas legales en Standard
+  standardLegal?: boolean; // solo lo que se juega hoy en Standard (lib/cards/legality.ts)
   sortBy?: CardsSortBy;
   baseOnly?: boolean; // When true, only return base cards (no alternates)
 };

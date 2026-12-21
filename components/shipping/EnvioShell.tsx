@@ -49,6 +49,7 @@ export function Shell({
   return (
     <ShopShell className="pb-[calc(var(--oh-tabbar-h)+env(safe-area-inset-bottom)+32px)] md:pb-20">
       <ShopHero
+        band
         title={title}
         accent={accent}
         subtitle={subtitle ? <p>{subtitle}</p> : null}
@@ -59,7 +60,7 @@ export function Shell({
           />
         }
       />
-      <main className="w-full px-4 md:px-8">
+      <main className="w-full px-4 pt-6 md:px-8 md:pt-8">
         <div className="mx-auto w-full max-w-7xl md:grid md:grid-cols-[minmax(0,760px)_280px] md:items-start md:gap-8 lg:grid-cols-[minmax(0,760px)_320px] lg:gap-12">
           <StickerPanel
             className="flex min-w-0 flex-col gap-5 p-5 md:gap-6 md:p-8"

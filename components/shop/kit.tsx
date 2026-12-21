@@ -94,8 +94,8 @@ export function BackToShop({ className = "", onBar = false }: { className?: stri
 
 /**
  * Portada de las páginas de la tienda. Ya NO tiene tamaño propio (dueño 2026-12-20: «todo estandarizado»): por dentro
- * es el `PageHeader` de toda la web (herramientas: Mis compras, Intercambios, Envío) o, con `band`, la `PageBand`
- * azul marino de las vitrinas (Mystery). `tag` queda por compatibilidad (ya no se muestra: ningún encabezado lleva
+ * es el `PageHeader` de toda la web o, con `band`, la `PageBand` azul marino de las vitrinas (Mystery) y de las vistas
+ * «mías» (Intercambios, Mis compras, Envío; dueño 2026-12-21: «el mismo header azul que Cameos o Mystery»). `tag` queda por compatibilidad (ya no se muestra: ningún encabezado lleva
  * etiqueta arriba); `aside` va junto al título; `help` a la derecha; `children` abajo, sobre el crema.
  */
 export function ShopHero({

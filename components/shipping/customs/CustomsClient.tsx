@@ -88,8 +88,6 @@ const STATUS = {
 } as const;
 const statusOf = (g: CustomsGuide) => (g.carrierStatus === "picked" ? STATUS.picked : g.carrierStatus ? STATUS.printed : STATUS.manual);
 
-const CHANNEL: Record<string, string> = { stream: "Live", mystery: "Mystery", folder: "Carpeta", reward: "Premio" };
-
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("es-MX")} ${n === 1 ? one : many}`;
 
 const dimsOf = (g: CustomsGuide) => {
@@ -808,63 +806,6 @@ function GuideDrawer({ guide: g, onClose }: { guide: CustomsGuide; onClose: () =
             )}
           </DetailCard>
 
-          <DetailCard
-            title="Pedido en Ohara"
-            icon={ReceiptText}
-            collapsible
-            defaultOpen={false}
-            pills={g.sales.length ? <Pill>{plural(g.sales.length, "venta", "ventas")} · {money(g.soldTotal)}</Pill> : <Pill>Guía suelta</Pill>}
-          >
-            {g.sales.length ? (
-              <>
-                {g.sales.map((s) => {
-                  // Una sola carta con el mismo nombre que la venta: el código va junto al nombre, sin repetirla abajo.
-                  const single = s.items.length === 1 && s.items[0].name === s.title ? s.items[0] : null;
-                  const items = single ? [] : s.items;
-                  return (
-                    <div key={s.key} className="flex flex-col gap-1.5 border-b border-st-border-soft pb-3 last:border-b-0 last:pb-0">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 flex-col gap-0.5">
-                          <span className="text-sm font-medium text-st-ink">
-                            {single?.code ? <span className="mr-1.5 font-st-mono text-st-subtle">{single.code}</span> : null}
-                            {s.title}
-                          </span>
-                          <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-st-subtle">
-                            <span className="font-semibold text-st-text">{CHANNEL[s.channel] ?? s.channel}</span>
-                            {s.origin ? <span>· {s.origin}</span> : null}
-                            {s.orderNumber ? <span className="font-st-mono">· #{s.orderNumber}</span> : null}
-                            <span>· {dateOf(s.at)}</span>
-                          </span>
-                        </div>
-                        <span className="shrink-0 text-sm font-semibold tabular-nums text-st-ink">
-                          {s.quantity > 1 ? <span className="mr-1.5 font-normal text-st-subtle">×{s.quantity}</span> : null}
-                          {money(s.amountMxn, true)}
-                        </span>
-                      </div>
-                      {items.length ? (
-                        <ul className="flex flex-col gap-0.5 pl-3">
-                          {items.map((item, i) => (
-                            <li key={i} className="flex items-baseline justify-between gap-3 text-xs">
-                              <span className="min-w-0 truncate text-st-text">
-                                {item.code ? <span className="mr-1.5 font-st-mono text-st-subtle">{item.code}</span> : null}
-                                {item.name}
-                              </span>
-                              {item.valueMxn != null ? <span className="shrink-0 tabular-nums text-st-subtle">{money(item.valueMxn)}</span> : null}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                  );
-                })}
-                <KV label="Total vendido" strong>
-                  {money(g.soldTotal, true)} MXN
-                </KV>
-              </>
-            ) : (
-              <span className="text-sm text-st-subtle">Guía suelta: no lleva ventas registradas.</span>
-            )}
-          </DetailCard>
         </div>
       </aside>
     </div>

@@ -32,7 +32,8 @@ import {
   typesOptions,
 } from "@/helpers/constants";
 import { getColors } from "@/helpers/functions";
-import { Button } from "@/components/oh/primitives";
+import { Button, Chip } from "@/components/oh/primitives";
+import { cn } from "@/lib/utils";
 import {
   FilterChoice,
   FilterDropdown,
@@ -81,7 +82,7 @@ export type CardFilterValues = {
   setSelectedCodes: Setter<string[]>;
   selectedBlocks?: string[];
   setSelectedBlocks?: Setter<string[]>;
-  /** «Solo lo que se juega en Standard»: PRENDIDO por defecto (dueño 2026-12-21). Solo cuenta como filtro apagado. */
+  /** «Solo legales» (Standard). Con `useCardQuick()` es un interruptor en la fila de filtros, no en el panel. */
   standardLegalOnly?: boolean;
   setStandardLegalOnly?: Setter<boolean>;
   disabledColors?: string[];
@@ -137,7 +138,7 @@ export function countCardFilters(
     f.selectedAltArts.length > 0,
     !quickHas(quick, "code") && f.selectedCodes.length > 0,
     (f.selectedBlocks?.length ?? 0) > 0,
-    !!f.setStandardLegalOnly && !f.standardLegalOnly,
+    !quick.quick && !!f.standardLegalOnly,
   ].filter(Boolean).length;
 }
 
@@ -156,7 +157,7 @@ export function clearCardFilters(f: CardFilterValues) {
   f.setSelectedAltArts([]);
   f.setSelectedCodes([]);
   f.setSelectedBlocks?.([]);
-  f.setStandardLegalOnly?.(true);
+  f.setStandardLegalOnly?.(false);
 }
 
 /** Las pastillas de lo que está filtrado (cada una con su ×), para `ActiveFilterChips`. */
@@ -206,9 +207,9 @@ export function cardFilterChips(
   if (f.setSelectedBlocks && f.selectedBlocks?.length) {
     multi("block", f.selectedBlocks, blockOptions, f.setSelectedBlocks);
   }
-  if (f.setStandardLegalOnly && !f.standardLegalOnly) {
+  if (!quick.quick && f.setStandardLegalOnly && f.standardLegalOnly) {
     const set = f.setStandardLegalOnly;
-    chips.push({ key: "legal", label: "Con las que no se juegan", onRemove: () => set(true) });
+    chips.push({ key: "legal", label: "Solo legales", onRemove: () => set(false) });
   }
   return chips;
 }
@@ -330,11 +331,11 @@ export function CardFilterSections({
       {f.setSelectedBlocks || f.setStandardLegalOnly ? (
         <FilterSection icon={<ShieldCheck className={ICON} />} label="Formato">
           <div className="flex flex-col gap-3">
-            {f.setStandardLegalOnly ? (
+            {f.setStandardLegalOnly && !quick.quick ? (
               <FilterChoice
                 options={[
-                  { value: "legal", label: "Solo las que se juegan" },
-                  { value: "all", label: "Todas (también rotadas y baneadas)" },
+                  { value: "all", label: "Todas" },
+                  { value: "legal", label: "Solo legales (Standard)" },
                 ]}
                 value={f.standardLegalOnly ? "legal" : "all"}
                 onChange={(value) => f.setStandardLegalOnly?.(value === "legal")}
@@ -397,6 +398,7 @@ export function CardQuickFilters({
           <span aria-hidden className="h-6 w-px bg-oh-border" />
         </div>
       ) : null}
+      {f.setStandardLegalOnly ? <LegalToggle on={!!f.standardLegalOnly} onChange={f.setStandardLegalOnly} /> : null}
       <FilterDropdown
         label="Código"
         icon={<Tag className={ICON} aria-hidden />}
@@ -486,6 +488,33 @@ export function CardQuickFilters({
         </Button>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * «Solo legales»: interruptor a la vista (dueño 2026-12-21: «un filtro que podamos hacer toggle»). Apagado = todas las
+ * cartas, y las que no se juegan salen marcadas (banda «Rotada» / «Baneada» en la carta).
+ */
+function LegalToggle({ on, onChange }: { on: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <Chip active={on} role="switch" aria-checked={on} onClick={() => onChange(!on)} title="Solo las que se juegan en Standard">
+      <ShieldCheck className={ICON} aria-hidden />
+      Solo legales
+      <span
+        aria-hidden
+        className={cn(
+          "relative ml-0.5 inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors duration-200",
+          on ? "bg-oh-gold" : "bg-oh-border-strong",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute left-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.3)] transition-transform duration-200 ease-oh",
+            on && "translate-x-3.5",
+          )}
+        />
+      </span>
+    </Chip>
   );
 }
 

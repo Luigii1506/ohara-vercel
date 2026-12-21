@@ -63,6 +63,15 @@ export function isStandardLegal(code: string, regulationMark: number | null | un
   return block == null ? null : block >= standardMinBlock(now);
 }
 
+export type StandardStatus = "legal" | "rotated" | "banned";
+
+/** Por qué se juega o no (para marcar la carta): null = no sabemos su bloque. */
+export function standardStatus(code: string, regulationMark: number | null | undefined, now: Date = new Date()): StandardStatus | null {
+  if (STANDARD_BANNED.includes(code)) return "banned";
+  const legal = isStandardLegal(code, regulationMark, now);
+  return legal == null ? null : legal ? "legal" : "rotated";
+}
+
 /** Condición de Prisma: solo lo que se juega hoy (o cuyo bloque no conocemos). Todas las impresiones comparten código. */
 export function standardLegalWhere(now: Date = new Date()): Prisma.CardWhereInput {
   const minBlock = standardMinBlock(now);

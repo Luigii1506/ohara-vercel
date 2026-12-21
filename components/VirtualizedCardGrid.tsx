@@ -10,7 +10,7 @@ import React, {
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CardWithCollectionData } from "@/types";
 import { CardTile, versionTag } from "@/components/card-list/CardTile";
-import { isStandardLegal } from "@/lib/cards/legality";
+import { standardStatus } from "@/lib/cards/legality";
 import { smartPrefetch } from "@/lib/imageOptimization";
 
 interface VirtualizedCardGridProps {
@@ -199,7 +199,7 @@ const VirtualizedCardGrid: React.FC<VirtualizedCardGridProps> = ({
           tag={card.id !== baseCard.id ? versionTag(card.alternateArt) : null}
           rarity={card.rarity || baseCard.rarity}
           block={baseCard.regulationMark}
-          blockLegal={isStandardLegal(baseCard.code, baseCard.regulationMark)}
+          status={standardStatus(baseCard.code, baseCard.regulationMark)}
           priority={globalIndex < priorityLimit}
           imageSize={imageSize}
           index={globalIndex}

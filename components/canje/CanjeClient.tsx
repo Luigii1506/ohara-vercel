@@ -86,7 +86,7 @@ export default function CanjeClient() {
         }
       />
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-12 px-4 pb-24 pt-8 md:gap-16 md:px-8 md:pt-12">
+      <main className="mx-auto flex max-w-7xl flex-col gap-12 px-4 pb-24 pt-4 md:gap-16 md:px-8 md:pt-6">
         {data ? (
           <>
             <Notice me={me} loggedIn={status === "authenticated"} />
@@ -113,7 +113,7 @@ export default function CanjeClient() {
             )}
 
             {me?.redemptions.length ? (
-              <section aria-labelledby="mis-canjes">
+              <section className="oh-reveal" aria-labelledby="mis-canjes">
                 <div className="mb-5 flex flex-col gap-1 md:mb-6">
                   <DisplayTitle as="h2" id="mis-canjes" className="text-[24px] md:text-[30px]">
                     Tus canjes

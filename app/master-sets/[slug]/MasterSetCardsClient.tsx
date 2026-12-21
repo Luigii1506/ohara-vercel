@@ -176,7 +176,7 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
       </div>
 
       {/* Qué ver (pastillas) + Ordenar + Filtros (idioma, precio); se queda arriba al bajar. */}
-      <div className="sticky top-0 z-20 -mx-4 mt-5 flex flex-col gap-3 border-b border-oh-border bg-oh-bg px-4 py-3 md:-mx-8 md:mt-6 md:px-8">
+      <div className="sticky top-0 z-20 -mx-4 mt-5 oh-sticky-bar flex flex-col gap-3 bg-oh-bg px-4 py-3 md:-mx-8 md:mt-6 md:px-8">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <ChipRow>

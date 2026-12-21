@@ -239,7 +239,7 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
 
           {/* ───────── Mejores hits: fila deslizable en celular, cuadrícula en escritorio ───────── */}
           {topHits.length ? (
-            <section className="mb-10" aria-label="Mejores hits">
+            <section className="oh-reveal mb-10" aria-label="Mejores hits">
               <SectionTitle icon={<Flame className="h-5 w-5" />}>Los mejores hits</SectionTitle>
               <div className="oh-scroll-x -mx-4 mt-4 flex gap-3 px-4 pb-2 pt-1 md:mx-0 md:grid md:grid-cols-5 md:gap-5 md:overflow-visible md:px-0">
                 {topHits.map((p, i) => (

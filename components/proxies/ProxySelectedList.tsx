@@ -35,16 +35,19 @@ export function PrintLanguageSegmented({
   size = "sm",
   full,
   className,
+  onBar,
 }: {
   value: PrintLanguage;
   onChange: (value: PrintLanguage) => void;
   size?: "sm" | "md";
   full?: boolean;
   className?: string;
+  onBar?: boolean;
 }) {
   return (
     <Segmented<PrintLanguage>
       ariaLabel="Idioma de las cartas impresas"
+      onBar={onBar}
       size={size}
       full={full}
       value={value}

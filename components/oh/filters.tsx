@@ -2,10 +2,11 @@
 
 import React from "react";
 import * as RD from "@radix-ui/react-dialog";
-import { Check, FilterX, Search, SlidersHorizontal, X } from "lucide-react";
+import * as RP from "@radix-ui/react-popover";
+import { ArrowUpDown, Check, ChevronDown, FilterX, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, Chip, DisplayTitle, IconButton, SearchField } from "@/components/oh/primitives";
-import { Sheet } from "@/components/oh/overlays";
+import { ActionMenu, Sheet } from "@/components/oh/overlays";
 import { useIsDesktop } from "@/components/oh/useMedia";
 
 /**
@@ -15,6 +16,8 @@ import { useIsDesktop } from "@/components/oh/useMedia";
  *  - `FilterPanel`: celular = hoja de pantalla completa; escritorio = panel a la derecha. Abajo «Limpiar» + «Ver N».
  *  - `FilterSection` (ícono + título) con `FilterChoice` (pastillas, una elegida).
  *  - `ActiveFilterChips`: lo que está prendido, cada uno con su ×, y «Limpiar todo».
+ *  - `SortButton`: el orden es SU PROPIO botón junto a «Filtros» (dueño 2026-12-21), nunca dentro del panel.
+ *  - `FilterDropdown`: un filtro importante A LA VISTA (p. ej. «Código» en cartas): menú en escritorio, hoja en celular.
  */
 
 export const FILTER_INPUT =
@@ -61,6 +64,138 @@ export function FiltersButton({
 }
 
 /**
+ * «Ordenar»: botón propio junto a «Filtros» (dueño 2026-12-21: «no me gusta que esté dentro de Filtros»).
+ * Celular = botón cuadrado con ícono; escritorio = «Ordenar» o el orden elegido. Abre menú (escritorio) u hoja (celular)
+ * con palomita en el actual. Con un orden distinto al de siempre se pinta como «Filtros» con algo prendido.
+ */
+export function SortButton<T extends string>({
+  options,
+  value,
+  onChange,
+  defaultValue,
+  className,
+}: {
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+  /** El orden de siempre: con él el botón dice solo «Ordenar». */
+  defaultValue?: T;
+  className?: string;
+}) {
+  const current = options.find((option) => option.value === value);
+  const changed = defaultValue !== undefined && value !== defaultValue;
+  return (
+    <ActionMenu
+      title="Ordenar por"
+      items={options.map((option) => ({
+        label: option.label,
+        selected: option.value === value,
+        onSelect: () => onChange(option.value),
+      }))}
+      trigger={
+        <Button
+          type="button"
+          variant={changed ? "primary" : "secondary"}
+          aria-label={current ? `Ordenar: ${current.label}` : "Ordenar"}
+          title={current ? `Ordenar: ${current.label}` : "Ordenar"}
+          className={cn("h-12 w-12 shrink-0 px-0 md:w-auto md:max-w-[240px] md:px-4", className)}
+        >
+          <ArrowUpDown className="h-[18px] w-[18px] shrink-0 md:h-4 md:w-4" aria-hidden />
+          <span className="hidden truncate md:inline">{changed && current ? current.label : "Ordenar"}</span>
+        </Button>
+      }
+    />
+  );
+}
+
+/**
+ * Filtro importante a la vista, fuera del panel (dueño 2026-12-21: «visibles los filtros más importantes, como el código»).
+ * Botón con lo elegido («Código» · «OP01» · «OP01 +2»); escritorio = menú bajo el botón, celular = hoja con «Listo».
+ * Adentro va la MISMA pieza del panel (p. ej. `FilterMultiChoice`).
+ */
+export function FilterDropdown({
+  label,
+  icon,
+  summary,
+  active,
+  onClear,
+  children,
+  className,
+}: {
+  label: string;
+  icon?: React.ReactNode;
+  /** Lo elegido, en corto. Vacío = solo `label`. */
+  summary?: React.ReactNode;
+  active: boolean;
+  onClear?: () => void;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const desktop = useIsDesktop();
+  const [open, setOpen] = React.useState(false);
+  const trigger = (
+    // En escritorio el que abre es `RP.Trigger` (un onClick propio lo volvería a cerrar); en celular, este.
+    <Chip active={active} aria-haspopup="dialog" aria-expanded={open} className={className} onClick={desktop ? undefined : () => setOpen(true)}>
+      {icon}
+      {active && summary ? summary : label}
+      <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden />
+    </Chip>
+  );
+  const clear =
+    active && onClear ? (
+      <button
+        type="button"
+        onClick={onClear}
+        className="text-sm font-semibold text-oh-gold-ink underline-offset-4 hover:underline"
+      >
+        Quitar
+      </button>
+    ) : null;
+
+  if (desktop) {
+    return (
+      <RP.Root open={open} onOpenChange={setOpen}>
+        <RP.Trigger asChild>{trigger}</RP.Trigger>
+        <RP.Portal>
+          <RP.Content
+            align="start"
+            sideOffset={8}
+            collisionPadding={16}
+            className="oh-fade z-50 flex max-h-[min(70vh,520px)] w-[380px] flex-col gap-3 overflow-y-auto rounded-oh-card border border-oh-border bg-oh-raised p-4 font-oh-sans text-oh-ink shadow-oh-pop outline-none"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-semibold text-oh-ink">{label}</span>
+              {clear}
+            </div>
+            {children}
+          </RP.Content>
+        </RP.Portal>
+      </RP.Root>
+    );
+  }
+  return (
+    <>
+      {trigger}
+      <Sheet
+        open={open}
+        onOpenChange={setOpen}
+        title={label}
+        footer={
+          <div className="flex items-center justify-between gap-3">
+            {clear ?? <span />}
+            <Button onClick={() => setOpen(false)} className="px-6">
+              Listo
+            </Button>
+          </div>
+        }
+      >
+        {children}
+      </Sheet>
+    </>
+  );
+}
+
+/**
  * La barra de TODAS las páginas con filtros: buscador + «Filtros». Busca mientras escribes; con `debounceMs` espera
  * a que dejes de escribir (búsquedas que van al servidor). Enter busca al instante.
  */
@@ -71,6 +206,7 @@ export function SearchFilterBar({
   count,
   onOpenFilters,
   debounceMs,
+  sort,
   className,
 }: {
   value: string;
@@ -79,6 +215,8 @@ export function SearchFilterBar({
   count: number;
   onOpenFilters: () => void;
   debounceMs?: number;
+  /** `SortButton` de la página: va entre el buscador y «Filtros». */
+  sort?: React.ReactNode;
   className?: string;
 }) {
   const [draft, setDraft] = React.useState(value);
@@ -117,6 +255,7 @@ export function SearchFilterBar({
         autoComplete="off"
         wrapperClassName="min-w-0 flex-1"
       />
+      {sort}
       <FiltersButton count={count} onClick={onOpenFilters} />
     </form>
   );

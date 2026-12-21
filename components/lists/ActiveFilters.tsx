@@ -11,7 +11,6 @@ interface ActiveFiltersProps {
   selectedStatus: string;
   selectedColors: string[];
   selectedCardsRange: string;
-  sortBy: string;
   onClearSearch: () => void;
   onClearType: () => void;
   onClearPurpose: () => void;
@@ -19,7 +18,6 @@ interface ActiveFiltersProps {
   onClearStatus: () => void;
   onClearColor: (color: string) => void;
   onClearCardsRange: () => void;
-  onClearSort: () => void;
   onClearAll: () => void;
 }
 
@@ -63,17 +61,6 @@ const cardsRangeLabels: Record<string, string> = {
   "100+": "100+ cartas",
 };
 
-const sortLabels: Record<string, string> = {
-  "name-asc": "Nombre A-Z",
-  "name-desc": "Nombre Z-A",
-  "date-desc": "Más reciente",
-  "date-asc": "Más antiguo",
-  "cards-desc": "Más cartas",
-  "cards-asc": "Menos cartas",
-  "pages-desc": "Más páginas",
-  "pages-asc": "Menos páginas",
-};
-
 export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
   searchTerm,
   selectedType,
@@ -82,7 +69,6 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
   selectedStatus,
   selectedColors,
   selectedCardsRange,
-  sortBy,
   onClearSearch,
   onClearType,
   onClearPurpose,
@@ -90,7 +76,6 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
   onClearStatus,
   onClearColor,
   onClearCardsRange,
-  onClearSort,
   onClearAll,
 }) => {
   const hasActiveFilters =
@@ -100,8 +85,7 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
     selectedVisibility !== "all" ||
     selectedStatus !== "all" ||
     selectedColors.length > 0 ||
-    selectedCardsRange !== "all" ||
-    sortBy !== "date-desc";
+    selectedCardsRange !== "all";
 
   if (!hasActiveFilters) return null;
 
@@ -120,7 +104,6 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
     chip(`color-${color}`, colorMap[color]?.label || color, () => onClearColor(color), colorMap[color]?.color);
   if (selectedCardsRange !== "all")
     chip("range", cardsRangeLabels[selectedCardsRange] || selectedCardsRange, onClearCardsRange);
-  if (sortBy !== "date-desc") chip("sort", `Orden: ${sortLabels[sortBy] || sortBy}`, onClearSort);
 
   return <ActiveFilterChips chips={chips} onClearAll={onClearAll} className="mb-5" />;
 };

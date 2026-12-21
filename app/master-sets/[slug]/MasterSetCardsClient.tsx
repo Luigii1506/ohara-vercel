@@ -12,7 +12,7 @@ import {
   FiltersButton,
   PageBand,
   ResponsiveModal,
-  SortSection,
+  SortButton,
   type ActiveFilterChip,
 } from "@/components/oh";
 import { cn } from "@/lib/utils";
@@ -139,13 +139,8 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
   const regionLabel = REGIONS.find((item) => item.value === region)?.label ?? region;
 
   const percent = cards.length ? (totals.have / cards.length) * 100 : 0;
-  const sortLabel = SORTS.find((item) => item.key === sort)?.label;
-  const chips: ActiveFilterChip[] = [
-    ...(sort !== "price-desc" && sortLabel
-      ? [{ key: "sort", label: `Orden: ${sortLabel}`, onRemove: () => setSort("price-desc") }]
-      : []),
-    ...cameoChips,
-  ];
+  // El orden tiene su botón (no es filtro).
+  const chips: ActiveFilterChip[] = cameoChips;
 
   return (
     <div className="w-full font-oh-sans text-oh-ink">
@@ -180,7 +175,7 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
         <Stat label="Cameos" value={groups.cameo.length} />
       </div>
 
-      {/* Qué ver (pastillas) + Filtros (orden, idioma, precio en el panel de toda la web); se queda arriba al bajar. */}
+      {/* Qué ver (pastillas) + Ordenar + Filtros (idioma, precio); se queda arriba al bajar. */}
       <div className="sticky top-0 z-20 -mx-4 mt-5 flex flex-col gap-3 border-b border-oh-border bg-oh-bg px-4 py-3 md:-mx-8 md:mt-6 md:px-8">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
@@ -207,31 +202,23 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
               )}
             </ChipRow>
           </div>
+          <SortButton
+            options={SORTS.map((item) => ({ value: item.key, label: item.label }))}
+            value={sort}
+            defaultValue="price-desc"
+            onChange={(value) => setSort(value)}
+          />
           <FiltersButton count={chips.length} onClick={() => setFiltersOpen(true)} />
         </div>
-        <ActiveFilterChips
-          chips={chips}
-          onClearAll={() => {
-            setSort("price-desc");
-            set({ region: "US", priceField: "marketPrice" });
-          }}
-        />
+        <ActiveFilterChips chips={chips} onClearAll={() => set({ region: "US", priceField: "marketPrice" })} />
       </div>
       <FilterPanel
         open={filtersOpen}
         onOpenChange={setFiltersOpen}
         canClear={chips.length > 0}
-        onClear={() => {
-          setSort("price-desc");
-          set({ region: "US", priceField: "marketPrice" });
-        }}
+        onClear={() => set({ region: "US", priceField: "marketPrice" })}
         applyLabel="Ver cartas"
       >
-        <SortSection
-          options={SORTS.map((item) => ({ value: item.key, label: item.label }))}
-          value={sort}
-          onChange={(value) => setSort(value)}
-        />
         <CameoFilterSections region={region} priceField={priceField} />
       </FilterPanel>
 

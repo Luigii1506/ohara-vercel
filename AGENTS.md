@@ -1489,16 +1489,24 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   tres. Vitrinas y lo demás de la tienda, centrado en `max-w-7xl px-4 md:px-8`.
 - **Junto al título**: el número o dato va en `PageMeta` (lo pone `PageHeader`/`PageBand` con `meta`); no pasar otra
   pastilla adentro (p. ej. `NeedsLogin` ya es solo ícono + texto).
-- **/card-list al hacer scroll** (dueño 2026-12-20): el título se esconde (pasados 80 px, vuelve arriba de 8 px) y solo
-  quedan buscador, «?» y «Filtros». Sin botón de refrescar.
-- **Filtros** (`components/oh/filters.tsx`): barra `SearchFilterBar` (buscador + «Filtros») → `FilterPanel` (celular
-  = hoja completa, escritorio = panel a la derecha; «Limpiar» + «Ver N …») con `FilterSection` + `FilterChoice` (una)
-  / `FilterMultiChoice` (varias; listas largas con buscador y «Ver todas») / `FilterToggle`; el orden va DENTRO como
-  «Ordenar por» (`SortSection`); abajo `ActiveFilterChips`. Nada de `<select>` nativos, menús de orden sueltos ni
-  columnas de filtros.
-- **Filtros de cartas** (`components/oh/cardFilters.tsx`): `CardFiltersPanel` + `cardFilterChips` +
+- **/card-list al hacer scroll** (dueño 2026-12-20): el título se esconde (pasados 80 px, vuelve arriba de 8 px); se
+  quedan buscador, «?», Ordenar, Filtros, las vistas (Imágenes · Alternas · Descripción, a la derecha de esa fila) y los
+  filtros rápidos. Sin botón de refrescar.
+- **Filtros** (`components/oh/filters.tsx`): barra `SearchFilterBar` (buscador + `sort` + «Filtros») → `FilterPanel`
+  (celular = hoja completa, escritorio = panel a la derecha; «Limpiar» + «Ver N …») con `FilterSection` + `FilterChoice`
+  (una) / `FilterMultiChoice` (varias; listas largas con buscador y «Ver todas») / `FilterToggle`; abajo
+  `ActiveFilterChips`. Nada de `<select>` nativos ni columnas de filtros.
+- **Ordenar = su propio botón** (dueño 2026-12-21: «no me gusta que esté dentro de Filtros»): `SortButton` junto a
+  «Filtros» (celular = ícono → hoja; escritorio = «Ordenar» o el orden elegido → menú con ✓). NUNCA dentro del panel,
+  no cuenta en el número de «Filtros», no sale en las pastillas y «Limpiar» no lo toca. En /card-list, /proxies,
+  /intercambios, /lists, la carpeta (/lists/[id]) y Cameos.
+- **Filtros importantes a la vista** (dueño 2026-12-21: «visibles los más importantes, como el código OP01, color»):
+  `FilterDropdown` (botón con lo elegido → menú/hoja con la MISMA pieza del panel). En cartas = `CardQuickFilters`
+  («Código» + los 6 colores, bajo el buscador) y entonces `cardFilterChips(f, { quick: true })` /
+  `countCardFilters(f, { quick: true })` para no repetirlos en pastillas ni en el número. Siguen también en el panel.
+- **Filtros de cartas** (`components/oh/cardFilters.tsx`): `CardFiltersPanel` + `CardQuickFilters` + `cardFilterChips` +
   `countCardFilters`/`clearCardFilters`. Lo usan /card-list, /proxies e /intercambios; lo propio de la página
-  («Solo cartas base», precio Market/Median, orden) entra con `before`. `FiltersSidebar`/`MobileFiltersDrawer`
+  («Solo cartas base», precio Market/Median) entra con `before`. `FiltersSidebar`/`MobileFiltersDrawer`
   quedan solo para lo viejo (deckbuilder, admin, add-cards).
 - **Botones**: `Button` (primary marino · secondary blanco con borde · gold solo para pagar/comprar · onBar sobre la
   banda) e `IconButton`. Controles secundarios SIEMPRE blancos con borde sobre el crema.

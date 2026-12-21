@@ -46,13 +46,14 @@ import {
   ActiveFilterChips,
   Button,
   CardFiltersPanel,
+  CardQuickFilters,
   EmptyState,
   FilterSection,
   FilterToggle,
   PageHeader,
   SearchFilterBar,
   Skeleton,
-  SortSection,
+  SortButton,
   cardFilterChips,
   countCardFilters,
   type ActiveFilterChip,
@@ -301,7 +302,6 @@ const ProxiesBuilder = ({
     setSelectedCodes([]);
     setSelectedAltArts([]);
     setShowOnlyBaseCards(false);
-    setSelectedSort("");
   };
 
   // Handle card click - add to proxies
@@ -640,15 +640,12 @@ const ProxiesBuilder = ({
   const quantityOf = (cardId: number) =>
     proxies.find((proxyCard) => proxyCard.cardId === cardId)?.quantity ?? 0;
 
-  const currentSort = sortOptions.find((o) => o.value === selectedSort);
+  // El orden tiene su botón (no es filtro); código y color van a la vista (`CardQuickFilters`).
   const activeChips: ActiveFilterChip[] = [
-    ...(selectedSort && currentSort
-      ? [{ key: "sort", label: `Orden: ${currentSort.label}`, onRemove: () => setSelectedSort("") }]
-      : []),
     ...(showOnlyBaseCards ? [{ key: "base", label: "Solo cartas base", onRemove: () => setShowOnlyBaseCards(false) }] : []),
-    ...cardFilterChips(filterValues),
+    ...cardFilterChips(filterValues, { quick: true }),
   ];
-  const activeCount = countCardFilters(filterValues) + (showOnlyBaseCards ? 1 : 0) + (selectedSort ? 1 : 0);
+  const activeCount = countCardFilters(filterValues, { quick: true }) + (showOnlyBaseCards ? 1 : 0);
   const isBusy = isFetching || isFetchingNextPage || isCounting;
 
   return (
@@ -676,8 +673,17 @@ const ProxiesBuilder = ({
                 placeholder="Busca la carta que quieres imprimir"
                 count={activeCount}
                 onOpenFilters={() => setIsFilterDrawerOpen(true)}
-                className="md:max-w-xl"
+                sort={
+                  <SortButton
+                    options={[{ value: "default", label: "Colección" }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
+                    value={selectedSort || "default"}
+                    defaultValue="default"
+                    onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+                  />
+                }
+                className="md:max-w-2xl"
               />
+              <CardQuickFilters filters={filterValues} />
               <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} />
               <div className="flex flex-col gap-0.5 text-[13px] text-oh-subtle md:flex-row md:items-center md:justify-between md:gap-3">
                 <span className="tabular-nums">
@@ -974,18 +980,10 @@ const ProxiesBuilder = ({
         onOpenChange={setIsFilterDrawerOpen}
         filters={filterValues}
         totalResults={Number(totalResults ?? 0)}
-        extraCount={(showOnlyBaseCards ? 1 : 0) + (selectedSort ? 1 : 0)}
-        onClearExtra={() => {
-          setShowOnlyBaseCards(false);
-          setSelectedSort("");
-        }}
+        extraCount={showOnlyBaseCards ? 1 : 0}
+        onClearExtra={() => setShowOnlyBaseCards(false)}
         before={
           <>
-            <SortSection
-              options={[{ value: "default", label: "Colección" }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
-              value={selectedSort || "default"}
-              onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
-            />
             <FilterSection icon={<Layers className="h-4 w-4" />} label="Mostrar">
               <FilterToggle
                 checked={showOnlyBaseCards}

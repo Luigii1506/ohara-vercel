@@ -27,11 +27,12 @@ import {
   ResponsiveModal,
   SearchFilterBar,
   Segmented,
+  SortButton,
   Skeleton,
 } from "@/components/oh";
 import { UserList, UserListCard } from "@/types";
 import { convertForListDisplay } from "@/lib/lists/currency";
-import ListsFiltersSidebar from "@/components/ListsFiltersSidebar";
+import ListsFiltersSidebar, { LIST_SORT_OPTIONS } from "@/components/ListsFiltersSidebar";
 import LazyImage from "@/components/LazyImage";
 import { CollectionCard } from "@/components/lists/CollectionCard";
 import { EmptyState } from "@/components/lists/EmptyState";
@@ -170,8 +171,7 @@ export function ListsWorkspace({
       selectedVisibility !== "all" ||
       selectedStatus !== "all" ||
       selectedColors.length > 0 ||
-      selectedCardsRange !== "all" ||
-      sortBy !== "date-desc",
+      selectedCardsRange !== "all",
     [
       purposeBaseline,
       searchTerm,
@@ -181,7 +181,6 @@ export function ListsWorkspace({
       selectedStatus,
       selectedColors,
       selectedCardsRange,
-      sortBy,
     ]
   );
 
@@ -194,7 +193,6 @@ export function ListsWorkspace({
     if (selectedStatus !== "all") count += 1;
     count += selectedColors.length;
     if (selectedCardsRange !== "all") count += 1;
-    if (sortBy !== "date-desc") count += 1;
     return count;
   }, [
     purposeBaseline,
@@ -205,7 +203,6 @@ export function ListsWorkspace({
     selectedStatus,
     selectedColors.length,
     selectedCardsRange,
-    sortBy,
   ]);
 
   const tabCounts = useMemo(() => {
@@ -346,7 +343,6 @@ export function ListsWorkspace({
     setSelectedStatus("all");
     setSelectedColors([]);
     setSelectedCardsRange("all");
-    setSortBy("date-desc");
   };
 
   const formatCurrency = (
@@ -588,7 +584,8 @@ export function ListsWorkspace({
               placeholder={searchPlaceholder}
               count={activeFilterCount}
               onOpenFilters={() => setShowFiltersSidebar(true)}
-              className="md:ml-auto md:w-[26rem]"
+              sort={<SortButton options={LIST_SORT_OPTIONS} value={sortBy} defaultValue="date-desc" onChange={setSortBy} />}
+              className="md:ml-auto md:w-[34rem]"
             />
           </div>
         </div>
@@ -603,7 +600,6 @@ export function ListsWorkspace({
           selectedStatus={selectedStatus}
           selectedColors={selectedColors}
           selectedCardsRange={selectedCardsRange}
-          sortBy={sortBy}
           onClearSearch={() => setSearchTerm("")}
           onClearType={() => setSelectedType("all")}
           onClearPurpose={() => setSelectedPurpose(purposeBaseline)}
@@ -611,7 +607,6 @@ export function ListsWorkspace({
           onClearStatus={() => setSelectedStatus("all")}
           onClearColor={(color) => setSelectedColors((prev) => prev.filter((c) => c !== color))}
           onClearCardsRange={() => setSelectedCardsRange("all")}
-          onClearSort={() => setSortBy("date-desc")}
           onClearAll={clearAllFilters}
         />
 
@@ -702,8 +697,6 @@ export function ListsWorkspace({
         setSelectedColors={setSelectedColors}
         selectedCardsRange={selectedCardsRange}
         setSelectedCardsRange={setSelectedCardsRange}
-        sortBy={sortBy}
-        setSortBy={setSortBy}
         lockedPurpose={lockedPurpose}
         resultCount={filteredAndSortedLists.length}
       />

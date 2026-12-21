@@ -12,6 +12,7 @@ import {
   FilterPanel,
   FilterSection,
   FiltersButton,
+  SortButton,
   Price,
   SearchField,
   type ActiveFilterChip,
@@ -81,7 +82,7 @@ const SORT_LABELS: Record<SortKey, string> = {
   position: "Posición",
 };
 
-/** «Ordenar por» del panel de filtros: cada orden con su dirección, como en /lists. */
+/** «Ordenar» (su propio botón, `SortButton`): cada orden con su dirección, como en /lists. */
 const SORT_CHOICES: { value: `${SortKey}-${SortDir}`; label: string }[] = [
   { value: "price-desc", label: "Mayor precio" },
   { value: "price-asc", label: "Menor precio" },
@@ -252,14 +253,13 @@ export default function ListTableView<T extends TableListCard>({
   const priceFiltered = minPrice !== "" || maxPrice !== "";
 
   // Lo que cuenta el botón «Filtros» (lo del panel; el buscador va aparte, como en /lists).
-  const panelFilterCount = (status !== "all" ? 1 : 0) + (priceFiltered ? 1 : 0) + (sortValue !== DEFAULT_SORT ? 1 : 0);
+  const panelFilterCount = (status !== "all" ? 1 : 0) + (priceFiltered ? 1 : 0);
   const hasFilters = query.trim() !== "" || panelFilterCount > 0;
 
   const clearPanel = () => {
     setStatus("all");
     setMinPrice("");
     setMaxPrice("");
-    resetSort();
   };
   const clearFilters = () => {
     setQuery("");
@@ -312,12 +312,6 @@ export default function ListTableView<T extends TableListCard>({
         setMinPrice("");
         setMaxPrice("");
       },
-    });
-  if (sortValue !== DEFAULT_SORT)
-    activeChips.push({
-      key: "sort",
-      label: `Orden: ${SORT_CHOICES.find((choice) => choice.value === sortValue)?.label ?? sortValue}`,
-      onRemove: resetSort,
     });
 
   const SortHeader = ({
@@ -406,8 +400,8 @@ export default function ListTableView<T extends TableListCard>({
         </div>
       )}
 
-      {/* Herramientas = las de /lists (dueño 2026-12-20: «estandarízalos, son hermosos»): buscador + «Filtros»
-          (estado, precio y orden en el panel) y abajo lo que está filtrado con su ×. En celular, un solo renglón. */}
+      {/* Herramientas = las de /lists: buscador + «Ordenar» + «Filtros» (estado y precio en el panel) y abajo lo que
+          está filtrado con su ×. En celular, un solo renglón. */}
       <div className="flex flex-shrink-0 flex-col gap-3 px-3 pb-2 pt-2.5 md:px-6 md:pb-3 md:pt-3 lg:px-10">
         <div className="flex items-center gap-2">
           <SearchField
@@ -418,6 +412,7 @@ export default function ListTableView<T extends TableListCard>({
             aria-label="Buscar cartas"
             wrapperClassName="min-w-0 flex-1 md:max-w-[26rem]"
           />
+          <SortButton options={sortChoices} value={sortValue} defaultValue={DEFAULT_SORT} onChange={setSort} />
           <FiltersButton count={panelFilterCount} onClick={() => setShowFilters(true)} />
         </div>
         <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} />
@@ -426,7 +421,7 @@ export default function ListTableView<T extends TableListCard>({
       <FilterPanel
         open={showFilters}
         onOpenChange={setShowFilters}
-        description="Elige qué cartas ver y en qué orden"
+        description="Elige qué cartas ver"
         onClear={clearPanel}
         canClear={panelFilterCount > 0}
         applyLabel={`Ver ${rows.length} ${rows.length === 1 ? "carta" : "cartas"}`}
@@ -463,9 +458,6 @@ export default function ListTableView<T extends TableListCard>({
           </div>
         </FilterSection>
 
-        <FilterSection icon={<ArrowUpDown className="h-4 w-4" />} label="Ordenar por">
-          <FilterChoice options={sortChoices} value={sortValue} onChange={setSort} />
-        </FilterSection>
       </FilterPanel>
 
       {/* Resultados */}

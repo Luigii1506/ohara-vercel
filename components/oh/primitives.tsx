@@ -85,17 +85,13 @@ export const IconButton = forwardRef<
 
 /* ─────────────── Chips y segmentos ─────────────── */
 
-export function Chip({
-  active,
-  onRemove,
-  count,
-  className,
-  children,
-  onClick,
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean; onRemove?: () => void; count?: number }) {
+export const Chip = forwardRef<
+  HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean; onRemove?: () => void; count?: number }
+>(function Chip({ active, onRemove, count, className, children, onClick, ...props }, ref) {
   return (
     <button
+      ref={ref}
       type="button"
       aria-pressed={active}
       className={cn(
@@ -117,7 +113,7 @@ export function Chip({
       {active && onRemove ? <X className="h-3.5 w-3.5" aria-hidden /> : null}
     </button>
   );
-}
+});
 
 export type SegmentOption<T extends string> = { value: T; label: React.ReactNode; count?: number | string };
 

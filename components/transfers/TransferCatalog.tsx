@@ -6,11 +6,12 @@ import LazyImage from "@/components/LazyImage";
 import {
   ActiveFilterChips,
   CardFiltersPanel,
+  CardQuickFilters,
   DisplayTitle,
   FilterSection,
   FilterToggle,
   SearchFilterBar,
-  SortSection,
+  SortButton,
   cardFilterChips,
   clearCardFilters,
   countCardFilters,
@@ -206,17 +207,15 @@ export default function TransferCatalog({
     selectedCodes,
     setSelectedCodes,
   };
-  const currentSort = SORT_OPTIONS.find((option) => option.value && option.value === selectedSort);
+  // El orden tiene su botón (no es filtro); código y color van a la vista (`CardQuickFilters`).
   const activeChips: ActiveFilterChip[] = [
-    ...(currentSort ? [{ key: "sort", label: `Orden: ${currentSort.label}`, onRemove: () => setSelectedSort("") }] : []),
     ...(baseOnly ? [{ key: "base", label: "Solo cartas base", onRemove: () => setBaseOnly(false) }] : []),
-    ...cardFilterChips(filterValues),
+    ...cardFilterChips(filterValues, { quick: true }),
   ];
-  const activeCount = countCardFilters(filterValues) + (baseOnly ? 1 : 0) + (currentSort ? 1 : 0);
+  const activeCount = countCardFilters(filterValues, { quick: true }) + (baseOnly ? 1 : 0);
   const clearEverything = () => {
     clearCardFilters(filterValues);
     setBaseOnly(false);
-    setSelectedSort("");
   };
 
   const total = countData;
@@ -231,7 +230,16 @@ export default function TransferCatalog({
           placeholder="Busca por nombre, código o efecto…"
           count={activeCount}
           onOpenFilters={() => setFiltersOpen(true)}
+          sort={
+            <SortButton
+              options={SORT_OPTIONS.map((option) => ({ value: option.value || "default", label: option.label }))}
+              value={selectedSort || "default"}
+              defaultValue="default"
+              onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+            />
+          }
         />
+        <CardQuickFilters filters={filterValues} />
         <ActiveFilterChips chips={activeChips} onClearAll={clearEverything} />
         <p className="text-[13px] text-oh-subtle">
           {typeof total === "number" ? (
@@ -332,18 +340,10 @@ export default function TransferCatalog({
         onOpenChange={setFiltersOpen}
         filters={filterValues}
         totalResults={typeof total === "number" ? total : undefined}
-        extraCount={(baseOnly ? 1 : 0) + (currentSort ? 1 : 0)}
-        onClearExtra={() => {
-          setBaseOnly(false);
-          setSelectedSort("");
-        }}
+        extraCount={baseOnly ? 1 : 0}
+        onClearExtra={() => setBaseOnly(false)}
         before={
           <>
-            <SortSection
-              options={SORT_OPTIONS.map((option) => ({ value: option.value || "default", label: option.label }))}
-              value={selectedSort || "default"}
-              onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
-            />
             <FilterSection icon={<Layers className="h-4 w-4" />} label="Mostrar">
               <FilterToggle
                 checked={baseOnly}

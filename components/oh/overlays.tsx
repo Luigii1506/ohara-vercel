@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import * as RD from "@radix-ui/react-dialog";
 import * as RP from "@radix-ui/react-popover";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsDesktop } from "@/components/oh/useMedia";
 import { DisplayTitle } from "@/components/oh/primitives";
@@ -184,6 +184,8 @@ export type ActionItem = {
   tone?: "default" | "danger";
   disabled?: boolean;
   hint?: React.ReactNode;
+  /** Opción elegida (p. ej. el orden actual): palomita a la derecha. */
+  selected?: boolean;
 };
 
 /**
@@ -227,13 +229,15 @@ export function ActionMenu({
                 className={cn(
                   "flex w-full items-center gap-3 rounded-oh-control px-3 py-2.5 text-left text-sm font-medium outline-none transition-colors hover:bg-oh-muted focus-visible:bg-oh-muted disabled:opacity-45",
                   item.tone === "danger" && "text-oh-live",
+                  item.selected && "font-semibold text-oh-heading",
                 )}
               >
                 {item.icon ? <span className="flex h-5 w-5 items-center justify-center opacity-80">{item.icon}</span> : null}
-                <span className="flex min-w-0 flex-col">
+                <span className="flex min-w-0 flex-1 flex-col">
                   {item.label}
                   {item.hint ? <span className="text-xs font-normal text-oh-subtle">{item.hint}</span> : null}
                 </span>
+                {item.selected ? <Check className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden /> : null}
               </button>
             ))}
           </RP.Content>
@@ -265,15 +269,17 @@ export function ActionMenu({
               className={cn(
                 "oh-press flex min-h-14 w-full items-center gap-4 rounded-oh-control px-3 text-left text-base font-semibold hover:bg-oh-muted disabled:opacity-45",
                 item.tone === "danger" && "text-oh-live",
+                  item.selected && "font-semibold text-oh-heading",
               )}
             >
               {item.icon ? (
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-oh-control bg-oh-muted">{item.icon}</span>
               ) : null}
-              <span className="flex min-w-0 flex-col">
+              <span className="flex min-w-0 flex-1 flex-col">
                 {item.label}
                 {item.hint ? <span className="text-[13px] font-normal text-oh-subtle">{item.hint}</span> : null}
               </span>
+              {item.selected ? <Check className="h-5 w-5 shrink-0 text-oh-gold-ink" aria-hidden /> : null}
             </button>
           ))}
         </div>

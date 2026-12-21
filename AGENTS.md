@@ -1441,6 +1441,14 @@ export function CardComponent({ cardId }: Props) {
 }
 ```
 
+### Filtros estándar (web pública)
+
+Dueño 2026-12-20: «los de /lists son hermosos, estandarízalos». Toda pantalla con filtros usa las piezas de
+`components/oh/filters.tsx`: buscador (`SearchField`) + `FiltersButton` → `FilterPanel` (celular = hoja completa,
+escritorio = panel a la derecha; «Limpiar» + «Ver N …») con `FilterSection` + `FilterChoice` (pastillas; el orden va ahí
+como «Ordenar por») y abajo `ActiveFilterChips` (cada filtro con su × + «Limpiar todo»). Nada de `<select>` nativos.
+Ya lo usan /lists y la tabla de la carpeta (`ListTableView`). /card-list todavía tiene su sistema propio.
+
 ### Styling / Estilos
 
 - Tailwind para estilos rápidos

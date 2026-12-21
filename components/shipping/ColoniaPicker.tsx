@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { matchColonia } from "@/lib/shipping/colonia";
+import { cityOf } from "@/lib/shipping/states";
 import { fieldCls } from "@/components/shop/kit";
 
 /**
@@ -130,9 +131,7 @@ export function ColoniaPicker({
       {info?.found && (info.city || info.state) ? (
         <span className="flex items-center gap-1.5 px-1 text-[13px] text-oh-subtle">
           <Check className="h-4 w-4 shrink-0 text-oh-ok" aria-hidden />
-          {[info.city || info.municipality, info.state]
-            .filter(Boolean)
-            .join(", ")}
+          {[cityOf(info), info.state].filter(Boolean).join(", ")}
         </span>
       ) : null}
     </div>

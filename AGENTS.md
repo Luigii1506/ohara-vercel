@@ -1096,6 +1096,11 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     formularios del comprador (/envio, link personal, `AddressFields officialOnly`) ya NO dejan escribirla y el servidor
     (`officialColonia` en `lib/shipping/links.ts`) rechaza la que no es de su C.P.; solo se escribe si el C.P. no está en el
     catálogo. El panel del dueño sí puede escribirla. `/api/envio/cp/<cp>` es dinámica (CDN 1 día).
+  - **Estado y ciudad automáticos** (dueño 2026-12-21: «evitar errores»; `lib/shipping/states.ts` puro + `places.ts`): en los
+    formularios del comprador (`AddressFields officialOnly`) NO se escriben: con C.P. del catálogo salen solos («Ciudad y
+    estado», `cityOf`: la ciudad o, en CDMX, la alcaldía); con C.P. que no está se eligen de listas (32 estados →
+    municipios/ciudades del catálogo, `GET /api/envio/municipios?estado=`). El servidor (`officialPlace`) los pone del
+    catálogo y rechaza un estado/ciudad que no existe (link personal, /envio y «Mis direcciones»). El panel del dueño los escribe.
   - **C.P. corregido por el dueño** (2026-12-19, luisbalsi escribió 45136 en Palmstreet y es 45117):
     `ShippingAddress.fixesPalmstreetCp` = el C.P. de Palmstreet que se corrige. Mientras Palmstreet siga diciendo ese C.P.,
     `palmstreetFirst` usa C.P., estado, ciudad y colonia de la guardada (`effectivePostalCode` para buscar colonias). Si

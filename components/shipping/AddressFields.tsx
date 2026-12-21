@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { formatPhone, type AddressFieldErrors, type AddressInput } from "@/lib/shipping/address";
 import { cn } from "@/lib/utils";
 import { fieldCls } from "@/components/shop/kit";
 import { EmailInput, PhoneInput, StreetInputs } from "./BuyerInputs";
+import { cityOf, matchState, MX_STATE_NAMES } from "@/lib/shipping/states";
 
 /**
  * Campos de una dirección de envío en México. El C.P. trae el estado y la
@@ -69,6 +70,8 @@ export function AddressFields({
   const [colonias, setColonias] = useState<string[]>([]);
   const [lookup, setLookup] = useState<"idle" | "loading" | "found" | "none">("idle");
   const [manualColonia, setManualColonia] = useState(false);
+  /** Su C.P. está en el catálogo de Correos: estado y ciudad salen de ahí (formularios del comprador). */
+  const [fromCp, setFromCp] = useState(false);
   const lastCp = useRef("");
   const valueRef = useRef(value);
   valueRef.current = value;
@@ -83,8 +86,10 @@ export function AddressFields({
     setLookup("loading");
     fetch(`/api/envio/cp/${cp}`)
       .then((res) => res.json())
-      .then((info: { state: string; city?: string; municipality?: string; colonias: string[]; found: boolean }) => {
+      .then((info: { state: string; city?: string; municipality?: string; colonias: string[]; found: boolean; source?: string }) => {
         if (lastCp.current !== cp) return;
+        const official = info.found && info.source === "sepomex" && Boolean(info.state);
+        setFromCp(official);
         setColonias(info.colonias ?? []);
         setLookup(info.found ? "found" : "none");
         const current = valueRef.current;
@@ -93,9 +98,13 @@ export function AddressFields({
         setManualColonia(officialOnly ? !list.length : !info.found || (Boolean(current.colonia) && !keepColonia));
         onChange({
           ...current,
-          state: info.state || current.state,
-          // Ciudad del C.P. (si no la escribió ya): un dato menos que teclear.
-          city: current.city || info.city || info.municipality || "",
+          // Comprador: estado y ciudad SIEMPRE los del catálogo (dueño 2026-12-21: «automáticos, para evitar errores»);
+          // si el C.P. no está, los elige de la lista (PlacePicker). Panel del dueño: se pueden escribir.
+          ...(officialOnly
+            ? official
+              ? { state: info.state, city: cityOf(info) }
+              : { state: matchState(info.state) ?? matchState(current.state) ?? "", city: current.city }
+            : { state: info.state || current.state, city: current.city || info.city || info.municipality || "" }),
           colonia: keepColonia || !info.found
             ? current.colonia
             : info.colonias.length === 1
@@ -108,6 +117,7 @@ export function AddressFields({
       .catch(() => {
         setLookup("none");
         setManualColonia(true);
+        setFromCp(false);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value.postalCode]);
@@ -244,12 +254,28 @@ export function AddressFields({
           </div>
         )}
       </Field>
-      <Field look={look} label="Estado" error={errors?.state} hint={lock("state")}>
-        <input disabled={Boolean(lock("state"))} value={value.state} onChange={(e) => set("state", e.target.value)} autoComplete="address-level1" className={inputCls(errors?.state)} />
-      </Field>
-      <Field look={look} label="Ciudad o municipio" error={errors?.city} hint={lock("city")}>
-        <input disabled={Boolean(lock("city"))} value={value.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" className={inputCls(errors?.city)} />
-      </Field>
+      {officialOnly ? (
+        fromCp || value.postalCode.replace(/\D/g, "").length !== 5 || lookup === "loading" ? (
+          <PlaceFromCp pub={pub} state={value.state} city={value.city} ready={fromCp && lookup !== "loading"} />
+        ) : (
+          <PlacePicker
+            pub={pub}
+            state={value.state}
+            city={value.city}
+            errors={errors}
+            onChange={(next) => onChange({ ...valueRef.current, ...next })}
+          />
+        )
+      ) : (
+        <>
+          <Field look={look} label="Estado" error={errors?.state} hint={lock("state")}>
+            <input disabled={Boolean(lock("state"))} value={value.state} onChange={(e) => set("state", e.target.value)} autoComplete="address-level1" className={inputCls(errors?.state)} />
+          </Field>
+          <Field look={look} label="Ciudad o municipio" error={errors?.city} hint={lock("city")}>
+            <input disabled={Boolean(lock("city"))} value={value.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" className={inputCls(errors?.city)} />
+          </Field>
+        </>
+      )}
       {pub && !lock("street") ? (
         <StreetInputs value={value.street} onChange={(street) => set("street", street)} error={errors?.street} onError={(m) => onFieldError?.("street", m)} />
       ) : (
@@ -308,6 +334,131 @@ function SelectBox({ pub, children }: { pub: boolean; children: React.ReactNode 
       {children}
       <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-oh-subtle" aria-hidden />
     </div>
+  );
+}
+
+// ─── Estado y ciudad (formularios del comprador) ───────────────────────────
+
+/** Estado y ciudad que salen del C.P. (catálogo de Correos): se ven, no se escriben. Antes del C.P., cómo se llenan. */
+function PlaceFromCp({ pub, state, city, ready, error }: { pub: boolean; state: string; city: string; ready: boolean; error?: string }) {
+  const text = ready ? [city, state].filter(Boolean).join(", ") : "";
+  return (
+    <Field
+      look={pub ? "public" : "studio"}
+      label="Ciudad y estado"
+      error={error}
+      hint={ready ? "Salen solos de tu código postal." : undefined}
+      wide
+    >
+      <div
+        aria-live="polite"
+        className={cn(
+          pub ? cn(fieldCls, "flex items-center gap-2 bg-oh-muted") : "flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm",
+          error && pub && "border-oh-live",
+        )}
+      >
+        {text ? (
+          <>
+            <Check className={pub ? "h-4 w-4 shrink-0 text-oh-ok" : "h-4 w-4 shrink-0 text-emerald-600"} aria-hidden />
+            <span className={pub ? "truncate font-semibold text-oh-ink" : "truncate font-medium text-zinc-800"}>{text}</span>
+          </>
+        ) : (
+          <span className={pub ? "text-oh-faint" : "text-zinc-400"}>Escribe tu código postal y se llenan solos</span>
+        )}
+      </div>
+    </Field>
+  );
+}
+
+/** C.P. que no está en el catálogo: elige su estado (32) y su ciudad o municipio de la lista oficial. */
+function PlacePicker({
+  pub,
+  state,
+  city,
+  errors,
+  onChange,
+}: {
+  pub: boolean;
+  state: string;
+  city: string;
+  errors?: AddressFieldErrors;
+  onChange: (next: { state: string; city: string }) => void;
+}) {
+  const look: AddressLook = pub ? "public" : "studio";
+  const selected = matchState(state);
+  const [places, setPlaces] = useState<{ state: string; list: string[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!selected) return;
+    let alive = true;
+    setFailed(false);
+    fetch(`/api/envio/municipios?estado=${encodeURIComponent(selected)}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+      .then((data: { places: string[] }) => alive && setPlaces({ state: selected, list: data.places ?? [] }))
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [selected]);
+  const list = places?.state === selected ? places.list : null;
+  const selectCls = pub ? cn(publicInputCls(), "appearance-none pr-11") : studioInputCls();
+
+  return (
+    <>
+      <Field look={look} label="Estado" error={errors?.state} hint="No encontramos tu C.P.: elígelo de la lista.">
+        <SelectBox pub={pub}>
+          <select
+            value={selected ?? ""}
+            onChange={(e) => onChange({ state: e.target.value, city: "" })}
+            autoComplete="address-level1"
+            className={cn(selectCls, errors?.state && pub && "border-oh-live")}
+          >
+            <option value="">Elige tu estado</option>
+            {MX_STATE_NAMES.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </SelectBox>
+      </Field>
+      <Field look={look} label="Ciudad o municipio" error={errors?.city}>
+        {!selected ? (
+          <div className={pub ? cn(fieldCls, "flex items-center bg-oh-muted text-oh-faint") : "rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-400"}>
+            Primero elige tu estado
+          </div>
+        ) : list?.length ? (
+          <SelectBox pub={pub}>
+            <select
+              value={list.includes(city) ? city : ""}
+              onChange={(e) => onChange({ state: selected, city: e.target.value })}
+              autoComplete="address-level2"
+              className={cn(selectCls, errors?.city && pub && "border-oh-live")}
+            >
+              <option value="">Elige tu ciudad o municipio</option>
+              {list.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </SelectBox>
+        ) : failed || list ? (
+          <input
+            value={city}
+            onChange={(e) => onChange({ state: selected, city: e.target.value })}
+            autoComplete="address-level2"
+            placeholder="Escríbela completa"
+            className={pub ? publicInputCls(errors?.city) : studioInputCls(errors?.city)}
+          />
+        ) : (
+          <div className={pub ? cn(fieldCls, "flex items-center gap-2 bg-oh-muted text-oh-faint") : "flex items-center gap-2 px-3 py-2 text-sm text-zinc-400"}>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            Cargando ciudades…
+          </div>
+        )}
+      </Field>
+    </>
   );
 }
 

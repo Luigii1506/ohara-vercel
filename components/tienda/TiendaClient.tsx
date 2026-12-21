@@ -71,7 +71,7 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
                 ) : null}
               </div>
               <DisplayTitle id="tienda-title" className="oh-rise text-[40px] md:text-5xl lg:text-[64px]" style={rise(1)}>
-                Todo Ohara <span className="italic text-oh-gold-ink">en un lugar</span>
+                Todo Ohara <span className="text-oh-gold-ink">en un lugar</span>
               </DisplayTitle>
               <p className="oh-rise max-w-xl text-[15px] leading-relaxed text-oh-subtle md:text-lg" style={rise(2)}>
                 Tus compras, intercambios, tu dirección, nuestras carpetas y el Mystery Pack.

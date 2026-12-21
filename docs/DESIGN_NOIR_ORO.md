@@ -69,11 +69,13 @@ Tinta = acción en claro, oro = acción en oscuro. Los colores de estado siempre
 
 ## 3. Letra
 
-- **Fraunces** (con serifas) solo para títulos ≥ 20 px: nombre de la sección, títulos de tarjetas grandes, el logo. `font-oh-display`.
-- **Geist Sans** para todo lo demás. `font-oh-sans` (es la letra del `<body>` público).
-- **Geist Mono** para códigos de carta (OP12-041), precios y cantidades, con `tabular-nums`. `font-oh-mono`.
+- **Una sola familia: Bricolage Grotesque** (la de la propuesta «Neón Live»; decisión del dueño 2026-12-20: Fraunces
+  «está muy feo»). Títulos `font-oh-display` = Bricolage cargada SOLO en 700/800 (un título sin peso sale grueso);
+  texto `font-oh-sans` = Bricolage completa con tamaño óptico (es la letra del `<body>` público).
+- **Space Mono** para códigos de carta (OP12-041), precios y cantidades, con `tabular-nums`. `font-oh-mono` (pesos 400/700:
+  `font-medium` se ve 400 y `font-semibold` 700).
+- Se cargan en `app/layout.tsx` (`--font-oh-display`, `--font-oh-sans`, `--font-oh-mono`); Studio sigue en Geist.
 - Tamaños celular: texto 15–16 px, secundarios 13–14 px, mínimo 12 px (códigos). Inputs ≥ 16 px (iOS no hace zoom).
-- Pendiente (fase final): pasar a una sola familia si el dueño lo decide.
 
 ## 4. Forma
 

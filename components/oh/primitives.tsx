@@ -244,7 +244,7 @@ export function Eyebrow({ className, ...props }: React.HTMLAttributes<HTMLSpanEl
   return <span className={cn("text-xs font-semibold uppercase tracking-[0.18em] text-oh-subtle", className)} {...props} />;
 }
 
-/** Título de sección en Fraunces. */
+/** Título de sección (Bricolage gruesa). */
 export function DisplayTitle({
   as: Tag = "h1",
   className,

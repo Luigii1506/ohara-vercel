@@ -971,9 +971,9 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     = `jt_sync`. Las etiquetas se imprimen en J&T.
   - **Generar guía** (`/studio/guia`, sección propia; decisión del dueño 2026-12-16): directorio de TODOS los clientes
     (`loadGuideDirectory` → `GET /api/admin/shipping/board?view=directory`) con el destino con el que saldría su guía
-    (mismo `destinationOf` + colonia oficial) y «N por enviar» = SOLO cartas de Mystery y Carpeta sin enviar (`toShipCards`
-    en `lib/sales/packing.ts`, lo mismo que se empaca; lo del stream/tienda NO cuenta; la ficha de Clientes usa la misma
-    regla). **Sencillo** (dueño 2026-12-20: «nada de guías en curso, es confuso»): «Generar guía» = `op: direct`
+    (mismo `destinationOf` + colonia oficial) y «N por enviar» = SOLO cartas de Mystery y Carpeta que siguen en «Por empacar»
+    (`unpackedOf` / `toPackCards` en `lib/sales/packing.ts`; ya empacadas aunque falte enviarlas NO cuentan, dueño 2026-12-20,
+    caso Fanno; lo del stream/tienda tampoco; la ficha y la lista de Clientes usan la misma regla). **Sencillo** (dueño 2026-12-20: «nada de guías en curso, es confuso»): «Generar guía» = `op: direct`
     (`createDirectShipment`) genera de una vez, sin preguntar qué va: Shipment `origin: "direct"` en Preparadas con sus
     ventas de Mystery/Carpeta por enviar; si ya tiene una Preparada que no se mandó a J&T, la reutiliza (le suma esas ventas).
     Sin «¿Qué va en esta guía?», sin etiquetas de guías en curso ni «última guía». Botones de la fila: «Corregir» y «Pedir

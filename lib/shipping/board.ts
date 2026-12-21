@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { loadSales, setShipped, type Sale, type SaleBuyer, type SaleChannel } from "@/lib/sales/center";
-import { tracksPacking, toShipCards } from "@/lib/sales/packing";
+import { tracksPacking, unpackedOf } from "@/lib/sales/packing";
 import { guideRemarks, jtPayload, LIMITS, streetIncomplete, validateAddress, type AddressFieldErrors, type AddressInput, type JtGuidePayload, type Parcel, type ParcelPreset } from "./address";
 import { jtBatchWorkbook } from "./jtExcel";
 import { PLATFORM, pickAddress, upsertAddress } from "./links";
@@ -458,7 +458,7 @@ export async function loadGuideDirectory() {
       avatarUrl: buyer.avatarUrl,
       palmstreet: psOf(buyer),
       destination: todo?.destination ?? destinations.get(buyer.customerId) ?? destinationOf(null, null, null),
-      pending: { count: toShipCards(unsent), totalMxn: unsent.reduce((sum, s) => sum + (s.amountMxn ?? 0), 0) },
+      pending: { count: unpackedOf(unsent), totalMxn: unsent.reduce((sum, s) => sum + (s.amountMxn ?? 0), 0) },
       orders: Math.max(orders, todo?.sales.length ?? 0),
       lastOrderAt: lastOrder ? new Date(lastOrder).toISOString() : null,
     };

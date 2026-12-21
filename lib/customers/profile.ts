@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { needsPacking, toShipCards } from "@/lib/sales/packing";
+import { needsPacking, toPackCards } from "@/lib/sales/packing";
 import prisma from "@/lib/prisma";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { isVipActive, listVips, normalizeVipName, type LiveStreamVipRow } from "@/lib/live-stream/vips";
@@ -60,8 +60,8 @@ const statsOf = (sales: Sale[]): CustomerStats => {
     salesCount: real.length,
     totalMxn: real.reduce((sum, sale) => sum + (sale.amountMxn ?? 0), 0),
     toPack: real.filter(needsPacking).length,
-    // Solo Mystery y Carpeta, por carta (lo del stream no se empaca ni cuenta aquí).
-    toShip: toShipCards(real),
+    // Solo cartas de Mystery y Carpeta que siguen por empacar (empacadas o del stream no cuentan).
+    toShip: toPackCards(real),
     lastSaleAt: real[0]?.at ?? null,
   };
 };

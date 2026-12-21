@@ -405,7 +405,8 @@ los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «
   Una cuenta de Palmstreet con UNA cuenta web. La página revisa cada 4 s mientras espera. Sin SMS (decisión: cuesta y el
   teléfono del export puede venir mal).
 - **Berries** (`lib/berries/rules.ts` puro + `lib/berries/index.ts`; `BerryEntry` = estado de cuenta, saldo = suma, `sourceKey`
-  único = nunca dos veces lo mismo; `mergeCustomers` las mueve). 1 Berry = $0.10 MXN. Compras (live, Mystery, carpetas) VIP 5 % /
+  único = nunca dos veces lo mismo; `mergeCustomers` las mueve). 1 Berry = $0.10 MXN (solo interno: **al público NUNCA se le dice cuánto valen en pesos**, dueño
+  2026-12-21; ni en el perfil, ni en la ayuda, ni en /canje). Compras (live, Mystery, carpetas) VIP 5 % /
   demás 2.5 %, «en camino» 7 días (`availableAt`), desde el 21 nov 2026; venta que desaparece (cancelada/reembolsada) =
   `void:` que las quita. Vincular +200 (también a quien el dueño ya había unido a mano), dirección +150 (botón «Reclamar»),
   diario +10 con bono a los 3/7/14/30 días, escribir en el chat de un live +15 con bono a 3/5/10 lives seguidos (desde el
@@ -1535,8 +1536,8 @@ Oro (`docs/DESIGN_NOIR_ORO.md` sigue valiendo para «celular y escritorio por pi
   tabulares (no hay letra mono).
 - Radios: `rounded-oh-control` 8 px (botones, inputs, selects, pestañas) · `rounded-oh-card` 12 px · `rounded-oh-modal`
   14 px · `rounded-oh-badge` 6 px. Nada de píldoras en botones; `rounded-full` solo para avatares, puntos y contadores.
-- Sombras casi invisibles (`shadow-oh-card`), sin gradientes de fondo. El único brillo decorativo es `BandGlow` (resplandor
-  dorado muy lento dentro de la banda azul).
+- Sombras casi invisibles (`shadow-oh-card`), sin gradientes de fondo. **Sin resplandores** en los encabezados (dueño 2026-12-21:
+  quitó el brillo dorado de la esquina de la banda): la banda es azul liso.
 - `DisplayTitle` pone su interlineado DESPUÉS del `className` (tailwind-merge borra un `leading-*` que va antes de
   `text-[NNpx]`).
 
@@ -1546,7 +1547,7 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
 
 - **Encabezado = `PageBand` en TODAS las páginas principales** (dueño 2026-12-21: «mismo diseño en todas»): Cartas,
   Carpetas y Proxies (`maxWidth="max-w-none"`; Cartas se esconde al bajar), Tienda, Mystery, Cameos, Intercambios, Mis
-  compras, Envío, Canje y Perfil (estos dos con su portada propia + `BandGlow` + `SheetCap`/`PageSheet`). Con `ShopHero`
+  compras, Envío, Canje y Perfil (estos dos con su portada propia + `SheetCap`/`PageSheet`). Con `ShopHero`
   es `band`. Pestañas de la página = `BandTabs` como hijos de la banda (Carpetas). `PageHeader` queda solo para lo viejo.
   Excepción: la carpeta por dentro (/lists/[id]) conserva su encabezado compacto (dueño 2026-12-20: el alto es para la
   carpeta). Título 30/40 px SIEMPRE,
@@ -1592,7 +1593,7 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   sombra suave solo al bajar).
 - **Movimiento** (dueño 2026-12-21: «premium, sin cargarlo»): entrada `oh-rise` escalonada (la banda ya la trae), secciones
   que aparecen al llegar `oh-reveal` (CSS atado al scroll, sin JS; en secciones, nunca en cada tarjeta de una lista
-  larga), cartas `oh-lift` + `oh-sheen` (suben y brilla al pasar el mouse), `BandGlow` en la banda. Todo el hover solo
+  larga), cartas `oh-lift` + `oh-sheen` (suben y brilla al pasar el mouse). Todo el hover solo
   con mouse (`@media (hover: hover)`) y todo se apaga con «reducir movimiento».
 - **Botones**: `Button` (primary marino · secondary blanco con borde · gold solo para pagar/comprar · onBar sobre la
   banda / onBarSecondary; `Segmented onBar`) e `IconButton` (`tone="onBar"`). Controles secundarios SIEMPRE blancos con

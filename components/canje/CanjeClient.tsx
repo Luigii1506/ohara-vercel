@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import { ArrowRight, Check, Gift, Link2, Lock, MapPin, Package, Truck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { berriesToMxn, formatBerries } from "@/lib/berries/rules";
+import { formatBerries } from "@/lib/berries/rules";
 import type { MyRedemption } from "@/lib/berries/rewards";
 import { HelpButton, HelpSheet, ShopShell, type HelpContent } from "@/components/shop/kit";
 import { Badge, Button, DisplayTitle, PageBand, ResponsiveModal, Skeleton } from "@/components/oh";
@@ -22,7 +22,6 @@ type Me = { balance: number; pending: number; linked: boolean; address: boolean;
 type Data = { rewards: Reward[]; me: Me | null };
 
 const rise = (i: number) => ({ "--i": i }) as CSSProperties;
-const mxn = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
 const shortDate = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" }).format(new Date(iso)).replace(".", "");
 
@@ -248,7 +247,6 @@ function RewardCard({ reward, me, index, onPick }: { reward: Reward; me: Me | nu
               ฿
             </span>
             <span className="font-oh-display text-[26px] font-bold leading-none tabular-nums text-oh-heading">{formatBerries(reward.cost)}</span>
-            <span className="text-[13px] text-oh-subtle">≈ {mxn(berriesToMxn(reward.cost))} MXN</span>
           </div>
           {me?.linked && !soldOut && missing ? (
             <div className="flex flex-col gap-1.5">

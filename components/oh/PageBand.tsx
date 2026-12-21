@@ -37,7 +37,6 @@ export function PageBand({
 }) {
   return (
     <section className={cn("relative border-t border-white/10 bg-oh-bar text-oh-on-bar", className)}>
-      <BandGlow />
       <div
         className={cn(
           "relative mx-auto flex flex-col px-4 pt-6 md:px-8 md:pt-9",
@@ -73,16 +72,6 @@ export function PageBand({
       </div>
       {sheet ? <SheetCap /> : null}
     </section>
-  );
-}
-
-/** Resplandor dorado muy lento detrás del encabezado (decorativo; su propia capa recorta lo que se sale). */
-export function BandGlow() {
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="oh-glow absolute -left-40 -top-48 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgb(var(--oh-gold)/0.14),transparent_62%)] md:h-[520px] md:w-[520px]" />
-      <div className="oh-glow oh-glow-b absolute -bottom-64 -right-40 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgb(255_255_255/0.06),transparent_60%)]" />
-    </div>
   );
 }
 

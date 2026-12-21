@@ -40,7 +40,7 @@ import {
   formatBerries,
 } from "@/lib/berries/rules";
 import { HelpButton, HelpSheet, LoginGate, ShopShell, type HelpContent } from "@/components/shop/kit";
-import { Badge, Button, DisplayTitle, ResponsiveModal, Skeleton, StatCard } from "@/components/oh";
+import { Badge, Button, DisplayTitle, ResponsiveModal, SectionDivider, Skeleton } from "@/components/oh";
 import { Party, post, useCountUp, type Celebration } from "@/components/profile/kit";
 
 /**
@@ -51,6 +51,79 @@ import { Party, post, useCountUp, type Celebration } from "@/components/profile/
  */
 
 const rise = (i: number) => ({ "--i": i }) as CSSProperties;
+
+const prefersMotion = () => typeof window !== "undefined" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Aparece al entrar a la vista (una vez). Sin IntersectionObserver o con «reducir movimiento»: visible de una. */
+function useReveal<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !prefersMotion() || !("IntersectionObserver" in window)) {
+      setShown(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setShown(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return [ref, shown] as const;
+}
+
+/**
+ * Inclinación 3D que sigue al mouse (solo con mouse y sin «reducir movimiento»). Escribe variables CSS sin volver a
+ * dibujar React: --rx/--ry (grados) y --mx/--my (dónde está el mouse, para la luz de `.pf-spot`).
+ */
+function useTilt<T extends HTMLElement>(max: number) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !prefersMotion() || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    let raf = 0;
+    const move = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width;
+      const y = (e.clientY - r.top) / r.height;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        el.dataset.moving = "";
+        el.style.setProperty("--ry", `${((x - 0.5) * 2 * max).toFixed(2)}deg`);
+        el.style.setProperty("--rx", `${((0.5 - y) * 2 * max).toFixed(2)}deg`);
+        el.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`);
+        el.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
+      });
+    };
+    const leave = () => {
+      cancelAnimationFrame(raf);
+      delete el.dataset.moving;
+      el.style.setProperty("--rx", "0deg");
+      el.style.setProperty("--ry", "0deg");
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerleave", leave);
+    return () => {
+      cancelAnimationFrame(raf);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerleave", leave);
+    };
+  }, [max]);
+  return ref;
+}
+
+/** Número que sube de 0 a su valor cuando `active` (al aparecer su sección). */
+function CountUpValue({ value, active, format }: { value: number; active: boolean; format: (n: number) => string }) {
+  const n = useCountUp(active ? value : 0, 1100);
+  return <>{format(n)}</>;
+}
 const TZ = "America/Mexico_City";
 
 const shortDate = (iso: string) =>
@@ -146,7 +219,7 @@ export default function ProfileClient() {
   }
 
   return (
-    <ShopShell>
+    <ShopShell className={profile ? "bg-oh-page" : undefined}>
       <style dangerouslySetInnerHTML={{ __html: PF_CSS }} />
       {profile ? (
         <>
@@ -160,61 +233,83 @@ export default function ProfileClient() {
               await load();
             }}
           />
-          <main className="mx-auto flex max-w-7xl flex-col gap-14 px-4 pb-24 pt-10 md:gap-20 md:px-8 md:pt-16">
-            {!profile.linked ? (
-              <section id="vincular" className="scroll-mt-24" aria-labelledby="vincular-title">
-                <LinkPalmstreet profile={profile} onChanged={load} />
-              </section>
-            ) : null}
-
-            <section id="ganar" className="scroll-mt-24" aria-labelledby="ganar-title">
-              <SectionHead
-                id="ganar-title"
-                title="Gana Berries"
-                subtitle="Todo lo que ya haces en Ohara te da puntos."
-                help={<HelpButton onClick={() => setHelp(true)} label="¿Cómo funcionan los Berries?" />}
-              />
-              <EarnGrid
-                profile={profile}
-                onAddress={async () => {
-                  const res = await post<{ amount: number }>({ op: "address" });
-                  celebrate("¡Gracias por tu dirección!", res.amount);
-                  await load();
-                }}
-              />
-            </section>
-
-            {profile.stats.orders || profile.stats.messages ? (
-              <section aria-labelledby="numeros-title">
-                <SectionHead id="numeros-title" title="Tus números" subtitle="Desde que llegaste a Ohara. Solo tú los ves." />
-                <Numbers profile={profile} />
-              </section>
-            ) : null}
-
-            {profile.best.length ? (
-              <section aria-labelledby="cartas-title">
-                <SectionHead id="cartas-title" title="Tus mejores cartas" subtitle="Lo que más vale de lo que te llevaste en Mystery y carpetas." />
-                <BestCards cards={profile.best} />
-              </section>
-            ) : null}
-
-            {profile.recent.length || profile.berries.moves.length ? (
-              <div className="grid gap-14 md:gap-10 lg:grid-cols-2">
-                {profile.recent.length ? (
-                  <section aria-labelledby="compras-title">
-                    <SectionHead id="compras-title" title="Tus compras" subtitle="Live, Mystery y carpetas." />
-                    <Recent items={profile.recent} />
+          <ProfileBands
+            blocks={[
+              {
+                key: "ganar",
+                label: "Recompensas",
+                lead: !profile.linked ? (
+                  <section id="vincular" className="scroll-mt-24" aria-labelledby="vincular-title">
+                    <LinkPalmstreet profile={profile} onChanged={load} />
                   </section>
-                ) : null}
-                {profile.berries.moves.length ? (
-                  <section aria-labelledby="movimientos-title">
-                    <SectionHead id="movimientos-title" title="Movimientos" subtitle="Cada Berry que ganas, como tu estado de cuenta." />
-                    <Moves moves={profile.berries.moves} />
+                ) : null,
+                node: (
+                  <section id="ganar" className="scroll-mt-24" aria-labelledby="ganar-title">
+                    <SectionHead
+                      id="ganar-title"
+                      title="Gana Berries"
+                      subtitle="Todo lo que ya haces en Ohara te da puntos."
+                      help={<HelpButton onClick={() => setHelp(true)} label="¿Cómo funcionan los Berries?" />}
+                    />
+                    <EarnGrid
+                      profile={profile}
+                      onAddress={async () => {
+                        const res = await post<{ amount: number }>({ op: "address" });
+                        celebrate("¡Gracias por tu dirección!", res.amount);
+                        await load();
+                      }}
+                    />
                   </section>
-                ) : null}
-              </div>
-            ) : null}
-          </main>
+                ),
+              },
+              profile.stats.orders || profile.stats.messages
+                ? {
+                    key: "numeros",
+                    label: "Estadísticas",
+                    node: (
+                      <section aria-labelledby="numeros-title">
+                        <SectionHead id="numeros-title" title="Tus números" subtitle="Desde que llegaste a Ohara. Solo tú los ves." />
+                        <Numbers profile={profile} />
+                      </section>
+                    ),
+                  }
+                : null,
+              profile.best.length
+                ? {
+                    key: "cartas",
+                    label: "Colección",
+                    node: (
+                      <section aria-labelledby="cartas-title">
+                        <SectionHead id="cartas-title" title="Tus mejores cartas" subtitle="Lo que más vale de lo que te llevaste en Mystery y carpetas." />
+                        <BestCards cards={profile.best} />
+                      </section>
+                    ),
+                  }
+                : null,
+              profile.recent.length || profile.berries.moves.length
+                ? {
+                    key: "historial",
+                    label: "Historial",
+                    node: (
+                      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-6">
+                        {profile.recent.length ? (
+                          <section aria-labelledby="compras-title">
+                            <SectionHead id="compras-title" title="Tus compras" subtitle="Live, Mystery y carpetas." />
+                            <Recent items={profile.recent} />
+                          </section>
+                        ) : null}
+                        {profile.berries.moves.length ? (
+                          <section aria-labelledby="movimientos-title">
+                            <SectionHead id="movimientos-title" title="Movimientos" subtitle="Cada Berry que ganas, como tu estado de cuenta." />
+                            <Moves moves={profile.berries.moves} />
+                          </section>
+                        ) : null}
+                      </div>
+                    ),
+                  }
+                : null,
+            ]}
+          />
         </>
       ) : error ? (
         <main className="mx-auto max-w-7xl px-4 py-16 md:px-8">
@@ -335,9 +430,24 @@ function Hero({
   if (profile.birthday) facts.push({ icon: Cake, text: `Cumple ${profile.birthday.day} ${MONTHS[profile.birthday.month - 1]}` });
 
   return (
-    <section className="border-t border-white/10 bg-oh-bar text-oh-on-bar" aria-labelledby="perfil-title">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-10 pt-8 md:px-8 md:pb-14 md:pt-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center lg:gap-12">
-        <div className="flex min-w-0 flex-col gap-6">
+    // Banda azul COMPACTA (dueño 2026-12-21): la tarjeta «Recompensa» sobresale del borde de abajo y descansa en el
+    // blanco. Cómo: la tarjeta lleva margen negativo abajo (H) y el contenedor blanco reserva lo que cuelga (H − P,
+    // P = padding de abajo del azul): nunca se encima con «Gana Berries» y ningún texto blanco queda fuera del azul
+    // (solo la tarjeta, que es blanca, cuelga). Celular: H 96 px, P 32 px → cuelga 64 px. Escritorio: H 112 px,
+    // P 32 px → cuelga 80 px: lo justo para que flote sin dejar un hueco blanco bajo la foto (dueño 2026-12-21).
+    // Noche: la página es más oscura que el azul y una raya dorada marca el corte (si no, azul y fondo se confundían).
+    <div className="bg-oh-page pb-16 lg:pb-20">
+    <section
+      className="relative border-t border-white/10 bg-oh-bar text-oh-on-bar [[data-theme=noche]_&]:border-b [[data-theme=noche]_&]:border-b-oh-gold/40"
+      aria-labelledby="perfil-title"
+    >
+      {/* Resplandor dorado muy lento detrás de la identidad (decorativo; en su propia capa para no recortar la tarjeta). */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="pf-glow absolute -left-32 -top-40 h-[460px] w-[460px] rounded-full bg-[radial-gradient(circle,rgb(var(--oh-gold)/0.16),transparent_62%)]" />
+        <div className="pf-glow pf-glow-b absolute -right-40 -bottom-56 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgb(255_255_255/0.06),transparent_60%)]" />
+      </div>
+      <div className="relative mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-8 pt-6 md:px-8 md:pt-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center lg:gap-12 lg:pb-8 lg:pt-8">
+        <div className="flex min-w-0 flex-col gap-5">
           <span className="oh-rise text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-gold">Mi perfil</span>
           <div className="flex min-w-0 items-center gap-4 md:gap-6">
             <div className="oh-rise pf-avatar relative shrink-0" style={rise(1)}>
@@ -393,11 +503,12 @@ function Hero({
           ) : null}
         </div>
 
-        <div className="oh-rise" style={rise(3)}>
+        <div className="oh-rise relative z-10 -mb-24 lg:-mb-28" style={rise(3)}>
           <BountyCard profile={profile} onHelp={onHelp} onDaily={onDaily} />
         </div>
       </div>
     </section>
+    </div>
   );
 }
 
@@ -407,19 +518,20 @@ const weekday = (day: string) =>
 /** El «cartel de recompensa»: saldo, lo que viene en camino y el reclamo de hoy. */
 function BountyCard({ profile, onHelp, onDaily }: { profile: MyProfile; onHelp: () => void; onDaily: () => Promise<void> }) {
   const balance = useCountUp(profile.berries.balance);
+  const tilt = useTilt<HTMLDivElement>(3);
   const { daily } = profile.tasks;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <div className="pf-poster relative rounded-oh-card border border-oh-border bg-oh-surface p-5 text-oh-ink shadow-oh-card md:p-6">
+    <div ref={tilt} className="pf-poster pf-tilt pf-spot relative rounded-2xl border border-oh-line/90 bg-oh-surface p-5 text-oh-ink shadow-lg shadow-oh-navy/10 md:p-6 [[data-theme=noche]_&]:border-oh-gold/30 [[data-theme=noche]_&]:shadow-[0_24px_60px_-24px_rgb(0_0_0/0.9),0_0_0_1px_rgb(var(--oh-gold)/0.12)]">
       <div className="flex items-center justify-between gap-3">
         <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-subtle">Recompensa</span>
         <HelpButton onClick={onHelp} label="¿Cómo funcionan los Berries?" text="" className="-my-1" />
       </div>
 
       <div className="mt-2 flex items-end gap-2">
-        <span className="font-oh-display text-[34px] font-bold leading-none text-oh-gold md:text-[40px]" aria-hidden>
+        <span className="pf-coin font-oh-display text-[34px] font-bold leading-none text-oh-gold md:text-[40px]" aria-hidden>
           ฿
         </span>
         <span className="font-oh-display text-[48px] font-bold leading-[0.9] tabular-nums tracking-[-0.03em] text-oh-heading md:text-[56px]">
@@ -438,10 +550,10 @@ function BountyCard({ profile, onHelp, onDaily }: { profile: MyProfile; onHelp: 
 
       <Link
         href="/canje"
-        className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-oh-control bg-oh-gold px-[18px] text-[15px] font-semibold text-oh-on-gold transition hover:brightness-105"
+        className="oh-sheen group mt-4 inline-flex h-11 w-full items-center justify-center gap-2 overflow-hidden rounded-oh-control bg-oh-gold px-[18px] text-[15px] font-semibold text-oh-on-gold shadow-[0_6px_18px_-8px_rgb(var(--oh-gold)/0.7)] transition hover:brightness-105 hover:shadow-[0_10px_26px_-8px_rgb(var(--oh-gold)/0.8)]"
       >
         Canjear mis Berries
-        <ArrowRight className="h-4 w-4" aria-hidden />
+        <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden />
       </Link>
       {profile.redemptions.some((r) => r.stage === "packing" || r.stage === "packed") ? (
         <p className="mt-2 block text-center text-[13px] text-oh-subtle">
@@ -806,12 +918,19 @@ function EarnTile({
 }) {
   return (
     <div className="oh-rise flex" style={rise(index)}>
-      <div className={cn("flex w-full flex-col gap-4 rounded-oh-card border border-oh-border bg-oh-surface p-5", done && "bg-oh-bg")}>
+      <div
+        className={cn(
+          "pf-tile flex w-full flex-col gap-4 rounded-2xl border p-5",
+          done
+            ? "border-oh-ok/25 bg-oh-ok-soft/60"
+            : "border-oh-line bg-oh-surface shadow-oh-xs hover:border-oh-border-strong hover:shadow-oh-card",
+        )}
+      >
         <div className="flex items-start justify-between gap-3">
           <span
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-oh-control",
-              done ? "bg-oh-ok-soft text-oh-ok" : "bg-oh-gold-soft text-oh-gold-ink",
+              "pf-tile-icon flex h-11 w-11 items-center justify-center rounded-oh-control",
+              done ? "bg-oh-ok/15 text-oh-ok" : "bg-oh-gold-soft text-oh-gold-ink",
             )}
             aria-hidden
           >
@@ -829,6 +948,12 @@ function EarnTile({
           <p className="block font-oh-display text-[22px] font-bold tabular-nums text-oh-gold-ink">{reward}</p>
         </div>
         <div className="mt-auto flex flex-col gap-3 text-[14px] leading-relaxed text-oh-subtle">{children}</div>
+        {done ? (
+          <Badge tone="ok" className="self-start border border-oh-ok/25 bg-oh-surface">
+            <Check className="h-3 w-3" aria-hidden />
+            Completado
+          </Badge>
+        ) : null}
       </div>
     </div>
   );
@@ -942,19 +1067,29 @@ function EarnGrid({ profile, onAddress }: { profile: MyProfile; onAddress: () =>
 
 function Numbers({ profile }: { profile: MyProfile }) {
   const s = profile.stats;
+  const [ref, shown] = useReveal<HTMLDivElement>();
+  const count = (n: number) => n.toLocaleString("es-MX");
   const items = [
-    { label: "Gastado", value: `${mxn(s.spentMxn)}`, sub: "MXN en total", tone: "gold" as const },
-    { label: "Compras", value: s.orders.toLocaleString("es-MX") },
-    { label: "Cartas", value: s.cards.toLocaleString("es-MX"), sub: "Mystery y carpetas" },
-    { label: "Mystery", value: s.mysteryPacks.toLocaleString("es-MX"), sub: s.hits ? `${s.hits} ${s.hits === 1 ? "hit" : "hits"}` : "sobres" },
-    { label: "Lives", value: s.lives.toLocaleString("es-MX") },
-    { label: "Mensajes", value: s.messages.toLocaleString("es-MX"), sub: "en el chat" },
+    { label: "Gastado", n: s.spentMxn, format: mxn, sub: "MXN en total", tone: "gold" as const },
+    { label: "Compras", n: s.orders, format: count },
+    { label: "Cartas", n: s.cards, format: count, sub: "Mystery y carpetas" },
+    { label: "Mystery", n: s.mysteryPacks, format: count, sub: s.hits ? `${s.hits} ${s.hits === 1 ? "hit" : "hits"}` : "sobres" },
+    { label: "Lives", n: s.lives, format: count },
+    { label: "Mensajes", n: s.messages, format: count, sub: "en el chat" },
   ];
+  // UNA barra con divisores de 1 px (el fondo de la línea se asoma entre las celdas: gap-px).
   return (
-    <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3 lg:grid-cols-6">
-      {items.map((item, i) => (
-        <div key={item.label} className="oh-rise flex" style={rise(i)}>
-          <StatCard label={item.label} value={item.value} sub={item.sub} tone={item.tone} className="w-full" />
+    <div ref={ref} className="oh-rise grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-oh-line bg-oh-line md:grid-cols-3 lg:grid-cols-6">
+      {items.map((item) => (
+        <div key={item.label} className="pf-stat flex min-w-0 flex-col gap-0.5 bg-oh-surface px-5 py-4">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">
+            {item.tone === "gold" ? <span className="h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden /> : null}
+            {item.label}
+          </span>
+          <span className="truncate text-2xl font-bold tabular-nums text-oh-heading">
+            <CountUpValue value={item.n} active={shown} format={item.format} />
+          </span>
+          {item.sub ? <span className="text-xs text-oh-subtle">{item.sub}</span> : null}
         </div>
       ))}
     </div>
@@ -979,12 +1114,31 @@ function CardImage({ card }: { card: MyProfile["best"][number] }) {
   );
 }
 
+/** Carta que se inclina hacia el mouse con brillo holográfico que la cruza. */
+function TiltCard({ children }: { children: ReactNode }) {
+  const tilt = useTilt<HTMLDivElement>(8);
+  return (
+    <div ref={tilt} className="pf-tilt">
+      <div className="pf-holo oh-lift relative aspect-[63/88] overflow-hidden rounded-[8px] bg-oh-muted shadow-oh-card">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Invitación al final de «Tus mejores cartas» (dueño 2026-12-21: los lugares vacíos parecían «te falta»): UNA tarjeta
+ * «¿Tu próximo hit?» → Mystery, solo si la última fila tiene espacio en ese tamaño (3 · 4 · 6 columnas).
+ */
+function nextHitSlot(n: number) {
+  const room = (cols: number) => n % cols !== 0;
+  return { base: room(3), sm: room(4), lg: room(6) };
+}
+
 function BestCards({ cards }: { cards: MyProfile["best"] }) {
   return (
-    <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:gap-4 lg:grid-cols-8">
+    <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:gap-4 lg:grid-cols-6">
       {cards.map((card, i) => (
-        <li key={`${card.code}-${i}`} className="oh-rise flex min-w-0 flex-col gap-2" style={rise(i)}>
-          <div className="oh-lift relative aspect-[63/88] overflow-hidden rounded-[8px] bg-oh-muted shadow-oh-card">
+        <li key={`${card.code}-${i}`} className="oh-rise group flex min-w-0 flex-col gap-2" style={rise(i)}>
+          <TiltCard>
             <CardImage card={card} />
             {i === 0 ? (
               <span className="absolute left-1.5 top-1.5 inline-flex h-6 items-center gap-1 rounded-oh-badge bg-oh-gold px-1.5 text-[11px] font-bold text-oh-navy">
@@ -992,7 +1146,7 @@ function BestCards({ cards }: { cards: MyProfile["best"] }) {
                 Top
               </span>
             ) : null}
-          </div>
+          </TiltCard>
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-[13px] font-semibold text-oh-heading" title={card.name}>
               {card.name}
@@ -1001,6 +1155,34 @@ function BestCards({ cards }: { cards: MyProfile["best"] }) {
           </div>
         </li>
       ))}
+      {(() => {
+        const slot = nextHitSlot(cards.length);
+        if (!slot.base && !slot.sm && !slot.lg) return null;
+        return (
+          <li
+            className={cn(
+              "min-w-0 flex-col",
+              slot.base ? "flex" : "hidden",
+              slot.sm ? "sm:flex" : "sm:hidden",
+              slot.lg ? "lg:flex" : "lg:hidden",
+            )}
+          >
+            <Link
+              href="/mystery"
+              className="oh-press group flex aspect-[63/88] flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-oh-gold/40 bg-oh-gold-soft/40 p-3 text-center outline-none transition-colors hover:border-oh-gold/70 hover:bg-oh-gold-soft/70 focus-visible:ring-2 focus-visible:ring-oh-gold"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-oh-gold-soft text-oh-gold-ink transition-transform duration-500 group-hover:rotate-[20deg] group-hover:scale-110" aria-hidden>
+                <Sparkles className="h-5 w-5" />
+              </span>
+              <span className="text-[13px] font-bold leading-snug text-oh-heading">¿Tu próximo hit?</span>
+              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-oh-gold-ink">
+                Ver Mystery
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
+              </span>
+            </Link>
+          </li>
+        );
+      })()}
     </ul>
   );
 }
@@ -1010,10 +1192,10 @@ const CHANNEL: Record<MyProfile["recent"][number]["channel"], string> = { stream
 function Recent({ items }: { items: MyProfile["recent"] }) {
   return (
     <div className="flex flex-col gap-3">
-      <ul className="divide-y divide-oh-border overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface">
+      <ul className="divide-y divide-oh-line/70 overflow-hidden rounded-2xl border border-oh-line bg-oh-surface">
         {items.map((item) => (
-          <li key={item.key} className="flex items-center gap-3.5 px-4 py-3">
-            <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-oh-muted">
+          <li key={item.key} className="pf-row group flex items-center gap-3.5 px-4 py-3">
+            <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-oh-muted transition-transform duration-300 group-hover:scale-105">
               {item.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={getOptimizedImageUrl(item.imageUrl, "thumb")} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -1044,9 +1226,9 @@ function Recent({ items }: { items: MyProfile["recent"] }) {
 
 function Moves({ moves }: { moves: MyProfile["berries"]["moves"] }) {
   return (
-    <ul className="divide-y divide-oh-border overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface">
+    <ul className="divide-y divide-oh-line/70 overflow-hidden rounded-2xl border border-oh-line bg-oh-surface">
       {moves.map((move) => (
-        <li key={move.id} className="flex items-center gap-3.5 px-4 py-3">
+        <li key={move.id} className="pf-row flex items-center gap-3.5 px-4 py-3">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="truncate text-[15px] font-semibold text-oh-heading">{move.label}</span>
             <span className="flex flex-wrap items-center gap-2 text-[13px] text-oh-subtle">
@@ -1174,6 +1356,45 @@ function AvatarPicker({
 
 // ─── Piezas ───────────────────────────────────────────────────────────────
 
+type ProfileBlock = { key: string; label: string; lead?: ReactNode; node: ReactNode };
+
+/**
+ * Bandas a todo el ancho que se alternan (dueño 2026-12-21: «adiós beige»): blanca → gris azulado → blanca… Cada una
+ * empieza con su `SectionDivider`. La primera va pegada a la portada (el blanco donde cuelga la tarjeta).
+ */
+function ProfileBands({ blocks }: { blocks: (ProfileBlock | null)[] }) {
+  const shown = blocks.filter((block): block is ProfileBlock => Boolean(block));
+  return (
+    <>
+      {shown.map((block, i) => (
+        <RevealBand key={block.key} block={block} tone={i % 2 === 0 ? "page" : "band"} first={i === 0} last={i === shown.length - 1} />
+      ))}
+    </>
+  );
+}
+
+/** Una banda: aparece suave al llegar a ella (lo de adentro sube y la línea del separador se dibuja desde el centro). */
+function RevealBand({ block, tone, first, last }: { block: ProfileBlock; tone: "page" | "band"; first: boolean; last: boolean }) {
+  const [ref, shown] = useReveal<HTMLDivElement>();
+  return (
+    <div className={tone === "band" ? "bg-oh-band" : "bg-oh-page"}>
+      <div
+        ref={ref}
+        data-in={shown ? "true" : "false"}
+        className={cn(
+          "pf-band mx-auto flex max-w-7xl flex-col gap-8 px-4 md:gap-10 md:px-8",
+          first ? "pt-4 md:pt-6" : "pt-12 md:pt-16",
+          last ? "pb-24" : "pb-12 md:pb-16",
+        )}
+      >
+        {block.lead}
+        <SectionDivider label={block.label} on={tone} />
+        {block.node}
+      </div>
+    </div>
+  );
+}
+
 function SectionHead({ id, title, subtitle, help }: { id: string; title: string; subtitle?: string; help?: ReactNode }) {
   return (
     <div className="mb-5 flex items-start justify-between gap-4 md:mb-6">
@@ -1204,8 +1425,67 @@ const PF_CSS = `
 @keyframes pf-flicker { 0%,100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.08) rotate(-4deg); } 60% { transform: scale(.96) rotate(3deg); } }
 @keyframes pf-digit { from { opacity: 0; transform: translateY(10px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes pf-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+
+/* ─── Movimiento «premium» (dueño 2026-12-21): pocas cosas, suaves, y nada con «reducir movimiento». ─── */
+
+/* Bandas: lo de adentro sube y aparece; la línea del separador se dibuja desde el centro; los .oh-rise esperan. */
+.pf-band > * { transition: opacity .7s var(--oh-ease), translate .8s var(--oh-ease); }
+.pf-band > :nth-child(2) { transition-delay: 70ms; }
+.pf-band > :nth-child(3) { transition-delay: 140ms; }
+.pf-band[data-in="false"] > * { opacity: 0; translate: 0 18px; }
+.pf-band[data-in="false"] .oh-rise { animation-play-state: paused; }
+.pf-band [data-divider-line] { transition: scale 1.1s var(--oh-ease) .1s; }
+.pf-band[data-in="false"] [data-divider-line] { scale: 0 1; }
+
+/* Portada: resplandor que se mueve muy lento. */
+.pf-glow { animation: pf-drift 22s ease-in-out infinite alternate; }
+.pf-glow-b { animation-duration: 28s; animation-direction: alternate-reverse; }
+@keyframes pf-drift { from { translate: 0 0; scale: 1; } to { translate: 70px 30px; scale: 1.12; } }
+
+/* Inclinación 3D (useTilt) + luz dorada que sigue al mouse. */
+.pf-tilt { transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .7s var(--oh-ease); }
+.pf-tilt[data-moving] { transition: transform .12s linear; }
+.pf-spot::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), rgb(var(--oh-gold) / .13), transparent 48%);
+  transition: opacity .5s var(--oh-ease);
+}
+.pf-coin { display: inline-block; }
+
+@media (hover: hover) {
+  .pf-spot:hover::after { opacity: 1; }
+  .pf-poster { transition: transform .7s var(--oh-ease), box-shadow .5s var(--oh-ease); }
+  .pf-poster:hover { box-shadow: 0 30px 60px -28px rgb(var(--oh-shadow) / .45), 0 0 0 1px rgb(var(--oh-gold) / .18); }
+  .pf-poster:hover .pf-coin { animation: pf-coin 1.1s var(--oh-ease); }
+
+  /* Foto: halo dorado. */
+  .pf-avatar > :first-child { transition: scale .5s var(--oh-ease), box-shadow .5s var(--oh-ease); }
+  .pf-avatar:hover > :first-child { scale: 1.04; box-shadow: 0 0 0 7px rgb(var(--oh-gold) / .14), 0 12px 40px -6px rgb(var(--oh-gold) / .5); }
+
+  /* Gana Berries: la tarjeta sube y el ícono se ladea. */
+  .pf-tile { transition: translate .45s var(--oh-ease), box-shadow .45s var(--oh-ease), border-color .3s; }
+  .pf-tile:hover { translate: 0 -4px; box-shadow: 0 18px 36px -22px rgb(var(--oh-shadow) / .4); }
+  .pf-tile-icon { transition: rotate .45s var(--oh-ease), scale .45s var(--oh-ease); }
+  .pf-tile:hover .pf-tile-icon { rotate: -8deg; scale: 1.08; }
+
+  /* Números y filas: se iluminan. */
+  .pf-stat, .pf-row { transition: background-color .25s var(--oh-ease); }
+  .pf-stat:hover, .pf-row:hover { background-color: rgb(var(--oh-band)); }
+
+  /* Cartas: brillo holográfico (blanco → dorado) que cruza al pasar el mouse. */
+  .pf-holo::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light;
+    background: linear-gradient(105deg, transparent 28%, rgb(255 255 255 / .55) 44%, rgb(var(--oh-gold) / .45) 52%, rgb(120 200 255 / .3) 58%, transparent 72%);
+    translate: -120% 0;
+  }
+  .group:hover .pf-holo::after { transition: translate 1s var(--oh-ease); translate: 120% 0; }
+}
+@keyframes pf-coin { 0% { transform: rotateY(0); } 60% { transform: rotateY(380deg); } 100% { transform: rotateY(360deg); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .pf-flame svg, .pf-digit, .pf-pop, .pf-dot { animation: none !important; }
+  .pf-flame svg, .pf-digit, .pf-pop, .pf-dot, .pf-glow { animation: none !important; }
+  .pf-band > *, .pf-band [data-divider-line] { transition: none !important; opacity: 1 !important; translate: none !important; scale: none !important; }
+  .pf-tilt { transform: none !important; }
 }
 `;
 

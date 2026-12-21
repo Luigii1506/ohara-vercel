@@ -571,13 +571,15 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   se oculta sola a los 12 s (`overlayUntil`). Plantillas en `LiveStreamPollTemplate`.
 - Fila de órdenes: `lib/live-stream/orderQueue.ts`. Estados: `PENDING` (en fila) → `OPENED`
   (despachada) / `REJECTED`. Se despacha POR ORDEN COMPLETA (`queue_dispatch`), aunque el
-  producto diga "(3 Sobres)". Orden: VIP (tabla `LiveStreamVip`, `lib/live-stream/vips.ts`:
+  producto diga "(3 Sobres)". Orden (dueño 2026-12-21): **Rey de los Piratas → Yonko → VIP → los demás**
+  (Rey/Yonko = ranking de la semana pasada, `getQueueRankMatcher` con `getRankingSeats`, todas sus cuentas unidas; cada
+  nivel con su color en el overlay: Rey rojo ☠️, Yonko cian ⚔️, VIP amarillo 👑; «se adelanta» con su título). VIP (tabla `LiveStreamVip`, `lib/live-stream/vips.ts`:
   suscriptores de Palmstreet, por `userId` o nombre, `until` para cancelados con acceso; se
   agregan/quitan desde el panel: 👑 VIPs o la corona de una orden; quien se suscribe en el live
   entra solo por el aviso oficial `seller_subscription_created` de `live_show_system_uid` con
   nuestro `seller_id` — NO `live_subscribed` ni `ext.subscriber_badge`, que arma el cliente) →
   el que compró primero; solo
-  el live actual (`pickCurrentLive`). Llave de orden: `queueKey ?? createdAt − (VIP ? 1e13 : 0)`;
+  el live actual (`pickCurrentLive`). Llave de orden: `queueKey ?? createdAt − nivel × 1e13` (Rey 3, Yonko 2, VIP 1);
   despachar SIN `orderId` (pedal / atajos de `~/Ohara-pedal`) se rechaza (409) si hubo otro despacho hace < 2 s
   (`BLIND_DISPATCH_GAP_MS`: doble pisotón); el teclado y el panel mandan `orderId` y no les aplica;
   arrastrar en el panel (`queue_move`, dnd-kit) fija `queueKey` entre los vecinos y

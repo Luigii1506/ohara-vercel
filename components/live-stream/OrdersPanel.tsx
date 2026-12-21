@@ -95,6 +95,8 @@ export type Order = {
   packs: number;
   /** Cliente VIP (tabla LiveStreamVip): se salta la fila. */
   vip: boolean;
+  /** Rey de los Piratas / Yonko de la semana pasada: se brinca a los VIP (Rey → Yonko → VIP → los demás). */
+  rank?: "king" | "yonko" | null;
   /** Acomodada a mano en la fila (arrastrada). */
   manual?: boolean;
   /** Lugar en la fila del live actual (1 = la que se abre ahora) o null. */
@@ -366,7 +368,7 @@ function NowCard({
             <div className="flex min-w-0 flex-col">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate text-[17px] font-semibold tracking-tight text-st-ink">{head.username}</span>
-                {head.vip && <Crown className="h-3.5 w-3.5 shrink-0 fill-st-warn-dot text-st-warn-ink" />}
+                <RankMark order={head} />
               </span>
               <span className="truncate text-[13px] text-st-subtle">
                 {head.quantity > 1 && <b className="font-semibold text-st-text">{head.quantity}× </b>}
@@ -484,7 +486,7 @@ function OrderRow({
               <span className={`truncate font-semibold text-st-ink ${order.status === "REJECTED" ? "line-through" : ""}`}>
                 {order.username}
               </span>
-              {order.vip && <Crown className="h-3.5 w-3.5 shrink-0 fill-st-warn-dot text-st-warn-ink" />}
+              <RankMark order={order} />
               {voided && (
                 <span
                   className="shrink-0 text-[11px] font-semibold text-st-live-ink"
@@ -908,4 +910,23 @@ export default function LiveOrdersPanel() {
       />
     </div>
   );
+}
+
+/** Por qué va adelante: Rey de los Piratas (rojo), Yonko (azul) o VIP (corona), como en el overlay. */
+function RankMark({ order }: { order: Pick<Order, "vip" | "rank"> }) {
+  if (order.rank === "king") {
+    return (
+      <span className="shrink-0 rounded-st-sm bg-st-live-soft px-1.5 py-px text-[10px] font-semibold text-st-live-ink" title="Rey de los Piratas: va primero en la fila">
+        Rey
+      </span>
+    );
+  }
+  if (order.rank === "yonko") {
+    return (
+      <span className="shrink-0 rounded-st-sm bg-st-info-soft px-1.5 py-px text-[10px] font-semibold text-st-info-ink" title="Yonko: se brinca a los VIP">
+        Yonko
+      </span>
+    );
+  }
+  return order.vip ? <Crown className="h-3.5 w-3.5 shrink-0 fill-st-warn-dot text-st-warn-ink" /> : null;
 }

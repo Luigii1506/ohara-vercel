@@ -28,8 +28,8 @@ import { parseColorBreakProduct } from "@/lib/live-overlay/colorBreak";
  * Fila virtual de órdenes del stream: quién sigue para abrir su sobre.
  *
  *   Entran: órdenes del live actual en PENDING (no canceladas en Palmstreet).
- *   Orden:  1° VIPs (tabla LiveStreamVip, ver vips.ts), del que compró primero
- *           2° los demás, del que compró primero
+ *   Orden:  1° el Rey de los Piratas, 2° los Yonko (ranking de la semana pasada, lib/tienda/ranking.ts),
+ *           3° VIPs (tabla LiveStreamVip, ver vips.ts), 4° los demás; en cada grupo, del que compró primero
  *           …salvo las que se acomodaron a mano (arrastrar en el panel): esas
  *           guardan su lugar en `queueKey` (misma escala que la llave automática,
  *           así las órdenes nuevas se siguen acomodando solas alrededor).
@@ -93,21 +93,29 @@ export async function getCurrentLiveId(platform = PLATFORM): Promise<string | nu
 
 // ─── Orden de la fila ─────────────────────────────────────────────────────
 
-type Rankable = { id: number; createdAt: Date; vip: boolean; queueKey?: number | null };
+/** Lugar del ranking de la semana pasada (lib/tienda/ranking.ts): Rey de los Piratas o Yonko. */
+export type QueueRank = "king" | "yonko";
 
-/** Los VIP van antes que cualquier otra orden (offset mucho mayor que cualquier fecha en ms). */
+type Rankable = { id: number; createdAt: Date; vip: boolean; rank?: QueueRank | null; queueKey?: number | null };
+
+/**
+ * Quién se brinca a quién (dueño 2026-12-21): Rey de los Piratas → Yonko → VIP → los demás; dentro de cada grupo, el
+ * que compró primero. Cada nivel resta un offset mucho mayor que cualquier fecha en ms.
+ */
 const VIP_OFFSET = 1e13;
+export const queueLevel = (row: { vip: boolean; rank?: QueueRank | null }) =>
+  row.rank === "king" ? 3 : row.rank === "yonko" ? 2 : row.vip ? 1 : 0;
 /** Separación al poner una orden al principio o al final a mano. */
 const MANUAL_GAP = 1000;
 
-/** Llave automática: VIP primero, luego el que compró primero (ms). Menor = antes. */
-export const autoQueueKey = (row: { createdAt: Date; vip: boolean }) =>
-  row.createdAt.getTime() - (row.vip ? VIP_OFFSET : 0);
+/** Llave automática: Rey → Yonko → VIP → el que compró primero (ms). Menor = antes. */
+export const autoQueueKey = (row: { createdAt: Date; vip: boolean; rank?: QueueRank | null }) =>
+  row.createdAt.getTime() - queueLevel(row) * VIP_OFFSET;
 
 /** Llave efectiva: la puesta a mano, o la automática. */
 export const queueKeyOf = (row: Rankable) => row.queueKey ?? autoQueueKey(row);
 
-/** VIP → el que compró primero, salvo lo acomodado a mano (empate: id). */
+/** Rey → Yonko → VIP → el que compró primero, salvo lo acomodado a mano (empate: id). */
 export function compareQueue(a: Rankable, b: Rankable): number {
   return queueKeyOf(a) - queueKeyOf(b) || a.id - b.id;
 }
@@ -126,7 +134,34 @@ const QUEUE_SELECT = {
   paymentStatus: true,
 } satisfies Prisma.LiveStreamOrderSelect;
 
-type QueueRow = Prisma.LiveStreamOrderGetPayload<{ select: typeof QUEUE_SELECT }> & { vip: boolean };
+type QueueRow = Prisma.LiveStreamOrderGetPayload<{ select: typeof QUEUE_SELECT }> & { vip: boolean; rank: QueueRank | null };
+
+type Buyer = { userId?: string | null; username?: string | null };
+export type QueueRankMatcher = (buyer: Buyer) => QueueRank | null;
+const NO_RANK: QueueRankMatcher = () => null;
+
+/**
+ * Rey y Yonko de la ÚLTIMA semana completa (los mismos de /tienda y del overlay), reconocidos por TODAS sus cuentas
+ * unidas de Palmstreet. Caché del ranking: 5 min. Si el ranking falla, nadie tiene lugar (la fila sigue con VIP).
+ */
+export async function getQueueRankMatcher(): Promise<QueueRankMatcher> {
+  try {
+    const { getRankingSeats } = await import("@/lib/tienda/ranking");
+    const { seats } = await getRankingSeats();
+    if (!seats.length) return NO_RANK;
+    const byKey = new Map<string, QueueRank>();
+    seats.forEach((seat, index) => {
+      for (const key of seat.viewerKeys) if (!byKey.has(key)) byKey.set(key, index === 0 ? "king" : "yonko");
+    });
+    return (buyer) => {
+      const name = (buyer.username ?? "").trim().replace(/^@+/, "").toLowerCase();
+      return (buyer.userId ? byKey.get(buyer.userId) : undefined) ?? (name ? byKey.get(`name:${name}`) : undefined) ?? null;
+    };
+  } catch (error) {
+    console.error("[order-queue] ranking", error);
+    return NO_RANK;
+  }
+}
 
 export type QueueOrderInput = Prisma.LiveStreamOrderGetPayload<{ select: typeof QUEUE_SELECT }> & {
   status?: string;
@@ -135,11 +170,12 @@ export type QueueOrderInput = Prisma.LiveStreamOrderGetPayload<{ select: typeof 
 /** Arma y ordena la fila en memoria a partir de órdenes ya leídas (evita consultar 2 veces). */
 export function buildOrderQueueFromRows(
   rows: QueueOrderInput[],
-  isVip: (buyer: { userId?: string | null; username?: string | null }) => boolean
+  isVip: (buyer: Buyer) => boolean,
+  rankOf: QueueRankMatcher = NO_RANK
 ): QueueRow[] {
   return rows
     .filter((row) => (row.status === undefined || row.status === "PENDING") && !isPlatformVoided(row) && !parseColorBreakProduct(row.productName))
-    .map((row) => ({ ...row, vip: isVip(row) }))
+    .map((row) => ({ ...row, vip: isVip(row), rank: rankOf(row) }))
     .sort(compareQueue);
 }
 
@@ -147,7 +183,7 @@ export function buildOrderQueueFromRows(
 export async function loadOrderQueue(platform = PLATFORM, knownLiveId?: string | null): Promise<{ liveId: string | null; rows: QueueRow[] }> {
   const liveId = knownLiveId !== undefined ? knownLiveId : await getCurrentLiveId(platform);
   if (!liveId) return { liveId: null, rows: [] };
-  const [rows, isVip] = await Promise.all([
+  const [rows, isVip, rankOf] = await Promise.all([
     prisma.liveStreamOrder.findMany({
       where: { platform, liveId, status: "PENDING" },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -155,10 +191,11 @@ export async function loadOrderQueue(platform = PLATFORM, knownLiveId?: string |
       select: QUEUE_SELECT,
     }),
     getVipMatcher(),
+    getQueueRankMatcher(),
   ]);
   return {
     liveId,
-    rows: buildOrderQueueFromRows(rows, isVip),
+    rows: buildOrderQueueFromRows(rows, isVip, rankOf),
   };
 }
 
@@ -177,6 +214,7 @@ const toItem = (row: QueueRow): LiveOverlayQueueItem => ({
   // Lo que el teclado devuelve para el candado anti doble clic (no se pinta).
   opened: row.openedCount,
   vip: row.vip,
+  rank: row.rank,
   createdAt: row.createdAt.toISOString(),
 });
 
@@ -313,13 +351,14 @@ const describe = (row: { quantity: number; productName: string }) =>
 
 const makeAnnounce = (
   kind: LiveOverlayQueueAnnounce["kind"],
-  row: { username: string; avatarUrl: string | null; quantity: number; productName: string; vip: boolean }
+  row: { username: string; avatarUrl: string | null; quantity: number; productName: string; vip: boolean; rank?: QueueRank | null }
 ): LiveOverlayQueueAnnounce => ({
   id: randomUUID().slice(0, 12),
   kind,
   username: row.username,
   avatarUrl: row.avatarUrl,
   vip: row.vip,
+  rank: row.rank ?? null,
   detail: describe(row),
   at: new Date().toISOString(),
 });
@@ -509,7 +548,7 @@ export async function undoLastPack(token: string, by = "Fila") {
  */
 export async function announceQueue(token: string, kind: "turn" | "next" | "hit") {
   let target:
-    | { username: string; avatarUrl: string | null; quantity: number; productName: string; vip: boolean }
+    | { username: string; avatarUrl: string | null; quantity: number; productName: string; vip: boolean; rank?: QueueRank | null }
     | undefined;
   if (kind === "hit") {
     // El hit es de la orden que estás abriendo AHORA (la cabeza de la fila);
@@ -524,7 +563,7 @@ export async function announceQueue(token: string, kind: "turn" | "next" | "hit"
             select: QUEUE_SELECT,
           })
         : null;
-      if (last) target = { ...last, vip: (await getVipMatcher())(last) };
+      if (last) target = { ...last, vip: (await getVipMatcher())(last), rank: (await getQueueRankMatcher())(last) };
     }
   } else {
     const { rows } = await loadOrderQueue();
@@ -604,19 +643,19 @@ export async function setQueueBoard(token: string, show: boolean | "toggle"): Pr
 }
 
 /**
- * Tras registrar órdenes nuevas: si una VIP se saltó a alguien que compró
- * antes, aviso "👑 VIP se adelanta". Devuelve true si avisó.
+ * Tras registrar órdenes nuevas: si un VIP, Yonko o el Rey se saltó a alguien que compró
+ * antes, aviso «se adelanta» (con su título y color). Devuelve true si avisó.
  */
 export async function announceVipJumps(token: string, newOrderIds: number[]): Promise<boolean> {
   if (!newOrderIds.length) return false;
   const { rows } = await loadOrderQueue();
   const jumped = rows.filter(
     (row) =>
-      row.vip &&
+      queueLevel(row) > 0 &&
       newOrderIds.includes(row.id) &&
-      // Se saltó a alguien que esperaba (la orden que ya estás abriendo no cuenta).
+      // Se saltó a alguien que esperaba (la orden que ya estás abriendo no cuenta): Rey > Yonko > VIP > el resto.
       rows.some(
-        (other) => !other.vip && other.openedCount === 0 && other.createdAt.getTime() < row.createdAt.getTime()
+        (other) => queueLevel(other) < queueLevel(row) && other.openedCount === 0 && other.createdAt.getTime() < row.createdAt.getTime()
       )
   );
   const latest = jumped[jumped.length - 1];

@@ -1022,7 +1022,9 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     null = automático (Palmstreet manda, como siempre) · `saved` · `owner`: la elegida va COMPLETA (calle, C.P., colonia,
     ciudad, estado); nombre/teléfono/correo vacíos salen de las otras. Todo pasa por `chosenAddress` en
     `lib/shipping/merge.ts` (`palmstreetFirst` y `effectivePostalCode` la respetan: tablero, guías, link, ficha). Solo el
-    dueño elige: Generar guía → «Corregir» → «Sus direcciones» (tarjetas con «Usar esta», «Escribir otra»; `op: use_address`).
+    dueño elige, en `components/shipping/guide/AddressChooser.tsx` (tarjetas: «Usar esta» aunque le falte algo, «Editar» =
+    guardar y usar esa —editar la de Palmstreet la guarda como la tuya—, «Escribir otra»; `op: use_address`): en el panel de
+    la guía («Destino», sin «Ver ficha») y en Generar guía → «Corregir» / «Direcciones» (este botón sale en filas completas).
     `useChosenPs` = huella de Palmstreet al elegir: si allá cambia, el panel avisa y NO se cambia sola. En la lista sale
     «Completa · la tuya».
   - **Colonia segura con el catálogo de Correos** (SEPOMEX, «Catálogo Nacional de Códigos Postales», tabla `PostalSettlement`

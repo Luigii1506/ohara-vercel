@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
-import type { AddressFieldErrors, AddressInput } from "@/lib/shipping/address";
+import { formatPhone, type AddressFieldErrors, type AddressInput } from "@/lib/shipping/address";
 import { cn } from "@/lib/utils";
 import { fieldCls } from "@/components/shop/kit";
+import { EmailInput, PhoneInput, StreetInputs } from "./BuyerInputs";
 
 /**
  * Campos de una dirección de envío en México. El C.P. trae el estado y la
@@ -48,6 +49,7 @@ export function AddressFields({
   officialOnly = false,
   look = "studio",
   locked,
+  onFieldError,
 }: {
   value: AddressDraft;
   onChange: (next: AddressDraft) => void;
@@ -61,6 +63,8 @@ export function AddressFields({
   look?: AddressLook;
   /** Panel del dueño: campos que no se cambian aquí (los manda Palmstreet), con el porqué como ayuda. */
   locked?: Partial<Record<keyof AddressDraft, string>>;
+  /** Formularios del comprador: avisa el error de un campo al salir de él (undefined = ya está bien). */
+  onFieldError?: (key: keyof AddressDraft, message: string | undefined) => void;
 }) {
   const [colonias, setColonias] = useState<string[]>([]);
   const [lookup, setLookup] = useState<"idle" | "loading" | "found" | "none">("idle");
@@ -127,6 +131,15 @@ export function AddressFields({
         />
       </Field>
       <Field look={look} label="Teléfono (10 dígitos)" error={errors?.phone} hint={lock("phone")}>
+        {pub ? (
+          <PhoneInput
+            value={value.phone}
+            disabled={Boolean(lock("phone"))}
+            onChange={(phone) => set("phone", phone)}
+            error={errors?.phone}
+            onError={(m) => onFieldError?.("phone", m)}
+          />
+        ) : (
         <input
           disabled={Boolean(lock("phone"))}
           value={value.phone}
@@ -136,8 +149,18 @@ export function AddressFields({
           placeholder="664 123 4567"
           className={inputCls(errors?.phone)}
         />
+        )}
       </Field>
       <Field look={look} label={emailRequired ? "Correo" : "Correo (opcional)"} error={errors?.email}>
+        {pub ? (
+          <EmailInput
+            value={value.email}
+            required={emailRequired}
+            onChange={(email) => set("email", email)}
+            error={errors?.email}
+            onError={(m) => onFieldError?.("email", m)}
+          />
+        ) : (
         <input
           value={value.email}
           onChange={(e) => set("email", e.target.value)}
@@ -147,6 +170,7 @@ export function AddressFields({
           placeholder={emailRequired ? "tucorreo@gmail.com" : "para avisos de la paquetería"}
           className={inputCls(errors?.email)}
         />
+        )}
       </Field>
       <Field
         look={look}
@@ -226,6 +250,9 @@ export function AddressFields({
       <Field look={look} label="Ciudad o municipio" error={errors?.city} hint={lock("city")}>
         <input disabled={Boolean(lock("city"))} value={value.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" className={inputCls(errors?.city)} />
       </Field>
+      {pub && !lock("street") ? (
+        <StreetInputs value={value.street} onChange={(street) => set("street", street)} error={errors?.street} onError={(m) => onFieldError?.("street", m)} />
+      ) : (
       <Field look={look} label="Calle y número" error={errors?.street} hint={lock("street")} wide>
         <input
           disabled={Boolean(lock("street"))}
@@ -236,6 +263,7 @@ export function AddressFields({
           className={inputCls(errors?.street)}
         />
       </Field>
+      )}
       <Field look={look} label="Número interior (opcional)" error={errors?.interior} hint={lock("interior") ?? "Solo el interior: «21», «Depto 4». No repitas la calle."}>
         <input disabled={Boolean(lock("interior"))} value={value.interior} onChange={(e) => set("interior", e.target.value)} placeholder="Depto, edificio…" className={inputCls(errors?.interior)} />
       </Field>
@@ -324,7 +352,7 @@ export function AddressSummary({
       <div className={cn("flex flex-col gap-1 text-[15px] leading-relaxed text-oh-ink", className)}>
         <span className="font-semibold">{address.recipientName}</span>
         <span className="text-oh-subtle">
-          <span className="font-oh-mono tabular-nums">{address.phone}</span>
+          <span className="font-oh-mono tabular-nums">{formatPhone(address.phone ?? "")}</span>
           {address.email ? ` · ${address.email}` : ""}
         </span>
         <span>
@@ -332,7 +360,7 @@ export function AddressSummary({
           {address.interior ? `, Int. ${address.interior}` : ""}
         </span>
         <span>
-          Col. {address.colonia}, C.P. <span className="font-oh-mono tabular-nums">{address.postalCode}</span>
+          {address.colonia ? `Col. ${address.colonia}, ` : ""}C.P. <span className="font-oh-mono tabular-nums">{address.postalCode}</span>
         </span>
         <span>
           {address.city}, {address.state}

@@ -15,10 +15,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import {
-  normalizePhone,
-  streetIncomplete,
+  emailProblem,
+  phoneProblem,
   type AddressFieldErrors,
 } from "@/lib/shipping/address";
+import { checkBuyerAddress, EmailInput, PhoneInput, StreetInputs, streetProblem } from "./BuyerInputs";
 import type { MaskedAddress } from "@/lib/shipping/mask";
 import { houseNumber } from "@/lib/shipping/addressDoctor";
 import {
@@ -71,7 +72,6 @@ const MISSING_LABEL: Record<Missing, string> = {
   email: "tu correo",
   street: "el número de tu casa",
 };
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function PersonalEnvio({ token }: { token: string }) {
   const [info, setInfo] = useState<Info | null>(null);
@@ -173,9 +173,9 @@ export default function PersonalEnvio({ token }: { token: string }) {
       local.recipientName = "Escribe el nombre completo de quien recibe.";
     if (
       info?.missing.includes("phone") &&
-      normalizePhone(extra.phone).length !== 10
+      phoneProblem(extra.phone)
     )
-      local.phone = "El teléfono debe tener 10 dígitos.";
+      local.phone = phoneProblem(extra.phone) ?? undefined;
     if (info?.missing.includes("colonia") && !colonia)
       local.colonia = info?.colonias.length
         ? "Elige tu colonia de la lista."
@@ -184,14 +184,14 @@ export default function PersonalEnvio({ token }: { token: string }) {
       if (info.streetNeedsNumber) {
         if (!houseNumber(extra.streetNumber))
           local.street = "Escribe solo el número de tu casa (ej. 25 o 88A), o toca «Mi casa no tiene número».";
-      } else if (streetIncomplete(extra.street))
-        local.street =
-          "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
+      } else {
+        const street = streetProblem(extra.street);
+        if (street) local.street = street.name ?? street.number;
+      }
     }
     if (info?.missing.includes("email")) {
-      if (!extra.email.trim()) local.email = "Escribe tu correo.";
-      else if (!EMAIL_RE.test(extra.email.trim()))
-        local.email = "Revisa el correo.";
+      const email = emailProblem(extra.email);
+      if (email) local.email = email;
     }
     setErrors(local);
     if (Object.keys(local).length)
@@ -210,22 +210,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
   };
 
   const review = () => {
-    const local: AddressFieldErrors = {};
-    const a = address;
-    if (a.recipientName.trim().length < 3)
-      local.recipientName = "Escribe el nombre completo de quien recibe.";
-    if (normalizePhone(a.phone).length !== 10)
-      local.phone = "El teléfono debe tener 10 dígitos.";
-    if (!a.email.trim()) local.email = "Escribe tu correo.";
-    else if (!EMAIL_RE.test(a.email.trim())) local.email = "Revisa el correo.";
-    if (a.postalCode.length !== 5)
-      local.postalCode = "El código postal tiene 5 dígitos.";
-    if (!a.state.trim()) local.state = "Falta el estado.";
-    if (!a.city.trim()) local.city = "Falta la ciudad o municipio.";
-    if (!a.colonia.trim()) local.colonia = "Falta la colonia.";
-    if (streetIncomplete(a.street))
-      local.street =
-        "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
+    const local: AddressFieldErrors = checkBuyerAddress(address);
     setErrors(local);
     if (Object.keys(local).length)
       return setError("Revisa los campos marcados.");
@@ -442,20 +427,13 @@ export default function PersonalEnvio({ token }: { token: string }) {
               </div>
             </Field>
           ) : info.missing.includes("street") ? (
-            <Field
-              wide
-              label="Calle y número exterior"
-              hint="En tu pedido de Palmstreet tu calle no trae el número de tu casa. Escríbela completa; si no tiene número, pon «S/N»."
+            <StreetInputs
+              value={extra.street}
+              onChange={(street) => setExtra((prev) => ({ ...prev, street }))}
               error={errors.street}
-            >
-              <input
-                value={extra.street}
-                onChange={(e) => setExtra({ ...extra, street: e.target.value })}
-                autoComplete="address-line1"
-                placeholder="Av. Revolución 1234"
-                className={cn(fieldCls, errors.street && fieldErrorCls)}
-              />
-            </Field>
+              onError={(street) => setErrors((prev) => ({ ...prev, street }))}
+              hint="Tu calle de Palmstreet no trae el número: escríbela aquí con su número."
+            />
           ) : null}
           {info.missing.includes("phone") ? (
             <Field
@@ -463,13 +441,11 @@ export default function PersonalEnvio({ token }: { token: string }) {
               hint="La paquetería te llama si no encuentra tu casa."
               error={errors.phone}
             >
-              <input
+              <PhoneInput
                 value={extra.phone}
-                onChange={(e) => setExtra({ ...extra, phone: e.target.value })}
-                inputMode="tel"
-                autoComplete="tel-national"
-                placeholder="55 1234 5678"
-                className={cn(fieldCls, errors.phone && fieldErrorCls)}
+                onChange={(phone) => setExtra((prev) => ({ ...prev, phone }))}
+                error={errors.phone}
+                onError={(phone) => setErrors((prev) => ({ ...prev, phone }))}
               />
             </Field>
           ) : null}
@@ -479,14 +455,11 @@ export default function PersonalEnvio({ token }: { token: string }) {
               hint="Para avisarte de tu envío."
               error={errors.email}
             >
-              <input
+              <EmailInput
                 value={extra.email}
-                onChange={(e) => setExtra({ ...extra, email: e.target.value })}
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                placeholder="tucorreo@gmail.com"
-                className={cn(fieldCls, errors.email && fieldErrorCls)}
+                onChange={(email) => setExtra((prev) => ({ ...prev, email }))}
+                error={errors.email}
+                onError={(email) => setErrors((prev) => ({ ...prev, email }))}
               />
             </Field>
           ) : null}

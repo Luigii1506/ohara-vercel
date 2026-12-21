@@ -17,7 +17,7 @@ export function SectionDivider({
 }) {
   return (
     <div className={cn("relative flex items-center justify-center", className)} role="separator" aria-label={label}>
-      <span className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-oh-line" aria-hidden />
+      <span data-divider-line className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-oh-line" aria-hidden />
       <span
         className={cn(
           "relative inline-flex items-center gap-2 rounded-full border border-oh-line px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-oh-subtle",

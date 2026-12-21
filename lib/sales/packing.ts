@@ -3,7 +3,7 @@
  * Lo del stream se vende y se prepara en el momento (por fuera): aquí es solo informativo y queda listo para la guía,
  * así que nunca está «por empacar». Puro (sin BD): lo usan el panel y el servidor.
  */
-export type PackingChannel = "stream" | "mystery" | "folder";
+export type PackingChannel = "stream" | "mystery" | "folder" | "reward";
 
 export const tracksPacking = (channel: PackingChannel) => channel !== "stream";
 

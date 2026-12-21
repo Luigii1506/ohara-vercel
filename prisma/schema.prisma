@@ -2791,3 +2791,89 @@ model RankingMomentSettings {
   history   Json?
   updatedAt DateTime @updatedAt
 }
+
+/// Perfil (/perfil): vincular la cuenta web con la de Palmstreet. La persona pide el vínculo con su sesión, le sale
+/// un código de un solo uso y lo escribe en el chat del live («!cuenta 123456») DESDE esa cuenta de Palmstreet.
+/// Solo así se vincula (lib/profile/link.ts): nadie toma el usuario de otro por buscarlo.
+model AccountLinkRequest {
+  id        Int       @id @default(autoincrement())
+  /// Cuenta web (User.id) que lo pidió.
+  userId    Int
+  platform  String    @default("palmstreet")
+  /// viewerKey de Palmstreet (userId, o `name:<usuario>`): solo un mensaje de esa cuenta lo confirma.
+  viewerKey String
+  username  String
+  avatarUrl String?
+  /// 6 dígitos. Se puede volver a enseñar: solo sirve escrito desde esa cuenta.
+  code      String
+  /// PENDING | LINKED | CANCELLED
+  status    String    @default("PENDING")
+  expiresAt DateTime
+  linkedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, status])
+  @@index([viewerKey, status])
+  @@index([code, status])
+}
+
+/// Berries (puntos de Ohara, lib/berries): cada movimiento es una fila y el saldo es la suma (como un estado de cuenta).
+/// `sourceKey` único = nunca se da dos veces lo mismo. `availableAt` futuro = «en camino» (compras: por si se cancelan).
+model BerryEntry {
+  id          Int      @id @default(autoincrement())
+  customerId  Int
+  /// Con signo: + gana, − gasta o se le quita.
+  amount      Int
+  /// purchase | purchase_void | link | address | daily | daily_streak | live | live_streak | redeem | refund | adjust
+  kind        String
+  sourceKey   String   @unique
+  label       String
+  availableAt DateTime @default(now())
+  meta        Json?
+  createdAt   DateTime @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([customerId, kind])
+}
+
+/// Premios de la tienda de canje (/canje): los da de alta el dueño en Studio → Berries.
+model BerryReward {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  imageUrl    String?
+  /// Cuántos Berries cuesta.
+  cost        Int
+  /// Cuántos quedan; null = sin límite.
+  stock       Int?
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([active, sortOrder])
+}
+
+/// Un canje: descuenta los Berries al instante (BerryEntry `redeem:<id>`) y entra a Pedidos → Empaque como venta
+/// `reward:<id>`. Cancelado = se le regresan (`refund:<id>`) y vuelve la existencia.
+model BerryRedemption {
+  id          Int       @id @default(autoincrement())
+  rewardId    Int
+  customerId  Int
+  /// Identidad con la que se agrupa en Ventas/Pedidos (Palmstreet primero; si no, la cuenta web).
+  buyerKey    String
+  userId      Int?
+  /// Copia del premio al canjear (si luego lo editas, el canje no cambia).
+  name        String
+  imageUrl    String?
+  cost        Int
+  /// ACTIVE | CANCELLED
+  status      String    @default("ACTIVE")
+  cancelledAt DateTime?
+  cancelReason String?
+  createdAt   DateTime  @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@index([buyerKey])
+}

@@ -510,6 +510,7 @@ const formatTip = (amount: number) =>
 
 export function ShoutoutCard({ shoutout, className = "" }: { shoutout: LiveOverlayShoutout; className?: string }) {
   if (shoutout.kind === "trade") return <TradeBanner shoutout={shoutout} className={className} />;
+  if (shoutout.kind === "link") return <LinkBanner shoutout={shoutout} className={className} />;
   const sub = shoutout.kind === "sub";
   return (
     // Centrada en la zona segura, igual que los avisos de la fila.
@@ -613,6 +614,45 @@ function TradeBanner({ shoutout, className = "" }: { shoutout: LiveOverlayShouto
             className="h-[64px] w-auto shrink-0 rounded-[5px] border-2 object-cover"
             style={{ borderColor: PALM.white }}
           />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Vinculó su Palmstreet con «!cuenta» (/perfil): franja chica arriba de la zona segura con los Berries que ganó. */
+function LinkBanner({ shoutout, className = "" }: { shoutout: LiveOverlayShoutout; className?: string }) {
+  return (
+    <div
+      className={`${className} pointer-events-none absolute z-[56] flex justify-center`}
+      style={{ left: SAFE_ZONE.left, top: SAFE_ZONE.top + 8, width: SAFE_ZONE.width }}
+    >
+      <div
+        key={shoutout.id}
+        className="flex max-w-full items-center gap-3 rounded-[20px] border-[4px] py-2 pl-2 pr-4"
+        style={{
+          background: PALM.ink,
+          borderColor: PALM.ink,
+          boxShadow: stickerShadow(6),
+          animation: `overlay-queue-announce ${LIVE_OVERLAY_SHOUTOUT_MS}ms cubic-bezier(0.34,1.4,0.5,1) forwards`,
+        }}
+      >
+        <QueueAvatar item={shoutout} size={50} ring={VIP} />
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-[14px] uppercase leading-none tracking-wide" style={{ color: PALM.lime }}>
+            🔗 ¡Cuenta vinculada!
+          </span>
+          <span className="max-w-[300px] truncate text-[22px] leading-none" style={{ color: PALM.white, ...outlinedText(2, 2) }}>
+            {handle(shoutout.username)}
+          </span>
+        </div>
+        {shoutout.amount ? (
+          <span
+            className="shrink-0 -skew-x-6 rounded-xl border-[3px] px-2.5 py-1 text-[24px] leading-none tabular-nums"
+            style={{ background: VIP, color: PALM.ink, borderColor: PALM.white }}
+          >
+            +{shoutout.amount.toLocaleString("es-MX")} ฿
+          </span>
         ) : null}
       </div>
     </div>

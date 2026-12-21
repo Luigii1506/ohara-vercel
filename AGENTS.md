@@ -385,6 +385,44 @@ carpeta.
 
 ---
 
+## 🪙 Perfil y Berries (`/perfil`, con sesión)
+
+Dueño 2026-12-21: perfil de cada cliente (foto, título Rey/Yonko/VIP, números, mejores cartas, compras) + **Berries (฿)**,
+los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «Recompensa» tipo cartel). Menú: More → Mi perfil.
+
+- **Vincular Palmstreet** (`lib/profile/link.ts`, `AccountLinkRequest`): usuario EXACTO (sin lista de usuarios) → «¿eres tú?»
+  → código de 6 dígitos, un solo uso, 20 min → lo escribe en el chat del live: **`!cuenta 123456`** (procesador en `ingest.ts`;
+  nunca llega a Muse). Solo vale si lo escribe ESA cuenta de Palmstreet (`viewerKeyOf` del autor = el del pedido): verlo en
+  el chat no le sirve a nadie más. Vincular = `mergeCustomers` (cuenta web → cliente de Palmstreet) + `unifyPalmstreetNames`.
+  Una cuenta de Palmstreet con UNA cuenta web. La página revisa cada 4 s mientras espera. Sin SMS (decisión: cuesta y el
+  teléfono del export puede venir mal).
+- **Berries** (`lib/berries/rules.ts` puro + `lib/berries/index.ts`; `BerryEntry` = estado de cuenta, saldo = suma, `sourceKey`
+  único = nunca dos veces lo mismo; `mergeCustomers` las mueve). 1 Berry = $0.10 MXN. Compras (live, Mystery, carpetas) VIP 5 % /
+  demás 2.5 %, «en camino» 7 días (`availableAt`), desde el 21 nov 2026; venta que desaparece (cancelada/reembolsada) =
+  `void:` que las quita. Vincular +200 (también a quien el dueño ya había unido a mano), dirección +150 (botón «Reclamar»),
+  diario +10 con bono a los 3/7/14/30 días, escribir en el chat de un live +15 con bono a 3/5/10 lives seguidos (desde el
+  21 dic; lives con < 10 mensajes no cuentan). Diario y lives SOLO con Palmstreet vinculado. Se sincroniza al abrir el perfil
+  (`getMyProfile`, `GET /api/perfil`; `POST` ops `find | link | link_cancel | daily | address | avatar | redeem`).
+- Lo que el perfil NO enseña: notas del dueño ni el perfil de Muse («carrilla», «no tocar»). Foto: la de Google o la de
+  Palmstreet (`Customer.avatarUrl`).
+- **Canje** (`/canje`, público; `lib/berries/rewards.ts`, `BerryReward` + `BerryRedemption`; menú More → Canje de Berries y
+  botón dorado en la tarjeta «Recompensa»): cualquiera ve los premios; canjear pide sesión + Palmstreet vinculado. Canjear
+  (`op: redeem`) va en transacción con candado por persona (`pg_advisory_xact_lock`) y `FOR UPDATE` del premio: valida activo,
+  existencia y saldo DISPONIBLE (lo «en camino» no cuenta), crea el canje + `redeem:<id>` (−costo) y baja la existencia.
+  El canje entra a **Pedidos → Empaque** como venta `reward:<id>` (canal «Canje», sin monto en pesos, `buyerKey` = su cuenta
+  de Palmstreet); empacar/enviar igual que Mystery y Carpeta. NO cuenta como compra (ni Berries, ni números del perfil).
+  «Tus canjes» en /canje: Preparando · Empacado · Enviado (+ guía) · Cancelado.
+- **Studio → Berries** (`/studio/berries`, `components/berries/BerriesStudioClient.tsx`, `/api/admin/berries`): **Canjes**
+  (chips por etapa; «Cancelar» con razón = `refund:<id>` +costo y regresa la existencia; no si ya se envió) · **Premios**
+  (crear, editar se guarda solo, prender/apagar, borrar solo si nadie lo canjeó) · **Saldos** (totales, quién tiene más,
+  «Dar o quitar» con razón = `adjust:<uuid>`, la razón la ve el cliente). Una devolución no cuenta como «dado».
+- **Ficha del cliente** (Studio → Clientes): tarjeta «Berries» de solo lectura (saldo, en camino, últimos movimientos).
+- **Overlay**: al vincular con `!cuenta` sale una franja chica «🔗 ¡Cuenta vinculada! @x +200 ฿» (`announceShoutout`
+  `kind: "link"` → `LinkBanner` en `scenes/OrderQueue.tsx`, en cola con los agradecimientos).
+- **Caducidad**: 12 meses sin NINGÚN movimiento = se vence el saldo (`expireIfInactive`, al abrir el perfil; `expire:`).
+
+---
+
 ## 👑 Ranking de la semana (`/tienda#ranking`)
 
 Los que más compraron de lunes a domingo (hora de México) con títulos de One Piece (dueño 2026-12-19): 1.º **Rey de los

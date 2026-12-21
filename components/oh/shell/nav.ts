@@ -31,6 +31,8 @@ export const PRIMARY_NAV: NavItem[] = [
 
 /** Lo que va en «Más» (celular) y en el menú de la cuenta (escritorio). */
 export const MORE_NAV: { href: string; label: string; hint: string }[] = [
+  { href: "/perfil", label: "Mi perfil", hint: "Tus Berries, compras y números" },
+  { href: "/canje", label: "Canje de Berries", hint: "Cambia tus Berries por premios" },
   { href: "/compras", label: "Mis compras", hint: "Lo que compraste en nuestras carpetas" },
   { href: "/intercambios", label: "Intercambios", hint: "Dale cartas a alguien del live" },
   { href: "/envio", label: "Mi dirección", hint: "Para enviarte por J&T" },

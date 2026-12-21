@@ -580,8 +580,9 @@ export type LiveOverlayQueueAnnounce = {
  */
 export type LiveOverlayShoutout = {
   id: string;
-  /** trade = intercambio entre dos del chat (/intercambios o «!cambio»): franja chica, sin confeti. */
-  kind: "sub" | "tip" | "trade";
+  /** trade = intercambio entre dos del chat (/intercambios o «!cambio»): franja chica, sin confeti.
+   *  link = vinculó su Palmstreet con «!cuenta» (lib/profile/link.ts): franja chica con los Berries que ganó (`amount`). */
+  kind: "sub" | "tip" | "trade" | "link";
   username: string;
   avatarUrl: string | null;
   /** Propina (en la moneda del live; Palmstreet MX = pesos). */

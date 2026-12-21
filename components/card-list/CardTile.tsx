@@ -4,11 +4,17 @@ import React from "react";
 import { Check, Plus } from "lucide-react";
 import LazyImage from "@/components/LazyImage";
 import { cn } from "@/lib/utils";
+import { blockLabel, rarityStyle } from "@/components/card-list/rarity";
+import type { StandardStatus } from "@/lib/cards/legality";
 
 /**
  * Mosaico de carta Noir & Oro (docs/DESIGN_NOIR_ORO.md F2). Misma FORMA en celular y escritorio (solo cambia
  * de tamaño): arte con esquinas suaves, nombre, precio en mono oro y código. Escritorio: se levanta y le cruza
  * un brillo al pasar el mouse. Celular: se hunde al tocarla.
+ * Abajo a la izquierda del arte, GRANDE (dueño 2026-12-21: «que esté gritando»): la rareza con su color (C, UC, R, SR,
+ * SEC, L, P…) y el bloque en un círculo como el de la carta (1–5 o X); en rojo si ya no se juega.
+ * La que no se juega en Standard: el arte en gris (vuelve a color al pasar el mouse) y una banda en la esquina
+ * «Rotada» / «Baneada» (dueño 2026-12-21: «que se note que no son legales, vistoso y elegante»).
  */
 
 /** Etiqueta corta de la versión (AA, Manga, SP…) para la esquina del arte. */
@@ -32,6 +38,12 @@ export type CardTileProps = {
   code?: string | null;
   price?: string | null;
   tag?: string | null;
+  /** «Common», «Super Rare»… (se pinta su sigla con su color). */
+  rarity?: string | null;
+  /** `Card.regulationMark` (99 = Block X). */
+  block?: number | null;
+  /** ¿Se juega en Standard? «rotated» / «banned» = la carta sale marcada. */
+  status?: StandardStatus | null;
   priority?: boolean;
   imageSize?: React.ComponentProps<typeof LazyImage>["size"];
   inCollection?: boolean;
@@ -51,6 +63,9 @@ export const CardTile = React.memo(function CardTile({
   code,
   price,
   tag,
+  rarity,
+  block,
+  status,
   priority,
   imageSize,
   inCollection,
@@ -62,11 +77,12 @@ export const CardTile = React.memo(function CardTile({
   index,
   className,
 }: CardTileProps) {
+  const out = status === "rotated" || status === "banned";
   return (
     <div
       role="button"
       tabIndex={0}
-      aria-label={[name, code, price].filter(Boolean).join(" · ")}
+      aria-label={[name, code, price, status === "banned" ? "baneada" : status === "rotated" ? "rotada" : null].filter(Boolean).join(" · ")}
       onClick={onClick}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -91,15 +107,20 @@ export const CardTile = React.memo(function CardTile({
           src={src ?? undefined}
           fallbackSrc="/assets/images/backcard.webp"
           alt={name ?? code ?? "Carta"}
-          className="w-full"
+          className={cn(
+            "w-full transition-[filter,opacity] duration-300",
+            out && "opacity-75 grayscale-[0.85] group-hover:opacity-100 group-hover:grayscale-0",
+          )}
           priority={priority}
           size={imageSize}
         />
+        {out ? <OutRibbon banned={status === "banned"} /> : null}
         {tag ? (
           <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-oh-badge bg-oh-gold px-2 py-0.5 text-[10.5px] font-bold leading-4 text-oh-on-gold shadow-oh-xs">
             {tag}
           </span>
         ) : null}
+        <RarityBlock rarity={rarity} block={block} out={out} />
         {onToggleCollection ? (
           <button
             type="button"
@@ -130,3 +151,53 @@ export const CardTile = React.memo(function CardTile({
     </div>
   );
 });
+
+/** Rareza + bloque, abajo a la izquierda del arte. */
+function RarityBlock({ rarity, block, out }: { rarity?: string | null; block?: number | null; out?: boolean }) {
+  const style = rarityStyle(rarity);
+  const label = blockLabel(block);
+  if (!style && !label) return null;
+  return (
+    <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 md:bottom-2 md:left-2 md:gap-1.5">
+      {style ? (
+        <span
+          title={style.label}
+          className={cn(
+            "flex h-6 min-w-6 items-center justify-center rounded-oh-badge px-1.5 text-xs font-black leading-none tracking-wide shadow-[0_2px_6px_rgb(0_0_0/0.45)] ring-2 ring-white md:h-7 md:min-w-7 md:px-2 md:text-[13px]",
+            style.className,
+          )}
+        >
+          {style.short}
+        </span>
+      ) : null}
+      {label ? (
+        <span
+          title={out ? `Bloque ${label} · ya no se juega en Standard` : `Bloque ${label}`}
+          className={cn(
+            "flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-black leading-none shadow-[0_2px_6px_rgb(0_0_0/0.45)] ring-2 ring-white md:h-7 md:px-2.5 md:text-[12px] md:uppercase md:tracking-wide",
+            out ? "bg-red-600 text-white" : "bg-neutral-900 text-white",
+          )}
+        >
+          <span className="hidden md:inline">Bloque&nbsp;</span>
+          {label}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** Banda diagonal en la esquina de arriba a la derecha: «Rotada» (rojo vino) o «Baneada» (negro con filo rojo). */
+function OutRibbon({ banned }: { banned: boolean }) {
+  return (
+    <span aria-hidden className="pointer-events-none absolute right-0 top-0 h-20 w-20 overflow-hidden md:h-24 md:w-24">
+      <span
+        className={cn(
+          "absolute right-[-30px] top-[16px] w-[120px] rotate-45 py-[3px] text-center text-[9px] font-black uppercase leading-none tracking-[0.18em] text-white shadow-[0_2px_8px_rgb(0_0_0/0.45)] md:right-[-34px] md:top-[20px] md:w-[140px] md:py-1 md:text-[10.5px]",
+          banned ? "border-y border-red-500 bg-neutral-950" : "bg-red-700",
+        )}
+      >
+        {banned ? "Baneada" : "Rotada"}
+      </span>
+    </span>
+  );
+}

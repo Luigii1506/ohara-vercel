@@ -37,6 +37,8 @@ export type CardData = {
   category: string;
   life?: string | null;
   rarity?: string;
+  /** Bloque de la carta (99 = Block X); ver lib/cards/legality.ts. */
+  regulationMark?: number | null;
   set: string;
   illustrator?: string | null;
   alternateArt?: string | null;

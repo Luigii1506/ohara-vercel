@@ -795,6 +795,7 @@ const buildAlternateSelect = (includeRelations: boolean) => ({
   alternateArt: true,
   disclaimer: true,
   rarity: true,
+  regulationMark: true,
   illustrator: true,
   attribute: true,
   cost: true,

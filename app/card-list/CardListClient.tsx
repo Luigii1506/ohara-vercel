@@ -86,6 +86,7 @@ import {
   type CardFilterValues,
 } from "@/components/oh/cardFilters";
 import { CardTile, versionTag } from "@/components/card-list/CardTile";
+import { standardStatus } from "@/lib/cards/legality";
 import CardPreviewDialog from "@/components/deckbuilder/CardPreviewDialog";
 import VirtualizedCardGrid from "@/components/VirtualizedCardGrid";
 import {
@@ -390,7 +391,7 @@ const CardListClient = ({
   const [selectedBlocks, setSelectedBlocks] = useState<string[]>(
     getArrayParam("blocks", (initialFilters.regulationMarks ?? []).map(String))
   );
-  // Arranca en «solo lo que se juega» (page.tsx lo decide: `?standardLegal=false` = todas).
+  // «Solo legales» (interruptor en la fila de filtros). Apagado = todas, las que no se juegan van marcadas.
   const [standardLegalOnly, setStandardLegalOnly] = useState<boolean>(initialFilters.standardLegal === true);
   const [selectedCosts, setSelectedCosts] = useState<string[]>(
     getArrayParam("costs", initialFilters.costs ?? [])
@@ -1793,6 +1794,9 @@ const CardListClient = ({
                                 code={card.code}
                                 price={value !== null ? formatCurrency(value, item.priceCurrency) : null}
                                 tag={isAlt ? versionTag(item.alternateArt) : null}
+                                rarity={item.rarity || card.rarity}
+                                block={card.regulationMark}
+                                status={standardStatus(card.code, card.regulationMark)}
                                 priority={globalIndex < priorityLimit}
                                 imageSize={imageSize}
                                 index={globalIndex}

@@ -127,6 +127,7 @@ export function Segmented<T extends string>({
   size = "md",
   ariaLabel,
   className,
+  onBar,
 }: {
   options: SegmentOption<T>[];
   value: T;
@@ -135,12 +136,14 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
   ariaLabel: string;
   className?: string;
+  /** Sobre la banda azul marino. */
+  onBar?: boolean;
 }) {
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={cn("inline-flex gap-1 rounded-oh-control bg-oh-muted p-1", full && "flex w-full", className)}
+      className={cn("inline-flex gap-1 rounded-oh-control p-1", onBar ? "bg-white/10" : "bg-oh-muted", full && "flex w-full", className)}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -155,7 +158,13 @@ export function Segmented<T extends string>({
               "oh-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
               size === "md" ? "h-10 px-4 text-sm" : "h-8 px-3 text-[13px]",
               full && "flex-1",
-              active ? "bg-oh-surface text-oh-heading shadow-oh-xs" : "text-oh-subtle hover:text-oh-ink",
+              onBar
+                ? active
+                  ? "bg-oh-on-bar text-oh-navy shadow-oh-xs"
+                  : "text-oh-bar-subtle hover:text-oh-on-bar"
+                : active
+                  ? "bg-oh-surface text-oh-heading shadow-oh-xs"
+                  : "text-oh-subtle hover:text-oh-ink",
             )}
           >
             {option.label}

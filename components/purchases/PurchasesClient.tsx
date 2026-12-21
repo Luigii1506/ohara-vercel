@@ -224,7 +224,7 @@ export default function PurchasesClient() {
         </div>
       </ShopHero>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 pt-6 md:gap-6 md:px-8 md:pt-8">
+      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 pt-3 md:gap-6 md:px-8 md:pt-4">
         {(loadingMine && !searched) || searching ? (
           <Skeleton />
         ) : searched && !searched.result ? (

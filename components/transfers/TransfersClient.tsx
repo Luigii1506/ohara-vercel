@@ -202,7 +202,7 @@ export default function TransfersClient() {
           ))}
         </div>
       ) : status !== "authenticated" ? (
-        <main className="px-4 pt-8 md:px-8 md:pt-10">
+        <main className="px-4 pt-4 md:px-8 md:pt-6">
           <LoginGate
             callbackUrl="/intercambios"
             title="Inicia sesión para intercambiar"
@@ -215,12 +215,12 @@ export default function TransfersClient() {
           />
         </main>
       ) : tab === "mine" ? (
-        <main className="mx-auto grid max-w-7xl gap-10 px-4 pt-6 md:grid-cols-2 md:items-start md:gap-8 md:px-8 md:pt-8">
+        <main className="mx-auto grid max-w-7xl gap-10 px-4 pt-3 md:grid-cols-2 md:items-start md:gap-8 md:px-8 md:pt-4">
           <History title="Las que diste" empty="Todavía no le das cartas a nadie." rows={mine?.sent ?? null} side="sent" onCancel={cancel} />
           <History title="Las que te dieron" empty="Nadie te ha dado cartas todavía." rows={mine?.received ?? null} side="received" />
         </main>
       ) : (
-        <main className="mx-auto grid max-w-7xl gap-5 px-4 pt-5 md:grid-cols-[minmax(0,1fr)_320px] md:gap-6 md:px-8 md:pt-8 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <main className="mx-auto grid max-w-7xl gap-5 px-4 pt-3 md:grid-cols-[minmax(0,1fr)_320px] md:gap-6 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_380px]">
           {done ? <DoneBanner transfer={done} onClose={() => setDone(null)} onSeeMine={() => setTab("mine")} /> : null}
           <TransferCatalog selected={picked} onAdd={add} onSetQty={setQty} />
 

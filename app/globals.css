@@ -1129,20 +1129,21 @@ input[type="number"] {
 }
 
 /* ── Tema Ohara: web pública (docs/diseno.md, dueño 2026-12-20) ──
-   Azul marino #102642 (navegación, identidad, acción principal) · crema #F3EFE4 (fondo) · dorado #E9B83F (solo lo
+   Azul marino #102642 (navegación, identidad, acción principal) · gris azulado suave #F4F6F9 (fondo = la «hoja»; el
+   crema #F3EFE4 se quitó el 2026-12-21, dueño: «mismo diseño en todas») · dorado #E9B83F (solo lo
    comercial y detalles) · blanco (tarjetas, tablas) · carbón #20252D (texto). Claro en :root; oscuro con
    data-theme="noche" en <html>. Canales RGB para la opacidad de Tailwind (bg-oh-gold/20). Los nombres `gold-ink`
    y `gold-soft` se quedaron por compatibilidad: `gold-ink` = texto de énfasis (azul marino en claro, el dorado NO
    se lee como texto sobre crema/blanco) y `gold-soft` = fondo dorado suave. Studio usa su propio sistema (--st-*). */
 @layer base {
   :root {
-    --oh-bg: 243 239 228;
+    --oh-bg: 244 246 249;
     --oh-surface: 255 255 255;
     --oh-raised: 255 255 255;
-    --oh-muted: 236 231 219;
-    --oh-border: 227 222 211;
-    --oh-border-strong: 217 213 204;
-    /* Bandas frías (dueño 2026-12-21, Mi perfil): banda alterna gris azulado + línea fina. */
+    --oh-muted: 235 239 244;
+    --oh-border: 226 232 240;
+    --oh-border-strong: 209 216 226;
+    /* Tonos fríos de apoyo (dueño 2026-12-21): `page` blanco, `band` = el gris de la hoja, `line` = raya fina. */
     --oh-page: 255 255 255;
     --oh-band: 244 246 249;
     --oh-line: 226 232 240;
@@ -1275,8 +1276,8 @@ input[type="number"] {
       transition: translate 0.3s var(--oh-ease), box-shadow 0.3s var(--oh-ease), border-color 0.3s;
     }
     .oh-lift:hover {
-      translate: 0 -2px;
-      box-shadow: 0 6px 18px -8px rgb(var(--oh-shadow) / 0.18);
+      translate: 0 -3px;
+      box-shadow: 0 12px 26px -14px rgb(var(--oh-shadow) / 0.28);
     }
     :root[data-theme="noche"] .oh-lift:hover {
       border-color: rgb(var(--oh-border-strong));
@@ -1300,9 +1301,36 @@ input[type="number"] {
     position: relative;
     overflow: hidden;
   }
+  /* Resplandor del encabezado azul (BandGlow): se mueve MUY lento (22–28 s). */
+  .oh-glow {
+    animation: oh-drift 22s ease-in-out infinite alternate;
+  }
+  .oh-glow-b {
+    animation-duration: 28s;
+    animation-direction: alternate-reverse;
+  }
+  /* Aparecer al llegar con el scroll (dueño 2026-12-21: «animaciones premium inteligentes»): solo CSS, sin JS.
+     El navegador lo ata al scroll (animation-timeline: view()); donde no existe, el bloque simplemente ya está.
+     Lo que ya se ve al cargar no se anima (entra con oh-rise). Poner en secciones, NO en cada tarjeta de una lista larga. */
+  @supports (animation-timeline: view()) {
+    .oh-reveal {
+      animation: oh-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 40%;
+    }
+  }
+  /* Barra fija (buscador + filtros) sobre la hoja: sin raya; al bajar le sale una sombra suave (solo CSS, atada al
+     scroll de su contenedor). Donde el navegador no lo soporta, se queda limpia. */
+  @supports (animation-timeline: scroll()) {
+    .oh-sticky-bar {
+      animation: oh-stuck linear both;
+      animation-timeline: scroll(nearest);
+      animation-range: 0 48px;
+    }
+  }
   /* Esqueleto que brilla. */
   .oh-skeleton {
-    background: linear-gradient(90deg, rgb(var(--oh-muted)) 0%, rgb(var(--oh-gold) / 0.12) 50%, rgb(var(--oh-muted)) 100%);
+    background: linear-gradient(90deg, rgb(var(--oh-muted)) 0%, rgb(var(--oh-surface) / 0.85) 50%, rgb(var(--oh-muted)) 100%);
     background-size: 200% 100%;
     animation: oh-shimmer 1.4s ease-in-out infinite;
   }
@@ -1380,12 +1408,24 @@ input[type="number"] {
     from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     to { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
   }
+  @keyframes oh-drift {
+    from { translate: 0 0; scale: 1; }
+    to { translate: 70px 30px; scale: 1.12; }
+  }
+  @keyframes oh-reveal {
+    from { opacity: 0; translate: 0 28px; }
+    to { opacity: 1; translate: none; }
+  }
+  @keyframes oh-stuck {
+    from { box-shadow: 0 0 0 0 rgb(var(--oh-shadow) / 0); }
+    to { box-shadow: 0 10px 20px -16px rgb(var(--oh-shadow) / 0.45); }
+  }
   @keyframes oh-pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.35; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .oh-rise, .oh-fade, .oh-sheet, .oh-dialog, .oh-overlay, .oh-live-dot, .oh-skeleton,
+    .oh-rise, .oh-fade, .oh-sheet, .oh-dialog, .oh-overlay, .oh-live-dot, .oh-skeleton, .oh-glow, .oh-reveal,
     .oh-sheet[data-state], .oh-dialog[data-state], .oh-overlay[data-state] {
       animation: none !important;
     }

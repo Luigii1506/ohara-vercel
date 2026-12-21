@@ -87,7 +87,7 @@ export default function MasterSetsListClient({ initialPage, search, region, pric
       />
       <div className="mx-auto flex w-full max-w-7xl flex-col px-4 pb-24 md:px-8">
       {/* Buscador + Filtros (la barra de toda la web) y lo filtrado; se queda arriba al bajar. Fondo sólido. */}
-      <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-3 border-b border-oh-border bg-oh-bg px-4 py-3 md:-mx-8 md:px-8">
+      <div className="sticky top-0 z-20 -mx-4 oh-sticky-bar flex flex-col gap-3 bg-oh-bg px-4 py-3 md:-mx-8 md:px-8">
         <SearchFilterBar
           value={search}
           onChange={(value) => set({ search: value.trim() })}

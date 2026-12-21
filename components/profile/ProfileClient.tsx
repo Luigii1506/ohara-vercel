@@ -40,7 +40,7 @@ import {
   formatBerries,
 } from "@/lib/berries/rules";
 import { HelpButton, HelpSheet, LoginGate, ShopShell, type HelpContent } from "@/components/shop/kit";
-import { Badge, Button, DisplayTitle, ResponsiveModal, SectionDivider, Skeleton } from "@/components/oh";
+import { Badge, BandGlow, Button, DisplayTitle, PageSheet, ResponsiveModal, SheetCap, Skeleton } from "@/components/oh";
 import { Party, post, useCountUp, type Celebration } from "@/components/profile/kit";
 
 /**
@@ -219,7 +219,7 @@ export default function ProfileClient() {
   }
 
   return (
-    <ShopShell className={profile ? "bg-oh-page" : undefined}>
+    <ShopShell>
       <style dangerouslySetInnerHTML={{ __html: PF_CSS }} />
       {profile ? (
         <>
@@ -341,8 +341,8 @@ export default function ProfileClient() {
 function ProfileSkeleton() {
   return (
     <>
-      <section className="border-t border-white/10 bg-oh-bar">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-10 pt-8 md:px-8 md:pb-14 md:pt-12 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <section className="relative border-t border-white/10 bg-oh-bar">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-[60px] pt-8 md:px-8 md:pb-[84px] md:pt-12 lg:grid-cols-[minmax(0,1fr)_400px]">
           <div className="flex items-center gap-5">
             <div className="h-24 w-24 animate-pulse rounded-full bg-white/10" />
             <div className="flex flex-col gap-3">
@@ -352,8 +352,9 @@ function ProfileSkeleton() {
           </div>
           <div className="h-[300px] animate-pulse rounded-oh-card bg-white/10" />
         </div>
+        <SheetCap />
       </section>
-      <main className="mx-auto grid max-w-7xl gap-4 px-4 pt-10 md:grid-cols-4 md:px-8">
+      <main className="mx-auto grid max-w-7xl gap-4 px-4 pt-4 md:grid-cols-4 md:px-8">
         {[0, 1, 2, 3].map((i) => (
           <Skeleton key={i} className="h-40 rounded-oh-card" />
         ))}
@@ -430,22 +431,15 @@ function Hero({
   if (profile.birthday) facts.push({ icon: Cake, text: `Cumple ${profile.birthday.day} ${MONTHS[profile.birthday.month - 1]}` });
 
   return (
-    // Banda azul COMPACTA (dueño 2026-12-21): la tarjeta «Recompensa» sobresale del borde de abajo y descansa en el
-    // blanco. Cómo: la tarjeta lleva margen negativo abajo (H) y el contenedor blanco reserva lo que cuelga (H − P,
-    // P = padding de abajo del azul): nunca se encima con «Gana Berries» y ningún texto blanco queda fuera del azul
-    // (solo la tarjeta, que es blanca, cuelga). Celular: H 96 px, P 32 px → cuelga 64 px. Escritorio: H 112 px,
-    // P 32 px → cuelga 80 px: lo justo para que flote sin dejar un hueco blanco bajo la foto (dueño 2026-12-21).
-    // Noche: la página es más oscura que el azul y una raya dorada marca el corte (si no, azul y fondo se confundían).
-    <div className="bg-oh-page pb-16 lg:pb-20">
+    // Banda azul COMPACTA (dueño 2026-12-21): la tarjeta «Recompensa» sobresale del borde de abajo y descansa sobre la
+    // hoja (`PageSheet hang`). La tarjeta lleva margen negativo (H) y la hoja, que sube 20/28 px sobre el azul, reserva
+    // lo que cuelga: nunca se encima con «Gana Berries». Celular: H 96 px, P 32 px → cuelga 64 px. Escritorio: H 112 px.
     <section
-      className="relative border-t border-white/10 bg-oh-bar text-oh-on-bar [[data-theme=noche]_&]:border-b [[data-theme=noche]_&]:border-b-oh-gold/40"
+      className="relative border-t border-white/10 bg-oh-bar text-oh-on-bar"
       aria-labelledby="perfil-title"
     >
       {/* Resplandor dorado muy lento detrás de la identidad (decorativo; en su propia capa para no recortar la tarjeta). */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="pf-glow absolute -left-32 -top-40 h-[460px] w-[460px] rounded-full bg-[radial-gradient(circle,rgb(var(--oh-gold)/0.16),transparent_62%)]" />
-        <div className="pf-glow pf-glow-b absolute -right-40 -bottom-56 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,rgb(255_255_255/0.06),transparent_60%)]" />
-      </div>
+      <BandGlow />
       <div className="relative mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-8 pt-6 md:px-8 md:pt-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center lg:gap-12 lg:pb-8 lg:pt-8">
         <div className="flex min-w-0 flex-col gap-5">
           <span className="oh-rise text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-gold">Mi perfil</span>
@@ -508,7 +502,6 @@ function Hero({
         </div>
       </div>
     </section>
-    </div>
   );
 }
 
@@ -918,44 +911,55 @@ function EarnTile({
 }) {
   return (
     <div className="oh-rise flex" style={rise(index)}>
+      {/* Celular: renglón (ícono a la izquierda) para que las 4 no ocupen media pantalla cada una. Desde sm: tarjeta. */}
       <div
         className={cn(
-          "pf-tile flex w-full flex-col gap-4 rounded-2xl border p-5",
+          "pf-tile flex w-full gap-3.5 rounded-2xl border p-4 sm:flex-col sm:gap-4 sm:p-5",
           done
             ? "border-oh-ok/25 bg-oh-ok-soft/60"
             : "border-oh-line bg-oh-surface shadow-oh-xs hover:border-oh-border-strong hover:shadow-oh-card",
         )}
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex shrink-0 items-start justify-between gap-3 sm:w-full">
           <span
             className={cn(
-              "pf-tile-icon flex h-11 w-11 items-center justify-center rounded-oh-control",
+              "pf-tile-icon flex h-10 w-10 items-center justify-center rounded-oh-control sm:h-11 sm:w-11",
               done ? "bg-oh-ok/15 text-oh-ok" : "bg-oh-gold-soft text-oh-gold-ink",
             )}
             aria-hidden
           >
             {done ? <Check className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
           </span>
-          {locked ? (
-            <Badge>
-              <Lock className="h-3 w-3" aria-hidden />
-              Vincula Palmstreet
+          {locked ? <LockedBadge className="hidden sm:inline-flex" /> : null}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
+          <div className="flex flex-col gap-0.5 sm:gap-1">
+            <div className="flex items-start justify-between gap-2">
+              <p className="block text-[15px] font-bold leading-snug text-oh-heading sm:text-[16px]">{title}</p>
+              {done ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-oh-ok sm:hidden" aria-label="Completado" /> : null}
+            </div>
+            <p className="block font-oh-display text-[19px] font-bold tabular-nums text-oh-gold-ink sm:text-[22px]">{reward}</p>
+          </div>
+          {locked ? <LockedBadge className="self-start sm:hidden" /> : null}
+          <div className="mt-auto flex flex-col gap-3 text-[14px] leading-relaxed text-oh-subtle">{children}</div>
+          {done ? (
+            <Badge tone="ok" className="hidden self-start border border-oh-ok/25 bg-oh-surface sm:inline-flex">
+              <Check className="h-3 w-3" aria-hidden />
+              Completado
             </Badge>
           ) : null}
         </div>
-        <div className="flex flex-col gap-1">
-          <p className="block text-[16px] font-bold leading-snug text-oh-heading">{title}</p>
-          <p className="block font-oh-display text-[22px] font-bold tabular-nums text-oh-gold-ink">{reward}</p>
-        </div>
-        <div className="mt-auto flex flex-col gap-3 text-[14px] leading-relaxed text-oh-subtle">{children}</div>
-        {done ? (
-          <Badge tone="ok" className="self-start border border-oh-ok/25 bg-oh-surface">
-            <Check className="h-3 w-3" aria-hidden />
-            Completado
-          </Badge>
-        ) : null}
       </div>
     </div>
+  );
+}
+
+function LockedBadge({ className }: { className?: string }) {
+  return (
+    <Badge className={className}>
+      <Lock className="h-3 w-3" aria-hidden />
+      Vincula Palmstreet
+    </Badge>
   );
 }
 
@@ -1169,13 +1173,13 @@ function BestCards({ cards }: { cards: MyProfile["best"] }) {
           >
             <Link
               href="/mystery"
-              className="oh-press group flex aspect-[63/88] flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-oh-gold/40 bg-oh-gold-soft/40 p-3 text-center outline-none transition-colors hover:border-oh-gold/70 hover:bg-oh-gold-soft/70 focus-visible:ring-2 focus-visible:ring-oh-gold"
+              className="oh-press group flex aspect-[63/88] flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-oh-gold/50 bg-oh-surface p-3 text-center outline-none transition-colors hover:border-oh-gold hover:bg-oh-gold-soft/40 focus-visible:ring-2 focus-visible:ring-oh-gold"
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-oh-gold-soft text-oh-gold-ink transition-transform duration-500 group-hover:rotate-[20deg] group-hover:scale-110" aria-hidden>
                 <Sparkles className="h-5 w-5" />
               </span>
               <span className="text-[13px] font-bold leading-snug text-oh-heading">¿Tu próximo hit?</span>
-              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-oh-gold-ink">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] font-semibold text-oh-gold-ink">
                 Ver Mystery
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
               </span>
@@ -1359,39 +1363,36 @@ function AvatarPicker({
 type ProfileBlock = { key: string; label: string; lead?: ReactNode; node: ReactNode };
 
 /**
- * Bandas a todo el ancho que se alternan (dueño 2026-12-21: «adiós beige»): blanca → gris azulado → blanca… Cada una
- * empieza con su `SectionDivider`. La primera va pegada a la portada (el blanco donde cuelga la tarjeta).
+ * Debajo de la portada, la hoja gris suave del estándar (`PageSheet`, dueño 2026-12-21) con las secciones encima: sin
+ * franjas ni separadores, cada una con su título y el mismo espacio entre ellas. `hang` = la tarjeta «Recompensa» cuelga.
  */
 function ProfileBands({ blocks }: { blocks: (ProfileBlock | null)[] }) {
   const shown = blocks.filter((block): block is ProfileBlock => Boolean(block));
   return (
-    <>
+    <PageSheet hang>
       {shown.map((block, i) => (
-        <RevealBand key={block.key} block={block} tone={i % 2 === 0 ? "page" : "band"} first={i === 0} last={i === shown.length - 1} />
+        <RevealBand key={block.key} block={block} first={i === 0} last={i === shown.length - 1} />
       ))}
-    </>
+    </PageSheet>
   );
 }
 
-/** Una banda: aparece suave al llegar a ella (lo de adentro sube y la línea del separador se dibuja desde el centro). */
-function RevealBand({ block, tone, first, last }: { block: ProfileBlock; tone: "page" | "band"; first: boolean; last: boolean }) {
-  const [ref, shown] = useReveal<HTMLDivElement>();
+/** Una sección: aparece suave al llegar a ella. Lo que separa una de otra es el ritmo (mismo espacio) y su título. */
+function RevealBand({ block, first, last }: { block: ProfileBlock; first: boolean; last: boolean }) {
+  const [ref, shown] = useReveal<HTMLElement>();
   return (
-    <div className={tone === "band" ? "bg-oh-band" : "bg-oh-page"}>
+    <section ref={ref} data-in={shown ? "true" : "false"} aria-label={block.label} className="pf-band">
       <div
-        ref={ref}
-        data-in={shown ? "true" : "false"}
         className={cn(
-          "pf-band mx-auto flex max-w-7xl flex-col gap-8 px-4 md:gap-10 md:px-8",
-          first ? "pt-4 md:pt-6" : "pt-12 md:pt-16",
-          last ? "pb-24" : "pb-12 md:pb-16",
+          "pf-band-in mx-auto flex max-w-7xl flex-col gap-6 px-4 md:px-8",
+          first ? "pt-2 md:pt-4" : "pt-12 md:pt-14",
+          last ? "pb-20 md:pb-24" : "",
         )}
       >
         {block.lead}
-        <SectionDivider label={block.label} on={tone} />
         {block.node}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -1429,18 +1430,13 @@ const PF_CSS = `
 /* ─── Movimiento «premium» (dueño 2026-12-21): pocas cosas, suaves, y nada con «reducir movimiento». ─── */
 
 /* Bandas: lo de adentro sube y aparece; la línea del separador se dibuja desde el centro; los .oh-rise esperan. */
-.pf-band > * { transition: opacity .7s var(--oh-ease), translate .8s var(--oh-ease); }
-.pf-band > :nth-child(2) { transition-delay: 70ms; }
-.pf-band > :nth-child(3) { transition-delay: 140ms; }
-.pf-band[data-in="false"] > * { opacity: 0; translate: 0 18px; }
+.pf-band-in > * { transition: opacity .7s var(--oh-ease), translate .8s var(--oh-ease); }
+.pf-band-in > :nth-child(2) { transition-delay: 70ms; }
+.pf-band-in > :nth-child(3) { transition-delay: 140ms; }
+.pf-band[data-in="false"] .pf-band-in > * { opacity: 0; translate: 0 18px; }
 .pf-band[data-in="false"] .oh-rise { animation-play-state: paused; }
-.pf-band [data-divider-line] { transition: scale 1.1s var(--oh-ease) .1s; }
-.pf-band[data-in="false"] [data-divider-line] { scale: 0 1; }
 
 /* Portada: resplandor que se mueve muy lento. */
-.pf-glow { animation: pf-drift 22s ease-in-out infinite alternate; }
-.pf-glow-b { animation-duration: 28s; animation-direction: alternate-reverse; }
-@keyframes pf-drift { from { translate: 0 0; scale: 1; } to { translate: 70px 30px; scale: 1.12; } }
 
 /* Inclinación 3D (useTilt) + luz dorada que sigue al mouse. */
 .pf-tilt { transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .7s var(--oh-ease); }
@@ -1470,7 +1466,7 @@ const PF_CSS = `
 
   /* Números y filas: se iluminan. */
   .pf-stat, .pf-row { transition: background-color .25s var(--oh-ease); }
-  .pf-stat:hover, .pf-row:hover { background-color: rgb(var(--oh-band)); }
+  .pf-stat:hover, .pf-row:hover { background-color: rgb(var(--oh-bg)); }
 
   /* Cartas: brillo holográfico (blanco → dorado) que cruza al pasar el mouse. */
   .pf-holo::after {
@@ -1483,8 +1479,8 @@ const PF_CSS = `
 @keyframes pf-coin { 0% { transform: rotateY(0); } 60% { transform: rotateY(380deg); } 100% { transform: rotateY(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .pf-flame svg, .pf-digit, .pf-pop, .pf-dot, .pf-glow { animation: none !important; }
-  .pf-band > *, .pf-band [data-divider-line] { transition: none !important; opacity: 1 !important; translate: none !important; scale: none !important; }
+  .pf-flame svg, .pf-digit, .pf-pop, .pf-dot { animation: none !important; }
+  .pf-band-in > * { transition: none !important; opacity: 1 !important; translate: none !important; scale: none !important; }
   .pf-tilt { transform: none !important; }
 }
 `;

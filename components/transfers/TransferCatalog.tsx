@@ -226,7 +226,7 @@ export default function TransferCatalog({
   return (
     <section className="flex min-w-0 flex-col gap-3">
       {/* Buscador + Filtros (la misma barra de /lists) y lo filtrado; se queda arriba al bajar. Fondo sólido. */}
-      <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-3 border-b border-oh-border bg-oh-bg px-4 py-3 md:mx-0 md:px-0">
+      <div className="sticky top-0 z-20 -mx-4 oh-sticky-bar flex flex-col gap-3 bg-oh-bg px-4 py-3 md:mx-0 md:px-0">
         <SearchFilterBar
           value={search}
           onChange={setSearch}
@@ -286,7 +286,7 @@ export default function TransferCatalog({
                   type="button"
                   onClick={() => onAdd(tile)}
                   className={cn(
-                    "oh-press block w-full overflow-hidden rounded-[10px] outline-none transition-[transform,box-shadow] focus-visible:ring-2 focus-visible:ring-oh-gold",
+                    "oh-press oh-sheen relative block w-full overflow-hidden rounded-[10px] outline-none transition-[transform,box-shadow] focus-visible:ring-2 focus-visible:ring-oh-gold",
                     picked
                       ? "ring-[3px] ring-oh-gold ring-offset-2 ring-offset-oh-bg"
                       : "ring-1 ring-oh-border [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-oh-card",

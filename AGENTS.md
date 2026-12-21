@@ -1520,8 +1520,9 @@ export function CardComponent({ cardId }: Props) {
 
 ### Tema Ohara (web pública)
 
-Dueño 2026-12-20: la web pública usa el **Tema Ohara** de `docs/diseno.md` (azul marino `#102642` + crema `#F3EFE4` +
-dorado `#E9B83F`, blanco para superficies, carbón `#20252D` para texto). Reemplaza los colores, letras y píldoras de Noir &
+Dueño 2026-12-20: la web pública usa el **Tema Ohara** de `docs/diseno.md` (azul marino `#102642` + dorado `#E9B83F`,
+blanco para superficies, carbón `#20252D` para texto; el fondo crema `#F3EFE4` se cambió el 2026-12-21 por el gris azulado
+suave `#F4F6F9` de la «hoja», ver abajo). Reemplaza los colores, letras y píldoras de Noir &
 Oro (`docs/DESIGN_NOIR_ORO.md` sigue valiendo para «celular y escritorio por pieza»). Studio NO cambia (`--st-*`).
 
 - Tokens `--oh-*` en `app/globals.css` (claro en `:root`, oscuro «Noche» = azul marino en `[data-theme="noche"]`).
@@ -1529,12 +1530,13 @@ Oro (`docs/DESIGN_NOIR_ORO.md` sigue valiendo para «celular y escritorio por pi
   `navy`, y la barra de arriba `bar` / `on-bar` / `bar-subtle` / `bar-field` (marina en los dos modos).
 - `gold-ink` = texto destacado: **marino en claro, dorado en Noche**. Para títulos usar `text-oh-heading`.
 - Primario = marino (en Noche, dorado). Dorado SOLO para acciones comerciales («Pagar», «Comprar») y detalles. Filtros
-  activos en marino (`bg-oh-primary`), inactivos en crema.
+  activos en marino (`bg-oh-primary`), inactivos blancos con borde.
 - Letra: Plus Jakarta Sans (`font-oh-display` = 700, `font-oh-sans`); `font-oh-mono` ya es la misma familia con cifras
   tabulares (no hay letra mono).
 - Radios: `rounded-oh-control` 8 px (botones, inputs, selects, pestañas) · `rounded-oh-card` 12 px · `rounded-oh-modal`
   14 px · `rounded-oh-badge` 6 px. Nada de píldoras en botones; `rounded-full` solo para avatares, puntos y contadores.
-- Sombras casi invisibles (`shadow-oh-card`), sin gradientes ni brillos decorativos.
+- Sombras casi invisibles (`shadow-oh-card`), sin gradientes de fondo. El único brillo decorativo es `BandGlow` (resplandor
+  dorado muy lento dentro de la banda azul).
 - `DisplayTitle` pone su interlineado DESPUÉS del `className` (tailwind-merge borra un `leading-*` que va antes de
   `text-[NNpx]`).
 
@@ -1542,15 +1544,17 @@ Oro (`docs/DESIGN_NOIR_ORO.md` sigue valiendo para «celular y escritorio por pi
 
 UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por página (si falta algo, se agrega ahí):
 
-- **Encabezado**: Carpetas y Proxies = `PageHeader` sobre el crema; **Cartas** (dueño 2026-12-21: «el mismo header azul
-  hermoso», `PageBand maxWidth="max-w-none"`, se esconde al bajar), vitrinas (Tienda,
-  Mystery, Cameos) y las vistas «mías» (Intercambios, Mis compras, Envío, Perfil, Canje; dueño 2026-12-21) = `PageBand`
-  (lo mismo en banda azul marino; con `ShopHero` es `band`). Título 30/40 px SIEMPRE,
+- **Encabezado = `PageBand` en TODAS las páginas principales** (dueño 2026-12-21: «mismo diseño en todas»): Cartas,
+  Carpetas y Proxies (`maxWidth="max-w-none"`; Cartas se esconde al bajar), Tienda, Mystery, Cameos, Intercambios, Mis
+  compras, Envío, Canje y Perfil (estos dos con su portada propia + `BandGlow` + `SheetCap`/`PageSheet`). Con `ShopHero`
+  es `band`. Pestañas de la página = `BandTabs` como hijos de la banda (Carpetas). `PageHeader` queda solo para lo viejo.
+  Excepción: la carpeta por dentro (/lists/[id]) conserva su encabezado compacto (dueño 2026-12-20: el alto es para la
+  carpeta). Título 30/40 px SIEMPRE,
   sin etiqueta arriba, una línea de explicación, acciones a la derecha, número junto al título solo si no lo dicen las
   pestañas. `ShopHero` (shop/kit) ya es solo un envoltorio de esos dos (`band` = vitrina). Regreso = `BackLink`.
 - **Ancho** (dueño 2026-12-20: «Cartas, Carpetas y Proxies tienen padding diferente»): las herramientas de catálogo
-  (Cartas, Carpetas, Proxies) van a TODO el ancho con `px-4 md:px-8 pt-6 md:pt-10`: el título cae en el mismo lugar en las
-  tres. Vitrinas y lo demás de la tienda, centrado en `max-w-7xl px-4 md:px-8`.
+  (Cartas, Carpetas, Proxies) van a TODO el ancho (`PageBand maxWidth="max-w-none"`, contenido `px-4 md:px-8`): el título
+  cae en el mismo lugar en las tres. Vitrinas y lo demás de la tienda, centrado en `max-w-7xl px-4 md:px-8`.
 - **Junto al título**: el número o dato va en `PageMeta` (lo pone `PageHeader`/`PageBand` con `meta`); no pasar otra
   pastilla adentro (p. ej. `NeedsLogin` ya es solo ícono + texto).
 - **/card-list al hacer scroll** (dueño 2026-12-20): el título se esconde (pasados 80 px, vuelve arriba de 8 px); se
@@ -1579,13 +1583,20 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   `countCardFilters`/`clearCardFilters`. Lo usan /card-list, /proxies e /intercambios; lo propio de la página
   («Solo cartas base», precio Market/Median) entra con `before`. `FiltersSidebar`/`MobileFiltersDrawer`
   quedan solo para lo viejo (deckbuilder, admin, add-cards).
-- **Bandas y separadores** (dueño 2026-12-21, Mi perfil; luego Tienda): sin crema, bandas a todo el ancho que se
-  alternan `bg-oh-page` (blanco) / `bg-oh-band` (#F4F6F9) con línea `oh-line` (#E2E8F0); en Noche la página es más
-  oscura que la banda azul (contraste) y la portada lleva raya dorada abajo.
-  Cada bloque empieza con `SectionDivider` (línea + cápsula con punto dorado: «RECOMPENSAS», «HISTORIAL»…, `on` = fondo
-  de su banda). Portada compacta: la tarjeta cuelga del azul con margen negativo y el blanco reserva lo que cuelga.
+- **La hoja** (dueño 2026-12-21, eligió «Hoja + Lienzo» entre 7 opciones; luego «en todas las secciones»): la banda azul
+  termina en `SheetCap` (ya viene en `PageBand`): el contenido sube como una hoja gris azulado suave (`oh-bg` #F4F6F9) con
+  esquinas redondeadas (20 px celular / 28 px escritorio), y todo va en tarjetas BLANCAS encima. Entre secciones NO hay
+  franjas, rayas, cápsulas con etiqueta ni trazos: separa el ritmo (mismo espacio) y el título de cada una. Si algo
+  cuelga de la portada (tarjeta del perfil) = `PageSheet hang`. En Noche la hoja es más oscura que el azul, con un filo
+  casi invisible (nada de dorado: se veía como un arco dibujado). Barras fijas de buscador: `oh-sticky-bar` (sin raya;
+  sombra suave solo al bajar).
+- **Movimiento** (dueño 2026-12-21: «premium, sin cargarlo»): entrada `oh-rise` escalonada (la banda ya la trae), secciones
+  que aparecen al llegar `oh-reveal` (CSS atado al scroll, sin JS; en secciones, nunca en cada tarjeta de una lista
+  larga), cartas `oh-lift` + `oh-sheen` (suben y brilla al pasar el mouse), `BandGlow` en la banda. Todo el hover solo
+  con mouse (`@media (hover: hover)`) y todo se apaga con «reducir movimiento».
 - **Botones**: `Button` (primary marino · secondary blanco con borde · gold solo para pagar/comprar · onBar sobre la
-  banda) e `IconButton`. Controles secundarios SIEMPRE blancos con borde sobre el crema.
+  banda / onBarSecondary; `Segmented onBar`) e `IconButton` (`tone="onBar"`). Controles secundarios SIEMPRE blancos con
+  borde sobre la hoja.
 - **Pastillas** `Chip` (con `count`), **pestañas** `Segmented` (`ShopTabs` ya lo usa), **cifras** `StatCard`
   (`ShopStat` y el `Stat` de Cameos lo usan), buscador `SearchField` (`DropdownSearch` lo usa: busca al dejar de
   escribir, sin botón «Buscar»).

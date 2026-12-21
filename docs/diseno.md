@@ -13,12 +13,12 @@ protagonismo a las cartas y al contenido, no a la decoración.
   Uso               Color         HEX
   ----------------- ------------- -----------
   Principal         Azul marino   `#102642`
-  Fondo principal   Crema         `#F3EFE4`
+  Fondo principal   Gris azulado  `#F4F6F9` (antes crema `#F3EFE4`; cambio del 2026-12-21)
   Acento            Dorado        `#E9B83F`
   Superficies       Blanco        `#FFFFFF`
   Texto principal   Carbón        `#20252D`
 
-**Uso recomendado:** - Crema para el fondo general. - Azul marino para
+**Uso recomendado:** - Gris azulado suave para el fondo general (la «hoja» que sube redondeada bajo la banda azul). - Azul marino para
 navegación, identidad y acciones principales. - Blanco para cards,
 tablas y superficies de contenido. - Dorado solo para acciones
 comerciales importantes y detalles destacados. - Carbón para texto y

@@ -11,7 +11,7 @@ import type { TiendaData, TiendaFolder } from "@/lib/tienda/hub";
 import type { RankEntry, TiendaRanking } from "@/lib/tienda/ranking";
 import { HELP, FAQ, type HelpKey } from "@/components/tienda/help";
 import { HelpButton, HelpSheet, ShopShell, btnGhost, btnInk } from "@/components/shop/kit";
-import { Badge, DisplayTitle, Segmented, Skeleton } from "@/components/oh";
+import { Badge, BandGlow, DisplayTitle, Segmented, SheetCap, Skeleton } from "@/components/oh";
 
 /**
  * /tienda — todos los links de Ohara en un solo lugar, cada sección con su «¿Cómo funciona?» (dueño 2026-12-19).
@@ -36,10 +36,12 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
       <style dangerouslySetInnerHTML={{ __html: TD_CSS }} />
 
       {/* ───────── Portada (marino, sigue a la barra) ───────── */}
-      <section className="border-t border-white/10 bg-oh-bar text-oh-on-bar" aria-labelledby="tienda-title">
+      <section className="relative border-t border-white/10 bg-oh-bar text-oh-on-bar" aria-labelledby="tienda-title">
+        <BandGlow />
         <div
           className={cn(
-            "mx-auto flex max-w-7xl flex-col gap-8 px-4 pb-10 pt-8 md:px-8 md:pb-14 md:pt-12",
+            // pb = lo de siempre + el inicio de la hoja (20/28 px).
+            "relative mx-auto flex max-w-7xl flex-col gap-8 px-4 pb-[60px] pt-8 md:px-8 md:pb-[84px] md:pt-12",
             data.ranking && "lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-12",
           )}
         >
@@ -101,19 +103,20 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
             </div>
           ) : null}
         </div>
+        <SheetCap />
       </section>
 
-      <main className="mx-auto flex max-w-7xl flex-col gap-14 px-4 pb-24 pt-10 md:gap-20 md:px-8 md:pt-16">
+      <main className="mx-auto flex max-w-7xl flex-col gap-14 px-4 pb-24 pt-4 md:gap-20 md:px-8 md:pt-8">
         {/* ───────── Carpetas ───────── */}
         {showFolders ? (
-          <section id="carpetas" className="flex scroll-mt-24 flex-col" aria-labelledby="carpetas-title">
+          <section id="carpetas" className="oh-reveal flex scroll-mt-24 flex-col" aria-labelledby="carpetas-title">
             <Folders folders={folders} isAdmin={isAdmin} onHelp={() => setHelp("carpetas")} />
           </section>
         ) : null}
 
         {/* ───────── Mystery ───────── */}
         {showMystery ? (
-          <section id="mystery" className="flex scroll-mt-24 flex-col" aria-labelledby="mystery-title">
+          <section id="mystery" className="oh-reveal flex scroll-mt-24 flex-col" aria-labelledby="mystery-title">
             <SectionHead
               id="mystery-title"
               title="Mystery Pack"
@@ -127,7 +130,7 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
         {/* ───────── Dudas ───────── */}
         <section
           id="dudas"
-          className="grid scroll-mt-24 gap-6 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-12"
+          className="oh-reveal grid scroll-mt-24 gap-6 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)] md:gap-12"
           aria-labelledby="dudas-title"
         >
           <div className="flex flex-col gap-3">
@@ -142,9 +145,9 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
               <ContactLink href="https://discord.com/invite/BJYGaAuadB" label="Discord" icon={<DiscordGlyph className="h-[18px] w-[18px]" />} />
             </div>
           </div>
-          <div className="border-t border-oh-border">
+          <div className="overflow-hidden rounded-2xl border border-oh-line bg-oh-surface px-5 shadow-oh-xs md:px-6">
             {FAQ.map((item) => (
-              <details key={item.q} className="group border-b border-oh-border">
+              <details key={item.q} className="group border-b border-oh-line last:border-b-0">
                 <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-4 py-4 text-[16px] font-semibold text-oh-heading outline-none focus-visible:bg-oh-muted [&::-webkit-details-marker]:hidden">
                   {item.q}
                   <Plus

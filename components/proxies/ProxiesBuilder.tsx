@@ -50,7 +50,7 @@ import {
   EmptyState,
   FilterSection,
   FilterToggle,
-  PageHeader,
+  PageBand,
   SearchFilterBar,
   Skeleton,
   SortButton,
@@ -660,21 +660,24 @@ const ProxiesBuilder = ({
           ref={gridRef}
           onScroll={handleScroll}
         >
-          <div className="flex w-full flex-col gap-5 px-4 pb-32 pt-6 md:gap-6 md:px-8 md:pb-12 md:pt-10">
-            <PageHeader
-              title="Proxies"
-              description="Elige cartas, ajusta cuántas copias quieres y descarga un PDF listo para imprimir."
-              actions={<PrintLanguageSegmented value={printLanguage} onChange={setPrintLanguage} className="md:hidden" />}
-              meta={
-                <span className="flex items-center gap-2">
-                  {isBusy ? <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden /> : null}
-                  {t("proxies.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
-                </span>
-              }
-            />
+          <PageBand
+            maxWidth="max-w-none"
+            title="Proxies"
+            description="Elige cartas, ajusta cuántas copias quieres y descarga un PDF listo para imprimir."
+            meta={
+              <span className="flex items-center gap-2">
+                {isBusy ? <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden /> : null}
+                {t("proxies.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
+              </span>
+            }
+          >
+            {/* Celular: el idioma va abajo del texto (al lado le cortaba el título). Escritorio: está en «Tu hoja». */}
+            {isDesktop ? null : <PrintLanguageSegmented value={printLanguage} onChange={setPrintLanguage} onBar />}
+          </PageBand>
+          <div className="flex w-full flex-col gap-5 px-4 pb-32 pt-1 md:gap-6 md:px-8 md:pb-12 md:pt-2">
 
             {/* Buscador + Filtros (la misma barra de /lists) y lo filtrado; se queda arriba al bajar. Fondo sólido. */}
-            <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-3 border-b border-oh-border bg-oh-bg px-4 py-3 md:-mx-8 md:px-8">
+            <div className="sticky top-0 z-20 -mx-4 oh-sticky-bar flex flex-col gap-3 bg-oh-bg px-4 py-3 md:-mx-8 md:px-8">
               <SearchFilterBar
                 value={search}
                 onChange={setSearch}

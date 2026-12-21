@@ -26,7 +26,8 @@ import {
   IconButton,
   ResponsiveModal,
   SearchFilterBar,
-  Segmented,
+  BandTabs,
+  PageBand,
   SortButton,
   Skeleton,
 } from "@/components/oh";
@@ -440,12 +441,9 @@ export function ListsWorkspace({
   if (loading) {
     return (
       <div className="min-h-dvh w-full bg-oh-bg font-oh-sans text-oh-ink">
-        <div className="flex w-full flex-col gap-6 px-4 pb-10 pt-6 md:px-8 md:pt-10">
-          <div className="flex items-end justify-between gap-3">
-            <Skeleton className="h-10 w-44 md:h-12 md:w-64" />
-            <Skeleton className="h-11 w-28 rounded-full" />
-          </div>
-          <Skeleton className="h-12 w-full rounded-full md:w-96" />
+        <PageBand maxWidth="max-w-none" title={title} />
+        <div className="flex w-full flex-col gap-6 px-4 pb-10 pt-3 md:px-8 md:pt-4">
+          <Skeleton className="h-12 w-full rounded-oh-control md:w-96" />
           <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-5 lg:grid-cols-3 2xl:grid-cols-4">
             {Array.from({ length: 6 }).map((_, index) => (
               <div
@@ -540,42 +538,22 @@ export function ListsWorkspace({
 
   return (
     <div className="min-h-dvh w-full bg-oh-bg font-oh-sans text-oh-ink">
-      <div className="flex w-full flex-col gap-5 px-4 pb-12 pt-6 md:gap-6 md:px-8 md:pt-10">
-        <ListsHeader
-          title={title}
-          createLabel={createLabel}
-          count={filteredAndSortedLists.length}
-          totalCount={lists.length}
-          hasFilters={hasActiveFilters}
-          description={sectionHint}
-          hideCount={showTabs}
-          onCreateCollection={goCreate}
-          onImport={() => setImportModalOpen(true)}
-        />
-
-        {/* Pestañas + buscador. Celular: apilados (pestañas a lo ancho). Escritorio: una fila. */}
+      <ListsHeader
+        title={title}
+        createLabel={createLabel}
+        count={filteredAndSortedLists.length}
+        totalCount={lists.length}
+        hasFilters={hasActiveFilters}
+        description={sectionHint}
+        hideCount={showTabs}
+        onCreateCollection={goCreate}
+        onImport={() => setImportModalOpen(true)}
+        tabs={showTabs ? <BandTabs ariaLabel="Secciones de carpetas" options={tabOptions} value={activeTab} onChange={setTab} /> : undefined}
+      />
+      <div className="flex w-full flex-col gap-5 px-4 pb-12 pt-3 md:gap-6 md:px-8 md:pt-4">
+        {/* Buscador (+ invitaciones en celular). Las pestañas van en la banda. */}
         <div className="oh-rise flex flex-col gap-3" style={{ "--i": 1 } as React.CSSProperties}>
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:gap-6">
-            {showTabs ? (
-              <>
-                <Segmented
-                  ariaLabel="Secciones de carpetas"
-                  options={tabOptions}
-                  value={activeTab}
-                  onChange={setTab}
-                  full
-                  className="md:hidden"
-                />
-                <Segmented
-                  ariaLabel="Secciones de carpetas"
-                  options={tabOptions}
-                  value={activeTab}
-                  onChange={setTab}
-                  className="hidden md:inline-flex"
-                />
-              </>
-            ) : null}
-
             {invitesBlock ? <div className="md:hidden">{invitesBlock}</div> : null}
 
             <SearchFilterBar
@@ -585,7 +563,7 @@ export function ListsWorkspace({
               count={activeFilterCount}
               onOpenFilters={() => setShowFiltersSidebar(true)}
               sort={<SortButton options={LIST_SORT_OPTIONS} value={sortBy} defaultValue="date-desc" onChange={setSortBy} />}
-              className="md:ml-auto md:w-[34rem]"
+              className="md:w-[34rem]"
             />
           </div>
         </div>

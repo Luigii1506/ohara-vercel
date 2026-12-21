@@ -131,7 +131,7 @@ export function ShopHero({
       {accent ? <> {accent}</> : null}
     </>
   );
-  const below = children ? <div className="oh-rise mx-auto mt-6 max-w-7xl px-4 md:px-8">{children}</div> : null;
+  const below = children ? <div className="oh-rise mx-auto mt-3 max-w-7xl px-4 md:mt-4 md:px-8">{children}</div> : null;
 
   if (band) {
     return (

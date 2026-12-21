@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import type React from "react";
 import { FolderOpen, Layers, ShoppingBag } from "lucide-react";
+import { OharaLogo } from "@/components/oh/OharaLogo";
 
 export default function Login() {
   const router = useRouter();
@@ -120,8 +121,8 @@ export default function Login() {
       {/* Escritorio: panel de marca */}
       <section className="oh-noche relative hidden w-[46%] flex-col justify-between overflow-hidden border-r border-oh-border bg-oh-bg p-12 text-oh-ink md:flex lg:p-16">
         <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-oh-gold/20 blur-3xl" aria-hidden />
-        <Link href="/" className="relative font-oh-display text-2xl font-semibold tracking-[0.18em]">
-          OHARA<span className="text-oh-gold">.</span>
+        <Link href="/" aria-label="Ohara TCG, inicio" className="relative flex w-fit">
+          <OharaLogo label={null} className="h-7" />
         </Link>
         <div className="relative flex flex-col gap-8">
           <span className="font-oh-mono text-[12px] uppercase tracking-[0.2em] text-oh-gold">One Piece Card Game</span>
@@ -152,8 +153,8 @@ export default function Login() {
       {/* Entrar (celular y escritorio) */}
       <section className="flex flex-1 flex-col px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-[calc(20px+env(safe-area-inset-top))] md:items-center md:justify-center md:px-12">
         <div className="flex items-center justify-between md:hidden">
-          <Link href="/" className="font-oh-display text-xl font-semibold tracking-[0.18em]">
-            OHARA<span className="text-oh-gold">.</span>
+          <Link href="/" aria-label="Ohara TCG, inicio" className="flex">
+            <OharaLogo label={null} className="h-5" />
           </Link>
           <Link
             href="/"

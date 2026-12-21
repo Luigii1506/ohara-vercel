@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import type React from "react";
 
 import { ResponsiveModal } from "@/components/oh/overlays";
+import { OharaLogo } from "@/components/oh/OharaLogo";
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -60,9 +61,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
       size="sm"
     >
       <div className="flex flex-col items-center px-1 pb-2 pt-2 text-center md:pt-4">
-        <span className="oh-rise font-oh-display text-[28px] font-semibold tracking-[0.18em] text-oh-ink">
-          OHARA<span className="text-oh-gold">.</span>
-        </span>
+        <OharaLogo className="oh-rise h-7 text-oh-ink" />
         <h2
           className="oh-rise mt-5 font-oh-display text-[26px] font-semibold leading-tight tracking-[-0.01em] text-oh-ink"
           style={{ "--i": 1 } as React.CSSProperties}

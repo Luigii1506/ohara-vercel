@@ -1142,6 +1142,9 @@ input[type="number"] {
     --oh-muted: 236 231 219;
     --oh-border: 227 222 211;
     --oh-border-strong: 217 213 204;
+    /* Bandas frías (dueño 2026-12-21, Mi perfil): banda alterna gris azulado + línea fina. */
+    --oh-band: 244 246 249;
+    --oh-line: 226 232 240;
     --oh-ink: 32 37 45;
     --oh-subtle: 92 99 112;
     --oh-faint: 128 135 148;
@@ -1186,6 +1189,8 @@ input[type="number"] {
     --oh-muted: 26 41 64;
     --oh-border: 35 51 76;
     --oh-border-strong: 48 66 94;
+    --oh-band: 13 24 40;
+    --oh-line: 35 51 76;
     --oh-ink: 238 241 246;
     --oh-subtle: 163 173 189;
     --oh-faint: 118 129 147;

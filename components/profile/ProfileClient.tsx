@@ -40,7 +40,7 @@ import {
   formatBerries,
 } from "@/lib/berries/rules";
 import { HelpButton, HelpSheet, LoginGate, ShopShell, type HelpContent } from "@/components/shop/kit";
-import { Badge, Button, DisplayTitle, ResponsiveModal, Skeleton, StatCard } from "@/components/oh";
+import { Badge, Button, DisplayTitle, ResponsiveModal, SectionDivider, Skeleton } from "@/components/oh";
 import { Party, post, useCountUp, type Celebration } from "@/components/profile/kit";
 
 /**
@@ -146,7 +146,7 @@ export default function ProfileClient() {
   }
 
   return (
-    <ShopShell>
+    <ShopShell className={profile ? "bg-oh-surface" : undefined}>
       <style dangerouslySetInnerHTML={{ __html: PF_CSS }} />
       {profile ? (
         <>
@@ -160,61 +160,83 @@ export default function ProfileClient() {
               await load();
             }}
           />
-          <main className="mx-auto flex max-w-7xl flex-col gap-14 px-4 pb-24 pt-10 md:gap-20 md:px-8 md:pt-16">
-            {!profile.linked ? (
-              <section id="vincular" className="scroll-mt-24" aria-labelledby="vincular-title">
-                <LinkPalmstreet profile={profile} onChanged={load} />
-              </section>
-            ) : null}
-
-            <section id="ganar" className="scroll-mt-24" aria-labelledby="ganar-title">
-              <SectionHead
-                id="ganar-title"
-                title="Gana Berries"
-                subtitle="Todo lo que ya haces en Ohara te da puntos."
-                help={<HelpButton onClick={() => setHelp(true)} label="¿Cómo funcionan los Berries?" />}
-              />
-              <EarnGrid
-                profile={profile}
-                onAddress={async () => {
-                  const res = await post<{ amount: number }>({ op: "address" });
-                  celebrate("¡Gracias por tu dirección!", res.amount);
-                  await load();
-                }}
-              />
-            </section>
-
-            {profile.stats.orders || profile.stats.messages ? (
-              <section aria-labelledby="numeros-title">
-                <SectionHead id="numeros-title" title="Tus números" subtitle="Desde que llegaste a Ohara. Solo tú los ves." />
-                <Numbers profile={profile} />
-              </section>
-            ) : null}
-
-            {profile.best.length ? (
-              <section aria-labelledby="cartas-title">
-                <SectionHead id="cartas-title" title="Tus mejores cartas" subtitle="Lo que más vale de lo que te llevaste en Mystery y carpetas." />
-                <BestCards cards={profile.best} />
-              </section>
-            ) : null}
-
-            {profile.recent.length || profile.berries.moves.length ? (
-              <div className="grid gap-14 md:gap-10 lg:grid-cols-2">
-                {profile.recent.length ? (
-                  <section aria-labelledby="compras-title">
-                    <SectionHead id="compras-title" title="Tus compras" subtitle="Live, Mystery y carpetas." />
-                    <Recent items={profile.recent} />
+          <ProfileBands
+            blocks={[
+              {
+                key: "ganar",
+                label: "Recompensas",
+                lead: !profile.linked ? (
+                  <section id="vincular" className="scroll-mt-24" aria-labelledby="vincular-title">
+                    <LinkPalmstreet profile={profile} onChanged={load} />
                   </section>
-                ) : null}
-                {profile.berries.moves.length ? (
-                  <section aria-labelledby="movimientos-title">
-                    <SectionHead id="movimientos-title" title="Movimientos" subtitle="Cada Berry que ganas, como tu estado de cuenta." />
-                    <Moves moves={profile.berries.moves} />
+                ) : null,
+                node: (
+                  <section id="ganar" className="scroll-mt-24" aria-labelledby="ganar-title">
+                    <SectionHead
+                      id="ganar-title"
+                      title="Gana Berries"
+                      subtitle="Todo lo que ya haces en Ohara te da puntos."
+                      help={<HelpButton onClick={() => setHelp(true)} label="¿Cómo funcionan los Berries?" />}
+                    />
+                    <EarnGrid
+                      profile={profile}
+                      onAddress={async () => {
+                        const res = await post<{ amount: number }>({ op: "address" });
+                        celebrate("¡Gracias por tu dirección!", res.amount);
+                        await load();
+                      }}
+                    />
                   </section>
-                ) : null}
-              </div>
-            ) : null}
-          </main>
+                ),
+              },
+              profile.stats.orders || profile.stats.messages
+                ? {
+                    key: "numeros",
+                    label: "Estadísticas",
+                    node: (
+                      <section aria-labelledby="numeros-title">
+                        <SectionHead id="numeros-title" title="Tus números" subtitle="Desde que llegaste a Ohara. Solo tú los ves." />
+                        <Numbers profile={profile} />
+                      </section>
+                    ),
+                  }
+                : null,
+              profile.best.length
+                ? {
+                    key: "cartas",
+                    label: "Colección",
+                    node: (
+                      <section aria-labelledby="cartas-title">
+                        <SectionHead id="cartas-title" title="Tus mejores cartas" subtitle="Lo que más vale de lo que te llevaste en Mystery y carpetas." />
+                        <BestCards cards={profile.best} />
+                      </section>
+                    ),
+                  }
+                : null,
+              profile.recent.length || profile.berries.moves.length
+                ? {
+                    key: "historial",
+                    label: "Historial",
+                    node: (
+                      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-6">
+                        {profile.recent.length ? (
+                          <section aria-labelledby="compras-title">
+                            <SectionHead id="compras-title" title="Tus compras" subtitle="Live, Mystery y carpetas." />
+                            <Recent items={profile.recent} />
+                          </section>
+                        ) : null}
+                        {profile.berries.moves.length ? (
+                          <section aria-labelledby="movimientos-title">
+                            <SectionHead id="movimientos-title" title="Movimientos" subtitle="Cada Berry que ganas, como tu estado de cuenta." />
+                            <Moves moves={profile.berries.moves} />
+                          </section>
+                        ) : null}
+                      </div>
+                    ),
+                  }
+                : null,
+            ]}
+          />
         </>
       ) : error ? (
         <main className="mx-auto max-w-7xl px-4 py-16 md:px-8">
@@ -335,9 +357,15 @@ function Hero({
   if (profile.birthday) facts.push({ icon: Cake, text: `Cumple ${profile.birthday.day} ${MONTHS[profile.birthday.month - 1]}` });
 
   return (
+    // Banda azul COMPACTA (dueño 2026-12-21): la tarjeta «Recompensa» sobresale del borde de abajo y descansa en el
+    // blanco. Cómo: la tarjeta lleva margen negativo abajo (H) y el contenedor blanco reserva lo que cuelga (H − P,
+    // P = padding de abajo del azul): nunca se encima con «Gana Berries» y ningún texto blanco queda fuera del azul
+    // (solo la tarjeta, que es blanca, cuelga). Celular: H 96 px, P 32 px → cuelga 64 px. Escritorio: H 208 px,
+    // P 32 px → cuelga 176 px (el azul queda en ~254 px: lo que mide la identidad + 32 arriba y abajo).
+    <div className="bg-oh-surface pb-16 lg:pb-[176px]">
     <section className="border-t border-white/10 bg-oh-bar text-oh-on-bar" aria-labelledby="perfil-title">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 pb-10 pt-8 md:px-8 md:pb-14 md:pt-12 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center lg:gap-12">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-8 pt-6 md:px-8 md:pt-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-12 lg:pb-8 lg:pt-8">
+        <div className="flex min-w-0 flex-col gap-5">
           <span className="oh-rise text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-gold">Mi perfil</span>
           <div className="flex min-w-0 items-center gap-4 md:gap-6">
             <div className="oh-rise pf-avatar relative shrink-0" style={rise(1)}>
@@ -393,11 +421,12 @@ function Hero({
           ) : null}
         </div>
 
-        <div className="oh-rise" style={rise(3)}>
+        <div className="oh-rise relative z-10 -mb-24 lg:-mb-[208px]" style={rise(3)}>
           <BountyCard profile={profile} onHelp={onHelp} onDaily={onDaily} />
         </div>
       </div>
     </section>
+    </div>
   );
 }
 
@@ -412,7 +441,7 @@ function BountyCard({ profile, onHelp, onDaily }: { profile: MyProfile; onHelp: 
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <div className="pf-poster relative rounded-oh-card border border-oh-border bg-oh-surface p-5 text-oh-ink shadow-oh-card md:p-6">
+    <div className="pf-poster relative rounded-2xl border border-oh-line/90 bg-oh-surface p-5 text-oh-ink shadow-lg shadow-oh-navy/10 md:p-6">
       <div className="flex items-center justify-between gap-3">
         <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-subtle">Recompensa</span>
         <HelpButton onClick={onHelp} label="¿Cómo funcionan los Berries?" text="" className="-my-1" />
@@ -806,12 +835,19 @@ function EarnTile({
 }) {
   return (
     <div className="oh-rise flex" style={rise(index)}>
-      <div className={cn("flex w-full flex-col gap-4 rounded-oh-card border border-oh-border bg-oh-surface p-5", done && "bg-oh-bg")}>
+      <div
+        className={cn(
+          "flex w-full flex-col gap-4 rounded-2xl border p-5 transition-[border-color,box-shadow] duration-200",
+          done
+            ? "border-oh-ok/25 bg-oh-ok-soft/60"
+            : "border-oh-line bg-oh-surface shadow-oh-xs hover:border-oh-border-strong hover:shadow-oh-card",
+        )}
+      >
         <div className="flex items-start justify-between gap-3">
           <span
             className={cn(
               "flex h-11 w-11 items-center justify-center rounded-oh-control",
-              done ? "bg-oh-ok-soft text-oh-ok" : "bg-oh-gold-soft text-oh-gold-ink",
+              done ? "bg-oh-ok/15 text-oh-ok" : "bg-oh-gold-soft text-oh-gold-ink",
             )}
             aria-hidden
           >
@@ -829,6 +865,12 @@ function EarnTile({
           <p className="block font-oh-display text-[22px] font-bold tabular-nums text-oh-gold-ink">{reward}</p>
         </div>
         <div className="mt-auto flex flex-col gap-3 text-[14px] leading-relaxed text-oh-subtle">{children}</div>
+        {done ? (
+          <Badge tone="ok" className="self-start border border-oh-ok/25 bg-oh-surface">
+            <Check className="h-3 w-3" aria-hidden />
+            Completado
+          </Badge>
+        ) : null}
       </div>
     </div>
   );
@@ -950,11 +992,17 @@ function Numbers({ profile }: { profile: MyProfile }) {
     { label: "Lives", value: s.lives.toLocaleString("es-MX") },
     { label: "Mensajes", value: s.messages.toLocaleString("es-MX"), sub: "en el chat" },
   ];
+  // UNA barra con divisores de 1 px (el fondo de la línea se asoma entre las celdas: gap-px).
   return (
-    <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3 md:gap-3 lg:grid-cols-6">
-      {items.map((item, i) => (
-        <div key={item.label} className="oh-rise flex" style={rise(i)}>
-          <StatCard label={item.label} value={item.value} sub={item.sub} tone={item.tone} className="w-full" />
+    <div className="oh-rise grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-oh-line bg-oh-line md:grid-cols-3 lg:grid-cols-6">
+      {items.map((item) => (
+        <div key={item.label} className="flex min-w-0 flex-col gap-0.5 bg-oh-surface px-5 py-4">
+          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">
+            {item.tone === "gold" ? <span className="h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden /> : null}
+            {item.label}
+          </span>
+          <span className="truncate text-2xl font-bold tabular-nums text-oh-heading">{item.value}</span>
+          {item.sub ? <span className="text-xs text-oh-subtle">{item.sub}</span> : null}
         </div>
       ))}
     </div>
@@ -979,9 +1027,20 @@ function CardImage({ card }: { card: MyProfile["best"][number] }) {
   );
 }
 
+/**
+ * Lugares vacíos (borde punteado) para que la fila no se vea sola: hasta 3, solo los que completan la última fila en
+ * cada tamaño (3 · 4 · 6 columnas).
+ */
+function emptySlots(n: number) {
+  const fills = (cols: number, j: number) => n + j < Math.ceil(n / cols) * cols;
+  return [0, 1, 2]
+    .map((j) => ({ j, base: fills(3, j), sm: fills(4, j), lg: fills(6, j) }))
+    .filter((slot) => slot.base || slot.sm || slot.lg);
+}
+
 function BestCards({ cards }: { cards: MyProfile["best"] }) {
   return (
-    <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:gap-4 lg:grid-cols-8">
+    <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4 md:gap-4 lg:grid-cols-6">
       {cards.map((card, i) => (
         <li key={`${card.code}-${i}`} className="oh-rise flex min-w-0 flex-col gap-2" style={rise(i)}>
           <div className="oh-lift relative aspect-[63/88] overflow-hidden rounded-[8px] bg-oh-muted shadow-oh-card">
@@ -1001,6 +1060,23 @@ function BestCards({ cards }: { cards: MyProfile["best"] }) {
           </div>
         </li>
       ))}
+      {emptySlots(cards.length).map((slot) => (
+        <li
+          key={`slot-${slot.j}`}
+          aria-hidden
+          className={cn(
+            "min-w-0 flex-col",
+            slot.base ? "flex" : "hidden",
+            slot.sm ? "sm:flex" : "sm:hidden",
+            slot.lg ? "lg:flex" : "lg:hidden",
+          )}
+        >
+          <div className="flex aspect-[63/88] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-oh-line bg-oh-band/70 p-2 text-center text-oh-faint">
+            <Sparkles className="h-5 w-5" />
+            <span className="text-[12px] font-semibold">Próxima carta</span>
+          </div>
+        </li>
+      ))}
     </ul>
   );
 }
@@ -1010,7 +1086,7 @@ const CHANNEL: Record<MyProfile["recent"][number]["channel"], string> = { stream
 function Recent({ items }: { items: MyProfile["recent"] }) {
   return (
     <div className="flex flex-col gap-3">
-      <ul className="divide-y divide-oh-border overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface">
+      <ul className="divide-y divide-oh-line/70 overflow-hidden rounded-2xl border border-oh-line bg-oh-surface">
         {items.map((item) => (
           <li key={item.key} className="flex items-center gap-3.5 px-4 py-3">
             <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-oh-muted">
@@ -1044,7 +1120,7 @@ function Recent({ items }: { items: MyProfile["recent"] }) {
 
 function Moves({ moves }: { moves: MyProfile["berries"]["moves"] }) {
   return (
-    <ul className="divide-y divide-oh-border overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface">
+    <ul className="divide-y divide-oh-line/70 overflow-hidden rounded-2xl border border-oh-line bg-oh-surface">
       {moves.map((move) => (
         <li key={move.id} className="flex items-center gap-3.5 px-4 py-3">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -1173,6 +1249,38 @@ function AvatarPicker({
 }
 
 // ─── Piezas ───────────────────────────────────────────────────────────────
+
+type ProfileBlock = { key: string; label: string; lead?: ReactNode; node: ReactNode };
+
+/**
+ * Bandas a todo el ancho que se alternan (dueño 2026-12-21: «adiós beige»): blanca → gris azulado → blanca… Cada una
+ * empieza con su `SectionDivider`. La primera va pegada a la portada (el blanco donde cuelga la tarjeta).
+ */
+function ProfileBands({ blocks }: { blocks: (ProfileBlock | null)[] }) {
+  const shown = blocks.filter((block): block is ProfileBlock => Boolean(block));
+  return (
+    <>
+      {shown.map((block, i) => {
+        const tone = i % 2 === 0 ? "surface" : "band";
+        return (
+          <div key={block.key} className={tone === "band" ? "bg-oh-band" : "bg-oh-surface"}>
+            <div
+              className={cn(
+                "mx-auto flex max-w-7xl flex-col gap-8 px-4 md:gap-10 md:px-8",
+                i === 0 ? "pt-4 md:pt-6" : "pt-12 md:pt-16",
+                i === shown.length - 1 ? "pb-24" : "pb-12 md:pb-16",
+              )}
+            >
+              {block.lead}
+              <SectionDivider label={block.label} on={tone} />
+              {block.node}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
 
 function SectionHead({ id, title, subtitle, help }: { id: string; title: string; subtitle?: string; help?: ReactNode }) {
   return (

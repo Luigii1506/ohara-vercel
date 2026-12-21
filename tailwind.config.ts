@@ -21,6 +21,8 @@ module.exports = {
           muted: oh("muted"),
           border: oh("border"),
           "border-strong": oh("border-strong"),
+          band: oh("band"),
+          line: oh("line"),
           navy: oh("navy"),
           heading: oh("heading"),
           bar: oh("bar"),

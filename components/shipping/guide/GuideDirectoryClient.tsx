@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, MapPin, Package, Plus, RefreshCw, Send, Truck, Users } from "lucide-react";
+import { Loader2, MapPin, RefreshCw, Send, Truck, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   StudioBadge,
@@ -20,7 +20,6 @@ import {
   ShipmentPanel,
   Section,
   destinationBadge,
-  mxn,
   shortDate,
   type Flash,
 } from "@/components/shipping/board/ShippingBoardClient";
@@ -39,20 +38,16 @@ import { missingSummary } from "@/lib/shipping/addressDoctor";
 import { AddressDoctorDrawer } from "@/components/shipping/guide/AddressDoctorDrawer";
 
 /**
- * Studio → Generar guía: el directorio de TODOS los clientes con la dirección con la que saldría su
- * guía. Un clic arma la guía (o abre la que ya tiene en curso) y «Llenar en J&T» la escribe en J&T
- * con la extensión. «Otra guía» = N guías por cliente (una por caja, dueño 2026-12-19). Es el mismo envío del tablero (lib/shipping/board.ts, `origin: "direct"`): el
- * número de guía regresa solo. «Realizar pedido» en J&T siempre lo aprieta el dueño.
+ * Studio → Generar guía: el directorio de TODOS los clientes con la dirección con la que saldría su guía.
+ * «Generar guía» la genera directo con lo de Mystery y Carpeta sin enviar (dueño 2026-12-20: sin preguntar qué va
+ * y sin guías en curso a la vista) y «Llenar en J&T» la escribe en J&T con la extensión. Es el mismo envío del
+ * tablero (lib/shipping/board.ts, `origin: "direct"`): el número de guía regresa solo. «Realizar pedido» en J&T
+ * siempre lo aprieta el dueño. «Por enviar» = cartas de Mystery y Carpeta (lo del stream no cuenta).
  */
 
 const API = "/api/admin/shipping/board";
 type Filter = "all" | "ready" | "missing" | "none" | "pending";
-type Panel =
-  | { kind: "shipment"; id: number }
-  | { kind: "choose"; customerId: number; another: boolean }
-  | { kind: "list"; customerId: number }
-  | { kind: "address"; customerId: number }
-  | null;
+type Panel = { kind: "shipment"; id: number } | { kind: "address"; customerId: number } | null;
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   const res = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -126,7 +121,7 @@ export default function GuideDirectoryClient() {
       rows.filter((row) => {
         if (!q) return true;
         const a = row.destination.address;
-        return [row.name, row.palmstreet?.username ?? "", a?.street ?? "", a?.colonia ?? "", a?.city ?? "", a?.state ?? "", a?.postalCode ?? "", a?.recipientName ?? "", a?.phone ?? "", row.active?.jtOrderId ?? ""]
+        return [row.name, row.palmstreet?.username ?? "", a?.street ?? "", a?.colonia ?? "", a?.city ?? "", a?.state ?? "", a?.postalCode ?? "", a?.recipientName ?? "", a?.phone ?? ""]
           .join(" ")
           .toLowerCase()
           .includes(q);
@@ -144,40 +139,13 @@ export default function GuideDirectoryClient() {
 
   // ─── Acciones ────────────────────────────────────────────────────────────
 
-  const create = (customerId: number, includeSales: boolean, another = false) =>
-    run(`create-${customerId}`, async () => {
-      const { id, existing } = await call<{ id: number; existing: boolean }>({
-        op: "direct",
-        customerId,
-        presetKey: defaultKey,
-        includeSales,
-        another,
-      });
+  /** Genera su guía con lo de Mystery y Carpeta sin enviar y la abre para llenarla en J&T. */
+  const start = (row: GuideDirectoryRow) =>
+    run(`create-${row.customerId}`, async () => {
+      const { id } = await call<{ id: number }>({ op: "direct", customerId: row.customerId, presetKey: defaultKey });
       await load(true);
       setPanel({ kind: "shipment", id });
-      if (existing) setFlash({ tone: "info", text: "Ya tenía una guía en curso: es esta." });
-      else if (another && rows.find((r) => r.customerId === customerId)?.actives.length)
-        setFlash({ tone: "success", text: "Guía nueva: es una caja aparte con su propio número de pedido." });
     });
-
-  // «Generar guía» SIEMPRE hace una nueva (dueño 2026-12-19: N guías por cliente). Las que ya tiene en
-  // curso se abren desde su etiqueta.
-  const start = (row: GuideDirectoryRow) => {
-    if (row.pending.count) return setPanel({ kind: "choose", customerId: row.customerId, another: true });
-    void create(row.customerId, false, true);
-  };
-
-  const openGuides = (row: GuideDirectoryRow) => {
-    if (row.actives.length > 1) return setPanel({ kind: "list", customerId: row.customerId });
-    if (row.active) setPanel({ kind: "shipment", id: row.active.id });
-  };
-
-  /** Otra guía más (otra caja) aunque ya tenga una en curso. */
-  const another = (customerId: number) => {
-    const row = rows.find((r) => r.customerId === customerId);
-    if (row?.pending.count) return setPanel({ kind: "choose", customerId, another: true });
-    void create(customerId, false, true);
-  };
 
   const fill = (shipmentId: number, name: string) =>
     run(`fill-${shipmentId}`, async () => {
@@ -224,9 +192,6 @@ export default function GuideDirectoryClient() {
     });
 
   const panelShipment = panel?.kind === "shipment" ? data?.shipments.find((s) => s.id === panel.id) ?? null : null;
-  const panelChoose = panel?.kind === "choose" ? rows.find((r) => r.customerId === panel.customerId) ?? null : null;
-  const chooseAnother = panel?.kind === "choose" && panel.another;
-  const panelList = panel?.kind === "list" ? rows.find((r) => r.customerId === panel.customerId) ?? null : null;
   const panelAddress = panel?.kind === "address" ? rows.find((r) => r.customerId === panel.customerId) ?? null : null;
 
   // ─── Vista ───────────────────────────────────────────────────────────────
@@ -272,7 +237,7 @@ export default function GuideDirectoryClient() {
               { value: "ready", label: "Listos para guía", count: counts.ready },
               { value: "missing", label: "Les falta algo", count: counts.missing },
               { value: "none", label: "Sin dirección", count: counts.none },
-              { value: "pending", label: "Con ventas por enviar", count: counts.pending },
+              { value: "pending", label: "Por enviar", count: counts.pending },
             ]}
           />
         </div>
@@ -292,7 +257,6 @@ export default function GuideDirectoryClient() {
                 busy={busy === `create-${row.customerId}`}
                 asking={busy === `ask-${row.customerId}`}
                 onStart={() => start(row)}
-                onOpen={() => openGuides(row)}
                 onAsk={() => askData(row)}
                 onFix={() => setPanel({ kind: "address", customerId: row.customerId })}
               />
@@ -300,30 +264,6 @@ export default function GuideDirectoryClient() {
           </ul>
         )}
       </StudioCard>
-
-      {panelChoose ? (
-        <Drawer
-          onClose={() => setPanel(null)}
-          title={panelChoose.name}
-          subtitle={panelChoose.palmstreet ? `@${panelChoose.palmstreet.username}` : undefined}
-        >
-          <Section title="¿Qué va en esta guía?">
-            <p className="text-sm text-st-subtle">
-              Tiene <b className="tabular-nums">{panelChoose.pending.count}</b> venta{panelChoose.pending.count === 1 ? "" : "s"} por enviar (
-              {mxn(panelChoose.pending.totalMxn)}). Si van en esta caja, al llegar la guía quedan como enviadas.
-            </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <StudioButton variant="primary" disabled={Boolean(busy)} onClick={() => create(panelChoose.customerId, true, chooseAnother)}>
-                {busy === `create-${panelChoose.customerId}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
-                Sí, incluir sus ventas
-              </StudioButton>
-              <StudioButton disabled={Boolean(busy)} onClick={() => create(panelChoose.customerId, false, chooseAnother)}>
-                Solo la guía
-              </StudioButton>
-            </div>
-          </Section>
-        </Drawer>
-      ) : null}
 
       {panelAddress ? (
         <AddressDoctorDrawer
@@ -336,37 +276,6 @@ export default function GuideDirectoryClient() {
           onSaved={() => void load(true)}
           onClose={() => setPanel(null)}
         />
-      ) : null}
-
-      {panelList ? (
-        <Drawer
-          onClose={() => setPanel(null)}
-          title={panelList.name}
-          subtitle={`${panelList.actives.length} guías en curso`}
-        >
-          <Section title="Sus guías en curso">
-            <ul className="flex flex-col gap-2">
-              {panelList.actives.map((guide) => (
-                <li key={guide.id} className="flex items-center gap-3 rounded-lg border border-st-border px-3 py-2">
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-sm font-medium tabular-nums text-st-ink">{guide.jtOrderId}</span>
-                    <span className="text-xs text-st-subtle">
-                      {guide.status === "opened" ? "Ya en J&T" : "Preparada"} ·{" "}
-                      {guide.sales ? `${guide.sales} venta${guide.sales === 1 ? "" : "s"}` : "Guía suelta"}
-                    </span>
-                  </div>
-                  <StudioButton size="sm" onClick={() => setPanel({ kind: "shipment", id: guide.id })}>
-                    Abrir
-                  </StudioButton>
-                </li>
-              ))}
-            </ul>
-            <StudioButton disabled={Boolean(busy)} onClick={() => another(panelList.customerId)}>
-              {busy === `create-${panelList.customerId}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-              Generar otra guía
-            </StudioButton>
-          </Section>
-        </Drawer>
       ) : null}
 
       {panelShipment ? (
@@ -388,20 +297,6 @@ export default function GuideDirectoryClient() {
             onFlash={setFlash}
             onClose={() => setPanel(null)}
           />
-          {panelShipment.customerId ? (
-            <div className="border-t border-st-border-soft pt-3">
-              <StudioButton
-                size="sm"
-                variant="ghost"
-                disabled={Boolean(busy)}
-                onClick={() => another(panelShipment.customerId!)}
-                title="Otra caja para este cliente, con su propio número de pedido en J&T"
-              >
-                {busy === `create-${panelShipment.customerId}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                Generar otra guía para {panelShipment.name}
-              </StudioButton>
-            </div>
-          ) : null}
         </Drawer>
       ) : null}
     </StudioPage>
@@ -413,7 +308,6 @@ function DirectoryRow({
   busy,
   asking,
   onStart,
-  onOpen,
   onAsk,
   onFix,
 }: {
@@ -421,18 +315,16 @@ function DirectoryRow({
   busy: boolean;
   asking: boolean;
   onStart: () => void;
-  onOpen: () => void;
   onAsk: () => void;
   /** Abre «Corregir dirección»: qué falta, por qué y de dónde sale cada dato. */
   onFix: () => void;
 }) {
-  const many = row.actives.length;
   // Le falta algo y tiene Palmstreet: se le puede pedir por su link (si ya cambió su dirección, se revisa en el panel).
   const canAsk = Boolean(row.palmstreet) && !row.destination.review && !ready(row.destination);
   const badge = destinationBadge(row.destination);
   const address = addressLines(row);
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap">
       <Avatar name={row.name} url={row.avatarUrl} />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -445,22 +337,9 @@ function DirectoryRow({
             </StudioBadge>
           </button>
           {row.pending.count ? (
-            <StudioBadge tone="warning">
+            <StudioBadge tone="warning" title="Cartas de Mystery y Carpeta sin enviar (lo del stream no cuenta)">
               {row.pending.count} por enviar
             </StudioBadge>
-          ) : null}
-          {many ? (
-            // Sus guías en curso: tocar la etiqueta las abre (una) o enseña la lista (varias).
-            <button type="button" onClick={onOpen} className="rounded-md transition hover:opacity-80" title={`Abrir · ${row.actives.map((g) => g.jtOrderId).join(" · ")}`}>
-              <StudioBadge tone="info" className="cursor-pointer underline-offset-2 hover:underline">
-                {many > 1
-                  ? `${many} guías en curso`
-                  : row.active?.status === "opened"
-                    ? "Guía preparada · ya en J&T"
-                    : "Guía preparada"}{" "}
-                →
-              </StudioBadge>
-            </button>
           ) : null}
         </div>
         {address ? (
@@ -475,28 +354,30 @@ function DirectoryRow({
           {[
             row.orders ? `${row.orders} compra${row.orders === 1 ? "" : "s"}` : null,
             row.lastOrderAt ? `última ${shortDate(row.lastOrderAt)}` : null,
-            row.lastGuide?.trackingNumber ? `guía ${row.lastGuide.trackingNumber}` : null,
           ]
             .filter(Boolean)
             .join(" · ")}
         </span>
       </div>
-      {!ready(row.destination) ? (
-        <StudioButton size="sm" onClick={onFix} title={`Ver por qué y completar: ${missingText(row.destination)}`}>
-          <MapPin className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Corregir</span>
+      {/* Tres botones de verdad (dueño 2026-12-20): Corregir y Pedir datos con borde; Generar guía, el principal, en tinta. */}
+      <div className="flex w-full shrink-0 flex-wrap items-center gap-2 pl-12 sm:w-auto sm:pl-0">
+        {!ready(row.destination) ? (
+          <StudioButton size="sm" variant="secondary" onClick={onFix} title={`Ver por qué y completar: ${missingText(row.destination)}`}>
+            <MapPin className="h-3.5 w-3.5" />
+            Corregir
+          </StudioButton>
+        ) : null}
+        {canAsk ? (
+          <StudioButton size="sm" variant="secondary" disabled={asking} onClick={onAsk} title={`Le manda su link para que llene: ${missingText(row.destination)}`}>
+            {asking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+            Pedir datos
+          </StudioButton>
+        ) : null}
+        <StudioButton size="sm" variant="primary" disabled={busy} onClick={onStart} title="Genera su guía con lo de Mystery y Carpeta por enviar y la abre para llenarla en J&T">
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
+          Generar guía
         </StudioButton>
-      ) : null}
-      {canAsk ? (
-        <StudioButton size="sm" variant="ghost" disabled={asking} onClick={onAsk} title={`Le manda su link para que llene: ${missingText(row.destination)}`}>
-          {asking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-          <span className="hidden sm:inline">Pedir datos</span>
-        </StudioButton>
-      ) : null}
-      <StudioButton size="sm" variant="secondary" disabled={busy} onClick={onStart} title="Siempre hace una guía nueva (una caja con su propio número de pedido)">
-        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Truck className="h-3.5 w-3.5" />}
-        Generar guía
-      </StudioButton>
+      </div>
     </li>
   );
 }

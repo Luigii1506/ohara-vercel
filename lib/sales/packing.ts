@@ -13,3 +13,14 @@ export const unpackedOf = (sales: { unpacked: number }[]) => sales.reduce((n, sa
 
 export const needsPacking = (sale: { channel: PackingChannel; packedAt: string | null; shippedAt: string | null }) =>
   tracksPacking(sale.channel) && !sale.packedAt && !sale.shippedAt;
+
+/** Cartas de una venta (un sobre de Mystery = sus cartas; una de Carpeta = 1). */
+export const cardsOf = (sale: { items: unknown[]; quantity?: number | null }) => sale.items.length || sale.quantity || 1;
+
+/**
+ * «Por enviar» (dueño 2026-12-20, Generar guía y Clientes): SOLO lo que se empaca aquí (Mystery y Carpeta) y aún no
+ * se envía, contado por CARTA, como en Empaque. Lo que compran en el stream (la tienda) NO cuenta.
+ */
+export const toShipCards = (
+  sales: { channel: PackingChannel; shippedAt?: string | null; items: unknown[]; quantity?: number | null }[]
+) => sales.reduce((n, sale) => (tracksPacking(sale.channel) && !sale.shippedAt ? n + cardsOf(sale) : n), 0);

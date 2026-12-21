@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { loadSales, setShipped, type Sale, type SaleBuyer, type SaleChannel } from "@/lib/sales/center";
-import { tracksPacking } from "@/lib/sales/packing";
+import { tracksPacking, toShipCards } from "@/lib/sales/packing";
 import { guideRemarks, jtPayload, LIMITS, streetIncomplete, validateAddress, type AddressFieldErrors, type AddressInput, type JtGuidePayload, type Parcel, type ParcelPreset } from "./address";
 import { jtBatchWorkbook } from "./jtExcel";
 import { PLATFORM, pickAddress, upsertAddress } from "./links";
@@ -407,13 +407,11 @@ export type GuideDirectoryRow = {
   avatarUrl: string | null;
   palmstreet: { buyerKey: string; username: string; userId: string | null } | null;
   destination: BoardDestination;
-  /** Ventas por enviar que no están en ninguna guía. */
+  /**
+   * Por enviar (dueño 2026-12-20): SOLO cartas de Mystery y Carpeta que aún no se envían (lo de Empaque), estén o no
+   * en una guía a medias. Lo que compran en el stream no cuenta.
+   */
   pending: { count: number; totalMxn: number };
-  /** Guía en curso más reciente (preparada o en J&T). */
-  active: { id: number; status: "prepared" | "opened"; jtOrderId: string; direct: boolean } | null;
-  /** TODAS sus guías en curso (dueño 2026-12-19: N guías por cliente, una por caja). */
-  actives: { id: number; status: "prepared" | "opened"; jtOrderId: string; direct: boolean; sales: number }[];
-  lastGuide: { trackingNumber: string | null; at: string } | null;
   /** Pedidos en el historial de Palmstreet (export) + ventas en Ohara. */
   orders: number;
   lastOrderAt: string | null;
@@ -444,8 +442,7 @@ export async function loadGuideDirectory() {
     const todo = todoBy.get(buyer.customerId);
     const mine = board.shipments.filter((s) => s.customerId === buyer.customerId);
     const inProgress = mine.filter((s) => s.status === "prepared" || s.status === "opened");
-    const active = inProgress[0];
-    const last = mine.find((s) => s.status === "created");
+    const unsent = [...(todo?.sales ?? []), ...inProgress.flatMap((s) => s.sales)].filter((s) => tracksPacking(s.channel));
     let orders = 0;
     let lastOrder = 0;
     for (const identity of buyer.identities) {
@@ -461,18 +458,7 @@ export async function loadGuideDirectory() {
       avatarUrl: buyer.avatarUrl,
       palmstreet: psOf(buyer),
       destination: todo?.destination ?? destinations.get(buyer.customerId) ?? destinationOf(null, null, null),
-      pending: { count: todo?.sales.length ?? 0, totalMxn: todo?.totalMxn ?? 0 },
-      active: active
-        ? { id: active.id, status: active.status as "prepared" | "opened", jtOrderId: active.jtOrderId, direct: active.sales.length === 0 }
-        : null,
-      actives: inProgress.map((s) => ({
-        id: s.id,
-        status: s.status as "prepared" | "opened",
-        jtOrderId: s.jtOrderId,
-        direct: s.sales.length === 0,
-        sales: s.sales.length,
-      })),
-      lastGuide: last ? { trackingNumber: last.trackingNumber, at: last.updatedAt } : null,
+      pending: { count: toShipCards(unsent), totalMxn: unsent.reduce((sum, s) => sum + (s.amountMxn ?? 0), 0) },
       orders: Math.max(orders, todo?.sales.length ?? 0),
       lastOrderAt: lastOrder ? new Date(lastOrder).toISOString() : null,
     };
@@ -693,11 +679,14 @@ export async function saveCustomerAddress(input: { customerId: unknown; address:
  * una en curso (dueño 2026-12-19: N guías por cliente, una por caja; cada una con su OHARA-<id>).
  * Las ventas solo entran a una: `includeSales` toma las que no están en ninguna guía.
  */
+/**
+ * Studio → Generar guía (dueño 2026-12-20: «se debe generar la guía», sin preguntar qué va y sin guías en curso a la
+ * vista): lleva SOLO lo de Mystery y Carpeta sin enviar de ese cliente. Si tiene una caja preparada que nunca se mandó
+ * a J&T se reutiliza (se le suma lo nuevo) para no duplicar guías; si ya está en J&T, sale una nueva.
+ */
 export async function createDirectShipment(input: {
   customerId: unknown;
   presetKey?: unknown;
-  includeSales?: unknown;
-  another?: unknown;
   createdBy?: string | null;
 }) {
   let customerId = Number(input.customerId);
@@ -710,15 +699,23 @@ export async function createDirectShipment(input: {
     customerId = row.mergedIntoId;
   }
   const board = await loadShippingBoard();
-  const open = board.shipments.find((s) => s.customerId === customerId && (s.status === "prepared" || s.status === "opened"));
-  if (open && input.another !== true) return { id: open.id, existing: true };
-
   const todo = board.todo.find((b) => b.customerId === customerId) ?? null;
+  const packable = (todo?.sales ?? []).filter((s) => tracksPacking(s.channel)).map((s) => s.key);
+  const prepared = board.shipments.find((s) => s.customerId === customerId && s.status === "prepared");
+  if (prepared) {
+    if (packable.length) {
+      await prisma.shipment.update({
+        where: { id: prepared.id },
+        data: { saleKeys: Array.from(new Set([...prepared.sales.map((s) => s.key), ...packable])) },
+      });
+    }
+    return { id: prepared.id, existing: true };
+  }
   const [buyer] = todo ? [null] : await buyersOf([customerId]);
   const destination = todo?.destination ?? (buyer ? (await destinationsOf([buyer])).get(customerId) : null) ?? destinationOf(null, null, null);
   const ps = todo?.palmstreet ?? (buyer ? psOf(buyer) : null);
   const name = todo?.name ?? buyer?.name ?? `Cliente ${customerId}`;
-  const keys = input.includeSales === true && todo ? todo.sales.map((s) => s.key) : [];
+  const keys = packable;
   const parcel = await buildParcel(typeof input.presetKey === "string" ? input.presetKey : null);
   const row = await prisma.shipment.create({
     data: {

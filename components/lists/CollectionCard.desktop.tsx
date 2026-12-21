@@ -25,12 +25,12 @@ export function CollectionCardDesktop(props: CollectionCardProps) {
   return (
     // oh-rise y oh-lift en elementos distintos: la animación de entrada fija `transform` y taparía el hover.
     <div className="oh-rise h-full" style={{ "--i": index } as React.CSSProperties}>
-      <div className="oh-lift group relative flex h-full flex-col gap-4 rounded-2xl border border-oh-border bg-oh-surface p-5 shadow-oh-xs">
+      <div className="oh-lift group relative flex h-full flex-col gap-4 rounded-oh-card border border-oh-border bg-oh-surface p-5 shadow-oh-xs">
         <button
           type="button"
           onClick={() => onView(list)}
           aria-label={`Abrir ${list.name}`}
-          className="absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg"
+          className="absolute inset-0 rounded-oh-card outline-none focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg"
         />
 
         <div className="relative flex items-start justify-between gap-3">

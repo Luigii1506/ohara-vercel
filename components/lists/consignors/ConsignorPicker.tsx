@@ -217,7 +217,7 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
                   type="button"
                   onClick={(e) => handleRename(c.id, e)}
                   disabled={busy}
-                  className="oh-press h-10 shrink-0 rounded-full bg-oh-ok-soft px-3.5 text-[13px] font-semibold text-oh-ok disabled:opacity-45"
+                  className="oh-press h-10 shrink-0 rounded-oh-control bg-oh-ok-soft px-3.5 text-[13px] font-semibold text-oh-ok disabled:opacity-45"
                 >
                   OK
                 </button>
@@ -333,7 +333,7 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
       </PopoverTrigger>
       <PopoverContent
         align="end"
-        className="w-72 rounded-2xl border-oh-border bg-oh-raised p-2 font-oh-sans text-oh-ink shadow-oh-pop"
+        className="w-72 rounded-oh-card border-oh-border bg-oh-raised p-2 font-oh-sans text-oh-ink shadow-oh-pop"
       >
         <p className="block px-2.5 pb-1.5 pt-1 text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">
           {title}
@@ -346,6 +346,6 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
 
 /** Campo píldora (16 px: iOS no hace zoom). */
 const INPUT =
-  "h-10 w-full min-w-0 flex-1 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30 disabled:opacity-45";
+  "h-10 w-full min-w-0 flex-1 rounded-oh-control border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30 disabled:opacity-45";
 
 export default ConsignorPicker;

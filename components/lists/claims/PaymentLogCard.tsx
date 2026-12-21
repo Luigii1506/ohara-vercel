@@ -43,7 +43,7 @@ const pesos = (n: number) => `$${n.toLocaleString("es-MX", { minimumFractionDigi
 function Health({ data }: { data: PaymentEventsSummary }) {
   const paid = Object.values(data.paidBy).reduce((a, b) => a + b, 0);
   const box = (tone: string, icon: React.ReactNode, title: string, text: string) => (
-    <div className={`flex gap-2.5 rounded-2xl p-3.5 ${tone}`}>
+    <div className={`flex gap-2.5 rounded-oh-card p-3.5 ${tone}`}>
       <span className="mt-0.5 shrink-0">{icon}</span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-sm font-semibold">{title}</span>
@@ -156,7 +156,7 @@ export function PaymentLogCard() {
   const auto = data ? data.paidBy.cron + data.paidBy.recheck : 0;
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3.5">
+    <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-3.5">
       <div className="flex items-start justify-between gap-3">
         <span className="flex flex-col gap-0.5">
           <span className="text-[15px] font-semibold text-oh-ink">Registro de pagos de Mercado Pago</span>

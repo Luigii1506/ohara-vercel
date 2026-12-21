@@ -1,30 +1,38 @@
 "use client";
 
 import { forwardRef } from "react";
-import { Search, X } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Piezas básicas de Noir & Oro (docs/DESIGN_NOIR_ORO.md). Misma forma en celular y escritorio: solo cambian
- * de tamaño. Lo que cambia de FORMA (modales, menús, filtros) está en overlays.tsx.
+ * Piezas básicas del Tema Ohara (docs/diseno.md). Misma forma en celular y escritorio: solo cambian de tamaño.
+ * Botones e inputs rectangulares (radio 8), tarjetas 12, insignias 6; nada de píldoras como patrón general.
+ * Lo que cambia de FORMA (modales, menús, filtros) está en overlays.tsx.
  */
 
 /* ─────────────── Botones ─────────────── */
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "gold" | "danger";
+/** primary = azul marino (la acción principal) · secondary = blanco con borde · ghost = terciario (cancelar, volver)
+ *  · gold = acento comercial («Pagar», «Comprar»), con moderación · danger
+ *  · onBar / onBarSecondary = principal y secundario SOBRE la banda azul marino (PageBand). */
+type ButtonVariant = "primary" | "secondary" | "ghost" | "gold" | "danger" | "onBar" | "onBarSecondary";
 type ButtonSize = "sm" | "md" | "lg";
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: "bg-oh-primary text-oh-on-primary hover:brightness-110",
-  secondary: "bg-oh-surface text-oh-ink border border-oh-border hover:border-oh-ink/30",
-  ghost: "text-oh-ink hover:bg-oh-muted",
-  gold: "bg-oh-gold text-oh-on-gold hover:brightness-105",
+  // Desactivado = gris neutro, no el color apagado (docs/diseno.md: «disabled claramente diferenciados»).
+  primary: "bg-oh-primary text-oh-on-primary hover:brightness-110 disabled:bg-oh-muted disabled:text-oh-faint disabled:opacity-100",
+  secondary: "bg-oh-surface text-oh-heading border border-oh-border-strong hover:bg-oh-muted",
+  ghost: "text-oh-heading hover:bg-oh-muted",
+  gold: "bg-oh-gold text-oh-on-gold hover:brightness-105 disabled:bg-oh-muted disabled:text-oh-faint disabled:opacity-100",
   danger: "bg-oh-live-soft text-oh-live hover:brightness-95",
+  onBar: "bg-oh-on-bar text-oh-navy hover:bg-white/90",
+  onBarSecondary: "border border-white/20 bg-white/5 text-oh-on-bar hover:border-white/35 hover:bg-white/10",
 };
 const BUTTON_SIZE: Record<ButtonSize, string> = {
   sm: "h-9 px-3.5 text-[13px] gap-1.5",
-  md: "h-11 px-5 text-[15px] gap-2",
-  lg: "h-[52px] px-7 text-base gap-2",
+  md: "h-11 px-[18px] text-[15px] gap-2",
+  lg: "h-12 px-6 text-base gap-2",
 };
 
 export type OhButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -42,7 +50,7 @@ export const Button = forwardRef<HTMLButtonElement, OhButtonProps>(function Butt
       ref={ref}
       type={type}
       className={cn(
-        "oh-press inline-flex select-none items-center justify-center whitespace-nowrap rounded-full font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg disabled:pointer-events-none disabled:opacity-45",
+        "oh-press inline-flex select-none items-center justify-center whitespace-nowrap rounded-oh-control font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg disabled:pointer-events-none disabled:opacity-45",
         BUTTON_VARIANT[variant],
         BUTTON_SIZE[size],
         block && "w-full",
@@ -63,9 +71,9 @@ export const IconButton = forwardRef<
       ref={ref}
       type={type}
       className={cn(
-        "oh-press inline-flex shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-oh-gold disabled:opacity-45",
+        "oh-press inline-flex shrink-0 items-center justify-center rounded-oh-control outline-none focus-visible:ring-2 focus-visible:ring-oh-gold disabled:opacity-45",
         size === "md" ? "h-11 w-11" : "h-9 w-9",
-        tone === "surface" && "border border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30",
+        tone === "surface" && "border border-oh-border-strong bg-oh-surface text-oh-ink hover:bg-oh-muted",
         tone === "ghost" && "text-oh-subtle hover:bg-oh-muted hover:text-oh-ink",
         tone === "primary" && "bg-oh-primary text-oh-on-primary",
         className,
@@ -80,20 +88,22 @@ export const IconButton = forwardRef<
 export function Chip({
   active,
   onRemove,
+  count,
   className,
   children,
   onClick,
   ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean; onRemove?: () => void }) {
+}: React.ButtonHTMLAttributes<HTMLButtonElement> & { active?: boolean; onRemove?: () => void; count?: number }) {
   return (
     <button
       type="button"
       aria-pressed={active}
       className={cn(
-        "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+        "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-oh-control border px-3.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+        // Filtro activo = azul marino; inactivo = blanco con borde (dueño 2026-12-20: todos los controles blancos sobre el crema).
         active
-          ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
-          : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30",
+          ? "border-transparent bg-oh-primary text-oh-on-primary"
+          : "border-oh-border-strong bg-oh-surface text-oh-ink hover:bg-oh-muted",
         className,
       )}
       {...props}
@@ -103,6 +113,7 @@ export function Chip({
       }}
     >
       {children}
+      {count !== undefined ? <span className="text-xs tabular-nums opacity-70">{count}</span> : null}
       {active && onRemove ? <X className="h-3.5 w-3.5" aria-hidden /> : null}
     </button>
   );
@@ -110,7 +121,7 @@ export function Chip({
 
 export type SegmentOption<T extends string> = { value: T; label: React.ReactNode; count?: number | string };
 
-/** Pestañas en píldora. `full` = ocupa todo el ancho repartido (celular). */
+/** Selector de vistas (control segmentado, radio 8). `full` = ocupa todo el ancho repartido (celular). */
 export function Segmented<T extends string>({
   options,
   value,
@@ -132,7 +143,7 @@ export function Segmented<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={cn("inline-flex gap-1 rounded-full bg-oh-muted p-1", full && "flex w-full", className)}
+      className={cn("inline-flex gap-1 rounded-oh-control bg-oh-muted p-1", full && "flex w-full", className)}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -144,10 +155,10 @@ export function Segmented<T extends string>({
             aria-selected={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "oh-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+              "oh-press inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
               size === "md" ? "h-10 px-4 text-sm" : "h-8 px-3 text-[13px]",
               full && "flex-1",
-              active ? "bg-oh-primary text-oh-on-primary shadow-oh-xs" : "text-oh-ink hover:bg-oh-surface/60",
+              active ? "bg-oh-surface text-oh-heading shadow-oh-xs" : "text-oh-subtle hover:text-oh-ink",
             )}
           >
             {option.label}
@@ -170,7 +181,7 @@ export const SearchField = forwardRef<
   return (
     <label
       className={cn(
-        "group flex h-12 items-center gap-2.5 rounded-full border border-oh-border bg-oh-surface pl-4 pr-1.5 text-oh-subtle shadow-oh-xs transition-colors focus-within:border-oh-gold focus-within:ring-2 focus-within:ring-oh-gold/30",
+        "group flex h-12 items-center gap-2.5 rounded-oh-control border border-oh-border-strong bg-oh-surface pl-4 pr-1.5 text-oh-subtle transition-colors focus-within:border-oh-primary focus-within:ring-2 focus-within:ring-oh-primary/15",
         wrapperClassName,
       )}
     >
@@ -190,7 +201,7 @@ export const SearchField = forwardRef<
           type="button"
           onClick={onClear}
           aria-label="Borrar búsqueda"
-          className="oh-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
+          className="oh-press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
@@ -211,7 +222,7 @@ export function Surface({
   return (
     <Tag
       className={cn(
-        "rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs",
+        "rounded-oh-card border border-oh-border bg-oh-surface",
         interactive && "oh-press oh-lift cursor-pointer",
         className,
       )}
@@ -227,13 +238,13 @@ const BADGE_TONE: Record<BadgeTone, string> = {
   live: "bg-oh-live-soft text-oh-live",
   ok: "bg-oh-ok-soft text-oh-ok",
   warn: "bg-oh-warn-soft text-oh-warn",
-  solid: "bg-oh-gold text-oh-on-gold",
+  solid: "bg-oh-primary text-oh-on-primary",
 };
 
 export function Badge({ tone = "neutral", className, ...props }: React.HTMLAttributes<HTMLSpanElement> & { tone?: BadgeTone }) {
   return (
     <span
-      className={cn("inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold", BADGE_TONE[tone], className)}
+      className={cn("inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-oh-badge px-2 text-xs font-semibold", BADGE_TONE[tone], className)}
       {...props}
     />
   );
@@ -244,16 +255,22 @@ export function Eyebrow({ className, ...props }: React.HTMLAttributes<HTMLSpanEl
   return <span className={cn("text-xs font-semibold uppercase tracking-[0.18em] text-oh-subtle", className)} {...props} />;
 }
 
-/** Título de sección (Bricolage gruesa). */
+/** Título (Plus Jakarta Sans 700, azul marino: la identidad). */
 export function DisplayTitle({
   as: Tag = "h1",
   className,
   ...props
 }: React.HTMLAttributes<HTMLHeadingElement> & { as?: "h1" | "h2" | "h3" }) {
-  return <Tag className={cn("font-oh-display font-normal leading-[1.05] tracking-[-0.015em] text-oh-ink", className)} {...props} />;
+  // El interlineado va DESPUÉS del className: cn (tailwind-merge) borra un «leading-*» que va antes de un «text-[NNpx]».
+  const leading = className?.includes("leading-") ? null : "leading-[1.1]";
+  return <Tag className={cn("font-oh-display font-bold tracking-[-0.02em] text-oh-heading", className, leading)} {...props} />;
 }
 
-/** Encabezado de una página: título + texto + acciones. En celular las acciones van a la derecha del título. */
+/**
+ * Encabezado ÚNICO de las páginas-herramienta (Cartas, Carpetas, Proxies, Intercambios, Mis compras…): título 30/40,
+ * dato chico al lado, una línea de explicación y acciones a la derecha. Las vitrinas (Tienda, Mystery, Cameos) usan
+ * `PageBand` (lo mismo, en la banda azul marino). Nada de títulos de otro tamaño.
+ */
 export function PageHeader({
   eyebrow,
   title,
@@ -274,19 +291,63 @@ export function PageHeader({
       {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
       <div className="flex items-end justify-between gap-3">
         <div className="flex min-w-0 items-baseline gap-3">
-          <DisplayTitle className="text-[34px] md:text-5xl">{title}</DisplayTitle>
+          <DisplayTitle className="text-[30px] md:text-[40px]">{title}</DisplayTitle>
           {meta ? <span className="shrink-0 font-oh-mono text-[13px] tabular-nums text-oh-subtle">{meta}</span> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </div>
-      {description ? <p className="max-w-2xl text-[15px] leading-relaxed text-oh-subtle md:text-base">{description}</p> : null}
+      {description ? <div className="max-w-2xl text-[15px] leading-relaxed text-oh-subtle md:text-base">{description}</div> : null}
     </header>
   );
 }
 
-/** Precio: mono, cifras del mismo ancho, en oro-texto. */
+/** Cifra con su etiqueta arriba (apilado). `gold` = la cifra estrella · `good` = ganancia. Una sola en toda la web. */
+export function StatCard({
+  label,
+  value,
+  sub,
+  tone = "default",
+  className,
+}: {
+  label: React.ReactNode;
+  value: React.ReactNode;
+  sub?: React.ReactNode;
+  tone?: "default" | "gold" | "good";
+  className?: string;
+}) {
+  const box =
+    tone === "gold" ? "border-transparent bg-oh-gold-soft" : tone === "good" ? "border-transparent bg-oh-ok-soft" : "border-oh-border bg-oh-surface shadow-oh-xs";
+  const muted = tone === "gold" ? "text-oh-gold-ink/80" : tone === "good" ? "text-oh-ok" : "text-oh-subtle";
+  const ink = tone === "gold" ? "text-oh-gold-ink" : tone === "good" ? "text-oh-ok" : "text-oh-ink";
+  return (
+    <div className={cn("flex min-w-0 flex-col gap-0.5 rounded-oh-card border px-4 py-3", box, className)}>
+      <span className={cn("text-[11px] font-semibold uppercase tracking-[0.14em]", muted)}>{label}</span>
+      <span className={cn("truncate text-2xl font-bold tabular-nums", ink)}>{value}</span>
+      {sub ? <span className={cn("text-xs", muted)}>{sub}</span> : null}
+    </div>
+  );
+}
+
+/** «← Regresar a…»: el mismo link de regreso en toda la web. `onBar` = sobre la banda azul marino. */
+export function BackLink({ href, label, onBar, className }: { href: string; label: React.ReactNode; onBar?: boolean; className?: string }) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "oh-press -ml-2.5 inline-flex h-10 w-fit items-center gap-1.5 rounded-oh-control px-2.5 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+        onBar ? "text-oh-bar-subtle hover:bg-white/10 hover:text-oh-on-bar" : "text-oh-heading hover:bg-oh-muted",
+        className,
+      )}
+    >
+      <ArrowLeft className="h-4 w-4" aria-hidden />
+      {label}
+    </Link>
+  );
+}
+
+/** Precio: 700, cifras del mismo ancho, en carbón (docs/diseno.md). */
 export function Price({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) {
-  return <span className={cn("font-oh-mono font-semibold tabular-nums text-oh-gold-ink", className)} {...props} />;
+  return <span className={cn("font-bold tabular-nums text-oh-ink", className)} {...props} />;
 }
 
 export function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -310,7 +371,7 @@ export function EmptyState({
   return (
     <div className={cn("oh-rise flex flex-col items-center gap-3 px-6 py-14 text-center", className)}>
       {icon ? (
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink">{icon}</span>
+        <span className="flex h-14 w-14 items-center justify-center rounded-oh-card bg-oh-gold-soft text-oh-gold-ink">{icon}</span>
       ) : null}
       <DisplayTitle as="h3" className="text-2xl">
         {title}

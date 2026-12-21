@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Loader2, Users } from "lucide-react";
-import { EmptyState, PageHeader, SearchField } from "@/components/oh";
+import { Users } from "lucide-react";
+import { ActiveFilterChips, EmptyState, FilterPanel, PageBand, SearchFilterBar } from "@/components/oh";
 import { cn } from "@/lib/utils";
 import type { MasterSetSummary, MasterSetSummariesPage } from "@/lib/master-sets/query";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
-import { PriceSegment, Progress, RegionPicker, usd, useUrlParams, type PriceField } from "./CameoUi";
+import { CameoFilterSections, Progress, usd, useCameoChips, useUrlParams, type PriceField } from "./CameoUi";
 
 type Props = {
   initialPage: MasterSetSummariesPage;
@@ -21,23 +21,16 @@ type Props = {
 const PAGE_SIZE = 24;
 
 /**
- * /master-sets (Cameos). Noir & Oro (docs/DESIGN_NOIR_ORO.md): celular = 2 columnas de tarjetas y filtros que se
- * deslizan; escritorio = 4–6 columnas y los filtros en una sola barra.
+ * /master-sets (Cameos). Vitrina: banda azul marino (`PageBand`), la barra estándar buscador + Filtros (idioma y
+ * precio en el panel de toda la web) y las tarjetas (2 columnas en celular, 4–6 en escritorio).
  */
 
 export default function MasterSetsListClient({ initialPage, search, region, priceField, signedIn }: Props) {
   const { set, pending } = useUrlParams();
-  const [searchValue, setSearchValue] = useState(search);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const chips = useCameoChips(region, priceField);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-  // Buscar mientras escribe (sin botón).
-  useEffect(() => {
-    const next = searchValue.trim();
-    if (next === search) return;
-    const timer = setTimeout(() => set({ search: next }), 300);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchValue]);
 
   const queryKey = useMemo(() => ["master-sets", { search, region }] as const, [search, region]);
 
@@ -87,38 +80,41 @@ export default function MasterSetsListClient({ initialPage, search, region, pric
   const suffix = detailQuery.toString() ? `?${detailQuery.toString()}` : "";
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col px-4 pb-24 pt-5 font-oh-sans text-oh-ink md:px-8 md:pt-10">
-      <PageHeader
-        eyebrow="Ohara TCG"
+    <div className="w-full font-oh-sans text-oh-ink">
+      <PageBand
         title="Cameos"
         description="Todas las cartas donde aparece cada personaje: sus cartas, sus cameos en el arte y cuánto vale juntarlas."
       />
-
-      {/* Buscador y filtros: se quedan arriba al bajar */}
-      <div className="sticky top-0 z-20 -mx-4 mt-5 flex flex-col gap-2.5 border-b border-oh-border/70 bg-oh-bg/90 px-4 py-3 backdrop-blur-xl md:-mx-8 md:mt-6 md:flex-row md:items-center md:gap-3 md:px-8">
-        <SearchField
-          value={searchValue}
-          onChange={(event) => setSearchValue(event.target.value)}
-          onClear={() => setSearchValue("")}
+      <div className="mx-auto flex w-full max-w-7xl flex-col px-4 pb-24 md:px-8">
+      {/* Buscador + Filtros (la barra de toda la web) y lo filtrado; se queda arriba al bajar. Fondo sólido. */}
+      <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-3 border-b border-oh-border bg-oh-bg px-4 py-3 md:-mx-8 md:px-8">
+        <SearchFilterBar
+          value={search}
+          onChange={(value) => set({ search: value.trim() })}
+          debounceMs={300}
           placeholder="Busca un personaje…"
-          aria-label="Buscar personaje"
-          wrapperClassName="h-12 min-w-0 md:w-80 md:shrink-0"
-          trailing={
-            pending ? <Loader2 className="mr-2.5 h-4 w-4 shrink-0 animate-spin text-oh-subtle" aria-label="Cargando" /> : null
-          }
+          count={chips.length}
+          onOpenFilters={() => setFiltersOpen(true)}
+          className="md:max-w-xl"
         />
-        <div className="flex min-w-0 items-center justify-between gap-2 md:flex-1">
-          <RegionPicker region={region} />
-          <PriceSegment value={priceField} />
-        </div>
+        <ActiveFilterChips chips={chips} onClearAll={() => set({ region: "US", priceField: "marketPrice" })} />
       </div>
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        canClear={chips.length > 0}
+        onClear={() => set({ region: "US", priceField: "marketPrice" })}
+        applyLabel="Ver personajes"
+      >
+        <CameoFilterSections region={region} priceField={priceField} />
+      </FilterPanel>
 
       {error ? (
-        <p className="mt-4 rounded-2xl bg-oh-live-soft px-4 py-3 text-sm font-semibold text-oh-live">{error.message}</p>
+        <p className="mt-4 rounded-oh-card bg-oh-live-soft px-4 py-3 text-sm font-semibold text-oh-live">{error.message}</p>
       ) : null}
 
       {items.length === 0 ? (
-        <div className="mt-6 rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs">
+        <div className="mt-6 rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-xs">
           <EmptyState
             icon={<Users className="h-6 w-6" />}
             title={search ? `Nadie se llama «${search}»` : "Sin personajes"}
@@ -144,7 +140,7 @@ export default function MasterSetsListClient({ initialPage, search, region, pric
             </li>
           ))}
           {isFetchingNextPage &&
-            Array.from({ length: 4 }, (_, i) => <li key={`s${i}`} className="oh-skeleton aspect-[4/5] rounded-2xl" aria-hidden />)}
+            Array.from({ length: 4 }, (_, i) => <li key={`s${i}`} className="oh-skeleton aspect-[4/5] rounded-oh-card" aria-hidden />)}
         </ul>
       )}
 
@@ -154,6 +150,7 @@ export default function MasterSetsListClient({ initialPage, search, region, pric
           <span className="font-oh-mono tabular-nums">{items.length}</span> personaje{items.length === 1 ? "" : "s"}
         </p>
       )}
+      </div>
     </div>
   );
 }
@@ -212,7 +209,7 @@ function CharacterTile({
   return (
     <Link
       href={href}
-      className="oh-press oh-lift group flex h-full flex-col overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
+      className="oh-press oh-lift group flex h-full flex-col overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-xs outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
     >
       <Fan srcs={item.previewSrcs} name={item.name} eager={eager} />
       <div className="flex flex-1 flex-col gap-1 p-3 md:p-4">

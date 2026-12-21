@@ -5,7 +5,7 @@ import { useEffect } from "react";
 
 import { THEME_COLOR } from "@/components/oh/themeScript";
 
-// Noir & Oro: la web pública usa el fondo de su modo (Marfil / Noche); Studio y el overlay, negro.
+// Tema Ohara: la web pública pinta la barra del navegador en azul marino (los dos modos); Studio y el overlay, negro.
 const DEFAULT_COLOR = "#1a1a1a";
 
 export function DynamicThemeColor() {

@@ -306,7 +306,7 @@ function SoldBox({
                     type="button"
                     disabled={busy !== null}
                     onClick={() => onUnsell(buyer.claimId!, buyer.name)}
-                    className="oh-press -ml-2 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-muted hover:text-oh-ink disabled:opacity-40"
+                    className="oh-press -ml-2 inline-flex h-9 items-center gap-1.5 rounded-oh-control px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-muted hover:text-oh-ink disabled:opacity-40"
                   >
                     <Undo2 className="h-4 w-4" aria-hidden /> Quitar venta
                   </button>
@@ -329,7 +329,7 @@ function Box({ children }: { children: React.ReactNode }) {
   return (
     // El visor se cierra al tocar el fondo: aquí no.
     <div
-      className="flex w-full flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-4 text-left shadow-oh-xs"
+      className="flex w-full flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4 text-left shadow-oh-xs"
       onClick={(event) => event.stopPropagation()}
     >
       {children}

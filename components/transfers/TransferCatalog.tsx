@@ -1,11 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpDown, Check, ChevronDown, Layers, Loader2, Minus, Plus, Search, SlidersHorizontal, X, ZoomIn } from "lucide-react";
+import { Check, Layers, Loader2, Minus, Plus, Search, ZoomIn } from "lucide-react";
 import LazyImage from "@/components/LazyImage";
-import FiltersSidebar from "@/components/FiltersSidebar";
-import { ShopSheet } from "@/components/shop/kit";
-import { DisplayTitle, SearchField } from "@/components/oh";
+import {
+  ActiveFilterChips,
+  CardFiltersPanel,
+  DisplayTitle,
+  FilterSection,
+  FilterToggle,
+  SearchFilterBar,
+  SortSection,
+  cardFilterChips,
+  clearCardFilters,
+  countCardFilters,
+  type ActiveFilterChip,
+  type CardFilterValues,
+} from "@/components/oh";
 import { cn } from "@/lib/utils";
 import { usePaginatedCards, useCardsCount } from "@/hooks/useCards";
 import { useRegion } from "@/components/region/RegionProvider";
@@ -18,7 +29,7 @@ import { TRANSFER_MAX_QTY } from "@/lib/transfers/types";
  * Catálogo completo de /card-list con todos sus filtros (mismo patrón que
  * Proxies): base + alternas como cartas sueltas. Tocar una la agrega al
  * intercambio; con ± se cambia cuántas. Noir & Oro: 3 columnas en celular, 3–5 en escritorio (con el panel
- * del intercambio a la derecha); filtros y orden en hoja (celular) / diálogo (escritorio).
+ * del intercambio a la derecha); filtros y orden = el panel estándar (`CardFiltersPanel`).
  */
 
 export type CatalogTile = { id: number; code: string; name: string; src: string; rarity: string | null; alternateArt: string | null };
@@ -80,7 +91,6 @@ export default function TransferCatalog({
   const [selectedSort, setSelectedSort] = useState("");
   const [baseOnly, setBaseOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [sortOpen, setSortOpen] = useState(false);
   const [zoom, setZoom] = useState<CatalogTile | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
 
@@ -167,102 +177,65 @@ export default function TransferCatalog({
     return () => observer.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, tiles.length]);
 
-  const totalFilters =
-    selectedColors.length +
-    selectedRarities.length +
-    selectedCategories.length +
-    (selectedCounter ? 1 : 0) +
-    (selectedTrigger ? 1 : 0) +
-    selectedEffects.length +
-    selectedTypes.length +
-    selectedSets.length +
-    selectedCosts.length +
-    selectedPower.length +
-    selectedAttributes.length +
-    selectedCodes.length +
-    selectedAltArts.length;
-
-  const sortLabel = SORT_OPTIONS.find((option) => option.value === selectedSort)?.label ?? "Orden";
-
-  const clearFilters = () => {
-    setSelectedColors([]);
-    setSelectedRarities([]);
-    setSelectedCategories([]);
-    setSelectedCounter("");
-    setSelectedTrigger("");
-    setSelectedEffects([]);
-    setSelectedTypes([]);
-    setSelectedSets([]);
-    setSelectedCosts([]);
-    setSelectedPower([]);
-    setSelectedAttributes([]);
-    setSelectedCodes([]);
-    setSelectedAltArts([]);
+  // Filtros estándar (los mismos de /card-list y /proxies).
+  const filterValues: CardFilterValues = {
+    selectedColors,
+    setSelectedColors,
+    selectedRarities,
+    setSelectedRarities,
+    selectedCategories,
+    setSelectedCategories,
+    selectedCounter,
+    setSelectedCounter,
+    selectedTrigger,
+    setSelectedTrigger,
+    selectedEffects,
+    setSelectedEffects,
+    selectedTypes,
+    setSelectedTypes,
+    selectedSets,
+    setSelectedSets,
+    selectedCosts,
+    setSelectedCosts,
+    selectedPower,
+    setSelectedPower,
+    selectedAttributes,
+    setSelectedAttributes,
+    selectedAltArts,
+    setSelectedAltArts,
+    selectedCodes,
+    setSelectedCodes,
+  };
+  const currentSort = SORT_OPTIONS.find((option) => option.value && option.value === selectedSort);
+  const activeChips: ActiveFilterChip[] = [
+    ...(currentSort ? [{ key: "sort", label: `Orden: ${currentSort.label}`, onRemove: () => setSelectedSort("") }] : []),
+    ...(baseOnly ? [{ key: "base", label: "Solo cartas base", onRemove: () => setBaseOnly(false) }] : []),
+    ...cardFilterChips(filterValues),
+  ];
+  const activeCount = countCardFilters(filterValues) + (baseOnly ? 1 : 0) + (currentSort ? 1 : 0);
+  const clearEverything = () => {
+    clearCardFilters(filterValues);
+    setBaseOnly(false);
+    setSelectedSort("");
   };
 
   const total = countData;
 
   return (
     <section className="flex min-w-0 flex-col gap-3">
-      {/* Buscar + filtros: se quedan arriba al bajar */}
-      <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-2.5 border-b border-oh-border bg-oh-bg/90 px-4 pb-3 pt-3 backdrop-blur-xl md:mx-0 md:rounded-2xl md:border md:bg-oh-surface/95 md:px-3 md:shadow-oh-xs">
-        <SearchField
+      {/* Buscador + Filtros (la misma barra de /lists) y lo filtrado; se queda arriba al bajar. Fondo sólido. */}
+      <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-3 border-b border-oh-border bg-oh-bg px-4 py-3 md:mx-0 md:px-0">
+        <SearchFilterBar
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          onClear={() => setSearch("")}
+          onChange={setSearch}
           placeholder="Busca por nombre, código o efecto…"
-          enterKeyHint="search"
-          aria-label="Buscar cartas"
-          wrapperClassName="h-12"
+          count={activeCount}
+          onOpenFilters={() => setFiltersOpen(true)}
         />
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setFiltersOpen(true)}
-            className={cn(
-              "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
-              totalFilters
-                ? "bg-oh-gold-soft text-oh-gold-ink"
-                : "border border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30",
-            )}
-          >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden />
-            Filtros
-            {totalFilters ? (
-              <span className="grid h-5 min-w-[20px] place-items-center rounded-full bg-oh-primary px-1.5 font-oh-mono text-[11px] tabular-nums text-oh-on-primary">
-                {totalFilters}
-              </span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            onClick={() => setBaseOnly(!baseOnly)}
-            aria-pressed={!baseOnly}
-            className={cn(
-              "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-4 text-sm font-semibold outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold",
-              baseOnly ? "text-oh-subtle" : "text-oh-ink",
-            )}
-            title={baseOnly ? "Solo se ven las versiones normales" : "Se ven normales y alternas"}
-          >
-            <Layers className="h-4 w-4" aria-hidden />
-            {baseOnly ? "Solo normales" : "Con alternas"}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortOpen(true)}
-            className="oh-press ml-auto inline-flex h-10 min-w-0 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
-          >
-            <ArrowUpDown className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="hidden truncate lg:inline">{sortLabel}</span>
-            <span className="lg:hidden">Orden</span>
-            <ChevronDown className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
-          </button>
-        </div>
-        <p className="block px-1 text-xs text-oh-subtle">
+        <ActiveFilterChips chips={activeChips} onClearAll={clearEverything} />
+        <p className="text-[13px] text-oh-subtle">
           {typeof total === "number" ? (
-            <>
-              <span className="font-oh-mono tabular-nums text-oh-ink">{total.toLocaleString("es-MX")}</span> cartas
-            </>
+            <span className="tabular-nums">{total.toLocaleString("es-MX")} cartas</span>
           ) : (
             "Cargando cartas…"
           )}
@@ -277,8 +250,8 @@ export default function TransferCatalog({
           ))}
         </div>
       ) : !tiles.length ? (
-        <div className="oh-rise flex flex-col items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface px-6 py-14 text-center shadow-oh-xs">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
+        <div className="oh-rise flex flex-col items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface px-6 py-14 text-center shadow-oh-xs">
+          <span className="flex h-14 w-14 items-center justify-center rounded-oh-card bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
             <Search className="h-6 w-6" />
           </span>
           <DisplayTitle as="h3" className="text-2xl">
@@ -354,124 +327,34 @@ export default function TransferCatalog({
         {isFetchingNextPage ? <Loader2 className="h-5 w-5 animate-spin text-oh-subtle" /> : null}
       </div>
 
-      {filtersOpen ? (
-        <ShopSheet onClose={() => setFiltersOpen(false)} label="Filtros" wide panelClassName="md:h-[80dvh]">
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-oh-border px-5 pb-3 pt-2 md:pt-6">
-            <DisplayTitle as="h2" className="text-[26px] md:text-[28px]">
-              Filtros
-            </DisplayTitle>
-            <button
-              type="button"
-              onClick={() => setFiltersOpen(false)}
-              className="oh-press grid h-10 w-10 place-items-center rounded-full bg-oh-muted text-oh-ink outline-none hover:bg-oh-border focus-visible:ring-2 focus-visible:ring-oh-gold"
-              aria-label="Cerrar"
-            >
-              <X className="h-[18px] w-[18px]" aria-hidden />
-            </button>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <FiltersSidebar
-              variant="inline"
-              hideHeader
-              contentClassName="grid grid-cols-1 gap-2 p-4 md:grid-cols-2 md:p-5 [&>*]:min-w-0"
-              isOpen={filtersOpen}
-              setIsOpen={setFiltersOpen}
-              search={search}
-              setSearch={setSearch}
-              selectedColors={selectedColors}
-              setSelectedColors={setSelectedColors}
-              selectedRarities={selectedRarities}
-              setSelectedRarities={setSelectedRarities}
-              selectedCategories={selectedCategories}
-              setSelectedCategories={setSelectedCategories}
-              selectedCounter={selectedCounter}
-              setSelectedCounter={setSelectedCounter}
-              selectedTrigger={selectedTrigger}
-              setSelectedTrigger={setSelectedTrigger}
-              selectedEffects={selectedEffects}
-              setSelectedEffects={setSelectedEffects}
-              selectedTypes={selectedTypes}
-              setSelectedTypes={setSelectedTypes}
-              selectedSets={selectedSets}
-              setSelectedSets={setSelectedSets}
-              selectedCosts={selectedCosts}
-              setSelectedCosts={setSelectedCosts}
-              selectedPower={selectedPower}
-              setSelectedPower={setSelectedPower}
-              selectedAttributes={selectedAttributes}
-              setSelectedAttributes={setSelectedAttributes}
-              selectedAltArts={selectedAltArts}
-              setSelectedAltArts={setSelectedAltArts}
-              selectedCodes={selectedCodes}
-              setSelectedCodes={setSelectedCodes}
+      <CardFiltersPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        filters={filterValues}
+        totalResults={typeof total === "number" ? total : undefined}
+        extraCount={(baseOnly ? 1 : 0) + (currentSort ? 1 : 0)}
+        onClearExtra={() => {
+          setBaseOnly(false);
+          setSelectedSort("");
+        }}
+        before={
+          <>
+            <SortSection
+              options={SORT_OPTIONS.map((option) => ({ value: option.value || "default", label: option.label }))}
+              value={selectedSort || "default"}
+              onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
             />
-          </div>
-          <div className="flex shrink-0 gap-2 border-t border-oh-border px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <button
-              type="button"
-              onClick={clearFilters}
-              disabled={!totalFilters}
-              className="oh-press h-12 rounded-full border border-oh-border bg-oh-surface px-5 text-sm font-semibold text-oh-ink hover:border-oh-ink/30 disabled:opacity-45"
-            >
-              Quitar filtros
-            </button>
-            <button
-              type="button"
-              onClick={() => setFiltersOpen(false)}
-              className="oh-press h-12 flex-1 rounded-full bg-oh-primary text-[15px] font-semibold text-oh-on-primary hover:brightness-110"
-            >
-              {typeof total === "number" ? `Ver ${total.toLocaleString("es-MX")} cartas` : "Ver cartas"}
-            </button>
-          </div>
-        </ShopSheet>
-      ) : null}
-
-      {sortOpen ? (
-        <ShopSheet onClose={() => setSortOpen(false)} label="Ordenar cartas">
-          <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-2 md:pt-6">
-            <DisplayTitle as="h2" className="text-[26px] md:text-[28px]">
-              Ordenar
-            </DisplayTitle>
-            <button
-              type="button"
-              onClick={() => setSortOpen(false)}
-              className="oh-press grid h-10 w-10 place-items-center rounded-full bg-oh-muted text-oh-ink outline-none hover:bg-oh-border focus-visible:ring-2 focus-visible:ring-oh-gold"
-              aria-label="Cerrar"
-            >
-              <X className="h-[18px] w-[18px]" aria-hidden />
-            </button>
-          </div>
-          <div className="flex flex-col gap-1.5 overflow-y-auto px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1">
-            {SORT_OPTIONS.map((option) => {
-              const active = option.value === selectedSort;
-              return (
-                <button
-                  key={option.value || "collection"}
-                  type="button"
-                  onClick={() => {
-                    setSelectedSort(option.value);
-                    setSortOpen(false);
-                  }}
-                  className={cn(
-                    "oh-press flex min-h-14 items-center gap-3 rounded-2xl px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
-                    active ? "bg-oh-gold-soft text-oh-gold-ink" : "text-oh-ink hover:bg-oh-muted",
-                  )}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-semibold">{option.label}</span>
-                    <span className={cn("block text-[13px]", active ? "text-oh-gold-ink/80" : "text-oh-subtle")}>{option.description}</span>
-                  </span>
-                  {active ? (
-                    <span className="grid h-7 w-7 place-items-center rounded-full bg-oh-gold text-oh-on-gold">
-                      <Check className="h-4 w-4" aria-hidden />
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        </ShopSheet>
-      ) : null}
+            <FilterSection icon={<Layers className="h-4 w-4" />} label="Mostrar">
+              <FilterToggle
+                checked={baseOnly}
+                onChange={setBaseOnly}
+                label="Solo cartas base"
+                hint="Esconde las alternas: solo la versión normal de cada carta"
+              />
+            </FilterSection>
+          </>
+        }
+      />
 
       {zoom ? (
         <div
@@ -486,7 +369,7 @@ export default function TransferCatalog({
             <img
               src={zoom.src}
               alt={zoom.name}
-              className="max-h-[65vh] w-auto rounded-2xl object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
+              className="max-h-[65vh] w-auto rounded-oh-card object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
             />
             <div className="flex flex-col items-center gap-1 text-center text-white">
               <p className="block font-oh-display text-2xl leading-tight">{zoom.name}</p>
@@ -502,7 +385,7 @@ export default function TransferCatalog({
                   onAdd(zoom);
                   setZoom(null);
                 }}
-                className="oh-press inline-flex h-12 items-center gap-2 rounded-full bg-oh-gold px-6 text-[15px] font-semibold text-oh-on-gold outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                className="oh-press inline-flex h-12 items-center gap-2 rounded-oh-control bg-oh-gold px-6 text-[15px] font-semibold text-oh-on-gold outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >
                 {selected.has(zoom.id) ? <Check className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
                 {selected.has(zoom.id) ? "Una más" : "Agregar"}
@@ -510,7 +393,7 @@ export default function TransferCatalog({
               <button
                 type="button"
                 onClick={() => setZoom(null)}
-                className="oh-press inline-flex h-12 items-center rounded-full border border-white/25 bg-white/10 px-6 text-[15px] font-semibold text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-oh-gold"
+                className="oh-press inline-flex h-12 items-center rounded-oh-control border border-white/25 bg-white/10 px-6 text-[15px] font-semibold text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-oh-gold"
               >
                 Cerrar
               </button>

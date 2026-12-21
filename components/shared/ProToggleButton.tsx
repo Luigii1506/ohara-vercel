@@ -31,7 +31,7 @@ export const ProToggleButton: React.FC<ProToggleButtonProps> = ({
       onClick={handleToggle}
       aria-pressed={isActive}
       className={`
-        oh-press group relative inline-flex h-10 items-center overflow-hidden rounded-full px-5 text-sm font-semibold
+        oh-press group relative inline-flex h-10 items-center overflow-hidden rounded-oh-control px-5 text-sm font-semibold
         outline-none transition-all duration-300 focus-visible:ring-2 focus-visible:ring-oh-gold
         ${
           isActive

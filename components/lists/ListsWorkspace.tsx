@@ -23,11 +23,9 @@ import {
   Badge,
   Button,
   EmptyState as OhEmptyState,
-  Eyebrow,
-  FiltersButton,
   IconButton,
   ResponsiveModal,
-  SearchField,
+  SearchFilterBar,
   Segmented,
   Skeleton,
 } from "@/components/oh";
@@ -61,15 +59,9 @@ const SECTIONS: { key: Section; label: string; hint: string }[] = [
   { key: "master", label: "Master Set", hint: "Una por set, 4 de cada carta. Siempre existen y no se borran." },
 ];
 
-const SECTION_EYEBROW: Record<Section, string> = {
-  general: "Tuyas y compartidas",
-  sale: "A la venta",
-  master: "Una por set",
-};
-
 /** Campo de texto Noir & Oro (píldora, 16 px para que iOS no haga zoom). */
 const OH_INPUT =
-  "h-12 w-full min-w-0 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none transition-colors placeholder:text-oh-faint focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
+  "h-12 w-full min-w-0 rounded-oh-control border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none transition-colors placeholder:text-oh-faint focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
 
 const sectionOf = (list: UserList): Section =>
   list.section ?? (list.purpose === "INVENTORY" ? "sale" : "general");
@@ -462,7 +454,7 @@ export function ListsWorkspace({
             {Array.from({ length: 6 }).map((_, index) => (
               <div
                 key={index}
-                className="flex items-center gap-3.5 rounded-2xl border border-oh-border bg-oh-surface p-3.5 md:flex-col md:items-start md:gap-4 md:p-5"
+                className="flex items-center gap-3.5 rounded-oh-card border border-oh-border bg-oh-surface p-3.5 md:flex-col md:items-start md:gap-4 md:p-5"
               >
                 <Skeleton className="h-12 w-12 shrink-0" />
                 <div className="flex min-w-0 flex-1 flex-col gap-2 md:w-full">
@@ -494,7 +486,7 @@ export function ListsWorkspace({
       {invites.map((invite, index) => (
         <div
           key={invite.listId}
-          className="oh-rise flex flex-col gap-3.5 rounded-2xl border border-oh-gold/40 bg-oh-gold-soft p-4 md:flex-row md:items-center md:gap-5 md:px-5"
+          className="oh-rise flex flex-col gap-3.5 rounded-oh-card border border-oh-gold/40 bg-oh-gold-soft p-4 md:flex-row md:items-center md:gap-5 md:px-5"
           style={{ "--i": index } as React.CSSProperties}
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -546,6 +538,10 @@ export function ListsWorkspace({
     </div>
   ) : null;
 
+  const goCreate = () =>
+    router.push(createHref(activeTab === "sale" ? "INVENTORY" : purposeBaseline !== "all" ? purposeBaseline : null));
+  const sectionHint = showTabs ? activeSection?.hint : undefined;
+
   return (
     <div className="min-h-dvh w-full bg-oh-bg font-oh-sans text-oh-ink">
       <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 pb-12 pt-6 md:gap-6 md:px-8 md:pt-10">
@@ -555,14 +551,10 @@ export function ListsWorkspace({
           count={filteredAndSortedLists.length}
           totalCount={lists.length}
           hasFilters={hasActiveFilters}
-          onCreateCollection={() =>
-            router.push(
-              createHref(activeTab === "sale" ? "INVENTORY" : purposeBaseline !== "all" ? purposeBaseline : null)
-            )
-          }
+          description={sectionHint}
+          hideCount={showTabs}
+          onCreateCollection={goCreate}
           onImport={() => setImportModalOpen(true)}
-          onOpenFilters={() => setShowFiltersSidebar(true)}
-          activeFilterCount={activeFilterCount}
         />
 
         {/* Pestañas + buscador. Celular: apilados (pestañas a lo ancho). Escritorio: una fila. */}
@@ -588,25 +580,17 @@ export function ListsWorkspace({
               </>
             ) : null}
 
-            {showTabs ? (
-              <p className="text-[13px] text-oh-subtle md:hidden">{activeSection?.hint}</p>
-            ) : null}
-
             {invitesBlock ? <div className="md:hidden">{invitesBlock}</div> : null}
 
-            <div className="flex items-center gap-2 md:ml-auto md:w-[26rem]">
-              <SearchField
-                value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
-                onClear={() => setSearchTerm("")}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                wrapperClassName="min-w-0 flex-1"
-              />
-              <FiltersButton count={activeFilterCount} onClick={() => setShowFiltersSidebar(true)} />
-            </div>
+            <SearchFilterBar
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder={searchPlaceholder}
+              count={activeFilterCount}
+              onOpenFilters={() => setShowFiltersSidebar(true)}
+              className="md:ml-auto md:w-[26rem]"
+            />
           </div>
-          {showTabs ? <p className="hidden text-sm text-oh-subtle md:block">{activeSection?.hint}</p> : null}
         </div>
 
         {invitesBlock ? <div className="hidden md:block">{invitesBlock}</div> : null}
@@ -644,7 +628,6 @@ export function ListsWorkspace({
           />
         ) : (
           <section className="flex flex-col gap-3 md:gap-4" aria-label={activeSection?.label}>
-            <Eyebrow>{SECTION_EYEBROW[activeTab]}</Eyebrow>
             {/* Celular: lista de una columna. Escritorio: cuadrícula de 2–4. */}
             <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-5 lg:grid-cols-3 2xl:grid-cols-4">
               {filteredAndSortedLists.map((list, index) => (
@@ -875,7 +858,7 @@ export function ListsWorkspace({
             </div>
           </div>
         ) : (
-          <div className="flex gap-3 rounded-2xl bg-oh-warn-soft p-4 text-oh-warn">
+          <div className="flex gap-3 rounded-oh-card bg-oh-warn-soft p-4 text-oh-warn">
             <Lock className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
             <div className="flex flex-col gap-1">
               <p className="text-sm font-semibold">Esta lista es privada</p>

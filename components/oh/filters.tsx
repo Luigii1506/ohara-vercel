@@ -2,9 +2,9 @@
 
 import React from "react";
 import * as RD from "@radix-ui/react-dialog";
-import { FilterX, SlidersHorizontal, X } from "lucide-react";
+import { Check, FilterX, Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button, Chip, DisplayTitle, IconButton } from "@/components/oh/primitives";
+import { Button, Chip, DisplayTitle, IconButton, SearchField } from "@/components/oh/primitives";
 import { Sheet } from "@/components/oh/overlays";
 import { useIsDesktop } from "@/components/oh/useMedia";
 
@@ -18,7 +18,7 @@ import { useIsDesktop } from "@/components/oh/useMedia";
  */
 
 export const FILTER_INPUT =
-  "h-12 w-full min-w-0 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none transition-colors placeholder:text-oh-faint focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
+  "h-12 w-full min-w-0 rounded-oh-control border border-oh-border-strong bg-oh-surface px-4 text-base text-oh-ink outline-none transition-colors placeholder:text-oh-faint focus:border-oh-primary focus:ring-2 focus:ring-oh-primary/15";
 
 export function FiltersButton({
   count,
@@ -36,13 +36,13 @@ export function FiltersButton({
         onClick={onClick}
         className={cn(
           "relative h-12 w-12 shrink-0 md:hidden",
-          count > 0 ? "border-transparent bg-oh-gold-soft text-oh-gold-ink" : "",
+          count > 0 ? "border-transparent bg-oh-primary text-oh-on-primary" : "",
           className,
         )}
       >
         <SlidersHorizontal className="h-[18px] w-[18px]" />
         {count > 0 ? (
-          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-oh-primary px-1 font-oh-mono text-[11px] font-semibold tabular-nums text-oh-on-primary">
+          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-oh-gold px-1 font-oh-mono text-[11px] font-bold tabular-nums text-oh-on-gold">
             {count}
           </span>
         ) : null}
@@ -57,6 +57,68 @@ export function FiltersButton({
         {count > 0 ? <span className="font-oh-mono text-xs tabular-nums opacity-80">{count}</span> : null}
       </Button>
     </>
+  );
+}
+
+/**
+ * La barra de TODAS las páginas con filtros: buscador + «Filtros». Busca mientras escribes; con `debounceMs` espera
+ * a que dejes de escribir (búsquedas que van al servidor). Enter busca al instante.
+ */
+export function SearchFilterBar({
+  value,
+  onChange,
+  placeholder,
+  count,
+  onOpenFilters,
+  debounceMs,
+  className,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  count: number;
+  onOpenFilters: () => void;
+  debounceMs?: number;
+  className?: string;
+}) {
+  const [draft, setDraft] = React.useState(value);
+  const onChangeRef = React.useRef(onChange);
+  onChangeRef.current = onChange;
+  React.useEffect(() => setDraft(value), [value]);
+  React.useEffect(() => {
+    if (!debounceMs || draft === value) return;
+    const timer = window.setTimeout(() => onChangeRef.current(draft), debounceMs);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, debounceMs]);
+
+  return (
+    <form
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onChange(draft);
+      }}
+      className={cn("flex min-w-0 items-center gap-2", className)}
+    >
+      <SearchField
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          if (!debounceMs) onChange(event.target.value);
+        }}
+        onClear={() => {
+          setDraft("");
+          onChange("");
+        }}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        enterKeyHint="search"
+        autoComplete="off"
+        wrapperClassName="min-w-0 flex-1"
+      />
+      <FiltersButton count={count} onClick={onOpenFilters} />
+    </form>
   );
 }
 
@@ -120,6 +182,134 @@ export function FilterChoice<T extends string>({
   );
 }
 
+/**
+ * Varias elegidas (pastillas). Listas largas (sets, familias…): buscador propio + las primeras `limit` y «Ver todas».
+ * Lo elegido siempre se ve aunque esté más abajo de la lista.
+ */
+export function FilterMultiChoice({
+  options,
+  selected,
+  onChange,
+  searchable,
+  searchPlaceholder = "Buscar…",
+  limit,
+  disabledValues,
+  swatchOf,
+}: {
+  options: { value: string; label: React.ReactNode; search?: string }[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+  searchable?: boolean;
+  searchPlaceholder?: string;
+  limit?: number;
+  disabledValues?: string[];
+  swatchOf?: (value: string) => string | undefined;
+}) {
+  const [query, setQuery] = React.useState("");
+  const [showAll, setShowAll] = React.useState(false);
+  const q = query.trim().toLowerCase();
+  const matches = q
+    ? options.filter((option) =>
+        (option.search ?? (typeof option.label === "string" ? option.label : option.value)).toLowerCase().includes(q) ||
+        option.value.toLowerCase().includes(q),
+      )
+    : options;
+  const cut = !q && !showAll && limit !== undefined && matches.length > limit;
+  let visible = cut ? matches.slice(0, limit) : matches;
+  if (cut) {
+    const hidden = matches.filter((option) => selected.includes(option.value) && !visible.includes(option));
+    visible = [...hidden, ...visible];
+  }
+  const toggle = (value: string) =>
+    onChange(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
+
+  return (
+    <div className="flex flex-col gap-3">
+      {searchable ? (
+        <label className="flex h-10 items-center gap-2 rounded-oh-control border border-oh-border-strong bg-oh-surface px-3 text-oh-subtle focus-within:border-oh-primary focus-within:ring-2 focus-within:ring-oh-primary/15">
+          <Search className="h-4 w-4 shrink-0" aria-hidden />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={searchPlaceholder}
+            className="h-full min-w-0 flex-1 bg-transparent text-sm text-oh-ink outline-none placeholder:text-oh-subtle [&::-webkit-search-cancel-button]:hidden"
+          />
+        </label>
+      ) : null}
+      {visible.length === 0 ? (
+        <p className="text-sm text-oh-subtle">Nada con «{query}».</p>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {visible.map((option) => {
+            const swatch = swatchOf?.(option.value);
+            return (
+              <Chip
+                key={option.value}
+                active={selected.includes(option.value)}
+                disabled={disabledValues?.includes(option.value)}
+                onClick={() => toggle(option.value)}
+                className="disabled:opacity-45"
+              >
+                {swatch ? (
+                  <span aria-hidden className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ backgroundColor: swatch }} />
+                ) : null}
+                {option.label}
+              </Chip>
+            );
+          })}
+        </div>
+      )}
+      {cut || (showAll && !q && limit !== undefined && matches.length > limit) ? (
+        <button
+          type="button"
+          onClick={() => setShowAll((value) => !value)}
+          className="self-start text-sm font-semibold text-oh-gold-ink underline-offset-4 hover:underline"
+        >
+          {showAll ? "Ver menos" : `Ver todas (${matches.length})`}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Interruptor dentro del panel (p. ej. «Solo cartas base»): renglón con casilla. */
+export function FilterToggle({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: React.ReactNode;
+  hint?: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="oh-press flex min-h-12 w-full items-center gap-3 rounded-oh-control border border-oh-border-strong bg-oh-surface px-4 py-2.5 text-left outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] border transition-colors",
+          checked ? "border-oh-primary bg-oh-primary text-oh-on-primary" : "border-oh-border-strong bg-oh-surface",
+        )}
+      >
+        {checked ? <Check className="h-3.5 w-3.5" /> : null}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-semibold text-oh-ink">{label}</span>
+        {hint ? <span className="text-xs text-oh-subtle">{hint}</span> : null}
+      </span>
+    </button>
+  );
+}
+
 export function FilterPanel({
   open,
   onOpenChange,
@@ -167,7 +357,7 @@ export function FilterPanel({
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
         <RD.Overlay className="oh-overlay fixed inset-0 z-50 bg-black/30 backdrop-blur-[3px]" />
-        <RD.Content className="fixed inset-y-3 right-3 z-50 flex w-[420px] max-w-[calc(100vw-1.5rem)] flex-col rounded-3xl border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop outline-none duration-300 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-right-8 data-[state=open]:slide-in-from-right-8">
+        <RD.Content className="fixed inset-y-3 right-3 z-50 flex w-[420px] max-w-[calc(100vw-1.5rem)] flex-col rounded-oh-modal border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop outline-none duration-300 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-right-8 data-[state=open]:slide-in-from-right-8">
           <div className="flex shrink-0 items-start justify-between gap-4 px-6 pb-4 pt-6">
             <div className="flex min-w-0 flex-col gap-1.5">
               <RD.Title asChild>
@@ -183,7 +373,7 @@ export function FilterPanel({
             </div>
             <RD.Close
               aria-label="Cerrar"
-              className="oh-press -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
+              className="oh-press -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-oh-control text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
             >
               <X className="h-5 w-5" aria-hidden />
             </RD.Close>

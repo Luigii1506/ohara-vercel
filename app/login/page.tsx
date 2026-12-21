@@ -69,7 +69,7 @@ export default function Login() {
       type="button"
       onClick={handleGoogleSignIn}
       disabled={isLoading}
-      className="oh-press flex h-14 w-full items-center justify-center gap-3 rounded-full bg-oh-primary px-6 text-base font-semibold text-oh-on-primary shadow-oh-card outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg disabled:opacity-60"
+      className="oh-press flex h-14 w-full items-center justify-center gap-3 rounded-oh-control bg-oh-primary px-6 text-base font-semibold text-oh-on-primary shadow-oh-card outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg disabled:opacity-60"
     >
       {isLoading ? (
         <span className="h-5 w-5 animate-spin rounded-full border-2 border-oh-on-primary/40 border-t-oh-on-primary" aria-hidden />
@@ -158,7 +158,7 @@ export default function Login() {
           </Link>
           <Link
             href="/"
-            className="oh-press flex h-10 items-center rounded-full border border-oh-border bg-oh-surface px-4 text-sm font-semibold"
+            className="oh-press flex h-10 items-center rounded-oh-control border border-oh-border bg-oh-surface px-4 text-sm font-semibold"
           >
             Ver cartas
           </Link>
@@ -190,7 +190,7 @@ export default function Login() {
             {features.map((feature, index) => (
               <li
                 key={feature.title}
-                className="oh-rise flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3.5"
+                className="oh-rise flex items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-3.5"
                 style={{ "--i": index + 3 } as React.CSSProperties}
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oh-gold-soft text-oh-gold-ink">

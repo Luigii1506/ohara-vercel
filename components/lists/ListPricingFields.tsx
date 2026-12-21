@@ -122,7 +122,7 @@ export function ListPricingFields({
         />
 
         {value.displayCurrency === "MXN" ? (
-          <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-4">
+          <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4">
             <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
               <span className="flex min-w-0 flex-col">
                 <span className="text-sm font-semibold text-oh-ink">Tipo de cambio automático</span>
@@ -192,7 +192,7 @@ export function ListPricingFields({
                 type="button"
                 aria-pressed={active}
                 onClick={() => set({ priceSource: source.value })}
-                className={`oh-press min-h-12 rounded-2xl border px-2 py-2 text-xs font-semibold leading-tight transition-colors sm:text-sm ${
+                className={`oh-press min-h-12 rounded-oh-card border px-2 py-2 text-xs font-semibold leading-tight transition-colors sm:text-sm ${
                   active
                     ? "border-oh-gold bg-oh-gold-soft text-oh-gold-ink"
                     : "border-oh-border bg-oh-surface text-oh-ink hover:bg-oh-muted"
@@ -207,7 +207,7 @@ export function ListPricingFields({
           {HINT[value.priceSource]} Las cartas con precio propio se quedan con el suyo.
         </p>
 
-        <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-4">
+        <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4">
           <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
             <span className="flex min-w-0 flex-col">
               <span className="text-sm font-semibold text-oh-ink">Precio mínimo</span>
@@ -245,8 +245,8 @@ export function ListPricingFields({
         <SectionTitle icon={CreditCard}>Cuenta de Mercado Pago</SectionTitle>
         {accounts === null ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Skeleton className="h-14 rounded-2xl" />
-            <Skeleton className="hidden h-14 rounded-2xl sm:block" />
+            <Skeleton className="h-14 rounded-oh-card" />
+            <Skeleton className="hidden h-14 rounded-oh-card sm:block" />
             <span className="sr-only">Cargando cuentas…</span>
           </div>
         ) : (
@@ -263,7 +263,7 @@ export function ListPricingFields({
                       aria-pressed={active}
                       disabled={!account.ready}
                       onClick={() => set({ mpAccount: account.value })}
-                      className={`oh-press flex min-h-14 items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                      className={`oh-press flex min-h-14 items-center justify-between gap-3 rounded-oh-card border px-4 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                         active
                           ? "border-oh-gold bg-oh-gold-soft"
                           : "border-oh-border bg-oh-surface hover:bg-oh-muted"
@@ -304,7 +304,7 @@ export function ListPricingFields({
 }
 
 const INPUT =
-  "h-11 w-full min-w-0 rounded-full border border-oh-border bg-oh-surface px-4 font-oh-mono text-base tabular-nums text-oh-ink placeholder:text-oh-faint focus:border-oh-gold focus:outline-none focus:ring-2 focus:ring-oh-gold/30";
+  "h-11 w-full min-w-0 rounded-oh-control border border-oh-border bg-oh-surface px-4 font-oh-mono text-base tabular-nums text-oh-ink placeholder:text-oh-faint focus:border-oh-gold focus:outline-none focus:ring-2 focus:ring-oh-gold/30";
 
 const SWITCH = "data-[state=checked]:bg-oh-primary data-[state=unchecked]:bg-oh-muted";
 

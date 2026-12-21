@@ -31,7 +31,7 @@ import { ADMIN_NAV, MORE_NAV, PRIMARY_NAV, SOCIAL_LINKS, isActive } from "@/comp
 import { OharaLogo } from "@/components/oh/OharaLogo";
 
 /**
- * Marco de la web pública (docs/DESIGN_NOIR_ORO.md F1). Dos versiones:
+ * Marco de la web pública (Tema Ohara, docs/diseno.md: barra azul marino = navegación e identidad). Dos versiones:
  *   · Escritorio: barra superior completa (secciones, región, idioma, tema, admin, cuenta).
  *   · Celular: barra compacta arriba + pestañas abajo (al alcance del pulgar) + hoja «Más».
  * Se renderizan las dos y CSS esconde una (md = 768 px).
@@ -41,7 +41,7 @@ const NAV_ICON = { "card-list": Layers, lists: Folder, tienda: Store, proxies: C
 
 function Wordmark({ className, size }: { className?: string; size?: "sm" }) {
   return (
-    <Link href="/card-list" aria-label="Ohara TCG, inicio" className={cn("oh-press flex shrink-0 items-center text-oh-ink", className)}>
+    <Link href="/card-list" aria-label="Ohara TCG, inicio" className={cn("oh-press flex shrink-0 items-center text-oh-on-bar", className)}>
       <OharaLogo label={null} className={size === "sm" ? "h-[18px]" : "h-[22px]"} />
     </Link>
   );
@@ -56,7 +56,7 @@ function Avatar({ size = 36 }: { size?: number }) {
     <img src={image} alt="" width={size} height={size} className="rounded-full object-cover" style={{ width: size, height: size }} />
   ) : (
     <span
-      className="flex items-center justify-center rounded-full bg-oh-primary font-semibold text-oh-on-primary"
+      className="flex items-center justify-center rounded-full bg-oh-gold font-bold text-oh-on-gold"
       style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
       {name.trim().charAt(0).toUpperCase() || "O"}
@@ -68,7 +68,13 @@ function ThemeIconButton({ size = "md" }: { size?: "sm" | "md" }) {
   const { mode, toggle, paused } = useTheme();
   if (paused) return null;
   return (
-    <IconButton aria-label={mode === "noche" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"} onClick={toggle} size={size}>
+    <IconButton
+      aria-label={mode === "noche" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+      onClick={toggle}
+      size={size}
+      tone="ghost"
+      className={cn(BAR_CONTROL, "w-10 px-0", size === "sm" && "h-9 w-9")}
+    >
       {mode === "noche" ? <Sun className="h-[18px] w-[18px]" aria-hidden /> : <Moon className="h-[18px] w-[18px]" aria-hidden />}
     </IconButton>
   );
@@ -108,8 +114,8 @@ function Preferences() {
                 aria-pressed={active}
                 onClick={() => toggleRegion(option.code)}
                 className={cn(
-                  "oh-press flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold",
-                  active ? "border-transparent bg-oh-gold-soft text-oh-gold-ink" : "border-oh-border bg-oh-surface text-oh-ink",
+                  "oh-press flex h-10 items-center gap-2 rounded-oh-control border px-3.5 text-sm font-semibold",
+                  active ? "border-transparent bg-oh-primary text-oh-on-primary" : "border-oh-border-strong bg-oh-bg text-oh-ink",
                 )}
               >
                 <span className="font-oh-mono text-xs">{option.code}</span>
@@ -143,7 +149,7 @@ function SocialRow() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={link.label}
-          className="oh-press flex h-11 w-11 items-center justify-center rounded-full border border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
+          className="oh-press flex h-11 w-11 items-center justify-center rounded-oh-control border border-oh-border-strong bg-oh-bg text-oh-heading hover:bg-oh-muted"
         >
           <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] fill-current" aria-hidden>
             <path d={link.path} />
@@ -156,6 +162,10 @@ function SocialRow() {
 
 /* ─────────────── Escritorio ─────────────── */
 
+/** Controles sobre la barra azul marino (región, admin, tema). */
+const BAR_CONTROL =
+  "oh-press flex h-10 items-center rounded-oh-control border border-white/15 bg-oh-bar-field text-oh-bar-subtle hover:bg-white/10 hover:text-oh-on-bar";
+
 function DesktopBar({ onLogin }: { onLogin: () => void }) {
   const pathname = usePathname() ?? "";
   const { userId, role, loading } = useUser();
@@ -165,9 +175,9 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
   const items = PRIMARY_NAV.filter((item) => !item.private || userId);
 
   return (
-    <header className="sticky top-0 z-40 hidden h-16 shrink-0 items-center gap-8 border-b border-oh-border bg-oh-bg/85 px-6 backdrop-blur-xl md:flex lg:px-10">
+    <header className="sticky top-0 z-40 hidden h-16 shrink-0 items-center gap-10 bg-oh-bar px-6 text-oh-on-bar md:flex lg:px-10">
       <Wordmark />
-      <nav aria-label="Secciones" className="flex items-center gap-1">
+      <nav aria-label="Secciones" className="flex h-full items-center gap-7">
         {items.map((item) => {
           const active = isActive(pathname, item.match);
           return (
@@ -176,12 +186,12 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative rounded-full px-4 py-2 text-[15px] font-medium transition-colors",
-                active ? "text-oh-ink" : "text-oh-subtle hover:text-oh-ink",
+                "relative flex h-full items-center text-[15px] font-semibold transition-colors",
+                active ? "text-oh-on-bar" : "text-oh-bar-subtle hover:text-oh-on-bar",
               )}
             >
               {item.label}
-              {active ? <span aria-hidden className="absolute inset-x-4 -bottom-[13px] h-0.5 rounded-full bg-oh-gold" /> : null}
+              {active ? <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-oh-gold" /> : null}
             </Link>
           );
         })}
@@ -192,18 +202,18 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
           <RP.Trigger asChild>
             <button
               type="button"
-              className="oh-press flex h-10 items-center gap-2 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink hover:border-oh-ink/30"
+              className={cn(BAR_CONTROL, "gap-2 px-3.5 text-sm font-semibold")}
             >
-              <Globe className="h-4 w-4 text-oh-subtle" aria-hidden />
+              <Globe className="h-4 w-4" aria-hidden />
               <span className="font-oh-mono text-xs">
                 {selectedRegions.length > 1 ? `${selectedRegions[0]}+${selectedRegions.length - 1}` : selectedRegions[0]}
               </span>
-              <span className="text-oh-faint">·</span>
+              <span className="opacity-60">·</span>
               <span className="font-oh-mono text-xs uppercase">{lang}</span>
             </button>
           </RP.Trigger>
           <RP.Portal>
-            <RP.Content align="end" sideOffset={10} className="oh-fade z-50 w-[360px] rounded-3xl border border-oh-border bg-oh-raised p-5 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
+            <RP.Content align="end" sideOffset={10} className="oh-fade z-50 w-[360px] rounded-oh-modal border border-oh-border bg-oh-raised p-5 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
               <Preferences />
             </RP.Content>
           </RP.Portal>
@@ -216,21 +226,21 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
             <RP.Trigger asChild>
               <button
                 type="button"
-                className="oh-press flex h-10 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink hover:border-oh-ink/30"
+                className={cn(BAR_CONTROL, "gap-1.5 px-3.5 text-sm font-semibold")}
               >
-                <Shield className="h-4 w-4 text-oh-gold-ink" aria-hidden />
+                <Shield className="h-4 w-4 text-oh-gold" aria-hidden />
                 Admin
-                <ChevronDown className="h-3.5 w-3.5 text-oh-subtle" aria-hidden />
+                <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden />
               </button>
             </RP.Trigger>
             <RP.Portal>
-              <RP.Content align="end" sideOffset={10} className="oh-fade z-50 grid w-[620px] grid-cols-2 gap-x-4 gap-y-5 rounded-3xl border border-oh-border bg-oh-raised p-5 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
+              <RP.Content align="end" sideOffset={10} className="oh-fade z-50 grid w-[620px] grid-cols-2 gap-x-4 gap-y-5 rounded-oh-modal border border-oh-border bg-oh-raised p-5 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
                 {ADMIN_NAV.map((group) => (
                   <div key={group.category} className="flex flex-col gap-1">
                     <span className="px-2 pb-1 text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">{group.category}</span>
                     {group.items.map((item) => (
                       <RP.Close asChild key={item.href}>
-                        <Link href={item.href} className="flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-oh-muted">
+                        <Link href={item.href} className="flex items-center gap-3 rounded-oh-control px-2 py-2 transition-colors hover:bg-oh-muted">
                           <item.icon className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
                           <span className="flex min-w-0 flex-col">
                             <span className="text-sm font-semibold">{item.label}</span>
@@ -247,19 +257,19 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
         ) : null}
 
         {loading ? (
-          <span className="oh-skeleton h-10 w-10 rounded-full" />
+          <span className="h-10 w-10 rounded-full bg-oh-bar-field" />
         ) : userId ? (
           <RP.Root>
             <RP.Trigger asChild>
-              <button type="button" aria-label="Mi cuenta" className="oh-press rounded-full ring-1 ring-oh-border hover:ring-oh-gold">
+              <button type="button" aria-label="Mi cuenta" className="oh-press rounded-full ring-2 ring-transparent hover:ring-oh-gold">
                 <Avatar size={40} />
               </button>
             </RP.Trigger>
             <RP.Portal>
-              <RP.Content align="end" sideOffset={10} className="oh-fade z-50 w-[300px] rounded-3xl border border-oh-border bg-oh-raised p-2 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
+              <RP.Content align="end" sideOffset={10} className="oh-fade z-50 w-[300px] rounded-oh-modal border border-oh-border bg-oh-raised p-2 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
                 {MORE_NAV.map((item) => (
                   <RP.Close asChild key={item.href}>
-                    <Link href={item.href} className="flex flex-col rounded-2xl px-3 py-2.5 transition-colors hover:bg-oh-muted">
+                    <Link href={item.href} className="flex flex-col rounded-oh-control px-3 py-2.5 transition-colors hover:bg-oh-muted">
                       <span className="text-sm font-semibold">{item.label}</span>
                       <span className="text-xs text-oh-subtle">{item.hint}</span>
                     </Link>
@@ -269,7 +279,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
                 <button
                   type="button"
                   onClick={() => signOut({ callbackUrl: "/?from=logout" })}
-                  className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 text-left text-sm font-semibold text-oh-live transition-colors hover:bg-oh-live-soft"
+                  className="flex w-full items-center gap-2 rounded-oh-control px-3 py-2.5 text-left text-sm font-semibold text-oh-live transition-colors hover:bg-oh-live-soft"
                 >
                   <LogOut className="h-4 w-4" aria-hidden />
                   Cerrar sesión
@@ -281,7 +291,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
           <button
             type="button"
             onClick={onLogin}
-            className="oh-press flex h-10 items-center gap-2 rounded-full bg-oh-primary px-5 text-sm font-semibold text-oh-on-primary hover:brightness-110"
+            className="oh-press flex h-10 items-center gap-2 rounded-oh-control bg-oh-gold px-5 text-sm font-semibold text-oh-on-gold hover:brightness-105"
           >
             Entrar
           </button>
@@ -296,21 +306,21 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
 function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => void }) {
   const { userId, loading } = useUser();
   return (
-    <header className="sticky top-0 z-40 flex shrink-0 items-center justify-between border-b border-oh-border/70 bg-oh-bg/85 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] backdrop-blur-xl md:hidden">
+    <header className="sticky top-0 z-40 flex shrink-0 items-center justify-between bg-oh-bar px-4 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] text-oh-on-bar md:hidden">
       <Wordmark size="sm" />
       <div className="flex items-center gap-2">
         <ThemeIconButton size="sm" />
         {loading ? (
-          <span className="oh-skeleton h-9 w-9 rounded-full" />
+          <span className="h-9 w-9 rounded-full bg-oh-bar-field" />
         ) : userId ? (
-          <button type="button" aria-label="Mi cuenta y más opciones" onClick={onMore} className="oh-press rounded-full ring-1 ring-oh-border">
+          <button type="button" aria-label="Mi cuenta y más opciones" onClick={onMore} className="oh-press rounded-full">
             <Avatar size={36} />
           </button>
         ) : (
           <button
             type="button"
             onClick={onLogin}
-            className="oh-press flex h-9 items-center gap-1.5 rounded-full bg-oh-primary px-4 text-sm font-semibold text-oh-on-primary"
+            className="oh-press flex h-9 items-center gap-1.5 rounded-oh-control bg-oh-gold px-4 text-sm font-semibold text-oh-on-gold"
           >
             <LogIn className="h-4 w-4" aria-hidden />
             Entrar
@@ -347,13 +357,13 @@ export function BottomTabs({ onMore, onLogin }: { onMore: () => void; onLogin: (
               }}
               className={cn(
                 "oh-press flex flex-col items-center justify-center gap-1 text-[11.5px] font-semibold",
-                active ? "text-oh-ink" : "text-oh-subtle",
+                active ? "text-oh-heading" : "text-oh-subtle",
               )}
             >
               <span
                 className={cn(
-                  "flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-300",
-                  active && "bg-oh-gold-soft text-oh-gold-ink",
+                  "flex h-8 w-14 items-center justify-center rounded-oh-control transition-colors duration-300",
+                  active && "bg-oh-gold-soft text-oh-heading",
                 )}
               >
                 <Icon className="h-5 w-5" aria-hidden />
@@ -385,7 +395,7 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
     <Sheet open={open} onOpenChange={onOpenChange} title="Más" full>
       <div className="flex flex-col gap-7 pt-1">
         {userId ? (
-          <div className="flex items-center gap-3 rounded-2xl bg-oh-muted p-3">
+          <div className="flex items-center gap-3 rounded-oh-card bg-oh-muted p-3">
             <Avatar size={44} />
             <div className="flex min-w-0 flex-col">
               <span className="truncate font-semibold">{data?.user?.name ?? "Tu cuenta"}</span>
@@ -399,7 +409,7 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
               onOpenChange(false);
               onLogin();
             }}
-            className="oh-press flex h-[52px] items-center justify-center gap-2 rounded-full bg-oh-primary text-base font-semibold text-oh-on-primary"
+            className="oh-press flex h-12 items-center justify-center gap-2 rounded-oh-control bg-oh-primary text-base font-semibold text-oh-on-primary"
           >
             <LogIn className="h-5 w-5" aria-hidden />
             Entrar o crear cuenta
@@ -431,7 +441,7 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
                   key={item.href}
                   href={item.href}
                   onClick={() => onOpenChange(false)}
-                  className="oh-press flex min-h-12 items-center gap-2 rounded-2xl border border-oh-border bg-oh-surface px-3 text-sm font-semibold"
+                  className="oh-press flex min-h-12 items-center gap-2 rounded-oh-control border border-oh-border bg-oh-surface px-3 text-sm font-semibold"
                 >
                   <item.icon className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
                   <span className="truncate">{item.label}</span>
@@ -450,7 +460,7 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: "/?from=logout" })}
-            className="oh-press flex h-12 items-center justify-center gap-2 rounded-full bg-oh-live-soft text-[15px] font-semibold text-oh-live"
+            className="oh-press flex h-12 items-center justify-center gap-2 rounded-oh-control bg-oh-live-soft text-[15px] font-semibold text-oh-live"
           >
             <LogOut className="h-4 w-4" aria-hidden />
             Cerrar sesión

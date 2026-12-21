@@ -3,21 +3,21 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, Gift, Inbox, Lightbulb, Lock, Search, ShoppingBag, Sparkles, X } from "lucide-react";
+import { ArrowRight, CircleHelp, Gift, Inbox, Lightbulb, Lock, Search, ShoppingBag, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button, Dialog, DisplayTitle, Sheet, useIsDesktop } from "@/components/oh";
+import { BackLink, Button, Dialog, DisplayTitle, PageBand, PageHeader, Segmented, Sheet, StatCard, useIsDesktop } from "@/components/oh";
 
 /**
  * Kit de la tienda pública: /tienda, /mystery, /compras, /intercambios y /envio.
  * Desde 2026-12-20 va en **Noir & Oro** (docs/DESIGN_NOIR_ORO.md): tokens `oh-*` (Marfil claro / Noche oscuro),
- * Bricolage Grotesque (títulos gruesos) y Space Mono en códigos, hoja desde abajo en celular y diálogo al centro en escritorio.
+ * Plus Jakarta Sans (Tema Ohara, docs/diseno.md) con cifras tabulares en códigos, hoja desde abajo en celular y diálogo al centro en escritorio.
  * Las exportaciones y sus props son las mismas de antes (las páginas que lo usan siguen funcionando); lo
  * marcado `@deprecated` queda solo por compatibilidad: en vistas nuevas usar `@/components/oh`.
  */
 
-/** Antes Lilita One: ahora Bricolage gruesa (font-oh-display). Se usa como `display.className`. */
+/** Antes Lilita One: ahora Plus Jakarta 700 (font-oh-display). Se usa como `display.className`. */
 export const display = { className: "font-oh-display font-normal tracking-[-0.01em]" } as const;
-/** Antes Nunito: ahora la letra de la web (Bricolage). */
+/** Antes Nunito: ahora la letra de la web (Plus Jakarta). */
 export const body = { className: "font-oh-sans" } as const;
 
 /**
@@ -53,19 +53,19 @@ export const outline = (_w: number, _drop: number) => "none";
 // ─── Clases compartidas (botones y campos) ─────────────────────────────────
 
 const BTN_BASE =
-  "oh-press inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg disabled:cursor-not-allowed disabled:opacity-45";
+  "oh-press inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-oh-control font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg disabled:cursor-not-allowed disabled:opacity-45";
 
 /** Botón principal (tinta en Marfil, oro en Noche). La altura la pone quien lo usa (h-11 / h-12). */
 export const btnInk = `${BTN_BASE} bg-oh-primary px-5 text-[15px] text-oh-on-primary hover:brightness-110`;
 /** Botón principal sobre el fondo de la página (mismo que `btnInk`). */
 export const btnLime = btnInk;
 /** Botón secundario (borde fino). */
-export const btnGhost = `${BTN_BASE} border border-oh-border bg-oh-surface px-4 text-sm text-oh-ink hover:border-oh-ink/30`;
+export const btnGhost = `${BTN_BASE} border border-oh-border-strong bg-oh-surface px-4 text-sm text-oh-heading hover:bg-oh-muted`;
 /** Botón secundario sobre el fondo de la página (mismo que `btnGhost`). */
 export const btnDark = btnGhost;
 /** Campo de texto / select. 16 px de letra (iOS no hace zoom). `ring-*` libre para marcar error. */
 export const fieldCls =
-  "h-12 w-full rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none ring-2 ring-transparent transition-[border-color,box-shadow] placeholder:text-oh-subtle focus:border-oh-gold focus:ring-oh-gold/30";
+  "h-12 w-full rounded-oh-control border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none ring-2 ring-transparent transition-[border-color,box-shadow] placeholder:text-oh-subtle focus:border-oh-gold focus:ring-oh-gold/30";
 
 /** @deprecated el panel ya no lleva sombra de color; se ignora `accent`. */
 export const stickerPanelStyle = (_accent?: string): CSSProperties => ({});
@@ -87,112 +87,83 @@ export function ShopShell({ children, className = "" }: { children: ReactNode; c
   );
 }
 
-/** Link «← Tienda» para regresar al centro de todo. */
-export function BackToShop({ className = "" }: { className?: string }) {
-  return (
-    <Link
-      href="/tienda"
-      className={cn(
-        "oh-press inline-flex h-10 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface pl-3 pr-4 text-[13px] font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold",
-        className,
-      )}
-    >
-      <ArrowLeft className="h-4 w-4" aria-hidden />
-      Tienda
-    </Link>
-  );
+/** Link «← Tienda» para regresar al centro de todo (el `BackLink` de toda la web). */
+export function BackToShop({ className = "", onBar = false }: { className?: string; onBar?: boolean }) {
+  return <BackLink href="/tienda" label="Tienda" onBar={onBar} className={className} />;
 }
 
-/** Portada de cada página: etiqueta en mono, título en Bricolage, texto y lo que se agregue abajo. */
+/**
+ * Portada de las páginas de la tienda. Ya NO tiene tamaño propio (dueño 2026-12-20: «todo estandarizado»): por dentro
+ * es el `PageHeader` de toda la web (herramientas: Mis compras, Intercambios, Envío) o, con `band`, la `PageBand`
+ * azul marino de las vitrinas (Mystery). `tag` queda por compatibilidad (ya no se muestra: ningún encabezado lleva
+ * etiqueta arriba); `aside` va junto al título; `help` a la derecha; `children` abajo, sobre el crema.
+ */
 export function ShopHero({
-  tag,
   title,
   accent,
   subtitle,
   aside,
   help,
   children,
-  compact = false,
   home = false,
+  band = false,
 }: {
-  tag: string;
+  tag?: string;
   title: ReactNode;
-  /** Segunda línea del título, en oro. */
+  /** Final del título (va en el mismo renglón, mismo color). */
   accent?: ReactNode;
   subtitle?: ReactNode;
-  /** Algo junto a la etiqueta (estado en vivo, etc.). */
+  /** Algo junto al título (estado en vivo, etc.). */
   aside?: ReactNode;
   /** Botón «?» de la página. */
   help?: ReactNode;
   children?: ReactNode;
+  /** @deprecated todos los encabezados miden lo mismo. */
   compact?: boolean;
   /** La propia /tienda: sin «← Tienda». */
   home?: boolean;
+  /** Vitrina: banda azul marino. */
+  band?: boolean;
 }) {
-  const prefix = "OHARA TCG · ";
+  const fullTitle = (
+    <>
+      {title}
+      {accent ? <> {accent}</> : null}
+    </>
+  );
+  const below = children ? <div className="oh-rise mx-auto mt-6 max-w-7xl px-4 md:px-8">{children}</div> : null;
+
+  if (band) {
+    return (
+      <>
+        <PageBand
+          title={fullTitle}
+          meta={aside}
+          description={subtitle}
+          actions={help}
+          back={home ? null : <BackToShop onBar />}
+          maxWidth="max-w-7xl"
+        />
+        {below}
+      </>
+    );
+  }
+
   return (
-    <header
-      className={cn("relative overflow-hidden px-4 md:px-8", compact ? "pb-7 pt-5 md:pb-10 md:pt-10" : "pb-8 pt-6 md:pb-12 md:pt-12")}
-    >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-24 -top-32 h-72 w-72 rounded-full bg-oh-gold/15 blur-3xl md:h-[420px] md:w-[420px]"
-      />
-      <div className="relative mx-auto max-w-5xl">
-        <div className="oh-rise flex flex-wrap items-center gap-2.5">
-          {home ? null : <BackToShop />}
-          <span className="font-oh-mono text-[12px] font-medium uppercase tracking-[0.16em] text-oh-gold-ink">
-            {tag.startsWith(prefix) && !home ? (
-              <>
-                <span className="hidden md:inline">{prefix}</span>
-                {tag.slice(prefix.length)}
-              </>
-            ) : (
-              tag
-            )}
-          </span>
-          {aside}
-          {help ? <div className="ml-auto">{help}</div> : null}
-        </div>
-        <DisplayTitle
-          className={cn("oh-rise mt-4 break-words", compact ? "text-[38px] md:text-[56px]" : "text-[42px] md:text-[68px]")}
-          style={{ "--i": 1 } as CSSProperties}
-        >
-          {title}
-          {accent ? (
-            <>
-              <br />
-              <span className="text-oh-gold-ink">{accent}</span>
-            </>
-          ) : null}
-        </DisplayTitle>
-        {subtitle ? (
-          <div
-            className="oh-rise mt-3 max-w-2xl text-[15px] leading-relaxed text-oh-subtle md:text-lg"
-            style={{ "--i": 2 } as CSSProperties}
-          >
-            {subtitle}
-          </div>
-        ) : null}
-        {children ? (
-          <div className="oh-rise mt-6" style={{ "--i": 3 } as CSSProperties}>
-            {children}
-          </div>
-        ) : null}
+    <>
+      <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 pt-6 md:px-8 md:pt-10">
+        {home ? null : <BackToShop className="self-start" />}
+        <PageHeader title={fullTitle} meta={aside} description={subtitle} actions={help} />
       </div>
-    </header>
+      {below}
+      <div className="h-6 md:h-8" aria-hidden />
+    </>
   );
 }
 
-/** Cifra en tarjeta (portadas). `color` / `dark` quedan por compatibilidad: ya no pintan el fondo. */
-export function ShopStat({ label, value, sub }: { label: string; value: string; sub?: string; color?: string; dark?: boolean }) {
-  return (
-    <div className="oh-rise flex min-w-0 flex-col gap-0.5 rounded-2xl border border-oh-border bg-oh-surface px-4 py-3 shadow-oh-xs">
-      <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">{label}</span>
-      <span className="truncate font-oh-mono text-2xl font-semibold tabular-nums text-oh-ink md:text-3xl">{value}</span>
-      {sub ? <span className="text-xs text-oh-subtle">{sub}</span> : null}
-    </div>
-  );
+/** Cifra en tarjeta (portadas): el `StatCard` de toda la web. `dark` = la cifra estrella (dorada); `color` ya no pinta. */
+export function ShopStat({ label, value, sub, dark }: { label: string; value: string; sub?: string; color?: string; dark?: boolean }) {
+  return <StatCard label={label} value={value} sub={sub} tone={dark ? "gold" : "default"} className="oh-rise" />;
 }
 
 /** Panel de tarjeta (formularios, listas). `accent` queda por compatibilidad. */
@@ -207,7 +178,7 @@ export function StickerPanel({
   style?: CSSProperties;
 }) {
   return (
-    <div className={cn("oh-rise rounded-2xl border border-oh-border bg-oh-surface text-oh-ink shadow-oh-card", className)} style={style}>
+    <div className={cn("oh-rise rounded-oh-card border border-oh-border bg-oh-surface text-oh-ink shadow-oh-card", className)} style={style}>
       {children}
     </div>
   );
@@ -235,37 +206,15 @@ export function ShopTabs<T extends string>({
   onChange: (value: T) => void;
   items: { value: T; label: string; badge?: number | null }[];
 }) {
+  // Las pestañas de toda la web (`Segmented`, como /lists): nada de un estilo propio.
   return (
-    <div className="oh-scroll-x inline-flex max-w-full gap-1 rounded-full bg-oh-muted p-1" role="tablist">
-      {items.map((item) => {
-        const active = item.value === value;
-        return (
-          <button
-            key={item.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(item.value)}
-            className={cn(
-              "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
-              active ? "bg-oh-primary text-oh-on-primary shadow-oh-xs" : "text-oh-ink hover:bg-oh-surface/60",
-            )}
-          >
-            {stripEmoji(item.label)}
-            {item.badge ? (
-              <span
-                className={cn(
-                  "grid h-5 min-w-[20px] place-items-center rounded-full px-1.5 font-oh-mono text-[11px] tabular-nums",
-                  active ? "bg-oh-on-primary/20 text-oh-on-primary" : "bg-oh-gold text-oh-on-gold",
-                )}
-              >
-                {item.badge}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
+    <Segmented
+      ariaLabel="Secciones"
+      value={value}
+      onChange={onChange}
+      options={items.map((item) => ({ value: item.value, label: stripEmoji(item.label), count: item.badge || undefined }))}
+      className="max-w-full self-start"
+    />
   );
 }
 
@@ -275,8 +224,8 @@ const EMPTY_ICON: Record<string, typeof Gift> = { "🎁": Gift, "📭": Inbox, "
 export function ShopEmpty({ emoji, title, text, children }: { emoji: string; title: string; text?: ReactNode; children?: ReactNode }) {
   const Icon = EMPTY_ICON[emoji] ?? Sparkles;
   return (
-    <div className="oh-rise flex flex-col items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface px-6 py-12 text-center shadow-oh-xs">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
+    <div className="oh-rise flex flex-col items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface px-6 py-12 text-center shadow-oh-xs">
+      <span className="flex h-14 w-14 items-center justify-center rounded-oh-card bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
         <Icon className="h-6 w-6" />
       </span>
       <DisplayTitle as="h3" className="text-2xl">
@@ -297,7 +246,7 @@ export function ShopSkeleton({ className = "" }: { className?: string }) {
 export function LoginGate({ callbackUrl, title, text }: { callbackUrl: string; title: string; text: ReactNode }) {
   return (
     <StickerPanel className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-9 text-center md:px-8">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
+      <span className="flex h-14 w-14 items-center justify-center rounded-oh-card bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
         <Lock className="h-6 w-6" />
       </span>
       <div className="flex flex-col gap-1.5">
@@ -320,7 +269,7 @@ export function NeedsLogin({ loggedIn }: { loggedIn: boolean }) {
   // Con sesión no se enseña nada (dueño 2026-12-19: «Ya entraste» sobraba).
   if (loggedIn) return null;
   return (
-    <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full bg-oh-gold-soft px-2.5 text-xs font-semibold text-oh-gold-ink">
+    <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-oh-badge bg-oh-gold-soft px-2.5 text-xs font-semibold text-oh-gold-ink">
       <Lock className="h-3 w-3" aria-hidden />
       Necesitas cuenta
     </span>
@@ -378,23 +327,18 @@ export function HelpButton({
       aria-label={label}
       title={text || label}
       className={cn(
-        "oh-press group inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full p-1.5 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
-        text ? "md:pr-4" : null,
+        // Botón secundario de verdad (borde + fondo): sin borde parecía texto suelto (dueño 2026-12-20).
+        "oh-press inline-flex shrink-0 items-center justify-center gap-1.5 rounded-oh-control border text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2",
         onPrimary
-          ? "text-oh-on-primary hover:bg-oh-on-primary/10"
-          : "border border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30",
+          ? "h-8 w-8 border-white/20 text-oh-on-bar/85 hover:border-white/40 hover:bg-white/10 hover:text-oh-on-bar focus-visible:ring-oh-gold"
+          : cn(
+              "h-9 min-w-9 border-oh-border-strong bg-oh-surface text-oh-heading hover:bg-oh-muted focus-visible:ring-oh-primary",
+              text ? "px-2.5 md:px-3" : "w-9",
+            ),
         className,
       )}
     >
-      <span
-        className={cn(
-          "flex h-8 w-8 items-center justify-center rounded-full font-oh-display text-[17px] leading-none transition-transform duration-300 group-hover:rotate-12",
-          onPrimary ? "bg-oh-on-primary/15 text-oh-on-primary" : "bg-oh-gold-soft text-oh-gold-ink",
-        )}
-        aria-hidden
-      >
-        ?
-      </span>
+      <CircleHelp className={onPrimary ? "h-4 w-4" : "h-[17px] w-[17px]"} aria-hidden />
       {text ? <span className="hidden md:inline">{text}</span> : null}
     </button>
   );
@@ -433,7 +377,7 @@ export function HelpSheet({ content, onClose }: { content: HelpContent; onClose:
       </ol>
 
       {content.terms?.length ? (
-        <div className="mt-6 flex flex-col gap-2.5 rounded-2xl bg-oh-muted p-4">
+        <div className="mt-6 flex flex-col gap-2.5 rounded-oh-card bg-oh-muted p-4">
           <p className="block text-xs font-semibold uppercase tracking-[0.14em] text-oh-subtle">Lo que vas a ver</p>
           {content.terms.map((term) => {
             const tone = term.tone ?? LEGACY_TONE[(term.color ?? "").toLowerCase()] ?? "neutral";
@@ -441,7 +385,7 @@ export function HelpSheet({ content, onClose }: { content: HelpContent; onClose:
               <p key={term.label} className="text-sm leading-relaxed text-oh-ink">
                 <span
                   className={cn(
-                    "mr-1.5 inline-flex h-6 items-center rounded-full px-2.5 align-middle text-xs font-semibold",
+                    "mr-1.5 inline-flex h-6 items-center rounded-oh-badge px-2.5 align-middle text-xs font-semibold",
                     TERM_TONE[tone],
                   )}
                 >
@@ -557,7 +501,7 @@ export function ShopSheet({
       />
       <div
         className={cn(
-          "shop-sheet relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-b-0 border-oh-border bg-oh-raised text-oh-ink shadow-oh-pop md:rounded-3xl md:border-b",
+          "shop-sheet relative flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[28px] border border-b-0 border-oh-border bg-oh-raised text-oh-ink shadow-oh-pop md:rounded-oh-modal md:border-b",
           wide ? "md:max-w-3xl" : "md:max-w-lg",
           panelClassName,
         )}

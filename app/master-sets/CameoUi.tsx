@@ -2,13 +2,13 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
-import { ChevronDown, Globe } from "lucide-react";
+import { BadgeDollarSign, Globe } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Chip as OhChip, FilterChoice, FilterSection, StatCard, type ActiveFilterChip } from "@/components/oh";
 
 /**
  * Piezas compartidas de Cameos (/master-sets y /master-sets/[slug]): mismas
- * pastillas, mismos números. Noir & Oro (docs/DESIGN_NOIR_ORO.md): tokens `oh-*`
- * (Marfil / Noche), pastillas en píldora, lo elegido en oro, números en mono.
+ * pastillas, mismos números. Todo sale de `@/components/oh` (las piezas de toda la web).
  */
 
 import { REGIONS, type PriceField } from "./cameoConstants";
@@ -47,7 +47,7 @@ export function useUrlParams() {
   return { set, pending, query: searchParams.toString() };
 }
 
-/** Pastilla de filtro: misma en todas las vistas. Elegida = oro. */
+/** Pastilla de filtro = la `Chip` de toda la web (con su número). */
 export function Chip({
   active,
   onClick,
@@ -60,22 +60,9 @@ export function Chip({
   count?: number;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={cn(
-        "oh-press flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
-        active
-          ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
-          : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30",
-      )}
-    >
+    <OhChip active={active} onClick={onClick} count={count}>
       {children}
-      {count !== undefined && (
-        <span className={cn("font-oh-mono text-xs tabular-nums", active ? "text-oh-gold-ink/75" : "text-oh-subtle")}>{count}</span>
-      )}
-    </button>
+    </OhChip>
   );
 }
 
@@ -88,71 +75,50 @@ export function ChipRow({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Idioma: menú compacto (select nativo) en celular, pastillas en escritorio. */
-export function RegionPicker({ region }: { region: string }) {
+/** Idioma y precio de Cameos: secciones del panel de filtros estándar (`FilterPanel`), en lista y en detalle. */
+export function CameoFilterSections({ region, priceField }: { region: string; priceField: PriceField }) {
   const { set } = useUrlParams();
-  const current = REGIONS.find((item) => item.value === region) ?? REGIONS[0];
   return (
     <>
-      <label className="oh-press relative flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface pl-3.5 pr-3 text-sm font-semibold text-oh-ink focus-within:ring-2 focus-within:ring-oh-gold md:hidden">
-        <Globe className="h-4 w-4 text-oh-subtle" aria-hidden />
-        {current.label}
-        <ChevronDown className="h-4 w-4 text-oh-subtle" aria-hidden />
-        <select
-          value={current.value}
-          onChange={(event) => set({ region: event.target.value })}
-          aria-label="Idioma de las cartas"
-          className="absolute inset-0 cursor-pointer text-base opacity-0"
-        >
-          {REGIONS.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="hidden min-w-0 flex-1 md:block">
-        <ChipRow>
-          {REGIONS.map((item) => (
-            <Chip key={item.value} active={region === item.value} onClick={() => set({ region: item.value })}>
-              {item.label}
-            </Chip>
-          ))}
-        </ChipRow>
-      </div>
+      <FilterSection icon={<Globe className="h-4 w-4" />} label="Idioma de las cartas">
+        <FilterChoice
+          options={REGIONS.map((item) => ({ value: item.value, label: item.label }))}
+          value={region}
+          onChange={(value) => set({ region: value })}
+        />
+      </FilterSection>
+      <FilterSection icon={<BadgeDollarSign className="h-4 w-4" />} label="Precio">
+        <FilterChoice
+          options={[
+            { value: "marketPrice", label: "Market Price" },
+            { value: "midPrice", label: "Listed Median" },
+          ]}
+          value={priceField}
+          onChange={(value) => set({ priceField: value })}
+        />
+      </FilterSection>
     </>
   );
 }
 
-/** Market / Median: dos botones en píldora (nunca se mezclan: cada uno es su propio precio). */
-export function PriceSegment({ value }: { value: PriceField }) {
+/** Pastillas de lo filtrado (idioma ≠ inglés, precio ≠ Market) para `ActiveFilterChips`. */
+export function useCameoChips(region: string, priceField: PriceField): ActiveFilterChip[] {
   const { set } = useUrlParams();
-  const options: { value: PriceField; label: string; hint: string }[] = [
-    { value: "marketPrice", label: "Market", hint: "Market Price de TCGplayer" },
-    { value: "midPrice", label: "Median", hint: "Listed Median de TCGplayer" },
-  ];
-  return (
-    <div className="flex h-10 shrink-0 items-center gap-0.5 rounded-full bg-oh-muted p-1" role="group" aria-label="Precio">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          title={option.hint}
-          onClick={() => set({ priceField: option.value })}
-          aria-pressed={value === option.value}
-          className={cn(
-            "oh-press h-8 rounded-full px-3.5 text-[13px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
-            value === option.value ? "bg-oh-primary text-oh-on-primary shadow-oh-xs" : "text-oh-subtle hover:text-oh-ink",
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
+  const chips: ActiveFilterChip[] = [];
+  if (region !== "US") {
+    chips.push({
+      key: "region",
+      label: REGIONS.find((item) => item.value === region)?.label ?? region,
+      onRemove: () => set({ region: "US" }),
+    });
+  }
+  if (priceField !== "marketPrice") {
+    chips.push({ key: "price", label: "Listed Median", onRemove: () => set({ priceField: "marketPrice" }) });
+  }
+  return chips;
 }
 
-/** Número con su etiqueta arriba (apilado, como en el resto de la app). `dark` = el número estrella, en oro. */
+/** Número con su etiqueta arriba = el `StatCard` de toda la web. `dark` = el número estrella, en oro. */
 export function Stat({
   label,
   value,
@@ -164,20 +130,7 @@ export function Stat({
   tone?: "default" | "dark" | "good";
   className?: string;
 }) {
-  const box =
-    tone === "dark"
-      ? "border-transparent bg-oh-gold-soft"
-      : tone === "good"
-        ? "border-transparent bg-oh-ok-soft"
-        : "border-oh-border bg-oh-surface shadow-oh-xs";
-  const muted = tone === "dark" ? "text-oh-gold-ink/80" : tone === "good" ? "text-oh-ok" : "text-oh-subtle";
-  const ink = tone === "dark" ? "text-oh-gold-ink" : tone === "good" ? "text-oh-ok" : "text-oh-ink";
-  return (
-    <div className={cn("flex min-w-0 flex-col gap-0.5 rounded-2xl border px-3.5 py-3", box, className)}>
-      <span className={cn("text-[11px] font-semibold uppercase tracking-[0.14em]", muted)}>{label}</span>
-      <span className={cn("truncate font-oh-mono text-xl font-semibold tabular-nums md:text-2xl", ink)}>{value}</span>
-    </div>
-  );
+  return <StatCard label={label} value={value} tone={tone === "dark" ? "gold" : tone} className={className} />;
 }
 
 /** Barra de «cuántas tengo» (oro). */

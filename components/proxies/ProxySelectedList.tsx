@@ -78,14 +78,14 @@ export function ProxySelectedRow({
   const stepSize = touch ? "h-11 w-11" : "h-9 w-9";
   return (
     <li
-      className="oh-rise flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-2 pr-2.5 shadow-oh-xs transition-colors hover:border-oh-ink/20"
+      className="oh-rise flex items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-2 pr-2.5 transition-colors hover:border-oh-border-strong"
       style={{ "--i": index } as React.CSSProperties}
     >
       <button
         type="button"
         onClick={onPreview}
         aria-label={`Ver ${proxy.name} en grande`}
-        className="group/thumb oh-press oh-sheen relative w-12 shrink-0 overflow-hidden rounded-[10px] bg-oh-muted outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
+        className="group/thumb oh-press oh-sheen relative w-12 shrink-0 overflow-hidden rounded-[6px] bg-oh-muted outline-none focus-visible:ring-2 focus-visible:ring-oh-primary"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -105,18 +105,18 @@ export function ProxySelectedRow({
         onClick={onOpen}
         className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left outline-none focus-visible:underline"
       >
-        <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">{proxy.code}</span>
+        <span className="text-xs font-medium tabular-nums text-oh-subtle">{proxy.code}</span>
         <span className="line-clamp-1 text-[15px] font-semibold leading-snug text-oh-ink md:text-sm">{proxy.name}</span>
         {proxy.set ? <span className="line-clamp-1 text-xs text-oh-subtle">{proxy.set}</span> : null}
       </button>
 
-      <div className="flex shrink-0 items-center gap-1 rounded-full bg-oh-muted p-0.5">
+      <div className="flex shrink-0 items-center gap-0.5 rounded-oh-control border border-oh-border-strong bg-oh-bg p-0.5">
         <button
           type="button"
           onClick={() => onQuantityChange(proxy.cardId, Math.max(0, proxy.quantity - 1))}
           aria-label={proxy.quantity <= 1 ? `Quitar ${proxy.name}` : `Una copia menos de ${proxy.name}`}
           className={cn(
-            "oh-press flex items-center justify-center rounded-full text-oh-ink outline-none hover:bg-oh-surface focus-visible:ring-2 focus-visible:ring-oh-gold",
+            "oh-press flex items-center justify-center rounded-md text-oh-heading outline-none hover:bg-oh-surface focus-visible:ring-2 focus-visible:ring-oh-primary",
             stepSize,
           )}
         >
@@ -125,7 +125,7 @@ export function ProxySelectedRow({
         <span
           key={proxy.quantity}
           aria-live="polite"
-          className="min-w-[1.75rem] text-center font-oh-mono text-sm font-semibold tabular-nums text-oh-ink animate-in fade-in zoom-in-75 duration-200 motion-reduce:animate-none"
+          className="min-w-[1.75rem] text-center text-sm font-bold tabular-nums text-oh-ink animate-in fade-in zoom-in-75 duration-200 motion-reduce:animate-none"
         >
           {proxy.quantity}
         </span>
@@ -134,7 +134,8 @@ export function ProxySelectedRow({
           onClick={() => onQuantityChange(proxy.cardId, proxy.quantity + 1)}
           aria-label={`Una copia más de ${proxy.name}`}
           className={cn(
-            "oh-press flex items-center justify-center rounded-full bg-oh-primary text-oh-on-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+            // Neutro como el «−»: el ÚNICO botón principal del panel es «Generar PDF».
+            "oh-press flex items-center justify-center rounded-md text-oh-heading outline-none hover:bg-oh-surface focus-visible:ring-2 focus-visible:ring-oh-primary",
             stepSize,
           )}
         >

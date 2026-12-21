@@ -1,5 +1,9 @@
 # Noir & Oro — diseño de la web pública de Ohara
 
+> **Colores, letra y formas: REEMPLAZADOS por el Tema Ohara** (dueño 2026-12-20, `docs/diseno.md`: azul marino + crema +
+> dorado, Plus Jakarta Sans, botones rectangulares de 8 px). Lo de abajo sobre colores, Bricolage/Space Mono y píldoras ya
+> no aplica; la regla de «dos versiones de cada cosa» (celular / escritorio) y la estructura de piezas siguen vigentes.
+
 > Decisión del dueño (2026-12-20): la web pública (cartas, carpetas, proxies, tienda y lo demás que ve la gente)
 > pasa al diseño **Noir & Oro**, con **modo claro «Marfil»** y **modo oscuro «Noche»**, *mobile first* y
 > **cada pieza con su versión de celular y su versión de escritorio**. Studio tiene su propio sistema

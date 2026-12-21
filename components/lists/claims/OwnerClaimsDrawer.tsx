@@ -160,7 +160,7 @@ export function OwnerClaimsDrawer({
       <div className="flex flex-col gap-3 pt-4">
         {claims.error ? <p className="rounded-xl bg-oh-live-soft px-3 py-2 text-sm font-semibold text-oh-live">{claims.error}</p> : null}
         {view?.alerts?.length ? (
-          <div className="flex flex-col gap-2 rounded-2xl bg-oh-live-soft p-3.5">
+          <div className="flex flex-col gap-2 rounded-oh-card bg-oh-live-soft p-3.5">
             <span className="flex items-center gap-1.5 text-[15px] font-semibold text-oh-live">
               <AlertTriangle className="h-4 w-4" aria-hidden /> Pagos por revisar
             </span>
@@ -249,7 +249,7 @@ function ActiveBuyer({
   const reserved = buyer.key.startsWith("g:reserved:");
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs">
+    <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs">
       <BuyerHeader
         buyer={buyer}
         right={
@@ -327,7 +327,7 @@ function ActiveBuyer({
       {reserved ? (
         <Link
           href="/studio/mystery"
-          className="oh-press flex min-h-11 items-center justify-center rounded-full bg-oh-muted px-4 text-center text-sm font-semibold text-oh-subtle hover:text-oh-ink"
+          className="oh-press flex min-h-11 items-center justify-center rounded-oh-control bg-oh-muted px-4 text-center text-sm font-semibold text-oh-subtle hover:text-oh-ink"
         >
           Son del Mystery: se manejan en Studio → Mystery
         </Link>
@@ -387,14 +387,14 @@ function PackTab({
   }
   return (
     <>
-      <div className="flex items-start justify-between gap-3 rounded-2xl bg-oh-warn-soft p-3.5 text-sm text-oh-ink">
+      <div className="flex items-start justify-between gap-3 rounded-oh-card bg-oh-warn-soft p-3.5 text-sm text-oh-ink">
         <span>
           <b>{total}</b> carta{total === 1 ? "" : "s"} vendida{total === 1 ? "" : "s"} sin empacar, en el orden de la carpeta.
           Se marcan empacadas en Pedidos.
         </span>
         <Link
           href="/studio/pedidos"
-          className="oh-press flex h-10 shrink-0 items-center gap-1 rounded-full bg-oh-surface px-3.5 font-semibold text-oh-ink shadow-oh-xs hover:brightness-95"
+          className="oh-press flex h-10 shrink-0 items-center gap-1 rounded-oh-control bg-oh-surface px-3.5 font-semibold text-oh-ink shadow-oh-xs hover:brightness-95"
         >
           Empaque <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
@@ -410,7 +410,7 @@ function PackTab({
               key={`${item.listCardId}-${i}`}
               type="button"
               onClick={() => onOpenCard?.(item.listCardId)}
-              className="oh-press flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-2.5 text-left hover:border-oh-ink/30"
+              className="oh-press flex items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-2.5 text-left hover:border-oh-ink/30"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={item.src} alt="" className="h-[64px] w-[46px] shrink-0 rounded-[8px] object-cover" />
@@ -477,7 +477,7 @@ function PaidTab({
           .sort((a, b) => (a.paidAt ?? a.createdAt).localeCompare(b.paidAt ?? b.createdAt));
         const paidMxnTotal = Math.round(paidCheckouts.reduce((sum, co) => sum + co.totalMxn, 0) * 100) / 100;
         return (
-          <div key={buyer.key} className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs">
+          <div key={buyer.key} className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs">
             <BuyerHeader
               buyer={buyer}
               right={
@@ -554,7 +554,7 @@ function SettingsTab({ claims }: { claims: ListClaimsApi }) {
   const view = claims.view;
   return (
     <>
-      <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3.5">
+      <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-3.5">
         <label className="flex items-center justify-between gap-3">
           <span className="flex flex-col gap-0.5">
             <span className="text-[15px] font-semibold text-oh-ink">Vender desde esta carpeta</span>
@@ -576,7 +576,7 @@ function SettingsTab({ claims }: { claims: ListClaimsApi }) {
 // ─── Piezas ────────────────────────────────────────────────────────────────
 
 function Empty({ text }: { text: string }) {
-  return <p className="rounded-2xl bg-oh-muted px-4 py-10 text-center text-[15px] text-oh-subtle">{text}</p>;
+  return <p className="rounded-oh-card bg-oh-muted px-4 py-10 text-center text-[15px] text-oh-subtle">{text}</p>;
 }
 
 function BuyerHeader({
@@ -632,7 +632,7 @@ const TONE = {
 
 function StatusLine({ tone, icon, text }: { tone: keyof typeof TONE; icon: React.ReactNode; text: string }) {
   return (
-    <span className={`inline-flex min-w-0 max-w-full items-center gap-1 self-start rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${TONE[tone]}`}>
+    <span className={`inline-flex min-w-0 max-w-full items-center gap-1 self-start rounded-oh-badge px-2 py-0.5 text-[11.5px] font-semibold ${TONE[tone]}`}>
       {icon}
       <span className="truncate">{text}</span>
     </span>

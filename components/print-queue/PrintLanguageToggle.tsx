@@ -38,7 +38,7 @@ export default function PrintLanguageToggle({
               key={option.value}
               type="button"
               onClick={() => onChange(option.value)}
-              className={`oh-press h-9 rounded-full px-3.5 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-oh-gold ${
+              className={`oh-press h-9 rounded-oh-control px-3.5 text-sm font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-oh-gold ${
                 isActive
                   ? "bg-oh-primary text-oh-on-primary shadow-oh-xs"
                   : "text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"

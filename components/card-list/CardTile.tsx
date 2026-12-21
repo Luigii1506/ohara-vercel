@@ -96,7 +96,7 @@ export const CardTile = React.memo(function CardTile({
           size={imageSize}
         />
         {tag ? (
-          <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-oh-gold px-2 py-0.5 text-[10.5px] font-bold leading-4 text-oh-on-gold shadow-oh-xs">
+          <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-oh-badge bg-oh-gold px-2 py-0.5 text-[10.5px] font-bold leading-4 text-oh-on-gold shadow-oh-xs">
             {tag}
           </span>
         ) : null}

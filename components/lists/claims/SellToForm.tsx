@@ -106,7 +106,7 @@ export function SellToForm({
       </div>
 
       {picked ? (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-oh-border bg-oh-muted px-3 py-2">
+        <div className="flex items-center gap-2.5 rounded-oh-card border border-oh-border bg-oh-muted px-3 py-2">
           <Avatar url={picked.avatarUrl} name={picked.name} />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-semibold text-oh-ink">{picked.handle ?? picked.name}</span>
@@ -117,7 +117,7 @@ export function SellToForm({
           <button
             type="button"
             onClick={() => setPicked(null)}
-            className="oh-press h-9 rounded-full px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-surface hover:text-oh-ink"
+            className="oh-press h-9 rounded-oh-control px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-surface hover:text-oh-ink"
           >
             Cambiar
           </button>
@@ -131,7 +131,7 @@ export function SellToForm({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="@usuario o nombre"
-              className="h-11 w-full rounded-full border border-oh-border bg-oh-surface pl-10 pr-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
+              className="h-11 w-full rounded-oh-control border border-oh-border bg-oh-surface pl-10 pr-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
             />
           </div>
           {needle ? (
@@ -190,7 +190,7 @@ export function SellToForm({
           value={price}
           onChange={(e) => setPrice(e.target.value)}
           placeholder="El de la carpeta"
-          className="h-11 min-w-0 flex-1 rounded-full border border-oh-border bg-oh-surface px-4 font-oh-mono text-base tabular-nums text-oh-ink outline-none placeholder:font-oh-sans placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
+          className="h-11 min-w-0 flex-1 rounded-oh-control border border-oh-border bg-oh-surface px-4 font-oh-mono text-base tabular-nums text-oh-ink outline-none placeholder:font-oh-sans placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
         />
       </label>
 

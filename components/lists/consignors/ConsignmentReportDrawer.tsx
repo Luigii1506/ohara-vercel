@@ -675,16 +675,16 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
       <div className="flex flex-col gap-3">
         {loading && (
           <div className="flex flex-col gap-3" aria-busy>
-            <Skeleton className="h-20 w-full rounded-2xl" />
+            <Skeleton className="h-20 w-full rounded-oh-card" />
             {Array.from({ length: 2 }).map((_, i) => (
-              <Skeleton key={i} className="h-[132px] w-full rounded-2xl" />
+              <Skeleton key={i} className="h-[132px] w-full rounded-oh-card" />
             ))}
           </div>
         )}
 
         {error && !loading && (
           <div className="flex flex-col items-center gap-3 py-10 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-live-soft text-oh-live">
+            <span className="flex h-14 w-14 items-center justify-center rounded-oh-card bg-oh-live-soft text-oh-live">
               <AlertCircle className="h-6 w-6" aria-hidden />
             </span>
             <p className="block text-[15px] text-oh-live">{error}</p>
@@ -696,7 +696,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
 
         {data && !loading && !error && (
           <>
-            <div className="flex gap-2.5 rounded-2xl bg-oh-gold-soft p-3.5">
+            <div className="flex gap-2.5 rounded-oh-card bg-oh-gold-soft p-3.5">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
               <p className="block text-[13px] leading-relaxed text-oh-ink">
                 <span className="font-semibold">¿Cómo asigno cartas a alguien?</span>{" "}
@@ -713,7 +713,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
             {data.groups.map((g, index) => (
               <div
                 key={g.consignorId ?? "mine"}
-                className="oh-rise rounded-2xl border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs"
+                className="oh-rise rounded-oh-card border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs"
                 style={{ "--i": index } as React.CSSProperties}
               >
                 <div className="mb-3 flex items-start justify-between gap-3">
@@ -763,7 +763,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
                     type="button"
                     onClick={() => handleUnassignAll(g.consignorId as number, g.name)}
                     disabled={unassigningId === g.consignorId}
-                    className="oh-press mt-3 flex h-10 w-full items-center justify-center rounded-full border border-oh-border bg-oh-surface text-[13px] font-semibold text-oh-ink hover:border-oh-ink/30 disabled:opacity-45"
+                    className="oh-press mt-3 flex h-10 w-full items-center justify-center rounded-oh-control border border-oh-border bg-oh-surface text-[13px] font-semibold text-oh-ink hover:border-oh-ink/30 disabled:opacity-45"
                   >
                     {unassigningId === g.consignorId
                       ? "Desligando…"
@@ -773,7 +773,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
               </div>
             ))}
 
-            <div className="rounded-2xl bg-oh-primary p-4 text-oh-on-primary">
+            <div className="rounded-oh-card bg-oh-primary p-4 text-oh-on-primary">
               <div className="mb-2 flex items-baseline justify-between gap-3">
                 <p className="block font-oh-display text-xl">Total de la carpeta</p>
                 <p className="block font-oh-mono text-xl font-semibold tabular-nums">

@@ -19,13 +19,13 @@ export function CollectionCardMobile(props: CollectionCardProps) {
 
   return (
     <div className="oh-rise" style={{ "--i": index } as React.CSSProperties}>
-      <div className="oh-press relative flex items-center gap-3.5 rounded-2xl border border-oh-border bg-oh-surface p-3.5 pr-2 shadow-oh-xs">
+      <div className="oh-press relative flex items-center gap-3.5 rounded-oh-card border border-oh-border bg-oh-surface p-3.5 pr-2 shadow-oh-xs">
         {/* Toda la tarjeta se toca (botón que la cubre; el ⋯ queda encima). */}
         <button
           type="button"
           onClick={() => onView(list)}
           aria-label={`Abrir ${list.name}`}
-          className="absolute inset-0 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
+          className="absolute inset-0 rounded-oh-card outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
         />
         <FolderSwatch color={list.color} className="pointer-events-none relative" />
 

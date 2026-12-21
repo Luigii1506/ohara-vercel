@@ -100,7 +100,7 @@ export default function ViewSwitcher({
         <button
           onClick={() => setIsMenuOpen(true)}
           aria-label={t("view.title")}
-          className="oh-press inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink"
+          className="oh-press inline-flex h-10 items-center justify-center gap-1.5 rounded-oh-control border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink"
         >
           {currentOption.icon("currentColor")}
           <ChevronDown className="h-4 w-4 text-oh-faint" aria-hidden />
@@ -212,7 +212,7 @@ export default function ViewSwitcher({
                 key={option.id}
                 onClick={() => handleSelect(option.id)}
                 className={cn(
-                  "oh-press oh-rise flex min-h-[56px] w-full items-center gap-3.5 rounded-2xl border px-3.5 py-3 transition-colors duration-200",
+                  "oh-press oh-rise flex min-h-[56px] w-full items-center gap-3.5 rounded-oh-card border px-3.5 py-3 transition-colors duration-200",
                   viewSelected === option.id
                     ? "border-oh-gold/60 bg-oh-gold-soft"
                     : "border-transparent bg-oh-muted hover:border-oh-border"

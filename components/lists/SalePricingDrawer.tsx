@@ -232,7 +232,7 @@ export function SalePricingDrawer({
                 aria-checked={active}
                 disabled={busy}
                 onClick={() => setSource(option.value)}
-                className={`oh-press flex min-h-[60px] items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left disabled:opacity-60 ${
+                className={`oh-press flex min-h-[60px] items-center justify-between gap-3 rounded-oh-card border px-4 py-3 text-left disabled:opacity-60 ${
                   active ? "border-oh-gold bg-oh-gold-soft" : "border-oh-border bg-oh-surface hover:border-oh-ink/30"
                 }`}
               >
@@ -264,7 +264,7 @@ export function SalePricingDrawer({
         </div>
 
         {/* Mínimo */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-4">
+        <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4">
           <label className="flex items-center justify-between gap-3">
             <span className="flex flex-col gap-0.5">
               <span className="text-[15px] font-semibold text-oh-ink">Precio mínimo</span>
@@ -286,7 +286,7 @@ export function SalePricingDrawer({
                 placeholder={currency === "MXN" ? "Ej. 50" : "Ej. 3"}
                 value={minText}
                 onChange={(e) => setMinText(e.target.value)}
-                className="h-12 w-full rounded-full border border-oh-border bg-oh-surface px-4 font-oh-mono text-base tabular-nums text-oh-ink outline-none placeholder:font-oh-sans placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
+                className="h-12 w-full rounded-oh-control border border-oh-border bg-oh-surface px-4 font-oh-mono text-base tabular-nums text-oh-ink outline-none placeholder:font-oh-sans placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
               />
               <span className="shrink-0 font-oh-mono text-sm font-semibold text-oh-subtle">{currency}</span>
             </div>
@@ -295,7 +295,7 @@ export function SalePricingDrawer({
 
         {/* Blend */}
         {isOwner ? (
-          <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-muted/60 p-4">
+          <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-muted/60 p-4">
             <span className="flex flex-col gap-0.5">
               <span className="flex items-center gap-1.5 text-[15px] font-semibold text-oh-ink">
                 <Calculator className="h-4 w-4 text-oh-gold-ink" aria-hidden /> Calcular Avg + Low Blend
@@ -375,7 +375,7 @@ export function SalePricingDrawer({
           {isOwner ? (
             <Link
               href={`/lists/${listId}/edit`}
-              className="oh-press flex h-10 items-center gap-1.5 rounded-full px-3 font-semibold text-oh-ink hover:bg-oh-muted"
+              className="oh-press flex h-10 items-center gap-1.5 rounded-oh-control px-3 font-semibold text-oh-ink hover:bg-oh-muted"
             >
               <Settings2 className="h-4 w-4" aria-hidden /> Moneda
             </Link>

@@ -65,9 +65,9 @@ export default function SortSelect({
             }
           }}
           className={cn(
-            "oh-press inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-oh-gold",
+            "oh-press inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-oh-control border px-3.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-oh-gold",
             selected
-              ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+              ? "border-transparent bg-oh-primary text-oh-on-primary"
               : "border-oh-border bg-oh-surface text-oh-ink"
           )}
         >
@@ -105,9 +105,9 @@ export default function SortSelect({
             }
           }}
           className={cn(
-            "oh-press inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-oh-gold",
+            "oh-press inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-oh-control border px-4 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-oh-gold",
             selected
-              ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+              ? "border-transparent bg-oh-primary text-oh-on-primary"
               : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
           )}
         >
@@ -149,7 +149,7 @@ export default function SortSelect({
                 key={option.value}
                 onClick={() => handleSelect(option.value)}
                 className={cn(
-                  "oh-press oh-rise flex min-h-[56px] w-full items-center gap-3.5 rounded-2xl border px-3.5 py-3 transition-colors duration-200",
+                  "oh-press oh-rise flex min-h-[56px] w-full items-center gap-3.5 rounded-oh-card border px-3.5 py-3 transition-colors duration-200",
                   selected === option.value
                     ? "border-oh-gold/60 bg-oh-gold-soft"
                     : "border-transparent bg-oh-muted hover:border-oh-border"
@@ -205,7 +205,7 @@ export default function SortSelect({
                   setSelected("");
                   setIsMenuOpen(false);
                 }}
-                className="oh-press h-12 w-full rounded-full border border-oh-border bg-oh-surface text-sm font-semibold text-oh-ink transition-colors hover:border-oh-ink/30"
+                className="oh-press h-12 w-full rounded-oh-control border border-oh-border bg-oh-surface text-sm font-semibold text-oh-ink transition-colors hover:border-oh-ink/30"
               >
                 {t("sort.clear")}
               </button>

@@ -32,7 +32,7 @@ export default function PriceFieldToggle({
         <TooltipTrigger asChild>
           <div
             className={cn(
-              "inline-flex h-10 w-fit shrink-0 items-center gap-2 rounded-full border border-oh-border bg-oh-surface px-3.5 text-xs font-medium text-oh-subtle",
+              "inline-flex h-10 w-fit shrink-0 items-center gap-2 rounded-oh-control border border-oh-border bg-oh-surface px-3.5 text-xs font-medium text-oh-subtle",
               className
             )}
           >

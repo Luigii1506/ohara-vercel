@@ -71,7 +71,7 @@ export function ColoniaPicker({
 
   if (cp.length !== 5) {
     return (
-      <span className="flex h-12 items-center rounded-full border border-dashed border-oh-border px-4 text-[15px] text-oh-subtle">
+      <span className="flex h-12 items-center rounded-oh-control border border-dashed border-oh-border px-4 text-[15px] text-oh-subtle">
         Primero escribe tu código postal
       </span>
     );
@@ -79,7 +79,7 @@ export function ColoniaPicker({
   if (loading && !info) {
     return (
       <span
-        className="flex h-12 items-center gap-2 rounded-full border border-oh-border bg-oh-muted px-4 text-[15px] text-oh-subtle"
+        className="flex h-12 items-center gap-2 rounded-oh-control border border-oh-border bg-oh-muted px-4 text-[15px] text-oh-subtle"
         aria-live="polite"
       >
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Buscando
@@ -117,7 +117,7 @@ export function ColoniaPicker({
             placeholder="Escribe tu colonia"
             className={cn(inputCls, error && errorCls)}
           />
-          <span className="block rounded-2xl bg-oh-warn-soft px-4 py-2.5 text-[13px] font-medium text-oh-warn">
+          <span className="block rounded-oh-card bg-oh-warn-soft px-4 py-2.5 text-[13px] font-medium text-oh-warn">
             No encontramos ese C.P. en el catálogo de Correos: revísalo.
           </span>
         </>

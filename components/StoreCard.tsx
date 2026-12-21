@@ -172,7 +172,7 @@ const StoreCard: React.FC<StoreCard> = ({
             }
           }}
           className={cn(
-            "group oh-press oh-lift flex h-full w-full min-w-0 cursor-pointer flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3 text-left text-oh-ink shadow-oh-xs outline-none focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg md:p-4",
+            "group oh-press oh-lift flex h-full w-full min-w-0 cursor-pointer flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-3 text-left text-oh-ink shadow-oh-xs outline-none focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg md:p-4",
           )}
         >
           <div className="flex min-w-0 items-start gap-3 md:gap-4">
@@ -184,7 +184,7 @@ const StoreCard: React.FC<StoreCard> = ({
                 className="block w-full"
               />
               {tag ? (
-                <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-full bg-oh-gold px-2 py-0.5 text-[10.5px] font-bold leading-4 text-oh-on-gold shadow-oh-xs">
+                <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-oh-badge bg-oh-gold px-2 py-0.5 text-[10.5px] font-bold leading-4 text-oh-on-gold shadow-oh-xs">
                   {tag}
                 </span>
               ) : null}
@@ -192,7 +192,7 @@ const StoreCard: React.FC<StoreCard> = ({
 
             <div className="flex min-w-0 flex-1 flex-col gap-2 self-stretch">
               {card?.status === "Illegal" ? (
-                <span className="inline-flex h-6 w-fit items-center gap-1 rounded-full bg-oh-live-soft px-2.5 text-xs font-semibold text-oh-live">
+                <span className="inline-flex h-6 w-fit items-center gap-1 rounded-oh-badge bg-oh-live-soft px-2.5 text-xs font-semibold text-oh-live">
                   <Ban className="h-3.5 w-3.5" aria-hidden />
                   Prohibida
                 </span>
@@ -213,7 +213,7 @@ const StoreCard: React.FC<StoreCard> = ({
                     : highlightText(card?.code, searchTerm)}
                 </span>
                 {rarity ? (
-                  <span className="inline-flex h-6 items-center rounded-full bg-oh-muted px-2.5 font-oh-mono text-[11.5px] font-semibold text-oh-ink">
+                  <span className="inline-flex h-6 items-center rounded-oh-badge bg-oh-muted px-2.5 font-oh-mono text-[11.5px] font-semibold text-oh-ink">
                     {rarity}
                   </span>
                 ) : null}

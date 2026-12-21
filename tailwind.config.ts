@@ -1,5 +1,5 @@
 /** @type {import('tailwindcss').Config} */
-/** Noir & Oro (docs/DESIGN_NOIR_ORO.md): tokens `oh-*` = variables CSS de :root (Marfil) / [data-theme="noche"]. */
+/** Tema Ohara (docs/diseno.md): tokens `oh-*` = variables CSS de :root (claro) / [data-theme="noche"] (oscuro). */
 const oh = (v: string) => `rgb(var(--oh-${v}) / <alpha-value>)`;
 /** Ohara Studio v2 (docs/STUDIO_DESIGN_SYSTEM.md): tokens `st-*` = variables CSS de [data-studio] (Marfil / Noche). */
 const st = (v: string) => `rgb(var(--st-${v}) / <alpha-value>)`;
@@ -20,6 +20,13 @@ module.exports = {
           raised: oh("raised"),
           muted: oh("muted"),
           border: oh("border"),
+          "border-strong": oh("border-strong"),
+          navy: oh("navy"),
+          heading: oh("heading"),
+          bar: oh("bar"),
+          "on-bar": oh("on-bar"),
+          "bar-subtle": oh("bar-subtle"),
+          "bar-field": oh("bar-field"),
           ink: oh("ink"),
           subtle: oh("subtle"),
           faint: oh("faint"),
@@ -120,9 +127,10 @@ module.exports = {
       boxShadow: {
         xs: "0px 1px 2px 0px rgba(16, 24, 40, 0.05)",
         "oh-xs": "0 1px 2px rgb(var(--oh-shadow) / var(--oh-shadow-a, 0.06))",
-        "oh-card": "0 12px 32px -14px rgb(var(--oh-shadow) / var(--oh-shadow-b, 0.28))",
-        "oh-pop": "0 24px 60px -20px rgb(var(--oh-shadow) / var(--oh-shadow-c, 0.45))",
-        "oh-glow": "0 0 0 1px rgb(var(--oh-gold) / 0.35), 0 24px 60px -24px rgb(var(--oh-gold) / 0.55)",
+        // Sombras casi imperceptibles (docs/diseno.md): las tarjetas se separan por el borde, no por la sombra.
+        "oh-card": "0 1px 3px rgb(var(--oh-shadow) / var(--oh-shadow-b, 0.08))",
+        "oh-pop": "0 18px 44px -18px rgb(var(--oh-shadow) / var(--oh-shadow-c, 0.22))",
+        "oh-glow": "0 0 0 1px rgb(var(--oh-gold) / 0.45), 0 6px 18px -8px rgb(var(--oh-gold) / 0.4)",
         "st-xs": "0 1px 2px rgb(var(--st-shadow) / 0.06)",
         "st-card": "0 10px 30px -12px rgb(var(--st-shadow) / 0.25)",
         "st-pop": "0 12px 32px -12px rgb(var(--st-shadow) / 0.3)",
@@ -133,10 +141,11 @@ module.exports = {
       fontFamily: {
         inter: ["Inter", "sans-serif"],
         spaceGrotesk: ["Space Grotesk", "sans-serif"],
-        // Neón Live (dueño 2026-12-20): Bricolage Grotesque + Space Mono (app/layout.tsx).
+        // Tema Ohara (docs/diseno.md): UNA sola familia, Plus Jakarta Sans (app/layout.tsx). `oh-mono` se quedó como
+        // nombre: es la misma letra con cifras tabulares (precios, códigos, cantidades; ver globals.css).
         "oh-display": ["var(--font-oh-display)", "var(--font-oh-jp)", "system-ui", "sans-serif"],
         "oh-sans": ["var(--font-oh-sans)", "var(--font-oh-jp)", "system-ui", "sans-serif"],
-        "oh-mono": ["var(--font-oh-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
+        "oh-mono": ["var(--font-oh-sans)", "var(--font-oh-jp)", "system-ui", "sans-serif"],
         "st-sans": ["var(--font-geist-sans)", "system-ui", "sans-serif"],
         "st-mono": ["var(--font-geist-mono)", "ui-monospace", "monospace"],
       },
@@ -146,6 +155,10 @@ module.exports = {
         st: "10px",
         "st-md": "12px",
         "st-lg": "14px",
+        "oh-control": "var(--oh-r-control)",
+        "oh-card": "var(--oh-r-card)",
+        "oh-modal": "var(--oh-r-modal)",
+        "oh-badge": "var(--oh-r-badge)",
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",

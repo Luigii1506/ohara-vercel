@@ -52,7 +52,7 @@ const PrintQueueFab = () => {
         )}
       >
         {isMenuOpen && (
-          <div className="oh-fade absolute bottom-[calc(100%+12px)] left-0 w-60 overflow-hidden rounded-2xl border border-oh-border bg-oh-raised text-oh-ink shadow-oh-pop">
+          <div className="oh-fade absolute bottom-[calc(100%+12px)] left-0 w-60 overflow-hidden rounded-oh-card border border-oh-border bg-oh-raised text-oh-ink shadow-oh-pop">
             <button
               onClick={() => {
                 setIsMenuOpen(false);

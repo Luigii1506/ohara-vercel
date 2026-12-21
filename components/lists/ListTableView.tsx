@@ -15,6 +15,7 @@ import {
   Price,
   SearchField,
   type ActiveFilterChip,
+  useIsDesktopNow,
 } from "@/components/oh";
 import { CardStatusBadges } from "@/components/lists/folder-view/CardStatusBadges";
 import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
@@ -148,6 +149,8 @@ export default function ListTableView<T extends TableListCard>({
   const [maxPrice, setMaxPrice] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("price");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  // Escritorio = tabla, celular = tarjetas (solo una de las dos).
+  const desktop = useIsDesktopNow();
   // Panel de filtros (el mismo de /lists): estado, precio y orden.
   const [showFilters, setShowFilters] = useState(false);
 
@@ -481,7 +484,9 @@ export default function ListTableView<T extends TableListCard>({
           />
         ) : (
           <>
-            {/* Escritorio: tabla */}
+            {/* Escritorio: tabla. Solo se dibuja la forma de esta pantalla (antes iban las dos y CSS escondía una:
+                el doble de filas con imagen al cambiar a «Lista»). */}
+            {desktop ? (
             <div className="hidden overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs md:block">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 z-10 border-b border-oh-border bg-oh-muted/80 text-left text-[11px] uppercase tracking-[0.12em] text-oh-subtle backdrop-blur">
@@ -549,8 +554,8 @@ export default function ListTableView<T extends TableListCard>({
                 </tbody>
               </table>
             </div>
-
-            {/* Celular: tarjetas apiladas */}
+            ) : (
+            /* Celular: tarjetas apiladas */
             <div className="flex flex-col gap-2 md:hidden">
               {rows.map(({ listCard, price }, index) => {
                 const qty = listCard.quantity || 1;
@@ -598,6 +603,7 @@ export default function ListTableView<T extends TableListCard>({
                 );
               })}
             </div>
+            )}
           </>
         )}
       </div>

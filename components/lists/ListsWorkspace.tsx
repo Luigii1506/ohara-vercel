@@ -94,13 +94,13 @@ export function ListsWorkspace({
     const t = searchParams?.get("tab");
     return t === "venta" ? "sale" : t === "master" ? "master" : "general";
   });
+  // La pestaña va en la URL con replaceState: router.replace le pedía la página al servidor en cada cambio.
   const setTab = (next: Section) => {
     setTabState(next);
-    const params = new URLSearchParams(searchParams?.toString() ?? "");
-    if (next === "general") params.delete("tab");
-    else params.set("tab", next === "sale" ? "venta" : "master");
-    const qs = params.toString();
-    router.replace(qs ? `?${qs}` : "?", { scroll: false });
+    const url = new URL(window.location.href);
+    if (next === "general") url.searchParams.delete("tab");
+    else url.searchParams.set("tab", next === "sale" ? "venta" : "master");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   };
   const [invites, setInvites] = useState<ListInvite[]>([]);
   const [inviteBusy, setInviteBusy] = useState<number | null>(null);

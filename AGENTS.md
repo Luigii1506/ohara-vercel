@@ -1449,6 +1449,19 @@ escritorio = panel a la derecha; «Limpiar» + «Ver N …») con `FilterSection
 como «Ordenar por») y abajo `ActiveFilterChips` (cada filtro con su × + «Limpiar todo»). Nada de `<select>` nativos.
 Ya lo usan /lists y la tabla de la carpeta (`ListTableView`). /card-list todavía tiene su sistema propio.
 
+### Rendimiento: reglas (2026-12-20, auditoría del dueño: «arregla toda mala práctica»)
+
+- **URL que solo guarda lo que ves** (vista, pestaña, carpeta elegida, detalle abierto): `window.history.replaceState`
+  (o `pushState` si «atrás» debe regresar), NUNCA `router.replace/push` a la misma página: en el App Router eso le pide
+  la página al servidor (RSC) y la pantalla espera la respuesta. Next 14.2 sincroniza `useSearchParams` con ambos.
+- **Proveedores de la raíz con el MISMO tipo siempre**: cambiar de componente tras montar (p. ej. `QueryClientProvider`
+  → `PersistQueryClientProvider`) vuelve a montar TODA la app y duplica cada pedido inicial.
+- **Listas largas: una sola forma.** Nada de tabla `hidden md:block` + tarjetas `md:hidden` sobre los mismos datos:
+  `useIsDesktopNow()` (lo que solo se dibuja en el navegador) o `useIsDesktopAfterMount()` (lo que viene del servidor),
+  en `components/oh/useMedia.ts`.
+- **Sondeos solo cuando sirven** (las ventas de la carpeta preguntan cada 5 s SOLO con ventas prendidas) y nada de pedir
+  dos veces mientras carga la sesión (`status === "loading"` → esperar).
+
 ### Styling / Estilos
 
 - Tailwind para estilos rápidos

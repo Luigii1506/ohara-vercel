@@ -34,7 +34,7 @@ const makeSessionKey = (id: number) => `${SESSION_KEY_PREFIX}${id}`;
 const AnnouncementGate = () => {
   const pathname = usePathname() ?? "";
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
   const { lang } = useI18n();
   const [visitorId, setVisitorId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState<{
@@ -122,9 +122,11 @@ const AnnouncementGate = () => {
     }
   }, [visitorId, pathname, lang, canShowInSession, logEvent, markSessionShown]);
 
+  // Espera a saber si hay sesión: antes pedía una vez sin ella y otra al cargarla (2 pedidos en cada página).
   useEffect(() => {
+    if (sessionStatus === "loading") return;
     fetchAnnouncement();
-  }, [fetchAnnouncement, session?.user?.id]);
+  }, [fetchAnnouncement, session?.user?.id, sessionStatus]);
 
   const handleClose = async () => {
     if (!announcement) return;

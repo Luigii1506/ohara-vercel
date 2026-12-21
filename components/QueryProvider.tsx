@@ -1,7 +1,7 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { QueryClient } from "@tanstack/react-query";
+import { PersistQueryClientProvider, type Persister } from '@tanstack/react-query-persist-client';
 import { useState, useEffect, lazy, Suspense } from "react";
 import { createIDBPersister } from '@/lib/idbPersister';
 import { clearOldCache } from '@/lib/clearOldCache';
@@ -16,17 +16,20 @@ const ReactQueryDevtools =
       )
     : () => null;
 
+const SERVER_PERSISTER: Persister = {
+  persistClient: async () => {},
+  restoreClient: async () => undefined,
+  removeClient: async () => {},
+};
+
 export default function QueryProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [isClient, setIsClient] = useState(false);
-
-  // ✅ Detectar cliente y limpiar cache antiguo
+  // Limpiar cache antiguo (migración a IndexedDB).
   useEffect(() => {
-    setIsClient(true);
-    clearOldCache(); // Migración a IndexedDB
+    clearOldCache();
   }, []);
 
   // ✅ OPTIMIZADO: Configuración para máximo rendimiento
@@ -60,32 +63,15 @@ export default function QueryProvider({
       })
   );
 
-  // ✅ IndexedDB persister (50MB-1GB vs 5-10MB localStorage)
-  const [persister] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return createIDBPersister('oharatcg-cache');
-    }
-    return undefined;
-  });
+  // ✅ IndexedDB persister (50MB-1GB vs 5-10MB localStorage). En el servidor no hay IndexedDB: uno que no hace nada.
+  // SIEMPRE el mismo proveedor (2026-12-20): antes el primer dibujo usaba QueryClientProvider y luego cambiaba a
+  // PersistQueryClientProvider; al cambiar de tipo, React tiraba y volvía a montar TODA la app, y cada página pedía
+  // dos veces todo al abrir (la carpeta 2×, la sesión 3×, los avisos 2×).
+  const [persister] = useState<Persister>(() =>
+    typeof window !== 'undefined' ? createIDBPersister('oharatcg-cache') : SERVER_PERSISTER
+  );
 
-  // 🔄 Durante SSR, usar QueryClientProvider normal
-  if (!isClient || !persister) {
-    return (
-      <QueryClientProvider client={queryClient}>
-        {children}
-        {process.env.NODE_ENV === "development" && (
-          <Suspense fallback={null}>
-            <ReactQueryDevtools
-              initialIsOpen={false}
-              buttonPosition="bottom-left"
-            />
-          </Suspense>
-        )}
-      </QueryClientProvider>
-    );
-  }
-
-  // ✅ En el cliente, usar PersistQueryClientProvider
+  // ✅ PersistQueryClientProvider (servidor y cliente): mientras restaura de IndexedDB las consultas esperan.
   return (
     <PersistQueryClientProvider
       client={queryClient}

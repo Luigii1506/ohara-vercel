@@ -5,7 +5,7 @@ import { Check, ChevronDown, Crown, Flame, Gift, Layers, Loader2 } from "lucide-
 import type { MysteryResultBuyer, MysteryResultCard, MysteryResults } from "@/lib/live-stream/mysteryResults";
 import { isMysteryProduct } from "@/lib/live-overlay/mystery";
 import { HelpButton, HelpSheet, ShopHero, ShopSheet, ShopShell, ShopStat, SheetClose } from "@/components/shop/kit";
-import { ActionMenu, Badge, DisplayTitle, SearchField } from "@/components/oh";
+import { ActionMenu, Badge, DisplayTitle, SearchField, useIsDesktopAfterMount } from "@/components/oh";
 import { cn } from "@/lib/utils";
 import { HELP } from "@/components/tienda/help";
 
@@ -390,6 +390,7 @@ function BuyerCard({
 }) {
   const gain = buyer.totalMxn - buyer.paidMxn;
   const [expanded, setExpanded] = useState(false);
+  const desktop = useIsDesktopAfterMount();
   const cardHit = !!query && buyer.cards.some((c) => norm(c.name).includes(query) || norm(c.code).includes(query));
   const all = expanded || cardHit || buyer.cards.length <= PREVIEW + 1;
   const visible = all ? buyer.cards : buyer.cards.slice(0, PREVIEW);
@@ -443,7 +444,9 @@ function BuyerCard({
         </div>
       </div>
 
-      {/* Celular: fila deslizable (con «+N» al final). */}
+      {/* Celular: fila deslizable (con «+N» al final). Escritorio: cuadrícula. La página viene del servidor con las
+          dos; ya en el navegador se queda solo la de esta pantalla (antes cada carta iba dos veces). */}
+      {desktop !== true ? (
       <div className="oh-scroll-x -mx-4 mt-4 flex gap-2.5 px-4 pb-1 pt-1 md:hidden">
         {visible.map((card) => (
           <div key={card.id} className="w-[88px] shrink-0">
@@ -462,13 +465,15 @@ function BuyerCard({
           </button>
         ) : null}
       </div>
+      ) : null}
 
-      {/* Escritorio: cuadrícula. */}
-      <div className="mt-4 hidden grid-cols-4 gap-2.5 md:grid">
-        {visible.map((card) => (
-          <CardThumb key={card.id} card={card} match={isMatch(card)} fresh={fresh.has(card.id)} onOpen={() => onOpen(card)} />
-        ))}
-      </div>
+      {desktop !== false ? (
+        <div className="mt-4 hidden grid-cols-4 gap-2.5 md:grid">
+          {visible.map((card) => (
+            <CardThumb key={card.id} card={card} match={isMatch(card)} fresh={fresh.has(card.id)} onOpen={() => onOpen(card)} />
+          ))}
+        </div>
+      ) : null}
       {buyer.cards.length > PREVIEW + 1 && !cardHit ? (
         <button
           type="button"

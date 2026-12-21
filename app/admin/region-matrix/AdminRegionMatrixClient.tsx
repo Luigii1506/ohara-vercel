@@ -172,14 +172,13 @@ export default function AdminRegionMatrixClient() {
 
   const openEntry = (entry: CodeEntry) => {
     setSelectedEntry(entry);
-    router.replace(`/admin/region-matrix?code=${encodeURIComponent(entry.code)}`, {
-      scroll: false,
-    });
+    // replaceState: abrir/cerrar el detalle no necesita pedirle la página al servidor.
+    window.history.replaceState(null, "", `/admin/region-matrix?code=${encodeURIComponent(entry.code)}`);
   };
 
   const closeEntry = () => {
     setSelectedEntry(null);
-    router.replace("/admin/region-matrix", { scroll: false });
+    window.history.replaceState(null, "", "/admin/region-matrix");
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {

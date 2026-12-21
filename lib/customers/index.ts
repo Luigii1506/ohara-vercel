@@ -141,6 +141,8 @@ export async function mergeCustomers(fromRaw: number, intoRaw: number) {
   const bday = rank(from) > rank(into) ? from : into;
   await prisma.$transaction([
     prisma.customerIdentity.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
+    // Sus Berries (lib/berries) se van con la persona.
+    prisma.berryEntry.updateMany({ where: { customerId: fromId }, data: { customerId: intoId } }),
     prisma.customer.update({
       where: { id: intoId },
       data: {

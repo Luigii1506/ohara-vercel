@@ -1,0 +1,319 @@
+import { Prisma } from "@prisma/client";
+import prisma from "@/lib/prisma";
+import { getUsdMxnRate } from "@/lib/fx/usdMxn";
+import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
+import { isLiveOnline } from "@/lib/live-stream/types";
+import type { Sale } from "@/lib/sales/center";
+import {
+  ADDRESS_BONUS,
+  DAILY_BERRIES,
+  DAILY_STREAK_BONUS,
+  LIVE_BERRIES,
+  LIVE_STREAK_BONUS,
+  LIVES_SINCE,
+  PURCHASE_HOLD_DAYS,
+  PURCHASES_SINCE,
+  dailyStreak,
+  mxDay,
+  purchaseBerries,
+} from "./rules";
+
+/**
+ * Berries: el estado de cuenta (BerryEntry) y las formas de ganar. Reglas y montos en ./rules.ts.
+ * Todo es idempotente por `sourceKey`: correr la sincronización dos veces nunca da dos veces lo mismo.
+ */
+
+const PALMSTREET = "palmstreet";
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Lives con menos mensajes que esto no cuentan para la racha (pruebas, cortes de segundos). */
+const MIN_LIVE_MESSAGES = 10;
+
+export class BerryError extends Error {}
+
+export type BerryInput = {
+  amount: number;
+  kind: string;
+  sourceKey: string;
+  label: string;
+  availableAt?: Date;
+  meta?: Prisma.InputJsonValue;
+};
+
+/** Da (o quita) Berries una sola vez por `sourceKey`. true = se creó ahora. */
+export async function award(customerId: number, input: BerryInput): Promise<boolean> {
+  try {
+    await prisma.berryEntry.create({
+      data: {
+        customerId,
+        amount: Math.trunc(input.amount),
+        kind: input.kind,
+        sourceKey: input.sourceKey.slice(0, 190),
+        label: input.label.slice(0, 160),
+        availableAt: input.availableAt ?? new Date(),
+        meta: input.meta,
+      },
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return false;
+    throw error;
+  }
+}
+
+export type PalmstreetAccounts = { viewerKeys: string[]; userIds: string[]; names: string[] };
+
+/** Cuentas de Palmstreet de un cliente (de sus identidades `ps:`). */
+export function palmstreetAccounts(identities: { key: string; label: string }[]): PalmstreetAccounts {
+  const viewerKeys: string[] = [];
+  const userIds: string[] = [];
+  const names = new Set<string>();
+  for (const identity of identities) {
+    if (!identity.key.startsWith("ps:")) continue;
+    const viewerKey = identity.key.slice(3);
+    viewerKeys.push(viewerKey);
+    if (viewerKey.startsWith("name:")) names.add(viewerKey.slice(5));
+    else userIds.push(viewerKey);
+    const label = identity.label.trim().replace(/^@+/, "").toLowerCase();
+    if (label) names.add(label);
+  }
+  return { viewerKeys, userIds, names: Array.from(names) };
+}
+
+/** La cuenta de Palmstreet que da nombre a sus llaves (la que tiene id; si no, la primera). */
+export const primaryKeyOf = (ps: PalmstreetAccounts) => ps.userIds[0] ?? ps.viewerKeys[0] ?? null;
+
+// ─── Compras ──────────────────────────────────────────────────────────────
+
+/**
+ * Compras → Berries. Cada venta da una sola vez (`sale:<llave>`); si la venta desaparece (Palmstreet la canceló o
+ * reembolsó, Mystery devuelto) se le quitan (`void:<llave>`). El % es el de hoy (VIP o no).
+ */
+export async function syncPurchaseBerries(customerId: number, sales: Sale[], vip: boolean) {
+  const counted = sales.filter((sale) => new Date(sale.at) >= PURCHASES_SINCE && sale.flag !== "no_card");
+  const needsFx = counted.some((sale) => sale.amountMxn === null && sale.amountUsd);
+  const fx = needsFx ? await getUsdMxnRate().then((r) => r.rate).catch(() => null) : null;
+
+  const existing = await prisma.berryEntry.findMany({
+    where: { customerId, kind: { in: ["purchase", "purchase_void"] } },
+    select: { sourceKey: true, amount: true, label: true },
+  });
+  const have = new Set(existing.map((row) => row.sourceKey));
+  const current = new Set<string>();
+
+  for (const sale of counted) {
+    const key = `sale:${sale.key}`;
+    current.add(key);
+    if (have.has(key)) continue;
+    const mxn = sale.amountMxn ?? (sale.amountUsd && fx ? sale.amountUsd * fx : null);
+    if (!mxn) continue;
+    const amount = purchaseBerries(mxn, vip);
+    if (amount <= 0) continue;
+    const at = new Date(sale.at);
+    await award(customerId, {
+      amount,
+      kind: "purchase",
+      sourceKey: key,
+      label: `Compra · ${sale.title}`,
+      availableAt: new Date(at.getTime() + PURCHASE_HOLD_DAYS * DAY_MS),
+      meta: { channel: sale.channel, mxn: Math.round(mxn * 100) / 100, vip, at: sale.at },
+    });
+  }
+
+  for (const row of existing) {
+    if (!row.sourceKey.startsWith("sale:") || current.has(row.sourceKey)) continue;
+    const voidKey = `void:${row.sourceKey.slice(5)}`;
+    if (have.has(voidKey)) continue;
+    await award(customerId, {
+      amount: -row.amount,
+      kind: "purchase_void",
+      sourceKey: voidKey,
+      label: `Cancelada · ${row.label.replace(/^Compra · /, "")}`,
+    });
+  }
+}
+
+// ─── Lives ────────────────────────────────────────────────────────────────
+
+const liveLabel = (date: Date) =>
+  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" }).format(date).replace(".", "");
+
+export type LiveStreak = { streak: number; attended: number; onAirNow: boolean; attendedNow: boolean };
+
+/**
+ * Lives: escribir en el chat da LIVE_BERRIES por live; la racha = lives seguidos en los que escribió (desde
+ * LIVES_SINCE). Un live al aire en el que aún no escribe no rompe la racha.
+ */
+export async function syncLiveBerries(customerId: number, ps: PalmstreetAccounts): Promise<LiveStreak> {
+  const primary = primaryKeyOf(ps);
+  const empty = { streak: 0, attended: 0, onAirNow: false, attendedNow: false };
+  if (!primary) return empty;
+
+  const lives = await prisma.liveStreamLive.findMany({
+    where: { platform: PALMSTREET, liveId: { not: LIVE_SANDBOX_LIVE_ID }, lastSeenAt: { gte: LIVES_SINCE } },
+    select: { liveId: true, firstSeenAt: true, lastSeenAt: true, endedAt: true },
+    orderBy: { firstSeenAt: "asc" },
+  });
+  if (!lives.length) return empty;
+  const liveIds = lives.map((live) => live.liveId);
+  const [busy, mine] = await Promise.all([
+    prisma.liveStreamEvent.groupBy({
+      by: ["liveId"],
+      where: { platform: PALMSTREET, kind: "chat", liveId: { in: liveIds } },
+      _count: { _all: true },
+    }),
+    prisma.liveStreamEvent.groupBy({
+      by: ["liveId"],
+      where: {
+        platform: PALMSTREET,
+        kind: "chat",
+        liveId: { in: liveIds },
+        OR: [
+          ...(ps.userIds.length ? [{ userId: { in: ps.userIds } }] : []),
+          ...(ps.names.length ? [{ userId: null, username: { in: ps.names, mode: "insensitive" as const } }] : []),
+        ],
+      },
+      _count: { _all: true },
+    }),
+  ]);
+  const messages = new Map(busy.map((row) => [row.liveId, row._count._all]));
+  const attended = new Set(mine.map((row) => row.liveId).filter((id): id is string => Boolean(id)));
+  const now = Date.now();
+  const real = lives.filter((live) => (messages.get(live.liveId) ?? 0) >= MIN_LIVE_MESSAGES || isLiveOnline(live, now));
+
+  let run = 0;
+  for (const live of real) {
+    if (!attended.has(live.liveId)) {
+      if (!isLiveOnline(live, now)) run = 0;
+      continue;
+    }
+    run += 1;
+    await award(customerId, {
+      amount: LIVE_BERRIES,
+      kind: "live",
+      sourceKey: `live:${live.liveId}:${primary}`,
+      label: `Viniste al live del ${liveLabel(live.firstSeenAt)}`,
+      availableAt: live.firstSeenAt,
+    });
+    const bonus = LIVE_STREAK_BONUS[run];
+    if (bonus) {
+      await award(customerId, {
+        amount: bonus,
+        kind: "live_streak",
+        sourceKey: `live_streak:${run}:${live.liveId}:${primary}`,
+        label: `Racha de ${run} lives seguidos`,
+        availableAt: live.firstSeenAt,
+      });
+    }
+  }
+  const last = real[real.length - 1];
+  const onAirNow = Boolean(last && isLiveOnline(last, now));
+  return { streak: run, attended: real.filter((live) => attended.has(live.liveId)).length, onAirNow, attendedNow: onAirNow && attended.has(last.liveId) };
+}
+
+// ─── Diario y dirección ───────────────────────────────────────────────────
+
+export async function dailyState(customerId: number, now = new Date()) {
+  const rows = await prisma.berryEntry.findMany({
+    where: { customerId, kind: "daily", createdAt: { gte: new Date(now.getTime() - 60 * DAY_MS) } },
+    select: { meta: true },
+  });
+  const days = new Set(rows.map((row) => (row.meta as { day?: string } | null)?.day).filter((d): d is string => Boolean(d)));
+  const today = mxDay(now);
+  return { today, claimedToday: days.has(today), streak: dailyStreak(days, today), days };
+}
+
+/** «Reclamar» del día (una vez por día de México) + bono si con esto llega a 3, 7, 14 o 30 días seguidos. */
+export async function claimDaily(customerId: number, primary: string, now = new Date()) {
+  const today = mxDay(now);
+  const created = await award(customerId, {
+    amount: DAILY_BERRIES,
+    kind: "daily",
+    sourceKey: `daily:${today}:${primary}`,
+    label: "Entraste hoy",
+    meta: { day: today },
+  });
+  if (!created) throw new BerryError("Ya reclamaste hoy. Vuelve mañana.");
+  const { streak } = await dailyState(customerId, now);
+  const bonus = DAILY_STREAK_BONUS[streak];
+  let bonusGiven = 0;
+  if (bonus) {
+    const ok = await award(customerId, {
+      amount: bonus,
+      kind: "daily_streak",
+      sourceKey: `daily_streak:${streak}:${today}:${primary}`,
+      label: `Racha de ${streak} días seguidos`,
+    });
+    if (ok) bonusGiven = bonus;
+  }
+  return { amount: DAILY_BERRIES + bonusGiven, streak, bonus: bonusGiven };
+}
+
+/** ¿Ya dejó su dirección? (la llenó en /envio o se la guardamos: con teléfono y C.P.). */
+export async function hasAddress(ps: PalmstreetAccounts) {
+  if (!ps.viewerKeys.length) return false;
+  const row = await prisma.shippingAddress.findFirst({
+    where: { platform: PALMSTREET, buyerKey: { in: ps.viewerKeys }, phone: { not: "" }, postalCode: { not: "" } },
+    select: { id: true },
+  });
+  return Boolean(row);
+}
+
+export async function claimAddress(customerId: number, ps: PalmstreetAccounts) {
+  const primary = primaryKeyOf(ps);
+  if (!primary) throw new BerryError("Primero vincula tu cuenta de Palmstreet.");
+  if (!(await hasAddress(ps))) throw new BerryError("Primero deja tu dirección de envío.");
+  const created = await award(customerId, {
+    amount: ADDRESS_BONUS,
+    kind: "address",
+    sourceKey: `address:${primary}`,
+    label: "Dejaste tu dirección de envío",
+  });
+  if (!created) throw new BerryError("Ya reclamaste estos Berries.");
+  return { amount: ADDRESS_BONUS };
+}
+
+// ─── Saldo ────────────────────────────────────────────────────────────────
+
+function happenedAt(row: { kind: string; createdAt: Date; availableAt: Date; meta: unknown }) {
+  const at = (row.meta as { at?: unknown } | null)?.at;
+  if (row.kind === "purchase" && typeof at === "string" && !Number.isNaN(Date.parse(at))) return new Date(at);
+  if (row.kind === "live" || row.kind === "live_streak") return row.availableAt;
+  return row.createdAt;
+}
+
+export type BerryMove = { id: number; amount: number; kind: string; label: string; at: string; pending: boolean; availableAt: string };
+
+export async function berryStatement(customerId: number, now = new Date(), take = 60) {
+  const [available, pending, moves, sourceKeys] = await Promise.all([
+    prisma.berryEntry.aggregate({ where: { customerId, availableAt: { lte: now } }, _sum: { amount: true } }),
+    prisma.berryEntry.aggregate({ where: { customerId, availableAt: { gt: now } }, _sum: { amount: true } }),
+    prisma.berryEntry.findMany({
+      where: { customerId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take,
+      select: { id: true, amount: true, kind: true, label: true, createdAt: true, availableAt: true, meta: true },
+    }),
+    prisma.berryEntry.findMany({ where: { customerId, kind: { in: ["link", "address"] } }, select: { kind: true } }),
+  ]);
+  const earned = await prisma.berryEntry.aggregate({ where: { customerId, amount: { gt: 0 } }, _sum: { amount: true } });
+  return {
+    balance: available._sum.amount ?? 0,
+    pending: pending._sum.amount ?? 0,
+    earned: earned._sum.amount ?? 0,
+    claimed: { link: sourceKeys.some((r) => r.kind === "link"), address: sourceKeys.some((r) => r.kind === "address") },
+    // Fecha de lo que pasó (la compra, el live), no de cuándo se anotó.
+    moves: moves
+      .map(
+        (row): BerryMove => ({
+          id: row.id,
+          amount: row.amount,
+          kind: row.kind,
+          label: row.label,
+          at: happenedAt(row).toISOString(),
+          pending: row.availableAt > now,
+          availableAt: row.availableAt.toISOString(),
+        })
+      )
+      .sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id),
+  };
+}

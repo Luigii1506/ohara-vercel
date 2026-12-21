@@ -1,0 +1,104 @@
+export const dynamic = "force-dynamic";
+
+import { NextRequest, NextResponse } from "next/server";
+import { getAuthenticatedUser } from "@/lib/auth-helpers";
+import { getMyProfile, setProfileAvatar } from "@/lib/profile";
+import { cancelLink, LinkError, previewLink, startLink, type WebUser } from "@/lib/profile/link";
+import { BerryError, claimAddress, claimDaily, palmstreetAccounts, primaryKeyOf } from "@/lib/berries";
+import prisma from "@/lib/prisma";
+import { rateLimited } from "@/lib/shipping/rateLimit";
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+/**
+ * /perfil — mi perfil y mis Berries (SOLO con sesión: cada quien ve lo suyo).
+ *   GET                       → perfil completo (sincroniza Berries de compras y lives al leer)
+ *   POST op: find {username}  → ¿existe ese usuario de Palmstreet? (foto para confirmar; con freno)
+ *        op: link {username}  → código «!cuenta 123456» para escribir en el live
+ *        op: link_cancel
+ *        op: daily | address  → reclamar Berries
+ *        op: avatar {source: google | palmstreet}
+ */
+
+async function webUser(): Promise<WebUser | null> {
+  const auth = await getAuthenticatedUser();
+  if (!auth.success || !auth.user) return null;
+  return { id: auth.user.id as number, name: auth.user.name ?? null, image: auth.user.image ?? null };
+}
+
+const unauthorized = () => NextResponse.json({ error: "Inicia sesión" }, { status: 401, headers: NO_STORE });
+
+export async function GET() {
+  const user = await webUser();
+  if (!user) return unauthorized();
+  try {
+    return NextResponse.json({ profile: await getMyProfile(user) }, { headers: NO_STORE });
+  } catch (error) {
+    console.error("[perfil]", error);
+    return NextResponse.json({ error: "No pudimos cargar tu perfil" }, { status: 500, headers: NO_STORE });
+  }
+}
+
+/** Palmstreet vinculada de esta cuenta web (para reclamar). */
+async function linkedAccounts(userId: number) {
+  const own = await prisma.customerIdentity.findUnique({ where: { key: `u:${userId}` }, select: { customerId: true } });
+  if (!own) return null;
+  const identities = await prisma.customerIdentity.findMany({
+    where: { customerId: own.customerId, key: { startsWith: "ps:" } },
+    select: { key: true, label: true },
+  });
+  const ps = palmstreetAccounts(identities);
+  const primary = primaryKeyOf(ps);
+  return primary ? { customerId: own.customerId, ps, primary } : null;
+}
+
+export async function POST(request: NextRequest) {
+  const user = await webUser();
+  if (!user) return unauthorized();
+  let body: Record<string, unknown> = {};
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Petición inválida" }, { status: 400, headers: NO_STORE });
+  }
+  const op = String(body.op ?? "");
+  const username = typeof body.username === "string" ? body.username : "";
+  try {
+    switch (op) {
+      case "find": {
+        if (rateLimited(`perfil-find:${user.id}`, 20, 60_000)) {
+          return NextResponse.json({ error: "Muchas búsquedas seguidas: espera un minuto." }, { status: 429, headers: NO_STORE });
+        }
+        return NextResponse.json({ match: await previewLink(user.id, username) }, { headers: NO_STORE });
+      }
+      case "link": {
+        if (rateLimited(`perfil-link:${user.id}`, 6, 60_000)) {
+          return NextResponse.json({ error: "Espera un minuto antes de pedir otro código." }, { status: 429, headers: NO_STORE });
+        }
+        const pending = await startLink(user, username);
+        return NextResponse.json({ ok: true, code: pending.code }, { headers: NO_STORE });
+      }
+      case "link_cancel":
+        await cancelLink(user.id);
+        return NextResponse.json({ ok: true }, { headers: NO_STORE });
+      case "daily":
+      case "address": {
+        const linked = await linkedAccounts(user.id);
+        if (!linked) throw new BerryError("Primero vincula tu cuenta de Palmstreet.");
+        const result =
+          op === "daily" ? await claimDaily(linked.customerId, linked.primary) : await claimAddress(linked.customerId, linked.ps);
+        return NextResponse.json({ ok: true, ...result }, { headers: NO_STORE });
+      }
+      case "avatar":
+        return NextResponse.json({ ok: true, avatarUrl: await setProfileAvatar(user, body.source) }, { headers: NO_STORE });
+      default:
+        return NextResponse.json({ error: "Operación desconocida" }, { status: 400, headers: NO_STORE });
+    }
+  } catch (error) {
+    if (error instanceof LinkError || error instanceof BerryError) {
+      return NextResponse.json({ error: error.message }, { status: 409, headers: NO_STORE });
+    }
+    console.error("[perfil] POST", op, error);
+    return NextResponse.json({ error: "Algo falló. Intenta otra vez." }, { status: 500, headers: NO_STORE });
+  }
+}

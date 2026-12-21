@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { parsePrivacyCommand, setViewerOptOut } from "@/lib/live-assistant/viewers";
 import { confirmFromChat, parseShippingCode } from "@/lib/shipping/links";
+import { confirmLinkFromChat, parseAccountCode } from "@/lib/profile/link";
 import { parsePalmstreetFrame, parsePurchaseText } from "./palmstreet";
 import { sanitizeOrdersSnapshot, syncPlatformOrders } from "./platformOrders";
 import { bumpPolls } from "./polls";
@@ -389,6 +390,20 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
       if (shippingCode) {
         await confirmFromChat(platform, { userId: event.userId ?? null, username: event.username }, shippingCode).catch((error) => {
           console.error("[live-stream] shipping code failed:", error);
+        });
+      }
+    }
+
+    // ── Procesador: «!cuenta 123456» vincula su cuenta de Ohara (/perfil) ───
+    // Solo si el código lo pidió ESTA cuenta de Palmstreet (lib/profile/link.ts).
+    if (event.kind === "chat" && event.username) {
+      const accountCode = parseAccountCode(event.text);
+      if (accountCode) {
+        await confirmLinkFromChat(
+          { userId: event.userId ?? null, username: event.username, avatarUrl: clip(event.avatarUrl, 1000) },
+          accountCode
+        ).catch((error) => {
+          console.error("[live-stream] account link failed:", error);
         });
       }
     }

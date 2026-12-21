@@ -41,6 +41,8 @@ const NOISE_RE = new RegExp("^[\\d\\s\\p{P}\\p{S}]+$", "u");
 const EMOJI_RE = new RegExp("\\p{Extended_Pictographic}", "u");
 
 export const SHIPPING_CODE_RE = /^\s*!\s*env[ií]o\b/i;
+/** «!cuenta 123456»: código para vincular su cuenta de Ohara (lib/profile/link.ts); no es plática. */
+export const ACCOUNT_CODE_LINE_RE = /^\s*!\s*cuenta\b/i;
 
 /** Solo números/puntuación (picks de juegos, votos) o una letra: no aporta. */
 export const isNoise = (text: string | null | undefined) => {
@@ -144,6 +146,7 @@ export function toLines(rows: EventRow[], optOut: Set<string>, { keepNoise = fal
     if (row.kind === "chat" && !keepNoise && isNoise(text)) continue;
     // "!envio 1234": código para confirmar una dirección de envío; no es plática.
     if (row.kind === "chat" && SHIPPING_CODE_RE.test(text)) continue;
+    if (row.kind === "chat" && ACCOUNT_CODE_LINE_RE.test(text)) continue;
     lines.push({
       id: row.id,
       at: row.createdAt,

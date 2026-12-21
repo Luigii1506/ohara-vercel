@@ -128,6 +128,7 @@ export default function PurchasesClient() {
   return (
     <ShopShell className="pb-20">
       <ShopHero
+        band
         {...titleProps}
         help={<HelpButton onClick={() => setHelp(true)} label="¿Cómo funciona Mis compras?" />}
         subtitle={

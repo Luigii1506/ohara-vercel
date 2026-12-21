@@ -163,6 +163,7 @@ export default function TransfersClient() {
   return (
     <ShopShell className="pb-28 md:pb-16">
       <ShopHero
+        band
         title="Intercambios"
         aside={status === "authenticated" ? null : <NeedsLogin loggedIn={false} />}
         help={<HelpButton onClick={() => setHelp(true)} label="¿Cómo funcionan los intercambios?" />}

@@ -9,25 +9,28 @@ import {
   DollarSign,
   Layers,
   Check,
+  Loader2,
   Printer,
   TrendingUp,
   TrendingDown,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import { CardWithCollectionData } from "@/types";
+import { Oswald } from "next/font/google";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import BaseDrawer from "@/components/ui/BaseDrawer";
-import {
-  CardEffectText,
-  CardStatChips,
-  DetailEyebrow,
-} from "@/components/card-detail/CardDetailBlocks";
+import CardDetails from "@/components/CardDetails";
 import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
 import { usePrintQueueStore } from "@/store/printQueueStore";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import type { MessageKey } from "@/components/i18n/messages";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { PriceField } from "@/components/PriceFieldToggle";
+
+const oswald = Oswald({
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
+});
 
 // Helper functions for price formatting
 const getNumericPrice = (value: any) => {
@@ -251,17 +254,6 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
     toast.success("Carta añadida a la cola de impresión");
   };
 
-  const eyebrowParts = [
-    displayedCard.rarity ?? infoCard.rarity,
-    infoCard.category,
-  ].filter(Boolean);
-  const versionLabel =
-    selectedVariantId != null
-      ? displayedCard.alias && displayedCard.alias !== "0"
-        ? displayedCard.alias
-        : displayedCard.alternateArt || t("cardPreview.tabVariants")
-      : null;
-
   return (
     <>
       <BaseDrawer
@@ -273,402 +265,291 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
         fullScreenMobile
         showHandle={false}
       >
-        <div className="flex h-[100dvh] flex-col bg-oh-raised font-oh-sans text-oh-ink md:h-[min(85vh,820px)]">
-          {/* Encabezado: identidad de la variante mostrada */}
-          <div
-            className="shrink-0 border-b border-oh-border bg-oh-raised px-4 pb-3"
-            style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                {eyebrowParts.length > 0 && (
-                  <DetailEyebrow className="truncate">
-                    {eyebrowParts.join(" · ")}
-                  </DetailEyebrow>
-                )}
-                {/* Name — identidad: siempre la variante mostrada, no la
-                    "representativa de familia" (crítico para DON!!, ver
-                    DonModal.tsx: muchas cartas DON comparten código genérico
-                    sin ser variantes entre sí). */}
-                <h2 className="font-oh-display text-[24px] font-normal leading-[1.1] tracking-[-0.01em] text-oh-ink">
-                  {displayedCard.name}
-                </h2>
-                {/* Types - from base card */}
-                {infoCard.types && infoCard.types.length > 0 && (
-                  <p className="truncate text-[13px] text-oh-subtle">
-                    {infoCard.types
-                      .map((t: { type: string }) => t.type)
-                      .join(" / ")}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Cerrar"
-                className="oh-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-oh-muted text-oh-ink outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
-              >
-                <X className="h-5 w-5" aria-hidden />
-              </button>
-            </div>
-          </div>
-
-          {/* Contenido con scroll */}
-          <div
-            ref={scrollRef}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-            style={{
-              WebkitOverflowScrolling: "touch",
-            }}
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            {/* Arte grande con inclinación 3D */}
-            <div className="flex justify-center bg-oh-muted/60 px-4 pb-5 pt-6">
-              <div
-                ref={cardRef}
-                className="relative cursor-zoom-in"
-                style={{ perspective: "1000px", touchAction: "none" }}
-                onMouseMove={handleMouseMove}
-                onMouseEnter={handleEnter}
-                onMouseLeave={handleLeave}
-                onTouchMove={handleTouchMove}
-                onTouchStart={handleEnter}
-                onTouchEnd={handleLeave}
-                onClick={() => setShowLargeImage(true)}
-              >
-                {/* Floating Animation Wrapper */}
-                <div
-                  className={!isHovering ? "animate-card-float" : ""}
-                  style={{ transformStyle: "preserve-3d" }}
+        {/* Header - Use base card info */}
+        <div
+          className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 pb-3 pt-1"
+          style={{ paddingTop: "max(0.25rem, env(safe-area-inset-top))" }}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {/* Code, Rarity, Category */}
+              <div className="flex items-center gap-2 text-slate-500 text-xs mb-1">
+                <span
+                  className={`${oswald.className} font-medium text-slate-700`}
                 >
-                  {/* Card Container with Tilt */}
+                  {displayedCard.code}
+                </span>
+                <span className="text-slate-300">•</span>
+                <span>{displayedCard.rarity ?? infoCard.rarity}</span>
+                <span className="text-slate-300">•</span>
+                <span>{infoCard.category}</span>
+              </div>
+              {/* Name — identidad: siempre la variante mostrada, no la
+                  "representativa de familia" (crítico para DON!!, ver
+                  DonModal.tsx: muchas cartas DON comparten código genérico
+                  sin ser variantes entre sí). */}
+              <h2 className="text-lg font-bold text-slate-900 leading-tight">
+                {displayedCard.name}
+              </h2>
+              {/* Types - from base card */}
+              {infoCard.types && infoCard.types.length > 0 && (
+                <p className="block text-xs text-slate-500 mt-0.5">
+                  {infoCard.types
+                    .map((t: { type: string }) => t.type)
+                    .join(" / ")}
+                </p>
+              )}
+            </div>
+            <button
+              onClick={onClose}
+              className="flex-shrink-0 rounded-full border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-50 active:scale-95"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Content */}
+        <div
+          ref={scrollRef}
+          className="overflow-y-auto flex-1 pb-4 max-h-[calc(100dvh-76px)] md:max-h-[calc(92vh-100px)]"
+          style={{
+            WebkitOverflowScrolling: "touch",
+          }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          {/* Card Image with 3D Tilt Effect */}
+          <div className="px-4 pt-3 pb-2 flex justify-center bg-gradient-to-b from-slate-100 to-slate-50">
+            <div
+              ref={cardRef}
+              className="relative cursor-pointer"
+              style={{ perspective: "1000px", touchAction: "none" }}
+              onMouseMove={handleMouseMove}
+              onMouseEnter={handleEnter}
+              onMouseLeave={handleLeave}
+              onTouchMove={handleTouchMove}
+              onTouchStart={handleEnter}
+              onTouchEnd={handleLeave}
+              onClick={() => setShowLargeImage(true)}
+            >
+              {/* Floating Animation Wrapper */}
+              <div
+                className={!isHovering ? "animate-card-float" : ""}
+                style={{ transformStyle: "preserve-3d" }}
+              >
+                {/* Card Container with Tilt */}
+                <div
+                  className="relative transition-transform duration-150 ease-out"
+                  style={{
+                    transform: isHovering
+                      ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(1.02)`
+                      : "rotateX(0deg) rotateY(0deg) scale(1)",
+                    transformStyle: "preserve-3d",
+                  }}
+                >
+                  {/* Card Image Container - Sin borde, solo sombra */}
                   <div
-                    className="relative transition-transform duration-150 ease-out"
+                    key={displayedCard.id}
+                    className="relative w-60 sm:w-64 aspect-[2.5/3.5] rounded-xl overflow-hidden animate-in fade-in zoom-in-[0.98] duration-200"
                     style={{
-                      transform: isHovering
-                        ? `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) scale(1.02)`
-                        : "rotateX(0deg) rotateY(0deg) scale(1)",
-                      transformStyle: "preserve-3d",
+                      boxShadow: isHovering
+                        ? "0 30px 60px -15px rgba(0, 0, 0, 0.5), 0 15px 30px -10px rgba(0, 0, 0, 0.3)"
+                        : "0 25px 50px -12px rgba(0, 0, 0, 0.4), 0 10px 25px -8px rgba(0, 0, 0, 0.2)",
+                      transition: "box-shadow 0.3s ease",
                     }}
                   >
+                    <img
+                      src={getOptimizedImageUrl(displayedCard.src, "medium")}
+                      alt={infoCard.name}
+                      className="w-full h-full object-cover"
+                      draggable={false}
+                    />
+
+                    {/* Quantity Badge - Top Right */}
+                    {showQuantityBadge && (
+                      <div className="absolute top-0 right-0 bg-black text-white rounded-tr-xl rounded-bl-lg min-w-[28px] h-[28px] flex items-center justify-center text-sm font-bold border-2 border-white shadow-lg z-20">
+                        x{currentQuantity}
+                      </div>
+                    )}
+
+                    {/* Price Badge - Bottom Left */}
+                    {priceValue && (
+                      <div className="absolute bottom-0 left-0 bg-emerald-600 text-white rounded-bl-xl px-2 py-1 text-xs font-bold border-2 border-white shadow-lg z-20">
+                        {formatCurrency(priceValue, displayedCard.priceCurrency)}
+                      </div>
+                    )}
+
+                    {/* Glare/Shine Effect */}
                     <div
-                      key={displayedCard.id}
-                      className="oh-sheen relative aspect-[2.5/3.5] w-64 overflow-hidden rounded-[14px] ring-1 ring-oh-border animate-in fade-in zoom-in-[0.98] duration-200 sm:w-72"
+                      className="absolute inset-0 pointer-events-none transition-opacity duration-300 z-10"
                       style={{
-                        boxShadow: isHovering
-                          ? "0 30px 60px -15px rgb(var(--oh-shadow) / 0.5), 0 15px 30px -10px rgb(var(--oh-shadow) / 0.3)"
-                          : "0 25px 50px -12px rgb(var(--oh-shadow) / 0.4), 0 10px 25px -8px rgb(var(--oh-shadow) / 0.2)",
-                        transition: "box-shadow 0.3s ease",
+                        opacity: isHovering ? 0.6 : 0,
+                        background: `radial-gradient(
+                        circle at ${glarePosition.x}% ${glarePosition.y}%,
+                        rgba(255, 255, 255, 0.8) 0%,
+                        rgba(255, 255, 255, 0.4) 20%,
+                        transparent 60%
+                      )`,
                       }}
-                    >
-                      <img
-                        src={getOptimizedImageUrl(displayedCard.src, "medium")}
-                        alt={infoCard.name}
-                        className="h-full w-full object-cover"
-                        draggable={false}
-                      />
+                    />
 
-                      {/* Cantidad en el mazo */}
-                      {showQuantityBadge && (
-                        <div className="absolute right-2 top-2 z-20 flex h-7 min-w-[28px] items-center justify-center rounded-full bg-oh-primary px-2 font-oh-mono text-sm font-bold tabular-nums text-oh-on-primary shadow-oh-card ring-2 ring-oh-raised">
-                          x{currentQuantity}
-                        </div>
-                      )}
-
-                      {/* Glare/Shine Effect */}
-                      <div
-                        className="absolute inset-0 pointer-events-none transition-opacity duration-300 z-10"
-                        style={{
-                          opacity: isHovering ? 0.6 : 0,
-                          background: `radial-gradient(
-                          circle at ${glarePosition.x}% ${glarePosition.y}%,
-                          rgba(255, 255, 255, 0.8) 0%,
-                          rgba(255, 255, 255, 0.4) 20%,
-                          transparent 60%
-                        )`,
-                        }}
-                      />
-
-                      {/* Holographic Rainbow Effect */}
-                      <div
-                        className="absolute inset-0 pointer-events-none transition-opacity duration-300 mix-blend-color-dodge z-10"
-                        style={{
-                          opacity: isHovering ? 0.15 : 0,
-                          background: `linear-gradient(
-                          ${45 + tilt.y * 2}deg,
-                          rgba(255, 0, 0, 0.5) 0%,
-                          rgba(255, 154, 0, 0.5) 10%,
-                          rgba(208, 222, 33, 0.5) 20%,
-                          rgba(79, 220, 74, 0.5) 30%,
-                          rgba(63, 218, 216, 0.5) 40%,
-                          rgba(47, 201, 226, 0.5) 50%,
-                          rgba(28, 127, 238, 0.5) 60%,
-                          rgba(95, 21, 242, 0.5) 70%,
-                          rgba(186, 12, 248, 0.5) 80%,
-                          rgba(251, 7, 217, 0.5) 90%,
-                          rgba(255, 0, 0, 0.5) 100%
-                        )`,
-                        }}
-                      />
-                    </div>
-
-                    {/* Zoom Hint */}
+                    {/* Holographic Rainbow Effect */}
                     <div
-                      className={`absolute bottom-3 right-3 z-20 flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-sm transition-opacity duration-200 ${
-                        isHovering ? "opacity-100" : "opacity-0"
-                      }`}
-                    >
-                      <ZoomIn className="h-3 w-3" aria-hidden />
-                      <span>{t("cardPreview.tapToExpand")}</span>
-                    </div>
+                      className="absolute inset-0 pointer-events-none transition-opacity duration-300 mix-blend-color-dodge z-10"
+                      style={{
+                        opacity: isHovering ? 0.15 : 0,
+                        background: `linear-gradient(
+                        ${45 + tilt.y * 2}deg,
+                        rgba(255, 0, 0, 0.5) 0%,
+                        rgba(255, 154, 0, 0.5) 10%,
+                        rgba(208, 222, 33, 0.5) 20%,
+                        rgba(79, 220, 74, 0.5) 30%,
+                        rgba(63, 218, 216, 0.5) 40%,
+                        rgba(47, 201, 226, 0.5) 50%,
+                        rgba(28, 127, 238, 0.5) 60%,
+                        rgba(95, 21, 242, 0.5) 70%,
+                        rgba(186, 12, 248, 0.5) 80%,
+                        rgba(251, 7, 217, 0.5) 90%,
+                        rgba(255, 0, 0, 0.5) 100%
+                      )`,
+                      }}
+                    />
+                  </div>
+
+                  {/* Zoom Hint */}
+                  <div
+                    className={`absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm text-white text-xs px-2 py-1 rounded-full flex items-center gap-1 transition-opacity duration-200 ${
+                      isHovering ? "opacity-100" : "opacity-0"
+                    }`}
+                  >
+                    <ZoomIn className="h-3 w-3" />
+                    <span>{t("cardPreview.tapToExpand")}</span>
                   </div>
                 </div>
               </div>
             </div>
-
-            {/* Código + precio */}
-            <div className="flex items-end justify-between gap-3 border-b border-oh-border px-4 py-3.5">
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="font-oh-mono text-[15px] font-semibold tabular-nums tracking-wide text-oh-ink">
-                  {displayedCard.code}
-                </span>
-                {versionLabel && (
-                  <span className="truncate text-[13px] text-oh-subtle">
-                    {versionLabel}
-                  </span>
-                )}
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-1">
-                <DetailEyebrow>{selectedPriceLabel}</DetailEyebrow>
-                <span
-                  className={`font-oh-mono text-[22px] font-semibold leading-none tabular-nums ${
-                    priceValue ? "text-oh-gold-ink" : "text-oh-faint"
-                  }`}
-                >
-                  {priceValue
-                    ? formatCurrency(priceValue, displayedCard.priceCurrency)
-                    : "—"}
-                </span>
-              </div>
-            </div>
-
-            {/* Pestañas */}
-            <Tabs
-              value={activeTab}
-              onValueChange={(value) => setActiveTab(value as TabId)}
-            >
-              <div className="sticky top-0 z-[5] bg-oh-raised/95 px-4 py-2.5 backdrop-blur">
-                <TabsList className="relative flex h-auto w-full gap-0 rounded-full bg-oh-muted p-1 text-oh-subtle">
-                  <div
-                    aria-hidden
-                    className="absolute bottom-1 left-1 top-1 rounded-full bg-oh-primary shadow-oh-xs transition-transform duration-300 ease-oh"
-                    style={{
-                      width: `calc((100% - 0.5rem) / ${tabs.length})`,
-                      transform: `translateX(${activeIndex * 100}%)`,
-                    }}
-                  />
-                  {tabs.map((tab) => (
-                    <TabsTrigger
-                      key={tab.id}
-                      value={tab.id}
-                      className="relative z-10 flex h-10 flex-1 items-center justify-center gap-1.5 rounded-oh-control bg-transparent px-1 text-[13px] font-semibold text-oh-subtle shadow-none transition-colors focus-visible:ring-oh-gold focus-visible:ring-offset-0 data-[state=active]:bg-transparent data-[state=active]:text-oh-on-primary data-[state=active]:shadow-none"
-                    >
-                      <tab.icon className="h-[15px] w-[15px]" strokeWidth={2.25} aria-hidden />
-                      <span>{tab.label}</span>
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </div>
-
-              {!isDon && (
-                <TabsContent value="details" className="mt-0 flex flex-col gap-5 px-4 pb-6 pt-3">
-                  <CardStatChips card={infoCard} />
-                  <CardEffectText card={infoCard} />
-                </TabsContent>
-              )}
-
-              <TabsContent value="pricing" className="mt-0 space-y-3 px-4 pb-6 pt-3">
-                {priceValue ? (
-                  <>
-                    <div className="rounded-oh-card border border-oh-border bg-oh-surface p-4 text-center shadow-oh-xs">
-                      <DetailEyebrow>{selectedPriceLabel}</DetailEyebrow>
-                      <p className="mt-1.5 font-oh-mono text-[34px] font-semibold leading-none tabular-nums text-oh-gold-ink">
-                        {formatCurrency(priceValue, displayedCard.priceCurrency)}
-                      </p>
-                      {displayedCard.priceUpdatedAt && (
-                        <p className="mt-2 text-xs text-oh-subtle">
-                          {t("cardPreview.priceLastUpdated", {
-                            date: new Date(
-                              displayedCard.priceUpdatedAt as unknown as string
-                            ).toLocaleDateString(),
-                          })}
-                        </p>
-                      )}
-                    </div>
-
-                    {priceField === "marketPrice" && (
-                      <PriceHistoryCard
-                        history={priceHistory}
-                        loading={historyLoading}
-                        range={historyRange}
-                        onRangeChange={setHistoryRange}
-                        currency={displayedCard.priceCurrency}
-                        t={t}
-                      />
-                    )}
-
-                    {(lowValue || midValue || highValue) && (
-                      <div className="grid grid-cols-3 gap-2">
-                        <PriceStat
-                          label={t("cardPreview.priceLow")}
-                          value={lowValue}
-                          currency={displayedCard.priceCurrency}
-                        />
-                        <PriceStat
-                          label={t("cardPreview.priceMid")}
-                          value={midValue}
-                          currency={displayedCard.priceCurrency}
-                          emphasize
-                        />
-                        <PriceStat
-                          label={t("cardPreview.priceHigh")}
-                          value={highValue}
-                          currency={displayedCard.priceCurrency}
-                        />
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="rounded-oh-card border border-dashed border-oh-border px-4 py-8 text-center text-sm text-oh-subtle">
-                    {t("cardPreview.noPriceData")}
-                  </div>
-                )}
-              </TabsContent>
-
-              {!isDon && hasRulings && (
-                <TabsContent value="rulings" className="mt-0 px-4 pb-6 pt-3">
-                  <div className="mb-3 flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-oh-gold-soft text-oh-gold-ink">
-                      <Gavel className="h-4 w-4" aria-hidden />
-                    </span>
-                    <DetailEyebrow>
-                      {t("cardPreview.rulingsSubtitle", { count: rulings.length })}
-                    </DetailEyebrow>
-                  </div>
-                  <div className="space-y-2.5">
-                    {rulings.map((ruling, index) => (
-                      <div
-                        key={ruling.id || index}
-                        className="rounded-oh-card border border-oh-border bg-oh-surface p-4"
-                      >
-                        {/* Question */}
-                        <div className="mb-3 flex gap-3">
-                          <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-oh-gold-soft font-oh-mono text-[11px] font-bold text-oh-gold-ink">
-                            Q
-                          </span>
-                          <p className="text-[15px] font-semibold leading-relaxed text-oh-ink">
-                            {ruling.question}
-                          </p>
-                        </div>
-                        {/* Answer */}
-                        <div className="flex gap-3">
-                          <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-oh-muted font-oh-mono text-[11px] font-bold text-oh-subtle">
-                            A
-                          </span>
-                          <p className="text-[15px] leading-relaxed text-oh-subtle">
-                            {ruling.answer}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </TabsContent>
-              )}
-
-              <TabsContent value="variants" className="mt-0 px-4 pb-6 pt-3">
-                {hasVariants ? (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {variants.map((variant, idx) => {
-                      const isSelected = variant.id === displayedCard.id;
-                      const vPrice = getNumericPrice(
-                        priceField === "midPrice" ? variant.midPrice : variant.marketPrice
-                      );
-                      const label =
-                        idx === 0
-                          ? t("cardPreview.variantsBase")
-                          : variant.alias && variant.alias !== "0"
-                            ? variant.alias
-                            : variant.alternateArt || t("cardPreview.tabVariants");
-                      return (
-                        <button
-                          type="button"
-                          key={variant.id}
-                          onClick={() => selectVariant(variant)}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          aria-pressed={isSelected}
-                          className={`oh-press group flex flex-col overflow-hidden rounded-oh-card border bg-oh-surface text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold ${
-                            isSelected
-                              ? "border-transparent ring-2 ring-oh-gold"
-                              : "border-oh-border"
-                          }`}
-                        >
-                          <div className="relative aspect-[2.5/3.5] w-full overflow-hidden bg-oh-muted">
-                            <img
-                              src={getOptimizedImageUrl(variant.src, "small")}
-                              alt={variant.name}
-                              className="h-full w-full object-cover"
-                              draggable={false}
-                            />
-                            {isSelected && (
-                              <div className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-oh-gold text-oh-on-gold shadow-oh-card">
-                                <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden />
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex flex-col gap-0.5 px-2.5 py-2">
-                            <p className="truncate text-xs font-semibold text-oh-ink">
-                              {label}
-                            </p>
-                            {vPrice ? (
-                              <p className="font-oh-mono text-xs font-semibold tabular-nums text-oh-gold-ink">
-                                {formatCurrency(vPrice, variant.priceCurrency)}
-                              </p>
-                            ) : (
-                              <p className="font-oh-mono text-xs text-oh-faint">—</p>
-                            )}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="rounded-oh-card border border-dashed border-oh-border px-4 py-8 text-center text-sm text-oh-subtle">
-                    {t("cardPreview.noVariants")}
-                  </div>
-                )}
-              </TabsContent>
-            </Tabs>
           </div>
 
-          {/* Acciones fijas abajo (respetan la zona segura) */}
-          <div
-            className="oh-safe-b shrink-0 border-t border-oh-border bg-oh-raised"
-            onPointerDown={(e) => e.stopPropagation()}
+          {selectedVariantId != null && (
+            <p className="block px-4 pb-1 text-center text-[11px] font-medium text-slate-400">
+              {displayedCard.alias && displayedCard.alias !== "0"
+                ? displayedCard.alias
+                : displayedCard.alternateArt || t("cardPreview.tabVariants")}
+            </p>
+          )}
+
+          <div className="flex justify-center px-4 pb-2">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleAddToPrintQueue();
+              }}
+              className="inline-flex items-center gap-2 rounded-full bg-purple-600 px-4 py-2 text-xs font-semibold text-white shadow transition-colors hover:bg-purple-500"
+            >
+              <Printer className="h-4 w-4" />
+              <span>Imprimir</span>
+            </button>
+          </div>
+
+          {/* Tabs */}
+          <Tabs
+            value={activeTab}
+            onValueChange={(value) => setActiveTab(value as TabId)}
+            className="mt-1"
           >
-            <div className="flex gap-2 px-4 py-3">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleAddToPrintQueue();
-                }}
-                className={`oh-press inline-flex h-12 items-center justify-center gap-2 rounded-oh-control border border-oh-border bg-oh-surface px-5 text-[15px] font-semibold text-oh-ink outline-none focus-visible:ring-2 focus-visible:ring-oh-gold ${
-                  isUsCard ? "shrink-0" : "flex-1"
-                }`}
-              >
-                <Printer className="h-[18px] w-[18px]" aria-hidden />
-                <span>Imprimir</span>
-              </button>
+            <div className="sticky top-0 z-[5] border-b border-slate-200 bg-white px-4">
+              <TabsList className="relative flex h-auto w-full gap-0 rounded-none bg-transparent p-0">
+                {tabs.map((tab) => (
+                  <TabsTrigger
+                    key={tab.id}
+                    value={tab.id}
+                    className="relative z-10 flex flex-1 items-center justify-center gap-1.5 rounded-none bg-transparent px-1 py-2.5 text-[12px] font-semibold text-slate-400 shadow-none transition-colors data-[state=active]:bg-transparent data-[state=active]:text-slate-900 data-[state=active]:shadow-none"
+                  >
+                    <tab.icon className="h-[15px] w-[15px]" strokeWidth={2.25} />
+                    <span>{tab.label}</span>
+                  </TabsTrigger>
+                ))}
+                <div
+                  className="absolute bottom-0 left-0 h-[2.5px] rounded-full bg-slate-900 transition-transform duration-300 ease-out"
+                  style={{
+                    width: `${100 / tabs.length}%`,
+                    transform: `translateX(${activeIndex * 100}%)`,
+                  }}
+                />
+              </TabsList>
+            </div>
+
+            {!isDon && (
+              <TabsContent value="details" className="mt-0 px-4 py-3">
+                <CardDetails
+                  card={infoCard}
+                  searchTerm=""
+                  isModal={false}
+                  isTextOnly={false}
+                />
+              </TabsContent>
+            )}
+
+            <TabsContent value="pricing" className="mt-0 px-4 py-4 space-y-4">
+              {priceValue ? (
+                <>
+                  <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-teal-50 p-4 text-center">
+                    <p className="block text-[11px] font-bold uppercase tracking-wide text-emerald-700/70">
+                      {selectedPriceLabel}
+                    </p>
+                    <p className="mt-1 block text-3xl font-black text-emerald-700">
+                      {formatCurrency(priceValue, displayedCard.priceCurrency)}
+                    </p>
+                    {displayedCard.priceUpdatedAt && (
+                      <p className="mt-1 block text-[11px] text-emerald-700/60">
+                        {t("cardPreview.priceLastUpdated", {
+                          date: new Date(
+                            displayedCard.priceUpdatedAt as unknown as string
+                          ).toLocaleDateString(),
+                        })}
+                      </p>
+                    )}
+                  </div>
+
+                  {priceField === "marketPrice" && (
+                    <PriceHistoryCard
+                      history={priceHistory}
+                      loading={historyLoading}
+                      range={historyRange}
+                      onRangeChange={setHistoryRange}
+                      currency={displayedCard.priceCurrency}
+                      t={t}
+                    />
+                  )}
+
+                  {(lowValue || midValue || highValue) && (
+                    <div className="grid grid-cols-3 gap-2">
+                      <PriceStat
+                        label={t("cardPreview.priceLow")}
+                        value={lowValue}
+                        currency={displayedCard.priceCurrency}
+                      />
+                      <PriceStat
+                        label={t("cardPreview.priceMid")}
+                        value={midValue}
+                        currency={displayedCard.priceCurrency}
+                        emphasize
+                      />
+                      <PriceStat
+                        label={t("cardPreview.priceHigh")}
+                        value={highValue}
+                        currency={displayedCard.priceCurrency}
+                      />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-400">
+                  {t("cardPreview.noPriceData")}
+                </div>
+              )}
+
               {isUsCard && (
                 <button
                   type="button"
@@ -676,43 +557,145 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                     e.stopPropagation();
                     openTcgplayer(tcgUrl);
                   }}
-                  className="oh-press inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-oh-control bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-raised"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-500"
                 >
-                  <TcgplayerLogo className="h-5 w-12 shrink-0" />
-                  <span className="truncate">{t("cardPreview.viewOnTcg")}</span>
+                  <TcgplayerLogo className="h-5 w-12 text-white" />
+                  <span>{t("cardPreview.viewOnTcg")}</span>
                 </button>
               )}
-            </div>
-          </div>
+            </TabsContent>
+
+            {!isDon && hasRulings && (
+              <TabsContent value="rulings" className="mt-0 px-4 py-4">
+                <div className="mb-3 flex items-center gap-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm">
+                    <Gavel className="h-4 w-4" />
+                  </div>
+                  <p className="text-xs font-semibold text-amber-700">
+                    {t("cardPreview.rulingsSubtitle", { count: rulings.length })}
+                  </p>
+                </div>
+                <div className="space-y-3">
+                  {rulings.map((ruling, index) => (
+                    <div
+                      key={ruling.id || index}
+                      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                    >
+                      {/* Question */}
+                      <div className="flex gap-3 mb-3">
+                        <span className="flex-shrink-0 flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-blue-600 text-xs font-bold">
+                          Q
+                        </span>
+                        <p className="text-sm font-medium text-slate-800 leading-relaxed">
+                          {ruling.question}
+                        </p>
+                      </div>
+                      {/* Answer */}
+                      <div className="flex gap-3">
+                        <span className="flex-shrink-0 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 text-xs font-bold">
+                          A
+                        </span>
+                        <p className="text-sm text-slate-600 leading-relaxed">
+                          {ruling.answer}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </TabsContent>
+            )}
+
+            <TabsContent value="variants" className="mt-0 px-4 py-4">
+              {hasVariants ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {variants.map((variant, idx) => {
+                    const isSelected = variant.id === displayedCard.id;
+                    const vPrice = getNumericPrice(
+                      priceField === "midPrice" ? variant.midPrice : variant.marketPrice
+                    );
+                    const label =
+                      idx === 0
+                        ? t("cardPreview.variantsBase")
+                        : variant.alias && variant.alias !== "0"
+                          ? variant.alias
+                          : variant.alternateArt || t("cardPreview.tabVariants");
+                    return (
+                      <button
+                        type="button"
+                        key={variant.id}
+                        onClick={() => selectVariant(variant)}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        className={`group flex flex-col overflow-hidden rounded-xl border-2 bg-white text-left transition-all ${
+                          isSelected
+                            ? "border-slate-900 shadow-md"
+                            : "border-slate-150 hover:border-slate-300"
+                        }`}
+                      >
+                        <div className="relative aspect-[2.5/3.5] w-full overflow-hidden bg-slate-100">
+                          <img
+                            src={getOptimizedImageUrl(variant.src, "small")}
+                            alt={variant.name}
+                            className="h-full w-full object-cover"
+                            draggable={false}
+                          />
+                          {isSelected && (
+                            <div className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-white shadow">
+                              <Check className="h-3 w-3" strokeWidth={3} />
+                            </div>
+                          )}
+                        </div>
+                        <div className="px-2 py-1.5">
+                          <p className="truncate text-[11px] font-semibold text-slate-700">
+                            {label}
+                          </p>
+                          {vPrice ? (
+                            <p className="text-[11px] font-bold text-emerald-600">
+                              {formatCurrency(vPrice, variant.priceCurrency)}
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-slate-300">—</p>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-400">
+                  {t("cardPreview.noVariants")}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
         </div>
       </BaseDrawer>
 
       {/* Large Image Overlay */}
       {showLargeImage && displayedCard && (
         <div
-          className="oh-overlay fixed inset-0 z-[9999] flex cursor-zoom-out items-center justify-center bg-black/85 px-5 font-oh-sans backdrop-blur-md"
+          className="fixed inset-0 flex items-center justify-center bg-black/80 backdrop-blur-sm z-[9999] px-5 cursor-pointer"
           onClick={() => setShowLargeImage(false)}
           onTouchEnd={(e) => {
             e.preventDefault();
             setShowLargeImage(false);
           }}
         >
-          <div className="w-full max-w-md pointer-events-none">
-            <div className="py-3 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-white/60">
+          <div className="w-full max-w-md pointer-events-none animate-in zoom-in-95 fade-in duration-200">
+            <div className="text-white/80 text-sm font-medium text-center py-3">
               {t("cardPreview.tapToClose")}
             </div>
             <div className="flex flex-col items-center gap-4">
               <img
                 src={getOptimizedImageUrl(displayedCard.src, "large")}
-                className="oh-fade max-h-[calc(100dvh-150px)] max-w-full rounded-[18px] object-contain shadow-oh-pop"
+                className="max-w-full max-h-[calc(100dvh-150px)] object-contain rounded-lg shadow-2xl"
                 alt={displayedCard.name}
               />
-              <div className="text-center">
-                <span className="font-oh-mono text-base font-semibold tracking-wide text-oh-gold">
+              <div className="text-white text-center">
+                <span className={`${oswald.className} font-medium text-lg`}>
                   {displayedCard.code}
                 </span>
                 {displayedCard.sets && displayedCard.sets.length > 0 && (
-                  <p className="mt-1 block text-sm text-white/60">
+                  <p className="block text-white/70 text-sm mt-1">
                     {
                       (displayedCard.sets[0] as { set?: { title?: string } })
                         ?.set?.title
@@ -735,18 +718,18 @@ const PriceStat: React.FC<{
   emphasize?: boolean;
 }> = ({ label, value, currency, emphasize }) => (
   <div
-    className={`flex flex-col items-center gap-1 rounded-oh-card border px-2 py-3 text-center ${
+    className={`rounded-xl border p-2.5 text-center ${
       emphasize
-        ? "border-transparent bg-oh-gold-soft"
-        : "border-oh-border bg-oh-surface"
+        ? "border-slate-300 bg-slate-50"
+        : "border-slate-100 bg-white"
     }`}
   >
-    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">
+    <p className="block text-[9px] font-bold uppercase tracking-wide text-slate-400">
       {label}
     </p>
     <p
-      className={`font-oh-mono text-sm font-semibold tabular-nums ${
-        emphasize ? "text-oh-gold-ink" : "text-oh-ink"
+      className={`mt-0.5 block text-sm font-bold ${
+        emphasize ? "text-slate-800" : "text-slate-600"
       }`}
     >
       {value ? formatCurrency(value, currency) : "—"}
@@ -782,16 +765,18 @@ const PriceHistoryCard: React.FC<{
   const up = (changePct ?? 0) >= 0;
 
   return (
-    <div className="rounded-oh-card border border-oh-border bg-oh-surface p-4">
+    <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">
+          <p className="text-xs font-bold text-slate-700">
             {t("cardPreview.chartTitle")}
           </p>
           {hasData && changePct != null && (
             <span
-              className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-oh-mono text-[10px] font-bold tabular-nums ${
-                up ? "bg-oh-ok-soft text-oh-ok" : "bg-oh-live-soft text-oh-live"
+              className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                up
+                  ? "bg-emerald-50 text-emerald-600"
+                  : "bg-rose-50 text-rose-600"
               }`}
             >
               {up ? (
@@ -804,17 +789,16 @@ const PriceHistoryCard: React.FC<{
             </span>
           )}
         </div>
-        <div className="flex gap-0.5 rounded-full bg-oh-muted p-0.5">
+        <div className="flex gap-1">
           {HISTORY_RANGES.map((r) => (
             <button
               key={r.key}
               type="button"
               onClick={() => onRangeChange(r.key)}
-              aria-pressed={range === r.key}
-              className={`oh-press h-8 min-w-[36px] rounded-oh-control px-2 font-oh-mono text-[11px] font-bold transition-colors ${
+              className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-colors ${
                 range === r.key
-                  ? "bg-oh-primary text-oh-on-primary shadow-oh-xs"
-                  : "text-oh-subtle hover:text-oh-ink"
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-500 hover:bg-slate-200"
               }`}
             >
               {t(r.labelKey)}
@@ -824,11 +808,13 @@ const PriceHistoryCard: React.FC<{
       </div>
 
       {loading ? (
-        <div aria-hidden className="oh-skeleton h-40 rounded-xl" />
+        <div className="flex h-40 items-center justify-center">
+          <Loader2 className="h-5 w-5 animate-spin text-slate-300" />
+        </div>
       ) : hasData ? (
         <PriceHistoryChart history={history!} currency={currency} t={t} />
       ) : (
-        <div className="flex h-40 items-center justify-center text-center text-xs text-oh-subtle">
+        <div className="flex h-40 items-center justify-center text-center text-xs text-slate-400">
           {t("cardPreview.chartNoData")}
         </div>
       )}
@@ -878,8 +864,7 @@ const PriceHistoryChart: React.FC<{
   const areaPath = `${linePath} L ${lastPt.x.toFixed(1)} ${h} L ${firstPt.x.toFixed(1)} ${h} Z`;
 
   const up = prices[prices.length - 1] >= prices[0];
-  // Sube = verde, baja = rojo (tokens de estado; cambian con Marfil/Noche).
-  const color = up ? "rgb(var(--oh-ok))" : "rgb(var(--oh-live))";
+  const color = up ? "#059669" : "#e11d48";
   const gradientId = `price-chart-fill-${up ? "up" : "down"}`;
 
   const updatePointer = (clientX: number, rect: DOMRect) => {
@@ -921,26 +906,26 @@ const PriceHistoryChart: React.FC<{
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" style={{ stopColor: color, stopOpacity: 0.22 }} />
-            <stop offset="100%" style={{ stopColor: color, stopOpacity: 0 }} />
+            <stop offset="0%" stopColor={color} stopOpacity="0.22" />
+            <stop offset="100%" stopColor={color} stopOpacity="0" />
           </linearGradient>
         </defs>
         <path d={areaPath} fill={`url(#${gradientId})`} />
         <path
           d={linePath}
           fill="none"
-          style={{ stroke: color }}
+          stroke={color}
           strokeWidth={2}
           strokeLinejoin="round"
           strokeLinecap="round"
           vectorEffect="non-scaling-stroke"
         />
-        <circle cx={lastPt.x} cy={lastPt.y} r={3.5} style={{ fill: color }} />
+        <circle cx={lastPt.x} cy={lastPt.y} r={3.5} fill={color} />
         <circle
           cx={lastPt.x}
           cy={lastPt.y}
           r={6}
-          style={{ fill: color }}
+          fill={color}
           opacity={0.18}
         />
 
@@ -951,7 +936,7 @@ const PriceHistoryChart: React.FC<{
               y1={padTop}
               x2={hoverX}
               y2={h}
-              style={{ stroke: "rgb(var(--oh-faint))" }}
+              stroke="#94a3b8"
               strokeWidth={1}
               strokeDasharray="3,3"
               vectorEffect="non-scaling-stroke"
@@ -960,7 +945,8 @@ const PriceHistoryChart: React.FC<{
               cx={hoverX}
               cy={hoverY}
               r={4}
-              style={{ fill: "rgb(var(--oh-raised))", stroke: color }}
+              fill="white"
+              stroke={color}
               strokeWidth={2}
               vectorEffect="non-scaling-stroke"
             />
@@ -971,7 +957,7 @@ const PriceHistoryChart: React.FC<{
                 width={tooltipW}
                 height={15}
                 rx={4}
-                style={{ fill: "rgb(var(--oh-ink))" }}
+                fill="#0f172a"
               />
               <text
                 x={tooltipW / 2}
@@ -979,7 +965,7 @@ const PriceHistoryChart: React.FC<{
                 textAnchor="middle"
                 fontSize={8.5}
                 fontWeight={700}
-                style={{ fill: "rgb(var(--oh-bg))" }}
+                fill="white"
               >
                 {formatCurrency(hovered!.price, currency)}
               </text>
@@ -987,7 +973,7 @@ const PriceHistoryChart: React.FC<{
           </>
         )}
       </svg>
-      <div className="mt-1.5 flex items-center justify-between px-0.5 font-oh-mono text-[10px] tabular-nums text-oh-subtle">
+      <div className="mt-1 flex items-center justify-between px-0.5 text-[10px] text-slate-400">
         <span>{history[0].date}</span>
         <span>
           {t("cardPreview.chartMin")} {formatCurrency(min, currency)} ·{" "}

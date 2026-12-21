@@ -2,10 +2,20 @@
 
 import React from "react";
 import { CardWithCollectionData } from "@/types";
-import { X } from "lucide-react";
-import { getOptimizedImageUrl } from "@/lib/imageOptimization";
-import { DetailEyebrow } from "@/components/card-detail/CardDetailBlocks";
-import { cn } from "@/lib/utils";
+import { Star, Info, X } from "lucide-react";
+import VerticalAlternatesIconInverted from "@/components/Icons/VerticalAlternatesIconInverted";
+import { Oswald } from "next/font/google";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
+const oswald = Oswald({
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
+});
 
 interface DonModalProps {
   selectedCard: CardWithCollectionData | undefined;
@@ -60,81 +70,66 @@ const DonModal: React.FC<DonModalProps> = ({
   const headerCard = activeCard;
 
   return (
-    <div className="relative flex max-h-[92dvh] w-full flex-col overflow-hidden bg-oh-surface font-oh-sans text-oh-ink">
-      <button
-        type="button"
-        onClick={() => setIsOpen(false)}
-        aria-label="Cerrar"
-        className="oh-press absolute right-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-oh-muted text-oh-ink outline-none hover:bg-oh-border focus-visible:ring-2 focus-visible:ring-oh-gold"
-      >
-        <X className="h-5 w-5" aria-hidden />
-      </button>
-
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-        <div className="flex flex-col gap-6 p-5 md:grid md:grid-cols-[minmax(0,320px)_minmax(0,1fr)] md:gap-8 md:p-7">
-          {/* Arte */}
-          <div className="oh-rise flex flex-col items-center gap-3 md:sticky md:top-7 md:self-start">
-            <div className="oh-sheen w-full max-w-[260px] rounded-[14px] shadow-oh-card ring-1 ring-oh-border md:max-w-none">
-              <img
-                key={activeCard.id}
-                src={activeCard.src}
-                alt={activeCard.name}
-                className="oh-fade block h-auto max-h-[60vh] w-full rounded-[14px] object-contain"
-              />
+    <div className="w-full max-w-[950px] max-h-[96dvh] bg-white rounded-lg shadow-2xl flex flex-col overflow-hidden transition-shadow duration-300 relative">
+      <div className="sticky top-0 bg-[#000] text-white p-4 flex flex-row md:justify-between items-center rounded-t-lg z-10 min-h-[80px] lg:min-h-[96px]">
+        <div className="flex flex-col gap-2 justify-center items-center">
+          <div className="flex items-center gap-2 w-max">
+            <div className="hidden md:flex">
+              <VerticalAlternatesIconInverted color="#FFFFFF" size="42" />
+            </div>
+            <div className="flex items-center flex-col">
+              <span className="font-bold text-2xl md:text-3xl text-white leading-[24px] md:leading-[35px] mb-1 md:mb-0">
+                {variantCount}
+              </span>
+              <span className="text-md md:text-md text-white leading-[16px] md:leading-[16px]">
+                {variantCount === 1 ? "variante" : "variantes"}
+              </span>
             </div>
           </div>
+        </div>
 
-          {/* Información */}
-          <div className="flex min-w-0 flex-col gap-5">
-            <header
-              className="oh-rise flex flex-col gap-2 pr-12"
-              style={{ "--i": 1 } as React.CSSProperties}
-            >
-              <DetailEyebrow className="line-clamp-2">
-                {[headerCard.category, setLabel].filter(Boolean).join(" · ")}
-              </DetailEyebrow>
-              <h1 className="font-oh-display text-[32px] font-normal leading-[1.05] tracking-[-0.015em] text-oh-ink">
-                {headerCard.name}
-              </h1>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="font-oh-mono text-sm font-semibold tabular-nums tracking-wide text-oh-ink">
-                  {headerCard.setCode || "DON"}
-                </span>
-                {activeCard.alias ? (
-                  <span className="text-sm text-oh-subtle">{activeCard.alias}</span>
-                ) : null}
-              </div>
-            </header>
+        <div className="flex flex-col justify-center items-center w-full px-1 text-center gap-2">
+          <div className="flex items-center gap-3 md:gap-5 text-sm md:text-lg">
+            <span className={`${oswald.className} font-[400]`}>
+              {headerCard.setCode || "DON"}
+            </span>
+            <span>|</span>
+            <span className="md:text-lg">{headerCard.category}</span>
+          </div>
+          <h1 className="text-md md:text-3xl font-bold text-center">
+            {headerCard.name}
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsOpen(false)}
+          aria-label="Close"
+        >
+          <X className="h-[30px] w-[30px] md:h-[40px] md:w-[40px] text-white cursor-pointer" />
+        </button>
+      </div>
 
-            <div
-              className="oh-rise flex flex-col gap-5"
-              style={{ "--i": 2 } as React.CSSProperties}
-            >
-              <dl className="grid grid-cols-2 gap-2">
-                <div className="flex flex-col gap-1 rounded-oh-card bg-oh-muted px-4 py-3">
-                  <dt>
-                    <DetailEyebrow>Set</DetailEyebrow>
-                  </dt>
-                  <dd className="text-[15px] font-medium leading-snug text-oh-ink">
-                    {setLabel}
-                  </dd>
+      <div className="p-3 md:p-6 overflow-y-auto overflow-x-hidden flex-1">
+        <div className="flex flex-col md:flex-row gap-6 h-full">
+          <div className="w-full md:w-1/2 flex flex-col gap-4">
+            <img
+              src={activeCard.src}
+              alt={activeCard.name}
+              className="object-contain w-full max-h-[60vh] rounded-lg"
+            />
+          </div>
+
+          <div className="w-full md:w-1/2 flex flex-col gap-6">
+            {variants.length > 0 && (
+              <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="border-b px-5 py-4">
+                  <div className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+                    <Star className="h-4 w-4" />
+                    <span>Variantes</span>
+                  </div>
                 </div>
-                <div className="flex flex-col gap-1 rounded-oh-card bg-oh-muted px-4 py-3">
-                  <dt>
-                    <DetailEyebrow>
-                      {variantCount === 1 ? "Variante" : "Variantes"}
-                    </DetailEyebrow>
-                  </dt>
-                  <dd className="font-oh-mono text-[22px] font-semibold leading-none tabular-nums text-oh-ink">
-                    {variantCount}
-                  </dd>
-                </div>
-              </dl>
-
-              {variants.length > 0 && (
-                <section className="flex flex-col gap-2.5">
-                  <DetailEyebrow>Variantes</DetailEyebrow>
-                  <div className="flex flex-wrap gap-2.5 p-0.5">
+                <TooltipProvider delayDuration={200}>
+                  <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {variants.map((variant) => {
                       const isBase = variant.id === baseCard.id;
                       const displayName = isBase
@@ -142,47 +137,85 @@ const DonModal: React.FC<DonModalProps> = ({
                         : variant.alias || variant.name;
                       const displaySet =
                         variant.sets?.[0]?.set?.title || variant.setCode || "Sin set";
-                      const isSelected = variant.id === activeCard.id;
 
                       return (
                         <button
                           key={variant.id}
                           type="button"
                           onClick={() => handleVariantClick(variant)}
-                          title={[displayName, displaySet].filter(Boolean).join(" · ")}
-                          aria-pressed={isSelected}
-                          className="oh-press group flex w-[76px] flex-col items-center gap-1.5 outline-none"
+                          className={`flex flex-col rounded-lg border p-3 text-left transition ${
+                            variant.id === activeCard.id
+                              ? "border-blue-500 bg-blue-50/70 shadow-sm"
+                              : "border-slate-200 hover:border-blue-400 hover:bg-blue-50/40"
+                          }`}
                         >
-                          <span
-                            className={cn(
-                              "block w-full overflow-hidden rounded-[8px] transition-shadow duration-200 group-focus-visible:ring-2 group-focus-visible:ring-oh-gold",
-                              isSelected
-                                ? "ring-2 ring-oh-gold ring-offset-2 ring-offset-oh-surface"
-                                : "ring-1 ring-oh-border group-hover:ring-oh-ink/30"
-                            )}
-                          >
-                            <img
-                              src={getOptimizedImageUrl(variant.src, "small")}
-                              alt={variant.name}
-                              loading="lazy"
-                              className="block aspect-[2.5/3.5] w-full object-cover"
-                            />
-                          </span>
-                          <span
-                            className={cn(
-                              "w-full truncate text-center text-[11px] leading-tight",
-                              isSelected ? "font-semibold text-oh-ink" : "text-oh-subtle"
-                            )}
-                          >
-                            {displayName}
-                          </span>
+                          <img
+                            src={variant.src}
+                            alt={variant.name}
+                            className="w-full h-auto rounded-md shadow"
+                          />
+                          <div className="mt-2 space-y-1">
+                            {displayName ? (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <p className="text-sm font-semibold text-slate-900 line-clamp-1 cursor-help">
+                                    {displayName}
+                                  </p>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>{displayName}</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            ) : null}
+                            {displaySet ? (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <p className="text-xs text-slate-500 line-clamp-1 cursor-help">
+                                    {displaySet}
+                                  </p>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>{displaySet}</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            ) : null}
+                          </div>
                         </button>
                       );
                     })}
                   </div>
-                </section>
-              )}
-            </div>
+                </TooltipProvider>
+              </section>
+            )}
+
+            <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="border-b px-5 py-4">
+                <div className="flex items-center gap-2 text-lg font-semibold text-slate-900 ">
+                  <Info className="h-4 w-4" />
+                  <span>Detalles</span>
+                </div>
+              </div>
+              <div className="px-5 py-4 space-y-3 text-sm text-slate-600">
+                {activeCard.alias ? (
+                  <p className="flex flex-col">
+                    <span className="text-xs uppercase tracking-wide text-slate-400">
+                      Alias
+                    </span>
+                    <span className="text-base font-medium text-slate-900">
+                      {activeCard.alias}
+                    </span>
+                  </p>
+                ) : null}
+                <p className="flex flex-col">
+                  <span className="text-xs uppercase tracking-wide text-slate-400">
+                    Set
+                  </span>
+                  <span className="text-base font-medium text-slate-900">
+                    {setLabel}
+                  </span>
+                </p>
+              </div>
+            </section>
           </div>
         </div>
       </div>

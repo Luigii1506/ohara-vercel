@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Button, Chip } from "@/components/oh";
+import { ActiveFilterChips, type ActiveFilterChip } from "@/components/oh";
 
 interface ActiveFiltersProps {
   searchTerm: string;
@@ -105,36 +105,24 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
 
   if (!hasActiveFilters) return null;
 
-  const chip = (key: string, label: React.ReactNode, onRemove: () => void, swatch?: string) => (
-    <Chip key={key} active onRemove={onRemove} title="Quitar filtro">
-      {swatch ? <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: swatch }} /> : null}
-      {label}
-    </Chip>
-  );
+  const chips: ActiveFilterChip[] = [];
+  const chip = (key: string, label: React.ReactNode, onRemove: () => void, swatch?: string) =>
+    chips.push({ key, label, onRemove, swatch });
 
-  // Celular: una fila que se desliza. Escritorio: se acomodan en varias filas.
-  return (
-    <div className="oh-fade mb-5 flex items-center gap-2">
-      <div className="oh-scroll-x -mx-4 flex min-w-0 flex-1 items-center gap-2 px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-        {searchTerm.trim() !== "" &&
-          chip("search", `Buscar: ${searchTerm.length > 20 ? `${searchTerm.slice(0, 20)}…` : searchTerm}`, onClearSearch)}
-        {selectedType !== "all" && chip("type", typeLabels[selectedType] || selectedType, onClearType)}
-        {selectedPurpose !== "all" && chip("purpose", purposeLabels[selectedPurpose] || selectedPurpose, onClearPurpose)}
-        {selectedVisibility !== "all" &&
-          chip("visibility", visibilityLabels[selectedVisibility] || selectedVisibility, onClearVisibility)}
-        {selectedStatus !== "all" && chip("status", statusLabels[selectedStatus] || selectedStatus, onClearStatus)}
-        {selectedColors.map((color) =>
-          chip(`color-${color}`, colorMap[color]?.label || color, () => onClearColor(color), colorMap[color]?.color),
-        )}
-        {selectedCardsRange !== "all" &&
-          chip("range", cardsRangeLabels[selectedCardsRange] || selectedCardsRange, onClearCardsRange)}
-        {sortBy !== "date-desc" && chip("sort", `Orden: ${sortLabels[sortBy] || sortBy}`, onClearSort)}
-      </div>
-      <Button variant="ghost" size="sm" onClick={onClearAll} className="h-10 shrink-0 text-oh-live hover:bg-oh-live-soft">
-        Limpiar todo
-      </Button>
-    </div>
-  );
+  if (searchTerm.trim() !== "")
+    chip("search", `Buscar: ${searchTerm.length > 20 ? `${searchTerm.slice(0, 20)}…` : searchTerm}`, onClearSearch);
+  if (selectedType !== "all") chip("type", typeLabels[selectedType] || selectedType, onClearType);
+  if (selectedPurpose !== "all") chip("purpose", purposeLabels[selectedPurpose] || selectedPurpose, onClearPurpose);
+  if (selectedVisibility !== "all")
+    chip("visibility", visibilityLabels[selectedVisibility] || selectedVisibility, onClearVisibility);
+  if (selectedStatus !== "all") chip("status", statusLabels[selectedStatus] || selectedStatus, onClearStatus);
+  for (const color of selectedColors)
+    chip(`color-${color}`, colorMap[color]?.label || color, () => onClearColor(color), colorMap[color]?.color);
+  if (selectedCardsRange !== "all")
+    chip("range", cardsRangeLabels[selectedCardsRange] || selectedCardsRange, onClearCardsRange);
+  if (sortBy !== "date-desc") chip("sort", `Orden: ${sortLabels[sortBy] || sortBy}`, onClearSort);
+
+  return <ActiveFilterChips chips={chips} onClearAll={onClearAll} className="mb-5" />;
 };
 
 export default ActiveFilters;

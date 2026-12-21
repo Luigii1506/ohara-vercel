@@ -2,8 +2,20 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import type { ClaimBadge } from "@/components/lists/claims/useListClaims";
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, LayoutGrid, SlidersHorizontal } from "lucide-react";
-import { Button, Chip, EmptyState, Price, SearchField } from "@/components/oh";
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, CircleDot, DollarSign, LayoutGrid } from "lucide-react";
+import {
+  ActiveFilterChips,
+  Button,
+  EmptyState,
+  FILTER_INPUT,
+  FilterChoice,
+  FilterPanel,
+  FilterSection,
+  FiltersButton,
+  Price,
+  SearchField,
+  type ActiveFilterChip,
+} from "@/components/oh";
 import { CardStatusBadges } from "@/components/lists/folder-view/CardStatusBadges";
 import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
 import { Badge } from "@/components/oh";
@@ -68,6 +80,28 @@ const SORT_LABELS: Record<SortKey, string> = {
   position: "Posición",
 };
 
+/** «Ordenar por» del panel de filtros: cada orden con su dirección, como en /lists. */
+const SORT_CHOICES: { value: `${SortKey}-${SortDir}`; label: string }[] = [
+  { value: "price-desc", label: "Mayor precio" },
+  { value: "price-asc", label: "Menor precio" },
+  { value: "name-asc", label: "Nombre (A-Z)" },
+  { value: "name-desc", label: "Nombre (Z-A)" },
+  { value: "code-asc", label: "Código (A-Z)" },
+  { value: "code-desc", label: "Código (Z-A)" },
+  { value: "quantity-desc", label: "Más copias" },
+  { value: "quantity-asc", label: "Menos copias" },
+  { value: "position-asc", label: "Orden de la carpeta" },
+  { value: "position-desc", label: "Orden de la carpeta (al revés)" },
+];
+const DEFAULT_SORT = "price-desc";
+
+const STATUS_LABELS: Record<StatusFilter, string> = {
+  all: "Todas",
+  available: "Disponibles",
+  sold: "Vendidas",
+  missing: "Faltantes",
+};
+
 const DEFAULT_DIR: Record<SortKey, SortDir> = {
   price: "desc",
   name: "asc",
@@ -114,8 +148,8 @@ export default function ListTableView<T extends TableListCard>({
   const [maxPrice, setMaxPrice] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("price");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
-  // Celular: el rango de precio se abre con su botón (en escritorio siempre se ve).
-  const [showPrice, setShowPrice] = useState(false);
+  // Panel de filtros (el mismo de /lists): estado, precio y orden.
+  const [showFilters, setShowFilters] = useState(false);
 
   const validCards = useMemo(
     () => cards.filter((c) => c?.card?.name && c?.card?.code),
@@ -205,14 +239,28 @@ export default function ListTableView<T extends TableListCard>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, getCurrency, toUsd]);
 
-  const hasFilters =
-    query.trim() !== "" || status !== "all" || minPrice !== "" || maxPrice !== "";
+  const sortValue = `${sortKey}-${sortDir}`;
+  const setSort = (value: string) => {
+    const [key, dir] = value.split("-") as [SortKey, SortDir];
+    setSortKey(key);
+    setSortDir(dir);
+  };
+  const resetSort = () => setSort(DEFAULT_SORT);
+  const priceFiltered = minPrice !== "" || maxPrice !== "";
 
-  const clearFilters = () => {
-    setQuery("");
+  // Lo que cuenta el botón «Filtros» (lo del panel; el buscador va aparte, como en /lists).
+  const panelFilterCount = (status !== "all" ? 1 : 0) + (priceFiltered ? 1 : 0) + (sortValue !== DEFAULT_SORT ? 1 : 0);
+  const hasFilters = query.trim() !== "" || panelFilterCount > 0;
+
+  const clearPanel = () => {
     setStatus("all");
     setMinPrice("");
     setMaxPrice("");
+    resetSort();
+  };
+  const clearFilters = () => {
+    setQuery("");
+    clearPanel();
   };
 
   const toggleSort = (key: SortKey) => {
@@ -224,18 +272,50 @@ export default function ListTableView<T extends TableListCard>({
     }
   };
 
-  const sortOptions: SortKey[] = isOrdered
-    ? ["price", "name", "code", "quantity", "position"]
-    : ["price", "name", "code", "quantity"];
+  const sortChoices = SORT_CHOICES.filter((choice) => isOrdered || !choice.value.startsWith("position"));
 
-  const statusChips: { key: StatusFilter; label: string; count: number }[] = [
-    { key: "all", label: "Todas", count: counts.all },
-    { key: "available", label: "Disponibles", count: counts.available },
-    ...(counts.sold > 0 ? [{ key: "sold" as const, label: "Vendidas", count: counts.sold }] : []),
-    ...(counts.missing > 0
-      ? [{ key: "missing" as const, label: "Faltantes", count: counts.missing }]
+  const statusOptions: { value: StatusFilter; label: string; count: number }[] = [
+    { value: "all", label: STATUS_LABELS.all, count: counts.all },
+    { value: "available", label: STATUS_LABELS.available, count: counts.available },
+    ...(counts.sold > 0 || status === "sold"
+      ? [{ value: "sold" as const, label: STATUS_LABELS.sold, count: counts.sold }]
+      : []),
+    ...(counts.missing > 0 || status === "missing"
+      ? [{ value: "missing" as const, label: STATUS_LABELS.missing, count: counts.missing }]
       : []),
   ];
+
+  const priceChipLabel =
+    minPrice !== "" && maxPrice !== ""
+      ? `Precio: ${minPrice} – ${maxPrice}`
+      : minPrice !== ""
+        ? `Precio: desde ${minPrice}`
+        : `Precio: hasta ${maxPrice}`;
+
+  const activeChips: ActiveFilterChip[] = [];
+  if (query.trim() !== "")
+    activeChips.push({
+      key: "search",
+      label: `Buscar: ${query.length > 20 ? `${query.slice(0, 20)}…` : query}`,
+      onRemove: () => setQuery(""),
+    });
+  if (status !== "all")
+    activeChips.push({ key: "status", label: STATUS_LABELS[status], onRemove: () => setStatus("all") });
+  if (priceFiltered)
+    activeChips.push({
+      key: "price",
+      label: priceChipLabel,
+      onRemove: () => {
+        setMinPrice("");
+        setMaxPrice("");
+      },
+    });
+  if (sortValue !== DEFAULT_SORT)
+    activeChips.push({
+      key: "sort",
+      label: `Orden: ${SORT_CHOICES.find((choice) => choice.value === sortValue)?.label ?? sortValue}`,
+      onRemove: resetSort,
+    });
 
   const SortHeader = ({
     k,
@@ -295,39 +375,6 @@ export default function ListTableView<T extends TableListCard>({
     </a>
   );
 
-  const priceFiltered = minPrice !== "" || maxPrice !== "";
-
-  const priceInputs = (width: string) => (
-    <>
-      <input
-        value={minPrice}
-        onChange={(e) => setMinPrice(e.target.value)}
-        inputMode="decimal"
-        type="number"
-        min={0}
-        placeholder="Precio mín."
-        aria-label="Precio mínimo"
-        className={`${fieldClass} h-10 px-4 md:h-11 ${width} font-oh-mono tabular-nums placeholder:font-oh-sans`}
-      />
-      <span className="text-oh-faint" aria-hidden>
-        –
-      </span>
-      <input
-        value={maxPrice}
-        onChange={(e) => setMaxPrice(e.target.value)}
-        inputMode="decimal"
-        type="number"
-        min={0}
-        placeholder="Precio máx."
-        aria-label="Precio máximo"
-        className={`${fieldClass} h-10 px-4 md:h-11 ${width} font-oh-mono tabular-nums placeholder:font-oh-sans`}
-      />
-    </>
-  );
-
-  const fieldClass =
-    "rounded-full border border-oh-border bg-oh-surface text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30 md:text-sm";
-
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
       {/* Header (solo fuera de la página de la carpeta: ahí el encabezado es de la carpeta) */}
@@ -356,105 +403,67 @@ export default function ListTableView<T extends TableListCard>({
         </div>
       )}
 
-      {/* Herramientas: buscar, ordenar, precio, estado. En celular caben en 2 renglones (dueño 2026-12-20: «los
-          filtros quitan mucho espacio»): buscar + orden + «Precio» (el rango se abre solo si lo pides) y las
-          pastillas de estado en una fila que se desliza. */}
-      <div className="flex flex-shrink-0 flex-col gap-2 px-3 pb-2 pt-2.5 md:gap-2.5 md:px-6 md:pb-3 md:pt-3 lg:px-10">
-        <div className="flex items-center gap-1.5 md:flex-wrap md:gap-2">
+      {/* Herramientas = las de /lists (dueño 2026-12-20: «estandarízalos, son hermosos»): buscador + «Filtros»
+          (estado, precio y orden en el panel) y abajo lo que está filtrado con su ×. En celular, un solo renglón. */}
+      <div className="flex flex-shrink-0 flex-col gap-3 px-3 pb-2 pt-2.5 md:px-6 md:pb-3 md:pt-3 lg:px-10">
+        <div className="flex items-center gap-2">
           <SearchField
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onClear={() => setQuery("")}
             placeholder="Buscar nombre, código…"
             aria-label="Buscar cartas"
-            wrapperClassName="h-10 min-w-0 flex-1 shadow-none md:h-11 md:min-w-[200px]"
-            className="md:text-sm"
+            wrapperClassName="min-w-0 flex-1 md:max-w-[26rem]"
           />
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            <select
-              value={sortKey}
-              onChange={(e) => {
-                const key = e.target.value as SortKey;
-                setSortKey(key);
-                setSortDir(DEFAULT_DIR[key]);
-              }}
-              aria-label="Ordenar por"
-              className={`${fieldClass} h-10 max-w-[7.5rem] px-3 font-semibold md:h-11 md:max-w-none md:px-4`}
-            >
-              {sortOptions.map((key) => (
-                <option key={key} value={key}>
-                  {SORT_LABELS[key]}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-              className="oh-press inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-oh-border bg-oh-surface text-sm font-semibold text-oh-ink hover:border-oh-ink/30 md:h-11 md:w-auto md:px-4"
-              title={sortDir === "desc" ? "De mayor a menor (cambiar)" : "De menor a mayor (cambiar)"}
-              aria-label={sortDir === "desc" ? "Orden: de mayor a menor" : "Orden: de menor a mayor"}
-            >
-              {sortDir === "desc" ? <ArrowDown className="h-4 w-4" aria-hidden /> : <ArrowUp className="h-4 w-4" aria-hidden />}
-              <span className="hidden md:inline">
-                {sortKey === "price"
-                  ? sortDir === "desc"
-                    ? "Mayor a menor"
-                    : "Menor a mayor"
-                  : sortDir === "desc"
-                    ? "Desc"
-                    : "Asc"}
-              </span>
-            </button>
-          </div>
-
-          {/* Celular: el rango de precio va escondido detrás de este botón */}
-          <button
-            type="button"
-            onClick={() => setShowPrice((v) => !v)}
-            aria-expanded={showPrice}
-            aria-label="Filtrar por precio"
-            title="Filtrar por precio"
-            className={`oh-press relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border md:hidden ${
-              showPrice || priceFiltered
-                ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
-                : "border-oh-border bg-oh-surface text-oh-ink"
-            }`}
-          >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden />
-            {priceFiltered ? (
-              <span aria-hidden className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-oh-gold" />
-            ) : null}
-          </button>
-
-          <div className="hidden items-center gap-1.5 md:flex">{priceInputs("w-[7.5rem]")}</div>
+          <FiltersButton count={panelFilterCount} onClick={() => setShowFilters(true)} />
         </div>
-
-        {showPrice ? <div className="flex items-center gap-1.5 md:hidden">{priceInputs("min-w-0 flex-1")}</div> : null}
-
-        <div className="oh-scroll-x -mx-3 flex items-center gap-1.5 px-3 md:mx-0 md:flex-wrap md:gap-2 md:px-0">
-          {statusChips.map((chip) => (
-            <Chip
-              key={chip.key}
-              active={status === chip.key}
-              onClick={() => setStatus(chip.key)}
-              className="h-8 px-3 text-[13px] md:h-10 md:px-4 md:text-sm"
-            >
-              {chip.label}
-              <span className="font-oh-mono text-xs tabular-nums opacity-70">{chip.count}</span>
-            </Chip>
-          ))}
-          {hasFilters ? (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="oh-press h-8 shrink-0 whitespace-nowrap rounded-full px-2 text-[13px] font-semibold text-oh-subtle underline-offset-4 hover:text-oh-ink hover:underline md:h-10 md:px-3 md:text-sm"
-            >
-              Limpiar
-            </button>
-          ) : null}
-        </div>
+        <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} />
       </div>
+
+      <FilterPanel
+        open={showFilters}
+        onOpenChange={setShowFilters}
+        description="Elige qué cartas ver y en qué orden"
+        onClear={clearPanel}
+        canClear={panelFilterCount > 0}
+        applyLabel={`Ver ${rows.length} ${rows.length === 1 ? "carta" : "cartas"}`}
+      >
+        <FilterSection icon={<CircleDot className="h-4 w-4" />} label="Estado">
+          <FilterChoice options={statusOptions} value={status} onChange={setStatus} />
+        </FilterSection>
+
+        <FilterSection icon={<DollarSign className="h-4 w-4" />} label="Precio">
+          <div className="flex items-center gap-2">
+            <input
+              value={minPrice}
+              onChange={(e) => setMinPrice(e.target.value)}
+              inputMode="decimal"
+              type="number"
+              min={0}
+              placeholder="Mínimo"
+              aria-label="Precio mínimo"
+              className={`${FILTER_INPUT} font-oh-mono tabular-nums placeholder:font-oh-sans`}
+            />
+            <span className="text-oh-faint" aria-hidden>
+              –
+            </span>
+            <input
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(e.target.value)}
+              inputMode="decimal"
+              type="number"
+              min={0}
+              placeholder="Máximo"
+              aria-label="Precio máximo"
+              className={`${FILTER_INPUT} font-oh-mono tabular-nums placeholder:font-oh-sans`}
+            />
+          </div>
+        </FilterSection>
+
+        <FilterSection icon={<ArrowUpDown className="h-4 w-4" />} label="Ordenar por">
+          <FilterChoice options={sortChoices} value={sortValue} onChange={setSort} />
+        </FilterSection>
+      </FilterPanel>
 
       {/* Resultados */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 md:px-6 lg:px-10">

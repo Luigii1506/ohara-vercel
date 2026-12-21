@@ -13,7 +13,6 @@ import {
   Loader2,
   Lock,
   Share2,
-  SlidersHorizontal,
   Trash2,
   Users,
   X,
@@ -25,6 +24,7 @@ import {
   Button,
   EmptyState as OhEmptyState,
   Eyebrow,
+  FiltersButton,
   IconButton,
   ResponsiveModal,
   SearchField,
@@ -603,31 +603,7 @@ export function ListsWorkspace({
                 aria-label={searchPlaceholder}
                 wrapperClassName="min-w-0 flex-1"
               />
-              <IconButton
-                aria-label={activeFilterCount > 0 ? `Filtros (${activeFilterCount})` : "Filtros"}
-                onClick={() => setShowFiltersSidebar(true)}
-                className={`relative h-12 w-12 md:hidden ${
-                  activeFilterCount > 0 ? "border-transparent bg-oh-gold-soft text-oh-gold-ink" : ""
-                }`}
-              >
-                <SlidersHorizontal className="h-[18px] w-[18px]" />
-                {activeFilterCount > 0 ? (
-                  <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-oh-primary px-1 font-oh-mono text-[11px] font-semibold tabular-nums text-oh-on-primary">
-                    {activeFilterCount}
-                  </span>
-                ) : null}
-              </IconButton>
-              <Button
-                variant={activeFilterCount > 0 ? "primary" : "secondary"}
-                onClick={() => setShowFiltersSidebar(true)}
-                className="hidden h-12 md:inline-flex"
-              >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden />
-                Filtros
-                {activeFilterCount > 0 ? (
-                  <span className="font-oh-mono text-xs tabular-nums opacity-80">{activeFilterCount}</span>
-                ) : null}
-              </Button>
+              <FiltersButton count={activeFilterCount} onClick={() => setShowFiltersSidebar(true)} />
             </div>
           </div>
           {showTabs ? <p className="hidden text-sm text-oh-subtle md:block">{activeSection?.hint}</p> : null}

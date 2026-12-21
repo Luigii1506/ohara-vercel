@@ -2,9 +2,8 @@
 
 import React, { forwardRef } from "react";
 import { useUser } from "@/app/context/UserContext";
-import * as RD from "@radix-ui/react-dialog";
-import { X, FilterX, Check, Folder, List, Globe, Lock, Package, Palette, Layers, ArrowUpDown } from "lucide-react";
-import { Button, Chip, DisplayTitle, Sheet, useIsDesktop } from "@/components/oh";
+import { Check, Folder, List, Globe, Lock, Package, Palette, Layers, ArrowUpDown } from "lucide-react";
+import { FilterChoice, FilterPanel, FilterSection as Section, type FilterOption } from "@/components/oh";
 import { cn } from "@/lib/utils";
 import {
   getCreatableListPurposesForRole,
@@ -105,7 +104,6 @@ const ListsFiltersSidebar = forwardRef<
     ref
   ) => {
     const { role } = useUser();
-    const desktop = useIsDesktop();
     const creatablePurposes = getCreatableListPurposesForRole(role);
     const purposeBaseline = lockedPurpose ?? "all";
     const hasActiveFilters =
@@ -135,29 +133,12 @@ const ListsFiltersSidebar = forwardRef<
       }
     };
 
-    const choice = <T extends string>(
-      options: { value: T; label: React.ReactNode; icon?: React.ReactNode; disabled?: boolean }[],
-      value: string,
-      onChange: (next: T) => void,
-    ) => (
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <Chip
-            key={option.value}
-            active={value === option.value}
-            disabled={option.disabled}
-            onClick={() => onChange(option.value)}
-            className="disabled:opacity-45"
-          >
-            {option.icon}
-            {option.label}
-          </Chip>
-        ))}
-      </div>
+    const choice = <T extends string>(options: FilterOption<T>[], value: string, onChange: (next: T) => void) => (
+      <FilterChoice options={options} value={value} onChange={onChange} />
     );
 
     const content = (
-      <div ref={ref} className="flex flex-col gap-7 pb-2">
+      <div ref={ref} className="contents">
         <Section icon={<Folder className="h-4 w-4" />} label="Tipo de lista">
           {choice(
             [
@@ -268,75 +249,25 @@ const ListsFiltersSidebar = forwardRef<
       </div>
     );
 
-    const footer = (
-      <div className="flex gap-3">
-        <Button variant="secondary" onClick={clearAllFilters} disabled={!hasActiveFilters} className="flex-1">
-          <FilterX className="h-4 w-4" aria-hidden />
-          Limpiar
-        </Button>
-        <Button onClick={() => setIsOpen(false)} className="flex-[1.4]">
-          {resultCount !== undefined
-            ? `Ver ${resultCount} ${resultCount === 1 ? "carpeta" : "carpetas"}`
-            : "Aplicar filtros"}
-        </Button>
-      </div>
-    );
-
-    const title = "Filtros";
-    const description = "Personaliza tu vista de binders, carpetas temáticas y venta";
-
-    // Celular: hoja de pantalla completa con el botón fijo abajo. Escritorio: panel lateral a la derecha.
-    if (!desktop) {
-      return (
-        <Sheet open={isOpen} onOpenChange={setIsOpen} title={title} description={description} footer={footer} full>
-          {content}
-        </Sheet>
-      );
-    }
-
     return (
-      <RD.Root open={isOpen} onOpenChange={setIsOpen}>
-        <RD.Portal>
-          <RD.Overlay className="oh-overlay fixed inset-0 z-50 bg-black/30 backdrop-blur-[3px]" />
-          <RD.Content className="fixed inset-y-3 right-3 z-50 flex w-[420px] max-w-[calc(100vw-1.5rem)] flex-col rounded-3xl border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop outline-none duration-300 data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-right-8 data-[state=open]:slide-in-from-right-8">
-            <div className="flex shrink-0 items-start justify-between gap-4 px-6 pb-4 pt-6">
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <RD.Title asChild>
-                  <DisplayTitle as="h2" className="text-[28px]">
-                    {title}
-                  </DisplayTitle>
-                </RD.Title>
-                <RD.Description className="text-sm leading-relaxed text-oh-subtle">{description}</RD.Description>
-              </div>
-              <RD.Close
-                aria-label="Cerrar"
-                className="oh-press -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
-              >
-                <X className="h-5 w-5" aria-hidden />
-              </RD.Close>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">{content}</div>
-            <div className="shrink-0 border-t border-oh-border px-6 py-4">{footer}</div>
-          </RD.Content>
-        </RD.Portal>
-      </RD.Root>
+      <FilterPanel
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        title="Filtros"
+        description="Personaliza tu vista de binders, carpetas temáticas y venta"
+        onClear={clearAllFilters}
+        canClear={hasActiveFilters}
+        applyLabel={
+          resultCount !== undefined
+            ? `Ver ${resultCount} ${resultCount === 1 ? "carpeta" : "carpetas"}`
+            : "Aplicar filtros"
+        }
+      >
+        {content}
+      </FilterPanel>
     );
   }
 );
-
-function Section({ icon, label, children }: { icon: React.ReactNode; label: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-oh-ink">
-        <span className="text-oh-subtle" aria-hidden>
-          {icon}
-        </span>
-        {label}
-      </h3>
-      {children}
-    </section>
-  );
-}
 
 ListsFiltersSidebar.displayName = "ListsFiltersSidebar";
 

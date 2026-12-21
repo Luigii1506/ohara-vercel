@@ -103,6 +103,8 @@ export function destinationBadge(d: BoardDestination): { tone: StudioTone; text:
   if (!d.missing.length) {
     // Semáforo (dueño 2026-12-20): lista pero Ohara corrigió algo solo → azul, para echarle un ojo.
     if (d.fixes?.length) return { tone: "info", text: "Completa · corregida sola", title: `Ohara corrigió solo: ${d.fixes.join(" · ")}` };
+    // Elegiste otra dirección (no la de Palmstreet): que se note en la lista.
+    if (d.chosen) return { tone: "success", text: d.chosen === "owner" ? "Completa · la tuya" : "Completa · la que llenó", title: "Elegiste esta dirección para sus guías (Corregir → Sus direcciones)" };
     return { tone: "success", text: d.source === "palmstreet" ? "Completa (Palmstreet)" : "Completa" };
   }
   const missing = missingSummary(d.missing, d.address);

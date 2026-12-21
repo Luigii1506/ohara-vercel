@@ -16,7 +16,7 @@ import { fieldCls } from "@/components/shop/kit";
  */
 export type AddressLook = "studio" | "public";
 
-export type AddressDraft = { [K in Exclude<keyof AddressInput, "fixesPalmstreetCp">]-?: string };
+export type AddressDraft = { [K in Exclude<keyof AddressInput, "fixesPalmstreetCp" | "useAddress" | "ownerAddress">]-?: string };
 
 export const EMPTY_ADDRESS: AddressDraft = {
   recipientName: "",
@@ -33,7 +33,8 @@ export const EMPTY_ADDRESS: AddressDraft = {
 
 export const toDraft = (address: Partial<AddressInput> | null | undefined): AddressDraft => ({
   ...EMPTY_ADDRESS,
-  ...Object.fromEntries(Object.entries(address ?? {}).map(([k, v]) => [k, v ?? ""])),
+  // Solo los campos de la dirección (una guardada trae también useAddress/ownerAddress/fixesPalmstreetCp).
+  ...Object.fromEntries(Object.entries(address ?? {}).filter(([k]) => k in EMPTY_ADDRESS).map(([k, v]) => [k, v ?? ""])),
 });
 
 const OTHER = "__otra__";

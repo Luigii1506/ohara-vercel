@@ -10,7 +10,7 @@ import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./ind
 import { normalizeViewerProfile } from "@/lib/live-assistant/types";
 import type { AddressInput } from "@/lib/shipping/address";
 import { pickAddress } from "@/lib/shipping/links";
-import { effectivePostalCode, palmstreetAddress, palmstreetFirst } from "@/lib/shipping/merge";
+import { chosenAddress, effectivePostalCode, palmstreetAddress, palmstreetFirst } from "@/lib/shipping/merge";
 import { lookupPostalCode, matchColonia } from "@/lib/shipping/postal";
 
 /**
@@ -362,15 +362,15 @@ export async function customerProfile(id: number) {
     ? await prisma.platformShippingSnapshot.findFirst({ where: { platform: PALMSTREET, buyerKey: { in: ps.viewerKeys } }, orderBy: { seenAt: "desc" } })
     : null;
   const savedAddress = address ? (pickAddress(address) as AddressInput) : null;
-  let guideAddress: AddressInput | null = savedAddress;
+  let guideAddress: AddressInput | null = chosenAddress(savedAddress) ?? savedAddress;
   let coloniaOfficial: boolean | null = null;
   if (snapshot) {
     const catalog = (await lookupPostalCode(effectivePostalCode(snapshot.postalCode, savedAddress)).catch(() => null))?.colonias ?? [];
     guideAddress = palmstreetFirst(palmstreetAddress(snapshot), savedAddress, catalog);
     coloniaOfficial = catalog.length ? Boolean(matchColonia(catalog, guideAddress.colonia)) : null;
-  } else if (savedAddress) {
-    const catalog = (await lookupPostalCode(savedAddress.postalCode).catch(() => null))?.colonias ?? [];
-    coloniaOfficial = catalog.length ? Boolean(matchColonia(catalog, savedAddress.colonia)) : null;
+  } else if (guideAddress) {
+    const catalog = (await lookupPostalCode(guideAddress.postalCode).catch(() => null))?.colonias ?? [];
+    coloniaOfficial = catalog.length ? Boolean(matchColonia(catalog, guideAddress.colonia)) : null;
   }
 
   return {

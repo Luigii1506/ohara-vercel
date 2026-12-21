@@ -4,7 +4,7 @@ import { jtPayload, LIMITS, type AddressInput } from "./address";
 import { PLATFORM, pickAddress } from "./links";
 import { addressesFor, buildParcel } from "./shipments";
 import { lookupPostalCode, matchColonia } from "./postal";
-import { effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
+import { chosenAddress, effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
 
 /**
  * Envíos desde Pedidos (Ohara Studio → /studio/pedidos): cada CLIENTE con su
@@ -150,7 +150,7 @@ export async function prepareSalesGuide(input: {
     if (!address.phone) notes.push("Teléfono: no lo tenemos (falta el export de órdenes de Palmstreet), escríbelo tú.");
     if (!address.colonia || (catalog.length && !matchColonia(catalog, address.colonia))) notes.push("Colonia: elígela tú (no es una de las de su C.P.).");
   } else if (saved) {
-    address = saved;
+    address = chosenAddress(saved) ?? saved;
   } else {
     return { ok: false as const, error: "Falta su dirección: mándale su link o escríbela tú." };
   }

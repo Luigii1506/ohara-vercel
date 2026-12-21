@@ -7,7 +7,7 @@ import { EMAIL_RE, LIMITS, normalizePhone, streetIncomplete, validateAddress, ty
 import { maskAddress } from "./mask";
 import { houseNumber, onlyNumberMissing } from "./addressDoctor";
 import { lookupPostalCode, matchColonia } from "./postal";
-import { effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
+import { chosenAddress, effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
 
 /**
  * Cómo llega la dirección de cada comprador:
@@ -101,7 +101,7 @@ async function baseFor(buyerKey: string) {
     prisma.platformShippingSnapshot.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey } } }),
   ]);
   const savedAddress = saved ? (pickAddress(saved) as AddressInput) : null;
-  const postalCode = snap ? effectivePostalCode(snap.postalCode, savedAddress) : savedAddress?.postalCode;
+  const postalCode = snap ? effectivePostalCode(snap.postalCode, savedAddress) : (chosenAddress(savedAddress) ?? savedAddress)?.postalCode;
   if (!postalCode) return null;
   const catalog = (await lookupPostalCode(postalCode).catch(() => null))?.colonias ?? [];
   let address: AddressInput;
@@ -109,7 +109,7 @@ async function baseFor(buyerKey: string) {
     const fromPalmstreet = palmstreetAddress(snap);
     address = palmstreetFirst(fromPalmstreet, savedAddress, catalog);
   } else {
-    address = savedAddress!;
+    address = chosenAddress(savedAddress) ?? savedAddress!;
     const official = matchColonia(catalog, address.colonia);
     if (official) address = { ...address, colonia: official };
   }
@@ -280,6 +280,8 @@ export const pickAddress = (row: AddressInput) => ({
   interior: row.interior ?? null,
   references: row.references ?? null,
   fixesPalmstreetCp: row.fixesPalmstreetCp ?? null,
+  useAddress: row.useAddress ?? null,
+  ownerAddress: row.ownerAddress ?? null,
 });
 
 /**

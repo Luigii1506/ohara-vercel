@@ -266,6 +266,20 @@ export function DisplayTitle({
   return <Tag className={cn("font-oh-display font-bold tracking-[-0.02em] text-oh-heading", className, leading)} {...props} />;
 }
 
+/** El dato junto al título («7,494 cartas», «17»): etiqueta chica, no texto suelto. `onBar` = sobre la banda. */
+export function PageMeta({ children, onBar }: { children: React.ReactNode; onBar?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-oh-badge px-2.5 text-[13px] font-semibold tabular-nums",
+        onBar ? "bg-white/10 text-oh-bar-subtle" : "border border-oh-border bg-oh-surface text-oh-subtle",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 /**
  * Encabezado ÚNICO de las páginas-herramienta (Cartas, Carpetas, Proxies, Intercambios, Mis compras…): título 30/40,
  * dato chico al lado, una línea de explicación y acciones a la derecha. Las vitrinas (Tienda, Mystery, Cameos) usan
@@ -287,12 +301,13 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn("oh-rise flex flex-col gap-2", className)}>
+    <header className={cn("oh-rise flex flex-col gap-1.5 md:gap-2", className)}>
       {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-      <div className="flex items-end justify-between gap-3">
-        <div className="flex min-w-0 items-baseline gap-3">
-          <DisplayTitle className="text-[30px] md:text-[40px]">{title}</DisplayTitle>
-          {meta ? <span className="shrink-0 font-oh-mono text-[13px] tabular-nums text-oh-subtle">{meta}</span> : null}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5 md:gap-3">
+          {/* Un solo renglón siempre (dueño: «odio los títulos partidos»). */}
+          <DisplayTitle className="truncate text-[30px] md:text-[40px]">{title}</DisplayTitle>
+          {meta ? <PageMeta>{meta}</PageMeta> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </div>

@@ -660,7 +660,7 @@ const ProxiesBuilder = ({
           ref={gridRef}
           onScroll={handleScroll}
         >
-          <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 pb-32 pt-6 md:gap-6 md:px-8 md:pb-12 md:pt-10">
+          <div className="flex w-full flex-col gap-5 px-4 pb-32 pt-6 md:gap-6 md:px-8 md:pb-12 md:pt-10">
             <PageHeader
               title="Proxies"
               description="Elige cartas, ajusta cuántas copias quieres y descarga un PDF listo para imprimir."

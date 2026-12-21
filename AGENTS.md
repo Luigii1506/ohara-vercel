@@ -1480,7 +1480,13 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   crema; vitrinas (Tienda, Mystery, Cameos) = `PageBand` (lo mismo en banda azul marino). Título 30/40 px SIEMPRE,
   sin etiqueta arriba, una línea de explicación, acciones a la derecha, número junto al título solo si no lo dicen las
   pestañas. `ShopHero` (shop/kit) ya es solo un envoltorio de esos dos (`band` = vitrina). Regreso = `BackLink`.
-- **Ancho**: todas las páginas `max-w-7xl px-4 md:px-8` (el título no brinca al cambiar de página).
+- **Ancho** (dueño 2026-12-20: «Cartas, Carpetas y Proxies tienen padding diferente»): las herramientas de catálogo
+  (Cartas, Carpetas, Proxies) van a TODO el ancho con `px-4 md:px-8 pt-6 md:pt-10`: el título cae en el mismo lugar en las
+  tres. Vitrinas y lo demás de la tienda, centrado en `max-w-7xl px-4 md:px-8`.
+- **Junto al título**: el número o dato va en `PageMeta` (lo pone `PageHeader`/`PageBand` con `meta`); no pasar otra
+  pastilla adentro (p. ej. `NeedsLogin` ya es solo ícono + texto).
+- **/card-list al hacer scroll** (dueño 2026-12-20): el título se esconde (pasados 80 px, vuelve arriba de 8 px) y solo
+  quedan buscador, «?» y «Filtros». Sin botón de refrescar.
 - **Filtros** (`components/oh/filters.tsx`): barra `SearchFilterBar` (buscador + «Filtros») → `FilterPanel` (celular
   = hoja completa, escritorio = panel a la derecha; «Limpiar» + «Ver N …») con `FilterSection` + `FilterChoice` (una)
   / `FilterMultiChoice` (varias; listas largas con buscador y «Ver todas») / `FilterToggle`; el orden va DENTRO como

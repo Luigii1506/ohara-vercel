@@ -132,10 +132,10 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
         title="Mystery Pack"
         aside={
           pool?.status === "ACTIVE" ? (
-            <Badge tone="live">
+            <>
               <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-live" aria-hidden />
               Abriendo en vivo
-            </Badge>
+            </>
           ) : null
         }
         help={<HelpButton onClick={() => setHelp(true)} label="¿Qué es un Mystery Pack?" text="¿Qué es?" />}

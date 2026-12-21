@@ -56,6 +56,7 @@ import {
   SortButton,
   cardFilterChips,
   countCardFilters,
+  useCardQuick,
   type ActiveFilterChip,
   type CardFilterValues,
 } from "@/components/oh";
@@ -111,6 +112,7 @@ const ProxiesBuilder = ({
   );
 
   const [selectedSort, setSelectedSort] = useState<string>("");
+  const cardQuick = useCardQuick();
   const [showOnlyBaseCards, setShowOnlyBaseCards] = useState(false);
 
   const sortOptions = useMemo<SortOption[]>(
@@ -640,12 +642,13 @@ const ProxiesBuilder = ({
   const quantityOf = (cardId: number) =>
     proxies.find((proxyCard) => proxyCard.cardId === cardId)?.quantity ?? 0;
 
-  // El orden tiene su botón (no es filtro); código y color van a la vista (`CardQuickFilters`).
+  // El orden tiene su botón (no es filtro); código, color y rareza van a la vista (`CardQuickFilters`).
   const activeChips: ActiveFilterChip[] = [
     ...(showOnlyBaseCards ? [{ key: "base", label: "Solo cartas base", onRemove: () => setShowOnlyBaseCards(false) }] : []),
-    ...cardFilterChips(filterValues, { quick: true }),
+    ...cardFilterChips(filterValues, cardQuick),
   ];
-  const activeCount = countCardFilters(filterValues, { quick: true }) + (showOnlyBaseCards ? 1 : 0);
+  const activeCount = countCardFilters(filterValues, cardQuick) + (showOnlyBaseCards ? 1 : 0);
+  const anyFilter = countCardFilters(filterValues) > 0 || showOnlyBaseCards;
   const isBusy = isFetching || isFetchingNextPage || isCounting;
 
   return (
@@ -683,8 +686,8 @@ const ProxiesBuilder = ({
                 }
                 className="md:max-w-2xl"
               />
-              <CardQuickFilters filters={filterValues} />
-              <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} />
+              <CardQuickFilters filters={filterValues} canClear={anyFilter} onClearAll={clearFilters} />
+              <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} hideClear />
               <div className="flex flex-col gap-0.5 text-[13px] text-oh-subtle md:flex-row md:items-center md:justify-between md:gap-3">
                 <span className="tabular-nums">
                   {t("proxies.cardsFound", {
@@ -982,6 +985,7 @@ const ProxiesBuilder = ({
         totalResults={Number(totalResults ?? 0)}
         extraCount={showOnlyBaseCards ? 1 : 0}
         onClearExtra={() => setShowOnlyBaseCards(false)}
+        quick={cardQuick}
         before={
           <>
             <FilterSection icon={<Layers className="h-4 w-4" />} label="Mostrar">

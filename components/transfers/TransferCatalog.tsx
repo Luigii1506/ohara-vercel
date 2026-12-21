@@ -14,6 +14,7 @@ import {
   SortButton,
   cardFilterChips,
   clearCardFilters,
+  useCardQuick,
   countCardFilters,
   type ActiveFilterChip,
   type CardFilterValues,
@@ -75,6 +76,7 @@ export default function TransferCatalog({
 }) {
   const { region } = useRegion();
   const [search, setSearch] = useState("");
+  const cardQuick = useCardQuick();
   const [debounced, setDebounced] = useState("");
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [selectedSets, setSelectedSets] = useState<string[]>([]);
@@ -207,12 +209,13 @@ export default function TransferCatalog({
     selectedCodes,
     setSelectedCodes,
   };
-  // El orden tiene su botón (no es filtro); código y color van a la vista (`CardQuickFilters`).
+  // El orden tiene su botón (no es filtro); código, color y rareza van a la vista (`CardQuickFilters`).
   const activeChips: ActiveFilterChip[] = [
     ...(baseOnly ? [{ key: "base", label: "Solo cartas base", onRemove: () => setBaseOnly(false) }] : []),
-    ...cardFilterChips(filterValues, { quick: true }),
+    ...cardFilterChips(filterValues, cardQuick),
   ];
-  const activeCount = countCardFilters(filterValues, { quick: true }) + (baseOnly ? 1 : 0);
+  const activeCount = countCardFilters(filterValues, cardQuick) + (baseOnly ? 1 : 0);
+  const anyFilter = countCardFilters(filterValues) > 0 || baseOnly;
   const clearEverything = () => {
     clearCardFilters(filterValues);
     setBaseOnly(false);
@@ -239,8 +242,8 @@ export default function TransferCatalog({
             />
           }
         />
-        <CardQuickFilters filters={filterValues} />
-        <ActiveFilterChips chips={activeChips} onClearAll={clearEverything} />
+        <CardQuickFilters filters={filterValues} canClear={anyFilter} onClearAll={clearEverything} />
+        <ActiveFilterChips chips={activeChips} onClearAll={clearEverything} hideClear />
         <p className="text-[13px] text-oh-subtle">
           {typeof total === "number" ? (
             <span className="tabular-nums">{total.toLocaleString("es-MX")} cartas</span>
@@ -342,6 +345,7 @@ export default function TransferCatalog({
         totalResults={typeof total === "number" ? total : undefined}
         extraCount={baseOnly ? 1 : 0}
         onClearExtra={() => setBaseOnly(false)}
+        quick={cardQuick}
         before={
           <>
             <FilterSection icon={<Layers className="h-4 w-4" />} label="Mostrar">

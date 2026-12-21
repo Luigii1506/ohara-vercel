@@ -2,9 +2,9 @@
 
 import React from "react";
 import {
-  Boxes,
   Coins,
   Eye,
+  FilterX,
   Layers,
   Palette,
   Shapes,
@@ -32,7 +32,8 @@ import {
   typesOptions,
 } from "@/helpers/constants";
 import { getColors } from "@/helpers/functions";
-import { Chip } from "@/components/oh/primitives";
+import { Button } from "@/components/oh/primitives";
+import { useIsDesktop } from "@/components/oh/useMedia";
 import {
   FilterChoice,
   FilterDropdown,
@@ -100,15 +101,29 @@ const BLOCK_SHORT = shortLabel(blockOptions, /^Bloque\s*/i);
 const ANY = "__any__";
 const withAny = (options: Opt[]): FilterOption<string>[] => [{ value: ANY, label: "Cualquiera" }, ...options];
 
+/**
+ * Qué filtros van A LA VISTA (`CardQuickFilters`) y por eso no se repiten en el panel, las pastillas ni el número de
+ * «Filtros»: código y color siempre; rareza solo en escritorio (dueño 2026-12-21). Usar `useCardQuick()`.
+ */
+export type CardQuick = { quick?: boolean; desktop?: boolean };
+const quickHas = ({ quick, desktop }: CardQuick, key: "code" | "color" | "rarity") =>
+  !!quick && (key === "rarity" ? !!desktop : true);
+
+/** `{ quick: true, desktop }` para las páginas que muestran `CardQuickFilters`. */
+export function useCardQuick(): CardQuick {
+  const desktop = useIsDesktop();
+  return React.useMemo(() => ({ quick: true, desktop }), [desktop]);
+}
+
 /** Cuántos filtros de carta hay prendidos (cada grupo cuenta 1). */
 export function countCardFilters(
   f: CardFilterValues,
-  /** Con `CardQuickFilters`, color y código ya se ven: el número de «Filtros» cuenta solo lo de adentro. */
-  { quick = false }: { quick?: boolean } = {},
+  /** Con `CardQuickFilters`, lo que ya se ve no cuenta en el número de «Filtros». */
+  quick: CardQuick = {},
 ): number {
   return [
-    !quick && f.selectedColors.length > 0,
-    f.selectedRarities.length > 0,
+    !quickHas(quick, "color") && f.selectedColors.length > 0,
+    !quickHas(quick, "rarity") && f.selectedRarities.length > 0,
     f.selectedCategories.length > 0,
     f.selectedCounter !== "",
     f.selectedTrigger !== "",
@@ -119,7 +134,7 @@ export function countCardFilters(
     f.selectedPower.length > 0,
     f.selectedAttributes.length > 0,
     f.selectedAltArts.length > 0,
-    !quick && f.selectedCodes.length > 0,
+    !quickHas(quick, "code") && f.selectedCodes.length > 0,
     (f.selectedBlocks?.length ?? 0) > 0,
     !!f.standardLegalOnly,
   ].filter(Boolean).length;
@@ -146,8 +161,8 @@ export function clearCardFilters(f: CardFilterValues) {
 /** Las pastillas de lo que está filtrado (cada una con su ×), para `ActiveFilterChips`. */
 export function cardFilterChips(
   f: CardFilterValues,
-  /** Con `CardQuickFilters` a la vista, color y código ya se ven ahí: no se repiten aquí. */
-  { quick = false }: { quick?: boolean } = {},
+  /** Con `CardQuickFilters` a la vista, lo que ya se ve ahí no se repite aquí. */
+  quick: CardQuick = {},
 ): ActiveFilterChip[] {
   const chips: ActiveFilterChip[] = [];
   const multi = (
@@ -169,10 +184,10 @@ export function cardFilterChips(
     }
   };
   multi("cat", f.selectedCategories, categoryOptions, f.setSelectedCategories);
-  if (!quick) multi("color", f.selectedColors, colorOptions, f.setSelectedColors, undefined, (value) => getColors(value));
+  if (!quickHas(quick, "color")) multi("color", f.selectedColors, colorOptions, f.setSelectedColors, undefined, (value) => getColors(value));
   multi("set", f.selectedSets, setOptions, f.setSelectedSets);
-  if (!quick) multi("code", f.selectedCodes, setCodesOptions, f.setSelectedCodes);
-  multi("rarity", f.selectedRarities, rarityOptions, f.setSelectedRarities, (label) => `Rareza ${label}`);
+  if (!quickHas(quick, "code")) multi("code", f.selectedCodes, setCodesOptions, f.setSelectedCodes);
+  if (!quickHas(quick, "rarity")) multi("rarity", f.selectedRarities, rarityOptions, f.setSelectedRarities, (label) => `Rareza ${label}`);
   multi("alt", f.selectedAltArts, altArtOptions, f.setSelectedAltArts);
   multi("cost", f.selectedCosts, costOptions, f.setSelectedCosts);
   multi("power", f.selectedPower, powerOptions, f.setSelectedPower);
@@ -200,7 +215,18 @@ export function cardFilterChips(
 const ICON = "h-4 w-4";
 
 /** Las secciones (siempre en el mismo orden). `before` = lo propio de la página, arriba de todo. */
-export function CardFilterSections({ filters: f, before }: { filters: CardFilterValues; before?: React.ReactNode }) {
+export function CardFilterSections({
+  filters: f,
+  before,
+  after,
+  quick = {},
+}: {
+  filters: CardFilterValues;
+  before?: React.ReactNode;
+  /** Lo de la página que va al final (p. ej. «Precio que se muestra», dueño 2026-12-21: «ponlo más abajo»). */
+  after?: React.ReactNode;
+  quick?: CardQuick;
+}) {
   return (
     <>
       {before}
@@ -212,38 +238,34 @@ export function CardFilterSections({ filters: f, before }: { filters: CardFilter
           disabledValues={f.disabledTypes}
         />
       </FilterSection>
-      <FilterSection icon={<Palette className={ICON} />} label="Color">
-        <FilterMultiChoice
-          options={colorOptions}
-          selected={f.selectedColors}
-          onChange={f.setSelectedColors}
-          disabledValues={f.disabledColors}
-          swatchOf={(value) => getColors(value)}
-        />
-      </FilterSection>
-      <FilterSection icon={<Boxes className={ICON} />} label="Set">
-        <FilterMultiChoice
-          options={setOptions}
-          selected={f.selectedSets}
-          onChange={f.setSelectedSets}
-          searchable
-          searchPlaceholder="Buscar set (OP12, Romance Dawn…)"
-          limit={8}
-        />
-      </FilterSection>
-      <FilterSection icon={<Tag className={ICON} />} label="Código">
-        <FilterMultiChoice
-          options={setCodesOptions}
-          selected={f.selectedCodes}
-          onChange={f.setSelectedCodes}
-          searchable
-          searchPlaceholder="Buscar código…"
-          limit={12}
-        />
-      </FilterSection>
-      <FilterSection icon={<Sparkles className={ICON} />} label="Rareza">
-        <FilterMultiChoice options={rarityOptions} selected={f.selectedRarities} onChange={f.setSelectedRarities} />
-      </FilterSection>
+      {quickHas(quick, "color") ? null : (
+        <FilterSection icon={<Palette className={ICON} />} label="Color">
+          <FilterMultiChoice
+            options={colorOptions}
+            selected={f.selectedColors}
+            onChange={f.setSelectedColors}
+            disabledValues={f.disabledColors}
+            swatchOf={(value) => getColors(value)}
+          />
+          </FilterSection>
+      )}
+      {quickHas(quick, "code") ? null : (
+        <FilterSection icon={<Tag className={ICON} />} label="Código">
+          <FilterMultiChoice
+            options={setCodesOptions}
+            selected={f.selectedCodes}
+            onChange={f.setSelectedCodes}
+            searchable
+            searchPlaceholder="Buscar código…"
+            limit={12}
+          />
+          </FilterSection>
+      )}
+      {quickHas(quick, "rarity") ? null : (
+        <FilterSection icon={<Sparkles className={ICON} />} label="Rareza">
+          <FilterMultiChoice options={rarityOptions} selected={f.selectedRarities} onChange={f.setSelectedRarities} />
+        </FilterSection>
+      )}
       <FilterSection icon={<Layers className={ICON} />} label="Versión">
         <FilterMultiChoice
           options={altArtOptions}
@@ -318,52 +340,86 @@ export function CardFilterSections({ filters: f, before }: { filters: CardFilter
           </div>
         </FilterSection>
       ) : null}
+      {after}
     </>
   );
 }
 
 /**
  * Lo más usado A LA VISTA, bajo el buscador (dueño 2026-12-21: «visibles los filtros más importantes: el código como
- * OP01, color»): «Código» (menú con buscador) + los 6 colores (un toque). Lo demás sigue en «Filtros». Celular = una
- * fila que se desliza; escritorio = una fila. Con esto, `cardFilterChips(f, { quick: true })`.
+ * OP01, color… la rareza también, visible en escritorio»; los colores en menú, no en pastillas sueltas). Cada uno es un
+ * `FilterDropdown`; al final «Limpiar» (TODO, también lo del panel) cuando hay algo prendido: así en celular siempre hay
+ * cómo borrar los filtros. Va con `useCardQuick()` para no repetir esto en el panel, las pastillas ni el número.
  */
-export function CardQuickFilters({ filters: f, className }: { filters: CardFilterValues; className?: string }) {
-  const codes = f.selectedCodes;
-  const codeSummary = codes.length === 0 ? undefined : codes.length === 1 ? labelOf(setCodesOptions, codes[0]) : `${labelOf(setCodesOptions, codes[0])} +${codes.length - 1}`;
-  const toggleColor = (value: string) =>
-    f.setSelectedColors(
-      f.selectedColors.includes(value) ? f.selectedColors.filter((item) => item !== value) : [...f.selectedColors, value],
-    );
+export function CardQuickFilters({
+  filters: f,
+  canClear,
+  onClearAll,
+  className,
+}: {
+  filters: CardFilterValues;
+  /** ¿Hay algo filtrado (aquí o en el panel)? Prende «Limpiar». */
+  canClear: boolean;
+  onClearAll: () => void;
+  className?: string;
+}) {
+  const summary = (options: Opt[], values: string[]) =>
+    values.length === 0 ? undefined : values.length === 1 ? labelOf(options, values[0]) : `${labelOf(options, values[0])} +${values.length - 1}`;
+  const swatches = (values: string[]) => (
+    <span className="flex items-center -space-x-1" aria-hidden>
+      {values.slice(0, 3).map((value) => (
+        <span key={value} className="h-3 w-3 rounded-full ring-2 ring-oh-primary" style={{ backgroundColor: getColors(value) }} />
+      ))}
+    </span>
+  );
   return (
     <div className={`-mx-4 flex items-center gap-2 overflow-x-auto px-4 scrollbar-hide md:mx-0 md:px-0 ${className ?? ""}`}>
       <FilterDropdown
         label="Código"
         icon={<Tag className={ICON} aria-hidden />}
-        summary={codeSummary}
-        active={codes.length > 0}
+        summary={summary(setCodesOptions, f.selectedCodes)}
+        active={f.selectedCodes.length > 0}
         onClear={() => f.setSelectedCodes([])}
       >
         <FilterMultiChoice
           options={setCodesOptions}
-          selected={codes}
+          selected={f.selectedCodes}
           onChange={f.setSelectedCodes}
           searchable
           searchPlaceholder="Buscar código (OP01, EB02…)"
         />
       </FilterDropdown>
-      <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-oh-border" />
-      {colorOptions.map((option: Opt) => (
-        <Chip
-          key={option.value}
-          active={f.selectedColors.includes(option.value)}
-          disabled={f.disabledColors?.includes(option.value)}
-          onClick={() => toggleColor(option.value)}
-          className="disabled:opacity-45"
-        >
-          <span aria-hidden className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ backgroundColor: getColors(option.value) }} />
-          {option.label}
-        </Chip>
-      ))}
+      <FilterDropdown
+        label="Color"
+        icon={f.selectedColors.length > 0 ? swatches(f.selectedColors) : <Palette className={ICON} aria-hidden />}
+        summary={summary(colorOptions, f.selectedColors)}
+        active={f.selectedColors.length > 0}
+        onClear={() => f.setSelectedColors([])}
+      >
+        <FilterMultiChoice
+          options={colorOptions}
+          selected={f.selectedColors}
+          onChange={f.setSelectedColors}
+          disabledValues={f.disabledColors}
+          swatchOf={(value) => getColors(value)}
+        />
+      </FilterDropdown>
+      <FilterDropdown
+        label="Rareza"
+        icon={<Sparkles className={ICON} aria-hidden />}
+        summary={summary(rarityOptions, f.selectedRarities)}
+        active={f.selectedRarities.length > 0}
+        onClear={() => f.setSelectedRarities([])}
+        className="hidden md:inline-flex"
+      >
+        <FilterMultiChoice options={rarityOptions} selected={f.selectedRarities} onChange={f.setSelectedRarities} />
+      </FilterDropdown>
+      {canClear ? (
+        <Button variant="ghost" size="sm" onClick={onClearAll} className="h-10 shrink-0 text-oh-live hover:bg-oh-live-soft">
+          <FilterX className="h-4 w-4" aria-hidden />
+          Limpiar
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -377,6 +433,8 @@ export function CardFiltersPanel({
   filters,
   totalResults,
   before,
+  after,
+  quick,
   extraCount = 0,
   onClearExtra,
 }: {
@@ -386,11 +444,15 @@ export function CardFiltersPanel({
   /** Para «Ver N cartas». */
   totalResults?: number;
   before?: React.ReactNode;
+  after?: React.ReactNode;
+  /** Lo que ya está a la vista (`useCardQuick()`) no sale en el panel. */
+  quick?: CardQuick;
   /** Filtros propios de la página que también cuentan para «Limpiar» (p. ej. «Solo base»). */
   extraCount?: number;
   onClearExtra?: () => void;
 }) {
-  const count = countCardFilters(filters) + extraCount;
+  // Lo que está a la vista (`quick`) no cuenta aquí: el panel no lo enseña.
+  const count = countCardFilters(filters, quick) + extraCount;
   return (
     <FilterPanel
       open={open}
@@ -407,7 +469,7 @@ export function CardFiltersPanel({
           : "Ver cartas"
       }
     >
-      <CardFilterSections filters={filters} before={before} />
+      <CardFilterSections filters={filters} before={before} after={after} quick={quick} />
     </FilterPanel>
   );
 }

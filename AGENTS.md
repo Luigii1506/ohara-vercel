@@ -1500,11 +1500,14 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   «Filtros» (celular = ícono → hoja; escritorio = «Ordenar» o el orden elegido → menú con ✓). NUNCA dentro del panel,
   no cuenta en el número de «Filtros», no sale en las pastillas y «Limpiar» no lo toca. En /card-list, /proxies,
   /intercambios, /lists, la carpeta (/lists/[id]) y Cameos.
-- **Filtros importantes a la vista** (dueño 2026-12-21: «visibles los más importantes, como el código OP01, color»):
-  `FilterDropdown` (botón con lo elegido → menú/hoja con la MISMA pieza del panel). En cartas = `CardQuickFilters`
-  («Código» + los 6 colores, bajo el buscador) y entonces `cardFilterChips(f, { quick: true })` /
-  `countCardFilters(f, { quick: true })` para no repetirlos en pastillas ni en el número. Siguen también en el panel.
-- **Filtros de cartas** (`components/oh/cardFilters.tsx`): `CardFiltersPanel` + `CardQuickFilters` + `cardFilterChips` +
+- **Filtros importantes a la vista** (dueño 2026-12-21: «visibles los más importantes: código OP01, color… la rareza
+  también, en escritorio»; colores en menú, no pastillas sueltas): `FilterDropdown` (botón con lo elegido → menú/hoja con
+  la MISMA pieza del panel). En cartas = `CardQuickFilters`: «Código» + «Color» (siempre) + «Rareza» (solo escritorio) y
+  al final «Limpiar» (borra TODO, también lo del panel; la única forma clara de borrar en celular). Con `useCardQuick()`
+  lo que está a la vista NO sale en el panel, ni en las pastillas (`ActiveFilterChips hideClear`), ni en el número de
+  «Filtros». El panel de cartas ya no trae «Set» (dueño: no se necesita) y «Precio que se muestra» (ADMIN) va al final
+  (`after`).
+- **Filtros de cartas** (`components/oh/cardFilters.tsx`): `CardFiltersPanel` + `CardQuickFilters` + `useCardQuick` + `cardFilterChips` +
   `countCardFilters`/`clearCardFilters`. Lo usan /card-list, /proxies e /intercambios; lo propio de la página
   («Solo cartas base», precio Market/Median) entra con `before`. `FiltersSidebar`/`MobileFiltersDrawer`
   quedan solo para lo viejo (deckbuilder, admin, add-cards).

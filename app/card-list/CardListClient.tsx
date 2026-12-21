@@ -80,6 +80,7 @@ import {
   CardFiltersPanel,
   CardQuickFilters,
   cardFilterChips,
+  useCardQuick,
   clearCardFilters,
   countCardFilters,
   type CardFilterValues,
@@ -1460,14 +1461,16 @@ const CardListClient = ({
     standardLegalOnly,
     setStandardLegalOnly,
   };
+  const cardQuick = useCardQuick();
   const activeFilterChips: ActiveFilterChip[] = [
     ...(showOnlyBaseCards
       ? [{ key: "base", label: "Solo cartas base", onRemove: () => setShowOnlyBaseCards(false) }]
       : []),
-    ...cardFilterChips(cardFilterValues, { quick: true }),
+    ...cardFilterChips(cardFilterValues, cardQuick),
   ];
   // El orden ya no es filtro (tiene su botón): no cuenta, no sale en las pastillas y «Limpiar» no lo toca.
-  const activeFilterCount = countCardFilters(cardFilterValues, { quick: true }) + (showOnlyBaseCards ? 1 : 0);
+  const activeFilterCount = countCardFilters(cardFilterValues, cardQuick) + (showOnlyBaseCards ? 1 : 0);
+  const anyFilter = countCardFilters(cardFilterValues) > 0 || showOnlyBaseCards;
   const clearEverything = () => {
     clearCardFilters(cardFilterValues);
     setShowOnlyBaseCards(false);
@@ -1560,8 +1563,8 @@ const CardListClient = ({
               ]}
             />
           </div>
-          <CardQuickFilters filters={cardFilterValues} className="mt-3" />
-          <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} className="mt-3" />
+          <CardQuickFilters filters={cardFilterValues} canClear={anyFilter} onClearAll={clearEverything} className="mt-3" />
+          <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} hideClear className="mt-3" />
         </div>
 
         <CardFiltersPanel
@@ -1581,20 +1584,23 @@ const CardListClient = ({
                   hint="Esconde las alternas: solo la versión normal de cada carta"
                 />
               </FilterSection>
-              {isAdmin ? (
-                <FilterSection icon={<BadgeDollarSign className="h-4 w-4" />} label="Precio que se muestra">
-                  <FilterChoice
-                    options={[
-                      { value: "marketPrice", label: "Market Price" },
-                      { value: "midPrice", label: "Listed Median" },
-                    ]}
-                    value={priceField}
-                    onChange={(value) => setPriceField(value as PriceField)}
-                  />
-                </FilterSection>
-              ) : null}
             </>
           }
+          after={
+            isAdmin ? (
+              <FilterSection icon={<BadgeDollarSign className="h-4 w-4" />} label="Precio que se muestra">
+                <FilterChoice
+                  options={[
+                    { value: "marketPrice", label: "Market Price" },
+                    { value: "midPrice", label: "Listed Median" },
+                  ]}
+                  value={priceField}
+                  onChange={(value) => setPriceField(value as PriceField)}
+                />
+              </FilterSection>
+            ) : null
+          }
+          quick={cardQuick}
         />
 
         {/* Celular = hoja desde abajo; escritorio = diálogo al centro (ResponsiveModal, la pieza de toda la web). */}

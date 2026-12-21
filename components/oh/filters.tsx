@@ -537,10 +537,13 @@ export type ActiveFilterChip = {
 export function ActiveFilterChips({
   chips,
   onClearAll,
+  hideClear,
   className,
 }: {
   chips: ActiveFilterChip[];
   onClearAll: () => void;
+  /** «Limpiar» ya está en otro lado (p. ej. al final de `CardQuickFilters`): no repetirlo. */
+  hideClear?: boolean;
   className?: string;
 }) {
   if (chips.length === 0) return null;
@@ -556,9 +559,11 @@ export function ActiveFilterChips({
           </Chip>
         ))}
       </div>
-      <Button variant="ghost" size="sm" onClick={onClearAll} className="h-10 shrink-0 text-oh-live hover:bg-oh-live-soft">
-        Limpiar todo
-      </Button>
+      {hideClear ? null : (
+        <Button variant="ghost" size="sm" onClick={onClearAll} className="h-10 shrink-0 text-oh-live hover:bg-oh-live-soft">
+          Limpiar todo
+        </Button>
+      )}
     </div>
   );
 }

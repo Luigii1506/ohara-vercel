@@ -43,9 +43,9 @@ const ohDisplay = Bricolage_Grotesque({
   display: "swap",
   variable: "--font-oh-display",
 });
+// Sin `axes: ["opsz"]`: en Vercel Google respondió una URL sin extensión y next/font 14 tronó el build.
 const ohSans = Bricolage_Grotesque({
   subsets: ["latin"],
-  axes: ["opsz"],
   display: "swap",
   variable: "--font-oh-sans",
 });

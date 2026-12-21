@@ -20,6 +20,7 @@ import {
 } from "@/lib/shipping/board";
 import { getShippingSettings, saveShippingSettings } from "@/lib/shipping/shipments";
 import { loadAddressBook } from "@/lib/shipping/addressBook";
+import { loadCustomsLog } from "@/lib/shipping/customs";
 
 /**
  * Pedidos → Envíos (lib/shipping/board.ts). Solo ADMIN (middleware de /api/admin).
@@ -27,6 +28,7 @@ import { loadAddressBook } from "@/lib/shipping/addressBook";
  *  GET                               el tablero: por preparar, preparadas, en J&T, enviadas y paquetes
  *  GET ?view=packages                solo Mis paquetes
  *  GET ?view=addresses               la libreta de Direcciones (lib/shipping/addressBook)
+ *  GET ?view=customs                Pedidos → Aduanas: las guías ya impresas con lo declarado (lib/shipping/customs)
  *  GET ?view=directory               Studio → Generar guía: todos los clientes con su destino
  *  GET ?view=address&customerId=N    «Corregir»: qué falta y por qué, Palmstreet vs guardada, qué manda Palmstreet
  *  POST op=direct   { customerId, presetKey?, includeSales?, another? } → { id, existing } guía suelta (o la que ya
@@ -53,6 +55,9 @@ export async function GET(request: NextRequest) {
   }
   if (request.nextUrl.searchParams.get("view") === "addresses") {
     return NextResponse.json({ rows: await loadAddressBook() }, { headers: { "Cache-Control": "no-store" } });
+  }
+  if (request.nextUrl.searchParams.get("view") === "customs") {
+    return NextResponse.json(await loadCustomsLog(), { headers: { "Cache-Control": "no-store" } });
   }
   if (request.nextUrl.searchParams.get("view") === "directory") {
     return NextResponse.json(await loadGuideDirectory(), { headers: { "Cache-Control": "no-store" } });

@@ -112,7 +112,7 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
           </section>
 
           {/* ───────── Mis compras · Intercambios · Mi dirección ───────── */}
-          <section aria-label="Accesos" className="grid grid-cols-3 gap-2.5 md:gap-5">
+          <section aria-label="Accesos" className="grid grid-cols-1 gap-2.5 md:grid-cols-3 md:gap-5">
             <Shortcut
               id="compras"
               href="/compras"
@@ -302,25 +302,33 @@ function Shortcut({
   return (
     // oh-rise va afuera: su animación deja fijo «transform» y le ganaría al levantar/presionar de la tarjeta.
     <div id={id} className="oh-rise flex scroll-mt-24" style={rise(index)}>
-      <div className="oh-press oh-lift group relative flex min-h-[124px] w-full flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3 shadow-oh-xs md:min-h-[236px] md:gap-4 md:p-6">
-        <div className="flex items-start justify-between gap-1">
-          <IconTile icon={icon} className="h-10 w-10 md:h-12 md:w-12" />
-          <HelpButton
-            onClick={onHelp}
-            label={`¿Cómo funciona ${title}?`}
-            text=""
-            className="relative z-20 -mr-1.5 -mt-1.5 md:mr-0 md:mt-0"
-          />
+      {/* Celular: renglón (ícono · título + texto · ? · flecha), uno debajo de otro. md+: tarjeta en 3 columnas. */}
+      <div className="oh-press oh-lift group relative flex w-full items-center gap-3.5 rounded-2xl border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs md:min-h-[236px] md:flex-col md:items-stretch md:gap-4 md:p-6">
+        <div className="flex shrink-0 items-start justify-between gap-1 md:w-full">
+          <IconTile icon={icon} className="h-11 w-11 md:h-12 md:w-12" />
+          <HelpButton onClick={onHelp} label={`¿Cómo funciona ${title}?`} text="" className="relative z-20 hidden md:inline-flex" />
         </div>
-        <div className="mt-auto flex min-w-0 flex-col gap-1.5 md:mt-0">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 md:flex-none md:gap-1.5">
           {locked ? (
             <span className="hidden md:block">
               <NeedsLogin loggedIn={false} />
             </span>
           ) : null}
-          <p className="block text-[13px] font-semibold leading-tight text-oh-ink md:font-oh-display md:text-2xl md:font-normal">{title}</p>
-          <p className="hidden text-[15px] leading-relaxed text-oh-subtle md:block">{text}</p>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold leading-tight text-oh-ink md:font-oh-display md:text-2xl md:font-normal">
+            {title}
+            {locked ? (
+              <span className="md:hidden">
+                <NeedsLogin loggedIn={false} />
+              </span>
+            ) : null}
+          </p>
+          <p className="text-[13px] leading-snug text-oh-subtle md:text-[15px] md:leading-relaxed">{text}</p>
         </div>
+        <HelpButton onClick={onHelp} label={`¿Cómo funciona ${title}?`} text="" className="relative z-20 md:hidden" />
+        <ArrowRight
+          className="h-4 w-4 shrink-0 text-oh-gold-ink transition-transform duration-300 group-hover:translate-x-1 md:hidden"
+          aria-hidden
+        />
         <span className="mt-auto hidden items-center gap-1.5 text-sm font-semibold text-oh-gold-ink md:inline-flex">
           {cta}
           <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden />

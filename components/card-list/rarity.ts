@@ -1,22 +1,22 @@
 import { BLOCK_X } from "@/lib/cards/legality";
 
 /**
- * Rareza y bloque «gritando» en la lista de cartas (dueño 2026-12-21). Puro: sigla + color de cada rareza (colores del
+ * Rareza y bloque «gritando» en la lista de cartas (dueño 2026-12-21). Puro: sigla + color (de texto) de cada rareza (colores del
  * juego, no del tema) y cómo se escribe el bloque. Vive en components/ para que Tailwind vea sus clases.
  */
 
 type RarityStyle = { short: string; label: string; className: string };
 
 const RARITIES: Record<string, RarityStyle> = {
-  common: { short: "C", label: "Common", className: "bg-slate-500 text-white" },
-  uncommon: { short: "UC", label: "Uncommon", className: "bg-emerald-600 text-white" },
-  rare: { short: "R", label: "Rare", className: "bg-sky-600 text-white" },
-  "super rare": { short: "SR", label: "Super Rare", className: "bg-violet-600 text-white" },
-  "secret rare": { short: "SEC", label: "Secret Rare", className: "bg-oh-gold text-oh-on-gold" },
-  leader: { short: "L", label: "Leader", className: "bg-orange-600 text-white" },
-  promo: { short: "P", label: "Promo", className: "bg-oh-navy text-white" },
-  "special card": { short: "SP", label: "Special", className: "bg-fuchsia-600 text-white" },
-  "treasure rare": { short: "TR", label: "Treasure Rare", className: "bg-amber-600 text-white" },
+  common: { short: "C", label: "Common", className: "text-slate-600" },
+  uncommon: { short: "UC", label: "Uncommon", className: "text-emerald-600" },
+  rare: { short: "R", label: "Rare", className: "text-sky-600" },
+  "super rare": { short: "SR", label: "Super Rare", className: "text-violet-600" },
+  "secret rare": { short: "SEC", label: "Secret Rare", className: "text-amber-600" },
+  leader: { short: "L", label: "Leader", className: "text-orange-600" },
+  promo: { short: "P", label: "Promo", className: "text-[#102642]" },
+  "special card": { short: "SP", label: "Special", className: "text-fuchsia-600" },
+  "treasure rare": { short: "TR", label: "Treasure Rare", className: "text-amber-700" },
 };
 
 /** Sigla y color de la rareza (null = sin rareza conocida: no se pinta). */

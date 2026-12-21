@@ -5,14 +5,16 @@ import { Check, Plus } from "lucide-react";
 import LazyImage from "@/components/LazyImage";
 import { cn } from "@/lib/utils";
 import { blockLabel, rarityStyle } from "@/components/card-list/rarity";
+import { BlockFruit } from "@/components/card-list/BlockFruit";
 import type { StandardStatus } from "@/lib/cards/legality";
 
 /**
  * Mosaico de carta Noir & Oro (docs/DESIGN_NOIR_ORO.md F2). Misma FORMA en celular y escritorio (solo cambia
  * de tamaño): arte con esquinas suaves, nombre, precio en mono oro y código. Escritorio: se levanta y le cruza
  * un brillo al pasar el mouse. Celular: se hunde al tocarla.
- * Abajo a la izquierda del arte, GRANDE (dueño 2026-12-21: «que esté gritando»): la rareza con su color (C, UC, R, SR,
- * SEC, L, P…) y el bloque en un círculo como el de la carta (1–5 o X); en rojo si ya no se juega.
+ * Junto al nombre, debajo del arte (dueño 2026-12-21: «que esté gritando» pero sin tapar la carta): la sigla de la
+ * rareza en su color (C, UC, R, SR, SEC, L, P…) y el bloque como la fruta del diablo de la carta (1–5 o X; roja si ya
+ * no se juega).
  * La que no se juega en Standard: el arte en gris (vuelve a color al pasar el mouse) y una banda en la esquina
  * «Rotada» / «Baneada» (dueño 2026-12-21: «que se note que no son legales, vistoso y elegante»).
  */
@@ -120,7 +122,6 @@ export const CardTile = React.memo(function CardTile({
             {tag}
           </span>
         ) : null}
-        <RarityBlock rarity={rarity} block={block} out={out} />
         {onToggleCollection ? (
           <button
             type="button"
@@ -140,7 +141,10 @@ export const CardTile = React.memo(function CardTile({
         ) : null}
       </div>
       <div className="flex min-w-0 flex-col gap-0.5 px-0.5">
-        {name ? <span className="truncate text-[13px] font-semibold leading-tight text-oh-ink md:text-sm">{name}</span> : null}
+        <span className="flex min-w-0 items-center gap-1.5">
+          {name ? <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-tight text-oh-ink md:text-sm">{name}</span> : null}
+          <RarityBlock rarity={rarity} block={block} out={out} />
+        </span>
         <span className="flex min-w-0 flex-col font-oh-mono tabular-nums lg:flex-row lg:items-baseline lg:justify-between lg:gap-1.5">
           <span className={cn("text-[13px] font-semibold leading-tight", price ? "text-oh-gold-ink" : "text-oh-faint")}>
             {price ?? "—"}
@@ -152,36 +156,23 @@ export const CardTile = React.memo(function CardTile({
   );
 });
 
-/** Rareza + bloque, abajo a la izquierda del arte. */
+/**
+ * Rareza + bloque junto al nombre, DEBAJO de la carta (dueño 2026-12-21: «que no cubran la carta»): la fruta del diablo
+ * del bloque y la sigla de la rareza en su color.
+ */
 function RarityBlock({ rarity, block, out }: { rarity?: string | null; block?: number | null; out?: boolean }) {
   const style = rarityStyle(rarity);
   const label = blockLabel(block);
   if (!style && !label) return null;
   return (
-    <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 md:bottom-2 md:left-2 md:gap-1.5">
+    <span
+      title={[style?.label, label ? `Bloque ${label}${out ? " · ya no se juega" : ""}` : null].filter(Boolean).join(" · ")}
+      className="ml-auto inline-flex shrink-0 items-center gap-1"
+    >
       {style ? (
-        <span
-          title={style.label}
-          className={cn(
-            "flex h-6 min-w-6 items-center justify-center rounded-oh-badge px-1.5 text-xs font-black leading-none tracking-wide shadow-[0_2px_6px_rgb(0_0_0/0.45)] ring-2 ring-white md:h-7 md:min-w-7 md:px-2 md:text-[13px]",
-            style.className,
-          )}
-        >
-          {style.short}
-        </span>
+        <span className={cn("text-xs font-extrabold leading-none tracking-wide md:text-[13px]", style.className)}>{style.short}</span>
       ) : null}
-      {label ? (
-        <span
-          title={out ? `Bloque ${label} · ya no se juega en Standard` : `Bloque ${label}`}
-          className={cn(
-            "flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-black leading-none shadow-[0_2px_6px_rgb(0_0_0/0.45)] ring-2 ring-white md:h-7 md:px-2.5 md:text-[12px] md:uppercase md:tracking-wide",
-            out ? "bg-red-600 text-white" : "bg-neutral-900 text-white",
-          )}
-        >
-          <span className="hidden md:inline">Bloque&nbsp;</span>
-          {label}
-        </span>
-      ) : null}
+      {label ? <BlockFruit label={label} out={out} className="h-5 w-5 md:h-[22px] md:w-[22px]" /> : null}
     </span>
   );
 }

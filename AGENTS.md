@@ -224,10 +224,11 @@ TCGplayer con el mismo formato que su API. Categoría One Piece = `68`.
 Dueño 2026-12-21: primero pidió esconder lo que no se juega y luego cambió a **verlas todas con un interruptor**:
 «Solo legales» en la fila de filtros (`LegalToggle` en `CardQuickFilters`; `?standardLegal=true`). Apagado (por defecto),
 la carta que no se juega sale con el arte en gris (vuelve a color al pasar el mouse) y una banda en la esquina «Rotada»
-(rojo) o «Baneada» (negro con filo rojo) (`OutRibbon` en `components/card-list/CardTile.tsx`, `standardStatus`). Cada
-carta trae abajo a la izquierda, grande, la rareza con su color (C, UC, R, SR, SEC, L, P, SP, TR;
-`components/card-list/rarity.ts`) y el bloque como el ícono impreso (círculo negro 1–5 o X; «BLOQUE 4» en escritorio;
-rojo si no se juega). Proxies, Intercambios, carpetas y colección no filtran por legalidad.
+(rojo) o «Baneada» (negro con filo rojo) (`OutRibbon` en `components/card-list/CardTile.tsx`, `standardStatus`). Junto
+al nombre, DEBAJO del arte (nada encima de la carta, dueño 2026-12-21), va la sigla de la rareza en su color (C, UC, R, SR,
+SEC, L, P, SP, TR; `components/card-list/rarity.ts`) y el bloque como la fruta del diablo de la carta (`BlockFruit`, dibujo
+propio; negra, roja si no se juega). En /card-list ya no hay botón «+» de colección en la carta. Proxies, Intercambios,
+carpetas y colección no filtran por legalidad.
 
 - Reglas en `lib/cards/legality.ts` (puro, de en.onepiece-cardgame.com `/rules/blockicon-card/` y `/rules/restriction/`):
   bloque de la carta ≥ el mínimo de la fecha (`standardMinBlock`: cada 1 de abril rota uno; abr 2026–mar 2027 = ②–⑤,

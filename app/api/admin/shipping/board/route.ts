@@ -12,6 +12,7 @@ import {
   prepareShipments,
   removeShipment,
   reopenShipment,
+  chooseCustomerAddress,
   saveCustomerAddress,
   setShipmentTracking,
   shipWithoutGuide,
@@ -40,6 +41,7 @@ import { loadAddressBook } from "@/lib/shipping/addressBook";
  *  POST op=ship_without_guide { keys }                   ya se mandaron por fuera
  *  POST op=packages { presets?, products? }             Mis paquetes / Mis productos (contenido)
  *  POST op=save_address { customerId, address }          el dueño corrige/completa su dirección (sin hacer guía)
+ *  POST op=use_address { customerId, use, address? }      cuál dirección usan sus guías: palmstreet | saved | owner
  */
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -105,6 +107,10 @@ export async function POST(request: NextRequest) {
         const result = await saveCustomerAddress({ customerId: body.customerId, address: body.address });
         return NextResponse.json(result, { status: result.ok ? 200 : 422 });
       }
+      case "use_address": {
+        const result = await chooseCustomerAddress({ customerId: body.customerId, use: body.use, address: body.address });
+        return NextResponse.json(result, { status: result.ok ? 200 : 422 });
+      }
       case "remove":
         await removeShipment(body.id);
         return NextResponse.json({ ok: true });
@@ -126,7 +132,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ ok: true, presets: saved.presets, products: saved.products });
       }
       default:
-        return NextResponse.json({ error: "op: prepare | direct | update | save_address | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });
+        return NextResponse.json({ error: "op: prepare | direct | update | save_address | use_address | remove | fill | batch | tracking | reopen | ship_without_guide | packages" }, { status: 400 });
     }
   } catch (error) {
     if (error instanceof BoardError) return NextResponse.json({ error: error.message }, { status: 409 });

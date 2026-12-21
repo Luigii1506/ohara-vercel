@@ -1016,6 +1016,15 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     respaldo). Lo usan el tablero (`destinationOf` + `verifyColonias`), `prepareSalesGuide` y el link (`baseFor`). El link
     personal ya no deja «Corregir» la calle si hay dirección de Palmstreet («cámbiala en Palmstreet») y el formulario abierto
     ya no ofrece «A otra dirección» (solo sale para un registro viejo).
+  - **Varias direcciones, una para la guía** (dueño 2026-12-20, caso Ruisu: se mudó a Acapulco y Palmstreet sigue con la de
+    Tampico en todos sus pedidos; cada pedido guarda la dirección de cuando compró). Hasta 3 por cliente: **Palmstreet**,
+    **la que llenó** (la fila `ShippingAddress`) y **la que escribiste tú** (`ShippingAddress.ownerAddress`). `useAddress`
+    null = automático (Palmstreet manda, como siempre) · `saved` · `owner`: la elegida va COMPLETA (calle, C.P., colonia,
+    ciudad, estado); nombre/teléfono/correo vacíos salen de las otras. Todo pasa por `chosenAddress` en
+    `lib/shipping/merge.ts` (`palmstreetFirst` y `effectivePostalCode` la respetan: tablero, guías, link, ficha). Solo el
+    dueño elige: Generar guía → «Corregir» → «Sus direcciones» (tarjetas con «Usar esta», «Escribir otra»; `op: use_address`).
+    `useChosenPs` = huella de Palmstreet al elegir: si allá cambia, el panel avisa y NO se cambia sola. En la lista sale
+    «Completa · la tuya».
   - **Colonia segura con el catálogo de Correos** (SEPOMEX, «Catálogo Nacional de Códigos Postales», tabla `PostalSettlement`
     ~160 mil filas; `npm run postal:import -- --file=CPdescarga.txt [--dry]`; el TXT NO va en el repo: su licencia no deja
     redistribuirlo). `lookupPostalCode` lee el catálogo primero (GeoNames solo de respaldo, caché 1 h). `guessColonia`

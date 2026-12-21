@@ -29,6 +29,7 @@ import {
   OrderQueueError,
   announceQueue,
   buildOrderQueueFromRows,
+  getQueueRankMatcher,
   getQueueLayout,
   loadOrderQueue,
   dispatchCurrentOrder,
@@ -207,10 +208,11 @@ export async function GET(request: NextRequest) {
   ]);
 
   const queue = reuseOrdersForQueue
-    ? { liveId: currentQueueLiveId, rows: buildOrderQueueFromRows(orders, isVip) }
+    ? { liveId: currentQueueLiveId, rows: buildOrderQueueFromRows(orders, isVip, await getQueueRankMatcher()) }
     : (separateQueue ?? { liveId: currentQueueLiveId, rows: [] });
   // Posición en la fila (1 = la que se abre ahora). Solo órdenes del live actual.
   const queuePosition = new Map(queue.rows.map((row, index) => [row.id, index + 1]));
+  const queueRank = new Map(queue.rows.map((row) => [row.id, "rank" in row ? row.rank : null]));
 
   // Conciliación contra la plataforma. Preferida: la lista de órdenes (orden
   // por orden, la extensión rellena las que falten). Si aún no hay lista
@@ -269,6 +271,8 @@ export async function GET(request: NextRequest) {
       manual: order.status === "PENDING" && order.queueKey !== null,
       packs: packsOf(order),
       queuePosition: queuePosition.get(order.id) ?? null,
+      /** Rey de los Piratas / Yonko de la semana pasada (se brincan a los VIP). */
+      rank: queueRank.get(order.id) ?? null,
     })),
     queue: {
       liveId: queue.liveId,

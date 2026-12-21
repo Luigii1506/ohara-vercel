@@ -555,6 +555,8 @@ export type LiveOverlayQueueItem = {
   /** `openedCount` de la orden: el teclado lo devuelve como candado anti doble clic. */
   opened: number;
   vip: boolean;
+  /** Rey de los Piratas / Yonko de la semana pasada: se brincan a los VIP y van con otro color (dueño 2026-12-21). */
+  rank?: "king" | "yonko" | null;
   createdAt: string;
 };
 
@@ -565,6 +567,7 @@ export type LiveOverlayQueueAnnounce = {
   username: string;
   avatarUrl: string | null;
   vip: boolean;
+  rank?: "king" | "yonko" | null;
   /** Ej. "3× Sobre OP18". */
   detail: string;
   at: string;

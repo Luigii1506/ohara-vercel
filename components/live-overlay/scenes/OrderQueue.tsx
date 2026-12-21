@@ -39,6 +39,16 @@ export const QUEUE_LIST_W = 172;
 export const QUEUE_AVATARS_W = 72;
 
 const VIP = PALM.yellow;
+/**
+ * Cada nivel con su color (dueño 2026-12-21): Rey de los Piratas = rojo ☠️, Yonko = cian ⚔️, VIP = amarillo 👑.
+ * Nada de rosas/morados (chroma magenta).
+ */
+const KING = PALM.red;
+const YONKO = "#2EE6FF";
+type Tiered = { vip: boolean; rank?: "king" | "yonko" | null };
+const tierColor = (x: Tiered): string | null => (x.rank === "king" ? KING : x.rank === "yonko" ? YONKO : x.vip ? VIP : null);
+const tierIcon = (x: Tiered): string => (x.rank === "king" ? "☠️ " : x.rank === "yonko" ? "⚔️ " : x.vip ? "👑 " : "");
+const tiered = (x: Tiered) => tierColor(x) !== null;
 
 const QUEUE_KEYFRAMES = `
 @keyframes overlay-queue-in {
@@ -126,9 +136,9 @@ export function QueueStrip({ queue, width }: { queue: LiveOverlayOrderQueue; wid
     >
       {/* Ahora */}
       <div key={current.orderId} className="flex min-w-0 flex-1 items-center gap-2 [animation:overlay-queue-in_0.45s_ease-out]">
-        <QueueAvatar item={current} size={28} ring={current.vip ? VIP : PALM.lime} />
-        <span className="min-w-0 truncate text-[21px] leading-none" style={{ color: current.vip ? VIP : PALM.white }}>
-          {current.vip ? "👑 " : ""}
+        <QueueAvatar item={current} size={28} ring={tierColor(current) ?? PALM.lime} />
+        <span className="min-w-0 truncate text-[21px] leading-none" style={{ color: tierColor(current) ?? PALM.white }}>
+          {tierIcon(current)}
           {handle(current.username)}
         </span>
       </div>
@@ -139,8 +149,8 @@ export function QueueStrip({ queue, width }: { queue: LiveOverlayOrderQueue; wid
           <span className="shrink-0 text-[13px] uppercase leading-none tracking-wide" style={{ color: "rgba(255,255,255,0.55)" }}>
             sigue
           </span>
-          <span className="min-w-0 truncate text-[17px] leading-none" style={{ color: following.vip ? VIP : PALM.white }}>
-            {following.vip ? "👑 " : ""}
+          <span className="min-w-0 truncate text-[17px] leading-none" style={{ color: tierColor(following) ?? PALM.white }}>
+            {tierIcon(following)}
             {handle(following.username)}
           </span>
         </div>
@@ -219,13 +229,13 @@ export function QueueList({
       <div
         key={current.orderId}
         className="flex shrink-0 flex-col justify-center gap-1 rounded-xl px-2 [animation:overlay-queue-in_0.45s_ease-out]"
-        style={{ height: LIST_CURRENT_H, background: current.vip ? VIP : PALM.lime, color: PALM.ink }}
+        style={{ height: LIST_CURRENT_H, background: tierColor(current) ?? PALM.lime, color: PALM.ink }}
       >
         <span className="text-[12px] uppercase leading-none tracking-wide opacity-70">Ahora</span>
         <div className="flex min-w-0 items-center gap-2">
           <QueueAvatar item={current} size={30} ring={PALM.ink} />
           <span className="min-w-0 truncate text-[19px] leading-none">
-            {current.vip ? "👑 " : ""}
+            {tierIcon(current)}
             {handle(current.username)}
           </span>
         </div>
@@ -238,18 +248,18 @@ export function QueueList({
           <li
             key={item.orderId}
             className={`flex shrink-0 items-center gap-1.5 rounded-lg px-1 ${
-              item.vip ? "[animation:overlay-queue-vip_1.2s_ease-out]" : "[animation:overlay-queue-in_0.4s_ease-out]"
+              tiered(item) ? "[animation:overlay-queue-vip_1.2s_ease-out]" : "[animation:overlay-queue-in_0.4s_ease-out]"
             }`}
             style={{ height: LIST_ROW_H }}
           >
             <span
               className="grid h-[20px] w-[20px] shrink-0 place-items-center rounded-full text-[13px] leading-none tabular-nums"
-              style={{ background: item.vip ? VIP : PALM.white, color: PALM.ink }}
+              style={{ background: tierColor(item) ?? PALM.white, color: PALM.ink }}
             >
               {index + 2}
             </span>
-            <span className="min-w-0 truncate text-[16px] leading-none" style={{ color: item.vip ? VIP : PALM.white }}>
-              {item.vip ? "👑 " : ""}
+            <span className="min-w-0 truncate text-[16px] leading-none" style={{ color: tierColor(item) ?? PALM.white }}>
+              {tierIcon(item)}
               {handle(item.username)}
             </span>
           </li>
@@ -315,10 +325,10 @@ export function QueueAvatars({
         className="relative flex shrink-0 justify-center pt-0.5 [animation:overlay-queue-in_0.45s_ease-out]"
         style={{ height: AV_CURRENT_H, width: "100%" }}
       >
-        <QueueAvatar item={current} size={AV_CURRENT} ring={current.vip ? VIP : PALM.lime} outline={PALM.ink} />
-        {current.vip ? (
+        <QueueAvatar item={current} size={AV_CURRENT} ring={tierColor(current) ?? PALM.lime} outline={PALM.ink} />
+        {tiered(current) ? (
           <span className="absolute -top-1 right-0 text-[16px] leading-none" aria-hidden>
-            👑
+            {tierIcon(current).trim()}
           </span>
         ) : null}
       </div>
@@ -329,14 +339,14 @@ export function QueueAvatars({
           <li
             key={item.orderId}
             className={`relative grid shrink-0 place-items-center rounded-full ${
-              item.vip ? "[animation:overlay-queue-vip_1.2s_ease-out]" : "[animation:overlay-queue-in_0.4s_ease-out]"
+              tiered(item) ? "[animation:overlay-queue-vip_1.2s_ease-out]" : "[animation:overlay-queue-in_0.4s_ease-out]"
             }`}
             style={{ height: AV_ROW_H, width: AV_ROW + 8 }}
           >
-            <QueueAvatar item={item} size={AV_ROW} ring={item.vip ? VIP : PALM.white} outline={PALM.ink} />
+            <QueueAvatar item={item} size={AV_ROW} ring={tierColor(item) ?? PALM.white} outline={PALM.ink} />
             <span
               className="absolute bottom-0.5 right-0 grid h-[17px] min-w-[17px] place-items-center rounded-full px-0.5 text-[11px] leading-none tabular-nums"
-              style={{ background: item.vip ? VIP : PALM.white, color: PALM.ink, boxShadow: `0 0 0 2px ${PALM.ink}` }}
+              style={{ background: tierColor(item) ?? PALM.white, color: PALM.ink, boxShadow: `0 0 0 2px ${PALM.ink}` }}
             >
               {index + 2}
             </span>
@@ -395,7 +405,16 @@ export function useQueueAnnounce(announce: LiveOverlayQueueAnnounce | null | und
 }
 
 export function QueueAnnounceCard({ announce, className = "" }: { announce: LiveOverlayQueueAnnounce; className?: string }) {
-  const style = ANNOUNCE_STYLE[announce.kind] ?? ANNOUNCE_STYLE.turn;
+  const base = ANNOUNCE_STYLE[announce.kind] ?? ANNOUNCE_STYLE.turn;
+  // «Se adelanta» del Rey o de un Yonko: su título y su color (no el del VIP).
+  const style =
+    announce.kind === "vip" && announce.rank
+      ? {
+          ...base,
+          title: announce.rank === "king" ? "☠️ El Rey se adelanta" : "⚔️ Yonko se adelanta",
+          background: announce.rank === "king" ? KING : YONKO,
+        }
+      : base;
   return (
     // Centrada en la zona segura: lo de abajo lo tapa el chat de Palmstreet.
     <div
@@ -418,10 +437,10 @@ export function QueueAnnounceCard({ announce, className = "" }: { announce: Live
         >
           {style.title}
         </span>
-        <QueueAvatar item={announce} size={84} ring={announce.vip ? VIP : PALM.white} />
+        <QueueAvatar item={announce} size={84} ring={tierColor(announce) ?? PALM.white} />
         <span
           className="max-w-full truncate text-[46px] leading-tight"
-          style={{ color: announce.vip ? VIP : PALM.white, ...outlinedText(3, 4) }}
+          style={{ color: tierColor(announce) ?? PALM.white, ...outlinedText(3, 4) }}
         >
           {handle(announce.username)}
         </span>
@@ -706,24 +725,24 @@ export function QueueBoard({
               <li
                 key={item.orderId}
                 className="flex min-w-0 items-center gap-2 rounded-xl px-1.5"
-                style={now ? { background: item.vip ? VIP : PALM.lime } : undefined}
+                style={now ? { background: tierColor(item) ?? PALM.lime } : undefined}
               >
                 <span
                   className="grid h-[24px] min-w-[24px] shrink-0 place-items-center rounded-full px-1 text-[15px] leading-none tabular-nums"
                   style={
                     now
                       ? { background: PALM.ink, color: PALM.white }
-                      : { background: item.vip ? VIP : PALM.white, color: PALM.ink }
+                      : { background: tierColor(item) ?? PALM.white, color: PALM.ink }
                   }
                 >
                   {position}
                 </span>
-                <QueueAvatar item={item} size={24} ring={now ? PALM.ink : item.vip ? VIP : "rgba(255,255,255,0.8)"} />
+                <QueueAvatar item={item} size={24} ring={now ? PALM.ink : tierColor(item) ?? "rgba(255,255,255,0.8)"} />
                 <span
                   className="min-w-0 truncate text-[18px] leading-none"
-                  style={{ color: now ? PALM.ink : item.vip ? VIP : PALM.white }}
+                  style={{ color: now ? PALM.ink : tierColor(item) ?? PALM.white }}
                 >
-                  {item.vip ? "👑 " : ""}
+                  {tierIcon(item)}
                   {handle(item.username)}
                 </span>
                 {now ? (

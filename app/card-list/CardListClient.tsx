@@ -62,10 +62,10 @@ import {
   Button as OhButton,
   EmptyState as OhEmptyState,
   IconButton as OhIconButton,
-  PageHeader,
   Segmented as OhSegmented,
   Skeleton as OhSkeleton,
 } from "@/components/oh/primitives";
+import { PageBand } from "@/components/oh/PageBand";
 import { ResponsiveModal } from "@/components/oh/overlays";
 import {
   ActiveFilterChips,
@@ -1487,53 +1487,54 @@ const CardListClient = ({
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-oh-bg">
       {/* Encabezado y filtros */}
       <div className="w-full bg-oh-bg">
-        {/* Encabezado estándar (como /lists y /proxies): título · buscador + Filtros · lo filtrado. Igual en celular y
-            escritorio; los filtros abren el MISMO panel (CardFiltersPanel). */}
-        <div className="flex flex-col border-b border-oh-border px-4 pb-3 pt-6 md:px-8 md:pt-10">
-          {/* Al bajar se esconde el título y solo queda el buscador + Filtros (más espacio para las cartas). */}
-          <div
-            className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${
-              titleHidden ? "-mt-3 grid-rows-[0fr] opacity-0 md:-mt-7" : "grid-rows-[1fr] opacity-100"
-            }`}
-            aria-hidden={titleHidden || undefined}
-          >
-            <div className="min-h-0 overflow-hidden">
-          <PageHeader
-            className="pb-4"
-            title="Cartas"
-            description="Todas las cartas de One Piece TCG con sus versiones y su precio."
-            actions={
-              <OhIconButton
-                onClick={() => setShowSearchHelp(true)}
-                aria-label={t("cardList.search.helpButton")}
-                title={t("cardList.search.helpButton")}
-                className="md:hidden"
-              >
-                <HelpCircle className="h-5 w-5" aria-hidden />
-              </OhIconButton>
-            }
-            meta={
-              <span className="flex items-center gap-2">
-                {(isFetching || isFetchingNextPage || isCounting || isSyncing) && (
-                  <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
-                )}
-                {t("cardList.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
-                {typeof valueData?.value === "number" && valueData.value > 0 && (
-                  <span className="hidden font-semibold text-oh-heading sm:inline">
-                    · {valueData.value.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })}
-                  </span>
-                )}
-                {!isOnline && (
-                  <span className="inline-flex items-center gap-1 text-oh-warn">
-                    <WifiOff className="h-3.5 w-3.5" aria-hidden />
-                    Sin conexión
-                  </span>
-                )}
-              </span>
-            }
-          />
-            </div>
+        {/* Encabezado en la banda azul marino (dueño 2026-12-21: «el mismo header azul hermoso que los demás»): título ·
+            dato · una línea. Al bajar se esconde y solo queda el buscador + Filtros (más espacio para las cartas). */}
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
+            titleHidden ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"
+          }`}
+          aria-hidden={titleHidden || undefined}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <PageBand
+              maxWidth="max-w-none"
+              title="Cartas"
+              description="Todas las cartas de One Piece TCG con sus versiones y su precio."
+              actions={
+                <OhIconButton
+                  tone="onBar"
+                  onClick={() => setShowSearchHelp(true)}
+                  aria-label={t("cardList.search.helpButton")}
+                  title={t("cardList.search.helpButton")}
+                  className="md:hidden"
+                >
+                  <HelpCircle className="h-5 w-5" aria-hidden />
+                </OhIconButton>
+              }
+              meta={
+                <span className="flex items-center gap-2">
+                  {(isFetching || isFetchingNextPage || isCounting || isSyncing) && (
+                    <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
+                  )}
+                  {t("cardList.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
+                  {typeof valueData?.value === "number" && valueData.value > 0 && (
+                    <span className="hidden font-semibold text-oh-on-bar sm:inline">
+                      · {valueData.value.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })}
+                    </span>
+                  )}
+                  {!isOnline && (
+                    <span className="inline-flex items-center gap-1 text-oh-gold">
+                      <WifiOff className="h-3.5 w-3.5" aria-hidden />
+                      Sin conexión
+                    </span>
+                  )}
+                </span>
+              }
+            />
           </div>
+        </div>
+        {/* Buscador + Filtros (como /lists y /proxies): igual en celular y escritorio; los filtros abren el MISMO panel. */}
+        <div className="flex flex-col border-b border-oh-border px-4 pb-3 pt-4 md:px-8 md:pt-5">
           {/* Esta fila se queda siempre (también al bajar). Escritorio: buscador · ? · Ordenar · Filtros … vistas a la derecha.
               Celular (dueño 2026-12-21: «hermoso y sencillo»): solo buscador ancho + Filtros; «Ordenar» va primero en la fila
               de filtros rápidos y «?» junto al título. */}

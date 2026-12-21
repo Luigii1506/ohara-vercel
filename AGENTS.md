@@ -1542,7 +1542,8 @@ Oro (`docs/DESIGN_NOIR_ORO.md` sigue valiendo para «celular y escritorio por pi
 
 UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por página (si falta algo, se agrega ahí):
 
-- **Encabezado**: herramientas de catálogo (Cartas, Carpetas, Proxies) = `PageHeader` sobre el crema; vitrinas (Tienda,
+- **Encabezado**: Carpetas y Proxies = `PageHeader` sobre el crema; **Cartas** (dueño 2026-12-21: «el mismo header azul
+  hermoso», `PageBand maxWidth="max-w-none"`, se esconde al bajar), vitrinas (Tienda,
   Mystery, Cameos) y las vistas «mías» (Intercambios, Mis compras, Envío, Perfil, Canje; dueño 2026-12-21) = `PageBand`
   (lo mismo en banda azul marino; con `ShopHero` es `band`). Título 30/40 px SIEMPRE,
   sin etiqueta arriba, una línea de explicación, acciones a la derecha, número junto al título solo si no lo dicen las

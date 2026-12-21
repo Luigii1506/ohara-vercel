@@ -64,7 +64,7 @@ export const Button = forwardRef<HTMLButtonElement, OhButtonProps>(function Butt
 /** Botón solo de ícono: SIEMPRE con aria-label. 44 px por defecto (toque cómodo). */
 export const IconButton = forwardRef<
   HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement> & { "aria-label": string; tone?: "surface" | "ghost" | "primary"; size?: "sm" | "md" }
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { "aria-label": string; tone?: "surface" | "ghost" | "primary" | "onBar"; size?: "sm" | "md" }
 >(function IconButton({ tone = "surface", size = "md", className, type = "button", ...props }, ref) {
   return (
     <button
@@ -76,6 +76,7 @@ export const IconButton = forwardRef<
         tone === "surface" && "border border-oh-border-strong bg-oh-surface text-oh-ink hover:bg-oh-muted",
         tone === "ghost" && "text-oh-subtle hover:bg-oh-muted hover:text-oh-ink",
         tone === "primary" && "bg-oh-primary text-oh-on-primary",
+        tone === "onBar" && "border border-white/20 bg-white/5 text-oh-on-bar hover:border-white/35 hover:bg-white/10",
         className,
       )}
       {...props}

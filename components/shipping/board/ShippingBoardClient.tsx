@@ -47,7 +47,7 @@ import {
   useExtensionVersion,
   EXT_LATEST_VERSION,
 } from "@/components/shipping/extensionBridge";
-import { customerHref } from "@/lib/customers/links";
+import { AddressChooser } from "@/components/shipping/guide/AddressChooser";
 import { unpackedOf } from "@/lib/sales/packing";
 import type { AddressFieldErrors, JtGuidePayload, Parcel, ParcelPreset } from "@/lib/shipping/address";
 import { guideRemarks, LABEL_REMARKS_MAX, type ContentProduct, type DeclaredLine } from "@/lib/shipping/address";
@@ -573,6 +573,7 @@ export default function ShippingBoardClient() {
             busy={busy}
             onPrepare={(presetKey, keys) => prepare([panelBuyer.customerId], presetKey, keys)}
             onShipWithout={(keys) => shipWithoutGuide(keys)}
+            onAddressChanged={() => load(true)}
           />
         </Drawer>
       ) : null}
@@ -833,7 +834,7 @@ function SaleList({
   );
 }
 
-export function DestinationView({ destination }: { destination: BoardDestination }) {
+export function DestinationView({ destination, hideAddress = false }: { destination: BoardDestination; hideAddress?: boolean }) {
   const badge = destinationBadge(destination);
   return (
     <div className="flex flex-col gap-2">
@@ -851,7 +852,7 @@ export function DestinationView({ destination }: { destination: BoardDestination
                 : "Sin dirección"}
         </StudioBadge>
       </div>
-      {destination.address ? <AddressSummary address={toDraft(destination.address)} /> : null}
+      {destination.address && !hideAddress ? <AddressSummary address={toDraft(destination.address)} /> : null}
     </div>
   );
 }
@@ -863,6 +864,7 @@ function BuyerPanel({
   busy,
   onPrepare,
   onShipWithout,
+  onAddressChanged,
 }: {
   buyer: BoardBuyer;
   presets: ParcelPreset[];
@@ -870,24 +872,26 @@ function BuyerPanel({
   busy: string | null;
   onPrepare: (presetKey: string, keys: string[]) => void;
   onShipWithout: (keys: string[]) => void;
+  onAddressChanged: () => Promise<void>;
 }) {
   const [presetKey, setPresetKey] = useState(defaultKey);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(buyer.sales.map((s) => s.key)));
   const keys = buyer.sales.map((s) => s.key).filter((k) => picked.has(k));
   return (
     <>
-      <Section
-        title="Destino"
-        action={
-          buyer.customerId ? (
-            <Link href={customerHref(buyer.customerId)} className="text-xs font-medium text-st-subtle hover:text-st-ink">
-              Ver ficha
-            </Link>
-          ) : null
-        }
-      >
-        <DestinationView destination={buyer.destination} />
-        <span className="text-[11px] text-st-subtle">Al prepararlo puedes corregirla o escribir el teléfono.</span>
+      <Section title="Destino">
+        {buyer.palmstreet ? (
+          // Sus direcciones (dueño 2026-12-20): elegir cualquiera y editarla aquí mismo.
+          <>
+            <DestinationView destination={buyer.destination} hideAddress />
+            <AddressChooser customerId={buyer.customerId} onChanged={() => void onAddressChanged()} />
+          </>
+        ) : (
+          <>
+            <DestinationView destination={buyer.destination} />
+            <span className="text-[11px] text-st-subtle">Al prepararlo puedes corregirla o escribir el teléfono.</span>
+          </>
+        )}
       </Section>
       <Section title="Paquete">
         <StudioSelect value={presetKey} onChange={(e) => setPresetKey(e.target.value)}>
@@ -1048,6 +1052,9 @@ export function ShipmentPanel({
   const [tracking, setTracking] = useState("");
   const ps = shipment.palmstreet;
   const { destination } = shipment;
+  // Con cuenta de Palmstreet: sus direcciones en tarjetas (elegir y editar cualquiera). Escrita a mano para ESTE
+  // envío (`manual`) o sin cuenta: como antes («Corregir»).
+  const chooser = editable && Boolean(ps) && Boolean(shipment.customerId) && destination.source !== "manual";
 
   // «Qué lleva» y el paquete se guardan SOLOS (decisión del dueño 2026-12-15: nada de «Guardar paquete»):
   // 0.8 s después de dejar de escribir, al cerrar el panel y antes de «Llenar en J&T».
@@ -1247,12 +1254,7 @@ export function ShipmentPanel({
         title="Destino"
         action={
           <div className="flex items-center gap-2">
-            {shipment.customerId ? (
-              <Link href={customerHref(shipment.customerId)} className="text-xs font-medium text-st-subtle hover:text-st-ink">
-                Ver ficha
-              </Link>
-            ) : null}
-            {editable && !editing ? (
+            {editable && !editing && !chooser ? (
               <StudioButton size="xs" variant="ghost" onClick={() => setEditing(true)}>
                 <MapPin className="h-3.5 w-3.5" />
                 {destination.address ? "Corregir" : "Escribir"}
@@ -1276,8 +1278,9 @@ export function ShipmentPanel({
           </div>
         ) : (
           <>
-            <DestinationView destination={destination} />
-            {editable && destination.address ? (
+            <DestinationView destination={destination} hideAddress={chooser} />
+            {chooser && shipment.customerId ? <AddressChooser customerId={shipment.customerId} onChanged={() => void reload()} /> : null}
+            {editable && destination.address && !chooser ? (
               <ColoniaCheck
                 key={`${destination.address.postalCode}-${destination.address.colonia}`}
                 postalCode={destination.address.postalCode}

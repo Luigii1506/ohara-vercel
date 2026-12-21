@@ -621,7 +621,8 @@ export async function loadAddressDoctor(customerIdRaw: unknown): Promise<Address
   );
   const coloniaMissing = destination.missing.includes("colonia");
   const place = settlements[0] ?? null;
-  const writtenCity = fromPs?.city || saved?.city || "";
+  // Con una elegida, la ciudad que cuenta es la de esa (no la de Palmstreet).
+  const writtenCity = (destination.chosen ? address?.city : fromPs?.city || saved?.city) || "";
   const suggestions: AddressDoctor["suggestions"] = {
     colonias: coloniaMissing ? suggestColonias(colonias, coloniaTexts).filter((s) => s.name !== address?.colonia) : [],
     postalCodes: coloniaMissing && place && address ? await otherPostalCodes(place, address.postalCode, coloniaTexts) : [],
@@ -644,7 +645,7 @@ export async function loadAddressDoctor(customerIdRaw: unknown): Promise<Address
           note: savedRow.verifiedBy === "owner" ? "Guardada en Ohara (la corregiste tú)." : "La que llenó en su link o el formulario.",
         }]
       : []),
-    ...(owner && saved ? [{ key: "owner" as const, address: chosenAddress({ ...saved, useAddress: "owner" }, fromPs) ?? owner, at: savedRow?.updatedAt.toISOString() ?? null, note: "La que escribiste tú." }] : []),
+    ...(owner && saved ? [{ key: "owner" as const, address: chosenAddress({ ...saved, useAddress: "owner" }, fromPs) ?? owner, at: savedRow?.updatedAt.toISOString() ?? null, note: "Escrita a mano en Ohara." }] : []),
   ];
   // Sin repetir: si dos dicen lo mismo se queda la que está en uso (o la primera).
   const options: AddressOption[] = [];
@@ -729,8 +730,10 @@ export async function saveCustomerAddress(input: { customerId: unknown; address:
 
 /**
  * Cuál dirección usan sus guías (dueño 2026-12-20, caso Ruisu): «palmstreet» = automático (como siempre), «saved» =
- * la que llenó, «owner» = la que escribiste tú (con `address`, se guarda/reemplaza y queda elegida). Queda para TODAS
- * sus guías, también la preparada. Se guarda la huella de Palmstreet de ese momento: si allá cambia, el panel avisa.
+ * la que llenó, «owner» = la que escribiste tú. Queda para TODAS sus guías, también la preparada. Se guarda la huella
+ * de Palmstreet de ese momento: si allá cambia, el panel avisa.
+ * Con `address` = editar ESA y usarla (dueño: «seleccionar cualquiera de las 3 y editarlas»): «saved» reescribe la
+ * que llenó; «owner» la tuya; «palmstreet» no se puede cambiar allá, así que lo corregido queda como la tuya.
  */
 export async function chooseCustomerAddress(input: { customerId: unknown; use: unknown; address?: unknown }): Promise<
   { ok: true; doctor: AddressDoctor } | { ok: false; error: string; errors?: AddressFieldErrors }
@@ -744,9 +747,9 @@ export async function chooseCustomerAddress(input: { customerId: unknown; use: u
   const row = await prisma.shippingAddress.findUnique({ where });
   const psPrint = addressPrint(before.fromPalmstreet);
 
-  if (use === null) {
+  if (use === null && !input.address) {
     if (row) await prisma.shippingAddress.update({ where, data: { useAddress: null, useChosenPs: null } });
-  } else if (use === "saved") {
+  } else if (use === "saved" && !input.address) {
     if (!row) return { ok: false, error: "No tiene dirección guardada." };
     await prisma.shippingAddress.update({ where, data: { useAddress: "saved", useChosenPs: psPrint } });
   } else if (input.address) {
@@ -764,12 +767,17 @@ export async function chooseCustomerAddress(input: { customerId: unknown; use: u
     }
     const valid = validateAddress(raw);
     if (!valid.ok) return { ok: false, error: "Revisa los campos marcados.", errors: valid.errors };
-    // Sin guardada todavía: la fila nace con esta misma (el panel no la repite).
-    if (!row) await upsertAddress({ username: ps.username, userId: ps.userId }, valid.address, "owner");
-    await prisma.shippingAddress.update({
-      where,
-      data: { ownerAddress: valid.address as unknown as Prisma.InputJsonValue, useAddress: "owner", useChosenPs: psPrint },
-    });
+    if (use === "saved") {
+      await upsertAddress({ username: ps.username, userId: ps.userId }, valid.address, "owner");
+      await prisma.shippingAddress.update({ where, data: { useAddress: "saved", useChosenPs: psPrint, fixesPalmstreetCp: null } });
+    } else {
+      // Sin guardada todavía: la fila nace con esta misma (el panel no la repite).
+      if (!row) await upsertAddress({ username: ps.username, userId: ps.userId }, valid.address, "owner");
+      await prisma.shippingAddress.update({
+        where,
+        data: { ownerAddress: valid.address as unknown as Prisma.InputJsonValue, useAddress: "owner", useChosenPs: psPrint },
+      });
+    }
   } else {
     if (!ownerAddressOf(row?.ownerAddress)) return { ok: false, error: "Escribe la dirección." };
     await prisma.shippingAddress.update({ where, data: { useAddress: "owner", useChosenPs: psPrint } });

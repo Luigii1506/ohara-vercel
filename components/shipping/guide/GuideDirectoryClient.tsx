@@ -366,6 +366,12 @@ function DirectoryRow({
             <MapPin className="h-3.5 w-3.5" />
             Corregir
           </StudioButton>
+        ) : row.palmstreet ? (
+          // Completa: igual se puede elegir otra de sus direcciones o editarla (dueño 2026-12-20).
+          <StudioButton size="sm" variant="secondary" onClick={onFix} title="Sus direcciones: elegir cuál usa la guía o editarla">
+            <MapPin className="h-3.5 w-3.5" />
+            Direcciones
+          </StudioButton>
         ) : null}
         {canAsk ? (
           <StudioButton size="sm" variant="secondary" disabled={asking} onClick={onAsk} title={`Le manda su link para que llene: ${missingText(row.destination)}`}>

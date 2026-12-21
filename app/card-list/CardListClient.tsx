@@ -1462,6 +1462,10 @@ const CardListClient = ({
     setStandardLegalOnly,
   };
   const cardQuick = useCardQuick();
+  const sortChoices = [
+    { value: "default", label: "Colección" },
+    ...sortOptions.map((option) => ({ value: option.value, label: option.label })),
+  ];
   const activeFilterChips: ActiveFilterChip[] = [
     ...(showOnlyBaseCards
       ? [{ key: "base", label: "Solo cartas base", onRemove: () => setShowOnlyBaseCards(false) }]
@@ -1498,6 +1502,16 @@ const CardListClient = ({
             className="pb-4"
             title="Cartas"
             description="Todas las cartas de One Piece TCG con sus versiones y su precio."
+            actions={
+              <OhIconButton
+                onClick={() => setShowSearchHelp(true)}
+                aria-label={t("cardList.search.helpButton")}
+                title={t("cardList.search.helpButton")}
+                className="md:hidden"
+              >
+                <HelpCircle className="h-5 w-5" aria-hidden />
+              </OhIconButton>
+            }
             meta={
               <span className="flex items-center gap-2">
                 {(isFetching || isFetchingNextPage || isCounting || isSyncing) && (
@@ -1520,7 +1534,9 @@ const CardListClient = ({
           />
             </div>
           </div>
-          {/* Esta fila se queda siempre (también al bajar): buscador · ? · Ordenar · Filtros … y las vistas a la derecha. */}
+          {/* Esta fila se queda siempre (también al bajar). Escritorio: buscador · ? · Ordenar · Filtros … vistas a la derecha.
+              Celular (dueño 2026-12-21: «hermoso y sencillo»): solo buscador ancho + Filtros; «Ordenar» va primero en la fila
+              de filtros rápidos y «?» junto al título. */}
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1 md:max-w-xl">
               <DropdownSearch
@@ -1537,18 +1553,16 @@ const CardListClient = ({
               onClick={() => setShowSearchHelp(true)}
               aria-label={t("cardList.search.helpButton")}
               title={t("cardList.search.helpButton")}
-              className="h-12 w-12"
+              className="hidden h-12 w-12 md:inline-flex"
             >
               <HelpCircle className="h-5 w-5" aria-hidden />
             </OhIconButton>
             <SortButton
-              options={[
-                { value: "default", label: "Colección" },
-                ...sortOptions.map((option) => ({ value: option.value, label: option.label })),
-              ]}
+              options={sortChoices}
               value={selectedSort || "default"}
               defaultValue="default"
               onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+              className="hidden md:inline-flex"
             />
             <FiltersButton count={activeFilterCount} onClick={() => setIsModalOpen(true)} />
             <OhSegmented
@@ -1563,7 +1577,21 @@ const CardListClient = ({
               ]}
             />
           </div>
-          <CardQuickFilters filters={cardFilterValues} canClear={anyFilter} onClearAll={clearEverything} className="mt-3" />
+          <CardQuickFilters
+            filters={cardFilterValues}
+            canClear={anyFilter}
+            onClearAll={clearEverything}
+            sort={
+              <SortButton
+                chip
+                options={sortChoices}
+                value={selectedSort || "default"}
+                defaultValue="default"
+                onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+              />
+            }
+            className="mt-3"
+          />
           <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} hideClear className="mt-3" />
         </div>
 

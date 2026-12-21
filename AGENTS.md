@@ -1500,13 +1500,17 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   «Filtros» (celular = ícono → hoja; escritorio = «Ordenar» o el orden elegido → menú con ✓). NUNCA dentro del panel,
   no cuenta en el número de «Filtros», no sale en las pastillas y «Limpiar» no lo toca. En /card-list, /proxies,
   /intercambios, /lists, la carpeta (/lists/[id]) y Cameos.
-- **Filtros importantes a la vista** (dueño 2026-12-21: «visibles los más importantes: código OP01, color… la rareza
-  también, en escritorio»; colores en menú, no pastillas sueltas): `FilterDropdown` (botón con lo elegido → menú/hoja con
-  la MISMA pieza del panel). En cartas = `CardQuickFilters`: «Código» + «Color» (siempre) + «Rareza» (solo escritorio) y
-  al final «Limpiar» (borra TODO, también lo del panel; la única forma clara de borrar en celular). Con `useCardQuick()`
-  lo que está a la vista NO sale en el panel, ni en las pastillas (`ActiveFilterChips hideClear`), ni en el número de
-  «Filtros». El panel de cartas ya no trae «Set» (dueño: no se necesita) y «Precio que se muestra» (ADMIN) va al final
-  (`after`).
+- **Filtros importantes a la vista** (dueño 2026-12-21, su lista: código, color, tipo, costo, rareza y efecto; colores en
+  menú, no pastillas sueltas): `FilterDropdown` (botón con lo elegido → menú en escritorio / hoja con «Listo» en celular,
+  con la MISMA pieza del panel). En cartas = `CardQuickFilters`: Código · Color · Tipo · Costo · Rareza · Efecto (con el
+  nombre de la carta: Blocker, Rush, On Play…; se busca también en español), iguales en celular (fila que se desliza) y
+  escritorio, + «Limpiar» (borra TODO, también lo del panel; en celular va primero). Con `useCardQuick()` lo que está a
+  la vista NO sale en el panel, ni en las pastillas (`ActiveFilterChips hideClear`), ni en el número de «Filtros». El
+  panel de cartas ya no trae «Set» (dueño: no se necesita) y «Precio que se muestra» (ADMIN) va al final (`after`).
+- **Celular en páginas de cartas** (dueño 2026-12-21: «hermoso en celular, sencillo»): arriba SOLO buscador ancho +
+  «Filtros»; «Ordenar» va primero en la fila de filtros rápidos como pastilla (`SortButton chip` en `sort` de
+  `CardQuickFilters`; el de la barra lleva `hidden md:inline-flex`) y el «?» de /card-list junto al título. La fila se
+  desliza con la orilla derecha desvanecida (máscara).
 - **Filtros de cartas** (`components/oh/cardFilters.tsx`): `CardFiltersPanel` + `CardQuickFilters` + `useCardQuick` + `cardFilterChips` +
   `countCardFilters`/`clearCardFilters`. Lo usan /card-list, /proxies e /intercambios; lo propio de la página
   («Solo cartas base», precio Market/Median) entra con `before`. `FiltersSidebar`/`MobileFiltersDrawer`

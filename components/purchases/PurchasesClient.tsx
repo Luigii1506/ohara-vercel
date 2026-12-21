@@ -15,7 +15,7 @@ import {
   btnGhost,
   btnInk,
 } from "@/components/shop/kit";
-import { DisplayTitle, Skeleton as OhSkeleton } from "@/components/oh";
+import { DisplayTitle, Skeleton as OhSkeleton, useIsDesktopNow } from "@/components/oh";
 import { cn } from "@/lib/utils";
 import { HELP } from "@/components/tienda/help";
 import type { PurchaseCard, PurchaseFolder, PurchasesResult } from "@/lib/purchases/folderPurchases";
@@ -303,6 +303,7 @@ function FolderSection({
   onOpen: (card: PurchaseCard) => void;
 }) {
   const count = `${folder.cards.length} carta${folder.cards.length === 1 ? "" : "s"}`;
+  const desktop = useIsDesktopNow();
   return (
     <section
       className="oh-rise overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs md:grid md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]"
@@ -334,23 +335,24 @@ function FolderSection({
         </Link>
       </header>
 
-      {/* Celular: renglones. */}
-      <ul className="divide-y divide-oh-border md:hidden">
-        {folder.cards.map((card, i) => (
-          <li key={card.id} className="oh-rise" style={rise(index + i)}>
-            <CardRow card={card} view={view} onOpen={() => onOpen(card)} />
-          </li>
-        ))}
-      </ul>
-
-      {/* Escritorio: cuadrícula. */}
-      <ul className="hidden grid-cols-4 gap-x-4 gap-y-5 p-6 md:grid lg:grid-cols-5">
-        {folder.cards.map((card, i) => (
-          <li key={card.id} className="oh-rise" style={rise(index + i)}>
-            <CardTile card={card} view={view} onOpen={() => onOpen(card)} />
-          </li>
-        ))}
-      </ul>
+      {/* Celular: renglones. Escritorio: cuadrícula. Solo se dibuja una (antes las dos, con imagen cada carta). */}
+      {desktop ? (
+        <ul className="hidden grid-cols-4 gap-x-4 gap-y-5 p-6 md:grid lg:grid-cols-5">
+          {folder.cards.map((card, i) => (
+            <li key={card.id} className="oh-rise" style={rise(index + i)}>
+              <CardTile card={card} view={view} onOpen={() => onOpen(card)} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul className="divide-y divide-oh-border md:hidden">
+          {folder.cards.map((card, i) => (
+            <li key={card.id} className="oh-rise" style={rise(index + i)}>
+              <CardRow card={card} view={view} onOpen={() => onOpen(card)} />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

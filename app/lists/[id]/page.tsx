@@ -125,14 +125,18 @@ const ListDetailPage = () => {
   // Modo lista/tabla (?view=table): buscar, filtrar y ordenar en tabla.
   // Va en la URL para poder compartir el link ya en modo tabla.
   // Noir & Oro: también ?view=grid (la carpeta como cuadrícula); sin ?view = páginas (carpeta) o cuadrícula (lista).
-  const viewParam = searchParams?.get("view") ?? null;
+  // Cambiar de vista es AL INSTANTE (dueño 2026-12-20: «se siente lageado»): la vista vive en el estado y la URL se
+  // cambia con history.replaceState. Con router.replace Next pedía la página al servidor (RSC) antes de cambiarla.
+  const urlView = searchParams?.get("view") ?? null;
+  const [viewParam, setViewState] = useState<string | null>(urlView);
+  useEffect(() => setViewState(urlView), [urlView]);
   const isTableView = viewParam === "table";
   const setViewParam = (value: string | null) => {
-    const next = new URLSearchParams(searchParams?.toString() ?? "");
-    if (value) next.set("view", value);
-    else next.delete("view");
-    const qs = next.toString();
-    router.replace(qs ? `?${qs}` : "?", { scroll: false });
+    setViewState(value);
+    const url = new URL(window.location.href);
+    if (value) url.searchParams.set("view", value);
+    else url.searchParams.delete("view");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   };
   const setTableView = (on: boolean) => setViewParam(on ? "table" : null);
 
@@ -713,7 +717,9 @@ const ListDetailPage = () => {
   }, [listId, viewingSnapshotId]);
 
   // Cambia entre ver un snapshot puntual (id) o el estado en vivo (null),
-  // reflejado en la URL para que sea compartible/navegable.
+  // reflejado en la URL para que sea compartible/navegable. pushState (no router.push): el snapshot lo carga el
+  // efecto de arriba en el navegador; pedirle la página al servidor solo hacía esperar (Next 14.2 sincroniza
+  // useSearchParams con pushState, y «atrás» regresa a la vista anterior).
   const goToSnapshot = (snapshotId: number | null) => {
     const url = new URL(window.location.href);
     if (snapshotId) {
@@ -721,7 +727,7 @@ const ListDetailPage = () => {
     } else {
       url.searchParams.delete("snapshot");
     }
-    router.push(`${url.pathname}${url.search}`);
+    window.history.pushState(null, "", `${url.pathname}${url.search}${url.hash}`);
   };
 
   const handleCardClick = (card: CardWithCollectionData, listCard?: { id?: number } | null) => {

@@ -229,6 +229,13 @@ export function useListClaims(listId: number | null) {
   useEffect(() => {
     if (!listId) return;
     void refresh();
+  }, [listId, refresh]);
+
+  // Cada 5 s SOLO con las ventas prendidas (2026-12-20: con «Ventas apagado» el dueño preguntaba cada 5 s por nada).
+  // Al prenderlas desde el panel, la acción regresa la vista nueva (`enabled: true`) y aquí arranca.
+  const polling = Boolean(listId && view?.enabled);
+  useEffect(() => {
+    if (!polling) return;
     const tick = window.setInterval(() => {
       if (document.visibilityState === "visible") void refresh();
     }, POLL_MS);
@@ -238,7 +245,7 @@ export function useListClaims(listId: number | null) {
       window.clearInterval(tick);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [listId, refresh]);
+  }, [polling, refresh]);
 
   /** Corre una acción y adopta la vista que devuelve. true si salió bien. */
   const run = useCallback(

@@ -29,3 +29,28 @@ export function useIsDesktop(): boolean {
 export function useCanHover(): boolean {
   return useMediaQuery("(hover: hover)", false);
 }
+
+/**
+ * ¿Escritorio? leído AL MONTAR, para listas largas que SOLO se dibujan en el navegador (datos de un fetch): así se
+ * dibuja una sola forma (tabla o tarjetas) en vez de las dos con una escondida por CSS (el doble de filas e imágenes).
+ * No usar en lo que viene del servidor (el HTML no coincidiría): ahí va `useIsDesktopAfterMount`.
+ */
+export function useIsDesktopNow(): boolean {
+  return useMediaQuery(DESKTOP_QUERY, typeof window !== "undefined" && window.matchMedia(DESKTOP_QUERY).matches);
+}
+
+/**
+ * Para listas que SÍ vienen del servidor: null hasta montar (dibuja las dos formas, igual que el HTML del servidor) y
+ * después solo la de esta pantalla.
+ */
+export function useIsDesktopAfterMount(): boolean | null {
+  const [value, setValue] = useState<boolean | null>(null);
+  useEffect(() => {
+    const media = window.matchMedia(DESKTOP_QUERY);
+    const onChange = () => setValue(media.matches);
+    onChange();
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+  return value;
+}

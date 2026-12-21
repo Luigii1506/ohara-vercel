@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Check, Copy, ExternalLink, FileQuestion, FolderOpen, Image as ImageIcon, Music, RefreshCw, Video } from "lucide-react";
 import {
   StudioBadge,
@@ -46,7 +46,6 @@ async function copyText(text: string) {
 }
 
 export default function R2FilesClient() {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const folder = r2FolderOf(params.get("carpeta")) ?? R2_FOLDERS[0];
@@ -102,9 +101,10 @@ export default function R2FilesClient() {
   }, [folder.prefix, serverQ]);
 
   const pickFolder = (prefix: string) => {
+    // replaceState (no router.replace): la lista la carga el efecto en el navegador; Next 14.2 sincroniza useSearchParams.
     const sp = new URLSearchParams(params.toString());
     sp.set("carpeta", prefix);
-    router.replace(`${pathname}?${sp}`, { scroll: false });
+    window.history.replaceState(null, "", `${pathname}?${sp}`);
     setFiles([]);
     setCursor(null);
     setQ("");

@@ -23,6 +23,7 @@ import {
   StudioTable,
 } from "@/components/studio/ui";
 import type { CustomerListItem, CustomerVip } from "@/lib/customers/profile";
+import { useIsDesktopNow } from "@/components/oh/useMedia";
 
 /**
  * /studio/clientes: cada persona una vez, con todas sus cuentas (Palmstreet,
@@ -173,6 +174,7 @@ export default function CustomersClient() {
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("recent");
   const [limit, setLimit] = useState(200);
+  const desktop = useIsDesktopNow();
 
   useEffect(() => {
     setLimit(200);
@@ -347,15 +349,19 @@ export default function CustomersClient() {
           <p className="-mb-2 text-xs tabular-nums text-st-subtle">
             {visible.length === counts.all ? `${counts.all} personas` : `${visible.length} de ${counts.all} personas`}
           </p>
-          {/* Escritorio: tabla (los números se comparan en columnas). Celular: lista. */}
-          <CustomersTable customers={visible.slice(0, limit)} />
-          <ul className="flex flex-col gap-2 md:hidden">
-            {visible.slice(0, limit).map((c) => (
-              <li key={c.id}>
-                <CustomerRow customer={c} />
-              </li>
-            ))}
-          </ul>
+          {/* Escritorio: tabla (los números se comparan en columnas). Celular: lista. Solo se dibuja una (antes las
+              dos: 200+ personas con foto, dos veces). */}
+          {desktop ? (
+            <CustomersTable customers={visible.slice(0, limit)} />
+          ) : (
+            <ul className="flex flex-col gap-2 md:hidden">
+              {visible.slice(0, limit).map((c) => (
+                <li key={c.id}>
+                  <CustomerRow customer={c} />
+                </li>
+              ))}
+            </ul>
+          )}
           {visible.length > limit ? (
             <div className="flex justify-center pt-1">
               <StudioButton variant="secondary" size="sm" onClick={() => setLimit((n) => n + 200)}>

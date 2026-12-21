@@ -1772,9 +1772,6 @@ const CardListClient = ({
                       fetchNextPage={fetchNextPage}
                       collectionCardIds={collectionCardIds}
                       addingToCollection={addingToCollection}
-                      onAddToCollection={
-                        showCollectionToggle ? handleToggleCollection : undefined
-                      }
                     />
                   )}
 
@@ -1801,9 +1798,6 @@ const CardListClient = ({
                                 imageSize={imageSize}
                                 index={globalIndex}
                                 inCollection={collectionCardIds.has(id)}
-                                onToggleCollection={
-                                  showCollectionToggle ? (event) => handleToggleCollection(id, event) : undefined
-                                }
                                 onClick={() => handleOpenCard(item, card)}
                                 onMouseEnter={() => item.src && smartPrefetch(item.src, "large", true)}
                                 onTouchStart={() => {
@@ -1871,12 +1865,12 @@ const CardListClient = ({
                           code={setTitle(item) ?? card.code}
                           price={value !== null ? formatCurrency(value, item.priceCurrency) : null}
                           tag={isBase ? null : versionTag(item.alternateArt)}
+                          rarity={item.rarity || card.rarity}
+                          block={card.regulationMark}
+                          status={standardStatus(card.code, card.regulationMark)}
                           priority={globalIndex < priorityLimit}
                           imageSize={imageSize}
                           inCollection={collectionCardIds.has(id)}
-                          onToggleCollection={
-                            showCollectionToggle ? (event) => handleToggleCollection(id, event) : undefined
-                          }
                           onClick={() => handleOpenCard(item, card)}
                           onMouseEnter={() => item.src && smartPrefetch(item.src, "large", true)}
                           onTouchStart={() => item.src && smartPrefetch(item.src, "large", true)}

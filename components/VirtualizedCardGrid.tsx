@@ -139,7 +139,7 @@ const VirtualizedCardGrid: React.FC<VirtualizedCardGridProps> = ({
     const cardWidth = (containerWidth - gapX * (columns - 1)) / columns;
     // aspect-[2.5/3.5] means width/height = 2.5/3.5, so height = width * (3.5/2.5) = width * 1.4
     const imageHeight = cardWidth * 1.4;
-    const infoSectionHeight = 58; // CardTile: nombre + precio + código apilados
+    const infoSectionHeight = 62; // CardTile: nombre (+ rareza y bloque) + precio + código apilados
     const cardHeight = imageHeight + infoSectionHeight;
     return Math.ceil(cardHeight + rowGap);
   }, [containerWidth, columns]);

@@ -4,11 +4,14 @@ import React from "react";
 import { Check, Plus } from "lucide-react";
 import LazyImage from "@/components/LazyImage";
 import { cn } from "@/lib/utils";
+import { blockLabel, rarityStyle } from "@/components/card-list/rarity";
 
 /**
  * Mosaico de carta Noir & Oro (docs/DESIGN_NOIR_ORO.md F2). Misma FORMA en celular y escritorio (solo cambia
  * de tamaño): arte con esquinas suaves, nombre, precio en mono oro y código. Escritorio: se levanta y le cruza
  * un brillo al pasar el mouse. Celular: se hunde al tocarla.
+ * Abajo a la izquierda del arte, GRANDE (dueño 2026-12-21: «que esté gritando»): la rareza con su color (C, UC, R, SR,
+ * SEC, L, P…) y el bloque en un círculo como el de la carta (1–5 o X); en rojo si ya no se juega.
  */
 
 /** Etiqueta corta de la versión (AA, Manga, SP…) para la esquina del arte. */
@@ -32,6 +35,12 @@ export type CardTileProps = {
   code?: string | null;
   price?: string | null;
   tag?: string | null;
+  /** «Common», «Super Rare»… (se pinta su sigla con su color). */
+  rarity?: string | null;
+  /** `Card.regulationMark` (99 = Block X). */
+  block?: number | null;
+  /** false = ya no se juega en Standard (rotó o está baneada): el bloque va en rojo. */
+  blockLegal?: boolean | null;
   priority?: boolean;
   imageSize?: React.ComponentProps<typeof LazyImage>["size"];
   inCollection?: boolean;
@@ -51,6 +60,9 @@ export const CardTile = React.memo(function CardTile({
   code,
   price,
   tag,
+  rarity,
+  block,
+  blockLegal,
   priority,
   imageSize,
   inCollection,
@@ -100,6 +112,7 @@ export const CardTile = React.memo(function CardTile({
             {tag}
           </span>
         ) : null}
+        <RarityBlock rarity={rarity} block={block} blockLegal={blockLegal} />
         {onToggleCollection ? (
           <button
             type="button"
@@ -130,3 +143,38 @@ export const CardTile = React.memo(function CardTile({
     </div>
   );
 });
+
+/** Rareza + bloque, abajo a la izquierda del arte. */
+function RarityBlock({ rarity, block, blockLegal }: { rarity?: string | null; block?: number | null; blockLegal?: boolean | null }) {
+  const style = rarityStyle(rarity);
+  const label = blockLabel(block);
+  if (!style && !label) return null;
+  const out = blockLegal === false;
+  return (
+    <span className="pointer-events-none absolute bottom-1.5 left-1.5 flex items-center gap-1 md:bottom-2 md:left-2 md:gap-1.5">
+      {style ? (
+        <span
+          title={style.label}
+          className={cn(
+            "flex h-6 min-w-6 items-center justify-center rounded-oh-badge px-1.5 text-xs font-black leading-none tracking-wide shadow-[0_2px_6px_rgb(0_0_0/0.45)] ring-2 ring-white md:h-7 md:min-w-7 md:px-2 md:text-[13px]",
+            style.className,
+          )}
+        >
+          {style.short}
+        </span>
+      ) : null}
+      {label ? (
+        <span
+          title={out ? `Bloque ${label} · ya no se juega en Standard` : `Bloque ${label}`}
+          className={cn(
+            "flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-black leading-none shadow-[0_2px_6px_rgb(0_0_0/0.45)] ring-2 ring-white md:h-7 md:px-2.5 md:text-[12px] md:uppercase md:tracking-wide",
+            out ? "bg-red-600 text-white" : "bg-neutral-900 text-white",
+          )}
+        >
+          <span className="hidden md:inline">Bloque&nbsp;</span>
+          {label}
+        </span>
+      ) : null}
+    </span>
+  );
+}

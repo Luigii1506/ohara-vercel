@@ -86,6 +86,7 @@ import {
   type CardFilterValues,
 } from "@/components/oh/cardFilters";
 import { CardTile, versionTag } from "@/components/card-list/CardTile";
+import { isStandardLegal } from "@/lib/cards/legality";
 import CardPreviewDialog from "@/components/deckbuilder/CardPreviewDialog";
 import VirtualizedCardGrid from "@/components/VirtualizedCardGrid";
 import {
@@ -1793,6 +1794,9 @@ const CardListClient = ({
                                 code={card.code}
                                 price={value !== null ? formatCurrency(value, item.priceCurrency) : null}
                                 tag={isAlt ? versionTag(item.alternateArt) : null}
+                                rarity={item.rarity || card.rarity}
+                                block={card.regulationMark}
+                                blockLegal={isStandardLegal(card.code, card.regulationMark)}
                                 priority={globalIndex < priorityLimit}
                                 imageSize={imageSize}
                                 index={globalIndex}

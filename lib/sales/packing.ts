@@ -18,9 +18,21 @@ export const needsPacking = (sale: { channel: PackingChannel; packedAt: string |
 export const cardsOf = (sale: { items: unknown[]; quantity?: number | null }) => sale.items.length || sale.quantity || 1;
 
 /**
- * «Por enviar» (dueño 2026-12-20, Generar guía y Clientes): SOLO lo que se empaca aquí (Mystery y Carpeta) y aún no
- * se envía, contado por CARTA, como en Empaque. Lo que compran en el stream (la tienda) NO cuenta.
+ * «Por enviar» (dueño 2026-12-20, Generar guía y Clientes): SOLO cartas de Mystery y Carpeta que siguen en «Por empacar»
+ * (como en Empaque), contadas por CARTA. Ya empacada (aunque falte enviarla) NO cuenta, ni lo del stream (la tienda).
+ * Mystery va carta por carta (`items[].packed`); Carpeta, por venta (`packedAt`).
  */
-export const toShipCards = (
-  sales: { channel: PackingChannel; shippedAt?: string | null; items: unknown[]; quantity?: number | null }[]
-) => sales.reduce((n, sale) => (tracksPacking(sale.channel) && !sale.shippedAt ? n + cardsOf(sale) : n), 0);
+export const unpackedCardsOf = (sale: {
+  channel: PackingChannel;
+  packedAt?: string | null;
+  shippedAt?: string | null;
+  items: { packed?: boolean }[];
+  quantity?: number | null;
+}) => {
+  if (!tracksPacking(sale.channel) || sale.shippedAt) return 0;
+  if (sale.channel === "mystery") return sale.items.filter((item) => !item.packed).length;
+  return sale.packedAt ? 0 : cardsOf(sale);
+};
+
+export const toPackCards = (sales: Parameters<typeof unpackedCardsOf>[0][]) =>
+  sales.reduce((n, sale) => n + unpackedCardsOf(sale), 0);

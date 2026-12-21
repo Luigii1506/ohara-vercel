@@ -42,7 +42,7 @@ import { AddressDoctorDrawer } from "@/components/shipping/guide/AddressDoctorDr
  * «Generar guía» la genera directo con lo de Mystery y Carpeta sin enviar (dueño 2026-12-20: sin preguntar qué va
  * y sin guías en curso a la vista) y «Llenar en J&T» la escribe en J&T con la extensión. Es el mismo envío del
  * tablero (lib/shipping/board.ts, `origin: "direct"`): el número de guía regresa solo. «Realizar pedido» en J&T
- * siempre lo aprieta el dueño. «Por enviar» = cartas de Mystery y Carpeta (lo del stream no cuenta).
+ * siempre lo aprieta el dueño. «Por enviar» = cartas de Mystery y Carpeta que siguen por empacar (empacadas o del stream no cuentan).
  */
 
 const API = "/api/admin/shipping/board";
@@ -337,7 +337,7 @@ function DirectoryRow({
             </StudioBadge>
           </button>
           {row.pending.count ? (
-            <StudioBadge tone="warning" title="Cartas de Mystery y Carpeta sin enviar (lo del stream no cuenta)">
+            <StudioBadge tone="warning" title="Cartas de Mystery y Carpeta que siguen por empacar (las ya empacadas y lo del stream no cuentan)">
               {row.pending.count} por enviar
             </StudioBadge>
           ) : null}

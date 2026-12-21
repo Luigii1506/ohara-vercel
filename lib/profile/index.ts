@@ -16,6 +16,7 @@ import {
   type LiveStreak,
 } from "@/lib/berries";
 import { DAILY_STREAK_BONUS, LINK_BONUS, LIVE_STREAK_BONUS, nextStreakBonus, PURCHASE_RATE } from "@/lib/berries/rules";
+import { expireIfInactive, redemptionsOf, type MyRedemption } from "@/lib/berries/rewards";
 import { existingWebCustomerId, LINK_TTL_MS, pendingLinkOf, type WebUser } from "./link";
 
 /**
@@ -74,6 +75,7 @@ export type MyProfile = {
   };
   best: ProfileCard[];
   recent: ProfilePurchase[];
+  redemptions: MyRedemption[];
 };
 
 const weekOf = (today: string, days: Set<string>) => {
@@ -117,7 +119,10 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
         })
       : Promise.resolve([]),
     linkedIdentity ? Promise.resolve(null) : pendingLinkOf(user.id),
-    customer ? loadSales(null, { customerId: customer.id, includeShipping: false }).then((r) => r.sales) : Promise.resolve([] as Sale[]),
+    // Los canjes de Berries no son compras: van aparte («Tus canjes»).
+    customer
+      ? loadSales(null, { customerId: customer.id, includeShipping: false }).then((r) => r.sales.filter((sale) => sale.channel !== "reward"))
+      : Promise.resolve([] as Sale[]),
     getVipMatcher(),
     listVips(),
     getRankingSeats().catch(() => null),
@@ -144,10 +149,12 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
     ]);
     if (live) lives = live;
   }
-  const [statement, daily, addressOk] = await Promise.all([
+  if (customer) await expireIfInactive(customer.id).catch(() => 0);
+  const [statement, daily, addressOk, redemptions] = await Promise.all([
     customer ? berryStatement(customer.id) : Promise.resolve(null),
     customer ? dailyState(customer.id) : Promise.resolve(null),
     linkedIdentity ? hasAddress(ps) : Promise.resolve(false),
+    customer ? redemptionsOf(customer.id) : Promise.resolve([] as MyRedemption[]),
   ]);
 
   // Números: todo lo comprado (cualquier fecha), en pesos.
@@ -226,6 +233,7 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
       messages: viewers.reduce((sum, v) => sum + v.messageCount, 0),
     },
     best,
+    redemptions,
     recent: valid
       .slice()
       .sort((a, b) => b.at.localeCompare(a.at))

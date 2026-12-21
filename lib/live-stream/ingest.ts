@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma";
 import { parsePrivacyCommand, setViewerOptOut } from "@/lib/live-assistant/viewers";
 import { confirmFromChat, parseShippingCode } from "@/lib/shipping/links";
 import { confirmLinkFromChat, parseAccountCode } from "@/lib/profile/link";
+import { LINK_BONUS } from "@/lib/berries/rules";
 import { parsePalmstreetFrame, parsePurchaseText } from "./palmstreet";
 import { sanitizeOrdersSnapshot, syncPlatformOrders } from "./platformOrders";
 import { bumpPolls } from "./polls";
@@ -399,12 +400,20 @@ export async function ingestLiveStreamBatch(body: IngestBody): Promise<IngestRes
     if (event.kind === "chat" && event.username) {
       const accountCode = parseAccountCode(event.text);
       if (accountCode) {
-        await confirmLinkFromChat(
-          { userId: event.userId ?? null, username: event.username, avatarUrl: clip(event.avatarUrl, 1000) },
-          accountCode
-        ).catch((error) => {
+        try {
+          const linked = await confirmLinkFromChat(
+            { userId: event.userId ?? null, username: event.username, avatarUrl: clip(event.avatarUrl, 1000) },
+            accountCode
+          );
+          // Sale en el overlay: «@x vinculó su cuenta · +200 Berries» (así el chat se entera de los Berries).
+          const token = linked ? getLiveOverlayToken() : null;
+          if (linked && token) {
+            await announceShoutout(token, { kind: "link", username: linked.username, avatarUrl: linked.avatarUrl, amount: LINK_BONUS });
+            overlayTrades = true;
+          }
+        } catch (error) {
           console.error("[live-stream] account link failed:", error);
-        });
+        }
       }
     }
 

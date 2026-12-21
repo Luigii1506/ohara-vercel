@@ -7,6 +7,7 @@ import { cancelLink, LinkError, previewLink, startLink, type WebUser } from "@/l
 import { BerryError, claimAddress, claimDaily, palmstreetAccounts, primaryKeyOf } from "@/lib/berries";
 import prisma from "@/lib/prisma";
 import { rateLimited } from "@/lib/shipping/rateLimit";
+import { redeemReward } from "@/lib/berries/rewards";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -18,6 +19,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
  *        op: link_cancel
  *        op: daily | address  → reclamar Berries
  *        op: avatar {source: google | palmstreet}
+ *        op: redeem {rewardId}    → canjear un premio de /canje
  */
 
 async function webUser(): Promise<WebUser | null> {
@@ -87,6 +89,14 @@ export async function POST(request: NextRequest) {
         if (!linked) throw new BerryError("Primero vincula tu cuenta de Palmstreet.");
         const result =
           op === "daily" ? await claimDaily(linked.customerId, linked.primary) : await claimAddress(linked.customerId, linked.ps);
+        return NextResponse.json({ ok: true, ...result }, { headers: NO_STORE });
+      }
+      case "redeem": {
+        const linked = await linkedAccounts(user.id);
+        if (!linked) throw new BerryError("Vincula tu cuenta de Palmstreet para canjear (así sabemos a quién mandárselo).");
+        const rewardId = Math.floor(Number(body.rewardId));
+        if (!Number.isFinite(rewardId) || rewardId <= 0) throw new BerryError("Elige un premio");
+        const result = await redeemReward({ customerId: linked.customerId, buyerKey: `ps:${linked.primary}`, userId: user.id, rewardId });
         return NextResponse.json({ ok: true, ...result }, { headers: NO_STORE });
       }
       case "avatar":

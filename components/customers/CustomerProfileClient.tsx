@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
+  Coins,
   Crown,
   History,
   FolderOpen,
@@ -174,6 +175,7 @@ export default function CustomerProfileClient({ refParam }: { refParam: string }
           <div className="flex flex-col gap-4 lg:sticky lg:top-4">
             <Hero profile={profile} busy={busy} act={act} onMerge={() => setMerging(true)} />
             <BirthdayCard key={`b-${profile.id}`} birthday={profile.birthday} busy={busy} act={act} />
+            {profile.berries && (profile.berries.earned || profile.berries.moves.length) ? <BerriesCard berries={profile.berries} /> : null}
             <Notes key={profile.id} initial={profile.ownerNotes ?? ""} onSave={(notes) => act({ op: "notes", notes })} />
           </div>
 
@@ -947,5 +949,47 @@ function ShippingTab({ profile }: { profile: Profile }) {
         ) : null}
       </StudioCard>
     </div>
+  );
+}
+
+/** Sus Berries (/perfil). Solo informa (la ficha no cambia nada): dar o quitar en Studio → Berries → Saldos. */
+function BerriesCard({ berries }: { berries: NonNullable<NonNullable<CustomerProfile>["berries"]> }) {
+  const fmt = (n: number) => n.toLocaleString("es-MX");
+  return (
+    <StudioCard>
+      <div className="flex items-center justify-between gap-2 border-b border-st-border-soft px-4 py-3">
+        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-st-ink">
+          <Coins className="h-4 w-4 text-st-gold-ink" /> Berries
+        </span>
+        <Link href="/studio/berries/saldos" className="text-xs font-medium text-st-subtle hover:text-st-ink">
+          Dar o quitar
+        </Link>
+      </div>
+      <div className="flex flex-col gap-3 px-4 py-3">
+        <div className="flex items-baseline gap-2">
+          <span className="text-[26px] font-semibold leading-none tabular-nums text-st-ink">{fmt(berries.balance)}</span>
+          <span className="text-xs text-st-subtle">≈ ${fmt(Math.round(berries.balance * 0.1))} MXN</span>
+          {berries.pending > 0 ? (
+            <StudioBadge tone="warning" className="ml-auto">
+              +{fmt(berries.pending)} en camino
+            </StudioBadge>
+          ) : null}
+        </div>
+        {berries.moves.length ? (
+          <ul className="flex flex-col gap-1.5">
+            {berries.moves.map((move) => (
+              <li key={move.id} className="flex items-center gap-2 text-xs">
+                <span className="min-w-0 flex-1 truncate text-st-text">{move.label}</span>
+                <span className={move.amount >= 0 ? "font-st-mono tabular-nums text-st-ok-ink" : "font-st-mono tabular-nums text-st-live-ink"}>
+                  {move.amount >= 0 ? "+" : "−"}
+                  {fmt(Math.abs(move.amount))}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <span className="text-[11px] text-st-subtle">Ganados en total: {fmt(berries.earned)}</span>
+      </div>
+    </StudioCard>
   );
 }

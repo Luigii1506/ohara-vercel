@@ -1,0 +1,778 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Coins, Gift, Package, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import BaseDrawer from "@/components/ui/BaseDrawer";
+import { berriesToMxn, formatBerries } from "@/lib/berries/rules";
+import type { OwnerRedemption, RewardRow } from "@/lib/berries/rewards";
+import { customerHref } from "@/lib/customers/links";
+import {
+  StudioBadge,
+  StudioBanner,
+  StudioButton,
+  StudioCard,
+  StudioCardBody,
+  StudioCardHeader,
+  StudioChips,
+  StudioEmpty,
+  StudioField,
+  StudioIconButton,
+  StudioInput,
+  StudioPage,
+  StudioSearchInput,
+  StudioStatStrip,
+  StudioTable,
+  StudioToolbar,
+  STUDIO_TD,
+  STUDIO_TH,
+  STUDIO_TR,
+  type StudioTone,
+} from "@/components/studio/ui";
+
+/**
+ * Studio → Berries (dueño 2026-12-21): Canjes (lo que pidieron en /canje; empacar va en Pedidos → Empaque, aquí solo se
+ * ve y se cancela), Premios (la tienda de /canje) y Saldos (quién tiene cuántos + regalar o quitar a mano).
+ */
+
+type View = "redemptions" | "rewards" | "balances";
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, { cache: "no-store", ...init });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((json as { error?: string }).error || "Algo falló");
+  return json as T;
+}
+const send = <T,>(body: Record<string, unknown>) =>
+  api<T>("/api/admin/berries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+const mxn = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
+const shortDate = (iso: string) =>
+  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })
+    .format(new Date(iso))
+    .replace(".", "");
+
+export default function BerriesStudioClient({ view }: { view: View }) {
+  return (
+    <StudioPage>
+      {view === "rewards" ? <RewardsView /> : view === "balances" ? <BalancesView /> : <RedemptionsView />}
+    </StudioPage>
+  );
+}
+
+function Avatar({ url, name }: { url: string | null; name: string }) {
+  const [broken, setBroken] = useState(false);
+  return url && !broken ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="h-7 w-7 shrink-0 rounded-full bg-st-muted object-cover" />
+  ) : (
+    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-st-muted text-xs font-semibold text-st-subtle">
+      {name.charAt(0).toUpperCase() || "?"}
+    </span>
+  );
+}
+
+function Thumb({ url, className }: { url: string | null; className?: string }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className={cn("grid shrink-0 place-items-center overflow-hidden rounded-st-sm bg-st-muted", className ?? "h-10 w-10")}>
+      {url && !broken ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" onError={() => setBroken(true)} className="h-full w-full object-contain p-1" />
+      ) : (
+        <Gift className="h-4 w-4 text-st-faint" />
+      )}
+    </span>
+  );
+}
+
+// ─── Canjes ───────────────────────────────────────────────────────────────
+
+type StageFilter = "open" | "packed" | "shipped" | "cancelled" | "all";
+const STAGE_UI: Record<OwnerRedemption["stage"], { label: string; tone: StudioTone }> = {
+  packing: { label: "Por empacar", tone: "warning" },
+  packed: { label: "Empacado", tone: "info" },
+  shipped: { label: "Enviado", tone: "success" },
+  cancelled: { label: "Cancelado", tone: "neutral" },
+};
+
+function RedemptionsView() {
+  const [rows, setRows] = useState<OwnerRedemption[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<StageFilter>("open");
+  const [cancelling, setCancelling] = useState<number | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setRows((await api<{ redemptions: OwnerRedemption[] }>("/api/admin/berries?view=redemptions")).redemptions);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo cargar");
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const count = (f: StageFilter) =>
+    (rows ?? []).filter((r) =>
+      f === "all" ? true : f === "open" ? r.stage === "packing" : f === "packed" ? r.stage === "packed" : r.stage === f,
+    ).length;
+  const shown = (rows ?? []).filter((r) =>
+    filter === "all" ? true : filter === "open" ? r.stage === "packing" : filter === "packed" ? r.stage === "packed" : r.stage === filter,
+  );
+
+  return (
+    <>
+      <StudioToolbar
+        left={
+          <StudioChips
+            label="Filtrar canjes"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "open", label: "Por empacar", count: count("open") },
+              { value: "packed", label: "Empacados", count: count("packed") },
+              { value: "shipped", label: "Enviados", count: count("shipped") },
+              { value: "cancelled", label: "Cancelados", count: count("cancelled") },
+              { value: "all", label: "Todos", count: count("all") },
+            ]}
+          />
+        }
+        right={
+          <>
+            <Link href="/studio/pedidos" className="inline-flex h-9 items-center gap-1.5 rounded-st border border-st-border bg-st-surface px-3.5 text-sm font-medium text-st-text shadow-st-xs hover:bg-st-hover">
+              <Package className="h-4 w-4" />
+              Empacar en Pedidos
+            </Link>
+            <StudioIconButton aria-label="Refrescar" onClick={() => void load()}>
+              <RefreshCw className="h-4 w-4" />
+            </StudioIconButton>
+          </>
+        }
+      />
+      {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
+      {rows && !shown.length ? (
+        <StudioCard>
+          <StudioEmpty
+            icon={Gift}
+            title={rows.length ? "Nada en este filtro" : "Aún nadie canjea"}
+            description={rows.length ? undefined : "Cuando alguien canjee un premio en /canje, sale aquí y en Pedidos → Empaque."}
+          />
+        </StudioCard>
+      ) : rows ? (
+        <StudioTable minWidth={760}>
+          <thead>
+            <tr>
+              <th className={STUDIO_TH}>Premio</th>
+              <th className={STUDIO_TH}>Cliente</th>
+              <th className={cn(STUDIO_TH, "text-right")}>Berries</th>
+              <th className={STUDIO_TH}>Cuándo</th>
+              <th className={STUDIO_TH}>Estado</th>
+              <th className={STUDIO_TH} />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr key={row.id} className={STUDIO_TR}>
+                <td className={STUDIO_TD}>
+                  <div className="flex items-center gap-2.5">
+                    <Thumb url={row.imageUrl} />
+                    <span className="font-medium text-st-ink">{row.name}</span>
+                  </div>
+                </td>
+                <td className={STUDIO_TD}>
+                  <Link href={customerHref(row.customerId)} className="flex items-center gap-2 hover:underline">
+                    <Avatar url={row.avatarUrl} name={row.customerName} />
+                    <span className="truncate text-st-text">{row.customerName}</span>
+                  </Link>
+                </td>
+                <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums")}>{formatBerries(row.cost)}</td>
+                <td className={cn(STUDIO_TD, "whitespace-nowrap text-st-subtle")}>{shortDate(row.at)}</td>
+                <td className={STUDIO_TD}>
+                  <div className="flex flex-col items-start gap-0.5">
+                    <StudioBadge tone={STAGE_UI[row.stage].tone} dot>
+                      {STAGE_UI[row.stage].label}
+                    </StudioBadge>
+                    {row.trackingNumber ? <span className="font-st-mono text-[11px] text-st-subtle">Guía {row.trackingNumber}</span> : null}
+                    {row.cancelReason ? <span className="text-[11px] text-st-subtle">{row.cancelReason}</span> : null}
+                  </div>
+                </td>
+                <td className={cn(STUDIO_TD, "text-right")}>
+                  {row.stage === "packing" || row.stage === "packed" ? (
+                    cancelling === row.id ? (
+                      <CancelForm
+                        onClose={() => setCancelling(null)}
+                        onConfirm={async (reason) => {
+                          await send({ op: "cancel_redemption", id: row.id, reason });
+                          setCancelling(null);
+                          await load();
+                        }}
+                      />
+                    ) : (
+                      <StudioButton size="sm" variant="ghost" onClick={() => setCancelling(row.id)}>
+                        Cancelar
+                      </StudioButton>
+                    )
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </StudioTable>
+      ) : (
+        <StudioCard>
+          <div className="h-40 animate-pulse bg-st-muted/50" />
+        </StudioCard>
+      )}
+    </>
+  );
+}
+
+function CancelForm({ onClose, onConfirm }: { onClose: () => void; onConfirm: (reason: string) => Promise<void> }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="ml-auto flex max-w-[320px] flex-col items-end gap-1.5">
+      <div className="flex items-center gap-1.5">
+        <StudioInput controlSize="sm" autoFocus placeholder="¿Por qué? (lo ve el cliente)" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <StudioButton
+          size="sm"
+          variant="danger"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              await onConfirm(reason);
+            } catch (e) {
+              setError(e instanceof Error ? e.message : "No se pudo");
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "…" : "Cancelar y regresar"}
+        </StudioButton>
+        <StudioIconButton size="icon-sm" variant="ghost" aria-label="No cancelar" onClick={onClose}>
+          <X className="h-4 w-4" />
+        </StudioIconButton>
+      </div>
+      {error ? <span className="text-[11px] text-st-live-ink">{error}</span> : null}
+    </div>
+  );
+}
+
+// ─── Premios ──────────────────────────────────────────────────────────────
+
+type Draft = { id?: number; name: string; description: string; imageUrl: string; cost: string; stock: string; sortOrder: string; active: boolean };
+const EMPTY: Draft = { name: "", description: "", imageUrl: "", cost: "", stock: "", sortOrder: "0", active: true };
+const draftOf = (r: RewardRow): Draft => ({
+  id: r.id,
+  name: r.name,
+  description: r.description ?? "",
+  imageUrl: r.imageUrl ?? "",
+  cost: String(r.cost),
+  stock: r.stock === null ? "" : String(r.stock),
+  sortOrder: String(r.sortOrder),
+  active: r.active,
+});
+
+function RewardsView() {
+  const [rows, setRows] = useState<RewardRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Draft | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setRows((await api<{ rewards: RewardRow[] }>("/api/admin/berries?view=rewards")).rewards);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo cargar");
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <>
+      <StudioToolbar
+        left={<span className="text-[13px] text-st-subtle">Lo que la gente puede pedir en /canje. Apagado = no sale en la tienda.</span>}
+        right={
+          <>
+            <Link href="/canje" target="_blank" className="inline-flex h-9 items-center rounded-st px-3 text-sm font-medium text-st-subtle hover:bg-st-hover hover:text-st-ink">
+              Ver /canje
+            </Link>
+            <StudioButton variant="primary" onClick={() => setEditing({ ...EMPTY })}>
+              <Plus className="h-4 w-4" />
+              Nuevo premio
+            </StudioButton>
+          </>
+        }
+      />
+      {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
+      {rows && !rows.length ? (
+        <StudioCard>
+          <StudioEmpty
+            icon={Gift}
+            title="Sin premios todavía"
+            description="Da de alta el primero: un sobre, una carta, un playmat… con su precio en Berries."
+          />
+        </StudioCard>
+      ) : rows ? (
+        <StudioTable minWidth={760}>
+          <thead>
+            <tr>
+              <th className={STUDIO_TH}>Premio</th>
+              <th className={cn(STUDIO_TH, "text-right")}>Berries</th>
+              <th className={cn(STUDIO_TH, "text-right")}>≈ MXN</th>
+              <th className={cn(STUDIO_TH, "text-right")}>Quedan</th>
+              <th className={cn(STUDIO_TH, "text-right")}>Canjeados</th>
+              <th className={STUDIO_TH}>En la tienda</th>
+              <th className={STUDIO_TH} />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id} className={cn(STUDIO_TR, "cursor-pointer")} onClick={() => setEditing(draftOf(row))}>
+                <td className={STUDIO_TD}>
+                  <div className="flex items-center gap-2.5">
+                    <Thumb url={row.imageUrl} />
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate font-medium text-st-ink">{row.name}</span>
+                      {row.description ? <span className="truncate text-xs text-st-subtle">{row.description}</span> : null}
+                    </div>
+                  </div>
+                </td>
+                <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums")}>{formatBerries(row.cost)}</td>
+                <td className={cn(STUDIO_TD, "text-right tabular-nums text-st-subtle")}>{mxn(berriesToMxn(row.cost))}</td>
+                <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums")}>{row.stock === null ? "∞" : row.stock}</td>
+                <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums")}>{row.redeemed}</td>
+                <td className={STUDIO_TD} onClick={(e) => e.stopPropagation()}>
+                  <ActiveSwitch
+                    active={row.active}
+                    onChange={async (active) => {
+                      setRows((prev) => prev?.map((r) => (r.id === row.id ? { ...r, active } : r)) ?? prev);
+                      try {
+                        await send({ op: "toggle_reward", id: row.id, active });
+                      } catch (e) {
+                        setError(e instanceof Error ? e.message : "No se pudo");
+                        await load();
+                      }
+                    }}
+                  />
+                </td>
+                <td className={cn(STUDIO_TD, "text-right")}>
+                  <StudioButton size="sm" variant="ghost" onClick={() => setEditing(draftOf(row))}>
+                    Editar
+                  </StudioButton>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </StudioTable>
+      ) : (
+        <StudioCard>
+          <div className="h-40 animate-pulse bg-st-muted/50" />
+        </StudioCard>
+      )}
+      {editing ? (
+        <RewardDrawer
+          draft={editing}
+          onClose={() => {
+            setEditing(null);
+            void load();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function ActiveSwitch({ active, onChange }: { active: boolean; onChange: (active: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={active}
+      onClick={() => onChange(!active)}
+      className={cn(
+        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+        active ? "bg-st-ok-dot" : "bg-st-border",
+      )}
+    >
+      <span className={cn("absolute h-4 w-4 rounded-full bg-st-surface shadow-st-xs transition-transform", active ? "translate-x-[18px]" : "translate-x-0.5")} />
+      <span className="sr-only">{active ? "En la tienda" : "Apagado"}</span>
+    </button>
+  );
+}
+
+/** Crear = botón «Crear premio». Editar = se guarda solo (0.8 s después de escribir). */
+function RewardDrawer({ draft, onClose }: { draft: Draft; onClose: () => void }) {
+  const [form, setForm] = useState<Draft>(draft);
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const first = useRef(true);
+  const isNew = !form.id;
+  const set = (patch: Partial<Draft>) => setForm((f) => ({ ...f, ...patch }));
+  const valid = form.name.trim().length > 0 && Number(form.cost) >= 1;
+
+  const save = useCallback(async (value: Draft) => {
+    setState("saving");
+    setError(null);
+    try {
+      const res = await send<{ reward: { id: number } }>({
+        op: "save_reward",
+        id: value.id,
+        name: value.name,
+        description: value.description,
+        imageUrl: value.imageUrl,
+        cost: value.cost,
+        stock: value.stock,
+        sortOrder: value.sortOrder,
+        active: value.active,
+      });
+      setState("saved");
+      return res.reward.id;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo guardar");
+      setState("idle");
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isNew) return;
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!valid) return;
+    const timer = window.setTimeout(() => void save(form), 800);
+    return () => window.clearTimeout(timer);
+  }, [form, isNew, valid, save]);
+
+  return (
+    <BaseDrawer isOpen onClose={onClose} desktopModal desktopMaxWidth="max-w-lg" maxHeight="90vh">
+      <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col md:max-h-[calc(85vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-2">
+          <div className="flex flex-col">
+            <h2 className="text-base font-semibold text-st-ink">{isNew ? "Nuevo premio" : form.name || "Premio"}</h2>
+            <span className="text-xs text-st-subtle">
+              {isNew ? "Sale en /canje en cuanto lo crees." : state === "saving" ? "Guardando…" : state === "saved" ? "Guardado" : "Los cambios se guardan solos."}
+            </span>
+          </div>
+          <StudioIconButton size="icon-sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
+            <X className="h-4 w-4" />
+          </StudioIconButton>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pb-5">
+          <div className="flex items-start gap-3">
+            <Thumb url={form.imageUrl.startsWith("https://") ? form.imageUrl : null} className="h-20 w-20" />
+            <StudioField label="Imagen (link https://)" hint="Copia el link en Studio → Archivos" className="flex-1">
+              <StudioInput value={form.imageUrl} onChange={(e) => set({ imageUrl: e.target.value })} placeholder="https://images.oharatcg.com/…" />
+            </StudioField>
+          </div>
+          <StudioField label="Nombre">
+            <StudioInput value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="Sobre OP13" maxLength={120} />
+          </StudioField>
+          <StudioField label="Descripción (opcional)">
+            <StudioInput value={form.description} onChange={(e) => set({ description: e.target.value })} maxLength={400} />
+          </StudioField>
+          <div className="grid grid-cols-2 gap-3">
+            <StudioField label="Cuesta (Berries)" hint={Number(form.cost) > 0 ? `≈ ${mxn(berriesToMxn(Number(form.cost)))} MXN` : undefined}>
+              <StudioInput inputMode="numeric" value={form.cost} onChange={(e) => set({ cost: e.target.value.replace(/[^\d]/g, "") })} />
+            </StudioField>
+            <StudioField label="Existencia" hint="Vacío = sin límite">
+              <StudioInput inputMode="numeric" value={form.stock} onChange={(e) => set({ stock: e.target.value.replace(/[^\d]/g, "") })} />
+            </StudioField>
+          </div>
+          <StudioField label="Orden en la tienda" hint="Menor = sale primero">
+            <StudioInput inputMode="numeric" value={form.sortOrder} onChange={(e) => set({ sortOrder: e.target.value.replace(/[^\d-]/g, "") })} />
+          </StudioField>
+          {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
+          <div className="flex items-center justify-between gap-2 pt-1">
+            {isNew ? (
+              <span />
+            ) : confirmDelete ? (
+              <div className="flex items-center gap-1.5">
+                <StudioButton
+                  size="sm"
+                  variant="danger"
+                  onClick={async () => {
+                    try {
+                      await send({ op: "delete_reward", id: form.id });
+                      onClose();
+                    } catch (e) {
+                      setError(e instanceof Error ? e.message : "No se pudo borrar");
+                      setConfirmDelete(false);
+                    }
+                  }}
+                >
+                  Sí, borrar
+                </StudioButton>
+                <StudioButton size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
+                  No
+                </StudioButton>
+              </div>
+            ) : (
+              <StudioButton size="sm" variant="danger-ghost" onClick={() => setConfirmDelete(true)}>
+                <Trash2 className="h-3.5 w-3.5" />
+                Borrar
+              </StudioButton>
+            )}
+            {isNew ? (
+              <StudioButton
+                variant="primary"
+                disabled={!valid || state === "saving"}
+                onClick={async () => {
+                  const id = await save(form);
+                  if (id) onClose();
+                }}
+              >
+                {state === "saving" ? "Creando…" : "Crear premio"}
+              </StudioButton>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </BaseDrawer>
+  );
+}
+
+// ─── Saldos ───────────────────────────────────────────────────────────────
+
+type Balances = {
+  totals: { given: number; redeemed: number; pending: number; outstanding: number };
+  rows: { customerId: number; name: string; avatarUrl: string | null; balance: number }[];
+};
+type Person = { id: number; name: string; avatarUrl: string | null; handles: string[] };
+
+function BalancesView() {
+  const [data, setData] = useState<Balances | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [target, setTarget] = useState<Person | null>(null);
+  const adjustRef = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await api<Balances>("/api/admin/berries?view=balances"));
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo cargar");
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  return (
+    <>
+      {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
+      {data ? (
+        <StudioStatStrip
+          items={[
+            { label: "Por usar", value: formatBerries(data.totals.outstanding), sub: `≈ ${mxn(berriesToMxn(data.totals.outstanding))} MXN que debes en premios`, tone: "gold" },
+            { label: "En camino", value: formatBerries(data.totals.pending), sub: "Compras de los últimos 7 días" },
+            { label: "Dados en total", value: formatBerries(data.totals.given) },
+            { label: "Canjeados", value: formatBerries(data.totals.redeemed), sub: `≈ ${mxn(berriesToMxn(data.totals.redeemed))} MXN` },
+          ]}
+        />
+      ) : null}
+
+      <div ref={adjustRef}>
+        <AdjustCard
+          target={target}
+          onTarget={setTarget}
+          onDone={async () => {
+            await load();
+          }}
+        />
+      </div>
+
+      {data && !data.rows.length ? (
+        <StudioCard>
+          <StudioEmpty icon={Coins} title="Nadie tiene Berries todavía" />
+        </StudioCard>
+      ) : data ? (
+        <StudioTable minWidth={560}>
+          <thead>
+            <tr>
+              <th className={STUDIO_TH}>#</th>
+              <th className={STUDIO_TH}>Cliente</th>
+              <th className={cn(STUDIO_TH, "text-right")}>Berries</th>
+              <th className={cn(STUDIO_TH, "text-right")}>≈ MXN</th>
+              <th className={STUDIO_TH} />
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map((row, i) => (
+              <tr key={row.customerId} className={STUDIO_TR}>
+                <td className={cn(STUDIO_TD, "w-10 font-st-mono text-st-subtle")}>{i + 1}</td>
+                <td className={STUDIO_TD}>
+                  <Link href={customerHref(row.customerId)} className="flex items-center gap-2 hover:underline">
+                    <Avatar url={row.avatarUrl} name={row.name} />
+                    <span className="truncate text-st-text">{row.name}</span>
+                  </Link>
+                </td>
+                <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums", row.balance < 0 && "text-st-live-ink")}>{formatBerries(row.balance)}</td>
+                <td className={cn(STUDIO_TD, "text-right tabular-nums text-st-subtle")}>{mxn(berriesToMxn(row.balance))}</td>
+                <td className={cn(STUDIO_TD, "text-right")}>
+                  <StudioButton
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setTarget({ id: row.customerId, name: row.name, avatarUrl: row.avatarUrl, handles: [] });
+                      adjustRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                  >
+                    Ajustar
+                  </StudioButton>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </StudioTable>
+      ) : (
+        <StudioCard>
+          <div className="h-40 animate-pulse bg-st-muted/50" />
+        </StudioCard>
+      )}
+    </>
+  );
+}
+
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/^@+/, "").toLowerCase();
+let peopleCache: Promise<Person[]> | null = null;
+const loadPeople = () =>
+  (peopleCache ??= api<{ customers: { id: number; name: string; avatarUrl: string | null; identities: { label: string; kind: string }[] }[] }>(
+    "/api/admin/customers?mode=search",
+  )
+    .then((res) =>
+      res.customers.map((c) => ({
+        id: c.id,
+        name: c.name,
+        avatarUrl: c.avatarUrl,
+        handles: c.identities.filter((i) => i.kind === "ps").map((i) => i.label),
+      })),
+    )
+    .catch((e) => {
+      peopleCache = null;
+      throw e;
+    }));
+
+function AdjustCard({ target, onTarget, onDone }: { target: Person | null; onTarget: (p: Person | null) => void; onDone: () => Promise<void> }) {
+  const [query, setQuery] = useState("");
+  const [people, setPeople] = useState<Person[] | null>(null);
+  const [amount, setAmount] = useState("");
+  const [sign, setSign] = useState<1 | -1>(1);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (query && !people) void loadPeople().then(setPeople).catch(() => setPeople([]));
+  }, [query, people]);
+
+  const matches = useMemo(() => {
+    const q = norm(query.trim());
+    if (!q || !people) return [];
+    return people.filter((p) => norm(p.name).includes(q) || p.handles.some((h) => norm(h).includes(q))).slice(0, 8);
+  }, [query, people]);
+
+  const n = Math.floor(Number(amount));
+  const ready = Boolean(target) && n > 0;
+
+  return (
+    <StudioCard>
+      <StudioCardHeader title="Dar o quitar Berries" description="Regalos, premios del live o correcciones. La razón la ve el cliente en sus movimientos." icon={Coins} />
+      <StudioCardBody className="flex flex-col gap-3">
+        {target ? (
+          <div className="flex items-center gap-2.5 rounded-st-md border border-st-gold bg-st-raised px-3 py-2">
+            <Avatar url={target.avatarUrl} name={target.name} />
+            <span className="flex-1 truncate text-sm font-medium text-st-ink">{target.name}</span>
+            <StudioIconButton size="icon-sm" variant="ghost" aria-label="Elegir a otra persona" onClick={() => onTarget(null)}>
+              <X className="h-4 w-4" />
+            </StudioIconButton>
+          </div>
+        ) : (
+          <div className="relative">
+            <StudioSearchInput value={query} onChange={setQuery} placeholder="Buscar cliente (nombre o @usuario)" />
+            {matches.length ? (
+              <ul className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-st-md border border-st-border bg-st-surface shadow-st-pop">
+                {matches.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onTarget(p);
+                        setQuery("");
+                      }}
+                      className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-st-hover"
+                    >
+                      <Avatar url={p.avatarUrl} name={p.name} />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm text-st-ink">{p.name}</span>
+                        {p.handles.length ? <span className="truncate text-xs text-st-subtle">@{p.handles.join(" · @")}</span> : null}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        )}
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex overflow-hidden rounded-st border border-st-border">
+            {([1, -1] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={sign === s}
+                onClick={() => setSign(s)}
+                className={cn("h-9 px-3 text-sm font-medium", sign === s ? "bg-st-raised text-st-ink shadow-st-xs" : "text-st-subtle hover:text-st-ink")}
+              >
+                {s > 0 ? "Dar" : "Quitar"}
+              </button>
+            ))}
+          </div>
+          <StudioInput
+            className="w-28"
+            inputMode="numeric"
+            placeholder="Berries"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ""))}
+            aria-label="Cuántos Berries"
+          />
+          <StudioInput className="min-w-[200px] flex-1" placeholder={sign > 0 ? "Regalo de Ohara" : "Ajuste de Ohara"} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={120} aria-label="Razón" />
+          <StudioButton
+            variant="primary"
+            disabled={!ready || busy}
+            onClick={async () => {
+              if (!target) return;
+              setBusy(true);
+              setMsg(null);
+              try {
+                await send({ op: "adjust", customerId: target.id, amount: sign * n, reason });
+                setMsg({ tone: "success", text: `${sign > 0 ? "Le diste" : "Le quitaste"} ${formatBerries(n)} Berries a ${target.name}` });
+                setAmount("");
+                setReason("");
+                await onDone();
+              } catch (e) {
+                setMsg({ tone: "danger", text: e instanceof Error ? e.message : "No se pudo" });
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {sign > 0 ? `Dar ${n > 0 ? formatBerries(n) : ""}` : `Quitar ${n > 0 ? formatBerries(n) : ""}`}
+          </StudioButton>
+        </div>
+        {msg ? <StudioBanner tone={msg.tone}>{msg.text}</StudioBanner> : null}
+      </StudioCardBody>
+    </StudioCard>
+  );
+}

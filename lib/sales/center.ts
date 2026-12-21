@@ -21,6 +21,7 @@ import {
  *   stream  → LiveStreamOrder de Palmstreet (producto), sin las de Mystery
  *   mystery → LiveStreamOrder con sorteos (MysteryDraw): una venta por orden, con sus cartas
  *   folder  → UserListClaim PAID de una carpeta (apartado o carrito), sin las reservas del pool
+ *   reward  → BerryRedemption ACTIVE (canje de Berries): sin monto, se empaca y envía igual
  *
  * Empacado: SaleFulfillment.packedAt (Mystery: MysteryDraw.packedAt, el mismo dato
  * que la pestaña Empaque de /studio/mystery). Enviado: SaleFulfillment.shippedAt.
@@ -28,7 +29,8 @@ import {
  * agrupa por su Cliente (lib/customers): `buyerKey` = "c:<customerId>".
  */
 
-export type SaleChannel = "stream" | "mystery" | "folder";
+/** reward = canje de Berries (lib/berries/rewards.ts): se empaca y envía como Mystery y Carpeta. */
+export type SaleChannel = "stream" | "mystery" | "folder" | "reward";
 
 export type SaleItem = {
   name: string;
@@ -82,7 +84,7 @@ export type Sale = {
   paidVia: "mercadopago" | "manual" | null;
   /** Aviso: Mystery sin carta (reembolso) o sigue en la fila del live. */
   flag: "no_card" | "in_queue" | null;
-  ref: { orderId?: number; claimId?: number; listId?: number; liveId?: string | null; drawIds?: number[] };
+  ref: { orderId?: number; claimId?: number; listId?: number; liveId?: string | null; drawIds?: number[]; redemptionId?: number };
 };
 
 export type SaleBuyer = {
@@ -149,6 +151,7 @@ export async function loadSales(
   let claimScope: Record<string, unknown> | null = null;
   let skipOrders = false;
   let skipClaims = false;
+  let redemptionScope: Record<string, unknown> | null = null;
   if (scopedCustomerId) {
     const identities = await prisma.customerIdentity.findMany({
       where: { customerId: scopedCustomerId },
@@ -186,9 +189,10 @@ export async function loadSales(
     ];
     if (claimOr.length) claimScope = { OR: claimOr };
     else skipClaims = true;
+    redemptionScope = { OR: [{ customerId: scopedCustomerId }, { buyerKey: { in: identities.map((identity) => identity.key) } }] };
   }
 
-  const [orders, claims] = await Promise.all([
+  const [orders, claims, redemptions] = await Promise.all([
     skipOrders
       ? Promise.resolve([])
       : prisma.liveStreamOrder.findMany({
@@ -241,6 +245,11 @@ export async function loadSales(
           orderBy: { closedAt: "desc" },
           take: 3000,
         }),
+    prisma.berryRedemption.findMany({
+      where: { status: "ACTIVE", ...(since ? { createdAt: { gte: since } } : {}), ...(redemptionScope ?? {}) },
+      orderBy: { createdAt: "desc" },
+      take: 3000,
+    }),
   ]);
 
   const liveOrders = orders.filter((order) => !isPlatformVoided(order));
@@ -313,6 +322,7 @@ export async function loadSales(
   const saleKeys = [
     ...liveOrders.map((order) => `${drawsByOrder.has(order.id) ? "mystery" : "stream"}:${order.id}`),
     ...claims.map((claim) => `folder:${claim.id}`),
+    ...redemptions.map((row) => `reward:${row.id}`),
   ];
   const [poolCardRows, fulfillments] = await Promise.all([
     poolCardIds.length
@@ -456,6 +466,48 @@ export async function loadSales(
     });
   }
 
+  // Canjes de Berries: el premio se empaca y se envía como cualquier venta (sin monto: lo pagó con puntos).
+  if (redemptions.length) {
+    const labels = await prisma.customerIdentity.findMany({
+      where: { key: { in: Array.from(new Set(redemptions.map((row) => row.buyerKey))) } },
+      select: { key: true, label: true, customer: { select: { avatarUrl: true } } },
+    });
+    const labelOf = new Map(labels.map((row) => [row.key, row]));
+    for (const row of redemptions) {
+      const identity = labelOf.get(row.buyerKey);
+      noteBuyer(row.buyerKey, { name: identity?.label ?? "Cliente", avatarUrl: identity?.customer.avatarUrl ?? null, contact: null }, row.createdAt);
+      const key = `reward:${row.id}`;
+      const f = fulfillment.get(key);
+      sales.push({
+        key,
+        channel: "reward",
+        buyerKey: row.buyerKey,
+        sourceBuyerKey: row.buyerKey,
+        at: row.createdAt.toISOString(),
+        title: row.name,
+        origin: "Canje de Berries",
+        quantity: 1,
+        amountMxn: null,
+        amountUsd: null,
+        imageUrl: row.imageUrl,
+        items: [{ name: row.name, code: null, imageUrl: row.imageUrl, valueMxn: null, packed: Boolean(f?.packedAt), spot: null, product: true }],
+        packedAt: f?.packedAt?.toISOString() ?? null,
+        shippedAt: f?.shippedAt?.toISOString() ?? null,
+        trackingNumber: f?.trackingNumber ?? null,
+        kind: null,
+        orderNumber: null,
+        dispatchedAt: null,
+        note: `${row.cost.toLocaleString("es-MX")} Berries`,
+        hasVideo: false,
+        spot: null,
+        condition: null,
+        paidVia: null,
+        flag: null,
+        ref: { redemptionId: row.id },
+      });
+    }
+  }
+
   sales.sort((a, b) => b.at.localeCompare(a.at));
 
   // Cliente de cada comprador (se crea la primera vez) y ventas agrupadas por cliente.
@@ -517,7 +569,7 @@ export async function loadSales(
 
 // ─── Acciones ─────────────────────────────────────────────────────────────
 
-const KEY_RE = /^(stream|mystery|folder):\d+$/;
+const KEY_RE = /^(stream|mystery|folder|reward):\d+$/;
 /** Solo para empacar: una carta de un Mystery (`draw:<MysteryDraw.id>`). */
 const DRAW_KEY_RE = /^draw:\d+$/;
 

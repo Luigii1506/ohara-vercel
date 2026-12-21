@@ -6,7 +6,7 @@
 
 export const STUDIO_HOME = "/studio/en-vivo";
 
-export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "archivos" | "historial" | "muse" | "ajustes";
+export type StudioSectionKey = "en-vivo" | "mystery" | "pedidos" | "guia" | "clientes" | "ranking" | "berries" | "archivos" | "historial" | "muse" | "ajustes";
 
 /** short: nombre corto para el celular (pestañas en la línea del encabezado). */
 export type StudioTab = { href: string; label: string; short?: string };
@@ -70,6 +70,19 @@ export const STUDIO_SECTIONS: StudioSection[] = [
   },
   // Cualquier cliente → su guía de J&T en un paso (decisión del dueño 2026-12-16).
   { key: "guia", group: "ventas", href: "/studio/guia", label: "Generar guía", hint: "Cualquier cliente del directorio → su guía de J&T" },
+  // Puntos de /perfil y premios de /canje (dueño 2026-12-21).
+  {
+    key: "berries",
+    group: "ventas",
+    href: "/studio/berries",
+    label: "Berries",
+    hint: "Canjes de premios, la tienda de /canje y quién tiene cuántos Berries",
+    tabs: [
+      { href: "/studio/berries", label: "Canjes" },
+      { href: "/studio/berries/premios", label: "Premios" },
+      { href: "/studio/berries/saldos", label: "Saldos" },
+    ],
+  },
   { key: "clientes", group: "ventas", href: "/studio/clientes", label: "Clientes", hint: "Cada persona: compras, chat, Muse, VIP y envío", mobile: true },
   { key: "historial", group: "archivo", href: "/studio/historial", label: "Historial de lives", hint: "Resumen, conversación y repetición de cada live" },
   // Lo que hay en R2: copiar el link sin buscarlo y ver qué subí dos veces (dueño 2026-12-19).

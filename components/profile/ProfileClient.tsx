@@ -39,6 +39,7 @@ import {
 } from "@/lib/berries/rules";
 import { HelpButton, HelpSheet, LoginGate, ShopShell, type HelpContent } from "@/components/shop/kit";
 import { Badge, Button, DisplayTitle, ResponsiveModal, Skeleton, StatCard } from "@/components/oh";
+import { Party, post, useCountUp, type Celebration } from "@/components/profile/kit";
 
 /**
  * /perfil (dueño 2026-12-21): mi foto, mi título (Rey / Yonko / VIP), mis Berries, cómo ganar más, mis números,
@@ -58,43 +59,6 @@ const mxn = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
 const pct = (rate: number) => `${(rate * 100).toLocaleString("es-MX", { maximumFractionDigits: 1 })} %`;
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
-async function post<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<T> {
-  const res = await fetch("/api/perfil", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((json as { error?: string }).error || "Algo falló. Intenta otra vez.");
-  return json as T;
-}
-
-/** Cifra que sube desde la anterior (sin animación si la persona la pidió así). */
-function useCountUp(target: number, ms = 900) {
-  const [value, setValue] = useState(target);
-  const from = useRef(0);
-  useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const start = from.current;
-    if (reduce || start === target) {
-      setValue(target);
-      from.current = target;
-      return;
-    }
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - t0) / ms);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setValue(Math.round(start + (target - start) * eased));
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else from.current = target;
-    };
-    raf = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(raf);
-      from.current = target;
-    };
-  }, [target, ms]);
-  return value;
-}
-
 const HELP: HelpContent = {
   title: "¿Cómo funcionan los Berries?",
   intro: `Los Berries son los puntos de Ohara: 10 Berries valen $1 MXN. Pronto los podrás canjear en la tienda.`,
@@ -111,7 +75,6 @@ const HELP: HelpContent = {
   notes: ["Si Palmstreet cancela o reembolsa una compra, se quitan sus Berries.", "Para reclamar cada día y ganar por los lives necesitas tu Palmstreet vinculado."],
 };
 
-type Celebration = { id: number; title: string; amount: number | null };
 
 export default function ProfileClient() {
   const { status } = useSession();
@@ -470,6 +433,22 @@ function BountyCard({ profile, onHelp, onDaily }: { profile: MyProfile; onHelp: 
           </Badge>
         ) : null}
       </p>
+
+      <Link
+        href="/canje"
+        className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-oh-control bg-oh-gold px-[18px] text-[15px] font-semibold text-oh-on-gold transition hover:brightness-105"
+      >
+        Canjear mis Berries
+        <ArrowRight className="h-4 w-4" aria-hidden />
+      </Link>
+      {profile.redemptions.some((r) => r.stage === "packing" || r.stage === "packed") ? (
+        <p className="mt-2 block text-center text-[13px] text-oh-subtle">
+          {(() => {
+            const n = profile.redemptions.filter((r) => r.stage === "packing" || r.stage === "packed").length;
+            return n === 1 ? "Tienes 1 premio en camino" : `Tienes ${n} premios en camino`;
+          })()}
+        </p>
+      ) : null}
 
       <div aria-hidden className="my-5 h-px bg-oh-border" />
 
@@ -1020,7 +999,7 @@ function BestCards({ cards }: { cards: MyProfile["best"] }) {
   );
 }
 
-const CHANNEL: Record<MyProfile["recent"][number]["channel"], string> = { stream: "Live", mystery: "Mystery", folder: "Carpeta" };
+const CHANNEL: Record<MyProfile["recent"][number]["channel"], string> = { stream: "Live", mystery: "Mystery", folder: "Carpeta", reward: "Canje" };
 
 function Recent({ items }: { items: MyProfile["recent"] }) {
   return (
@@ -1144,59 +1123,6 @@ function AvatarPicker({
   );
 }
 
-// ─── Festejo ──────────────────────────────────────────────────────────────
-
-const CONFETTI = ["rgb(var(--oh-gold))", "rgb(var(--oh-navy))", "#ffffff", "rgb(var(--oh-live))", "rgb(var(--oh-ok))"];
-
-function Party({ party, onDone }: { party: Celebration; onDone: () => void }) {
-  useEffect(() => {
-    const timer = window.setTimeout(onDone, 2600);
-    return () => window.clearTimeout(timer);
-  }, [onDone]);
-  const pieces = useRef(
-    Array.from({ length: 42 }, (_, i) => ({
-      left: Math.random() * 100,
-      delay: Math.random() * 0.35,
-      dur: 1.6 + Math.random() * 0.9,
-      rot: Math.random() * 360,
-      drift: (Math.random() - 0.5) * 160,
-      color: CONFETTI[i % CONFETTI.length],
-      w: 6 + Math.random() * 6,
-    })),
-  ).current;
-  return (
-    <div className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center" role="status" aria-live="polite">
-      <div className="pf-confetti absolute inset-0 overflow-hidden" aria-hidden>
-        {pieces.map((p, i) => (
-          <span
-            key={i}
-            className="absolute top-[-16px] block rounded-[2px]"
-            style={
-              {
-                left: `${p.left}%`,
-                width: p.w,
-                height: p.w * 0.45,
-                background: p.color,
-                animationDelay: `${p.delay}s`,
-                animationDuration: `${p.dur}s`,
-                "--rot": `${p.rot}deg`,
-                "--drift": `${p.drift}px`,
-              } as CSSProperties
-            }
-          />
-        ))}
-      </div>
-      <div className="pf-toast flex flex-col items-center gap-1 rounded-oh-modal bg-oh-bar px-8 py-6 text-center text-oh-on-bar shadow-oh-card">
-        {party.amount ? (
-          <span className="font-oh-display text-[44px] font-bold leading-none tabular-nums text-oh-gold">+{formatBerries(party.amount)}</span>
-        ) : null}
-        <span className="text-[13px] font-semibold uppercase tracking-[0.16em] text-oh-bar-subtle">Berries</span>
-        <span className="mt-1 text-[17px] font-semibold">{party.title}</span>
-      </div>
-    </div>
-  );
-}
-
 // ─── Piezas ───────────────────────────────────────────────────────────────
 
 function SectionHead({ id, title, subtitle, help }: { id: string; title: string; subtitle?: string; help?: ReactNode }) {
@@ -1226,24 +1152,10 @@ const PF_CSS = `
 .pf-digit { animation: pf-digit .5s var(--oh-ease) both; animation-delay: calc(var(--i, 0) * 70ms); }
 .pf-pop { animation: pf-pop .35s var(--oh-ease) both; }
 .pf-dot { animation: pf-pop .35s var(--oh-ease) both; animation-delay: calc(var(--i, 0) * 50ms + 200ms); }
-.pf-confetti span { animation-name: pf-fall; animation-timing-function: cubic-bezier(.2,.6,.4,1); animation-fill-mode: both; }
-.pf-toast { animation: pf-toast 2.6s var(--oh-ease) both; }
 @keyframes pf-flicker { 0%,100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.08) rotate(-4deg); } 60% { transform: scale(.96) rotate(3deg); } }
 @keyframes pf-digit { from { opacity: 0; transform: translateY(10px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes pf-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
-@keyframes pf-fall {
-  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
-  100% { opacity: 0; transform: translate(var(--drift), 100vh) rotate(calc(var(--rot) + 540deg)); }
-}
-@keyframes pf-toast {
-  0% { opacity: 0; transform: scale(.8) translateY(12px); }
-  12% { opacity: 1; transform: scale(1.04); }
-  20% { transform: scale(1); }
-  82% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(.96) translateY(-8px); }
-}
 @media (prefers-reduced-motion: reduce) {
   .pf-flame svg, .pf-digit, .pf-pop, .pf-dot { animation: none !important; }
-  .pf-confetti { display: none; }
 }
 `;

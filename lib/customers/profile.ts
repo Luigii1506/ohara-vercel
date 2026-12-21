@@ -5,6 +5,7 @@ import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { isVipActive, listVips, normalizeVipName, type LiveStreamVipRow } from "@/lib/live-stream/vips";
 
 import { loadSales, type Sale } from "@/lib/sales/center";
+import { berryStatement } from "@/lib/berries";
 import { platformHistoryOf } from "@/lib/palmstreet/orderExport";
 import { CustomerError, ensureCustomers, kindOf, type IdentityKind } from "./index";
 import { normalizeViewerProfile } from "@/lib/live-assistant/types";
@@ -347,6 +348,8 @@ export async function customerProfile(id: number) {
   ]);
 
   const myVips = vipsOf(vips, ps);
+  // Sus Berries (/perfil): solo para ver; dar o quitar va en Studio → Berries → Saldos.
+  const berries = await berryStatement(customer.id, new Date(), 6).catch(() => null);
   // Historial completo de Palmstreet (export de órdenes): desde antes de que Ohara leyera el live.
   const platformHistory = await platformHistoryOf(ps);
   const liveIds = Array.from(new Set(chat.map((row) => row.liveId).filter((v): v is string => Boolean(v))));
@@ -379,6 +382,7 @@ export async function customerProfile(id: number) {
     avatarUrl: customer.avatarUrl ?? viewer?.avatarUrl ?? users.find((u) => u.image)?.image ?? null,
     ownerNotes: customer.ownerNotes,
     createdAt: customer.createdAt.toISOString(),
+    berries: berries ? { balance: berries.balance, pending: berries.pending, earned: berries.earned, moves: berries.moves } : null,
     birthday:
       customer.birthMonth && customer.birthDay
         ? {

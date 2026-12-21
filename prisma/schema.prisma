@@ -2835,3 +2835,45 @@ model BerryEntry {
   @@index([customerId, createdAt])
   @@index([customerId, kind])
 }
+
+/// Premios de la tienda de canje (/canje): los da de alta el dueño en Studio → Berries.
+model BerryReward {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  imageUrl    String?
+  /// Cuántos Berries cuesta.
+  cost        Int
+  /// Cuántos quedan; null = sin límite.
+  stock       Int?
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([active, sortOrder])
+}
+
+/// Un canje: descuenta los Berries al instante (BerryEntry `redeem:<id>`) y entra a Pedidos → Empaque como venta
+/// `reward:<id>`. Cancelado = se le regresan (`refund:<id>`) y vuelve la existencia.
+model BerryRedemption {
+  id          Int       @id @default(autoincrement())
+  rewardId    Int
+  customerId  Int
+  /// Identidad con la que se agrupa en Ventas/Pedidos (Palmstreet primero; si no, la cuenta web).
+  buyerKey    String
+  userId      Int?
+  /// Copia del premio al canjear (si luego lo editas, el canje no cambia).
+  name        String
+  imageUrl    String?
+  cost        Int
+  /// ACTIVE | CANCELLED
+  status      String    @default("ACTIVE")
+  cancelledAt DateTime?
+  cancelReason String?
+  createdAt   DateTime  @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@index([buyerKey])
+}

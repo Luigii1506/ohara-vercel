@@ -295,7 +295,7 @@ export async function berryStatement(customerId: number, now = new Date(), take 
     }),
     prisma.berryEntry.findMany({ where: { customerId, kind: { in: ["link", "address"] } }, select: { kind: true } }),
   ]);
-  const earned = await prisma.berryEntry.aggregate({ where: { customerId, amount: { gt: 0 } }, _sum: { amount: true } });
+  const earned = await prisma.berryEntry.aggregate({ where: { customerId, amount: { gt: 0 }, kind: { not: "refund" } }, _sum: { amount: true } });
   return {
     balance: available._sum.amount ?? 0,
     pending: pending._sum.amount ?? 0,

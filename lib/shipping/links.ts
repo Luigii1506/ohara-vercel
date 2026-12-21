@@ -8,6 +8,8 @@ import { maskAddress } from "./mask";
 import { houseNumber, onlyNumberMissing } from "./addressDoctor";
 import { lookupPostalCode, matchColonia } from "./postal";
 import { chosenAddress, effectivePostalCode, palmstreetAddress, palmstreetFirst } from "./merge";
+import { officialPlace } from "./places";
+import { cityOf } from "./states";
 
 /**
  * Cómo llega la dirección de cada comprador:
@@ -333,6 +335,8 @@ export async function submitPersonal(token: string, raw: Record<string, unknown>
     const official = await officialColonia(valid.address.postalCode, valid.address.colonia);
     if (official === null) return { ok: false, errors: { colonia: COLONIA_NOT_OFFICIAL } };
     if (official) valid.address.colonia = official;
+    const place = await officialPlace(valid.address);
+    if (place) return { ok: false, errors: place };
     const changed = base?.source === "saved" && !sameAddress(base.address, valid.address);
     await upsertAddress(buyer, valid.address, "link", changed ? { previous: base.address } : null);
   }
@@ -510,7 +514,7 @@ async function saveExtrasAlone(buyer: Buyer, extras: ShippingExtras, verifiedBy:
       email: extras.email ?? null,
       postalCode: extras.postalCode,
       state: info.state,
-      city: info.city || info.municipality || "",
+      city: cityOf(info),
       colonia: matchColonia(info.colonias, extras.colonia) ?? extras.colonia,
       street: extras.street,
       interior: extras.interior,
@@ -599,6 +603,11 @@ export async function submitOpen(raw: Record<string, unknown>): Promise<SubmitRe
   const official = await officialColonia(target.postalCode, target.colonia);
   if (official === null) return { ok: false, errors: { colonia: COLONIA_NOT_OFFICIAL } };
   if (official) target.colonia = official;
+  // Dirección completa: estado y ciudad oficiales (del C.P. o de la lista).
+  if (!("extras" in parsed)) {
+    const place = await officialPlace(parsed.address);
+    if (place) return { ok: false, errors: place };
+  }
   const claimedUsername = String(raw.username ?? "").replace(/^@+/, "").trim().slice(0, 80);
   if (claimedUsername.length < 2) return { ok: false, errors: {}, error: "Escribe tu usuario de Palmstreet." };
 

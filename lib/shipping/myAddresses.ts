@@ -17,6 +17,7 @@ import {
   type LinkMissing,
 } from "./links";
 import { onlyNumberMissing } from "./addressDoctor";
+import { officialPlace } from "./places";
 import { addressPrint, chosenAddress, choiceOf, ownerAddressOf, palmstreetAddress, palmstreetFirst } from "./merge";
 
 /**
@@ -144,6 +145,8 @@ export async function addMyAddress(user: WebUser, raw: Record<string, unknown>):
   const official = await officialColonia(valid.address.postalCode, valid.address.colonia);
   if (official === null) return { ok: false, errors: { colonia: COLONIA_NOT_OFFICIAL } };
   if (official) valid.address.colonia = official;
+  const place = await officialPlace(valid.address);
+  if (place) return { ok: false, errors: place };
 
   const [{ fromPs }, base] = await Promise.all([rowsOf(buyer.buyerKey), baseFor(buyer.buyerKey)]);
   if (base && sameAddress(base.address, valid.address)) return { ok: true };

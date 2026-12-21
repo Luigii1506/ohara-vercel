@@ -17,22 +17,7 @@ export type PostalInfo = {
   source?: "sepomex" | "geonames";
 };
 
-/** Nombres de GeoNames → como los conoce la gente (y J&T). */
-const STATE_NAMES: Record<string, string> = {
-  "Distrito Federal": "Ciudad de México",
-  "Mexico": "Estado de México",
-  "México": "Estado de México",
-  "Coahuila de Zaragoza": "Coahuila",
-  "Michoacan de Ocampo": "Michoacán",
-  "Michoacán de Ocampo": "Michoacán",
-  "Veracruz de Ignacio de la Llave": "Veracruz",
-  "Veracruz-Llave": "Veracruz",
-  "Nuevo Leon": "Nuevo León",
-  "Queretaro": "Querétaro",
-  "Queretaro de Arteaga": "Querétaro",
-  "San Luis Potosi": "San Luis Potosí",
-  "Yucatan": "Yucatán",
-};
+import { STATE_NAMES } from "./states";
 
 export { matchColonia } from "./colonia";
 

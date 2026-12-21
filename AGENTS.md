@@ -230,6 +230,14 @@ con sesión se ve «Tienes X de Y» de su colección (`lib/master-sets/viewer.ts
 
 ---
 
+### Foto del perfil
+
+«Tu foto» en /perfil: la de Google, la de Palmstreet (si Palmstreet la manda: quien no tiene foto puesta allá llega con
+`avatar: ""`) o **«Subir mi foto»** (dueño 2026-12-21): el navegador la achica (1024 px), `POST /api/perfil/foto` la revisa
+con sharp, la recorta cuadrada a 400 px WebP y la guarda en R2 `avatars/u<id>-<aleatorio>.webp` (`lib/profile/avatar.ts`;
+freno 10/h). Queda en `Customer.avatarUrl`, la misma foto que se ve en el resto de la web (ranking, intercambios, Studio).
+Se ven en Studio → Archivos → «Fotos de perfil».
+
 ## 🗂️ Carpetas: pestañas y compartidas (`/lists`)
 
 Dueño 2026-12-20. `/lists` tiene pestañas (`?tab=`): **Mis carpetas** (todas las normales, mías y compartidas) · **Venta**

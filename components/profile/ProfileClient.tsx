@@ -12,7 +12,9 @@ import {
   Copy,
   Crown,
   Flame,
+  ImagePlus,
   Link2,
+  Loader2,
   Lock,
   MapPin,
   MessageCircle,
@@ -1077,11 +1079,37 @@ function AvatarPicker({
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const LABEL = { google: "Tu foto de Google", palmstreet: "Tu foto de Palmstreet" } as const;
+  const LABEL = { google: "Tu foto de Google", palmstreet: "Tu foto de Palmstreet", upload: "La que subiste" } as const;
+  const fileRef = useRef<HTMLInputElement>(null);
+  // La subida se ve al momento (el perfil no se vuelve a pedir).
+  const options = [
+    ...profile.avatarOptions.filter((o) => o.source !== "upload"),
+    ...(profile.avatarUrl && profile.avatarUrl.includes("/avatars/") ? [{ source: "upload" as const, url: profile.avatarUrl }] : []),
+  ];
+  const hasPalmstreet = options.some((o) => o.source === "palmstreet");
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy("upload-new");
+    setError(null);
+    try {
+      const form = new FormData();
+      form.append("file", await shrinkPhoto(file), "foto.jpg");
+      const res = await fetch("/api/perfil/foto", { method: "POST", body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "No pudimos subir tu foto.");
+      onSaved(data.avatarUrl);
+      onOpenChange(false);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No pudimos subir tu foto.");
+    } finally {
+      setBusy(null);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
   return (
     <ResponsiveModal open={open} onOpenChange={onOpenChange} title="Tu foto" description="Elige cuál quieres en tu perfil.">
       <div className="flex flex-col gap-3 pb-2">
-        {profile.avatarOptions.map((option) => {
+        {options.map((option) => {
           const current = profile.avatarUrl === option.url;
           return (
             <button
@@ -1112,9 +1140,26 @@ function AvatarPicker({
             </button>
           );
         })}
-        {profile.avatarOptions.length < 2 ? (
+        <button
+          type="button"
+          disabled={Boolean(busy)}
+          onClick={() => fileRef.current?.click()}
+          className="oh-press flex items-center gap-4 rounded-oh-card border border-dashed border-oh-border-strong bg-oh-surface p-3.5 text-left outline-none transition-colors hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-primary"
+        >
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-oh-muted text-oh-heading" aria-hidden>
+            {busy === "upload-new" ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-[15px] font-semibold text-oh-heading">{busy === "upload-new" ? "Subiendo…" : "Subir mi foto"}</span>
+            <span className="text-[13px] text-oh-subtle">JPG o PNG. La recortamos cuadrada.</span>
+          </span>
+        </button>
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
+        {!hasPalmstreet ? (
           <p className="block text-[13px] leading-relaxed text-oh-subtle">
-            {profile.linked ? "Aún no tenemos tu foto de Palmstreet: escribe en el chat del live y aparece aquí." : "Vincula tu Palmstreet para usar también tu foto de allá."}
+            {profile.linked
+              ? "Palmstreet no nos manda tu foto (¿tienes una puesta allá?). Si la pones, aparece aquí la próxima vez que escribas en el live."
+              : "Vincula tu Palmstreet para usar también tu foto de allá."}
           </p>
         ) : null}
         {error ? <p className="block text-[13px] text-oh-live">{error}</p> : null}
@@ -1159,3 +1204,20 @@ const PF_CSS = `
   .pf-flame svg, .pf-digit, .pf-pop, .pf-dot { animation: none !important; }
 }
 `;
+
+/** Achica la foto en el navegador antes de subirla (máx. 1024 px, JPG): sube rápido aunque sea de 12 MP. */
+async function shrinkPhoto(file: File): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+    return blob ?? file;
+  } catch {
+    return file;
+  }
+}

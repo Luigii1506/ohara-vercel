@@ -17,6 +17,7 @@ export const R2_FOLDERS: R2Folder[] = [
   { prefix: "videos/", label: "Videos", group: "uploads" },
   { prefix: "overlay-images/", label: "Imágenes del overlay", group: "uploads" },
   { prefix: "audio/", label: "Sonidos", group: "uploads" },
+  { prefix: "avatars/", label: "Fotos de perfil", group: "uploads" },
   { prefix: "cards/", label: "Cartas", group: "catalog", big: true },
   { prefix: "products/", label: "Productos", group: "catalog" },
   { prefix: "sets/", label: "Sets", group: "catalog" },

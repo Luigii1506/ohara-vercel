@@ -40,7 +40,7 @@ import {
   formatBerries,
 } from "@/lib/berries/rules";
 import { HelpButton, HelpSheet, LoginGate, ShopShell, type HelpContent } from "@/components/shop/kit";
-import { Badge, Button, DisplayTitle, ResponsiveModal, SectionDivider, Skeleton } from "@/components/oh";
+import { Badge, Button, DisplayTitle, ResponsiveModal, Skeleton } from "@/components/oh";
 import { Party, post, useCountUp, type Celebration } from "@/components/profile/kit";
 
 /**
@@ -1359,8 +1359,9 @@ function AvatarPicker({
 type ProfileBlock = { key: string; label: string; lead?: ReactNode; node: ReactNode };
 
 /**
- * Bandas a todo el ancho que se alternan (dueño 2026-12-21: «adiós beige»): blanca → gris azulado → blanca… Cada una
- * empieza con su `SectionDivider`. La primera va pegada a la portada (el blanco donde cuelga la tarjeta).
+ * Bandas a todo el ancho que se alternan (dueño 2026-12-21: «adiós beige»): blanca → gris azulado → blanca… El cambio de
+ * color ya separa (dueño: la cápsula «RECOMPENSAS» sobraba): en cada corte solo hay una raya fina y, al centro, un trazo
+ * dorado corto que se dibuja al llegar. La primera va pegada a la portada (el blanco donde cuelga la tarjeta).
  */
 function ProfileBands({ blocks }: { blocks: (ProfileBlock | null)[] }) {
   const shown = blocks.filter((block): block is ProfileBlock => Boolean(block));
@@ -1373,25 +1374,28 @@ function ProfileBands({ blocks }: { blocks: (ProfileBlock | null)[] }) {
   );
 }
 
-/** Una banda: aparece suave al llegar a ella (lo de adentro sube y la línea del separador se dibuja desde el centro). */
+/** Una banda: aparece suave al llegar a ella (lo de adentro sube y el trazo dorado del corte se dibuja desde el centro). */
 function RevealBand({ block, tone, first, last }: { block: ProfileBlock; tone: "page" | "band"; first: boolean; last: boolean }) {
   const [ref, shown] = useReveal<HTMLDivElement>();
   return (
-    <div className={tone === "band" ? "bg-oh-band" : "bg-oh-page"}>
+    <section
+      ref={ref}
+      data-in={shown ? "true" : "false"}
+      aria-label={block.label}
+      className={cn("pf-band relative", tone === "band" ? "bg-oh-band" : "bg-oh-page", !first && "border-t border-oh-line")}
+    >
+      {first ? null : <span data-seam aria-hidden className="absolute left-1/2 top-[-1.5px] h-[2px] w-12 -translate-x-1/2 rounded-full bg-oh-gold" />}
       <div
-        ref={ref}
-        data-in={shown ? "true" : "false"}
         className={cn(
-          "pf-band mx-auto flex max-w-7xl flex-col gap-8 px-4 md:gap-10 md:px-8",
-          first ? "pt-4 md:pt-6" : "pt-12 md:pt-16",
-          last ? "pb-24" : "pb-12 md:pb-16",
+          "pf-band-in mx-auto flex max-w-7xl flex-col gap-6 px-4 md:px-8",
+          first ? "pt-4 md:pt-6" : "pt-8 md:pt-10",
+          last ? "pb-16 md:pb-20" : "pb-8 md:pb-10",
         )}
       >
         {block.lead}
-        <SectionDivider label={block.label} on={tone} />
         {block.node}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -1429,13 +1433,13 @@ const PF_CSS = `
 /* ─── Movimiento «premium» (dueño 2026-12-21): pocas cosas, suaves, y nada con «reducir movimiento». ─── */
 
 /* Bandas: lo de adentro sube y aparece; la línea del separador se dibuja desde el centro; los .oh-rise esperan. */
-.pf-band > * { transition: opacity .7s var(--oh-ease), translate .8s var(--oh-ease); }
-.pf-band > :nth-child(2) { transition-delay: 70ms; }
-.pf-band > :nth-child(3) { transition-delay: 140ms; }
-.pf-band[data-in="false"] > * { opacity: 0; translate: 0 18px; }
+.pf-band-in > * { transition: opacity .7s var(--oh-ease), translate .8s var(--oh-ease); }
+.pf-band-in > :nth-child(2) { transition-delay: 70ms; }
+.pf-band-in > :nth-child(3) { transition-delay: 140ms; }
+.pf-band[data-in="false"] .pf-band-in > * { opacity: 0; translate: 0 18px; }
 .pf-band[data-in="false"] .oh-rise { animation-play-state: paused; }
-.pf-band [data-divider-line] { transition: scale 1.1s var(--oh-ease) .1s; }
-.pf-band[data-in="false"] [data-divider-line] { scale: 0 1; }
+.pf-band [data-seam] { transition: scale .9s var(--oh-ease) .15s; }
+.pf-band[data-in="false"] [data-seam] { scale: 0 1; }
 
 /* Portada: resplandor que se mueve muy lento. */
 .pf-glow { animation: pf-drift 22s ease-in-out infinite alternate; }
@@ -1484,7 +1488,7 @@ const PF_CSS = `
 
 @media (prefers-reduced-motion: reduce) {
   .pf-flame svg, .pf-digit, .pf-pop, .pf-dot, .pf-glow { animation: none !important; }
-  .pf-band > *, .pf-band [data-divider-line] { transition: none !important; opacity: 1 !important; translate: none !important; scale: none !important; }
+  .pf-band-in > *, .pf-band [data-seam] { transition: none !important; opacity: 1 !important; translate: none !important; scale: none !important; }
   .pf-tilt { transform: none !important; }
 }
 `;

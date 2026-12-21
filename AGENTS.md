@@ -1075,6 +1075,15 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     3. **Al comprador se le pide SOLO lo que falta**: el mensaje de «Pedir datos» dice qué (`linkAsks`, nunca sus datos) y
        si su calle ya está, el link pide solo «Número de tu casa» o «Mi casa no tiene número» (`streetNumber` →
        `houseNumber`; la calle se arma en el servidor, el comprador la ve tapada).
+  - **Aduanas** (`/studio/pedidos/aduanas`, dueño 2026-12-21: «todas mis guías ya impresas… a partir de ahí me cobran
+    impuestos»; `lib/shipping/customs.ts` `loadCustomsLog` → `GET /api/admin/shipping/board?view=customs`,
+    `components/shipping/customs/CustomsClient.tsx`): cada `Shipment` `created` (impresa / recogida / guía a mano) con lo
+    declarado (`Parcel.declared`: producto × cantidad × valor c/u, total y el texto de «Observaciones»), la dirección
+    CONGELADA con la que se mandó a J&T (`Shipment.address`), el paquete (empaque, medidas, peso masa/volumétrico/cotizado),
+    flete de J&T y sus ventas. Se ve como «Mis envíos» de Skydropx (pedido del dueño): una tarjeta por guía y el ojo abre
+    «Detalles del envío» (Rastreo · Paquetería y pago · Origen = la de la cuenta de J&T, no la tenemos · Destino · Paquete
+    · Productos · Pedido en Ohara). Cifras arriba, filtro por mes, buscador, «Exportar» = CSV (una fila por producto
+    declarado, fecha ISO) y «Copiar» = texto para el agente aduanal. Solo lectura.
   - **Paquetes** (`/studio/pedidos/paquetes`): `ShippingSettings.presets` (nombre, empaque, medidas, peso, contenido, principal).
   - **Qué lleva (aduana; se envía desde Tijuana)**: `Parcel.declared` (producto, cantidad, valor c/u en MXN). El valor lo pone
     el DUEÑO, nunca sale de lo vendido (decisión del dueño 2026-12-15): «Mis productos» (`/studio/pedidos/paquetes#productos`,

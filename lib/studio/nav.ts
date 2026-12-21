@@ -58,11 +58,12 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     group: "ventas",
     href: "/studio/pedidos",
     label: "Pedidos",
-    hint: "Empaque de Mystery y Carpeta, guías de J&T, paquetes, direcciones e intercambios",
+    hint: "Empaque de Mystery y Carpeta, guías de J&T, aduanas, paquetes, direcciones e intercambios",
     mobile: true,
     tabs: [
       { href: "/studio/pedidos", label: "Empaque" },
       { href: "/studio/pedidos/guias", label: "Envíos J&T" },
+      { href: "/studio/pedidos/aduanas", label: "Aduanas" },
       { href: "/studio/pedidos/paquetes", label: "Paquetes" },
       { href: "/studio/pedidos/envios", label: "Direcciones" },
       { href: "/studio/pedidos/intercambios", label: "Intercambios" },

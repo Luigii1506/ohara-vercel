@@ -112,7 +112,7 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
           </section>
 
           {/* ───────── Mis compras · Intercambios · Mi dirección ───────── */}
-          <section aria-label="Accesos" className="grid grid-cols-3 gap-2.5 md:gap-5">
+          <section aria-label="Accesos" className="grid grid-cols-1 gap-2.5 md:grid-cols-3 md:gap-5">
             <Shortcut
               id="compras"
               href="/compras"
@@ -302,25 +302,33 @@ function Shortcut({
   return (
     // oh-rise va afuera: su animación deja fijo «transform» y le ganaría al levantar/presionar de la tarjeta.
     <div id={id} className="oh-rise flex scroll-mt-24" style={rise(index)}>
-      <div className="oh-press oh-lift group relative flex min-h-[124px] w-full flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3 shadow-oh-xs md:min-h-[236px] md:gap-4 md:p-6">
-        <div className="flex items-start justify-between gap-1">
-          <IconTile icon={icon} className="h-10 w-10 md:h-12 md:w-12" />
-          <HelpButton
-            onClick={onHelp}
-            label={`¿Cómo funciona ${title}?`}
-            text=""
-            className="relative z-20 -mr-1.5 -mt-1.5 md:mr-0 md:mt-0"
-          />
+      {/* Celular: renglón (ícono · título + texto · ? · flecha), uno debajo de otro. md+: tarjeta en 3 columnas. */}
+      <div className="oh-press oh-lift group relative flex w-full items-center gap-3.5 rounded-2xl border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs md:min-h-[236px] md:flex-col md:items-stretch md:gap-4 md:p-6">
+        <div className="flex shrink-0 items-start justify-between gap-1 md:w-full">
+          <IconTile icon={icon} className="h-11 w-11 md:h-12 md:w-12" />
+          <HelpButton onClick={onHelp} label={`¿Cómo funciona ${title}?`} text="" className="relative z-20 hidden md:inline-flex" />
         </div>
-        <div className="mt-auto flex min-w-0 flex-col gap-1.5 md:mt-0">
+        <div className="flex min-w-0 flex-1 flex-col gap-1 md:flex-none md:gap-1.5">
           {locked ? (
             <span className="hidden md:block">
               <NeedsLogin loggedIn={false} />
             </span>
           ) : null}
-          <p className="block text-[13px] font-semibold leading-tight text-oh-ink md:font-oh-display md:text-2xl md:font-normal">{title}</p>
-          <p className="hidden text-[15px] leading-relaxed text-oh-subtle md:block">{text}</p>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold leading-tight text-oh-ink md:font-oh-display md:text-2xl md:font-normal">
+            {title}
+            {locked ? (
+              <span className="md:hidden">
+                <NeedsLogin loggedIn={false} />
+              </span>
+            ) : null}
+          </p>
+          <p className="text-[13px] leading-snug text-oh-subtle md:text-[15px] md:leading-relaxed">{text}</p>
         </div>
+        <HelpButton onClick={onHelp} label={`¿Cómo funciona ${title}?`} text="" className="relative z-20 md:hidden" />
+        <ArrowRight
+          className="h-4 w-4 shrink-0 text-oh-gold-ink transition-transform duration-300 group-hover:translate-x-1 md:hidden"
+          aria-hidden
+        />
         <span className="mt-auto hidden items-center gap-1.5 text-sm font-semibold text-oh-gold-ink md:inline-flex">
           {cta}
           <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden />
@@ -356,10 +364,21 @@ function CardImg({ card, className }: { card: { name: string; code: string; src:
 }
 
 /** Abanico de cartas (portada de carpeta / premios del Mystery). */
-function Fan({ cards, big = false }: { cards: { name: string; code: string; src: string | null }[]; big?: boolean }) {
-  const shown = cards.slice(0, 4);
+function Fan({
+  cards,
+  big = false,
+  width,
+  max = 4,
+}: {
+  cards: { name: string; code: string; src: string | null }[];
+  big?: boolean;
+  /** Ancho de cada carta en px (si no, 74 o 92 con `big`). */
+  width?: number;
+  max?: number;
+}) {
+  const shown = cards.slice(0, max);
   const mid = (shown.length - 1) / 2;
-  const w = big ? 92 : 74;
+  const w = width ?? (big ? 92 : 74);
   return (
     <div className="td-fan relative flex items-end justify-center" style={{ height: w * 1.45, width: w + (shown.length - 1) * (w * 0.42) }}>
       {shown.map((card, i) => {
@@ -391,8 +410,11 @@ function Fan({ cards, big = false }: { cards: { name: string; code: string; src:
 /**
  * Carpetas de venta. Un ADMIN además tiene el interruptor «Master sets» (dueño 2026-12-19): las carpetas de cada
  * set OP/EB con su playset (lib/tienda/masterSets.ts), que solo él ve; se piden a /api/admin al prenderlo.
- * Celular: tarjetas que se deslizan de lado («Ver todas» las pone en lista). Escritorio: cuadrícula de 3–4.
+ * Dos formas (docs/DESIGN_NOIR_ORO.md §1, dueño 2026-12-20: «está horrible, mejóralo»):
+ * celular = lista de una columna (renglón con mini portada; 4 y «Ver las N»), escritorio = cuadrícula de portadas.
  */
+const MOBILE_FOLDERS = 4;
+
 function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmin: boolean; onHelp: () => void }) {
   const [view, setView] = useState<"sale" | "master">("sale");
   const [master, setMaster] = useState<TiendaFolder[] | null>(null);
@@ -406,12 +428,9 @@ function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmi
       .catch(() => setFailed(true));
   }, [isAdmin, view, master]);
   const shown = isAdmin && view === "master" ? master : folders;
-
-  const rail = cn(
-    "gap-3 md:grid md:grid-cols-3 md:gap-5 xl:grid-cols-4",
-    expanded ? "flex flex-col" : "oh-scroll-x -mx-4 flex snap-x snap-mandatory px-4 pb-2 md:mx-0 md:overflow-visible md:px-0 md:pb-0",
-  );
-  const item = expanded ? "w-full md:w-auto" : "w-[76%] max-w-[300px] shrink-0 snap-start md:w-auto md:max-w-none";
+  // Con una sola de más se enseñan todas (un botón para esconder una sobra).
+  const collapsible = Boolean(shown && shown.length > MOBILE_FOLDERS + 1);
+  const mobileShown = shown ? (expanded || !collapsible ? shown : shown.slice(0, MOBILE_FOLDERS)) : null;
 
   return (
     <>
@@ -420,17 +439,6 @@ function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmi
         title="Carpetas a la venta"
         subtitle="Nuestras carpetas reales: elige tus cartas y paga con Mercado Pago."
         help={<HelpButton onClick={onHelp} label="¿Cómo funciona Carpetas a la venta?" />}
-        right={
-          shown && shown.length > 1 ? (
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="oh-press inline-flex h-11 items-center rounded-full px-3 text-sm font-semibold text-oh-gold-ink outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold md:hidden"
-            >
-              {expanded ? "Ver menos" : "Ver todas"}
-            </button>
-          ) : null
-        }
       />
       <div className="flex flex-col gap-5">
         {isAdmin ? (
@@ -440,6 +448,7 @@ function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmi
               value={view}
               onChange={(next) => {
                 setFailed(false);
+                setExpanded(false);
                 setView(next);
               }}
               options={[
@@ -454,18 +463,39 @@ function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmi
           failed ? (
             <p className="block text-[15px] text-oh-subtle">No se pudieron cargar los master sets. Recarga la página.</p>
           ) : (
-            <div className={rail}>
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className={cn("h-72 rounded-2xl", item)} />
-              ))}
-            </div>
+            <>
+              <div className="flex flex-col gap-3 md:hidden">
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} className="h-[120px] rounded-2xl" />
+                ))}
+              </div>
+              <div className="hidden gap-5 md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {[0, 1, 2].map((i) => (
+                  <Skeleton key={i} className="h-[360px] rounded-2xl" />
+                ))}
+              </div>
+            </>
           )
         ) : shown.length ? (
-          <div className={rail}>
-            {shown.map((folder, i) => (
-              <FolderCard key={folder.id} folder={folder} index={i} className={item} />
-            ))}
-          </div>
+          <>
+            {/* Celular: lista de una columna */}
+            <div className="flex flex-col gap-3 md:hidden">
+              {mobileShown!.map((folder, i) => (
+                <FolderRow key={folder.id} folder={folder} index={i} />
+              ))}
+              {collapsible ? (
+                <button type="button" onClick={() => setExpanded((v) => !v)} className={cn(btnGhost, "w-full")}>
+                  {expanded ? "Ver menos" : `Ver las ${shown.length} carpetas`}
+                </button>
+              ) : null}
+            </div>
+            {/* Escritorio: cuadrícula de portadas */}
+            <div className="hidden gap-5 md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {shown.map((folder, i) => (
+                <FolderTile key={folder.id} folder={folder} index={i} />
+              ))}
+            </div>
+          </>
         ) : (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-oh-border px-6 py-10 text-center">
             <IconTile icon={FolderOpen} className="h-12 w-12" />
@@ -481,36 +511,94 @@ function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmi
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-function FolderCard({ folder, index, className }: { folder: TiendaFolder; index: number; className?: string }) {
-  // El color lo elige el dueño por carpeta (dato, no diseño): solo tiñe la portada y la muestra.
-  const color = HEX.test(folder.color ?? "") ? folder.color! : null;
-  const swatch = color ?? "rgb(var(--oh-gold))";
-  const wash = color
-    ? `radial-gradient(120% 90% at 50% 110%, ${color}59, transparent 70%)`
-    : "radial-gradient(120% 90% at 50% 110%, rgb(var(--oh-gold) / .35), transparent 70%)";
+/** Color de la carpeta (lo elige el dueño: dato, no diseño) → portada tipo carpeta de verdad. Sin color = oro. */
+function folderColor(folder: TiendaFolder) {
+  return HEX.test(folder.color ?? "") ? folder.color! : "rgb(var(--oh-gold))";
+}
+
+const coverStyle = (color: string): CSSProperties => ({
+  backgroundColor: color,
+  backgroundImage: `radial-gradient(120% 90% at 85% 0%, color-mix(in srgb, ${color} 55%, white) 0%, transparent 62%), linear-gradient(165deg, ${color} 0%, color-mix(in srgb, ${color} 58%, black) 100%)`,
+});
+
+const money = (n: number, currency: string) =>
+  currency === "MXN" ? `$${Math.round(n).toLocaleString("es-MX")} MXN` : `US$${n.toFixed(2)}`;
+
+/** «60 cartas» o la línea propia de las Master Set. */
+const countOf = (folder: TiendaFolder) =>
+  folder.meta ?? `${folder.available} ${folder.available === 1 ? "carta" : "cartas"}`;
+
+/** Portada: lomo con argollas + rejilla de micas + las cartas más caras en abanico. */
+function FolderCover({ folder, size }: { folder: TiendaFolder; size: "row" | "tile" }) {
+  const tile = size === "tile";
   return (
-    <div className={cn("oh-rise flex", className)} style={rise(index)}>
-      <div className="oh-press oh-lift group relative flex w-full flex-col overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs">
-        <div
-          className="relative flex h-40 items-end justify-center overflow-hidden bg-oh-muted pb-3 md:h-44"
-          style={{ backgroundImage: wash }}
-        >
-          <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: swatch }} />
-          {folder.preview.length ? <Fan cards={folder.preview} /> : <IconTile icon={FolderOpen} className="mb-10 h-14 w-14 rounded-2xl" />}
+    <div
+      className={cn("td-cover relative isolate flex items-end justify-center overflow-hidden", tile ? "h-52 pb-5 pl-4" : "h-[104px] w-[96px] shrink-0 rounded-xl pb-2.5 pl-2")}
+      style={coverStyle(folderColor(folder))}
+    >
+      <span aria-hidden className="td-pockets absolute inset-0 -z-10" />
+      <span aria-hidden className={cn("td-spine absolute inset-y-0 left-0 flex flex-col items-center justify-evenly", tile ? "w-4" : "w-2.5")}>
+        {[0, 1, 2].map((i) => (
+          <span key={i} className={cn("td-ring rounded-full", tile ? "h-2.5 w-2.5" : "h-1.5 w-1.5")} />
+        ))}
+      </span>
+      {folder.preview.length ? (
+        <Fan cards={folder.preview} width={tile ? 92 : 38} max={tile ? 4 : 3} />
+      ) : (
+        <FolderOpen className={cn("text-white/80", tile ? "mb-12 h-12 w-12" : "mb-6 h-8 w-8")} aria-hidden />
+      )}
+    </div>
+  );
+}
+
+/** Celular: renglón (mini portada · nombre, cuántas y desde cuánto · flecha). Toda la tarjeta se toca. */
+function FolderRow({ folder, index }: { folder: TiendaFolder; index: number }) {
+  return (
+    <div className="oh-rise flex" style={rise(index)}>
+      <div className="oh-press group relative flex w-full items-center gap-3.5 rounded-2xl border border-oh-border bg-oh-surface p-2.5 pr-4 shadow-oh-xs">
+        <FolderCover folder={folder} size="row" />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <p className="line-clamp-2 font-oh-display text-[17px] font-bold leading-tight text-oh-ink">{folder.name}</p>
+          <p className="block font-oh-mono text-[12px] tabular-nums text-oh-subtle">{countOf(folder)}</p>
+          {folder.from !== null ? (
+            <p className="block text-[13px] text-oh-subtle">
+              desde <span className="font-oh-mono font-bold tabular-nums text-oh-ink">{money(folder.from, folder.currency)}</span>
+            </p>
+          ) : null}
         </div>
-        <div className="flex flex-1 flex-col gap-2 p-4 md:p-5">
-          <div className="flex min-w-0 items-center gap-2">
-            <span aria-hidden className="h-3 w-3 shrink-0 rounded-full ring-1 ring-oh-border" style={{ background: swatch }} />
-            <p className="block truncate font-oh-display text-xl leading-tight text-oh-ink">{folder.name}</p>
-          </div>
+        <ArrowRight className="h-5 w-5 shrink-0 text-oh-gold-ink" aria-hidden />
+        <StretchedLink href={`/lists/${folder.id}`} label={`Ver carpeta ${folder.name}`} />
+      </div>
+    </div>
+  );
+}
+
+/** Escritorio: portada grande + nombre, descripción y pie con «desde» y «Ver carpeta». */
+function FolderTile({ folder, index }: { folder: TiendaFolder; index: number }) {
+  return (
+    <div className="oh-rise flex" style={rise(index)}>
+      <div className="oh-press oh-lift group relative flex w-full flex-col overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs">
+        <FolderCover folder={folder} size="tile" />
+        <span className="absolute right-3 top-3 z-[1] rounded-full bg-oh-surface/90 px-2.5 py-1 font-oh-mono text-[12px] font-bold tabular-nums text-oh-ink shadow-oh-xs backdrop-blur">
+          {countOf(folder)}
+        </span>
+        <div className="flex flex-1 flex-col gap-1.5 p-5">
+          <p className="line-clamp-2 font-oh-display text-[22px] font-bold leading-[1.15] text-oh-ink">{folder.name}</p>
           {folder.description ? <p className="line-clamp-2 text-sm leading-relaxed text-oh-subtle">{folder.description}</p> : null}
-          <p className="block font-oh-mono text-[13px] tabular-nums text-oh-subtle">
-            {folder.meta ?? `${folder.available} ${folder.available === 1 ? "carta disponible" : "cartas disponibles"}`}
-          </p>
-          <span className="mt-auto inline-flex items-center gap-1.5 pt-2 text-sm font-semibold text-oh-gold-ink">
-            Ver carpeta
-            <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden />
-          </span>
+          <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+            {folder.from !== null ? (
+              <div className="flex min-w-0 flex-col">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">Desde</span>
+                <span className="font-oh-mono text-lg font-bold tabular-nums leading-tight text-oh-ink">{money(folder.from, folder.currency)}</span>
+              </div>
+            ) : (
+              <span />
+            )}
+            <span className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-oh-border px-4 text-sm font-semibold text-oh-ink transition-colors duration-200 group-hover:border-transparent group-hover:bg-oh-primary group-hover:text-oh-on-primary">
+              Ver carpeta
+              <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden />
+            </span>
+          </div>
         </div>
         <StretchedLink href={`/lists/${folder.id}`} label={`Ver carpeta ${folder.name}`} />
       </div>
@@ -719,4 +807,11 @@ const TD_CSS = `
   box-shadow: 0 0 0 1px rgb(var(--oh-gold) / .35), 0 24px 60px -24px rgb(var(--oh-gold) / .55);
 }
 @media (prefers-reduced-motion: reduce) { .td-fan-card { transition: none !important; } }
+.td-pockets {
+  opacity: .16;
+  background-image: linear-gradient(to right, rgb(255 255 255 / .9) 1px, transparent 1px), linear-gradient(to bottom, rgb(255 255 255 / .9) 1px, transparent 1px);
+  background-size: 33.34% 50%;
+}
+.td-spine { background: rgb(0 0 0 / .22); box-shadow: inset -1px 0 0 rgb(255 255 255 / .18); }
+.td-ring { background: rgb(var(--oh-surface)); box-shadow: inset 0 1px 2px rgb(0 0 0 / .45); }
 `;

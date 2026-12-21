@@ -129,6 +129,10 @@ Cada fase se prueba en celular (390 px) y escritorio (1280 px), en Marfil y en N
   mercado, productos, logs, simulador, escáner…) se quedan como están.
 - `/admin` va siempre en Marfil (`ThemeProvider paused`, el script de tema la salta y no se muestra el botón de modo):
   son herramientas internas con su estilo de siempre.
+- **/tienda → Carpetas** (dueño 2026-12-20: «está horrible»): celular = lista de una columna (`FolderRow`: mini portada,
+  nombre, cuántas cartas, «desde $X», flecha; 4 + «Ver las N» si hay 6 o más); escritorio = cuadrícula de portadas
+  (`FolderTile`). La portada (`FolderCover`) es una carpeta de verdad: color de la carpeta, lomo con argollas, rejilla de
+  micas y las cartas más caras en abanico. Accesos (Mis compras, Intercambios, Mi dirección) = renglones en celular.
 - Ojo: `app/globals.css` trae `p { all: unset }` (todo `<p>` es inline): un `<p>` con márgenes o `max-w-*` necesita `block`.
 
 - `BaseDrawer` ya es oscuro en Noche. Los ~35 lugares que lo usan y aún traen `bg-white`/`text-slate-*` adentro se

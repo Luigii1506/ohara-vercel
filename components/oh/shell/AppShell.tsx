@@ -28,6 +28,7 @@ import { useTheme, type ThemePref } from "@/components/oh/theme";
 import { IconButton, Segmented } from "@/components/oh/primitives";
 import { Sheet } from "@/components/oh/overlays";
 import { ADMIN_NAV, MORE_NAV, PRIMARY_NAV, SOCIAL_LINKS, isActive } from "@/components/oh/shell/nav";
+import { OharaLogo } from "@/components/oh/OharaLogo";
 
 /**
  * Marco de la web pública (docs/DESIGN_NOIR_ORO.md F1). Dos versiones:
@@ -38,10 +39,10 @@ import { ADMIN_NAV, MORE_NAV, PRIMARY_NAV, SOCIAL_LINKS, isActive } from "@/comp
 
 const NAV_ICON = { "card-list": Layers, lists: Folder, tienda: Store, proxies: Copy } as const;
 
-function Wordmark({ className }: { className?: string }) {
+function Wordmark({ className, size }: { className?: string; size?: "sm" }) {
   return (
-    <Link href="/card-list" aria-label="Ohara TCG, inicio" className={cn("oh-press shrink-0 font-oh-display text-[22px] font-semibold tracking-[0.14em] text-oh-ink", className)}>
-      OHARA<span className="text-oh-gold-ink">.</span>
+    <Link href="/card-list" aria-label="Ohara TCG, inicio" className={cn("oh-press flex shrink-0 items-center text-oh-ink", className)}>
+      <OharaLogo label={null} className={size === "sm" ? "h-[18px]" : "h-[22px]"} />
     </Link>
   );
 }
@@ -296,7 +297,7 @@ function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => 
   const { userId, loading } = useUser();
   return (
     <header className="sticky top-0 z-40 flex shrink-0 items-center justify-between border-b border-oh-border/70 bg-oh-bg/85 px-4 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] backdrop-blur-xl md:hidden">
-      <Wordmark className="text-xl" />
+      <Wordmark size="sm" />
       <div className="flex items-center gap-2">
         <ThemeIconButton size="sm" />
         {loading ? (

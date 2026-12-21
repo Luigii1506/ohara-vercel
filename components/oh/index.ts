@@ -3,4 +3,5 @@ export * from "@/components/oh/primitives";
 export * from "@/components/oh/overlays";
 export * from "@/components/oh/useMedia";
 export * from "@/components/oh/filters";
+export * from "@/components/oh/OharaLogo";
 export { ThemeProvider, useTheme, THEME_SCRIPT, type ThemePref, type ThemeMode } from "@/components/oh/theme";

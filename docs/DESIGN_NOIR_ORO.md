@@ -75,6 +75,9 @@ Tinta = acción en claro, oro = acción en oscuro. Los colores de estado siempre
 - **Space Mono** para códigos de carta (OP12-041), precios y cantidades, con `tabular-nums`. `font-oh-mono` (pesos 400/700:
   `font-medium` se ve 400 y `font-semibold` 700).
 - Se cargan en `app/layout.tsx` (`--font-oh-display`, `--font-oh-sans`, `--font-oh-mono`); Studio sigue en Geist.
+- **Logo**: SIEMPRE el de siempre (`public/assets/images/LOGO_OHARA.svg`, el «⊗HARA»; dueño 2026-12-20), con
+  `<OharaLogo />` (`components/oh/OharaLogo.tsx`: máscara pintada con el color del texto, sirve en Marfil y Noche). Nunca
+  «OHARA.» escrito con letra.
 - Tamaños celular: texto 15–16 px, secundarios 13–14 px, mínimo 12 px (códigos). Inputs ≥ 16 px (iOS no hace zoom).
 
 ## 4. Forma

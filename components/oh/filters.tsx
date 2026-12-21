@@ -73,6 +73,7 @@ export function SortButton<T extends string>({
   value,
   onChange,
   defaultValue,
+  chip,
   className,
 }: {
   options: { value: T; label: string }[];
@@ -80,10 +81,32 @@ export function SortButton<T extends string>({
   onChange: (value: T) => void;
   /** El orden de siempre: con él el botón dice solo «Ordenar». */
   defaultValue?: T;
+  /** Como pastilla (h-10), para ir en la fila de `CardQuickFilters` en celular. */
+  chip?: boolean;
   className?: string;
 }) {
   const current = options.find((option) => option.value === value);
   const changed = defaultValue !== undefined && value !== defaultValue;
+  const text = changed && current ? current.label : "Ordenar";
+  if (chip) {
+    return (
+      <ActionMenu
+        title="Ordenar por"
+        items={options.map((option) => ({
+          label: option.label,
+          selected: option.value === value,
+          onSelect: () => onChange(option.value),
+        }))}
+        trigger={
+          <Chip active={changed} aria-label={current ? `Ordenar: ${current.label}` : "Ordenar"} className={className}>
+            <ArrowUpDown className="h-4 w-4" aria-hidden />
+            <span className="max-w-[130px] truncate">{text}</span>
+            <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden />
+          </Chip>
+        }
+      />
+    );
+  }
   return (
     <ActionMenu
       title="Ordenar por"
@@ -101,7 +124,7 @@ export function SortButton<T extends string>({
           className={cn("h-12 w-12 shrink-0 px-0 md:w-auto md:max-w-[240px] md:px-4", className)}
         >
           <ArrowUpDown className="h-[18px] w-[18px] shrink-0 md:h-4 md:w-4" aria-hidden />
-          <span className="hidden truncate md:inline">{changed && current ? current.label : "Ordenar"}</span>
+          <span className="hidden truncate md:inline">{text}</span>
         </Button>
       }
     />

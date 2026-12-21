@@ -235,6 +235,7 @@ export default function TransferCatalog({
           onOpenFilters={() => setFiltersOpen(true)}
           sort={
             <SortButton
+              className="hidden md:inline-flex"
               options={SORT_OPTIONS.map((option) => ({ value: option.value || "default", label: option.label }))}
               value={selectedSort || "default"}
               defaultValue="default"
@@ -242,7 +243,20 @@ export default function TransferCatalog({
             />
           }
         />
-        <CardQuickFilters filters={filterValues} canClear={anyFilter} onClearAll={clearEverything} />
+        <CardQuickFilters
+          filters={filterValues}
+          canClear={anyFilter}
+          onClearAll={clearEverything}
+          sort={
+            <SortButton
+              chip
+              options={SORT_OPTIONS.map((option) => ({ value: option.value || "default", label: option.label }))}
+              value={selectedSort || "default"}
+              defaultValue="default"
+              onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+            />
+          }
+        />
         <ActiveFilterChips chips={activeChips} onClearAll={clearEverything} hideClear />
         <p className="text-[13px] text-oh-subtle">
           {typeof total === "number" ? (

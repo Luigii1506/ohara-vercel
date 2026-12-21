@@ -678,6 +678,7 @@ const ProxiesBuilder = ({
                 onOpenFilters={() => setIsFilterDrawerOpen(true)}
                 sort={
                   <SortButton
+                    className="hidden md:inline-flex"
                     options={[{ value: "default", label: "Colección" }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
                     value={selectedSort || "default"}
                     defaultValue="default"
@@ -686,7 +687,20 @@ const ProxiesBuilder = ({
                 }
                 className="md:max-w-2xl"
               />
-              <CardQuickFilters filters={filterValues} canClear={anyFilter} onClearAll={clearFilters} />
+              <CardQuickFilters
+                filters={filterValues}
+                canClear={anyFilter}
+                onClearAll={clearFilters}
+                sort={
+                  <SortButton
+                    chip
+                    options={[{ value: "default", label: "Colección" }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
+                    value={selectedSort || "default"}
+                    defaultValue="default"
+                    onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+                  />
+                }
+              />
               <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} hideClear />
               <div className="flex flex-col gap-0.5 text-[13px] text-oh-subtle md:flex-row md:items-center md:justify-between md:gap-3">
                 <span className="tabular-nums">

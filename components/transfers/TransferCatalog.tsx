@@ -144,7 +144,7 @@ export default function TransferCatalog({
     region,
   ]);
 
-  const { cards, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isFetching } = usePaginatedCards(filters, {
+  const { cards, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = usePaginatedCards(filters, {
     limit: PAGE_SIZE,
   });
   const { data: countData } = useCardsCount(filters);
@@ -258,14 +258,6 @@ export default function TransferCatalog({
           }
         />
         <ActiveFilterChips chips={activeChips} onClearAll={clearEverything} hideClear />
-        <p className="text-[13px] text-oh-subtle">
-          {typeof total === "number" ? (
-            <span className="tabular-nums">{total.toLocaleString("es-MX")} cartas</span>
-          ) : (
-            "Cargando cartas…"
-          )}
-          {isFetching && !isLoading ? <Loader2 className="ml-1.5 inline h-3 w-3 animate-spin" aria-hidden /> : null}
-        </p>
       </div>
 
       {isLoading && !tiles.length ? (

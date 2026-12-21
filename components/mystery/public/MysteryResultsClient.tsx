@@ -165,7 +165,7 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
       </ShopHero>
 
       {pool ? (
-        <main className="relative mx-auto max-w-7xl px-4 pb-24 md:px-8">
+        <main className="relative mx-auto max-w-7xl px-4 pb-24 pt-8 md:px-8 md:pt-10">
           {/* ───────── Pools: hoja en celular, fila de píldoras en escritorio ───────── */}
           {data.pools.length > 1 ? (
             <section className="mb-8" aria-label="Pools">
@@ -221,11 +221,11 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
                         loadingPool && loadingPool !== p.id && "opacity-60",
                       )}
                     >
-                      <span className={cn("text-[11px] font-semibold uppercase tracking-[0.14em]", active ? "text-oh-gold-ink/80" : "text-oh-subtle")}>
+                      <span className={cn("text-[11px] font-semibold uppercase tracking-[0.14em]", active ? "text-oh-on-primary/75" : "text-oh-subtle")}>
                         {i === 0 ? "Más reciente" : dateLabel(p.startedAt)}
                       </span>
                       <span className="text-[15px] font-semibold leading-tight">{p.name}</span>
-                      <span className={cn("text-xs", active ? "text-oh-gold-ink/80" : "text-oh-subtle")}>
+                      <span className={cn("text-xs", active ? "text-oh-on-primary/75" : "text-oh-subtle")}>
                         {i === 0 ? `${dateLabel(p.startedAt)} · ` : ""}
                         <span className="font-oh-mono tabular-nums">{p.packs}</span> sobre{p.packs === 1 ? "" : "s"}
                         {loadingPool === p.id ? " · cargando…" : ""}

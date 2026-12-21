@@ -1082,7 +1082,7 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
     CONGELADA con la que se mandó a J&T (`Shipment.address`), el paquete (empaque, medidas, peso masa/volumétrico/cotizado),
     flete de J&T y sus ventas. Se ve como «Mis envíos» de Skydropx (pedido del dueño): una tarjeta por guía y el ojo abre
     «Detalles del envío» (Rastreo · Paquetería y pago · Origen = la de la cuenta de J&T, no la tenemos · Destino · Paquete
-    · Productos · Pedido en Ohara). Cifras arriba, filtro por mes, buscador, «Exportar» = CSV (una fila por producto
+    · Productos; sin «Pedido en Ohara», dueño 2026-12-21). Cifras arriba, filtro por mes, buscador, «Exportar» = CSV (una fila por producto
     declarado, fecha ISO) y «Copiar» = texto para el agente aduanal. Solo lectura.
   - **Paquetes** (`/studio/pedidos/paquetes`): `ShippingSettings.presets` (nombre, empaque, medidas, peso, contenido, principal).
   - **Qué lleva (aduana; se envía desde Tijuana)**: `Parcel.declared` (producto, cantidad, valor c/u en MXN). El valor lo pone

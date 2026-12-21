@@ -18,9 +18,68 @@ import { matchColonia, typoColonia } from "./colonia";
  * (`fixesPalmstreetCp`). Los que buscan colonias del catálogo deben usar este, no el del snapshot.
  */
 export const effectivePostalCode = (snapshotCp: string, saved: AddressInput | null | undefined) =>
-  saved?.fixesPalmstreetCp && saved.fixesPalmstreetCp === snapshotCp ? saved.postalCode : snapshotCp;
+  chosenAddress(saved ?? null)?.postalCode ??
+  (saved?.fixesPalmstreetCp && saved.fixesPalmstreetCp === snapshotCp ? saved.postalCode : snapshotCp);
+
+// ─── Dirección elegida por el dueño ─────────────────────────────────────────
+/**
+ * Varias direcciones por cliente, UNA para la guía (dueño 2026-12-20, caso Ruisu: se mudó a Acapulco y Palmstreet
+ * sigue con la de Tampico en todos sus pedidos). Hasta 3: la de Palmstreet, la que llenó (link/formulario = la fila
+ * guardada) y la que escribió el dueño (`ownerAddress`). Sin elegir = automático (Palmstreet manda, como siempre).
+ * La elegida va COMPLETA; teléfono, correo y nombre vacíos se toman de las otras.
+ */
+export type AddressChoice = "saved" | "owner";
+export const choiceOf = (saved: AddressInput | null | undefined): AddressChoice | null =>
+  saved?.useAddress === "saved" || saved?.useAddress === "owner" ? saved.useAddress : null;
+
+const textOf = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
+/** `ShippingAddress.ownerAddress` (JSON) → dirección, o null si no tiene lo mínimo (calle y C.P.). */
+export function ownerAddressOf(json: unknown): AddressInput | null {
+  if (!json || typeof json !== "object") return null;
+  const raw = json as Record<string, unknown>;
+  const address: AddressInput = {
+    recipientName: textOf(raw.recipientName, LIMITS.recipientName),
+    phone: textOf(raw.phone, 10),
+    email: textOf(raw.email, LIMITS.email) || null,
+    postalCode: textOf(raw.postalCode, 5),
+    state: textOf(raw.state, LIMITS.state),
+    city: textOf(raw.city, LIMITS.city),
+    colonia: textOf(raw.colonia, LIMITS.colonia),
+    street: textOf(raw.street, LIMITS.street),
+    interior: textOf(raw.interior, LIMITS.interior) || null,
+    references: textOf(raw.references, LIMITS.references) || null,
+  };
+  return address.street && /^\d{5}$/.test(address.postalCode) ? address : null;
+}
+
+/** La dirección que eligió el dueño, completa; null = automático (o la elegida ya no existe). */
+export function chosenAddress(saved: AddressInput | null, snapshot?: AddressInput | null): AddressInput | null {
+  const use = choiceOf(saved);
+  if (!saved || !use) return null;
+  const base = use === "owner" ? ownerAddressOf(saved.ownerAddress) : saved;
+  if (!base) return null;
+  return {
+    recipientName: base.recipientName || saved.recipientName || snapshot?.recipientName || "",
+    phone: base.phone || saved.phone || snapshot?.phone || "",
+    email: base.email || saved.email || null,
+    postalCode: base.postalCode,
+    state: base.state,
+    city: base.city,
+    colonia: base.colonia,
+    street: base.street,
+    interior: base.interior ?? null,
+    references: base.references ?? null,
+  };
+}
+
+/** Huella de una dirección (calle, interior, colonia, C.P.): para saber si Palmstreet cambió desde que el dueño eligió. */
+export const addressPrint = (address: AddressInput | null | undefined) =>
+  address ? [address.postalCode, address.colonia, address.street, address.interior].map((t) => plainKey(t)).join("|") : null;
 
 export function palmstreetFirst(snapshot: AddressInput, saved: AddressInput | null, catalog: string[] = []): AddressInput {
+  // El dueño eligió otra dirección (la que llenó o la que escribió): va completa, Palmstreet solo rellena nombre/teléfono.
+  const chosen = chosenAddress(saved, snapshot);
+  if (chosen) return { ...chosen, colonia: typoColonia(catalog, chosen.colonia) ?? chosen.colonia };
   // El dueño corrigió el C.P. de Palmstreet: C.P., estado, ciudad y colonia los guardados (el resto, igual).
   if (saved && effectivePostalCode(snapshot.postalCode, saved) !== snapshot.postalCode) {
     const merged = palmstreetFirst({ ...snapshot, postalCode: saved.postalCode, state: saved.state, city: saved.city, colonia: saved.colonia }, { ...saved, fixesPalmstreetCp: null }, catalog);

@@ -2221,6 +2221,14 @@ model ShippingAddress {
   /// Mientras Palmstreet siga diciendo ESTE C.P., mandan el C.P., estado, ciudad y colonia guardados
   /// (lib/shipping/merge.ts). Si Palmstreet cambia (lo corrigió o se mudó), deja de aplicar solo.
   fixesPalmstreetCp String?
+  /// Una dirección que escribió el dueño APARTE de la guardada (dueño 2026-12-20, caso Ruisu: se mudó y Palmstreet
+  /// sigue con la vieja). Forma de AddressInput; teléfono/correo vacíos = los de la guardada o Palmstreet.
+  ownerAddress  Json?
+  /// Cuál usa la guía, COMPLETA (calle, C.P., colonia…): null = automático (Palmstreet manda, lib/shipping/merge.ts) ·
+  /// "saved" = esta fila (la que llenó) · "owner" = ownerAddress. Solo el dueño la elige.
+  useAddress    String?
+  /// Huella de la dirección de Palmstreet cuando el dueño eligió: si Palmstreet cambia, el panel avisa (no cambia sola).
+  useChosenPs   String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

@@ -32,6 +32,10 @@ export type AddressInput = {
   references?: string | null;
   /** Solo de una guardada: el C.P. de Palmstreet que el dueño corrigió (ver ShippingAddress.fixesPalmstreetCp). */
   fixesPalmstreetCp?: string | null;
+  /** Solo de una guardada: cuál dirección eligió el dueño (ShippingAddress.useAddress; ver lib/shipping/merge.ts `chosenAddress`). */
+  useAddress?: string | null;
+  /** Solo de una guardada: la que escribió el dueño aparte (ShippingAddress.ownerAddress). */
+  ownerAddress?: unknown;
 };
 
 export type AddressFieldErrors = Partial<Record<keyof AddressInput, string>>;

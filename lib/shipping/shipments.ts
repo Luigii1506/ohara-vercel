@@ -17,6 +17,7 @@ import {
   type ParcelPreset,
 } from "./address";
 import { buyerKeyOf, pendingDrafts, pickAddress, PLATFORM } from "./links";
+import { chosenAddress } from "./merge";
 
 /**
  * Guías: junta las compras de un comprador en un live, con su dirección y el
@@ -301,7 +302,7 @@ export async function prepareGuide(input: {
   }
 
   const parcel = await buildParcel(input.presetKey, input.parcel);
-  const snapshot = pickAddress(address) as AddressInput;
+  const snapshot = chosenAddress(pickAddress(address) as AddressInput) ?? (pickAddress(address) as AddressInput);
   const orderIds = orders.map((r) => r.id);
 
   const existing = await prisma.shipment.findFirst({

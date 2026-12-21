@@ -2,7 +2,7 @@
 
 import React, { forwardRef } from "react";
 import { useUser } from "@/app/context/UserContext";
-import { Check, Folder, List, Globe, Lock, Package, Palette, Layers, ArrowUpDown } from "lucide-react";
+import { Check, Folder, List, Globe, Lock, Package, Palette, Layers } from "lucide-react";
 import { FilterChoice, FilterPanel, FilterSection as Section, type FilterOption } from "@/components/oh";
 import { cn } from "@/lib/utils";
 import {
@@ -23,8 +23,8 @@ const colorOptions = [
   { value: "gray", label: "Gris", color: "#6b7280" },
 ];
 
-// Sort options
-const sortOptions = [
+/** Orden de /lists: va en su propio botón (`SortButton`), no en el panel. */
+export const LIST_SORT_OPTIONS = [
   { value: "name-asc", label: "Nombre (A-Z)" },
   { value: "name-desc", label: "Nombre (Z-A)" },
   { value: "date-desc", label: "Más reciente" },
@@ -66,9 +66,6 @@ interface ListsFiltersSidebarProps {
   selectedCardsRange: string; // "all", "empty", "1-10", "11-50", "51-100", "100+"
   setSelectedCardsRange: (range: string) => void;
 
-  // Sort
-  sortBy: string;
-  setSortBy: (sort: string) => void;
   lockedPurpose?: string | null;
   /** Cuántas carpetas quedan con estos filtros: el botón dice «Ver N carpetas». */
   resultCount?: number;
@@ -96,8 +93,6 @@ const ListsFiltersSidebar = forwardRef<
       setSelectedColors,
       selectedCardsRange,
       setSelectedCardsRange,
-      sortBy,
-      setSortBy,
       lockedPurpose,
       resultCount,
     },
@@ -112,8 +107,7 @@ const ListsFiltersSidebar = forwardRef<
       selectedVisibility !== "all" ||
       selectedStatus !== "all" ||
       selectedColors.length > 0 ||
-      selectedCardsRange !== "all" ||
-      sortBy !== "date-desc";
+      selectedCardsRange !== "all";
 
     const clearAllFilters = () => {
       setSelectedType("all");
@@ -122,7 +116,6 @@ const ListsFiltersSidebar = forwardRef<
       setSelectedStatus("all");
       setSelectedColors([]);
       setSelectedCardsRange("all");
-      setSortBy("date-desc");
     };
 
     const handleColorToggle = (colorValue: string) => {
@@ -243,9 +236,6 @@ const ListsFiltersSidebar = forwardRef<
           )}
         </Section>
 
-        <Section icon={<ArrowUpDown className="h-4 w-4" />} label="Ordenar por">
-          {choice(sortOptions, sortBy, setSortBy)}
-        </Section>
       </div>
     );
 

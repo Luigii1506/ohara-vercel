@@ -73,11 +73,12 @@ import {
   FilterSection,
   FilterToggle,
   FiltersButton,
+  SortButton,
   type ActiveFilterChip,
 } from "@/components/oh/filters";
 import {
   CardFiltersPanel,
-  SortSection,
+  CardQuickFilters,
   cardFilterChips,
   clearCardFilters,
   countCardFilters,
@@ -1459,22 +1460,17 @@ const CardListClient = ({
     standardLegalOnly,
     setStandardLegalOnly,
   };
-  const currentSortOption = sortOptions.find((option) => option.value === selectedSort);
   const activeFilterChips: ActiveFilterChip[] = [
-    ...(currentSortOption
-      ? [{ key: "sort", label: `Orden: ${currentSortOption.label}`, onRemove: () => setSelectedSort("") }]
-      : []),
     ...(showOnlyBaseCards
       ? [{ key: "base", label: "Solo cartas base", onRemove: () => setShowOnlyBaseCards(false) }]
       : []),
-    ...cardFilterChips(cardFilterValues),
+    ...cardFilterChips(cardFilterValues, { quick: true }),
   ];
-  const activeFilterCount =
-    countCardFilters(cardFilterValues) + (showOnlyBaseCards ? 1 : 0) + (currentSortOption ? 1 : 0);
+  // El orden ya no es filtro (tiene su botón): no cuenta, no sale en las pastillas y «Limpiar» no lo toca.
+  const activeFilterCount = countCardFilters(cardFilterValues, { quick: true }) + (showOnlyBaseCards ? 1 : 0);
   const clearEverything = () => {
     clearCardFilters(cardFilterValues);
     setShowOnlyBaseCards(false);
-    setSelectedSort("");
   };
 
   const hasPreviousCard = currentCardIndex > 0;
@@ -1518,24 +1514,12 @@ const CardListClient = ({
                 )}
               </span>
             }
-            actions={
-                <OhSegmented
-                  ariaLabel={t("view.title")}
-                  className="hidden md:inline-flex"
-                  value={viewSelected}
-                  onChange={setViewSelected}
-                  options={[
-                    { value: "list", label: t("view.images") },
-                    { value: "alternate", label: t("view.alternates") },
-                    { value: "text", label: t("view.description") },
-                  ]}
-                />
-            }
           />
             </div>
           </div>
-          <div className="flex items-center gap-2 md:max-w-2xl">
-            <div className="min-w-0 flex-1">
+          {/* Esta fila se queda siempre (también al bajar): buscador · ? · Ordenar · Filtros … y las vistas a la derecha. */}
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1 md:max-w-xl">
               <DropdownSearch
                 ref={mobileSearchRef}
                 search={search}
@@ -1554,8 +1538,29 @@ const CardListClient = ({
             >
               <HelpCircle className="h-5 w-5" aria-hidden />
             </OhIconButton>
+            <SortButton
+              options={[
+                { value: "default", label: "Colección" },
+                ...sortOptions.map((option) => ({ value: option.value, label: option.label })),
+              ]}
+              value={selectedSort || "default"}
+              defaultValue="default"
+              onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+            />
             <FiltersButton count={activeFilterCount} onClick={() => setIsModalOpen(true)} />
+            <OhSegmented
+              ariaLabel={t("view.title")}
+              className="ml-auto hidden shrink-0 md:inline-flex"
+              value={viewSelected}
+              onChange={setViewSelected}
+              options={[
+                { value: "list", label: t("view.images") },
+                { value: "alternate", label: t("view.alternates") },
+                { value: "text", label: t("view.description") },
+              ]}
+            />
           </div>
+          <CardQuickFilters filters={cardFilterValues} className="mt-3" />
           <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} className="mt-3" />
         </div>
 
@@ -1564,21 +1569,10 @@ const CardListClient = ({
           onOpenChange={setIsModalOpen}
           filters={cardFilterValues}
           totalResults={Number(totalResults ?? 0)}
-          extraCount={(showOnlyBaseCards ? 1 : 0) + (currentSortOption ? 1 : 0)}
-          onClearExtra={() => {
-            setShowOnlyBaseCards(false);
-            setSelectedSort("");
-          }}
+          extraCount={showOnlyBaseCards ? 1 : 0}
+          onClearExtra={() => setShowOnlyBaseCards(false)}
           before={
             <>
-              <SortSection
-                options={[
-                  { value: "default", label: "Colección" },
-                  ...sortOptions.map((option) => ({ value: option.value, label: option.label })),
-                ]}
-                value={selectedSort || "default"}
-                onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
-              />
               <FilterSection icon={<Layers className="h-4 w-4" />} label="Mostrar">
                 <FilterToggle
                   checked={showOnlyBaseCards}

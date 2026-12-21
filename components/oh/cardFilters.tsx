@@ -2,7 +2,6 @@
 
 import React from "react";
 import {
-  ArrowUpDown,
   Boxes,
   Coins,
   Eye,
@@ -33,8 +32,10 @@ import {
   typesOptions,
 } from "@/helpers/constants";
 import { getColors } from "@/helpers/functions";
+import { Chip } from "@/components/oh/primitives";
 import {
   FilterChoice,
+  FilterDropdown,
   FilterMultiChoice,
   FilterPanel,
   FilterSection,
@@ -46,7 +47,7 @@ import {
  * Filtros de CARTAS, iguales en toda la web pública (dueño 2026-12-20: «la forma de filtrar tiene que ser la misma
  * tanto en mobile como en desktop»): /card-list, /proxies, /intercambios. Mismas piezas que /lists
  * (`FilterPanel` + `FilterSection` + pastillas + `ActiveFilterChips`): celular = hoja completa, escritorio = panel
- * a la derecha. Lo que es de la página (orden, «Solo base», precio) entra arriba con `before`.
+ * a la derecha. Lo que es de la página («Solo base», precio) entra arriba con `before`; el orden va en `SortButton`.
  */
 
 type Setter<T> = (value: T) => void;
@@ -100,9 +101,13 @@ const ANY = "__any__";
 const withAny = (options: Opt[]): FilterOption<string>[] => [{ value: ANY, label: "Cualquiera" }, ...options];
 
 /** Cuántos filtros de carta hay prendidos (cada grupo cuenta 1). */
-export function countCardFilters(f: CardFilterValues): number {
+export function countCardFilters(
+  f: CardFilterValues,
+  /** Con `CardQuickFilters`, color y código ya se ven: el número de «Filtros» cuenta solo lo de adentro. */
+  { quick = false }: { quick?: boolean } = {},
+): number {
   return [
-    f.selectedColors.length > 0,
+    !quick && f.selectedColors.length > 0,
     f.selectedRarities.length > 0,
     f.selectedCategories.length > 0,
     f.selectedCounter !== "",
@@ -114,7 +119,7 @@ export function countCardFilters(f: CardFilterValues): number {
     f.selectedPower.length > 0,
     f.selectedAttributes.length > 0,
     f.selectedAltArts.length > 0,
-    f.selectedCodes.length > 0,
+    !quick && f.selectedCodes.length > 0,
     (f.selectedBlocks?.length ?? 0) > 0,
     !!f.standardLegalOnly,
   ].filter(Boolean).length;
@@ -139,7 +144,11 @@ export function clearCardFilters(f: CardFilterValues) {
 }
 
 /** Las pastillas de lo que está filtrado (cada una con su ×), para `ActiveFilterChips`. */
-export function cardFilterChips(f: CardFilterValues): ActiveFilterChip[] {
+export function cardFilterChips(
+  f: CardFilterValues,
+  /** Con `CardQuickFilters` a la vista, color y código ya se ven ahí: no se repiten aquí. */
+  { quick = false }: { quick?: boolean } = {},
+): ActiveFilterChip[] {
   const chips: ActiveFilterChip[] = [];
   const multi = (
     group: string,
@@ -160,9 +169,9 @@ export function cardFilterChips(f: CardFilterValues): ActiveFilterChip[] {
     }
   };
   multi("cat", f.selectedCategories, categoryOptions, f.setSelectedCategories);
-  multi("color", f.selectedColors, colorOptions, f.setSelectedColors, undefined, (value) => getColors(value));
+  if (!quick) multi("color", f.selectedColors, colorOptions, f.setSelectedColors, undefined, (value) => getColors(value));
   multi("set", f.selectedSets, setOptions, f.setSelectedSets);
-  multi("code", f.selectedCodes, setCodesOptions, f.setSelectedCodes);
+  if (!quick) multi("code", f.selectedCodes, setCodesOptions, f.setSelectedCodes);
   multi("rarity", f.selectedRarities, rarityOptions, f.setSelectedRarities, (label) => `Rareza ${label}`);
   multi("alt", f.selectedAltArts, altArtOptions, f.setSelectedAltArts);
   multi("cost", f.selectedCosts, costOptions, f.setSelectedCosts);
@@ -313,22 +322,53 @@ export function CardFilterSections({ filters: f, before }: { filters: CardFilter
   );
 }
 
-/** Sección «Ordenar por» para `before` (pastillas, una elegida). */
-export function SortSection<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
+/**
+ * Lo más usado A LA VISTA, bajo el buscador (dueño 2026-12-21: «visibles los filtros más importantes: el código como
+ * OP01, color»): «Código» (menú con buscador) + los 6 colores (un toque). Lo demás sigue en «Filtros». Celular = una
+ * fila que se desliza; escritorio = una fila. Con esto, `cardFilterChips(f, { quick: true })`.
+ */
+export function CardQuickFilters({ filters: f, className }: { filters: CardFilterValues; className?: string }) {
+  const codes = f.selectedCodes;
+  const codeSummary = codes.length === 0 ? undefined : codes.length === 1 ? labelOf(setCodesOptions, codes[0]) : `${labelOf(setCodesOptions, codes[0])} +${codes.length - 1}`;
+  const toggleColor = (value: string) =>
+    f.setSelectedColors(
+      f.selectedColors.includes(value) ? f.selectedColors.filter((item) => item !== value) : [...f.selectedColors, value],
+    );
   return (
-    <FilterSection icon={<ArrowUpDown className={ICON} />} label="Ordenar por">
-      <FilterChoice options={options} value={value} onChange={onChange} />
-    </FilterSection>
+    <div className={`-mx-4 flex items-center gap-2 overflow-x-auto px-4 scrollbar-hide md:mx-0 md:px-0 ${className ?? ""}`}>
+      <FilterDropdown
+        label="Código"
+        icon={<Tag className={ICON} aria-hidden />}
+        summary={codeSummary}
+        active={codes.length > 0}
+        onClear={() => f.setSelectedCodes([])}
+      >
+        <FilterMultiChoice
+          options={setCodesOptions}
+          selected={codes}
+          onChange={f.setSelectedCodes}
+          searchable
+          searchPlaceholder="Buscar código (OP01, EB02…)"
+        />
+      </FilterDropdown>
+      <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-oh-border" />
+      {colorOptions.map((option: Opt) => (
+        <Chip
+          key={option.value}
+          active={f.selectedColors.includes(option.value)}
+          disabled={f.disabledColors?.includes(option.value)}
+          onClick={() => toggleColor(option.value)}
+          className="disabled:opacity-45"
+        >
+          <span aria-hidden className="h-3 w-3 rounded-full ring-1 ring-black/10" style={{ backgroundColor: getColors(option.value) }} />
+          {option.label}
+        </Chip>
+      ))}
+    </div>
   );
 }
+
+const labelOf = (options: Opt[], value: string) => options.find((option) => option.value === value)?.label ?? value;
 
 /** El panel completo: el mismo de /lists con los filtros de carta. */
 export function CardFiltersPanel({

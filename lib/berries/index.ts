@@ -4,6 +4,7 @@ import { getUsdMxnRate } from "@/lib/fx/usdMxn";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
 import { isLiveOnline } from "@/lib/live-stream/types";
 import type { Sale } from "@/lib/sales/center";
+import { baseFor, missingOf, type LinkMissing } from "@/lib/shipping/links";
 import {
   ADDRESS_BONUS,
   DAILY_BERRIES,
@@ -248,20 +249,32 @@ export async function claimDaily(customerId: number, primary: string, now = new 
   return { amount: DAILY_BERRIES + bonusGiven, streak, bonus: bonusGiven };
 }
 
-/** ¿Ya dejó su dirección? (la llenó en /envio o se la guardamos: con teléfono y C.P.). */
+/**
+ * ¿Su dirección ya sirve para la guía? La MISMA regla que «Mis direcciones» en /envio y su link (`missingOf`):
+ * quién recibe, calle con número, teléfono, colonia oficial de su C.P. y correo (dueño 2026-12-21: antes bastaban
+ * teléfono y C.P. y daba los Berries con la colonia y el correo sin confirmar).
+ * `missing` vacío y `complete: false` = no tenemos nada suyo.
+ */
+export async function addressCheck(ps: PalmstreetAccounts): Promise<{ complete: boolean; missing: LinkMissing[] }> {
+  let best: LinkMissing[] | null = null;
+  for (const key of ps.viewerKeys) {
+    const base = await baseFor(key).catch(() => null);
+    if (!base) continue;
+    const missing = missingOf(base.address, base.coloniaKnown);
+    if (!missing.length) return { complete: true, missing };
+    if (!best || missing.length < best.length) best = missing;
+  }
+  return { complete: false, missing: best ?? [] };
+}
+
 export async function hasAddress(ps: PalmstreetAccounts) {
-  if (!ps.viewerKeys.length) return false;
-  const row = await prisma.shippingAddress.findFirst({
-    where: { platform: PALMSTREET, buyerKey: { in: ps.viewerKeys }, phone: { not: "" }, postalCode: { not: "" } },
-    select: { id: true },
-  });
-  return Boolean(row);
+  return (await addressCheck(ps)).complete;
 }
 
 export async function claimAddress(customerId: number, ps: PalmstreetAccounts) {
   const primary = primaryKeyOf(ps);
   if (!primary) throw new BerryError("Primero vincula tu cuenta de Palmstreet.");
-  if (!(await hasAddress(ps))) throw new BerryError("Primero deja tu dirección de envío.");
+  if (!(await hasAddress(ps))) throw new BerryError("Primero completa tu dirección de envío en /envio.");
   const created = await award(customerId, {
     amount: ADDRESS_BONUS,
     kind: "address",

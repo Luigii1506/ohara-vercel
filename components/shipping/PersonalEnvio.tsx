@@ -246,7 +246,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
       <Shell>
         <div className="oh-rise flex flex-col items-center gap-4 py-4 text-center md:py-8">
           <span
-            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-live-soft text-oh-live"
+            className="flex h-14 w-14 items-center justify-center rounded-oh-card bg-oh-live-soft text-oh-live"
             aria-hidden
           >
             <Link2Off className="h-6 w-6" />
@@ -291,7 +291,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
       {error ? <EnvioError>{error}</EnvioError> : null}
 
       {step === "done" ? (
-        <div className="shop-pop flex items-start gap-3 rounded-2xl bg-oh-ok-soft p-4 text-oh-ink">
+        <div className="shop-pop flex items-start gap-3 rounded-oh-card bg-oh-ok-soft p-4 text-oh-ink">
           <span
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oh-surface text-oh-ok"
             aria-hidden
@@ -312,7 +312,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
 
       {(step === "summary" || step === "done") && m ? (
         <section className="flex flex-col gap-3">
-          <div className="flex flex-col gap-3 rounded-2xl bg-oh-muted p-4 md:p-5">
+          <div className="flex flex-col gap-3 rounded-oh-card bg-oh-muted p-4 md:p-5">
             <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">
               <Lock className="h-3.5 w-3.5 text-oh-gold-ink" aria-hidden />{" "}
               Tapados para cuidar tus datos
@@ -352,7 +352,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
                 Sí, son mis datos
               </button>
               {info.fromPalmstreet ? (
-                <p className="flex gap-2 rounded-2xl px-1 py-2 text-[13px] leading-relaxed text-oh-subtle md:flex-1">
+                <p className="flex gap-2 rounded-oh-card px-1 py-2 text-[13px] leading-relaxed text-oh-subtle md:flex-1">
                   <Info
                     className="mt-0.5 h-4 w-4 shrink-0 text-oh-gold-ink"
                     aria-hidden
@@ -592,7 +592,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
       {step === "form" ? (
         <section className="flex flex-col gap-4">
           {info.source === "saved" ? (
-            <p className="block rounded-2xl bg-oh-warn-soft px-4 py-3 text-[13px] font-medium leading-relaxed text-oh-warn">
+            <p className="block rounded-oh-card bg-oh-warn-soft px-4 py-3 text-[13px] font-medium leading-relaxed text-oh-warn">
               Escribe tu dirección completa. Por seguridad, Ohara revisa los
               cambios antes de tu siguiente envío.
             </p>
@@ -626,7 +626,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
 
       {step === "review" ? (
         <section className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 rounded-2xl bg-oh-muted p-4 md:p-5">
+          <div className="flex flex-col gap-3 rounded-oh-card bg-oh-muted p-4 md:p-5">
             <span className="text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">
               Confirma que esté bien
             </span>
@@ -720,7 +720,7 @@ function MaskedRows({
               {value ? (
                 value
               ) : (
-                <span className="inline-flex h-6 items-center rounded-full bg-oh-warn-soft px-2.5 text-xs font-semibold text-oh-warn">
+                <span className="inline-flex h-6 items-center rounded-oh-badge bg-oh-warn-soft px-2.5 text-xs font-semibold text-oh-warn">
                   Falta
                 </span>
               )}

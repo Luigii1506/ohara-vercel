@@ -326,9 +326,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
                 aria-pressed={!!standardLegalOnly}
                 onClick={() => setStandardLegalOnly(!standardLegalOnly)}
                 className={
-                  "oh-press flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold " +
+                  "oh-press flex h-10 items-center gap-2 rounded-oh-control border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold " +
                   (standardLegalOnly
-                    ? "border-transparent bg-oh-gold-soft text-oh-gold-ink hover:brightness-95"
+                    ? "border-transparent bg-oh-primary text-oh-on-primary hover:brightness-95"
                     : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30 hover:bg-oh-muted/60")
                 }
               >

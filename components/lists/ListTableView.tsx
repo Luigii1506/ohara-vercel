@@ -386,7 +386,7 @@ export default function ListTableView<T extends TableListCard>({
           <button
             type="button"
             onClick={onBack}
-            className="oh-press inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
+            className="oh-press inline-flex h-11 items-center gap-1.5 rounded-oh-control px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
             <span className="hidden sm:inline">Volver</span>
@@ -397,7 +397,7 @@ export default function ListTableView<T extends TableListCard>({
             <button
               type="button"
               onClick={onExitTable}
-              className="oh-press inline-flex h-11 items-center gap-1.5 rounded-full bg-oh-primary px-4 text-sm font-semibold text-oh-on-primary hover:brightness-110"
+              className="oh-press inline-flex h-11 items-center gap-1.5 rounded-oh-control bg-oh-primary px-4 text-sm font-semibold text-oh-on-primary hover:brightness-110"
             >
               <LayoutGrid className="h-4 w-4" aria-hidden />
               {exitLabel}
@@ -487,7 +487,7 @@ export default function ListTableView<T extends TableListCard>({
             {/* Escritorio: tabla. Solo se dibuja la forma de esta pantalla (antes iban las dos y CSS escondía una:
                 el doble de filas con imagen al cambiar a «Lista»). */}
             {desktop ? (
-            <div className="hidden overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs md:block">
+            <div className="hidden overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-xs md:block">
               <table className="w-full text-sm">
                 <thead className="sticky top-0 z-10 border-b border-oh-border bg-oh-muted/80 text-left text-[11px] uppercase tracking-[0.12em] text-oh-subtle backdrop-blur">
                   <tr>
@@ -569,7 +569,7 @@ export default function ListTableView<T extends TableListCard>({
                     onKeyDown={(event) => {
                       if (event.key === "Enter") onCardClick(listCard.card, listCard);
                     }}
-                    className="oh-press oh-rise flex cursor-pointer items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-2.5 shadow-oh-xs"
+                    className="oh-press oh-rise flex cursor-pointer items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-2.5 shadow-oh-xs"
                     style={{ "--i": index } as React.CSSProperties}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -340,7 +340,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
   const iconBubble = (tone: "gold" | "ok" | "live", icon: React.ReactNode) => (
     <span
       className={
-        "mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl " +
+        "mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-oh-card " +
         (tone === "gold"
           ? "bg-oh-gold-soft text-oh-gold-ink"
           : tone === "ok"
@@ -357,13 +357,13 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
     <div className="flex flex-col gap-4">
       {/* Datos del mazo */}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full bg-oh-muted px-3">
+        <span className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-oh-control bg-oh-muted px-3">
           <span className="text-xs font-semibold text-oh-subtle">Mazo</span>
           <span className="max-w-[180px] truncate text-[13px] font-semibold text-oh-ink sm:max-w-none">
             {deckName}
           </span>
         </span>
-        <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-oh-muted px-3">
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-oh-control bg-oh-muted px-3">
           <span className="text-xs font-semibold text-oh-subtle">Cartas</span>
           <span className="font-oh-mono text-[13px] font-semibold tabular-nums text-oh-ink">
             {totalCards}
@@ -421,7 +421,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
         <div className="oh-rise text-center">
           {/* Escritorio: vista previa del PDF */}
           {!isMobile && pdfUrl && (
-            <div className="mb-4 overflow-hidden rounded-2xl border border-oh-border bg-oh-muted">
+            <div className="mb-4 overflow-hidden rounded-oh-card border border-oh-border bg-oh-muted">
               <iframe
                 id="pdf-preview-iframe"
                 src={pdfUrl}

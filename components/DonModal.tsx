@@ -111,7 +111,7 @@ const DonModal: React.FC<DonModalProps> = ({
               style={{ "--i": 2 } as React.CSSProperties}
             >
               <dl className="grid grid-cols-2 gap-2">
-                <div className="flex flex-col gap-1 rounded-2xl bg-oh-muted px-4 py-3">
+                <div className="flex flex-col gap-1 rounded-oh-card bg-oh-muted px-4 py-3">
                   <dt>
                     <DetailEyebrow>Set</DetailEyebrow>
                   </dt>
@@ -119,7 +119,7 @@ const DonModal: React.FC<DonModalProps> = ({
                     {setLabel}
                   </dd>
                 </div>
-                <div className="flex flex-col gap-1 rounded-2xl bg-oh-muted px-4 py-3">
+                <div className="flex flex-col gap-1 rounded-oh-card bg-oh-muted px-4 py-3">
                   <dt>
                     <DetailEyebrow>
                       {variantCount === 1 ? "Variante" : "Variantes"}

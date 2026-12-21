@@ -74,7 +74,7 @@ export function MyClaimsDrawer({
     >
       <div className="flex flex-col gap-4 pt-1">
         {checkout?.status === "PAID" ? (
-          <div className="flex gap-3 rounded-2xl bg-oh-ok-soft p-3.5">
+          <div className="flex gap-3 rounded-oh-card bg-oh-ok-soft p-3.5">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-oh-ok" aria-hidden />
             <div className="flex flex-col gap-0.5">
               <span className="text-[15px] font-semibold text-oh-ok">¡Pago recibido!</span>
@@ -87,7 +87,7 @@ export function MyClaimsDrawer({
         ) : null}
 
         {inProgress && checkout ? (
-          <a href={`/pago/${checkout.token}`} className="oh-press flex gap-3 rounded-2xl bg-oh-warn-soft p-3.5">
+          <a href={`/pago/${checkout.token}`} className="oh-press flex gap-3 rounded-oh-card bg-oh-warn-soft p-3.5">
             <Clock className="mt-0.5 h-5 w-5 shrink-0 text-oh-warn" aria-hidden />
             <span className="flex flex-col gap-1">
               <span className="text-[15px] font-semibold text-oh-warn">Mercado Pago está revisando tu pago</span>
@@ -100,7 +100,7 @@ export function MyClaimsDrawer({
             </span>
           </a>
         ) : rejected && checkout ? (
-          <a href={`/pago/${checkout.token}`} className="oh-press flex gap-3 rounded-2xl bg-oh-live-soft p-3.5">
+          <a href={`/pago/${checkout.token}`} className="oh-press flex gap-3 rounded-oh-card bg-oh-live-soft p-3.5">
             <Clock className="mt-0.5 h-5 w-5 shrink-0 text-oh-live" aria-hidden />
             <span className="flex flex-col gap-1">
               <span className="text-[15px] font-semibold text-oh-live">Tu tarjeta fue rechazada</span>
@@ -114,7 +114,7 @@ export function MyClaimsDrawer({
         ) : null}
 
         {payingNow.length ? (
-          <div className="flex flex-col gap-2 rounded-2xl border border-oh-gold/40 bg-oh-gold-soft p-3.5">
+          <div className="flex flex-col gap-2 rounded-oh-card border border-oh-gold/40 bg-oh-gold-soft p-3.5">
             <span className="text-[15px] font-semibold text-oh-gold-ink">
               Pagando ahora · <span className="font-oh-mono tabular-nums">{payingNow.length}</span> carta
               {payingNow.length === 1 ? "" : "s"}
@@ -129,7 +129,7 @@ export function MyClaimsDrawer({
             {claims.cartToken && !inProgress ? (
               <a
                 href={`/pago/${claims.cartToken}`}
-                className="oh-press inline-flex h-11 items-center justify-center self-start rounded-full bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary hover:brightness-110"
+                className="oh-press inline-flex h-11 items-center justify-center self-start rounded-oh-control bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary hover:brightness-110"
               >
                 Volver al pago
               </a>
@@ -146,7 +146,7 @@ export function MyClaimsDrawer({
               {paid.map((item, index) => (
                 <li
                   key={item.id}
-                  className="oh-rise flex items-start gap-3 rounded-2xl border border-oh-border bg-oh-surface p-2.5"
+                  className="oh-rise flex items-start gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-2.5"
                   style={{ "--i": index } as React.CSSProperties}
                 >
                   <button type="button" onClick={() => onOpenCard?.(item)} className="oh-press shrink-0" title="Ver carta">
@@ -180,7 +180,7 @@ export function MyClaimsDrawer({
         ) : null}
 
         {!isLoggedIn ? (
-          <div className="flex flex-col gap-3 rounded-2xl bg-oh-warn-soft p-3.5">
+          <div className="flex flex-col gap-3 rounded-oh-card bg-oh-warn-soft p-3.5">
             <p className="text-sm leading-relaxed text-oh-ink">
               Sin cuenta, tus compras viven en este navegador. Para verlas en otro celular o computadora, guarda tu link
               personal (no lo compartas).

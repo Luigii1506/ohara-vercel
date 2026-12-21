@@ -128,9 +128,8 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
 
       {/* ───────── Portada ───────── */}
       <ShopHero
-        tag="OHARA TCG · MYSTERY PACK"
-        title="¿Qué te"
-        accent="tocó?"
+        band
+        title="Mystery Pack"
         aside={
           pool?.status === "ACTIVE" ? (
             <Badge tone="live">
@@ -143,7 +142,7 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
         subtitle={
           pool ? (
             <p>
-              Todas las cartas que salieron en <span className="font-semibold text-oh-ink">{pool.name}</span>, con su valor. Busca tu
+              Todas las cartas que salieron en <span className="font-semibold text-oh-on-bar">{pool.name}</span>, con su valor. Busca tu
               usuario y mira tus hits.
             </p>
           ) : (
@@ -154,9 +153,7 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
         {pool ? (
           <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3">
             <ShopStat label="Sobres abiertos" value={String(data.totals.packs)} />
-            <div className="[&_span.font-oh-mono]:text-oh-gold-ink">
-              <ShopStat label="Valor repartido" value={money(data.totals.valueMxn)} sub="MXN" />
-            </div>
+            <ShopStat dark label="Valor repartido" value={money(data.totals.valueMxn)} sub="MXN" />
             <ShopStat label="Hits" value={String(data.totals.hits)} />
             {data.totals.left !== null ? (
               <ShopStat label="Quedan en el pool" value={String(data.totals.left)} sub={`${money(pool.priceMxn)} el sobre`} />
@@ -168,7 +165,7 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
       </ShopHero>
 
       {pool ? (
-        <main className="relative mx-auto max-w-6xl px-4 pb-24 md:px-8">
+        <main className="relative mx-auto max-w-7xl px-4 pb-24 md:px-8">
           {/* ───────── Pools: hoja en celular, fila de píldoras en escritorio ───────── */}
           {data.pools.length > 1 ? (
             <section className="mb-8" aria-label="Pools">
@@ -179,7 +176,7 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
                   trigger={
                     <button
                       type="button"
-                      className="oh-press flex min-h-14 w-full items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface px-4 py-2.5 text-left shadow-oh-xs outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
+                      className="oh-press flex min-h-14 w-full items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface px-4 py-2.5 text-left shadow-oh-xs outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
                     >
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
                         {loadingPool ? <Loader2 className="h-5 w-5 animate-spin" /> : <Layers className="h-5 w-5" />}
@@ -217,9 +214,9 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
                       aria-selected={active}
                       onClick={() => choosePool(p.id)}
                       className={cn(
-                        "oh-press flex shrink-0 flex-col items-start rounded-2xl border px-4 py-2.5 text-left outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-oh-gold",
+                        "oh-press flex shrink-0 flex-col items-start rounded-oh-card border px-4 py-2.5 text-left outline-none transition-opacity focus-visible:ring-2 focus-visible:ring-oh-gold",
                         active
-                          ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+                          ? "border-transparent bg-oh-primary text-oh-on-primary"
                           : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30",
                         loadingPool && loadingPool !== p.id && "opacity-60",
                       )}
@@ -318,7 +315,7 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
               ))}
             </div>
           ) : (
-            <p className="mt-4 rounded-2xl border border-oh-border bg-oh-surface p-6 text-center text-[15px] text-oh-subtle">
+            <p className="mt-4 rounded-oh-card border border-oh-border bg-oh-surface p-6 text-center text-[15px] text-oh-subtle">
               Todavía no se abre ningún sobre de este pool.
             </p>
           )}
@@ -399,7 +396,7 @@ function BuyerCard({
   return (
     <article
       className={cn(
-        "oh-rise flex min-w-0 flex-col rounded-2xl border bg-oh-surface p-4 shadow-oh-xs",
+        "oh-rise flex min-w-0 flex-col rounded-oh-card border bg-oh-surface p-4 shadow-oh-xs",
         nameHit ? "border-oh-gold ring-2 ring-oh-gold/30" : "border-oh-border",
       )}
       style={rise(index)}
@@ -479,7 +476,7 @@ function BuyerCard({
           type="button"
           onClick={() => setExpanded((v) => !v)}
           className={cn(
-            "oh-press mt-3 h-10 self-center items-center rounded-full border border-oh-border bg-oh-surface px-4 text-sm font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold",
+            "oh-press mt-3 h-10 self-center items-center rounded-oh-control border border-oh-border bg-oh-surface px-4 text-sm font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold",
             expanded ? "inline-flex" : "hidden md:inline-flex",
           )}
         >
@@ -611,7 +608,7 @@ function CardModal({ pick, onClose }: { pick: Pick; onClose: () => void }) {
           ) : null}
           <div
             className={cn(
-              "oh-fade relative w-[62%] max-w-[260px] overflow-hidden rounded-2xl shadow-oh-card",
+              "oh-fade relative w-[62%] max-w-[260px] overflow-hidden rounded-oh-card shadow-oh-card",
               card.tier === "hit" ? "shadow-oh-glow ring-2 ring-oh-gold" : card.tier === "good" ? "ring-1 ring-oh-gold/60" : "ring-1 ring-oh-border",
             )}
           >
@@ -635,7 +632,7 @@ function CardModal({ pick, onClose }: { pick: Pick; onClose: () => void }) {
             </span>
           ) : null}
           {card.valueMxn != null ? (
-            <span className="mt-2 rounded-full bg-oh-gold-soft px-5 py-2 font-oh-mono text-xl font-semibold tabular-nums text-oh-gold-ink">
+            <span className="mt-2 rounded-oh-badge bg-oh-gold-soft px-5 py-2 font-oh-mono text-xl font-semibold tabular-nums text-oh-gold-ink">
               Vale ≈ {money(card.valueMxn)} MXN
             </span>
           ) : null}

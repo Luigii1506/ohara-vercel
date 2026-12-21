@@ -12,7 +12,11 @@ import { cn } from "@/lib/utils";
  *   · Sin elegir: «+» abajo a la derecha.
  *   · El ojo (arriba a la izquierda) la muestra en grande.
  * Escritorio: se levanta y le cruza un brillo al pasar el mouse. Celular: se hunde al tocarla.
+ * Con mouse, el ojo y el «+» salen SOLO al pasar encima (dueño 2026-12-20: tapaban el costo y la esquina de la carta);
+ * en pantallas táctiles siempre se ven.
  */
+const HOVER_ONLY =
+  "transition-opacity duration-200 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-visible:opacity-100 focus-visible:opacity-100";
 export const ProxyTile = React.memo(function ProxyTile({
   src,
   name,
@@ -54,7 +58,7 @@ export const ProxyTile = React.memo(function ProxyTile({
       <div className="oh-press oh-lift rounded-xl">
         <div
           className={cn(
-            "oh-sheen relative rounded-xl bg-oh-muted transition-shadow duration-300 ease-oh group-focus-visible:ring-2 group-focus-visible:ring-oh-gold",
+            "oh-sheen relative rounded-xl bg-oh-muted transition-shadow duration-300 ease-oh group-focus-visible:ring-2 group-focus-visible:ring-oh-primary",
             selected ? "shadow-[0_0_0_3px_rgb(var(--oh-gold-ink))]" : "shadow-oh-xs",
           )}
         >
@@ -66,6 +70,32 @@ export const ProxyTile = React.memo(function ProxyTile({
             size="small"
             className="w-full overflow-hidden rounded-xl"
           />
+          {/* «−» (elegida) y pista de «+» (sin elegir) van DENTRO de la carta: antes quedaban montados entre la carta y su código. */}
+          {selected ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                onDecrement();
+              }}
+              aria-label={quantity <= 1 ? `Quitar ${name}` : `Una copia menos de ${name}`}
+              className="absolute bottom-0 left-0 z-10 flex h-11 w-11 items-end justify-start p-1.5 outline-none animate-in fade-in duration-200 motion-reduce:animate-none"
+            >
+              <span className="oh-press flex h-8 w-8 items-center justify-center rounded-oh-control border border-oh-border-strong bg-oh-surface text-oh-heading shadow-oh-card hover:bg-oh-muted">
+                <Minus className="h-4 w-4" aria-hidden />
+              </span>
+            </button>
+          ) : (
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute bottom-1.5 right-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-oh-control bg-oh-primary text-oh-on-primary shadow-oh-card",
+                HOVER_ONLY,
+              )}
+            >
+              <Plus className="h-4 w-4" />
+            </span>
+          )}
         </div>
       </div>
 
@@ -77,9 +107,9 @@ export const ProxyTile = React.memo(function ProxyTile({
           onPreview();
         }}
         aria-label={`Ver ${name} en grande`}
-        className="absolute left-0 top-0 z-10 flex h-11 w-11 items-start justify-start p-1.5 outline-none"
+        className={cn("absolute left-0 top-0 z-10 flex h-11 w-11 items-start justify-start p-1.5 outline-none", HOVER_ONLY)}
       >
-        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-oh-ink/70 text-oh-bg backdrop-blur-sm transition-colors hover:bg-oh-ink/90">
+        <span className="flex h-7 w-7 items-center justify-center rounded-oh-control bg-black/60 text-white transition-colors hover:bg-black/80">
           <Eye className="h-3.5 w-3.5" aria-hidden />
         </span>
       </button>
@@ -88,38 +118,14 @@ export const ProxyTile = React.memo(function ProxyTile({
       {selected ? (
         <span
           key={quantity}
-          className="pointer-events-none absolute -right-1.5 -top-1.5 z-10 flex h-6 min-w-[2rem] items-center justify-center rounded-full bg-oh-primary px-2 font-oh-mono text-xs font-semibold tabular-nums text-oh-on-primary shadow-oh-card animate-in fade-in zoom-in-50 duration-200 motion-reduce:animate-none"
+          className="pointer-events-none absolute -right-1.5 -top-1.5 z-10 flex h-6 min-w-[2rem] items-center justify-center rounded-oh-badge bg-oh-primary px-2 text-xs font-bold tabular-nums text-oh-on-primary shadow-oh-card animate-in fade-in zoom-in-50 duration-200 motion-reduce:animate-none"
         >
           ×{quantity}
         </span>
       ) : null}
 
-      {/* Quitar una (elegida) o pista de «+» (sin elegir). */}
-      {selected ? (
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onDecrement();
-          }}
-          aria-label={quantity <= 1 ? `Quitar ${name}` : `Una copia menos de ${name}`}
-          className="absolute bottom-0 left-0 z-10 flex h-11 w-11 items-end justify-start p-1.5 outline-none animate-in fade-in duration-200 motion-reduce:animate-none"
-        >
-          <span className="oh-press flex h-8 w-8 items-center justify-center rounded-full border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card hover:border-oh-ink/30">
-            <Minus className="h-4 w-4" aria-hidden />
-          </span>
-        </button>
-      ) : (
-        <span
-          aria-hidden
-          className="pointer-events-none absolute bottom-1.5 right-1.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-oh-raised/95 text-oh-ink shadow-oh-card transition-transform duration-200 ease-oh group-hover:scale-110"
-        >
-          <Plus className="h-4 w-4" />
-        </span>
-      )}
-
       {code ? (
-        <span className="mt-1.5 hidden truncate text-center font-oh-mono text-[12px] tabular-nums text-oh-subtle md:block">{code}</span>
+        <span className="mt-1.5 hidden truncate text-center text-[12px] font-medium tabular-nums text-oh-subtle md:block">{code}</span>
       ) : null}
     </div>
   );

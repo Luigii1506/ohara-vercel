@@ -398,7 +398,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                 align="end"
                                 side="top"
                                 sideOffset={6}
-                                className="w-56 rounded-2xl border-oh-border bg-oh-raised p-1.5 font-oh-sans text-oh-ink shadow-oh-pop"
+                                className="w-56 rounded-oh-card border-oh-border bg-oh-raised p-1.5 font-oh-sans text-oh-ink shadow-oh-pop"
                                 onClick={(e) => e.stopPropagation()}
                               >
                                 {onEditPrice && (

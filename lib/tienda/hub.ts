@@ -41,6 +41,8 @@ export type TiendaMystery = {
   hitsLeft: number;
   /** Los mejores premios que siguen en el pool. */
   preview: { name: string; code: string; src: string | null; valueMxn: number | null }[];
+  /** Lo mejor que YA salió del pool (para cuando se agota: la portada no se queda vacía). */
+  best: { name: string; code: string; src: string | null; valueMxn: number | null }[];
 } | null;
 
 export type TiendaData = {
@@ -53,6 +55,8 @@ export type TiendaData = {
 };
 
 const PREVIEW = 4;
+/** Cartas de la portada de cada carpeta: una «página» de 3×2 (dueño 2026-12-20). */
+const FOLDER_PREVIEW = 6;
 
 async function loadFolders(): Promise<TiendaFolder[]> {
   const lists = await prisma.userList.findMany({
@@ -94,7 +98,7 @@ async function loadFolders(): Promise<TiendaFolder[]> {
       const preview = priced
         .filter((p) => p.row.card.src)
         .sort((a, b) => (b.price ?? 0) - (a.price ?? 0))
-        .slice(0, PREVIEW)
+        .slice(0, FOLDER_PREVIEW)
         .map((p) => ({ name: p.row.card.name, code: p.row.card.code, src: p.row.card.src, price: p.price, currency: p.currency }));
       return {
         id: list.id,
@@ -118,7 +122,7 @@ async function loadMystery(): Promise<TiendaMystery> {
     select: { cardId: true, name: true, code: true, imageUrl: true, valueMxn: true, rarity: true, alternateArt: true, status: true },
   });
   const available = cards.filter((c) => c.status === "AVAILABLE");
-  const ids = Array.from(new Set(available.map((c) => c.cardId).filter((id): id is number => typeof id === "number")));
+  const ids = Array.from(new Set(cards.map((c) => c.cardId).filter((id): id is number => typeof id === "number")));
   const [rate, prices] = await Promise.all([
     getUsdMxnRate()
       .then((r) => r.rate)
@@ -128,23 +132,29 @@ async function loadMystery(): Promise<TiendaMystery> {
       : Promise.resolve([]),
   ]);
   const usd = new Map(prices.filter((c) => c.marketPrice != null).map((c) => [c.id, Number(c.marketPrice)]));
-  const valued = available.map((c) => {
+  const valued = cards.map((c) => {
     const market = c.cardId ? usd.get(c.cardId) : undefined;
     const valueMxn = c.valueMxn ?? (market && rate ? Math.round(market * rate) : null);
     return { c, valueMxn, tier: mysteryTier({ valueMxn, priceMxn: pool.priceMxn, rarity: c.rarity, alternateArt: c.alternateArt }) };
   });
   // Una sola vez cada carta distinta en la portada.
-  const seen = new Set<string>();
-  const preview = valued
-    .sort((a, b) => (b.valueMxn ?? 0) - (a.valueMxn ?? 0))
-    .filter(({ c }) => {
-      const key = `${c.cardId ?? ""}|${c.code}|${c.name}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    })
-    .slice(0, PREVIEW)
-    .map(({ c, valueMxn }) => ({ name: c.name, code: c.code, src: c.imageUrl, valueMxn }));
+  const topDistinct = (rows: typeof valued) => {
+    const seen = new Set<string>();
+    return rows
+      .slice()
+      .sort((a, b) => (b.valueMxn ?? 0) - (a.valueMxn ?? 0))
+      .filter(({ c }) => {
+        const key = `${c.cardId ?? ""}|${c.code}|${c.name}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, PREVIEW)
+      .map(({ c, valueMxn }) => ({ name: c.name, code: c.code, src: c.imageUrl, valueMxn }));
+  };
+  const inside = valued.filter(({ c }) => c.status === "AVAILABLE");
+  const preview = topDistinct(inside);
+  const best = topDistinct(valued.filter(({ c }) => c.status === "DRAWN"));
   return {
     name: pool.name,
     priceMxn: pool.priceMxn,
@@ -152,8 +162,9 @@ async function loadMystery(): Promise<TiendaMystery> {
     soldOut: available.length === 0,
     remaining: available.length,
     total: cards.length,
-    hitsLeft: valued.filter((v) => v.tier === "hit").length,
+    hitsLeft: inside.filter((v) => v.tier === "hit").length,
     preview,
+    best,
   };
 }
 

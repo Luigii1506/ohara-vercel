@@ -347,7 +347,7 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
               fullScreenMobile ? "h-full" : "rounded-t-[28px] border border-b-0 border-oh-border"
             } ${
               isDragging ? "transition-none" : "transition-all duration-300"
-            } ease-[cubic-bezier(0.32,0.72,0,1)] md:max-h-[85vh] ${desktopMaxWidthClass} md:rounded-3xl md:border md:border-b md:border-oh-border ${
+            } ease-[cubic-bezier(0.32,0.72,0,1)] md:max-h-[85vh] ${desktopMaxWidthClass} md:rounded-oh-modal md:border md:border-b md:border-oh-border ${
               isVisible
                 ? "translate-y-0 md:translate-y-0 md:scale-100 md:opacity-100"
                 : "translate-y-full md:translate-y-0 md:scale-95 md:opacity-0"

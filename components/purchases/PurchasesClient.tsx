@@ -120,18 +120,15 @@ export default function PurchasesClient() {
 
 
   const [help, setHelp] = useState(false);
+  // Mismo título siempre (como toda la web); a quién se busca va junto al título.
   const titleProps = searched
-    ? { title: "Compras de", accent: `@${searched.result?.name ?? searched.user}` }
-    : hasMine
-      ? { title: "Hola,", accent: mine?.name ?? "coleccionista" }
-      : { title: "Mis", accent: "compras" };
+    ? { title: "Mis compras", aside: `@${searched.result?.name ?? searched.user}` }
+    : { title: "Mis compras" };
 
   return (
     <ShopShell className="pb-20">
       <ShopHero
-        tag="OHARA TCG · MIS COMPRAS"
         {...titleProps}
-        compact
         help={<HelpButton onClick={() => setHelp(true)} label="¿Cómo funciona Mis compras?" />}
         subtitle={
           <p>
@@ -191,7 +188,7 @@ export default function PurchasesClient() {
                 solo las cartas, nunca datos personales ni montos.
               </p>
               {searchError ? (
-                <p className="oh-fade block self-start rounded-full bg-oh-live-soft px-3.5 py-1.5 text-sm font-semibold text-oh-live">
+                <p className="oh-fade block self-start rounded-oh-badge bg-oh-live-soft px-3.5 py-1.5 text-sm font-semibold text-oh-live">
                   {searchError}
                 </p>
               ) : null}
@@ -226,7 +223,7 @@ export default function PurchasesClient() {
         </div>
       </ShopHero>
 
-      <main className="mx-auto flex max-w-5xl flex-col gap-5 px-4 pt-6 md:gap-6 md:px-8 md:pt-8">
+      <main className="mx-auto flex max-w-7xl flex-col gap-5 px-4 pt-6 md:gap-6 md:px-8 md:pt-8">
         {(loadingMine && !searched) || searching ? (
           <Skeleton />
         ) : searched && !searched.result ? (
@@ -306,7 +303,7 @@ function FolderSection({
   const desktop = useIsDesktopNow();
   return (
     <section
-      className="oh-rise overflow-hidden rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs md:grid md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]"
+      className="oh-rise overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-xs md:grid md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]"
       style={rise(index)}
       aria-label={folder.name}
     >
@@ -392,7 +389,7 @@ function CardTile({ card, view, onOpen }: { card: PurchaseCard; view: PurchasesR
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={card.src} alt={card.name} loading="lazy" className="aspect-[63/88] w-full object-cover" />
         {price ? (
-          <span className="absolute bottom-1.5 left-1.5 rounded-full bg-oh-raised/90 px-2 py-0.5 font-oh-mono text-xs font-semibold tabular-nums text-oh-gold-ink shadow-oh-xs backdrop-blur-sm">
+          <span className="absolute bottom-1.5 left-1.5 rounded-oh-badge bg-oh-raised/90 px-2 py-0.5 font-oh-mono text-xs font-semibold tabular-nums text-oh-gold-ink shadow-oh-xs backdrop-blur-sm">
             {price}
           </span>
         ) : null}
@@ -449,7 +446,7 @@ function CardModal({
             </div>
             <SheetClose onClose={onClose} />
           </div>
-          <dl className="flex flex-col divide-y divide-oh-border overflow-hidden rounded-2xl border border-oh-border bg-oh-surface">
+          <dl className="flex flex-col divide-y divide-oh-border overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface">
             {rows.map((row) => (
               <div key={row.label} className="flex flex-col gap-0.5 px-4 py-3">
                 <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-oh-subtle">{row.label}</dt>
@@ -485,7 +482,7 @@ function Intro() {
       {steps.map((step, i) => (
         <li
           key={step.title}
-          className="oh-rise flex items-start gap-4 rounded-2xl border border-oh-border bg-oh-surface p-4 shadow-oh-xs md:flex-col md:gap-3 md:p-6"
+          className="oh-rise flex items-start gap-4 rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-xs md:flex-col md:gap-3 md:p-6"
           style={rise(i)}
         >
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
@@ -509,7 +506,7 @@ function Skeleton() {
       {[0, 1].map((i) => (
         <div
           key={i}
-          className="overflow-hidden rounded-2xl border border-oh-border bg-oh-surface md:grid md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]"
+          className="overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface md:grid md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)]"
         >
           <div className="flex items-center gap-3 border-b border-oh-border p-4 md:flex-col md:items-start md:border-b-0 md:border-r md:p-6">
             <OhSkeleton className="h-11 w-11" />

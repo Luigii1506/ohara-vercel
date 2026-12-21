@@ -22,7 +22,7 @@ const CardRulings: React.FC<CardRulingsProps> = ({
         rulings.map((ruling, index) => (
           <div
             key={index}
-            className="flex flex-col gap-2.5 rounded-2xl border border-oh-border bg-oh-surface p-4"
+            className="flex flex-col gap-2.5 rounded-oh-card border border-oh-border bg-oh-surface p-4"
           >
             <div className="flex gap-3">
               <span
@@ -51,7 +51,7 @@ const CardRulings: React.FC<CardRulingsProps> = ({
           </div>
         ))
       ) : (
-        <p className="rounded-2xl border border-dashed border-oh-border px-4 py-6 text-center text-sm text-oh-subtle">
+        <p className="rounded-oh-card border border-dashed border-oh-border px-4 py-6 text-center text-sm text-oh-subtle">
           No hay reglas para esta carta
         </p>
       )}

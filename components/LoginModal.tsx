@@ -77,7 +77,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
 
         <button
           type="button"
-          className="oh-press oh-rise mt-7 flex h-14 w-full items-center justify-center gap-3 rounded-full border border-oh-border bg-oh-surface px-5 text-base font-semibold text-oh-ink shadow-oh-xs outline-none transition-colors hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
+          className="oh-press oh-rise mt-7 flex h-14 w-full items-center justify-center gap-3 rounded-oh-control border border-oh-border bg-oh-surface px-5 text-base font-semibold text-oh-ink shadow-oh-xs outline-none transition-colors hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
           style={{ "--i": 3 } as React.CSSProperties}
           onClick={() => popupCenter("/googleSignIn", "Sample Sign In")}
         >

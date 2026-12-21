@@ -17,7 +17,7 @@ const feeOf = (total: number) => Math.round((total * 0.0349 + 4) * 1.16 * 100) /
  */
 export function CheckoutSettingsCard({ claims, settings }: { claims: ListClaimsApi; settings: CheckoutSettings }) {
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-oh-border bg-oh-surface p-3.5">
+    <div className="flex flex-col gap-4 rounded-oh-card border border-oh-border bg-oh-surface p-3.5">
       <div className="flex items-start justify-between gap-3">
         <span className="flex flex-col gap-0.5">
           <span className="flex items-center gap-1.5 text-[15px] font-semibold text-oh-ink">

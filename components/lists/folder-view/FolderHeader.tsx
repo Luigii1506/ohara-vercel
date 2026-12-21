@@ -10,7 +10,7 @@ export type FolderViewOption = { value: FolderView; label: string; icon: React.R
 
 /**
  * Encabezado de la carpeta (Noir & Oro). Dos versiones, las dos en el HTML y CSS esconde una (md = 768 px):
- *   · Escritorio: título grande (Bricolage) + meta a la izquierda; vistas, acciones principales y ⋯ a la derecha.
+ *   · Escritorio: título grande (Plus Jakarta 700) + meta a la izquierda; vistas, acciones principales y ⋯ a la derecha.
  *   · Celular: fila compacta (volver · título · ⋯), meta + vistas solo con ícono, y `mobileExtra` (precio de venta).
  * Las acciones de venta del público (carrito, «Mis compras») van abajo en celular (FolderSaleBar).
  */
@@ -76,7 +76,7 @@ export function FolderHeader({
 
   const sharedChip = sharedText ? (
     <span
-      className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full bg-oh-muted px-2.5 font-oh-sans text-xs font-semibold text-oh-ink"
+      className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-oh-badge bg-oh-muted px-2.5 font-oh-sans text-xs font-semibold text-oh-ink"
       title="Carpeta compartida contigo"
     >
       <Users className="h-3.5 w-3.5 shrink-0 text-oh-subtle" aria-hidden />

@@ -218,9 +218,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
                 aria-pressed={!!standardLegalOnly}
                 onClick={() => setStandardLegalOnly(!standardLegalOnly)}
                 className={
-                  "oh-press flex h-11 items-center gap-2.5 rounded-full border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold " +
+                  "oh-press flex h-11 items-center gap-2.5 rounded-oh-control border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold " +
                   (standardLegalOnly
-                    ? "border-transparent bg-oh-gold-soft text-oh-gold-ink hover:brightness-95"
+                    ? "border-transparent bg-oh-primary text-oh-on-primary hover:brightness-95"
                     : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30 hover:bg-oh-muted/60")
                 }
               >
@@ -354,7 +354,7 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               <button
                 type="button"
                 onClick={clearAll}
-                className="oh-press -mr-2 flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-oh-live transition-colors duration-200 hover:bg-oh-live-soft"
+                className="oh-press -mr-2 flex h-8 items-center gap-1.5 rounded-oh-control px-3 text-xs font-semibold text-oh-live transition-colors duration-200 hover:bg-oh-live-soft"
               >
                 <FilterX className="h-3.5 w-3.5" aria-hidden />
                 Quitar

@@ -16,26 +16,19 @@ import {
   Transition,
   TransitionChild,
 } from "@headlessui/react";
-import SearchFilters from "@/components/home/SearchFilters";
 import CardModal from "@/components/CardModal";
 import DonModal from "@/components/DonModal";
-import FiltersSidebar from "@/components/FiltersSidebar";
-import MobileFiltersDrawer from "@/components/deckbuilder/MobileFiltersDrawer";
 
 // Componentes críticos - carga inmediata
 import StoreCard from "@/components/StoreCard";
-import ViewSwitch from "@/components/ViewSwitch";
-import SortSelect, { SortOption } from "@/components/SortSelect";
-import MultiSelect from "@/components/MultiSelect";
+import type { SortOption } from "@/components/SortSelect";
 import DropdownSearch from "@/components/DropdownSearch";
 import type { DropdownSearchHandle } from "@/components/DropdownSearch";
 import { rarityFormatter } from "@/helpers/formatters";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Oswald } from "next/font/google";
-import BaseCardsToggle from "@/components/BaseCardsToggle";
-import PriceFieldToggle, { type PriceField } from "@/components/PriceFieldToggle";
+import { type PriceField } from "@/components/PriceFieldToggle";
 import FAB from "@/components/Fab";
 import type { CardsFilters, CardsPage } from "@/lib/cards/types";
 import {
@@ -62,7 +55,6 @@ import {
   HelpCircle,
   AlertCircle,
 } from "lucide-react";
-import ClearFiltersButton from "@/components/ClearFiltersButton";
 import { useSession } from "next-auth/react";
 import { getOptimizedImageUrl, smartPrefetch } from "@/lib/imageOptimization";
 import {
@@ -71,20 +63,36 @@ import {
 } from "@/lib/cardFilters";
 import LazyImage from "@/components/LazyImage";
 import {
-  Chip as OhChip,
   EmptyState as OhEmptyState,
   IconButton as OhIconButton,
+  PageHeader,
+  Segmented as OhSegmented,
   Skeleton as OhSkeleton,
 } from "@/components/oh/primitives";
+import {
+  ActiveFilterChips,
+  FilterChoice,
+  FilterSection,
+  FilterToggle,
+  FiltersButton,
+  type ActiveFilterChip,
+} from "@/components/oh/filters";
+import {
+  CardFiltersPanel,
+  SortSection,
+  cardFilterChips,
+  clearCardFilters,
+  countCardFilters,
+  type CardFilterValues,
+} from "@/components/oh/cardFilters";
 import { CardTile, versionTag } from "@/components/card-list/CardTile";
 import CardPreviewDialog from "@/components/deckbuilder/CardPreviewDialog";
 import VirtualizedCardGrid from "@/components/VirtualizedCardGrid";
 import {
+  BadgeDollarSign,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
-  ChevronUp,
-  Check,
+  Layers,
   Plus,
 } from "lucide-react";
 import { sortByCollectionOrder } from "@/lib/cards/sort";
@@ -236,14 +244,6 @@ const CardListClient = ({
       },
     ],
     [t]
-  );
-  const sortOptionsForSelect = useMemo(
-    () =>
-      sortOptions.map((option) => ({
-        value: option.value,
-        label: option.label,
-      })),
-    [sortOptions]
   );
   const searchExamples = useMemo(
     () => [
@@ -577,7 +577,6 @@ const CardListClient = ({
     }
   }, [session?.user, addingToCollection, collectionCardIds, showCollectionToast, showToast]);
 
-  const [isFiltersCollapsed, setIsFiltersCollapsed] = useState(false);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -929,41 +928,6 @@ const CardListClient = ({
     };
   }, []);
 
-  const totalFilters = useMemo(
-    () =>
-      selectedColors?.length +
-      selectedRarities?.length +
-      selectedCategories?.length +
-      (selectedCounter !== "" ? 1 : 0) +
-      (selectedTrigger !== "" ? 1 : 0) +
-      selectedEffects?.length +
-      selectedTypes?.length +
-      selectedSets?.length +
-      selectedCosts?.length +
-      selectedPower?.length +
-      selectedAttributes?.length +
-      selectedCodes?.length +
-      selectedAltArts?.length +
-      (selectedBlocks?.length ?? 0) +
-      (standardLegalOnly ? 1 : 0),
-    [
-      selectedColors,
-      selectedRarities,
-      selectedCategories,
-      selectedCounter,
-      selectedTrigger,
-      selectedEffects,
-      selectedTypes,
-      selectedCosts,
-      selectedPower,
-      selectedAttributes,
-      selectedSets,
-      selectedCodes,
-      selectedAltArts,
-      selectedBlocks,
-      standardLegalOnly,
-    ]
-  );
 
   const dataSource = useMemo(() => {
     if (cards?.length) {
@@ -1457,257 +1421,189 @@ const CardListClient = ({
     }
   };
 
+  // Filtros estándar (los mismos de /proxies e /intercambios): panel, pastillas de lo filtrado y «Limpiar todo».
+  const cardFilterValues: CardFilterValues = {
+    selectedColors,
+    setSelectedColors,
+    selectedRarities,
+    setSelectedRarities,
+    selectedCategories,
+    setSelectedCategories,
+    selectedCounter,
+    setSelectedCounter,
+    selectedTrigger,
+    setSelectedTrigger,
+    selectedEffects,
+    setSelectedEffects,
+    selectedTypes,
+    setSelectedTypes,
+    selectedSets,
+    setSelectedSets,
+    selectedCosts,
+    setSelectedCosts,
+    selectedPower,
+    setSelectedPower,
+    selectedAttributes,
+    setSelectedAttributes,
+    selectedAltArts,
+    setSelectedAltArts,
+    selectedCodes,
+    setSelectedCodes,
+    selectedBlocks,
+    setSelectedBlocks,
+    standardLegalOnly,
+    setStandardLegalOnly,
+  };
+  const currentSortOption = sortOptions.find((option) => option.value === selectedSort);
+  const activeFilterChips: ActiveFilterChip[] = [
+    ...(currentSortOption
+      ? [{ key: "sort", label: `Orden: ${currentSortOption.label}`, onRemove: () => setSelectedSort("") }]
+      : []),
+    ...(showOnlyBaseCards
+      ? [{ key: "base", label: "Solo cartas base", onRemove: () => setShowOnlyBaseCards(false) }]
+      : []),
+    ...cardFilterChips(cardFilterValues),
+  ];
+  const activeFilterCount =
+    countCardFilters(cardFilterValues) + (showOnlyBaseCards ? 1 : 0) + (currentSortOption ? 1 : 0);
+  const clearEverything = () => {
+    clearCardFilters(cardFilterValues);
+    setShowOnlyBaseCards(false);
+    setSelectedSort("");
+  };
+
   const hasPreviousCard = currentCardIndex > 0;
   const hasNextCard = currentCardIndex < filteredCards.length - 1;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-oh-bg">
-      {/* Header y filtros (Noir & Oro: celular = título + buscador + fila de chips; escritorio = filtros + barra) */}
+      {/* Encabezado y filtros */}
       <div className="w-full bg-oh-bg">
-        {/* Filtros desktop - Colapsables */}
-        <div
-          className={`justify-center border-b border-oh-border/70 px-6 hidden md:flex gap-5 transition-all duration-300 ease-in-out ${
-            isFiltersCollapsed
-              ? "max-h-0 py-0 overflow-hidden"
-              : "max-h-[500px] py-3 overflow-visible"
-          }`}
-        >
-          <SearchFilters
-            search={search}
-            setSearch={setSearch}
-            selectedColors={selectedColors}
-            setSelectedColors={setSelectedColors}
-            selectedRarities={selectedRarities}
-            setSelectedRarities={setSelectedRarities}
-            selectedCategories={selectedCategories}
-            setSelectedCategories={setSelectedCategories}
-            selectedCounter={selectedCounter}
-            setSelectedCounter={setSelectedCounter}
-            selectedTrigger={selectedTrigger}
-            setSelectedTrigger={setSelectedTrigger}
-            selectedEffects={selectedEffects}
-            setSelectedEffects={setSelectedEffects}
-            selectedTypes={selectedTypes}
-            setSelectedTypes={setSelectedTypes}
-            setViewSelected={setViewSelected}
-            selectedSets={selectedSets}
-            setSelectedSets={setSelectedSets}
-            selectedCosts={selectedCosts}
-            setSelectedCosts={setSelectedCosts}
-            selectedPower={selectedPower}
-            setSelectedPower={setSelectedPower}
-            selectedAttributes={selectedAttributes}
-            setSelectedAttributes={setSelectedAttributes}
-            selectedCodes={selectedCodes}
-            setSelectedCodes={setSelectedCodes}
-            setSelectedAltArts={setSelectedAltArts}
-            selectedAltArts={selectedAltArts}
-            isProVersion={isProVersion}
-            suggestionsEndpoint="/api/cards/search-suggestions"
-            selectedBlocks={selectedBlocks}
-            setSelectedBlocks={setSelectedBlocks}
-            standardLegalOnly={standardLegalOnly}
-            setStandardLegalOnly={setStandardLegalOnly}
-            searchInputRef={desktopSearchRef}
-            onSearchSuggestionSelect={handleSearchSuggestionSelect}
-            onSearchInputChange={handleSearchInputChange}
+        {/* Encabezado estándar (como /lists y /proxies): título · buscador + Filtros · lo filtrado. Igual en celular y
+            escritorio; los filtros abren el MISMO panel (CardFiltersPanel). */}
+        <div className="flex flex-col gap-4 border-b border-oh-border px-4 pb-3 pt-5 md:px-6 md:pt-7">
+          <PageHeader
+            title="Cartas"
+            description={<span className="hidden md:inline">Todas las cartas de One Piece TCG con sus versiones y su precio.</span>}
+            meta={
+              <span className="flex items-center gap-2">
+                {(isFetching || isFetchingNextPage || isCounting || isSyncing) && (
+                  <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
+                )}
+                {t("cardList.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
+                {typeof valueData?.value === "number" && valueData.value > 0 && (
+                  <span className="hidden font-semibold text-oh-heading sm:inline">
+                    · {valueData.value.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })}
+                  </span>
+                )}
+                {!isOnline && (
+                  <span className="inline-flex items-center gap-1 text-oh-warn">
+                    <WifiOff className="h-3.5 w-3.5" aria-hidden />
+                    Sin conexión
+                  </span>
+                )}
+              </span>
+            }
+            actions={
+              <>
+                <OhSegmented
+                  ariaLabel={t("view.title")}
+                  className="hidden md:inline-flex"
+                  value={viewSelected}
+                  onChange={setViewSelected}
+                  options={[
+                    { value: "list", label: t("view.images") },
+                    { value: "alternate", label: t("view.alternates") },
+                    { value: "text", label: t("view.description") },
+                  ]}
+                />
+                <OhIconButton
+                  aria-label="Actualizar cartas"
+                  title={lastUpdated ? `Actualizado: ${lastUpdated.toLocaleTimeString()}` : "Actualizar cartas"}
+                  disabled={isRefreshing || isSyncing}
+                  onClick={async () => {
+                    setIsRefreshing(true);
+                    try {
+                      await refetch();
+                    } finally {
+                      setTimeout(() => setIsRefreshing(false), 500);
+                    }
+                  }}
+                  suppressHydrationWarning
+                >
+                  <RefreshCw className={`h-[18px] w-[18px] ${isRefreshing || isSyncing ? "animate-spin" : ""}`} aria-hidden />
+                </OhIconButton>
+              </>
+            }
           />
-        </div>
-
-        <div className="flex flex-col gap-3 border-b border-oh-border/70 px-4 pb-3 pt-3 md:hidden">
-          <div className="oh-rise flex items-baseline justify-between gap-3">
-            <h1 className="font-oh-display text-[30px] font-semibold leading-none tracking-[-0.02em] text-oh-ink">
-              Cartas
-            </h1>
-            <span className="flex items-center gap-2 font-oh-mono text-[12px] tabular-nums text-oh-subtle">
-              {(isFetching || isFetchingNextPage || isCounting) && (
-                <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
-              )}
-              {t("cardList.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
-              {typeof valueData?.value === "number" && valueData.value > 0 && (
-                <span className="font-semibold text-oh-gold-ink">
-                  ·{" "}
-                  {valueData.value.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })}
-                </span>
-              )}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex-1">
+          <div className="flex items-center gap-2 md:max-w-2xl">
+            <div className="min-w-0 flex-1">
               <DropdownSearch
                 ref={mobileSearchRef}
                 search={search}
                 setSearch={setSearch}
-                placeholder={`${t(
-                  "cardList.search.placeholderPrefix"
-                )} ${dynamicPlaceholder}`}
+                placeholder={`${t("cardList.search.placeholderPrefix")} ${dynamicPlaceholder}`}
                 suggestionsEndpoint="/api/cards/search-suggestions"
-                onSuggestionSelect={(suggestion) =>
-                  handleSearchSuggestionSelect(suggestion.id)
-                }
+                onSuggestionSelect={(suggestion) => handleSearchSuggestionSelect(suggestion.id)}
                 onSearchInputChange={handleSearchInputChange}
               />
             </div>
             <OhIconButton
               onClick={() => setShowSearchHelp(true)}
               aria-label={t("cardList.search.helpButton")}
-              className="text-oh-subtle"
+              title={t("cardList.search.helpButton")}
+              className="h-12 w-12"
             >
               <HelpCircle className="h-5 w-5" aria-hidden />
             </OhIconButton>
+            <FiltersButton count={activeFilterCount} onClick={() => setIsModalOpen(true)} />
           </div>
+          <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} />
+        </div>
 
-          {/* {showSearchTips && !showSearchModal && (
-            <div className="rounded-xl border border-oh-border bg-oh-gold-soft p-3 text-sm text-oh-ink">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-col">
-                  <p className="font-semibold text-oh-ink">
-                    {t("cardList.search.bannerTitle")}
-                  </p>
-                  <p className="text-xs text-oh-subtle">
-                    {t("cardList.search.bannerDescription")}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowSearchTips(false);
-                    markSearchTipsSeen();
-                  }}
-                  className="h-7 w-7 rounded-full border border-oh-border bg-oh-surface text-oh-subtle hover:text-oh-ink"
-                >
-                  <X className="h-4 w-4 mx-auto" />
-                  <span className="sr-only">{t("cardList.search.close")}</span>
-                </button>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setShowSearchHelp(true);
-                  setShowSearchTips(false);
-                  markSearchTipsSeen();
-                }}
-                className="mt-3 w-full"
-              >
-                {t("cardList.search.examplesCta")}
-              </Button>
-            </div>
-          )}
-
-          {showSearchChips ? (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <p className="text-xs text-oh-subtle">
-                  {t("cardList.search.chipsTitle")}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setShowSearchChips(false)}
-                  className="text-xs font-semibold text-oh-subtle hover:text-oh-ink"
-                >
-                  {t("cardList.search.chipsHide")}
-                </button>
-              </div>
-              <div className="flex gap-2 overflow-x-auto pb-1">
-                {searchExamples.map((example) => (
-                  <button
-                    key={example.label}
-                    type="button"
-                    onClick={() => handleSearchExample(example.label)}
-                    className="whitespace-nowrap rounded-full border border-oh-border bg-oh-surface px-3 py-1.5 text-xs font-semibold text-oh-ink shadow-oh-xs active:scale-95"
-                  >
-                    {example.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowSearchChips(true)}
-              className="self-start text-xs font-semibold text-oh-subtle"
-            >
-              {t("cardList.search.chipsShow")}
-            </button>
-          )} */}
-
-          <div className="oh-scroll-x -mx-4 flex items-center gap-2 px-4">
-            <div className="flex shrink-0 gap-2">
-              <OhChip active={totalFilters > 0} onClick={() => setIsModalOpen(true)}>
-                <SlidersHorizontal className="h-4 w-4" aria-hidden />
-                <span>{t("common.filters")}</span>
-                {totalFilters > 0 && (
-                  <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-oh-gold-ink px-1.5 font-oh-mono text-[11px] font-bold text-oh-bg">
-                    {totalFilters}
-                  </span>
-                )}
-              </OhChip>
-
-              <BaseCardsToggle
-                isActive={showOnlyBaseCards}
-                onToggle={() => setShowOnlyBaseCards(!showOnlyBaseCards)}
+        <CardFiltersPanel
+          open={isModalOpen}
+          onOpenChange={setIsModalOpen}
+          filters={cardFilterValues}
+          totalResults={Number(totalResults ?? 0)}
+          extraCount={(showOnlyBaseCards ? 1 : 0) + (currentSortOption ? 1 : 0)}
+          onClearExtra={() => {
+            setShowOnlyBaseCards(false);
+            setSelectedSort("");
+          }}
+          before={
+            <>
+              <SortSection
+                options={[
+                  { value: "default", label: "Colección" },
+                  ...sortOptions.map((option) => ({ value: option.value, label: option.label })),
+                ]}
+                value={selectedSort || "default"}
+                onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
               />
-              {isAdmin && (
-                <PriceFieldToggle
-                  value={priceField}
-                  onChange={setPriceField}
+              <FilterSection icon={<Layers className="h-4 w-4" />} label="Mostrar">
+                <FilterToggle
+                  checked={showOnlyBaseCards}
+                  onChange={setShowOnlyBaseCards}
+                  label="Solo cartas base"
+                  hint="Esconde las alternas: solo la versión normal de cada carta"
                 />
-              )}
-            </div>
-
-            <div className="flex shrink-0 flex-1 justify-end">
-              {/* <ViewSwitch
-                viewSelected={viewSelected}
-                setViewSelected={setViewSelected}
-              /> */}
-               <SortSelect
-                  options={sortOptions}
-                  selected={selectedSort}
-                  setSelected={setSelectedSort}
-                  buttonLabel={t("common.sort")}
-                />
-            </div>
-          </div>
-        </div>
-
-        <div className="md:hidden">
-          <MobileFiltersDrawer
-            isOpen={isModalOpen}
-            onClose={() => setIsModalOpen(false)}
-            selectedColors={selectedColors}
-            setSelectedColors={setSelectedColors}
-            selectedRarities={selectedRarities}
-            setSelectedRarities={setSelectedRarities}
-            selectedCategories={selectedCategories}
-            setSelectedCategories={setSelectedCategories}
-            selectedCounter={selectedCounter}
-            setSelectedCounter={setSelectedCounter}
-            selectedTrigger={selectedTrigger}
-            setSelectedTrigger={setSelectedTrigger}
-            selectedEffects={selectedEffects}
-            setSelectedEffects={setSelectedEffects}
-            selectedTypes={selectedTypes}
-            setSelectedTypes={setSelectedTypes}
-            selectedSets={selectedSets}
-            setSelectedSets={setSelectedSets}
-            selectedCosts={selectedCosts}
-            setSelectedCosts={setSelectedCosts}
-            selectedPower={selectedPower}
-            setSelectedPower={setSelectedPower}
-            selectedAttributes={selectedAttributes}
-            setSelectedAttributes={setSelectedAttributes}
-            selectedAltArts={selectedAltArts}
-            setSelectedAltArts={setSelectedAltArts}
-            selectedCodes={selectedCodes}
-            setSelectedCodes={setSelectedCodes}
-            selectedBlocks={selectedBlocks}
-            setSelectedBlocks={setSelectedBlocks}
-            standardLegalOnly={standardLegalOnly}
-            setStandardLegalOnly={setStandardLegalOnly}
-          />
-        </div>
+              </FilterSection>
+              {isAdmin ? (
+                <FilterSection icon={<BadgeDollarSign className="h-4 w-4" />} label="Precio que se muestra">
+                  <FilterChoice
+                    options={[
+                      { value: "marketPrice", label: "Market Price" },
+                      { value: "midPrice", label: "Listed Median" },
+                    ]}
+                    value={priceField}
+                    onChange={(value) => setPriceField(value as PriceField)}
+                  />
+                </FilterSection>
+              ) : null}
+            </>
+          }
+        />
 
         <BaseDrawer
           isOpen={showSearchModal}
@@ -1717,7 +1613,7 @@ const CardListClient = ({
           desktopMaxWidth="max-w-lg"
           showHandle={false}
         >
-          <div className="rounded-t-[28px] border border-oh-border bg-oh-surface font-oh-sans text-oh-ink lg:rounded-2xl">
+          <div className="rounded-t-[28px] border border-oh-border bg-oh-surface font-oh-sans text-oh-ink lg:rounded-oh-card">
             <div className="p-5 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -1786,7 +1682,7 @@ const CardListClient = ({
           onClose={() => setShowSearchHelp(false)}
           maxHeight="85vh"
         >
-          <div className="rounded-t-[28px] border border-oh-border bg-oh-surface font-oh-sans text-oh-ink lg:rounded-2xl">
+          <div className="rounded-t-[28px] border border-oh-border bg-oh-surface font-oh-sans text-oh-ink lg:rounded-oh-card">
             <div className="p-4 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -1832,211 +1728,6 @@ const CardListClient = ({
           </div>
         </BaseDrawer>
 
-        <div className="hidden md:block">
-          <Transition show={isModalOpen} as={Fragment}>
-            <TransitionChild
-              as={Fragment}
-              enter="transition transform duration-300"
-              enterFrom="-translate-x-full"
-              enterTo="translate-x-0"
-              leave="transition transform duration-200"
-              leaveFrom="translate-x-0"
-              leaveTo="-translate-x-full"
-            >
-              <FiltersSidebar
-                isOpen={isModalOpen}
-                setIsOpen={setIsModalOpen}
-                search={search}
-                setSearch={setSearch}
-                selectedColors={selectedColors}
-                setSelectedColors={setSelectedColors}
-                selectedRarities={selectedRarities}
-                setSelectedRarities={setSelectedRarities}
-                selectedBlocks={selectedBlocks}
-                setSelectedBlocks={setSelectedBlocks}
-                standardLegalOnly={standardLegalOnly}
-                setStandardLegalOnly={setStandardLegalOnly}
-                selectedCategories={selectedCategories}
-                setSelectedCategories={setSelectedCategories}
-                selectedCounter={selectedCounter}
-                setSelectedCounter={setSelectedCounter}
-                selectedTrigger={selectedTrigger}
-                setSelectedTrigger={setSelectedTrigger}
-                selectedEffects={selectedEffects}
-                setSelectedEffects={setSelectedEffects}
-                selectedTypes={selectedTypes}
-                setSelectedTypes={setSelectedTypes}
-                selectedSets={selectedSets}
-                setSelectedSets={setSelectedSets}
-                selectedCosts={selectedCosts}
-                setSelectedCosts={setSelectedCosts}
-                selectedPower={selectedPower}
-                setSelectedPower={setSelectedPower}
-                selectedAttributes={selectedAttributes}
-                setSelectedAttributes={setSelectedAttributes}
-                selectedAltArts={selectedAltArts}
-                setSelectedAltArts={setSelectedAltArts}
-                selectedCodes={selectedCodes}
-                setSelectedCodes={setSelectedCodes}
-              />
-            </TransitionChild>
-          </Transition>
-        </div>
-      </div>
-
-      <div className="hidden items-center justify-between border-b border-oh-border/70 bg-oh-bg px-6 py-2.5 md:flex">
-        <div className="flex items-center gap-3">
-          <p className="font-oh-mono text-[12.5px] tabular-nums text-oh-subtle">
-            {t("cardList.cardsFound", {
-              count: totalResults?.toLocaleString() ?? "0",
-            })}
-            {typeof valueData?.value === "number" && valueData.value > 0 && (
-              <span className="ml-2 font-semibold text-oh-gold-ink">
-                ·{" "}
-                {valueData.value.toLocaleString(undefined, {
-                  style: "currency",
-                  currency: "USD",
-                  maximumFractionDigits: 0,
-                })}
-              </span>
-            )}
-            {(isFetching || isFetchingNextPage || isCounting) && (
-              <span className="ml-2 inline-flex items-center gap-1.5 text-oh-gold-ink">
-                <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
-                {t("common.loading")}
-              </span>
-            )}
-          </p>
-
-          {/* Botón para colapsar/expandir filtros - Solo visible en desktop */}
-          <button
-            onClick={() => setIsFiltersCollapsed(!isFiltersCollapsed)}
-            className="oh-press hidden md:flex h-9 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink transition-colors hover:border-oh-ink/30 group"
-            aria-label={
-              isFiltersCollapsed ? t("filters.show") : t("filters.hide")
-            }
-          >
-            {isFiltersCollapsed ? (
-              <>
-                <ChevronDown className="h-4 w-4 group-hover:translate-y-0.5 transition-transform" />
-                <span className="hidden lg:inline">{t("common.filters")}</span>
-                {totalFilters > 0 && (
-                  <Badge className="flex h-5 min-w-[20px] items-center justify-center !rounded-full !border-0 !bg-oh-gold-ink px-1.5 font-oh-mono text-[11px] font-bold !text-oh-bg">
-                    {totalFilters}
-                  </Badge>
-                )}
-              </>
-            ) : (
-              <>
-                <ChevronUp className="h-4 w-4 group-hover:-translate-y-0.5 transition-transform" />
-                <span className="hidden lg:inline">{t("common.filters")}</span>
-                {totalFilters > 0 && (
-                  <Badge className="flex h-5 min-w-[20px] items-center justify-center !rounded-full !border-0 !bg-oh-gold-ink px-1.5 font-oh-mono text-[11px] font-bold !text-oh-bg">
-                    {totalFilters}
-                  </Badge>
-                )}
-              </>
-            )}
-          </button>
-
-          {/* Botón de Refresh Manual */}
-          <button
-            onClick={async () => {
-              setIsRefreshing(true);
-              try {
-                await refetch();
-              } finally {
-                setTimeout(() => setIsRefreshing(false), 500);
-              }
-            }}
-            disabled={isRefreshing || isSyncing}
-            className="oh-press hidden md:flex h-9 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface px-3.5 text-sm font-semibold text-oh-ink transition-colors hover:border-oh-ink/30 group disabled:opacity-50 disabled:cursor-not-allowed"
-            aria-label="Actualizar cartas"
-            suppressHydrationWarning
-            title={
-              lastUpdated
-                ? `Last updated: ${lastUpdated.toLocaleTimeString()}`
-                : t("cardList.refresh")
-            }
-          >
-            <RefreshCw
-              className={`h-4 w-4 transition-transform ${
-                isRefreshing || isSyncing
-                  ? "animate-spin"
-                  : "group-hover:rotate-180"
-              }`}
-            />
-            <span className="hidden lg:inline">
-              {isSyncing ? "Actualizando…" : "Actualizar"}
-            </span>
-          </button>
-
-          {/* Indicador de sincronización en background */}
-          {isSyncing && !isRefreshing && (
-            <div className="hidden md:flex h-9 items-center gap-2 rounded-full bg-oh-gold-soft px-3 text-oh-gold-ink">
-              <span className="oh-live-dot h-2 w-2 rounded-full bg-oh-gold" aria-hidden />
-              <span className="text-xs font-semibold">Actualizando…</span>
-            </div>
-          )}
-
-          {/* Indicador de estado offline */}
-          {!isOnline && (
-            <div className="hidden md:flex h-9 items-center gap-2 rounded-full bg-oh-warn-soft px-3 text-oh-warn">
-              <WifiOff className="h-4 w-4" aria-hidden />
-              <span className="text-xs font-semibold">Sin conexión</span>
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-row gap-3 items-center">
-          {/* {session?.user?.role === "ADMIN" && (
-            <ProToggleButton
-              isActive={isProVersion}
-              onToggle={(value) => setIsProVersion(value)}
-            />
-          )} */}
-          <div className="hidden md:block">
-            <BaseCardsToggle
-              isActive={showOnlyBaseCards}
-              onToggle={() => setShowOnlyBaseCards(!showOnlyBaseCards)}
-            />
-          </div>
-          {isAdmin && (
-            <div className="hidden md:block">
-              <PriceFieldToggle
-                value={priceField}
-                onChange={setPriceField}
-              />
-            </div>
-          )}
-          {/* Escritorio: se oculta con CSS (no con isDesktop) para que el HTML del servidor coincida. */}
-          <div className="hidden md:block">
-            <MultiSelect
-              options={sortOptionsForSelect}
-              selected={selectedSort ? [selectedSort] : []}
-              setSelected={(values) => {
-                const lastValue = values[values.length - 1];
-                setSelectedSort(lastValue ?? "");
-              }}
-              buttonLabel={t("common.sort")}
-              displaySelectedAs={(values) => {
-                const current = sortOptionsForSelect.find(
-                  (option) => option.value === values[0]
-                );
-                return current?.label || t("common.sort");
-              }}
-            />
-          </div>
-
-          
-
-          <div className="hidden md:flex justify-center items-center">
-            <ViewSwitch
-              viewSelected={viewSelected}
-              setViewSelected={setViewSelected}
-            />
-          </div>
-        </div>
       </div>
 
       <div
@@ -2234,7 +1925,7 @@ const CardListClient = ({
                             <span>
                               {card.category === "DON" ? card.sets?.[0]?.set?.title : highlightText(card?.code, search)}
                             </span>
-                            <span className="rounded-full bg-oh-gold-soft px-2.5 py-0.5 font-semibold text-oh-gold-ink">
+                            <span className="rounded-oh-badge bg-oh-gold-soft px-2.5 py-0.5 font-semibold text-oh-gold-ink">
                               {variants} {variants === 1 ? "versión" : "versiones"}
                             </span>
                           </div>

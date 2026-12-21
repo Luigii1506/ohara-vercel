@@ -145,7 +145,7 @@ export default function SingleSelect({
     (selectedOption ? selectedOption.label : buttonLabel);
 
   const triggerTone = selected
-    ? "border-transparent bg-oh-gold-soft text-oh-gold-ink hover:brightness-95"
+    ? "border-transparent bg-oh-primary text-oh-on-primary hover:brightness-95"
     : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30 hover:bg-oh-muted/60";
 
   const clearButton = selected && (
@@ -215,7 +215,7 @@ export default function SingleSelect({
                   // Se cierra tras la selección/deselección
                   setOpen(false);
                 }}
-                className={`flex min-h-[40px] cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 transition-colors duration-200 hover:bg-oh-muted data-[selected=true]:bg-oh-muted data-[selected=true]:text-oh-ink ${
+                className={`flex min-h-[40px] cursor-pointer items-center gap-3 rounded-oh-control px-2.5 py-2 transition-colors duration-200 hover:bg-oh-muted data-[selected=true]:bg-oh-muted data-[selected=true]:text-oh-ink ${
                   isChecked ? "font-semibold" : ""
                 }`}
               >
@@ -271,7 +271,7 @@ export default function SingleSelect({
           }}
           disabled={isDisabled}
           aria-expanded={open}
-          className={`oh-press group flex min-h-11 w-full items-center justify-between gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
+          className={`oh-press group flex min-h-11 w-full items-center justify-between gap-2 rounded-oh-control border px-4 py-1.5 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
         >
           <div className="flex min-w-0 items-center gap-2 truncate">
             {clearButton}
@@ -282,7 +282,7 @@ export default function SingleSelect({
         {open && !isDisabled && (
           <div
             ref={dropdownRef}
-            className="oh-fade mt-2 overflow-hidden rounded-2xl border border-oh-border bg-oh-raised shadow-oh-xs"
+            className="oh-fade mt-2 overflow-hidden rounded-oh-card border border-oh-border bg-oh-raised shadow-oh-xs"
           >
             {renderOptions(true)}
           </div>
@@ -307,7 +307,7 @@ export default function SingleSelect({
             disabled={isDisabled}
             className={`oh-press group inline-flex ${
               isFullWidth ? "w-full" : "w-max"
-            } h-full min-h-10 items-center justify-between gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
+            } h-full min-h-10 items-center justify-between gap-2 rounded-oh-control border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
           >
             <div className="flex min-w-0 items-center gap-2 truncate">
               {clearButton}
@@ -318,7 +318,7 @@ export default function SingleSelect({
         </PopoverTrigger>
 
         <PopoverContent
-          className="w-max min-w-[220px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-oh-border bg-oh-raised p-0 font-oh-sans text-oh-ink shadow-oh-pop"
+          className="w-max min-w-[220px] max-w-[calc(100vw-24px)] overflow-hidden rounded-oh-card border border-oh-border bg-oh-raised p-0 font-oh-sans text-oh-ink shadow-oh-pop"
           align="start"
           sideOffset={6}
         >

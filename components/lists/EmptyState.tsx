@@ -32,7 +32,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         icon={<SearchX className="h-6 w-6" aria-hidden />}
         title={filteredEmptyTitle}
         description={filteredEmptyDescription}
-        className="rounded-2xl border border-dashed border-oh-border"
+        className="rounded-oh-card border border-dashed border-oh-border"
         action={
           <div className="mt-2 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <Button variant="secondary" onClick={onClearFilters}>
@@ -53,7 +53,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       icon={<FolderOpen className="h-6 w-6" aria-hidden />}
       title={emptyTitle}
       description={emptyDescription}
-      className="rounded-2xl border border-dashed border-oh-border"
+      className="rounded-oh-card border border-dashed border-oh-border"
       action={
         <Button size="lg" onClick={onCreateCollection} className="mt-2 w-full sm:w-auto">
           <Plus className="h-5 w-5" aria-hidden />

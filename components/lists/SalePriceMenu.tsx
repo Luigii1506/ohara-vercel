@@ -53,7 +53,7 @@ export function SalePriceMenu({
           type="button"
           title="Solo admin: precio de venta de la carpeta"
           className={cn(
-            "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-oh-border bg-oh-surface px-3.5 text-[13px] font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold",
+            "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-oh-control border border-oh-border bg-oh-surface px-3.5 text-[13px] font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold",
             className,
           )}
         >

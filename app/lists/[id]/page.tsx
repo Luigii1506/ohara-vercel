@@ -940,7 +940,7 @@ const ListDetailPage = () => {
           action={
             <Link
               href="/lists"
-              className="oh-press mt-2 inline-flex h-11 items-center gap-2 rounded-full bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary hover:brightness-110"
+              className="oh-press mt-2 inline-flex h-11 items-center gap-2 rounded-oh-control bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary hover:brightness-110"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden />
               Volver a las listas

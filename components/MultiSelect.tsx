@@ -292,7 +292,7 @@ export default function MultiSelect({
         <div
           className={`flex items-center ${
             isSolid
-              ? "mx-2 mb-1 mt-2 overflow-hidden rounded-full border border-oh-border bg-oh-surface [&_[cmdk-input-wrapper]]:border-b-0"
+              ? "mx-2 mb-1 mt-2 overflow-hidden rounded-oh-control border border-oh-border bg-oh-surface [&_[cmdk-input-wrapper]]:border-b-0"
               : "border-b border-oh-border px-1"
           }`}
         >
@@ -327,7 +327,7 @@ export default function MultiSelect({
                 <Badge
                   key={selectedValue}
                   variant="secondary"
-                  className="oh-press flex cursor-pointer items-center gap-1 rounded-full border-transparent bg-oh-gold-soft px-2.5 py-1 text-xs font-semibold text-oh-gold-ink hover:bg-oh-gold-soft hover:brightness-95"
+                  className="oh-press flex cursor-pointer items-center gap-1 rounded-oh-badge border-transparent bg-oh-gold-soft px-2.5 py-1 text-xs font-semibold text-oh-gold-ink hover:bg-oh-gold-soft hover:brightness-95"
                   onClick={(e) => {
                     e.stopPropagation();
                     if (!isDisabled) {
@@ -372,7 +372,7 @@ export default function MultiSelect({
 
                   setSelected(newSelected);
                 }}
-                className={`flex min-h-[40px] items-center gap-3 rounded-xl px-2.5 py-2 transition-colors duration-200 data-[selected=true]:bg-oh-muted data-[selected=true]:text-oh-ink ${
+                className={`flex min-h-[40px] items-center gap-3 rounded-oh-control px-2.5 py-2 transition-colors duration-200 data-[selected=true]:bg-oh-muted data-[selected=true]:text-oh-ink ${
                   isOptionDisabled
                     ? "opacity-45 cursor-not-allowed"
                     : "cursor-pointer hover:bg-oh-muted"
@@ -443,7 +443,7 @@ export default function MultiSelect({
 
   const hasSelection = selected?.length > 0;
   const triggerTone = hasSelection
-    ? "border-transparent bg-oh-gold-soft text-oh-gold-ink hover:brightness-95"
+    ? "border-transparent bg-oh-primary text-oh-on-primary hover:brightness-95"
     : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30 hover:bg-oh-muted/60";
 
   const clearButton = hasSelection && !isDisabled && (
@@ -477,7 +477,7 @@ export default function MultiSelect({
           }}
           disabled={isDisabled}
           aria-expanded={open}
-          className={`oh-press group flex h-11 w-full items-center justify-between gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
+          className={`oh-press group flex h-11 w-full items-center justify-between gap-2 rounded-oh-control border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2">
             {clearButton}
@@ -496,7 +496,7 @@ export default function MultiSelect({
         {open && (
           <div
             ref={dropdownRef}
-            className="oh-fade relative z-[10000] mt-2 overflow-hidden rounded-2xl border border-oh-border bg-oh-raised shadow-oh-xs"
+            className="oh-fade relative z-[10000] mt-2 overflow-hidden rounded-oh-card border border-oh-border bg-oh-raised shadow-oh-xs"
           >
             {content}
           </div>
@@ -516,7 +516,7 @@ export default function MultiSelect({
             disabled={isDisabled}
             className={`oh-press group inline-flex ${
               isFullWidth ? "w-full" : "w-max"
-            } h-full min-h-10 items-center justify-between gap-2 rounded-full border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
+            } h-full min-h-10 items-center justify-between gap-2 rounded-oh-control border px-4 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:pointer-events-none disabled:opacity-45 ${triggerTone}`}
           >
             <div className="flex gap-2 items-center w-full">
               {clearButton}
@@ -538,7 +538,7 @@ export default function MultiSelect({
           </button>
         </PopoverTrigger>
         <PopoverContent
-          className="z-[10000] w-max min-w-[240px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-oh-border bg-oh-raised p-0 font-oh-sans text-oh-ink shadow-oh-pop"
+          className="z-[10000] w-max min-w-[240px] max-w-[calc(100vw-24px)] overflow-hidden rounded-oh-card border border-oh-border bg-oh-raised p-0 font-oh-sans text-oh-ink shadow-oh-pop"
           align="start"
           sideOffset={6}
           style={{ zIndex: 10000, pointerEvents: "auto" }}

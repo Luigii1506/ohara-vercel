@@ -53,7 +53,7 @@ export function CardViewer({
           href={tcgUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="oh-press inline-flex h-11 items-center gap-2 self-start rounded-full border border-oh-border bg-oh-surface px-4 text-sm font-semibold text-oh-ink hover:border-oh-ink/30"
+          className="oh-press inline-flex h-11 items-center gap-2 self-start rounded-oh-control border border-oh-border bg-oh-surface px-4 text-sm font-semibold text-oh-ink hover:border-oh-ink/30"
         >
           <TcgplayerLogo className="h-4 w-auto" />
           Ver en TCGplayer

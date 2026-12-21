@@ -471,7 +471,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                     <TabsTrigger
                       key={tab.id}
                       value={tab.id}
-                      className="relative z-10 flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-transparent px-1 text-[13px] font-semibold text-oh-subtle shadow-none transition-colors focus-visible:ring-oh-gold focus-visible:ring-offset-0 data-[state=active]:bg-transparent data-[state=active]:text-oh-on-primary data-[state=active]:shadow-none"
+                      className="relative z-10 flex h-10 flex-1 items-center justify-center gap-1.5 rounded-oh-control bg-transparent px-1 text-[13px] font-semibold text-oh-subtle shadow-none transition-colors focus-visible:ring-oh-gold focus-visible:ring-offset-0 data-[state=active]:bg-transparent data-[state=active]:text-oh-on-primary data-[state=active]:shadow-none"
                     >
                       <tab.icon className="h-[15px] w-[15px]" strokeWidth={2.25} aria-hidden />
                       <span>{tab.label}</span>
@@ -490,7 +490,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
               <TabsContent value="pricing" className="mt-0 space-y-3 px-4 pb-6 pt-3">
                 {priceValue ? (
                   <>
-                    <div className="rounded-2xl border border-oh-border bg-oh-surface p-4 text-center shadow-oh-xs">
+                    <div className="rounded-oh-card border border-oh-border bg-oh-surface p-4 text-center shadow-oh-xs">
                       <DetailEyebrow>{selectedPriceLabel}</DetailEyebrow>
                       <p className="mt-1.5 font-oh-mono text-[34px] font-semibold leading-none tabular-nums text-oh-gold-ink">
                         {formatCurrency(priceValue, displayedCard.priceCurrency)}
@@ -539,7 +539,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                     )}
                   </>
                 ) : (
-                  <div className="rounded-2xl border border-dashed border-oh-border px-4 py-8 text-center text-sm text-oh-subtle">
+                  <div className="rounded-oh-card border border-dashed border-oh-border px-4 py-8 text-center text-sm text-oh-subtle">
                     {t("cardPreview.noPriceData")}
                   </div>
                 )}
@@ -559,7 +559,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                     {rulings.map((ruling, index) => (
                       <div
                         key={ruling.id || index}
-                        className="rounded-2xl border border-oh-border bg-oh-surface p-4"
+                        className="rounded-oh-card border border-oh-border bg-oh-surface p-4"
                       >
                         {/* Question */}
                         <div className="mb-3 flex gap-3">
@@ -606,7 +606,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                           onClick={() => selectVariant(variant)}
                           onPointerDown={(e) => e.stopPropagation()}
                           aria-pressed={isSelected}
-                          className={`oh-press group flex flex-col overflow-hidden rounded-2xl border bg-oh-surface text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold ${
+                          className={`oh-press group flex flex-col overflow-hidden rounded-oh-card border bg-oh-surface text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold ${
                             isSelected
                               ? "border-transparent ring-2 ring-oh-gold"
                               : "border-oh-border"
@@ -642,7 +642,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                     })}
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-dashed border-oh-border px-4 py-8 text-center text-sm text-oh-subtle">
+                  <div className="rounded-oh-card border border-dashed border-oh-border px-4 py-8 text-center text-sm text-oh-subtle">
                     {t("cardPreview.noVariants")}
                   </div>
                 )}
@@ -662,7 +662,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                   e.stopPropagation();
                   handleAddToPrintQueue();
                 }}
-                className={`oh-press inline-flex h-12 items-center justify-center gap-2 rounded-full border border-oh-border bg-oh-surface px-5 text-[15px] font-semibold text-oh-ink outline-none focus-visible:ring-2 focus-visible:ring-oh-gold ${
+                className={`oh-press inline-flex h-12 items-center justify-center gap-2 rounded-oh-control border border-oh-border bg-oh-surface px-5 text-[15px] font-semibold text-oh-ink outline-none focus-visible:ring-2 focus-visible:ring-oh-gold ${
                   isUsCard ? "shrink-0" : "flex-1"
                 }`}
               >
@@ -676,7 +676,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                     e.stopPropagation();
                     openTcgplayer(tcgUrl);
                   }}
-                  className="oh-press inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-raised"
+                  className="oh-press inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-oh-control bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-raised"
                 >
                   <TcgplayerLogo className="h-5 w-12 shrink-0" />
                   <span className="truncate">{t("cardPreview.viewOnTcg")}</span>
@@ -735,7 +735,7 @@ const PriceStat: React.FC<{
   emphasize?: boolean;
 }> = ({ label, value, currency, emphasize }) => (
   <div
-    className={`flex flex-col items-center gap-1 rounded-2xl border px-2 py-3 text-center ${
+    className={`flex flex-col items-center gap-1 rounded-oh-card border px-2 py-3 text-center ${
       emphasize
         ? "border-transparent bg-oh-gold-soft"
         : "border-oh-border bg-oh-surface"
@@ -782,7 +782,7 @@ const PriceHistoryCard: React.FC<{
   const up = (changePct ?? 0) >= 0;
 
   return (
-    <div className="rounded-2xl border border-oh-border bg-oh-surface p-4">
+    <div className="rounded-oh-card border border-oh-border bg-oh-surface p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">
@@ -811,7 +811,7 @@ const PriceHistoryCard: React.FC<{
               type="button"
               onClick={() => onRangeChange(r.key)}
               aria-pressed={range === r.key}
-              className={`oh-press h-8 min-w-[36px] rounded-full px-2 font-oh-mono text-[11px] font-bold transition-colors ${
+              className={`oh-press h-8 min-w-[36px] rounded-oh-control px-2 font-oh-mono text-[11px] font-bold transition-colors ${
                 range === r.key
                   ? "bg-oh-primary text-oh-on-primary shadow-oh-xs"
                   : "text-oh-subtle hover:text-oh-ink"

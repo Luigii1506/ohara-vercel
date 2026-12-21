@@ -123,7 +123,7 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
     >
       <div className="flex flex-col gap-4">
         {/* Crear: nota opcional + botón. Celular: apilados; escritorio: en una fila. */}
-        <div className="flex flex-col gap-2.5 rounded-2xl border border-oh-border bg-oh-muted/60 p-3.5 md:flex-row md:items-center">
+        <div className="flex flex-col gap-2.5 rounded-oh-card border border-oh-border bg-oh-muted/60 p-3.5 md:flex-row md:items-center">
           <input
             value={labelInput}
             onChange={(e) => setLabelInput(e.target.value)}
@@ -151,7 +151,7 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
               onSelectSnapshot(null);
               onClose();
             }}
-            className="oh-press flex min-h-12 w-full items-center gap-2.5 rounded-2xl bg-oh-ok-soft px-4 text-left text-sm font-semibold text-oh-ok"
+            className="oh-press flex min-h-12 w-full items-center gap-2.5 rounded-oh-card bg-oh-ok-soft px-4 text-left text-sm font-semibold text-oh-ok"
           >
             <Eye className="h-4 w-4 shrink-0" aria-hidden />
             Volver a la vista actual (en vivo)
@@ -161,7 +161,7 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
         {loading ? (
           <div className="flex flex-col gap-2" aria-busy>
             {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-[76px] w-full rounded-2xl" />
+              <Skeleton key={i} className="h-[76px] w-full rounded-oh-card" />
             ))}
           </div>
         ) : snapshots.length === 0 ? (
@@ -196,7 +196,7 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
                       }
                     }}
                     className={cn(
-                      "oh-press flex w-full cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
+                      "oh-press flex w-full cursor-pointer items-start gap-3 rounded-oh-card border p-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
                       active
                         ? "border-transparent bg-oh-gold-soft"
                         : "border-oh-border bg-oh-surface hover:border-oh-ink/30"
@@ -256,6 +256,6 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
 };
 
 const INPUT =
-  "h-12 w-full min-w-0 flex-1 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
+  "h-12 w-full min-w-0 flex-1 rounded-oh-control border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
 
 export default SnapshotsDrawer;

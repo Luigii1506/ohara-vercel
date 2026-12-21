@@ -1,6 +1,6 @@
 // app/layout.tsx o el archivo donde definas tu RootLayout
 import type { Metadata } from "next";
-import { Noto_Sans_JP, Oswald, Inter, Space_Grotesk, Bricolage_Grotesque, Space_Mono } from "next/font/google";
+import { Noto_Sans_JP, Oswald, Inter, Space_Grotesk, Plus_Jakarta_Sans } from "next/font/google";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { THEME_SCRIPT } from "@/components/oh/themeScript";
@@ -34,26 +34,19 @@ const notoSansJP = Noto_Sans_JP({
   display: "swap",
   preload: true, // Principal fuente del body
 });
-// Letra de la web pública = la de «Neón Live» (dueño 2026-12-20, docs/DESIGN_NOIR_ORO.md §3):
-// Bricolage Grotesque gruesa para títulos y texto + Space Mono para códigos y precios. Studio usa Geist (app/studio/layout.tsx).
-// Títulos: SOLO 700/800, así un título en peso normal sale grueso (el navegador toma el peso cargado más cercano).
-const ohDisplay = Bricolage_Grotesque({
+// Letra de la web pública = Tema Ohara (dueño 2026-12-20, docs/diseno.md): UNA sola familia, Plus Jakarta Sans.
+// Títulos: SOLO 700 (así un título escrito en peso normal sale en 700, el peso de títulos del sistema). Texto: 400–800.
+// Precios y códigos usan la misma letra con cifras tabulares (.font-oh-mono en globals.css). Studio usa Geist.
+const ohDisplay = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["700", "800"],
+  weight: ["700"],
   display: "swap",
   variable: "--font-oh-display",
 });
-// Sin `axes: ["opsz"]`: en Vercel Google respondió una URL sin extensión y next/font 14 tronó el build.
-const ohSans = Bricolage_Grotesque({
+const ohSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-oh-sans",
-});
-const ohMono = Space_Mono({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  display: "swap",
-  variable: "--font-oh-mono",
 });
 const notoJpVar = Noto_Sans_JP({
   weight: ["400", "700"],
@@ -141,7 +134,7 @@ export default function RootLayout({
         />
         <meta name="apple-mobile-web-app-title" content="Ohara TCG" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="theme-color" content="#FAF7F0" />
+        <meta name="theme-color" content="#102642" />
 
         {/* Apple Splash Screens - iOS */}
         <link
@@ -226,7 +219,7 @@ export default function RootLayout({
       </head>
       {/* Aquí se aplica Noto Sans JP globalmente */}
       <body
-        className={`${notoSansJP.className} ${GeistSans.variable} ${GeistMono.variable} ${ohDisplay.variable} ${ohSans.variable} ${ohMono.variable} ${notoJpVar.variable}`}
+        className={`${notoSansJP.className} ${GeistSans.variable} ${GeistMono.variable} ${ohDisplay.variable} ${ohSans.variable} ${notoJpVar.variable}`}
       >
         <OrientationLock />
         <DynamicThemeColor />

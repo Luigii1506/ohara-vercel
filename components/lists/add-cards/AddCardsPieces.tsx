@@ -102,7 +102,7 @@ export const PickTile = React.memo(function PickTile({
             className="w-full"
           />
           {tag && quantity === 0 ? (
-            <span className="pointer-events-none absolute right-1.5 top-1.5 rounded-full bg-oh-gold px-2 py-0.5 text-[10.5px] font-bold leading-4 text-oh-on-gold shadow-oh-xs">
+            <span className="pointer-events-none absolute right-1.5 top-1.5 rounded-oh-badge bg-oh-gold px-2 py-0.5 text-[10.5px] font-bold leading-4 text-oh-on-gold shadow-oh-xs">
               {tag}
             </span>
           ) : null}
@@ -203,7 +203,7 @@ export function PendingRow({
     "oh-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-oh-ink outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold md:h-9 md:w-9";
   return (
     <li
-      className="oh-rise flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-2 pr-1"
+      className="oh-rise flex items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-2 pr-1"
       style={{ "--i": index } as React.CSSProperties}
     >
       <div className="w-11 shrink-0 overflow-hidden rounded-[8px] bg-oh-muted ring-1 ring-oh-border/70">
@@ -339,7 +339,7 @@ export function PendingBar({
 }) {
   return (
     <div className={cn("oh-safe-b shrink-0 border-t border-oh-border bg-oh-bg/95 px-3 pt-2.5 backdrop-blur-xl", className)}>
-      <div className="oh-rise mb-2.5 flex items-center gap-2 rounded-2xl bg-oh-primary p-2 text-oh-on-primary shadow-oh-pop">
+      <div className="oh-rise mb-2.5 flex items-center gap-2 rounded-oh-card bg-oh-primary p-2 text-oh-on-primary shadow-oh-pop">
         <button
           type="button"
           onClick={onOpen}
@@ -402,7 +402,7 @@ export function PendingSheet({
           <button
             type="button"
             onClick={onClear}
-            className="oh-press -ml-2 flex h-11 items-center gap-1.5 self-start rounded-full px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live"
+            className="oh-press -ml-2 flex h-11 items-center gap-1.5 self-start rounded-oh-control px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live"
           >
             <RotateCcw className="h-4 w-4" aria-hidden />
             Vaciar

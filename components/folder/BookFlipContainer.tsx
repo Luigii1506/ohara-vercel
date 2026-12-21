@@ -588,7 +588,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
 
                 {/* Page Indicator - Top center - Shows both pages in desktop mode */}
                 <div className="absolute -top-6 left-1/2 -translate-x-1/2 z-30">
-                  <div className="whitespace-nowrap rounded-full border border-oh-border bg-oh-raised px-4 py-1.5 font-oh-mono text-[13px] tabular-nums text-oh-ink shadow-oh-card">
+                  <div className="whitespace-nowrap rounded-oh-control border border-oh-border bg-oh-raised px-4 py-1.5 font-oh-mono text-[13px] tabular-nums text-oh-ink shadow-oh-card">
                     {currentPage === 0 ? (
                       <>
                         <span className="font-oh-sans font-semibold text-oh-gold-ink">

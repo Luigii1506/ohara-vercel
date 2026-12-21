@@ -57,7 +57,7 @@ const ColorPickerPopover = ({
     </PopoverTrigger>
     <PopoverContent
       align="start"
-      className="w-60 rounded-2xl border-oh-border bg-oh-raised p-3.5 font-oh-sans text-oh-ink shadow-oh-pop"
+      className="w-60 rounded-oh-card border-oh-border bg-oh-raised p-3.5 font-oh-sans text-oh-ink shadow-oh-pop"
     >
       <p className="block mb-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">Elegir color</p>
       <div className="grid grid-cols-4 gap-3">
@@ -249,7 +249,7 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
         {loading ? (
           <div className="flex flex-col gap-2.5" aria-busy>
             {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-[124px] w-full rounded-2xl" />
+              <Skeleton key={i} className="h-[124px] w-full rounded-oh-card" />
             ))}
           </div>
         ) : consignors.length === 0 ? (
@@ -263,7 +263,7 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
           consignors.map((c, index) => (
             <div
               key={c.id}
-              className="oh-rise rounded-2xl border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs"
+              className="oh-rise rounded-oh-card border border-oh-border bg-oh-surface p-3.5 shadow-oh-xs"
               style={{ "--i": index } as React.CSSProperties}
             >
               <div className="flex items-center gap-2.5">
@@ -283,13 +283,13 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
                         if (e.key === "Enter") handleRename(c.id);
                         if (e.key === "Escape") setEditingId(null);
                       }}
-                      className="h-10 w-full min-w-0 flex-1 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
+                      className="h-10 w-full min-w-0 flex-1 rounded-oh-control border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
                     />
                     <button
                       type="button"
                       onClick={() => handleRename(c.id)}
                       disabled={busyId === c.id}
-                      className="oh-press h-10 shrink-0 rounded-full bg-oh-ok-soft px-3.5 text-[13px] font-semibold text-oh-ok disabled:opacity-45"
+                      className="oh-press h-10 shrink-0 rounded-oh-control bg-oh-ok-soft px-3.5 text-[13px] font-semibold text-oh-ok disabled:opacity-45"
                     >
                       OK
                     </button>
@@ -336,7 +336,7 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
                 type="button"
                 onClick={() => handleRemoveFromFolder(c.id, c.name)}
                 disabled={busyId === c.id}
-                className="oh-press mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-oh-border bg-oh-surface text-[13px] font-semibold text-oh-ink hover:border-oh-ink/30 disabled:opacity-45"
+                className="oh-press mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-oh-control border border-oh-border bg-oh-surface text-[13px] font-semibold text-oh-ink hover:border-oh-ink/30 disabled:opacity-45"
               >
                 <UserX className="h-4 w-4" aria-hidden />
                 {busyId === c.id ? "Quitando…" : `Quitar de esta carpeta (${c.totalCards})`}

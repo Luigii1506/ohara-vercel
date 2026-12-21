@@ -64,7 +64,7 @@ export function Sheet({
         <RD.Content
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
-            "oh-sheet fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-[28px] border border-b-0 border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop outline-none",
+            "oh-sheet fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-oh-modal border border-b-0 border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop outline-none",
             full ? "h-[94dvh]" : "max-h-[90dvh]",
             className,
           )}
@@ -91,7 +91,7 @@ export function Sheet({
               </div>
               <RD.Close
                 aria-label="Cerrar"
-                className="oh-press -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-oh-muted text-oh-ink"
+                className="oh-press -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-oh-control bg-oh-muted text-oh-ink"
               >
                 <X className="h-[18px] w-[18px]" aria-hidden />
               </RD.Close>
@@ -133,7 +133,7 @@ export function Dialog({
         <RD.Content
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
-            "oh-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] w-[calc(100%-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-3xl border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop outline-none",
+            "oh-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[88vh] w-[calc(100%-3rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-oh-modal border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop outline-none",
             DIALOG_SIZE[size],
             className,
           )}
@@ -151,7 +151,7 @@ export function Dialog({
             </div>
             <RD.Close
               aria-label="Cerrar"
-              className="oh-press -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
+              className="oh-press -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-oh-control text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
             >
               <X className="h-5 w-5" aria-hidden />
             </RD.Close>
@@ -216,7 +216,7 @@ export function ActionMenu({
           <RP.Content
             align={align}
             sideOffset={8}
-            className="oh-fade z-50 min-w-[220px] rounded-2xl border border-oh-border bg-oh-raised p-1.5 font-oh-sans text-oh-ink shadow-oh-pop outline-none"
+            className="oh-fade z-50 min-w-[220px] rounded-oh-card border border-oh-border bg-oh-raised p-1.5 font-oh-sans text-oh-ink shadow-oh-pop outline-none"
           >
             {items.map((item, index) => (
               <button
@@ -225,7 +225,7 @@ export function ActionMenu({
                 disabled={item.disabled}
                 onClick={() => run(item)}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium outline-none transition-colors hover:bg-oh-muted focus-visible:bg-oh-muted disabled:opacity-45",
+                  "flex w-full items-center gap-3 rounded-oh-control px-3 py-2.5 text-left text-sm font-medium outline-none transition-colors hover:bg-oh-muted focus-visible:bg-oh-muted disabled:opacity-45",
                   item.tone === "danger" && "text-oh-live",
                 )}
               >
@@ -263,12 +263,12 @@ export function ActionMenu({
               disabled={item.disabled}
               onClick={() => run(item)}
               className={cn(
-                "oh-press flex min-h-14 w-full items-center gap-4 rounded-2xl px-3 text-left text-base font-semibold hover:bg-oh-muted disabled:opacity-45",
+                "oh-press flex min-h-14 w-full items-center gap-4 rounded-oh-control px-3 text-left text-base font-semibold hover:bg-oh-muted disabled:opacity-45",
                 item.tone === "danger" && "text-oh-live",
               )}
             >
               {item.icon ? (
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oh-muted">{item.icon}</span>
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-oh-control bg-oh-muted">{item.icon}</span>
               ) : null}
               <span className="flex min-w-0 flex-col">
                 {item.label}

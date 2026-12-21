@@ -170,7 +170,7 @@ export function ShareDrawer({
           </label>
 
           {found ? (
-            <div className="oh-fade flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-muted/60 p-3">
+            <div className="oh-fade flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-muted/60 p-3">
               <div className="flex items-center gap-3">
                 <Avatar name={found.name} image={found.image} size={40} />
                 <div className="flex min-w-0 flex-1 flex-col">
@@ -271,7 +271,7 @@ export function ShareDrawer({
                   value={m.role}
                   disabled={busy !== null}
                   onChange={(e) => changeRole(m.userId, e.target.value as ListMemberRole)}
-                  className="h-10 shrink-0 rounded-full border border-oh-border bg-oh-surface px-3 text-base font-semibold text-oh-ink outline-none transition-colors hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:opacity-45 md:text-sm"
+                  className="h-10 shrink-0 rounded-oh-control border border-oh-border bg-oh-surface px-3 text-base font-semibold text-oh-ink outline-none transition-colors hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:opacity-45 md:text-sm"
                   aria-label={`Permiso de ${m.name}`}
                 >
                   {LIST_MEMBER_ROLES.filter((r) => isSale || r !== "SALES" || m.role === "SALES").map((r) => (

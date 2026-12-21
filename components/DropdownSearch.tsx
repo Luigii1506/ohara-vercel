@@ -2,9 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Search, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/oh/primitives";
 
 type SearchSuggestion = {
   id: number | string;
@@ -80,6 +78,15 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
     applySearch(inputValue);
     setIsSuggestionsOpen(false);
   }, [applySearch, inputValue]);
+
+  // Busca solo al dejar de escribir (como el resto de la web), sin botón «Buscar».
+  const searchRef = React.useRef(search);
+  searchRef.current = search;
+  React.useEffect(() => {
+    if (inputValue === searchRef.current) return;
+    const timer = window.setTimeout(() => applySearch(inputValue), 500);
+    return () => window.clearTimeout(timer);
+  }, [inputValue, applySearch]);
 
   const handleSuggestionSelect = React.useCallback(
     (suggestion: SearchSuggestion) => {
@@ -305,7 +312,7 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
   const suggestionsDropdown =
     suggestionsEndpoint && isSuggestionsOpen && suggestions.length > 0 ? (
       <div
-        className="oh-fade fixed z-[100000] overflow-hidden rounded-2xl border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop"
+        className="oh-fade fixed z-[100000] overflow-hidden rounded-oh-card border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop"
         style={floatingStyle}
       >
         <div className="border-b border-oh-border/70 px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-oh-subtle">
@@ -344,7 +351,7 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
     inputValue.trim().length >= 2 &&
     suggestions.length === 0 ? (
       <div
-        className="fixed z-[100000] flex items-center gap-2 rounded-2xl border border-oh-border bg-oh-raised px-3.5 py-2.5 font-oh-sans text-sm text-oh-subtle shadow-oh-pop"
+        className="fixed z-[100000] flex items-center gap-2 rounded-oh-card border border-oh-border bg-oh-raised px-3.5 py-2.5 font-oh-sans text-sm text-oh-subtle shadow-oh-pop"
         style={floatingStyle}
       >
         <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
@@ -353,62 +360,36 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
     ) : null;
 
   return (
-    <div className="flex w-full max-w-4xl rounded-full border border-oh-border bg-oh-surface shadow-oh-xs transition-colors focus-within:border-oh-gold/70 focus-within:ring-4 focus-within:ring-oh-gold/15">
-      <div className="relative flex flex-1 items-center gap-1 p-1">
-        <div ref={wrapperRef} className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-oh-faint" aria-hidden />
-          <Input
-            ref={inputRef}
-            className="h-10 w-full rounded-full border-0 bg-transparent pl-10 pr-10 text-base text-oh-ink placeholder:text-oh-faint focus-visible:ring-0 focus-visible:ring-offset-0 md:text-sm"
-            placeholder={placeholder}
-            type="text"
-            value={inputValue}
-            onChange={(e) => {
-              const nextValue = e.target.value;
-              skipAutoOpenRef.current = false;
-              setInputValue(nextValue);
-              onSearchInputChange?.(nextValue);
-              setHighlightedIndex(-1);
-            }}
-            onKeyDown={handleKeyDown}
-            onFocus={() => {
-              if (skipAutoOpenRef.current) return;
-              if (suggestions.length > 0) {
-                setIsSuggestionsOpen(true);
-              }
-            }}
-            onBlur={() => {
-              window.setTimeout(() => {
-                setIsSuggestionsOpen(false);
-              }, 120);
-            }}
-            autoComplete="off"
-          />
-          {inputValue && (
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              onClick={handleClear}
-              className="absolute right-1 top-1/2 h-8 w-8 -translate-y-1/2 rounded-full text-oh-subtle transition-colors hover:bg-oh-muted hover:text-oh-ink"
-              title="Limpiar búsqueda"
-            >
-              <X className="h-4 w-4" aria-hidden />
-              <span className="sr-only">Limpiar búsqueda</span>
-            </Button>
-          )}
-        </div>
-        <Button
-          type="button"
-          onClick={handleSearch}
-          className="oh-press flex h-10 items-center gap-2 rounded-full bg-oh-primary px-4 font-semibold text-oh-on-primary shadow-none transition-opacity hover:bg-oh-primary hover:opacity-90"
-          title="Buscar"
-          aria-label="Buscar"
-        >
-          <Search className="h-4 w-4" aria-hidden />
-          <span className="hidden sm:inline">Buscar</span>
-        </Button>
-      </div>
+    // Mismo buscador de toda la web (SearchField): busca mientras escribes (0.5 s) o con Enter.
+    <div ref={wrapperRef} className="w-full min-w-0">
+      <SearchField
+        ref={inputRef}
+        placeholder={placeholder}
+        value={inputValue}
+        onChange={(e) => {
+          const nextValue = e.target.value;
+          skipAutoOpenRef.current = false;
+          setInputValue(nextValue);
+          onSearchInputChange?.(nextValue);
+          setHighlightedIndex(-1);
+        }}
+        onKeyDown={handleKeyDown}
+        onFocus={() => {
+          if (skipAutoOpenRef.current) return;
+          if (suggestions.length > 0) {
+            setIsSuggestionsOpen(true);
+          }
+        }}
+        onBlur={() => {
+          window.setTimeout(() => {
+            setIsSuggestionsOpen(false);
+          }, 120);
+        }}
+        onClear={handleClear}
+        aria-label={placeholder}
+        enterKeyHint="search"
+        autoComplete="off"
+      />
       {portalReady && typeof document !== "undefined"
         ? createPortal(
             <>

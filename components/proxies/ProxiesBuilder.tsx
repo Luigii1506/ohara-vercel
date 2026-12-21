@@ -8,16 +8,7 @@ import {
   useEffect,
   useMemo,
 } from "react";
-import {
-  ArrowUpDown,
-  Check,
-  ChevronUp,
-  Layers,
-  Printer,
-  SearchX,
-  SlidersHorizontal,
-  X,
-} from "lucide-react";
+import { ChevronUp, Layers, Printer, SearchX } from "lucide-react";
 import { CardWithCollectionData } from "@/types";
 import React from "react";
 import { generateProxySheetPdf } from "@/lib/print/generateProxySheetPdf";
@@ -36,11 +27,6 @@ import ProxiesDrawer from "./ProxiesDrawer";
 import { ProxyTile } from "./ProxyTile";
 import { ProxySelectedPanel } from "./ProxySelectedPanel";
 import {
-  ProxyFiltersPanel,
-  ProxyFiltersSheet,
-  type ProxyFilterValues,
-} from "./ProxyFilters";
-import {
   PrintLanguageSegmented,
   cardsLabel,
   sheetsLabel,
@@ -56,72 +42,33 @@ import { useI18n } from "@/components/i18n/I18nProvider";
 import { useRegion } from "@/components/region/RegionProvider";
 import { DEFAULT_REGION } from "@/lib/regions";
 import { usePrintQueueStore } from "@/store/printQueueStore";
-import { cn } from "@/lib/utils";
 import {
-  ActionMenu,
+  ActiveFilterChips,
   Button,
-  Chip,
-  DisplayTitle,
+  CardFiltersPanel,
   EmptyState,
-  Eyebrow,
-  SearchField,
+  FilterSection,
+  FilterToggle,
+  PageHeader,
+  SearchFilterBar,
   Skeleton,
+  SortSection,
+  cardFilterChips,
+  countCardFilters,
+  type ActiveFilterChip,
+  type CardFilterValues,
 } from "@/components/oh";
 
 /**
  * /proxies (Noir & Oro, F4 — docs/DESIGN_NOIR_ORO.md). Dos formas:
- *   · Celular: título + idioma, buscador, fila de chips, cuadrícula de 3, barra fija abajo «N cartas · M hojas»
- *     + «Generar PDF» (abre la hoja ProxiesDrawer al tocar el resumen). Filtros = hoja de pantalla completa.
- *   · Escritorio: catálogo a la izquierda (filtros en columna lateral, cuadrícula que se acomoda) y panel fijo a la
- *     derecha con lo elegido, idioma, totales y el gran «Generar PDF».
+ *   · Celular: título + idioma, buscador + Filtros, cuadrícula de 3, barra fija abajo «N cartas · M hojas»
+ *     + «Generar PDF» (abre la hoja ProxiesDrawer al tocar el resumen).
+ *   · Escritorio: catálogo a la izquierda y panel fijo a la derecha con lo elegido, idioma, totales y «Generar PDF».
+ *   · Filtros = los de toda la web (`CardFiltersPanel`, el mismo panel de /lists).
  * La lógica (filtros, paginación, cantidades, PDF) es la misma de antes: aquí solo cambió la vista.
  */
 
 const PAGE_SIZE = 60;
-
-/** Buscador: se aplica con Enter o «Buscar» (igual que antes), la ✕ lo borra. */
-function ProxySearch({
-  search,
-  setSearch,
-}: {
-  search: string;
-  setSearch: (value: string) => void;
-}) {
-  const [value, setValue] = useState(search);
-  useEffect(() => {
-    setValue(search);
-  }, [search]);
-  return (
-    <form
-      role="search"
-      onSubmit={(event) => {
-        event.preventDefault();
-        setSearch(value);
-      }}
-    >
-      <SearchField
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        onClear={() => {
-          setValue("");
-          setSearch("");
-        }}
-        placeholder="Busca la carta que quieres imprimir"
-        aria-label="Buscar cartas"
-        enterKeyHint="search"
-        autoComplete="off"
-        trailing={
-          <Button type="submit" size="sm" className="shrink-0">
-            Buscar
-          </Button>
-        }
-      />
-    </form>
-  );
-}
-
-const CHIP_CLASS =
-  "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold";
 
 interface ProxiesBuilderProps {
   initialData: CardsPage;
@@ -339,21 +286,6 @@ const ProxiesBuilder = ({
       minimumFractionDigits: 2,
     }).format(value);
 
-  const totalFilters =
-    selectedColors.length +
-    selectedRarities.length +
-    selectedCategories.length +
-    (selectedCounter !== "" ? 1 : 0) +
-    (selectedTrigger !== "" ? 1 : 0) +
-    selectedEffects.length +
-    selectedTypes.length +
-    selectedSets.length +
-    selectedCosts.length +
-    selectedPower.length +
-    selectedAttributes.length +
-    selectedCodes.length +
-    selectedAltArts.length;
-
   const clearFilters = () => {
     setSelectedColors([]);
     setSelectedRarities([]);
@@ -368,6 +300,8 @@ const ProxiesBuilder = ({
     setSelectedAttributes([]);
     setSelectedCodes([]);
     setSelectedAltArts([]);
+    setShowOnlyBaseCards(false);
+    setSelectedSort("");
   };
 
   // Handle card click - add to proxies
@@ -640,9 +574,7 @@ const ProxiesBuilder = ({
   const totalCards = proxies.reduce((total, card) => total + card.quantity, 0);
 
 
-  const filterValues: ProxyFilterValues = {
-    search,
-    setSearch,
+  const filterValues: CardFilterValues = {
     selectedColors,
     setSelectedColors,
     selectedRarities,
@@ -709,20 +641,18 @@ const ProxiesBuilder = ({
     proxies.find((proxyCard) => proxyCard.cardId === cardId)?.quantity ?? 0;
 
   const currentSort = sortOptions.find((o) => o.value === selectedSort);
+  const activeChips: ActiveFilterChip[] = [
+    ...(selectedSort && currentSort
+      ? [{ key: "sort", label: `Orden: ${currentSort.label}`, onRemove: () => setSelectedSort("") }]
+      : []),
+    ...(showOnlyBaseCards ? [{ key: "base", label: "Solo cartas base", onRemove: () => setShowOnlyBaseCards(false) }] : []),
+    ...cardFilterChips(filterValues),
+  ];
+  const activeCount = countCardFilters(filterValues) + (showOnlyBaseCards ? 1 : 0) + (selectedSort ? 1 : 0);
   const isBusy = isFetching || isFetchingNextPage || isCounting;
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-1 overflow-hidden bg-oh-bg">
-      {/* Filtros (escritorio): columna lateral fija */}
-      {isDesktop && isFilterDrawerOpen ? (
-        <ProxyFiltersPanel
-          filters={filterValues}
-          totalFilters={totalFilters}
-          onClear={clearFilters}
-          onClose={() => setIsFilterDrawerOpen(false)}
-        />
-      ) : null}
-
       {/* Catálogo */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div
@@ -730,126 +660,31 @@ const ProxiesBuilder = ({
           ref={gridRef}
           onScroll={handleScroll}
         >
-          <div className="mx-auto flex w-full max-w-[1400px] flex-col px-4 pb-32 pt-5 md:px-8 md:pb-12 md:pt-8">
-            {/* Encabezado */}
-            <header className="oh-rise flex items-end justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <Eyebrow className="hidden md:block">Imprime tus cartas</Eyebrow>
-                <DisplayTitle className="text-[34px] md:text-5xl">Proxies</DisplayTitle>
-              </div>
-              <PrintLanguageSegmented
-                value={printLanguage}
-                onChange={setPrintLanguage}
-                className="md:hidden"
+          <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 pb-32 pt-6 md:gap-6 md:px-8 md:pb-12 md:pt-10">
+            <PageHeader
+              title="Proxies"
+              description="Elige cartas, ajusta cuántas copias quieres y descarga un PDF listo para imprimir."
+              actions={<PrintLanguageSegmented value={printLanguage} onChange={setPrintLanguage} className="md:hidden" />}
+            />
+
+            {/* Buscador + Filtros (la misma barra de /lists) y lo filtrado; se queda arriba al bajar. Fondo sólido. */}
+            <div className="sticky top-0 z-20 -mx-4 flex flex-col gap-3 border-b border-oh-border bg-oh-bg px-4 py-3 md:-mx-8 md:px-8">
+              <SearchFilterBar
+                value={search}
+                onChange={setSearch}
+                debounceMs={400}
+                placeholder="Busca la carta que quieres imprimir"
+                count={activeCount}
+                onOpenFilters={() => setIsFilterDrawerOpen(true)}
+                className="md:max-w-xl"
               />
-            </header>
-            <p
-              className="oh-rise mt-2 hidden max-w-2xl text-base leading-relaxed text-oh-subtle md:block"
-              style={{ "--i": 1 } as React.CSSProperties}
-            >
-              Elige cartas, ajusta cuántas copias quieres y descarga un PDF listo para imprimir.
-            </p>
-
-            {/* Buscador + chips (se quedan arriba al bajar) */}
-            <div
-              className="oh-rise sticky top-0 z-20 -mx-4 mt-4 flex flex-col gap-3 bg-oh-bg/90 px-4 pb-3 pt-2 backdrop-blur-xl md:-mx-8 md:mt-6 md:px-8"
-              style={{ "--i": 2 } as React.CSSProperties}
-            >
-              <div className="md:max-w-2xl">
-                <ProxySearch search={search} setSearch={setSearch} />
-              </div>
-
-              <div className="oh-scroll-x -mx-4 flex items-center gap-2 px-4 md:mx-0 md:flex-wrap md:px-0">
-                <button
-                  type="button"
-                  onClick={() => setIsFilterDrawerOpen(isDesktop ? !isFilterDrawerOpen : true)}
-                  aria-pressed={totalFilters > 0 || (isDesktop && isFilterDrawerOpen)}
-                  className={cn(
-                    CHIP_CLASS,
-                    totalFilters > 0 || (isDesktop && isFilterDrawerOpen)
-                      ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
-                      : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
-                  )}
-                >
-                  <SlidersHorizontal className="h-4 w-4" aria-hidden />
-                  Filtros
-                  {totalFilters > 0 ? (
-                    <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-oh-primary px-1.5 font-oh-mono text-[11px] tabular-nums text-oh-on-primary">
-                      {totalFilters}
-                    </span>
-                  ) : null}
-                </button>
-
-                {totalFilters > 0 ? (
-                  <Chip onClick={clearFilters} aria-label="Quitar todos los filtros">
-                    <X className="h-3.5 w-3.5" aria-hidden />
-                    Quitar filtros
-                  </Chip>
-                ) : null}
-
-                {totalCards > 0 ? (
-                  <Chip
-                    onClick={() => setIsProxiesDrawerOpen(true)}
-                    className="md:hidden"
-                  >
-                    Elegidas
-                    <span className="font-oh-mono tabular-nums">· {totalCards}</span>
-                  </Chip>
-                ) : null}
-
-                <Chip
-                  active={showOnlyBaseCards}
-                  onClick={() => setShowOnlyBaseCards(!showOnlyBaseCards)}
-                >
-                  <Layers className="h-4 w-4" aria-hidden />
-                  Solo base
-                </Chip>
-
-                <ActionMenu
-                  title="Ordenar"
-                  items={sortOptions.map((option: SortOption) => ({
-                    label: option.label,
-                    hint: option.description,
-                    icon:
-                      option.value === selectedSort ? (
-                        <Check className="h-4 w-4" aria-hidden />
-                      ) : (
-                        <span className="h-4 w-4" />
-                      ),
-                    onSelect: () =>
-                      setSelectedSort(
-                        selectedSort === option.value ? "" : option.value
-                      ),
-                  }))}
-                  trigger={
-                    <button
-                      type="button"
-                      className={cn(
-                        CHIP_CLASS,
-                        selectedSort
-                          ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
-                          : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
-                      )}
-                    >
-                      <ArrowUpDown className="h-4 w-4" aria-hidden />
-                      <span className="max-w-[140px] truncate">
-                        {currentSort ? currentSort.label : t("common.sort")}
-                      </span>
-                    </button>
-                  }
-                />
-              </div>
-
+              <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} />
               <div className="flex flex-col gap-0.5 text-[13px] text-oh-subtle md:flex-row md:items-center md:justify-between md:gap-3">
-                <span className="font-oh-mono tabular-nums">
+                <span className="tabular-nums">
                   {t("proxies.cardsFound", {
                     count: totalResults?.toLocaleString() ?? "0",
                   })}
-                  {isBusy ? (
-                    <span className="ml-2 font-oh-sans text-oh-gold-ink">
-                      {t("proxies.loading")}
-                    </span>
-                  ) : null}
+                  {isBusy ? <span className="ml-2">{t("proxies.loading")}</span> : null}
                 </span>
                 <span className="md:truncate md:text-right">
                   <span className="md:hidden">Toca una carta para sumarla. Usa − para quitar una.</span>
@@ -876,7 +711,7 @@ const ProxiesBuilder = ({
                   title="Ninguna carta coincide"
                   description="Prueba con otra búsqueda o quita algunos filtros."
                   action={
-                    totalFilters > 0 ? (
+                    activeCount > 0 ? (
                       <Button variant="secondary" onClick={clearFilters}>
                         Quitar filtros
                       </Button>
@@ -1014,7 +849,7 @@ const ProxiesBuilder = ({
       {/* Barra fija abajo (celular): resumen (abre la lista) + Generar PDF */}
       {totalCards > 0 ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-3 pb-3 md:hidden">
-          <div className="oh-rise pointer-events-auto flex items-center gap-2 rounded-2xl bg-oh-primary p-2 pl-2 text-oh-on-primary shadow-oh-pop">
+          <div className="oh-rise pointer-events-auto flex items-center gap-2 rounded-oh-card bg-oh-primary p-2 pl-2 text-oh-on-primary shadow-oh-pop">
             <button
               type="button"
               onClick={() => setIsProxiesDrawerOpen(true)}
@@ -1076,7 +911,7 @@ const ProxiesBuilder = ({
                 leaveFrom="opacity-100 scale-100"
                 leaveTo="opacity-0 scale-95"
               >
-                <DialogPanel className="w-full max-w-4xl transform overflow-hidden rounded-3xl border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop transition-all">
+                <DialogPanel className="w-full max-w-4xl transform overflow-hidden rounded-oh-modal border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop transition-all">
                   <CardModal
                     selectedCard={selectedFullCard}
                     setIsOpen={setIsCardDrawerOpen}
@@ -1104,7 +939,7 @@ const ProxiesBuilder = ({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={selectedFullCard.src}
-              className="max-h-[calc(100dvh-220px)] max-w-full rounded-2xl object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
+              className="max-h-[calc(100dvh-220px)] max-w-full rounded-oh-card object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
               alt={selectedFullCard.name}
             />
             <div className="flex flex-col items-center gap-1 text-center text-white">
@@ -1118,7 +953,7 @@ const ProxiesBuilder = ({
                 const priceValue = getCardPriceValue(selectedFullCard);
                 if (priceValue !== null) {
                   return (
-                    <span className="mt-3 inline-flex h-12 items-center rounded-full bg-oh-gold px-6 font-oh-mono text-xl font-semibold tabular-nums text-oh-on-gold shadow-oh-pop">
+                    <span className="mt-3 inline-flex h-12 items-center rounded-oh-control bg-oh-gold px-6 font-oh-mono text-xl font-semibold tabular-nums text-oh-on-gold shadow-oh-pop">
                       {formatCurrency(
                         priceValue,
                         selectedFullCard.priceCurrency
@@ -1133,17 +968,35 @@ const ProxiesBuilder = ({
         </div>
       )}
 
-      {/* Filtros (celular): hoja de pantalla completa */}
-      {!isDesktop ? (
-        <ProxyFiltersSheet
-          open={isFilterDrawerOpen}
-          onOpenChange={setIsFilterDrawerOpen}
-          filters={filterValues}
-          totalFilters={totalFilters}
-          totalResults={Number(totalResults ?? 0)}
-          onClear={clearFilters}
-        />
-      ) : null}
+      {/* Filtros: el mismo panel de /lists (celular = hoja completa, escritorio = a la derecha). */}
+      <CardFiltersPanel
+        open={isFilterDrawerOpen}
+        onOpenChange={setIsFilterDrawerOpen}
+        filters={filterValues}
+        totalResults={Number(totalResults ?? 0)}
+        extraCount={(showOnlyBaseCards ? 1 : 0) + (selectedSort ? 1 : 0)}
+        onClearExtra={() => {
+          setShowOnlyBaseCards(false);
+          setSelectedSort("");
+        }}
+        before={
+          <>
+            <SortSection
+              options={[{ value: "default", label: "Colección" }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
+              value={selectedSort || "default"}
+              onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+            />
+            <FilterSection icon={<Layers className="h-4 w-4" />} label="Mostrar">
+              <FilterToggle
+                checked={showOnlyBaseCards}
+                onChange={setShowOnlyBaseCards}
+                label="Solo cartas base"
+                hint="Esconde las alternas: solo la versión normal de cada carta"
+              />
+            </FilterSection>
+          </>
+        }
+      />
 
       {/* Lista elegida (celular) */}
       <ProxiesDrawer

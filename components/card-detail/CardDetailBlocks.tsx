@@ -64,7 +64,7 @@ function StatPill({
   children: React.ReactNode;
 }) {
   return (
-    <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-oh-muted px-3 text-[13px]">
+    <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-oh-control bg-oh-muted px-3 text-[13px]">
       <span className="text-oh-subtle">{label}</span>
       <span className="font-semibold text-oh-ink">{children}</span>
     </span>
@@ -107,7 +107,7 @@ export function CardStatChips({
         </StatPill>
       ) : null}
       {card.attribute ? (
-        <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-oh-muted px-3 text-[13px] font-semibold text-oh-ink">
+        <span className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-oh-control bg-oh-muted px-3 text-[13px] font-semibold text-oh-ink">
           {ATTRIBUTE_ICON[card.attribute] ?? null}
           <span className="sr-only">{t("cardDetails.attribute")}: </span>
           {card.attribute}
@@ -116,7 +116,7 @@ export function CardStatChips({
       {colors.map((entry, index) => (
         <span
           key={`${entry.color}-${index}`}
-          className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-oh-muted px-3 text-[13px] font-semibold text-oh-ink"
+          className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-oh-control bg-oh-muted px-3 text-[13px] font-semibold text-oh-ink"
         >
           <span
             aria-hidden
@@ -266,7 +266,7 @@ export function CardEffectText({
       )}
 
       {card?.triggerCard && (
-        <section className="overflow-hidden rounded-2xl border border-oh-border bg-oh-muted">
+        <section className="overflow-hidden rounded-oh-card border border-oh-border bg-oh-muted">
           <div className="flex items-center gap-2 px-3.5 pt-3">
             <span className="inline-flex h-6 items-center rounded-full bg-oh-gold px-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-oh-on-gold">
               {triggerLabel}
@@ -280,7 +280,7 @@ export function CardEffectText({
 
       {/* Aviso de TCGplayer: pre-errata / no legal / reprint (solo versiones especiales). */}
       {card?.disclaimer && (
-        <div className="flex items-start gap-2.5 rounded-2xl bg-oh-warn-soft p-3.5 text-oh-warn">
+        <div className="flex items-start gap-2.5 rounded-oh-card bg-oh-warn-soft p-3.5 text-oh-warn">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <div className="flex flex-col gap-0.5">
             <span className="text-[11px] font-bold uppercase tracking-[0.14em]">

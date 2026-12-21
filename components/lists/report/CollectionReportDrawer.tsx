@@ -848,7 +848,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
   const content = (
     <div className="flex flex-col gap-5">
       {/* Lista */}
-      <div className="flex min-w-0 items-center gap-2 self-start rounded-full bg-oh-muted px-3 py-1.5">
+      <div className="flex min-w-0 items-center gap-2 self-start rounded-oh-badge bg-oh-muted px-3 py-1.5">
         <span className="text-xs font-semibold uppercase tracking-[0.14em] text-oh-subtle">List</span>
         <span className="min-w-0 truncate text-sm font-semibold text-oh-ink">{listName}</span>
       </div>
@@ -857,7 +857,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
       {status === "idle" && (
         <div className="oh-rise flex flex-col gap-5 md:grid md:grid-cols-[1fr_1.1fr] md:items-start md:gap-8">
           <div className="flex flex-col gap-3">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink">
+            <span className="flex h-14 w-14 items-center justify-center rounded-oh-card bg-oh-gold-soft text-oh-gold-ink">
               <DollarSign className="h-7 w-7" aria-hidden />
             </span>
             <h3 className="font-oh-display text-2xl leading-tight text-oh-ink">
@@ -871,7 +871,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
           </div>
 
           {/* Condition selector */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-4">
+          <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4">
             <span className="text-xs font-semibold text-oh-subtle">
               Condición de las ventas (promedio de ventas recientes)
             </span>
@@ -901,7 +901,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
       {/* Loading state */}
       {isLoading && (
         <div className="oh-fade flex flex-col items-center gap-4 py-8 text-center" aria-live="polite">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink">
+          <span className="flex h-14 w-14 items-center justify-center rounded-oh-card bg-oh-gold-soft text-oh-gold-ink">
             <Loader2 className="h-7 w-7 animate-spin" aria-hidden />
           </span>
           <div className="flex flex-col gap-1">
@@ -940,7 +940,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
       {status === "ready" && reportData && (
         <div className="oh-rise flex flex-col gap-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-oh-ok-soft text-oh-ok">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-oh-card bg-oh-ok-soft text-oh-ok">
               <Check className="h-6 w-6" aria-hidden />
             </span>
             <div className="flex min-w-0 flex-col gap-1">
@@ -963,7 +963,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
             ].map((stat, index) => (
               <div
                 key={stat.label}
-                className="oh-rise flex flex-col gap-1 rounded-2xl border border-oh-border bg-oh-surface p-3.5"
+                className="oh-rise flex flex-col gap-1 rounded-oh-card border border-oh-border bg-oh-surface p-3.5"
                 style={{ "--i": index } as React.CSSProperties}
               >
                 <dt className="text-xs text-oh-subtle">{stat.label}</dt>
@@ -986,7 +986,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
       {/* Error state */}
       {status === "error" && (
         <div className="oh-rise flex flex-col items-center gap-3 py-8 text-center">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-live-soft text-oh-live">
+          <span className="flex h-14 w-14 items-center justify-center rounded-oh-card bg-oh-live-soft text-oh-live">
             <AlertCircle className="h-7 w-7" aria-hidden />
           </span>
           <h3 className="font-oh-display text-2xl leading-tight text-oh-ink">Error</h3>

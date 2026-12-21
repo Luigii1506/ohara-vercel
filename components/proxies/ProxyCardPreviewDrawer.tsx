@@ -44,7 +44,7 @@ function LargeCardViewer({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={getOptimizedImageUrl(src, "large")}
-            className="max-h-[calc(100dvh-160px)] max-w-full rounded-2xl object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
+            className="max-h-[calc(100dvh-160px)] max-w-full rounded-oh-card object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
             alt={name}
           />
           <div className="flex flex-col items-center gap-1 text-center text-white">
@@ -184,7 +184,7 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
       >
         <div className="flex flex-col gap-5">
           {/* Arte con inclinación 3D */}
-          <div className="flex justify-center rounded-2xl bg-oh-muted px-4 py-7">
+          <div className="flex justify-center rounded-oh-card bg-oh-muted px-4 py-7">
             <div
               ref={cardRef}
               role="button"
@@ -294,19 +294,19 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
             ) : (
               <dl className="grid grid-cols-3 gap-2 text-center">
                 {card.cost && (
-                  <div className="flex flex-col gap-1 rounded-2xl bg-oh-muted p-3">
+                  <div className="flex flex-col gap-1 rounded-oh-card bg-oh-muted p-3">
                     <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">Costo</dt>
                     <dd className="font-oh-mono text-xl font-semibold tabular-nums text-oh-ink">{card.cost}</dd>
                   </div>
                 )}
                 {card.power && (
-                  <div className="flex flex-col gap-1 rounded-2xl bg-oh-muted p-3">
+                  <div className="flex flex-col gap-1 rounded-oh-card bg-oh-muted p-3">
                     <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">Poder</dt>
                     <dd className="font-oh-mono text-xl font-semibold tabular-nums text-oh-ink">{card.power}</dd>
                   </div>
                 )}
                 {card.counter && (
-                  <div className="flex flex-col gap-1 rounded-2xl bg-oh-muted p-3">
+                  <div className="flex flex-col gap-1 rounded-oh-card bg-oh-muted p-3">
                     <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">Counter</dt>
                     <dd className="font-oh-mono text-xl font-semibold tabular-nums text-oh-ink">{card.counter}</dd>
                   </div>
@@ -322,7 +322,7 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
                 type="button"
                 onClick={() => setIsRulingsExpanded(!isRulingsExpanded)}
                 aria-expanded={isRulingsExpanded}
-                className="oh-press flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-oh-border bg-oh-surface px-3 py-2.5 text-left outline-none transition-colors hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
+                className="oh-press flex min-h-14 w-full items-center justify-between gap-3 rounded-oh-card border border-oh-border bg-oh-surface px-3 py-2.5 text-left outline-none transition-colors hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
               >
                 <span className="flex items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oh-gold-soft text-oh-gold-ink">
@@ -357,7 +357,7 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
                   {rulings.map((ruling, index) => (
                     <div
                       key={ruling.id || index}
-                      className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-surface p-4"
+                      className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4"
                     >
                       <div className="flex gap-3">
                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-oh-muted font-oh-mono text-xs font-semibold text-oh-ink">

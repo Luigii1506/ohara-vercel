@@ -228,7 +228,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
         {/* Columna principal */}
         <div className="flex min-w-0 flex-col gap-4">
           {paid ? (
-            <section className="flex flex-col items-center gap-2 rounded-3xl bg-oh-surface px-5 py-7 text-center ring-1 ring-oh-border">
+            <section className="flex flex-col items-center gap-2 rounded-oh-modal bg-oh-surface px-5 py-7 text-center ring-1 ring-oh-border">
               <span className="grid h-16 w-16 place-items-center rounded-full bg-oh-ok-soft text-oh-ok">
                 <CheckCircle2 className="h-9 w-9" />
               </span>
@@ -284,7 +284,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
               </span>
               <a
                 href={folderHref}
-                className="mt-2 inline-flex h-10 items-center justify-center gap-2 self-start rounded-full bg-oh-surface px-4 text-sm font-semibold text-oh-live ring-1 ring-oh-live/30"
+                className="mt-2 inline-flex h-10 items-center justify-center gap-2 self-start rounded-oh-control bg-oh-surface px-4 text-sm font-semibold text-oh-live ring-1 ring-oh-live/30"
               >
                 <ArrowLeft className="h-4 w-4" /> {checkout.kind === "cart" ? "Volver a mi carrito" : "Ir a la carpeta"}
               </a>
@@ -305,10 +305,10 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
           ) : null}
 
           {/* Cartas */}
-          <section className="flex flex-col rounded-3xl bg-oh-surface ring-1 ring-oh-border">
+          <section className="flex flex-col rounded-oh-modal bg-oh-surface ring-1 ring-oh-border">
             <h2 className="flex items-center justify-between px-4 pb-2 pt-4 text-sm font-bold">
               <span>Tus cartas</span>
-              <span className="rounded-full bg-oh-muted px-2 py-0.5 font-oh-mono text-xs font-semibold text-oh-subtle">
+              <span className="rounded-oh-badge bg-oh-muted px-2 py-0.5 font-oh-mono text-xs font-semibold text-oh-subtle">
                 {count} {count === 1 ? "carta" : "cartas"}
               </span>
             </h2>
@@ -339,7 +339,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
 
           {/* Cómo se calcula */}
           {checkout.subtotalUsd > 0 ? (
-            <details className="group rounded-2xl bg-oh-surface px-4 py-3 text-sm ring-1 ring-oh-border">
+            <details className="group rounded-oh-card bg-oh-surface px-4 py-3 text-sm ring-1 ring-oh-border">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold text-oh-ink">
                 ¿Cómo se calcula el total?
                 <ChevronDown className="h-4 w-4 shrink-0 text-oh-faint transition group-open:rotate-180" />
@@ -375,7 +375,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
 
         {/* Resumen (derecha en computadora) */}
         <aside className="flex flex-col gap-3 lg:sticky lg:top-6 lg:self-start">
-          <section className="flex flex-col gap-2.5 rounded-3xl bg-oh-surface p-5 ring-1 ring-oh-border">
+          <section className="flex flex-col gap-2.5 rounded-oh-modal bg-oh-surface p-5 ring-1 ring-oh-border">
             <h2 className="text-sm font-bold">Resumen</h2>
             <Row label={`Cartas (${count})`} value={mxn(checkout.subtotalMxn)} hint={checkout.subtotalUsd > 0 ? usd(checkout.subtotalUsd) : undefined} />
             {checkout.feeMxn > 0 ? <Row label="Comisión de pago" value={mxn(checkout.feeMxn)} /> : null}
@@ -400,7 +400,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
           </section>
 
           {canPay ? (
-            <section className="flex flex-col gap-2 rounded-2xl bg-oh-surface p-4 text-xs text-oh-subtle ring-1 ring-oh-border">
+            <section className="flex flex-col gap-2 rounded-oh-card bg-oh-surface p-4 text-xs text-oh-subtle ring-1 ring-oh-border">
               <span className="font-semibold text-oh-ink">Formas de pago</span>
               <div className="flex flex-wrap gap-1.5">
                 <Chip icon={<CreditCard className="h-3.5 w-3.5" />}>Tarjeta de crédito o débito</Chip>
@@ -413,7 +413,7 @@ export default function PagoClient({ initial }: { initial: PublicCheckout }) {
               </span>
             </section>
           ) : !paid && !dead && !checkout.mercadoPago ? (
-            <p className="rounded-2xl bg-oh-surface p-4 text-center text-sm text-oh-subtle ring-1 ring-oh-border">
+            <p className="rounded-oh-card bg-oh-surface p-4 text-center text-sm text-oh-subtle ring-1 ring-oh-border">
               El pago en línea no está disponible por ahora. Escríbele al vendedor.
             </p>
           ) : null}
@@ -457,7 +457,7 @@ function Notice({
     wait: "bg-oh-gold-soft text-oh-gold-ink ring-oh-gold/40",
   }[tone];
   return (
-    <div className={`flex gap-3 rounded-2xl p-4 ring-1 ${styles}`}>
+    <div className={`flex gap-3 rounded-oh-card p-4 ring-1 ${styles}`}>
       <span className="mt-0.5 shrink-0">{icon}</span>
       <div className="flex flex-col gap-0.5">
         <span className="text-sm font-bold">{title}</span>
@@ -481,7 +481,7 @@ function Row({ label, value, hint, muted }: { label: string; value: string; hint
 
 function Chip({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-oh-muted px-2.5 py-1 font-medium text-oh-ink">
+    <span className="inline-flex items-center gap-1 rounded-oh-badge bg-oh-muted px-2.5 py-1 font-medium text-oh-ink">
       {icon}
       {children}
     </span>

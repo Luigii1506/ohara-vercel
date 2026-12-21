@@ -163,10 +163,7 @@ export default function TransfersClient() {
   return (
     <ShopShell className="pb-28 md:pb-16">
       <ShopHero
-        tag="OHARA TCG · INTERCAMBIOS"
-        title="Da cartas"
-        accent="a quien quieras"
-        compact
+        title="Intercambios"
         aside={status === "authenticated" ? null : <NeedsLogin loggedIn={false} />}
         help={<HelpButton onClick={() => setHelp(true)} label="¿Cómo funcionan los intercambios?" />}
         subtitle={
@@ -177,10 +174,10 @@ export default function TransfersClient() {
         }
       >
         <div className="flex flex-col gap-4">
-          <span className="inline-flex w-fit flex-wrap items-center gap-2 rounded-2xl border border-oh-border bg-oh-surface px-3.5 py-2.5 text-sm text-oh-subtle shadow-oh-xs">
+          <span className="inline-flex w-fit flex-wrap items-center gap-2 rounded-oh-card border border-oh-border bg-oh-surface px-3.5 py-2.5 text-sm text-oh-subtle shadow-oh-xs">
             <MessageCircle className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
             En el live escribe
-            <code className="rounded-full bg-oh-gold-soft px-2.5 py-0.5 font-oh-mono text-[13px] font-medium text-oh-gold-ink">
+            <code className="rounded-oh-badge bg-oh-gold-soft px-2.5 py-0.5 font-oh-mono text-[13px] font-medium text-oh-gold-ink">
               !cambio OP12-004 @usuario
             </code>
           </span>
@@ -211,13 +208,13 @@ export default function TransfersClient() {
             text={
               <>
                 Así sabemos quién da las cartas. En el live también puedes escribir{" "}
-                <code className="rounded-full bg-oh-muted px-2 py-0.5 font-oh-mono text-[13px] text-oh-ink">!cambio</code> en el chat.
+                <code className="rounded-oh-badge bg-oh-muted px-2 py-0.5 font-oh-mono text-[13px] text-oh-ink">!cambio</code> en el chat.
               </>
             }
           />
         </main>
       ) : tab === "mine" ? (
-        <main className="mx-auto grid max-w-6xl gap-10 px-4 pt-6 md:grid-cols-2 md:items-start md:gap-8 md:px-8 md:pt-8">
+        <main className="mx-auto grid max-w-7xl gap-10 px-4 pt-6 md:grid-cols-2 md:items-start md:gap-8 md:px-8 md:pt-8">
           <History title="Las que diste" empty="Todavía no le das cartas a nadie." rows={mine?.sent ?? null} side="sent" onCancel={cancel} />
           <History title="Las que te dieron" empty="Nadie te ha dado cartas todavía." rows={mine?.received ?? null} side="received" />
         </main>
@@ -249,7 +246,7 @@ export default function TransfersClient() {
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              className="oh-press flex min-h-[64px] w-full items-center gap-3 rounded-2xl border border-oh-border bg-oh-raised/95 px-3 py-2.5 text-left text-oh-ink shadow-oh-pop backdrop-blur-xl"
+              className="oh-press flex min-h-[64px] w-full items-center gap-3 rounded-oh-card border border-oh-border bg-oh-raised/95 px-3 py-2.5 text-left text-oh-ink shadow-oh-pop backdrop-blur-xl"
             >
               <span
                 key={count}
@@ -306,7 +303,7 @@ export default function TransfersClient() {
 function DoneBanner({ transfer, onClose, onSeeMine }: { transfer: TransferRow; onClose: () => void; onSeeMine: () => void }) {
   const total = transfer.items.reduce((sum, item) => sum + item.quantity, 0);
   return (
-    <div className="oh-rise flex items-center gap-3 rounded-2xl border border-oh-ok/25 bg-oh-ok-soft px-4 py-3 text-oh-ink md:col-span-2">
+    <div className="oh-rise flex items-center gap-3 rounded-oh-card border border-oh-ok/25 bg-oh-ok-soft px-4 py-3 text-oh-ink md:col-span-2">
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-oh-ok text-oh-surface" aria-hidden>
         <Check className="h-5 w-5" />
       </span>
@@ -319,7 +316,7 @@ function DoneBanner({ transfer, onClose, onSeeMine }: { transfer: TransferRow; o
       <button
         type="button"
         onClick={onSeeMine}
-        className="hidden h-10 shrink-0 rounded-full px-3 text-sm font-semibold text-oh-ok underline-offset-4 hover:underline md:block"
+        className="hidden h-10 shrink-0 rounded-oh-control px-3 text-sm font-semibold text-oh-ok underline-offset-4 hover:underline md:block"
       >
         Ver mis intercambios
       </button>
@@ -457,7 +454,7 @@ function TransferPanel({
       </StickerPanel>
 
       {error ? (
-        <p className="oh-fade block rounded-2xl bg-oh-live-soft px-4 py-2.5 text-sm font-semibold text-oh-live">{error}</p>
+        <p className="oh-fade block rounded-oh-card bg-oh-live-soft px-4 py-2.5 text-sm font-semibold text-oh-live">{error}</p>
       ) : null}
 
       <button
@@ -510,7 +507,7 @@ function RecipientPicker({ value, onChange }: { value: TransferRecipient | null;
 
   if (value) {
     return (
-      <div className="oh-fade flex items-center gap-3 rounded-2xl bg-oh-gold-soft p-2 pr-2.5 text-oh-ink">
+      <div className="oh-fade flex items-center gap-3 rounded-oh-card bg-oh-gold-soft p-2 pr-2.5 text-oh-ink">
         <Avatar name={value.handle} url={value.avatarUrl} size={40} />
         <div className="min-w-0 flex-1">
           <p className="block truncate text-[15px] font-semibold">@{value.handle}</p>
@@ -561,7 +558,7 @@ function RecipientPicker({ value, onChange }: { value: TransferRecipient | null;
         {loading ? <Loader2 className="h-4 w-4 animate-spin text-oh-subtle" aria-hidden /> : null}
       </div>
       {results ? (
-        <div className="oh-fade mt-2 overflow-hidden rounded-2xl border border-oh-border bg-oh-raised p-1 shadow-oh-pop">
+        <div className="oh-fade mt-2 overflow-hidden rounded-oh-card border border-oh-border bg-oh-raised p-1 shadow-oh-pop">
           {results.length ? (
             <ul role="listbox">
               {results.map((row, index) => (
@@ -642,7 +639,7 @@ function History({
         {rows?.length ? <Badge className="font-oh-mono tabular-nums">{rows.length}</Badge> : null}
       </div>
       {rows === null ? (
-        <ShopSkeleton className="h-36 rounded-2xl" />
+        <ShopSkeleton className="h-36 rounded-oh-card" />
       ) : !rows.length ? (
         <ShopEmpty emoji={side === "sent" ? "🎁" : "📭"} title={empty} />
       ) : (
@@ -653,7 +650,7 @@ function History({
             return (
               <li
                 key={row.id}
-                className="oh-rise rounded-2xl border border-oh-border bg-oh-surface p-4 shadow-oh-xs"
+                className="oh-rise rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-xs"
                 style={rise(i)}
               >
                 <div className="flex flex-wrap items-center gap-3">

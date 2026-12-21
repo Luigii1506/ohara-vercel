@@ -368,7 +368,7 @@ function CreateFolderPageContent() {
                 onChange={handleInputChange}
                 placeholder={currentPurposeMeta.descriptionPlaceholder}
                 rows={3}
-                className="min-h-[96px] w-full resize-none rounded-2xl border border-oh-border bg-oh-surface px-4 py-3 text-base text-oh-ink outline-none transition-colors placeholder:text-oh-faint focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
+                className="min-h-[96px] w-full resize-none rounded-oh-card border border-oh-border bg-oh-surface px-4 py-3 text-base text-oh-ink outline-none transition-colors placeholder:text-oh-faint focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
               />
             </label>
 
@@ -403,7 +403,7 @@ function CreateFolderPageContent() {
           <FormSection icon={<LayoutGrid className="h-4 w-4" />} title="Tamaño de páginas" index={2}>
             {stepper("Filas por página", "maxRows", ["fila", "filas"])}
             {stepper("Columnas por página", "maxColumns", ["columna", "columnas"])}
-            <div className="flex items-center gap-3 rounded-2xl bg-oh-gold-soft p-3.5">
+            <div className="flex items-center gap-3 rounded-oh-card bg-oh-gold-soft p-3.5">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oh-gold text-oh-on-gold">
                 <LayoutGrid className="h-5 w-5" aria-hidden />
               </span>
@@ -445,7 +445,7 @@ function CreateFolderPageContent() {
 
           {/* Carpeta de venta: ocultar link de TCGplayer */}
           {isAdmin ? (
-            <div className="flex items-center justify-between gap-4 rounded-2xl border border-oh-border bg-oh-surface p-4">
+            <div className="flex items-center justify-between gap-4 rounded-oh-card border border-oh-border bg-oh-surface p-4">
               <div className="flex flex-col gap-1">
                 <Label className="text-sm font-semibold text-oh-ink">Ocultar link de TCGplayer</Label>
                 <p className="text-[13px] leading-relaxed text-oh-subtle">
@@ -538,7 +538,7 @@ function CreateFolderPageContent() {
 
 /** Campo de texto Noir & Oro (píldora, 16 px para que iOS no haga zoom). */
 const OH_FIELD =
-  "h-12 w-full rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none transition-colors placeholder:text-oh-faint focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
+  "h-12 w-full rounded-oh-control border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none transition-colors placeholder:text-oh-faint focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
 
 function FormSection({
   icon,
@@ -577,7 +577,7 @@ function OptionTile({
       role="radio"
       aria-checked={active}
       onClick={onClick}
-      className={`oh-press flex h-12 items-center gap-2 rounded-2xl border px-4 text-left text-[15px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold ${
+      className={`oh-press flex h-12 items-center gap-2 rounded-oh-card border px-4 text-left text-[15px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold ${
         active
           ? "border-oh-gold bg-oh-gold-soft text-oh-gold-ink"
           : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
@@ -592,7 +592,7 @@ function OptionTile({
 /** Celular: en vez de la carpeta grande, una muestra chica con el color y la cuadrícula de la página. */
 function MiniPreview({ name, color, rows, columns }: { name: string; color: string; rows: number; columns: number }) {
   return (
-    <div className="oh-rise flex items-center gap-4 rounded-2xl border border-oh-border bg-oh-surface p-4 shadow-oh-xs md:hidden">
+    <div className="oh-rise flex items-center gap-4 rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-xs md:hidden">
       <div
         aria-hidden
         className="grid h-[104px] w-[78px] shrink-0 gap-1 rounded-xl p-1.5 shadow-oh-card"
@@ -625,7 +625,7 @@ export default function CreateFolderPage() {
     <Suspense
       fallback={
         <div className="flex min-h-[60vh] items-center justify-center bg-oh-bg font-oh-sans">
-          <div className="flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface px-5 py-4 text-sm text-oh-subtle shadow-oh-xs">
+          <div className="flex items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface px-5 py-4 text-sm text-oh-subtle shadow-oh-xs">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             Cargando creador de carpeta...
           </div>

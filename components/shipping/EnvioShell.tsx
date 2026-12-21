@@ -49,10 +49,8 @@ export function Shell({
   return (
     <ShopShell className="pb-[calc(var(--oh-tabbar-h)+env(safe-area-inset-bottom)+32px)] md:pb-20">
       <ShopHero
-        tag="OHARA TCG · ENVÍO"
         title={title}
         accent={accent}
-        compact
         subtitle={subtitle ? <p>{subtitle}</p> : null}
         help={
           <HelpButton
@@ -62,7 +60,7 @@ export function Shell({
         }
       />
       <main className="w-full px-4 md:px-8">
-        <div className="mx-auto w-full max-w-5xl md:grid md:grid-cols-[minmax(0,1fr)_280px] md:items-start md:gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
+        <div className="mx-auto w-full max-w-7xl md:grid md:grid-cols-[minmax(0,760px)_280px] md:items-start md:gap-8 lg:grid-cols-[minmax(0,760px)_320px] lg:gap-12">
           <StickerPanel
             className="flex min-w-0 flex-col gap-5 p-5 md:gap-6 md:p-8"
             style={{ "--i": 3 } as CSSProperties}
@@ -78,7 +76,7 @@ export function Shell({
             {POINTS.map(({ icon: Icon, title: pointTitle, text }, index) => (
               <div
                 key={pointTitle}
-                className="oh-rise flex gap-3 rounded-2xl border border-oh-border bg-oh-surface p-4 shadow-oh-xs"
+                className="oh-rise flex gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-xs"
                 style={{ "--i": 4 + index } as CSSProperties}
               >
                 <span
@@ -171,7 +169,7 @@ export function EnvioError({ children }: { children: ReactNode }) {
   return (
     <p
       role="alert"
-      className="shop-pop block rounded-2xl bg-oh-live-soft px-4 py-3 text-sm font-semibold text-oh-live"
+      className="shop-pop block rounded-oh-card bg-oh-live-soft px-4 py-3 text-sm font-semibold text-oh-live"
     >
       {children}
     </p>
@@ -180,7 +178,7 @@ export function EnvioError({ children }: { children: ReactNode }) {
 
 /** Link de texto («Cambiar mis datos»). */
 export const envioTextLink =
-  "oh-press inline-flex h-10 items-center gap-1.5 self-start rounded-full px-1 text-sm font-semibold text-oh-gold-ink underline decoration-oh-gold/60 decoration-2 underline-offset-4 hover:decoration-oh-gold-ink";
+  "oh-press inline-flex h-10 items-center gap-1.5 self-start rounded-oh-control px-1 text-sm font-semibold text-oh-gold-ink underline decoration-oh-gold/60 decoration-2 underline-offset-4 hover:decoration-oh-gold-ink";
 
 /** Campo con error marcado (borde rojo). */
 export const fieldErrorCls = "border-oh-live ring-oh-live/25";

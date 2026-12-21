@@ -10,15 +10,16 @@ interface ListsHeaderProps {
   count: number;
   totalCount?: number;
   hasFilters: boolean;
+  /** Una línea bajo el título (qué hay en la pestaña). */
+  description?: string;
+  /** Con pestañas cada una ya dice cuántas hay: el número junto al título sobraría. */
+  hideCount?: boolean;
   onCreateCollection: () => void;
   onImport: () => void;
-  /** Los filtros viven en la barra de búsqueda (ListsWorkspace); se dejan por compatibilidad. */
-  onOpenFilters?: () => void;
-  activeFilterCount?: number;
 }
 
 /**
- * Encabezado de /lists: título en la letra de títulos (Bricolage) + acciones. Celular: «Importar» (ícono) y «+ Nueva» en píldora.
+ * Encabezado de /lists: título en la letra de títulos (Plus Jakarta 700) + acciones. Celular: «Importar» (ícono) y «+ Nueva» en píldora.
  * Escritorio: «Importar» y el botón completo a la derecha.
  */
 export const ListsHeader: React.FC<ListsHeaderProps> = ({
@@ -27,15 +28,18 @@ export const ListsHeader: React.FC<ListsHeaderProps> = ({
   count,
   totalCount,
   hasFilters,
+  description,
+  hideCount,
   onCreateCollection,
   onImport,
 }) => {
-  const meta = hasFilters && totalCount !== undefined ? `${count} de ${totalCount}` : `${count}`;
+  const meta = hideCount ? undefined : hasFilters && totalCount !== undefined ? `${count} de ${totalCount}` : `${count}`;
 
   return (
     <PageHeader
       title={title}
       meta={meta}
+      description={description}
       actions={
         <>
           <IconButton aria-label="Importar carpeta" title="Importar carpeta" onClick={onImport} className="md:hidden">

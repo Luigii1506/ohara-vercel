@@ -83,9 +83,9 @@ export default function BaseCardsToggle({
         aria-pressed={isActive}
         title={isActive ? "Mostrando solo normales" : "Mostrando todas las versiones"}
         className={cn(
-          "oh-press relative inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold",
+          "oh-press relative inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-oh-control border px-3.5 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold",
           isActive
-            ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+            ? "border-transparent bg-oh-primary text-oh-on-primary"
             : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30",
           className
         )}

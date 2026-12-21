@@ -382,7 +382,7 @@ const FolderOptionsMenu = ({
       "oh-press flex w-full items-center text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-oh-gold",
       desktop
         ? "gap-3 rounded-xl px-3 py-2.5 text-sm font-medium"
-        : "min-h-14 gap-4 rounded-2xl px-3 text-base font-semibold",
+        : "min-h-14 gap-4 rounded-oh-card px-3 text-base font-semibold",
       tone === "active" && "bg-oh-gold-soft text-oh-gold-ink",
       tone === "danger" && "text-oh-live hover:bg-oh-live-soft",
       tone === "default" && "text-oh-ink hover:bg-oh-muted",
@@ -498,7 +498,7 @@ const FolderOptionsMenu = ({
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="oh-fade w-64 rounded-2xl border-oh-border bg-oh-raised p-1.5 font-oh-sans text-oh-ink shadow-oh-pop"
+        className="oh-fade w-64 rounded-oh-card border-oh-border bg-oh-raised p-1.5 font-oh-sans text-oh-ink shadow-oh-pop"
       >
         {body}
       </PopoverContent>
@@ -508,10 +508,10 @@ const FolderOptionsMenu = ({
 
 /** Input Noir & Oro (píldora, 16 px para que iOS no haga zoom). */
 const OH_INPUT =
-  "h-12 w-full min-w-0 flex-1 rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30 disabled:opacity-60";
+  "h-12 w-full min-w-0 flex-1 rounded-oh-control border border-oh-border bg-oh-surface px-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30 disabled:opacity-60";
 
 const OH_CHIP =
-  "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold";
+  "oh-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-oh-control border px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-oh-gold";
 
 // Botón de filtros: una píldora «Filtros» (con contador, en oro si hay
 // filtros) y, pegada, «Quitar filtros» solo cuando hay filtros activos.
@@ -535,7 +535,7 @@ const FiltersButton = ({
         className={cn(
           OH_CHIP,
           totalFilters > 0
-            ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+            ? "border-transparent bg-oh-primary text-oh-on-primary"
             : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
         )}
         title="Filtros"
@@ -625,7 +625,7 @@ const DeleteListModal = ({
       }
     >
       <div className="flex flex-col gap-4">
-        <div className="flex flex-col gap-2 rounded-2xl bg-oh-live-soft p-4">
+        <div className="flex flex-col gap-2 rounded-oh-card bg-oh-live-soft p-4">
           <h4 className="flex items-center gap-2 font-semibold text-oh-live">
             <AlertTriangle className="h-4 w-4" aria-hidden />
             ¿Qué se eliminará?
@@ -3945,7 +3945,7 @@ const AddCardsPage = () => {
             </div>
             <Skeleton className="h-11 w-11 shrink-0 rounded-full md:w-32" />
           </div>
-          <Skeleton className="min-h-[320px] w-full flex-1 rounded-2xl" />
+          <Skeleton className="min-h-[320px] w-full flex-1 rounded-oh-card" />
         </div>
       </div>
     );
@@ -3989,7 +3989,7 @@ const AddCardsPage = () => {
 
   // Modo asignar sin cartas tocadas: acceso directo a los consignatarios.
   const assignHint = (
-    <div className="oh-rise mb-3 flex items-center justify-between gap-3 rounded-2xl border border-oh-border bg-oh-gold-soft/60 p-3">
+    <div className="oh-rise mb-3 flex items-center justify-between gap-3 rounded-oh-card border border-oh-border bg-oh-gold-soft/60 p-3">
       <p className="text-[13px] leading-snug text-oh-ink">
         Toca cartas para agregarlas a la cola de asignación.
       </p>
@@ -4007,7 +4007,7 @@ const AddCardsPage = () => {
 
   // Cartas seleccionadas (modo mover / asignar).
   const selectionIndicator = (
-    <div className="oh-rise mb-3 flex flex-col gap-2 rounded-2xl border border-oh-gold/50 bg-oh-gold-soft p-3">
+    <div className="oh-rise mb-3 flex flex-col gap-2 rounded-oh-card border border-oh-gold/50 bg-oh-gold-soft p-3">
       <div className="flex items-center gap-3">
         <span className="flex h-11 w-8 shrink-0 items-center justify-center rounded-md bg-oh-primary font-oh-mono text-sm font-semibold tabular-nums text-oh-on-primary">
           {movingCards.length}
@@ -4088,7 +4088,7 @@ const AddCardsPage = () => {
             <button
               type="button"
               disabled={movingCards.length === 0}
-              className="oh-press inline-flex h-9 w-full items-center justify-center rounded-full bg-oh-primary px-3.5 text-[13px] font-semibold text-oh-on-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold disabled:cursor-not-allowed disabled:opacity-45"
+              className="oh-press inline-flex h-9 w-full items-center justify-center rounded-oh-control bg-oh-primary px-3.5 text-[13px] font-semibold text-oh-on-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold disabled:cursor-not-allowed disabled:opacity-45"
             >
               Asignar a…
             </button>
@@ -4124,7 +4124,7 @@ const AddCardsPage = () => {
           className={cn(
             OH_CHIP,
             selectedSort
-              ? "border-transparent bg-oh-gold-soft text-oh-gold-ink"
+              ? "border-transparent bg-oh-primary text-oh-on-primary"
               : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
           )}
         >
@@ -4420,7 +4420,7 @@ const AddCardsPage = () => {
                       <section
                         key={card._id}
                         className={cn(
-                          "flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-bg p-3",
+                          "flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-bg p-3",
                           cardIndex < 12 && "oh-rise"
                         )}
                         style={{ "--i": cardIndex % 12 } as React.CSSProperties}
@@ -4685,7 +4685,7 @@ const AddCardsPage = () => {
                     {/* Celular: página actual arriba */}
                     {folderDimensions.showSinglePage && (
                       <div className="pointer-events-none absolute left-4 right-4 top-3 z-10 flex justify-center">
-                        <div className="rounded-full border border-oh-border bg-oh-raised/90 px-4 py-1.5 font-oh-mono text-[13px] font-semibold tabular-nums text-oh-ink shadow-oh-card backdrop-blur">
+                        <div className="rounded-oh-control border border-oh-border bg-oh-raised/90 px-4 py-1.5 font-oh-mono text-[13px] font-semibold tabular-nums text-oh-ink shadow-oh-card backdrop-blur">
                           {currentPage === 0
                             ? "Cubierta Interior"
                             : `Página ${currentPage} de ${Math.max(
@@ -4856,7 +4856,7 @@ const AddCardsPage = () => {
 
                 {/* Drop Zone / List Container */}
                 <div
-                  className="min-h-96 rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs"
+                  className="min-h-96 rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-xs"
                   onDragOver={handleDragOver}
                   onDrop={(e) => {
                     e.preventDefault();
@@ -4916,7 +4916,7 @@ const AddCardsPage = () => {
                           <li
                             key={item.card.id}
                             className={cn(
-                              "group relative flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-bg p-2.5 pr-3 transition-colors hover:border-oh-ink/30 md:gap-4 md:p-3",
+                              "group relative flex items-center gap-3 rounded-oh-card border border-oh-border bg-oh-bg p-2.5 pr-3 transition-colors hover:border-oh-ink/30 md:gap-4 md:p-3",
                               index < 12 && "oh-rise"
                             )}
                             style={{ "--i": index % 12 } as React.CSSProperties}
@@ -5073,7 +5073,7 @@ const AddCardsPage = () => {
             }
           }}
         >
-          <DialogContent className="flex h-full w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-oh-border bg-oh-bg p-0 font-oh-sans text-oh-ink sm:rounded-none md:h-[90vh] md:max-h-[900px] md:w-[1400px] md:max-w-[95vw] md:rounded-3xl [&>button:last-child]:hidden">
+          <DialogContent className="flex h-full w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-oh-border bg-oh-bg p-0 font-oh-sans text-oh-ink sm:rounded-none md:h-[90vh] md:max-h-[900px] md:w-[1400px] md:max-w-[95vw] md:rounded-oh-modal [&>button:last-child]:hidden">
             <DialogHeader className="flex shrink-0 flex-row items-center justify-between gap-3 space-y-0 border-b border-oh-border px-4 py-2.5 text-left md:px-6 md:py-4">
               <div className="flex min-w-0 flex-col">
                 <Eyebrow className="truncate text-[11px] md:text-xs">{list.name}</Eyebrow>
@@ -5089,7 +5089,7 @@ const AddCardsPage = () => {
                       await toggleBackcardAt(targetPosition);
                       setShowMobileCardModal(false);
                     }}
-                    className="oh-press inline-flex h-10 items-center gap-1.5 rounded-full bg-oh-live-soft px-3.5 text-[13px] font-semibold text-oh-live"
+                    className="oh-press inline-flex h-10 items-center gap-1.5 rounded-oh-control bg-oh-live-soft px-3.5 text-[13px] font-semibold text-oh-live"
                     title="Quitar el sleeve colocado en esta casilla"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden />
@@ -5257,7 +5257,7 @@ const AddCardsPage = () => {
                 {addModalTab === "sleeves" ? (
                   <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
                     {typeof targetBackcardImageUrl === "string" && (
-                      <div className="oh-rise mb-4 flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3">
+                      <div className="oh-rise mb-4 flex items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-3">
                         <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md ring-1 ring-oh-border/70">
                           <LazyImage
                             src={targetBackcardImageUrl}
@@ -5416,7 +5416,7 @@ const AddCardsPage = () => {
                         <Fragment key={card._id}>
                           <div
                             className={cn(
-                              "w-full max-w-[450px] cursor-pointer rounded-2xl transition-shadow duration-200",
+                              "w-full max-w-[450px] cursor-pointer rounded-oh-card transition-shadow duration-200",
                               cartCardItems.some((s) => s.card.id === card.id) &&
                                 "shadow-[0_0_0_3px_rgb(var(--oh-gold-ink))]"
                             )}
@@ -5595,7 +5595,7 @@ const AddCardsPage = () => {
       >
         {priceDraft && (
           <div className="flex flex-col gap-5">
-            <div className="flex items-center gap-3 rounded-2xl border border-oh-border bg-oh-surface p-3">
+            <div className="flex items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-3">
               <div className="w-12 shrink-0 overflow-hidden rounded-[8px] ring-1 ring-oh-border/70">
                 <LazyImage
                   src={priceDraft.card.src}
@@ -5862,7 +5862,7 @@ const AddCardsPage = () => {
               leaveTo=""
             >
               <DialogPanel
-                className="w-full max-w-4xl transform space-y-4 rounded-3xl border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop transition-all"
+                className="w-full max-w-4xl transform space-y-4 rounded-oh-modal border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop transition-all"
               >
                 {primaryModalBaseCard ? (
                   isPrimaryModalDon ? (
@@ -5912,7 +5912,7 @@ const AddCardsPage = () => {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={selectedCard.src}
-              className="max-h-[calc(100dvh-220px)] max-w-full rounded-2xl object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
+              className="max-h-[calc(100dvh-220px)] max-w-full rounded-oh-card object-contain shadow-oh-pop animate-in zoom-in-95 fade-in duration-200 motion-reduce:animate-none"
               alt={selectedCard.name}
             />
             <div className="flex flex-col items-center gap-1 text-center text-white">
@@ -5926,7 +5926,7 @@ const AddCardsPage = () => {
                 const priceValue = getCardPriceValue(selectedCard);
                 if (priceValue !== null) {
                   return (
-                    <span className="mt-3 inline-flex h-12 items-center rounded-full bg-oh-gold px-6 font-oh-mono text-xl font-semibold tabular-nums text-oh-on-gold shadow-oh-pop">
+                    <span className="mt-3 inline-flex h-12 items-center rounded-oh-control bg-oh-gold px-6 font-oh-mono text-xl font-semibold tabular-nums text-oh-on-gold shadow-oh-pop">
                       {formatCurrency(priceValue, selectedCard.priceCurrency)}
                     </span>
                   );
@@ -6021,7 +6021,7 @@ const AddCardsPage = () => {
 };
 
 const OH_LINK_BUTTON =
-  "oh-press inline-flex h-11 items-center justify-center rounded-full bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold";
+  "oh-press inline-flex h-11 items-center justify-center rounded-oh-control bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold";
 
 const OH_STEP =
   "oh-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-oh-ink outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold md:h-9 md:w-9";

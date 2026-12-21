@@ -69,14 +69,14 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
 
         {/* Stats Bar */}
         <div className="mt-3 flex items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-full bg-oh-gold-soft px-3 py-1.5">
+          <div className="flex items-center gap-1.5 rounded-oh-badge bg-oh-gold-soft px-3 py-1.5">
             <Printer className="h-4 w-4 text-oh-gold-ink" aria-hidden />
             <span className="font-oh-mono text-sm font-bold tabular-nums text-oh-gold-ink">
               {totalCards}
             </span>
             <span className="text-xs text-oh-gold-ink/80">cartas</span>
           </div>
-          <div className="flex items-center gap-1.5 rounded-full bg-oh-muted px-3 py-1.5">
+          <div className="flex items-center gap-1.5 rounded-oh-badge bg-oh-muted px-3 py-1.5">
             <span className="font-oh-mono text-sm font-bold tabular-nums text-oh-ink">
               {Math.ceil(totalCards / 9)}
             </span>
@@ -100,7 +100,7 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
         {items.length === 0 ? (
           <div className="flex items-center justify-center py-8">
             <div className="max-w-sm mx-auto text-center p-8">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-oh-gold-soft">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-oh-card bg-oh-gold-soft">
                 <Printer className="h-6 w-6 text-oh-gold-ink" aria-hidden />
               </div>
               <h3 className="mb-2 font-oh-display text-2xl font-semibold text-oh-ink">

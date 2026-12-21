@@ -184,7 +184,7 @@ const CardModal: React.FC<CardModalProps> = ({
   const renderPriceSummary = (className = "") => (
     <div
       className={cn(
-        "rounded-2xl border border-oh-border bg-oh-bg/60 px-4 py-3.5",
+        "rounded-oh-card border border-oh-border bg-oh-bg/60 px-4 py-3.5",
         className
       )}
     >
@@ -541,7 +541,7 @@ const CardModal: React.FC<CardModalProps> = ({
                     <button
                       type="button"
                       onClick={handleOpenTcgplayer}
-                      className="oh-press inline-flex h-11 items-center gap-2 rounded-full bg-oh-primary px-5 text-sm font-semibold text-oh-on-primary outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-surface"
+                      className="oh-press inline-flex h-11 items-center gap-2 rounded-oh-control bg-oh-primary px-5 text-sm font-semibold text-oh-on-primary outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-surface"
                     >
                       <TcgplayerLogo className="h-5 w-12" />
                       <span>{t("cardPreview.viewOnTcg")}</span>
@@ -553,7 +553,7 @@ const CardModal: React.FC<CardModalProps> = ({
                       e.stopPropagation();
                       handleAddToPrintQueue();
                     }}
-                    className="oh-press inline-flex h-11 items-center gap-2 rounded-full border border-oh-border bg-oh-surface px-5 text-sm font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
+                    className="oh-press inline-flex h-11 items-center gap-2 rounded-oh-control border border-oh-border bg-oh-surface px-5 text-sm font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
                   >
                     <Printer className="h-4 w-4" aria-hidden />
                     <span>Imprimir</span>
@@ -595,8 +595,8 @@ const CardModal: React.FC<CardModalProps> = ({
                 <Skeleton className="h-8 w-20 rounded-full" />
                 <Skeleton className="h-8 w-16 rounded-full" />
               </div>
-              <Skeleton className="h-24 w-full rounded-2xl" />
-              <Skeleton className="h-28 w-full rounded-2xl" />
+              <Skeleton className="h-24 w-full rounded-oh-card" />
+              <Skeleton className="h-28 w-full rounded-oh-card" />
             </div>
           </div>
         )}

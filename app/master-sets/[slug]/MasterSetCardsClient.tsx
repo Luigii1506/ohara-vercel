@@ -1,9 +1,20 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
-import { ArrowDownUp, ArrowLeft, Check, ChevronDown, Search } from "lucide-react";
-import { Badge, DisplayTitle, EmptyState, ResponsiveModal } from "@/components/oh";
+import { Check, Search } from "lucide-react";
+import {
+  ActiveFilterChips,
+  BackLink,
+  Badge,
+  DisplayTitle,
+  EmptyState,
+  FilterPanel,
+  FiltersButton,
+  PageBand,
+  ResponsiveModal,
+  SortSection,
+  type ActiveFilterChip,
+} from "@/components/oh";
 import { cn } from "@/lib/utils";
 import type { MasterSetDetailCard } from "@/lib/master-sets/query";
 import { getMasterSetRelationTypeLabel, getMasterSetVariantLabel } from "@/lib/master-sets/presentation";
@@ -11,11 +22,11 @@ import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import {
   Chip,
   ChipRow,
-  PriceSegment,
+  CameoFilterSections,
   Progress,
   REGIONS,
-  RegionPicker,
   Stat,
+  useCameoChips,
   usd,
   useUrlParams,
   type PriceField,
@@ -68,7 +79,9 @@ const variantOf = (card: MasterSetDetailCard) =>
 const setOf = (card: MasterSetDetailCard) => card.setCode?.trim() || card.code.split("-")[0] || "—";
 
 export default function MasterSetCardsClient({ character, cards, region, priceField, signedIn }: Props) {
-  const { pending } = useUrlParams();
+  const { pending, set } = useUrlParams();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const cameoChips = useCameoChips(region, priceField);
   const [group, setGroup] = useState<Group>("all");
   const [owned, setOwned] = useState<Owned>("all");
   const [sort, setSort] = useState<Sort>("price-desc");
@@ -126,105 +139,106 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
   const regionLabel = REGIONS.find((item) => item.value === region)?.label ?? region;
 
   const percent = cards.length ? (totals.have / cards.length) * 100 : 0;
+  const sortLabel = SORTS.find((item) => item.key === sort)?.label;
+  const chips: ActiveFilterChip[] = [
+    ...(sort !== "price-desc" && sortLabel
+      ? [{ key: "sort", label: `Orden: ${sortLabel}`, onRemove: () => setSort("price-desc") }]
+      : []),
+    ...cameoChips,
+  ];
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col px-4 pb-24 pt-4 font-oh-sans text-oh-ink md:px-8 md:pt-8">
-      <Link
-        href={`/master-sets${backQuery.toString() ? `?${backQuery}` : ""}`}
-        className="oh-press inline-flex h-10 w-fit items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface pl-3 pr-4 text-[13px] font-semibold text-oh-ink outline-none hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden />
-        Cameos
-      </Link>
-
-      {/* Encabezado */}
-      <header className="mt-4 flex flex-col gap-5 md:mt-6 md:flex-row md:items-end md:justify-between md:gap-10">
-        <div className="oh-rise flex min-w-0 flex-col gap-2">
-          <DisplayTitle className="break-words text-[36px] md:text-5xl lg:text-[56px]">{character.name}</DisplayTitle>
-          <p className="max-w-xl text-[15px] leading-relaxed text-oh-subtle md:text-base">
-            {character.description ||
-              `${cards.length} cartas donde aparece ${character.name}${region === "all" ? "" : ` · ${regionLabel}`}.`}
-          </p>
-        </div>
-        <div className="oh-rise grid grid-cols-2 gap-2.5 md:flex md:shrink-0 md:gap-3" style={{ "--i": 1 } as CSSProperties}>
-          <Stat
-            tone="dark"
-            label="Juntarlas todas"
-            value={usd(totals.value)}
-            className={cn("md:min-w-[180px]", signedIn && "col-span-2 md:col-span-1")}
-          />
-          {signedIn ? (
-            <div className="order-first col-span-2 flex min-w-0 flex-col gap-2 rounded-2xl border border-oh-border bg-oh-surface px-3.5 py-3 shadow-oh-xs md:col-span-1 md:min-w-[220px]">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">Tu colección</span>
-                <span className="font-oh-mono text-xs tabular-nums text-oh-gold-ink">{Math.round(percent)}%</span>
-              </div>
-              <span className="truncate text-[15px] text-oh-subtle">
-                Tienes <span className="font-oh-mono text-xl font-semibold tabular-nums text-oh-ink md:text-2xl">{totals.have}</span> de{" "}
-                <span className="font-oh-mono tabular-nums text-oh-ink">{cards.length}</span>
-              </span>
-              <Progress value={percent} className="h-2" />
+    <div className="w-full font-oh-sans text-oh-ink">
+      {/* Vitrina: banda azul marino como /master-sets y /tienda. */}
+      <PageBand
+        back={<BackLink href={`/master-sets${backQuery.toString() ? `?${backQuery}` : ""}`} label="Cameos" onBar />}
+        title={character.name}
+        description={
+          character.description ||
+          `${cards.length} cartas donde aparece ${character.name}${region === "all" ? "" : ` · ${regionLabel}`}.`
+        }
+      />
+      <div className="mx-auto flex w-full max-w-7xl flex-col px-4 pb-24 md:px-8">
+      <div className="oh-rise mt-5 grid grid-cols-2 gap-2.5 md:mt-6 md:grid-cols-4 md:gap-3">
+        {signedIn ? (
+          <div className="col-span-2 flex min-w-0 flex-col gap-2 rounded-oh-card border border-oh-border bg-oh-surface px-4 py-3 shadow-oh-xs md:col-span-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">Tu colección</span>
+              <span className="text-xs font-semibold tabular-nums text-oh-heading">{Math.round(percent)}%</span>
             </div>
-          ) : (
-            <Stat label="La más cara" value={totals.top ? usd(priceOf(totals.top, priceField)) : "—"} />
-          )}
-          <Stat label="Cartas" value={cards.length} />
-          <Stat label="Cameos" value={groups.cameo.length} />
-        </div>
-      </header>
-
-      {/* Filtros: se quedan arriba al bajar */}
-      <div className="sticky top-0 z-20 -mx-4 mt-5 flex flex-col gap-2.5 border-b border-oh-border/70 bg-oh-bg/90 px-4 py-3 backdrop-blur-xl md:-mx-8 md:mt-8 md:px-8">
-        <ChipRow>
-          {tabs.map((tab) => (
-            <Chip key={tab.key} active={group === tab.key} onClick={() => setGroup(tab.key)} count={tab.count}>
-              {tab.label}
-            </Chip>
-          ))}
-          {signedIn && (
-            <>
-              <span className="mx-1 w-px self-stretch bg-oh-border" aria-hidden />
-              <Chip active={owned === "have"} onClick={() => setOwned(owned === "have" ? "all" : "have")} count={totals.have}>
-                Tengo
-              </Chip>
-              <Chip
-                active={owned === "missing"}
-                onClick={() => setOwned(owned === "missing" ? "all" : "missing")}
-                count={cards.length - totals.have}
-              >
-                Me faltan
-              </Chip>
-            </>
-          )}
-        </ChipRow>
-        <div className="flex min-w-0 items-center gap-2">
-          <RegionPicker region={region} />
-          <span className="flex-1 md:hidden" />
-          <label className="oh-press relative flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface pl-3.5 pr-3 text-[13px] font-semibold text-oh-ink focus-within:ring-2 focus-within:ring-oh-gold hover:border-oh-ink/30">
-            <ArrowDownUp className="h-4 w-4 text-oh-subtle" aria-hidden />
-            <span>{SORTS.find((s) => s.key === sort)?.label}</span>
-            <ChevronDown className="hidden h-4 w-4 text-oh-subtle md:block" aria-hidden />
-            <select
-              value={sort}
-              onChange={(event) => setSort(event.target.value as Sort)}
-              aria-label="Ordenar"
-              className="absolute inset-0 cursor-pointer text-base opacity-0"
-            >
-              {SORTS.map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <PriceSegment value={priceField} />
-        </div>
+            <span className="truncate text-[15px] text-oh-subtle">
+              Tienes <span className="text-2xl font-bold tabular-nums text-oh-ink">{totals.have}</span> de{" "}
+              <span className="tabular-nums text-oh-ink">{cards.length}</span>
+            </span>
+            <Progress value={percent} className="h-2" />
+          </div>
+        ) : (
+          <Stat label="La más cara" value={totals.top ? usd(priceOf(totals.top, priceField)) : "—"} />
+        )}
+        <Stat tone="dark" label="Juntarlas todas" value={usd(totals.value)} />
+        <Stat label="Cartas" value={cards.length} />
+        <Stat label="Cameos" value={groups.cameo.length} />
       </div>
+
+      {/* Qué ver (pastillas) + Filtros (orden, idioma, precio en el panel de toda la web); se queda arriba al bajar. */}
+      <div className="sticky top-0 z-20 -mx-4 mt-5 flex flex-col gap-3 border-b border-oh-border bg-oh-bg px-4 py-3 md:-mx-8 md:mt-6 md:px-8">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <ChipRow>
+              {tabs.map((tab) => (
+                <Chip key={tab.key} active={group === tab.key} onClick={() => setGroup(tab.key)} count={tab.count}>
+                  {tab.label}
+                </Chip>
+              ))}
+              {signedIn && (
+                <>
+                  <span className="mx-1 w-px self-stretch bg-oh-border" aria-hidden />
+                  <Chip active={owned === "have"} onClick={() => setOwned(owned === "have" ? "all" : "have")} count={totals.have}>
+                    Tengo
+                  </Chip>
+                  <Chip
+                    active={owned === "missing"}
+                    onClick={() => setOwned(owned === "missing" ? "all" : "missing")}
+                    count={cards.length - totals.have}
+                  >
+                    Me faltan
+                  </Chip>
+                </>
+              )}
+            </ChipRow>
+          </div>
+          <FiltersButton count={chips.length} onClick={() => setFiltersOpen(true)} />
+        </div>
+        <ActiveFilterChips
+          chips={chips}
+          onClearAll={() => {
+            setSort("price-desc");
+            set({ region: "US", priceField: "marketPrice" });
+          }}
+        />
+      </div>
+      <FilterPanel
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        canClear={chips.length > 0}
+        onClear={() => {
+          setSort("price-desc");
+          set({ region: "US", priceField: "marketPrice" });
+        }}
+        applyLabel="Ver cartas"
+      >
+        <SortSection
+          options={SORTS.map((item) => ({ value: item.key, label: item.label }))}
+          value={sort}
+          onChange={(value) => setSort(value)}
+        />
+        <CameoFilterSections region={region} priceField={priceField} />
+      </FilterPanel>
 
       {/* Cartas */}
       <div className={cn("flex flex-col gap-8 pt-4 transition-opacity md:gap-10 md:pt-6", pending && "opacity-50")}>
         {sections.length === 0 ? (
-          <div className="rounded-2xl border border-oh-border bg-oh-surface shadow-oh-xs">
+          <div className="rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-xs">
             <EmptyState
               icon={<Search className="h-6 w-6" />}
               title="Nada por aquí"
@@ -288,6 +302,7 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
       >
         {selected && <CardSheet card={selected} signedIn={signedIn} characterName={character.name} />}
       </ResponsiveModal>
+      </div>
     </div>
   );
 }
@@ -400,7 +415,7 @@ function CardSheet({ card, signedIn, characterName }: { card: MasterSetDetailCar
           <Stat label="Listed Median" value={usd(card.midPrice)} />
         </div>
 
-        <div className="flex flex-col gap-1.5 rounded-2xl bg-oh-muted px-4 py-3">
+        <div className="flex flex-col gap-1.5 rounded-oh-card bg-oh-muted px-4 py-3">
           <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">Por qué está aquí</span>
           {relations.map((text) => (
             <span key={text} className="text-sm font-medium text-oh-ink">
@@ -412,7 +427,7 @@ function CardSheet({ card, signedIn, characterName }: { card: MasterSetDetailCar
         {signedIn && (
           <div
             className={cn(
-              "flex items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold",
+              "flex items-center gap-2 rounded-oh-card px-4 py-3 text-sm font-semibold",
               card.owned ? "bg-oh-ok-soft text-oh-ok" : "bg-oh-muted text-oh-subtle",
             )}
           >

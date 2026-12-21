@@ -217,7 +217,7 @@ function OpenEnvio() {
               </div>
             </div>
           ) : (
-            <p className="flex gap-2.5 rounded-2xl bg-oh-muted px-4 py-3 text-[13px] leading-relaxed text-oh-subtle">
+            <p className="flex gap-2.5 rounded-oh-card bg-oh-muted px-4 py-3 text-[13px] leading-relaxed text-oh-subtle">
               <Info
                 className="mt-0.5 h-4 w-4 shrink-0 text-oh-gold-ink"
                 aria-hidden
@@ -383,7 +383,7 @@ function OpenEnvio() {
 
       {step === "review" ? (
         <section className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 rounded-2xl bg-oh-muted p-4 md:p-5">
+          <div className="flex flex-col gap-3 rounded-oh-card bg-oh-muted p-4 md:p-5">
             <span className="text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">
               Confirma que esté bien
             </span>
@@ -425,7 +425,7 @@ function OpenEnvio() {
 
       {step === "done" ? (
         <section className="flex flex-col gap-4">
-          <div className="shop-pop flex items-start gap-3 rounded-2xl bg-oh-ok-soft p-4 text-oh-ink">
+          <div className="shop-pop flex items-start gap-3 rounded-oh-card bg-oh-ok-soft p-4 text-oh-ink">
             <span
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oh-surface text-oh-ok"
               aria-hidden
@@ -443,7 +443,7 @@ function OpenEnvio() {
               </span>
             </div>
           </div>
-          <div className="flex flex-col gap-3 rounded-2xl border border-oh-border p-4 md:p-5">
+          <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border p-4 md:p-5">
             {where === "palmstreet" ? (
               <>
                 <span className="text-sm text-oh-subtle">
@@ -493,7 +493,7 @@ function WhereOption({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`oh-press flex min-h-[56px] items-start gap-3 rounded-2xl border p-4 text-left transition-colors ${
+      className={`oh-press flex min-h-[56px] items-start gap-3 rounded-oh-card border p-4 text-left transition-colors ${
         active
           ? "border-oh-gold bg-oh-gold-soft"
           : "border-oh-border bg-oh-surface hover:border-oh-ink/30"

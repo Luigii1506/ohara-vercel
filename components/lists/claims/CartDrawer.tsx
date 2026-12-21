@@ -175,7 +175,7 @@ export function CartDrawer({
     >
       <div className="flex flex-col gap-3 pt-1">
         {claims.paymentNotice === "released" ? (
-          <div className="flex items-start gap-3 rounded-2xl bg-oh-warn-soft p-3.5 text-oh-warn">
+          <div className="flex items-start gap-3 rounded-oh-card bg-oh-warn-soft p-3.5 text-oh-warn">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span className="flex flex-1 flex-col gap-1 text-sm leading-relaxed text-oh-ink">
               <b className="font-semibold text-oh-warn">Tu pago no se completó</b>
@@ -208,7 +208,7 @@ export function CartDrawer({
         ) : (
           <>
             {blockedIds.length ? (
-              <div className="flex items-start gap-3 rounded-2xl bg-oh-warn-soft p-3.5">
+              <div className="flex items-start gap-3 rounded-oh-card bg-oh-warn-soft p-3.5">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-oh-warn" aria-hidden />
                 <div className="flex flex-1 flex-col gap-2">
                   <span className="text-sm text-oh-ink">
@@ -237,7 +237,7 @@ export function CartDrawer({
                 return (
                   <li
                     key={listCardId}
-                    className={`oh-rise flex items-start gap-3 rounded-2xl border bg-oh-surface p-2.5 ${
+                    className={`oh-rise flex items-start gap-3 rounded-oh-card border bg-oh-surface p-2.5 ${
                       line?.blocked ? "border-oh-warn/50" : "border-oh-border"
                     }`}
                     style={{ "--i": index } as React.CSSProperties}
@@ -302,12 +302,12 @@ export function CartDrawer({
             <button
               type="button"
               onClick={claims.clearCart}
-              className="oh-press -ml-2 flex h-10 items-center gap-1.5 self-start rounded-full px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live"
+              className="oh-press -ml-2 flex h-10 items-center gap-1.5 self-start rounded-oh-control px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live"
             >
               <Trash2 className="h-4 w-4" aria-hidden /> Vaciar carrito
             </button>
 
-            <div className="flex flex-col gap-3 rounded-2xl border border-oh-border bg-oh-muted/60 p-3.5">
+            <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-muted/60 p-3.5">
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-oh-ink">
                 Tu nombre o usuario del stream
                 <input
@@ -339,7 +339,7 @@ export function CartDrawer({
 }
 
 const INPUT =
-  "h-12 w-full rounded-full border border-oh-border bg-oh-surface px-4 text-base font-normal text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
+  "h-12 w-full rounded-oh-control border border-oh-border bg-oh-surface px-4 text-base font-normal text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
 
 function Line({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (

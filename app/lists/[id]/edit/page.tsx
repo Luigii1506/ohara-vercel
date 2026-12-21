@@ -259,8 +259,8 @@ const EditListPage = () => {
           <Skeleton className="h-6 w-32" />
           <Skeleton className="h-12 w-2/3" />
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <Skeleton className="h-[420px] rounded-2xl" />
-            <Skeleton className="hidden h-[260px] rounded-2xl lg:block" />
+            <Skeleton className="h-[420px] rounded-oh-card" />
+            <Skeleton className="hidden h-[260px] rounded-oh-card lg:block" />
           </div>
         </div>
       </div>
@@ -427,7 +427,7 @@ const EditListPage = () => {
                     value={formData.description}
                     onChange={handleInputChange}
                     placeholder="Describe el propósito de esta lista..."
-                    className={`${FIELD} h-auto min-h-[104px] resize-none rounded-2xl py-3`}
+                    className={`${FIELD} h-auto min-h-[104px] resize-none rounded-oh-card py-3`}
                     rows={4}
                   />
                 </div>
@@ -594,7 +594,7 @@ const EditListPage = () => {
 };
 
 const FIELD =
-  "h-12 w-full rounded-full border border-oh-border bg-oh-surface px-4 text-base text-oh-ink placeholder:text-oh-faint focus:border-oh-gold focus:outline-none focus:ring-2 focus:ring-oh-gold/30";
+  "h-12 w-full rounded-oh-control border border-oh-border bg-oh-surface px-4 text-base text-oh-ink placeholder:text-oh-faint focus:border-oh-gold focus:outline-none focus:ring-2 focus:ring-oh-gold/30";
 
 function Section({
   i,

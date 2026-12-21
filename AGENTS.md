@@ -1443,13 +1443,49 @@ export function CardComponent({ cardId }: Props) {
 }
 ```
 
-### Filtros estándar (web pública)
+### Tema Ohara (web pública)
 
-Dueño 2026-12-20: «los de /lists son hermosos, estandarízalos». Toda pantalla con filtros usa las piezas de
-`components/oh/filters.tsx`: buscador (`SearchField`) + `FiltersButton` → `FilterPanel` (celular = hoja completa,
-escritorio = panel a la derecha; «Limpiar» + «Ver N …») con `FilterSection` + `FilterChoice` (pastillas; el orden va ahí
-como «Ordenar por») y abajo `ActiveFilterChips` (cada filtro con su × + «Limpiar todo»). Nada de `<select>` nativos.
-Ya lo usan /lists y la tabla de la carpeta (`ListTableView`). /card-list todavía tiene su sistema propio.
+Dueño 2026-12-20: la web pública usa el **Tema Ohara** de `docs/diseno.md` (azul marino `#102642` + crema `#F3EFE4` +
+dorado `#E9B83F`, blanco para superficies, carbón `#20252D` para texto). Reemplaza los colores, letras y píldoras de Noir &
+Oro (`docs/DESIGN_NOIR_ORO.md` sigue valiendo para «celular y escritorio por pieza»). Studio NO cambia (`--st-*`).
+
+- Tokens `--oh-*` en `app/globals.css` (claro en `:root`, oscuro «Noche» = azul marino en `[data-theme="noche"]`).
+  Nuevos: `heading` (títulos: marino en claro, claro en Noche), `border-strong` (#D9D5CC, botones secundarios y campos),
+  `navy`, y la barra de arriba `bar` / `on-bar` / `bar-subtle` / `bar-field` (marina en los dos modos).
+- `gold-ink` = texto destacado: **marino en claro, dorado en Noche**. Para títulos usar `text-oh-heading`.
+- Primario = marino (en Noche, dorado). Dorado SOLO para acciones comerciales («Pagar», «Comprar») y detalles. Filtros
+  activos en marino (`bg-oh-primary`), inactivos en crema.
+- Letra: Plus Jakarta Sans (`font-oh-display` = 700, `font-oh-sans`); `font-oh-mono` ya es la misma familia con cifras
+  tabulares (no hay letra mono).
+- Radios: `rounded-oh-control` 8 px (botones, inputs, selects, pestañas) · `rounded-oh-card` 12 px · `rounded-oh-modal`
+  14 px · `rounded-oh-badge` 6 px. Nada de píldoras en botones; `rounded-full` solo para avatares, puntos y contadores.
+- Sombras casi invisibles (`shadow-oh-card`), sin gradientes ni brillos decorativos.
+- `DisplayTitle` pone su interlineado DESPUÉS del `className` (tailwind-merge borra un `leading-*` que va antes de
+  `text-[NNpx]`).
+
+### Piezas estándar de la web pública (dueño 2026-12-20: «estandarizar todo… reutiliza componentes»)
+
+UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por página (si falta algo, se agrega ahí):
+
+- **Encabezado**: herramientas (Cartas, Carpetas, Proxies, Intercambios, Mis compras, Envío) = `PageHeader` sobre el
+  crema; vitrinas (Tienda, Mystery, Cameos) = `PageBand` (lo mismo en banda azul marino). Título 30/40 px SIEMPRE,
+  sin etiqueta arriba, una línea de explicación, acciones a la derecha, número junto al título solo si no lo dicen las
+  pestañas. `ShopHero` (shop/kit) ya es solo un envoltorio de esos dos (`band` = vitrina). Regreso = `BackLink`.
+- **Ancho**: todas las páginas `max-w-7xl px-4 md:px-8` (el título no brinca al cambiar de página).
+- **Filtros** (`components/oh/filters.tsx`): barra `SearchFilterBar` (buscador + «Filtros») → `FilterPanel` (celular
+  = hoja completa, escritorio = panel a la derecha; «Limpiar» + «Ver N …») con `FilterSection` + `FilterChoice` (una)
+  / `FilterMultiChoice` (varias; listas largas con buscador y «Ver todas») / `FilterToggle`; el orden va DENTRO como
+  «Ordenar por» (`SortSection`); abajo `ActiveFilterChips`. Nada de `<select>` nativos, menús de orden sueltos ni
+  columnas de filtros.
+- **Filtros de cartas** (`components/oh/cardFilters.tsx`): `CardFiltersPanel` + `cardFilterChips` +
+  `countCardFilters`/`clearCardFilters`. Lo usan /card-list, /proxies e /intercambios; lo propio de la página
+  («Solo cartas base», precio Market/Median, orden) entra con `before`. `FiltersSidebar`/`MobileFiltersDrawer`
+  quedan solo para lo viejo (deckbuilder, admin, add-cards).
+- **Botones**: `Button` (primary marino · secondary blanco con borde · gold solo para pagar/comprar · onBar sobre la
+  banda) e `IconButton`. Controles secundarios SIEMPRE blancos con borde sobre el crema.
+- **Pastillas** `Chip` (con `count`), **pestañas** `Segmented` (`ShopTabs` ya lo usa), **cifras** `StatCard`
+  (`ShopStat` y el `Stat` de Cameos lo usan), buscador `SearchField` (`DropdownSearch` lo usa: busca al dejar de
+  escribir, sin botón «Buscar»).
 
 ### Rendimiento: reglas (2026-12-20, auditoría del dueño: «arregla toda mala práctica»)
 

@@ -1128,89 +1128,117 @@ input[type="number"] {
   z-index: 51 !important;
 }
 
-/* ── Noir & Oro: web pública (docs/DESIGN_NOIR_ORO.md) ──
-   Marfil (claro) en :root, Noche (oscuro) con data-theme="noche" en <html>. Canales RGB para la opacidad
-   de Tailwind (bg-oh-gold/20). Studio usa su propio sistema (--st-*) dentro de [data-studio]. */
+/* ── Tema Ohara: web pública (docs/diseno.md, dueño 2026-12-20) ──
+   Azul marino #102642 (navegación, identidad, acción principal) · crema #F3EFE4 (fondo) · dorado #E9B83F (solo lo
+   comercial y detalles) · blanco (tarjetas, tablas) · carbón #20252D (texto). Claro en :root; oscuro con
+   data-theme="noche" en <html>. Canales RGB para la opacidad de Tailwind (bg-oh-gold/20). Los nombres `gold-ink`
+   y `gold-soft` se quedaron por compatibilidad: `gold-ink` = texto de énfasis (azul marino en claro, el dorado NO
+   se lee como texto sobre crema/blanco) y `gold-soft` = fondo dorado suave. Studio usa su propio sistema (--st-*). */
 @layer base {
   :root {
-    --oh-bg: 250 247 240;
+    --oh-bg: 243 239 228;
     --oh-surface: 255 255 255;
     --oh-raised: 255 255 255;
-    --oh-muted: 241 236 226;
-    --oh-border: 230 223 210;
-    --oh-ink: 23 20 12;
-    --oh-subtle: 98 91 78;
-    --oh-faint: 142 134 118;
-    --oh-primary: 23 20 12;
-    --oh-on-primary: 250 247 240;
-    --oh-gold: 226 194 117;
-    --oh-gold-ink: 122 92 20;
-    --oh-gold-soft: 244 231 196;
-    --oh-on-gold: 23 20 12;
+    --oh-muted: 236 231 219;
+    --oh-border: 227 222 211;
+    --oh-border-strong: 217 213 204;
+    --oh-ink: 32 37 45;
+    --oh-subtle: 92 99 112;
+    --oh-faint: 128 135 148;
+    --oh-primary: 16 38 66;
+    --oh-on-primary: 255 255 255;
+    --oh-gold: 233 184 63;
+    --oh-gold-ink: 16 38 66;
+    --oh-gold-soft: 251 239 207;
+    --oh-on-gold: 16 38 66;
+    --oh-navy: 16 38 66;
+    /* Texto de identidad: títulos, botones secundarios y terciarios, pestaña activa. */
+    --oh-heading: 16 38 66;
     --oh-live: 180 35 53;
     --oh-live-soft: 251 230 232;
     --oh-ok: 31 122 77;
     --oh-ok-soft: 227 244 234;
     --oh-warn: 138 90 0;
     --oh-warn-soft: 251 240 217;
-    --oh-shadow: 23 20 12;
+    /* Barra de arriba: azul marino en los dos modos. */
+    --oh-bar: 16 38 66;
+    --oh-on-bar: 255 255 255;
+    --oh-bar-subtle: 201 209 222;
+    --oh-bar-field: 27 53 87;
+    --oh-shadow: 16 38 66;
     --oh-shadow-a: 0.06;
-    --oh-shadow-b: 0.22;
-    --oh-shadow-c: 0.35;
+    --oh-shadow-b: 0.08;
+    --oh-shadow-c: 0.22;
+    /* Radios (docs/diseno.md): botones e inputs 8 · tarjetas 12 · modales 14 · insignias 6. */
+    --oh-r-control: 8px;
+    --oh-r-card: 12px;
+    --oh-r-modal: 14px;
+    --oh-r-badge: 6px;
     --oh-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
     --oh-tabbar-h: 64px;
   }
   /* .oh-noche: una sección siempre oscura (p. ej. el panel de marca de /login), en cualquier tema. */
   :root[data-theme="noche"],
   .oh-noche {
-    --oh-bg: 11 10 13;
-    --oh-surface: 21 19 26;
-    --oh-raised: 29 26 34;
-    --oh-muted: 31 28 37;
-    --oh-border: 42 38 49;
-    --oh-ink: 244 239 230;
-    --oh-subtle: 163 158 147;
-    --oh-faint: 111 106 98;
-    --oh-primary: 226 194 117;
-    --oh-on-primary: 23 20 12;
-    --oh-gold: 226 194 117;
-    --oh-gold-ink: 226 194 117;
-    --oh-gold-soft: 43 38 24;
-    --oh-on-gold: 23 20 12;
+    --oh-bg: 10 19 33;
+    --oh-surface: 17 29 47;
+    --oh-raised: 22 36 57;
+    --oh-muted: 26 41 64;
+    --oh-border: 35 51 76;
+    --oh-border-strong: 48 66 94;
+    --oh-ink: 238 241 246;
+    --oh-subtle: 163 173 189;
+    --oh-faint: 118 129 147;
+    --oh-primary: 233 184 63;
+    --oh-on-primary: 16 38 66;
+    --oh-gold: 233 184 63;
+    --oh-gold-ink: 233 184 63;
+    --oh-gold-soft: 52 45 26;
+    --oh-on-gold: 16 38 66;
+    --oh-navy: 16 38 66;
+    --oh-heading: 238 241 246;
     --oh-live: 255 138 152;
-    --oh-live-soft: 42 21 25;
+    --oh-live-soft: 48 22 30;
     --oh-ok: 74 222 155;
-    --oh-ok-soft: 18 38 28;
+    --oh-ok-soft: 16 42 36;
     --oh-warn: 247 194 92;
-    --oh-warn-soft: 42 34 18;
+    --oh-warn-soft: 44 36 20;
+    --oh-bar: 16 38 66;
+    --oh-on-bar: 255 255 255;
+    --oh-bar-subtle: 201 209 222;
+    --oh-bar-field: 27 53 87;
     --oh-shadow: 0 0 0;
-    --oh-shadow-a: 0.4;
-    --oh-shadow-b: 0.55;
-    --oh-shadow-c: 0.7;
+    --oh-shadow-a: 0.3;
+    --oh-shadow-b: 0.35;
+    --oh-shadow-c: 0.55;
     color-scheme: dark;
   }
   /* shadcn (dialog, popover, select…) sigue el modo en la web pública; Studio tiene el suyo. */
   :root[data-theme="noche"] body:not([data-studio]) {
-    --background: 255 14% 9%;
-    --foreground: 37 35% 93%;
-    --card: 255 14% 9%;
-    --card-foreground: 37 35% 93%;
-    --popover: 263 13% 12%;
-    --popover-foreground: 37 35% 93%;
-    --primary: 43 64% 67%;
-    --primary-foreground: 43 31% 7%;
-    --secondary: 263 14% 13%;
-    --secondary-foreground: 37 35% 93%;
-    --muted: 263 14% 13%;
-    --muted-foreground: 40 7% 61%;
-    --accent: 263 14% 13%;
-    --accent-foreground: 37 35% 93%;
-    --border: 263 13% 18%;
-    --input: 263 13% 18%;
-    --ring: 43 64% 67%;
+    --background: 214 53% 8%;
+    --foreground: 216 29% 95%;
+    --card: 214 47% 13%;
+    --card-foreground: 216 29% 95%;
+    --popover: 214 44% 16%;
+    --popover-foreground: 216 29% 95%;
+    --primary: 43 80% 58%;
+    --primary-foreground: 213 61% 16%;
+    --secondary: 214 42% 18%;
+    --secondary-foreground: 216 29% 95%;
+    --muted: 214 42% 18%;
+    --muted-foreground: 217 15% 69%;
+    --accent: 214 42% 18%;
+    --accent-foreground: 216 29% 95%;
+    --border: 215 37% 22%;
+    --input: 215 37% 22%;
+    --ring: 43 80% 58%;
   }
   /* Fondo, letra y color van en el marco (ClientLayout), NO en <body>: el overlay de OBS necesita
      <body> transparente y con su propia letra. Los portales (hojas, menús) ponen font-oh-sans ellos mismos. */
+  /* Una sola familia (docs/diseno.md): lo que antes iba en mono (precios, códigos, cantidades) usa cifras tabulares. */
+  .font-oh-mono {
+    font-variant-numeric: tabular-nums;
+  }
   [data-oh-app] ::selection {
     background: rgb(var(--oh-gold) / 0.35);
   }
@@ -1240,12 +1268,12 @@ input[type="number"] {
       transition: translate 0.3s var(--oh-ease), box-shadow 0.3s var(--oh-ease), border-color 0.3s;
     }
     .oh-lift:hover {
-      translate: 0 -4px;
-      box-shadow: 0 18px 40px -18px rgb(var(--oh-shadow) / var(--oh-shadow-b));
+      translate: 0 -2px;
+      box-shadow: 0 6px 18px -8px rgb(var(--oh-shadow) / 0.18);
     }
     :root[data-theme="noche"] .oh-lift:hover {
-      border-color: rgb(var(--oh-gold) / 0.35);
-      box-shadow: 0 0 0 1px rgb(var(--oh-gold) / 0.2), 0 24px 50px -24px rgb(var(--oh-gold) / 0.45);
+      border-color: rgb(var(--oh-border-strong));
+      box-shadow: 0 8px 22px -10px rgb(0 0 0 / 0.5);
     }
     /* Brillo que cruza una carta al pasar el mouse (envuelve la imagen con .oh-sheen). */
     .oh-sheen::after {

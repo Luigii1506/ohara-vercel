@@ -521,7 +521,7 @@ const MobileFiltersDrawer: React.FC<MobileFiltersDrawerProps> = ({
           <div className="sticky top-0 z-10 border-b border-oh-border bg-oh-raised px-5 pb-4 pt-1">
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-oh-gold-soft text-oh-gold-ink">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-oh-card bg-oh-gold-soft text-oh-gold-ink">
                   <SlidersHorizontal className="h-5 w-5" aria-hidden />
                 </span>
                 <div className="flex min-w-0 flex-col gap-0.5">
@@ -675,7 +675,7 @@ const MobileFiltersDrawer: React.FC<MobileFiltersDrawerProps> = ({
                 <button
                   type="button"
                   onClick={() => clearFilter(activeFilter)}
-                  className="oh-press flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold text-oh-live transition-colors duration-200 active:bg-oh-live-soft"
+                  className="oh-press flex h-10 shrink-0 items-center rounded-oh-control px-4 text-sm font-semibold text-oh-live transition-colors duration-200 active:bg-oh-live-soft"
                 >
                   {t("common.clear")}
                 </button>

@@ -69,6 +69,70 @@ export function normalizePhone(value: unknown) {
 }
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/**
+ * Correo de los formularios del comprador (dueño 2026-12-21: «no validamos que sea un correo válido»): letras,
+ * números y . _ % + - antes de la @, un dominio con punto y terminación de 2+ letras. El de arriba (suelto) sigue para
+ * lo que ya está guardado y lo que escribe el dueño.
+ */
+export const EMAIL_STRICT_RE = /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9_%+-])?@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i;
+
+const EMAIL_DOMAINS = ["gmail.com", "hotmail.com", "outlook.com", "yahoo.com", "yahoo.com.mx", "icloud.com", "live.com", "live.com.mx", "hotmail.es", "outlook.es", "prodigy.net.mx", "me.com"];
+const editDistance = (a: string, b: string) => {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const next = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = next;
+    }
+  }
+  return row[b.length];
+};
+/** «luis@gmial.com» → «luis@gmail.com» (error de dedo en un dominio conocido); null = se ve bien o no sabemos. */
+export function emailTypoFix(email: string): string | null {
+  const text = email.trim().toLowerCase();
+  const at = text.lastIndexOf("@");
+  if (at < 1) return null;
+  const domain = text.slice(at + 1);
+  if (!domain || EMAIL_DOMAINS.includes(domain)) return null;
+  let best: string | null = null;
+  let bestDistance = 3;
+  for (const known of EMAIL_DOMAINS) {
+    const distance = editDistance(domain, known);
+    if (distance < bestDistance) {
+      best = known;
+      bestDistance = distance;
+    }
+  }
+  return best ? `${text.slice(0, at)}@${best}` : null;
+}
+/** Revisión del correo del comprador: null = bien. */
+export function emailProblem(email: string | null | undefined, required = true): string | null {
+  const text = (email ?? "").trim();
+  if (!text) return required ? "Escribe tu correo." : null;
+  if (!text.includes("@")) return "Al correo le falta la @.";
+  if (!EMAIL_STRICT_RE.test(text)) return "Revisa el correo: algo así como nombre@gmail.com.";
+  return null;
+}
+
+/** «6641234567» → «664 123 4567»; CDMX, Guadalajara y Monterrey (55, 33, 81) → «55 1234 5678». */
+export function formatPhone(digits: string) {
+  const d = digits.replace(/\D/g, "").slice(0, 10);
+  const two = /^(55|56|33|81)/.test(d);
+  const parts = two ? [d.slice(0, 2), d.slice(2, 6), d.slice(6)] : [d.slice(0, 3), d.slice(3, 6), d.slice(6)];
+  return parts.filter(Boolean).join(" ");
+}
+/** Revisión del teléfono del comprador: null = bien. */
+export function phoneProblem(phone: string | null | undefined): string | null {
+  const d = normalizePhone(phone);
+  if (!d) return "Escribe tu teléfono.";
+  if (d.length < 10) return `Faltan ${10 - d.length} dígito${10 - d.length === 1 ? "" : "s"}: son 10.`;
+  if (d.length > 10) return "Son solo 10 dígitos (sin +52).";
+  if (/^(\d)\1{9}$/.test(d) || d === "1234567890") return "Ese teléfono no parece real.";
+  return null;
+}
 
 const squashAddr = (text: string) =>
   text
@@ -144,8 +208,13 @@ export function validateAddress(
   const errors: AddressFieldErrors = {};
   if (address.recipientName.length < 3) errors.recipientName = "Escribe el nombre completo de quien recibe.";
   if (address.phone.length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
-  if (address.email && !EMAIL_RE.test(address.email)) errors.email = "Revisa el correo.";
-  else if (!address.email && opts.requireEmail) errors.email = "Escribe tu correo.";
+  // Formularios del comprador: la revisión estricta (lo guardado y lo del dueño siguen con la suelta).
+  const emailError = opts.requireEmail ? emailProblem(address.email) : address.email && !EMAIL_RE.test(address.email) ? "Revisa el correo." : null;
+  if (emailError) errors.email = emailError;
+  if (opts.requireEmail && !errors.phone) {
+    const phoneError = phoneProblem(address.phone);
+    if (phoneError) errors.phone = phoneError;
+  }
   if (address.postalCode.length !== 5) errors.postalCode = "El código postal tiene 5 dígitos.";
   if (!address.state) errors.state = "Falta el estado.";
   if (!address.city) errors.city = "Falta la ciudad o municipio.";

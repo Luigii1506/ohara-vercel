@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Info, Loader2, PackageCheck, ShieldCheck } from "lucide-react";
 import {
-  normalizePhone,
-  streetIncomplete,
+  emailProblem,
+  formatPhone,
+  phoneProblem,
   type AddressFieldErrors,
 } from "@/lib/shipping/address";
+import { checkBuyerAddress, EmailInput, PhoneInput, StreetInputs, streetProblem } from "./BuyerInputs";
 import {
   AddressFields,
   AddressSummary,
@@ -15,6 +17,9 @@ import {
   type AddressDraft,
 } from "./AddressFields";
 import PersonalEnvio from "./PersonalEnvio";
+import { MyAddresses } from "./MyAddresses";
+import type { MyAddresses as MyAddressesData } from "@/lib/shipping/myAddresses";
+import Link from "next/link";
 import { ColoniaPicker } from "./ColoniaPicker";
 import {
   EnvioError,
@@ -69,15 +74,18 @@ const EMPTY_EXTRAS: Extras = {
   interior: "",
   references: "",
 };
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const inputCls = fieldCls;
 
 export default function EnvioClient({ token }: { token?: string }) {
   return token ? <PersonalEnvio token={token} /> : <OpenEnvio />;
 }
 
+type Me = { state: "anon" } | { state: "unlinked" } | Extract<MyAddressesData, { state: "linked" }>;
+
 function OpenEnvio() {
   const [loading, setLoading] = useState(true);
+  // Con sesión y Palmstreet vinculado: sus direcciones («Mis direcciones»), sin pedirle su usuario.
+  const [me, setMe] = useState<Me | null>(null);
   const [username, setUsername] = useState("");
   const [where, setWhere] = useState<Where>("palmstreet");
   const [extras, setExtras] = useState<Extras>(EMPTY_EXTRAS);
@@ -96,8 +104,15 @@ function OpenEnvio() {
 
   // Lo que este navegador ya mandó antes (para ver su código o cambiarlo).
   useEffect(() => {
+    const mine = fetch("/api/envio/mias", { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<Me>) : ({ state: "anon" } as Me)))
+      .catch(() => ({ state: "anon" }) as Me)
+      .then(setMe);
     const t = localStorage.getItem(OPEN_TOKEN_KEY);
-    if (!t) return setLoading(false);
+    if (!t) {
+      mine.finally(() => setLoading(false));
+      return;
+    }
     load(t)
       .then((data) => {
         if (!data) return localStorage.removeItem(OPEN_TOKEN_KEY);
@@ -116,7 +131,7 @@ function OpenEnvio() {
         }
         if (data.savedAt) setStep("done");
       })
-      .finally(() => setLoading(false));
+      .finally(() => mine.finally(() => setLoading(false)));
   }, [load]);
 
   // Revisar solo valida aquí; se guarda hasta "Guardar" (el servidor vuelve a validar).
@@ -173,6 +188,14 @@ function OpenEnvio() {
 
   const cleanUser = username.replace(/^@+/, "");
 
+  if (me?.state === "linked") {
+    return (
+      <Shell title="Tus direcciones" subtitle="Aquí ves a dónde te mandamos tus compras. Si cambias algo, Ohara lo revisa antes de tu próximo envío.">
+        <MyAddresses initial={me} />
+      </Shell>
+    );
+  }
+
   return (
     <Shell
       subtitle={
@@ -183,6 +206,22 @@ function OpenEnvio() {
     >
       {step === "form" ? (
         <section className="flex flex-col gap-4">
+          {me?.state === "unlinked" ? (
+            <p className="flex flex-col gap-2 rounded-oh-card bg-oh-gold-soft px-4 py-3 text-[13px] leading-relaxed text-oh-ink sm:flex-row sm:items-center sm:justify-between">
+              <span>Vincula tu cuenta de Palmstreet en tu perfil y aquí verás tus direcciones sin escribir tu usuario.</span>
+              <Link href="/perfil#vincular" className={envioTextLink}>
+                Vincular
+              </Link>
+            </p>
+          ) : me?.state === "anon" ? (
+            <p className="text-[13px] leading-relaxed text-oh-subtle">
+              ¿Tienes cuenta en Ohara?{" "}
+              <Link href="/login?callbackUrl=%2Fenvio" className="font-semibold text-oh-gold-ink underline decoration-oh-gold/60 underline-offset-4">
+                Inicia sesión
+              </Link>{" "}
+              para ver tus direcciones.
+            </p>
+          ) : null}
           <Field label="Tu usuario de Palmstreet">
             <input
               value={username}
@@ -256,15 +295,11 @@ function OpenEnvio() {
                 hint="La paquetería te llama si no encuentra tu casa."
                 error={errors.phone}
               >
-                <input
+                <PhoneInput
                   value={extras.phone}
-                  onChange={(e) =>
-                    setExtras({ ...extras, phone: e.target.value })
-                  }
-                  inputMode="tel"
-                  autoComplete="tel-national"
-                  placeholder="55 1234 5678"
-                  className={cn(inputCls, errors.phone && fieldErrorCls)}
+                  onChange={(phone) => setExtras((prev) => ({ ...prev, phone }))}
+                  error={errors.phone}
+                  onError={(phone) => setErrors((prev) => ({ ...prev, phone }))}
                 />
               </Field>
               <Field
@@ -272,16 +307,11 @@ function OpenEnvio() {
                 hint="Para avisarte de tu envío."
                 error={errors.email}
               >
-                <input
+                <EmailInput
                   value={extras.email}
-                  onChange={(e) =>
-                    setExtras({ ...extras, email: e.target.value })
-                  }
-                  type="email"
-                  inputMode="email"
-                  autoComplete="email"
-                  placeholder="tucorreo@gmail.com"
-                  className={cn(inputCls, errors.email && fieldErrorCls)}
+                  onChange={(email) => setExtras((prev) => ({ ...prev, email }))}
+                  error={errors.email}
+                  onError={(email) => setErrors((prev) => ({ ...prev, email }))}
                 />
               </Field>
               <Field
@@ -317,22 +347,12 @@ function OpenEnvio() {
                   error={errors.colonia}
                 />
               </Field>
-              <Field
-                wide
-                label="Calle y número exterior"
-                hint="Si tu casa no tiene número, pon «S/N»."
+              <StreetInputs
+                value={extras.street}
+                onChange={(street) => setExtras((prev) => ({ ...prev, street }))}
                 error={errors.street}
-              >
-                <input
-                  value={extras.street}
-                  onChange={(e) =>
-                    setExtras({ ...extras, street: e.target.value })
-                  }
-                  autoComplete="address-line1"
-                  placeholder="Av. Revolución 1234"
-                  className={cn(inputCls, errors.street && fieldErrorCls)}
-                />
-              </Field>
+                onError={(street) => setErrors((prev) => ({ ...prev, street }))}
+              />
               <Field
                 label="Número interior (opcional)"
                 hint="Solo el interior: «21», «Depto 4». No repitas tu calle."
@@ -519,7 +539,7 @@ function WhereOption({
 function ExtrasSummary({ extras }: { extras: Extras }) {
   const rows: [string, string][] = [
     ["Recibe", extras.recipientName],
-    ["Teléfono", extras.phone],
+    ["Teléfono", formatPhone(extras.phone)],
     ["Correo", extras.email],
     ["C.P.", extras.postalCode],
     ["Colonia", extras.colonia],
@@ -550,34 +570,16 @@ function checkExtras(e: Extras) {
   const errors: AddressFieldErrors = {};
   if (e.recipientName.trim().length < 3)
     errors.recipientName = "Escribe el nombre completo de quien recibe.";
-  if (normalizePhone(e.phone).length !== 10)
-    errors.phone = "El teléfono debe tener 10 dígitos.";
-  if (!e.email.trim()) errors.email = "Escribe tu correo.";
-  else if (!EMAIL_RE.test(e.email.trim())) errors.email = "Revisa el correo.";
+  const phone = phoneProblem(e.phone);
+  if (phone) errors.phone = phone;
+  const email = emailProblem(e.email);
+  if (email) errors.email = email;
   if (digits(e.postalCode).length !== 5)
     errors.postalCode = "El código postal tiene 5 dígitos.";
   if (!e.colonia.trim()) errors.colonia = "Elige tu colonia.";
-  if (streetIncomplete(e.street))
-    errors.street =
-      "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
+  const street = streetProblem(e.street);
+  if (street) errors.street = street.name ?? street.number;
   return errors;
 }
 
-function checkAddress(a: AddressDraft) {
-  const errors: AddressFieldErrors = {};
-  if (a.recipientName.trim().length < 3)
-    errors.recipientName = "Escribe el nombre completo de quien recibe.";
-  if (normalizePhone(a.phone).length !== 10)
-    errors.phone = "El teléfono debe tener 10 dígitos.";
-  if (!a.email.trim()) errors.email = "Escribe tu correo.";
-  else if (!EMAIL_RE.test(a.email.trim())) errors.email = "Revisa el correo.";
-  if (a.postalCode.length !== 5)
-    errors.postalCode = "El código postal tiene 5 dígitos.";
-  if (!a.state.trim()) errors.state = "Falta el estado.";
-  if (!a.city.trim()) errors.city = "Falta la ciudad o municipio.";
-  if (!a.colonia.trim()) errors.colonia = "Falta la colonia.";
-  if (streetIncomplete(a.street))
-    errors.street =
-      "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
-  return errors;
-}
+const checkAddress = (a: AddressDraft): AddressFieldErrors => checkBuyerAddress(a);

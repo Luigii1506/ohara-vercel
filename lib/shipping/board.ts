@@ -728,6 +728,9 @@ export async function saveCustomerAddress(input: { customerId: unknown; address:
   return { ok: true, doctor, ignored };
 }
 
+/** Elegir dirección = el dueño ya decidió: si el cliente había pedido un cambio desde /envio, queda revisado. */
+const REVIEWED = { pendingReview: false, previous: Prisma.DbNull };
+
 /**
  * Cuál dirección usan sus guías (dueño 2026-12-20, caso Ruisu): «palmstreet» = automático (como siempre), «saved» =
  * la que llenó, «owner» = la que escribiste tú. Queda para TODAS sus guías, también la preparada. Se guarda la huella
@@ -748,10 +751,10 @@ export async function chooseCustomerAddress(input: { customerId: unknown; use: u
   const psPrint = addressPrint(before.fromPalmstreet);
 
   if (use === null && !input.address) {
-    if (row) await prisma.shippingAddress.update({ where, data: { useAddress: null, useChosenPs: null } });
+    if (row) await prisma.shippingAddress.update({ where, data: { useAddress: null, useChosenPs: null, ...REVIEWED } });
   } else if (use === "saved" && !input.address) {
     if (!row) return { ok: false, error: "No tiene dirección guardada." };
-    await prisma.shippingAddress.update({ where, data: { useAddress: "saved", useChosenPs: psPrint } });
+    await prisma.shippingAddress.update({ where, data: { useAddress: "saved", useChosenPs: psPrint, ...REVIEWED } });
   } else if (input.address) {
     // Nombre, teléfono y correo vacíos: los que ya tiene (los escribe J&T igual).
     const current = before.destination.address;
@@ -769,18 +772,18 @@ export async function chooseCustomerAddress(input: { customerId: unknown; use: u
     if (!valid.ok) return { ok: false, error: "Revisa los campos marcados.", errors: valid.errors };
     if (use === "saved") {
       await upsertAddress({ username: ps.username, userId: ps.userId }, valid.address, "owner");
-      await prisma.shippingAddress.update({ where, data: { useAddress: "saved", useChosenPs: psPrint, fixesPalmstreetCp: null } });
+      await prisma.shippingAddress.update({ where, data: { useAddress: "saved", useChosenPs: psPrint, ...REVIEWED, fixesPalmstreetCp: null } });
     } else {
       // Sin guardada todavía: la fila nace con esta misma (el panel no la repite).
       if (!row) await upsertAddress({ username: ps.username, userId: ps.userId }, valid.address, "owner");
       await prisma.shippingAddress.update({
         where,
-        data: { ownerAddress: valid.address as unknown as Prisma.InputJsonValue, useAddress: "owner", useChosenPs: psPrint },
+        data: { ownerAddress: valid.address as unknown as Prisma.InputJsonValue, useAddress: "owner", useChosenPs: psPrint, ...REVIEWED },
       });
     }
   } else {
     if (!ownerAddressOf(row?.ownerAddress)) return { ok: false, error: "Escribe la dirección." };
-    await prisma.shippingAddress.update({ where, data: { useAddress: "owner", useChosenPs: psPrint } });
+    await prisma.shippingAddress.update({ where, data: { useAddress: "owner", useChosenPs: psPrint, ...REVIEWED } });
   }
   return { ok: true, doctor: await loadAddressDoctor(before.customerId) };
 }

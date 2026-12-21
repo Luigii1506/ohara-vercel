@@ -971,6 +971,17 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
   `lib/shipping/platformImport.ts` guarda `PlatformShippingSnapshot` por comprador (sin teléfono: Palmstreet
   no lo da; estado ISO → nombre J&T `MX_STATES`; colonia adivinada por CP `guessColonia`). NO toca
   `ShippingAddress`: es solo la base que el comprador confirma en su link.
+- **Mis direcciones** (`/envio` con sesión y Palmstreet vinculado por «!cuenta»; dueño 2026-12-21): NO pide su usuario;
+  ve sus direcciones COMPLETAS (las mismas 3 de Studio: Palmstreet · la que nos dio · la que anotó Ohara) y cuál usa la
+  guía («Con esta te enviamos»). «Completar» llena solo lo que le falta a la que se usa (directo, `confirmMissing`, como su
+  link). «Agregar otra» / «Usar esta» = `pendingReview` + `previous` y `useAddress` → la guía NO sale hasta que el dueño la
+  acepte (`review_ok`; elegir dirección en Studio, `chooseCustomerAddress`, también la da por revisada).
+  `lib/shipping/myAddresses.ts` + `GET/POST /api/envio/mias` + `components/shipping/MyAddresses.tsx`. Sin vincular: aviso
+  «Vincular» → /perfil; sin sesión: «Inicia sesión».
+- **Campos del comprador** (`components/shipping/BuyerInputs.tsx`, dueño 2026-12-21): teléfono solo números con formato
+  («664 123 4567»; +52/044 se quitan al salir) y avisa cuántos faltan; correo con `emailProblem` (estricto, `EMAIL_STRICT_RE`)
+  y «¿Quisiste decir …@gmail.com?» (`emailTypoFix`); calle y número exterior en DOS campos + «Sin número» (se guardan
+  juntos: «Av. Juárez #25»). En /envio, el link personal, «Mis direcciones» y `AddressFields look="public"` (Studio igual).
 - **«Llenaron el formulario»** (`lib/shipping/formLog.ts` + `FormSubmissionsCard.tsx`, arriba de Envíos; GET
   `?view=form`): cada envío de /envio con a quién se unió (automático por usuario) y su estado: Completa ·
   Revisar (nueva vs antes, «Aceptar» = `review_ok`) · Esperando su dirección de Palmstreet · No encontrado

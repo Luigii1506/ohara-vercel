@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
-import { EMAIL_RE, LIMITS, normalizePhone, streetIncomplete, validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
+import { emailProblem, LIMITS, normalizePhone, phoneProblem, streetIncomplete, validateAddress, type AddressInput, type AddressFieldErrors } from "./address";
 import { maskAddress } from "./mask";
 import { houseNumber, onlyNumberMissing } from "./addressDoctor";
 import { lookupPostalCode, matchColonia } from "./postal";
@@ -61,7 +61,7 @@ const addressData = (address: AddressInput) => ({
 export async function upsertAddress(
   buyer: Buyer,
   address: AddressInput,
-  verifiedBy: "link" | "chat" | "owner",
+  verifiedBy: "link" | "chat" | "owner" | "web",
   review?: { previous: AddressInput | null } | null
 ) {
   const buyerKey = buyerKeyOf(buyer);
@@ -87,7 +87,7 @@ export async function markAddressReviewed(buyerKey: string) {
 }
 
 const ADDRESS_FIELDS = ["recipientName", "phone", "email", "postalCode", "state", "city", "colonia", "street", "interior", "references"] as const;
-const sameAddress = (a: AddressInput, b: AddressInput) =>
+export const sameAddress = (a: AddressInput, b: AddressInput) =>
   ADDRESS_FIELDS.every((key) => String(a[key] ?? "").trim().toLowerCase() === String(b[key] ?? "").trim().toLowerCase());
 
 /**
@@ -95,7 +95,7 @@ const sameAddress = (a: AddressInput, b: AddressInput) =>
  * nombre de su pedido; de lo guardado solo teléfono, correo y respaldo de colonia/interior/referencias.
  * Sin dirección de Palmstreet: la guardada. `coloniaKnown` = es una colonia oficial de su C.P.
  */
-async function baseFor(buyerKey: string) {
+export async function baseFor(buyerKey: string) {
   const [saved, snap] = await Promise.all([
     prisma.shippingAddress.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey } } }),
     prisma.platformShippingSnapshot.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey } } }),
@@ -127,8 +127,8 @@ async function baseFor(buyerKey: string) {
 }
 
 /** Campos que el link pide en "confirmar": los que faltan para la guía + el correo (lo pedimos siempre). */
-type LinkMissing = "recipientName" | "phone" | "colonia" | "email" | "street";
-function missingOf(address: AddressInput, coloniaKnown: boolean) {
+export type LinkMissing = "recipientName" | "phone" | "colonia" | "email" | "street";
+export function missingOf(address: AddressInput, coloniaKnown: boolean) {
   const missing: LinkMissing[] = [];
   if (String(address.recipientName ?? "").trim().length < 3) missing.push("recipientName");
   // La calle de Palmstreet sin número exterior: se le pide (solo eso; lo demás de la calle no se cambia aquí).
@@ -290,8 +290,8 @@ export const pickAddress = (row: AddressInput) => ({
  * y J&T no la acepta). Regresa el nombre oficial, null = no es de ese C.P., undefined = el C.P. no está
  * en el catálogo (no hay contra qué comparar: se acepta como la escribió).
  */
-const COLONIA_NOT_OFFICIAL = "Elige tu colonia de la lista. Si no aparece, revisa tu código postal.";
-async function officialColonia(postalCode: string | null | undefined, colonia: string | null | undefined) {
+export const COLONIA_NOT_OFFICIAL = "Elige tu colonia de la lista. Si no aparece, revisa tu código postal.";
+export async function officialColonia(postalCode: string | null | undefined, colonia: string | null | undefined) {
   const cp = String(postalCode ?? "").replace(/\D/g, "");
   if (cp.length !== 5) return undefined;
   const rows = await prisma.postalSettlement
@@ -323,35 +323,8 @@ export async function submitPersonal(token: string, raw: Record<string, unknown>
   const base = await baseFor(link.buyerKey);
 
   if (raw.mode === "confirm") {
-    if (!base) return { ok: false, error: "No tenemos datos tuyos todavía: llénalos completos." };
-    // Solo el número de su casa (su calle de Palmstreet ya está): se arma la calle aquí, el comprador no la ve completa.
-    if (typeof raw.streetNumber === "string" && onlyNumberMissing(base.address.street)) {
-      const number = houseNumber(raw.streetNumber);
-      if (!number) return { ok: false, errors: { street: "Escribe solo el número de tu casa (ej. 25 o 88A), o toca «Mi casa no tiene número»." } };
-      raw = { ...raw, street: `${base.address.street} ${number}` };
-    }
-    const merged: Record<string, unknown> = { ...base.address };
-    const fillable = new Set<string>([...missingOf(base.address, base.coloniaKnown), "interior", "references", "email"]);
-    for (const key of ["recipientName", "phone", "colonia", "interior", "references", "email", "street"] as const) {
-      const value = typeof raw[key] === "string" ? (raw[key] as string).trim() : "";
-      const current = String(base.address[key] ?? "").trim();
-      const replaceable =
-        !current ||
-        (key === "colonia" && !base.coloniaKnown) ||
-        (key === "street" && streetIncomplete(current)) ||
-        (key === "recipientName" && current.length < 3);
-      if (value && fillable.has(key) && replaceable) merged[key] = value;
-    }
-    // Colonia con su nombre oficial (la que acepta J&T); fuera de la lista de su C.P. no se acepta.
-    merged.colonia = matchColonia(base.catalog, String(merged.colonia ?? "")) ?? merged.colonia;
-    if (!base.coloniaKnown) {
-      const official = await officialColonia(base.address.postalCode, String(merged.colonia ?? ""));
-      if (official === null) return { ok: false, errors: { colonia: COLONIA_NOT_OFFICIAL } };
-      if (official) merged.colonia = official;
-    }
-    const valid = validateAddress(merged, { requireEmail: true });
-    if (!valid.ok) return { ok: false, errors: valid.errors };
-    await upsertAddress(buyer, valid.address, "link");
+    const filled = await confirmMissing(buyer, base, raw, "link");
+    if (!filled.ok) return filled;
   } else {
     // Palmstreet manda: la calle y el C.P. de su pedido no se cambian por aquí.
     if (base?.fromPalmstreet) return { ok: false, error: "Tu dirección sale de tu pedido en Palmstreet: si te cambiaste, cámbiala allá y aquí se actualiza sola." };
@@ -365,6 +338,49 @@ export async function submitPersonal(token: string, raw: Record<string, unknown>
   }
   await prisma.shippingLink.update({ where: { id: link.id }, data: { submittedAt: new Date(), confirmedAt: new Date() } });
   return { ok: true, kind: "personal" };
+}
+
+/**
+ * «Sí, son mis datos»: la dirección que ya tenemos + SOLO lo que faltaba (un campo que ya tenía valor no se cambia por
+ * aquí: quien tenga el link no puede cambiar el teléfono ni la calle sin escribir la dirección completa). Lo usan el
+ * link personal y «Mis direcciones» (con sesión).
+ */
+export async function confirmMissing(
+  buyer: Buyer,
+  base: Awaited<ReturnType<typeof baseFor>>,
+  raw: Record<string, unknown>,
+  verifiedBy: "link" | "web"
+): Promise<{ ok: true } | { ok: false; errors?: AddressFieldErrors; error?: string }> {
+  if (!base) return { ok: false, error: "No tenemos datos tuyos todavía: llénalos completos." };
+  // Solo el número de su casa (su calle de Palmstreet ya está): se arma la calle aquí, el comprador no la ve completa.
+  if (typeof raw.streetNumber === "string" && onlyNumberMissing(base.address.street)) {
+    const number = houseNumber(raw.streetNumber);
+    if (!number) return { ok: false, errors: { street: "Escribe solo el número de tu casa (ej. 25 o 88A), o toca «Mi casa no tiene número»." } };
+    raw = { ...raw, street: `${base.address.street} ${number}` };
+  }
+  const merged: Record<string, unknown> = { ...base.address };
+  const fillable = new Set<string>([...missingOf(base.address, base.coloniaKnown), "interior", "references", "email"]);
+  for (const key of ["recipientName", "phone", "colonia", "interior", "references", "email", "street"] as const) {
+    const value = typeof raw[key] === "string" ? (raw[key] as string).trim() : "";
+    const current = String(base.address[key] ?? "").trim();
+    const replaceable =
+      !current ||
+      (key === "colonia" && !base.coloniaKnown) ||
+      (key === "street" && streetIncomplete(current)) ||
+      (key === "recipientName" && current.length < 3);
+    if (value && fillable.has(key) && replaceable) merged[key] = value;
+  }
+  // Colonia con su nombre oficial (la que acepta J&T); fuera de la lista de su C.P. no se acepta.
+  merged.colonia = matchColonia(base.catalog, String(merged.colonia ?? "")) ?? merged.colonia;
+  if (!base.coloniaKnown) {
+    const official = await officialColonia(base.address.postalCode, String(merged.colonia ?? ""));
+    if (official === null) return { ok: false, errors: { colonia: COLONIA_NOT_OFFICIAL } };
+    if (official) merged.colonia = official;
+  }
+  const valid = validateAddress(merged, { requireEmail: true });
+  if (!valid.ok) return { ok: false, errors: valid.errors };
+  await upsertAddress(buyer, valid.address, verifiedBy);
+  return { ok: true };
 }
 
 // ─── Formulario abierto + código en el chat ────────────────────────────────
@@ -419,14 +435,15 @@ export function validateExtras(raw: Record<string, unknown>):
     email: squishTo(raw.email, LIMITS.email).toLowerCase() || null,
   };
   const errors: AddressFieldErrors = {};
-  if (extras.phone.length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
+  const phoneError = phoneProblem(extras.phone);
+  if (phoneError) errors.phone = phoneError;
   if (raw.postalCode !== undefined && extras.postalCode?.length !== 5) errors.postalCode = "El código postal tiene 5 dígitos.";
   // Formulario de hoy: los manda siempre (los registros viejos no los traen).
   if (raw.recipientName !== undefined && (extras.recipientName ?? "").length < 3) errors.recipientName = "Escribe el nombre completo de quien recibe.";
   if (raw.street !== undefined && streetIncomplete(extras.street)) errors.street = "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
   if (!extras.colonia) errors.colonia = "Elige tu colonia.";
-  if (!extras.email) errors.email = "Escribe tu correo.";
-  else if (!EMAIL_RE.test(extras.email)) errors.email = "Revisa el correo.";
+  const emailError = emailProblem(extras.email);
+  if (emailError) errors.email = emailError;
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, extras };
 }
 

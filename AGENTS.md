@@ -1579,7 +1579,8 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   («Solo cartas base», precio Market/Median) entra con `before`. `FiltersSidebar`/`MobileFiltersDrawer`
   quedan solo para lo viejo (deckbuilder, admin, add-cards).
 - **Bandas y separadores** (dueño 2026-12-21, Mi perfil; luego Tienda): sin crema, bandas a todo el ancho que se
-  alternan `bg-oh-surface` (blanco) / `bg-oh-band` (#F4F6F9) con línea `oh-line` (#E2E8F0); en Noche son tonos marinos.
+  alternan `bg-oh-page` (blanco) / `bg-oh-band` (#F4F6F9) con línea `oh-line` (#E2E8F0); en Noche la página es más
+  oscura que la banda azul (contraste) y la portada lleva raya dorada abajo.
   Cada bloque empieza con `SectionDivider` (línea + cápsula con punto dorado: «RECOMPENSAS», «HISTORIAL»…, `on` = fondo
   de su banda). Portada compacta: la tarjeta cuelga del azul con margen negativo y el blanco reserva lo que cuelga.
 - **Botones**: `Button` (primary marino · secondary blanco con borde · gold solo para pagar/comprar · onBar sobre la

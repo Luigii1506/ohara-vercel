@@ -7,12 +7,12 @@ import { cn } from "@/lib/utils";
  */
 export function SectionDivider({
   label,
-  on = "surface",
+  on = "page",
   className,
 }: {
   label: string;
-  /** Fondo de la banda donde va: "surface" (blanca) o "band" (gris azulado). */
-  on?: "surface" | "band";
+  /** Fondo de la banda donde va: "page" (blanca) o "band" (gris azulado). */
+  on?: "page" | "band";
   className?: string;
 }) {
   return (
@@ -21,7 +21,7 @@ export function SectionDivider({
       <span
         className={cn(
           "relative inline-flex items-center gap-2 rounded-full border border-oh-line px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-oh-subtle",
-          on === "band" ? "bg-oh-band" : "bg-oh-surface",
+          on === "band" ? "bg-oh-band" : "bg-oh-page",
         )}
       >
         <span className="h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />

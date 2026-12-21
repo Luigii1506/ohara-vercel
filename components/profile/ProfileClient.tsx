@@ -146,7 +146,7 @@ export default function ProfileClient() {
   }
 
   return (
-    <ShopShell className={profile ? "bg-oh-surface" : undefined}>
+    <ShopShell className={profile ? "bg-oh-page" : undefined}>
       <style dangerouslySetInnerHTML={{ __html: PF_CSS }} />
       {profile ? (
         <>
@@ -360,11 +360,15 @@ function Hero({
     // Banda azul COMPACTA (dueño 2026-12-21): la tarjeta «Recompensa» sobresale del borde de abajo y descansa en el
     // blanco. Cómo: la tarjeta lleva margen negativo abajo (H) y el contenedor blanco reserva lo que cuelga (H − P,
     // P = padding de abajo del azul): nunca se encima con «Gana Berries» y ningún texto blanco queda fuera del azul
-    // (solo la tarjeta, que es blanca, cuelga). Celular: H 96 px, P 32 px → cuelga 64 px. Escritorio: H 208 px,
-    // P 32 px → cuelga 176 px (el azul queda en ~254 px: lo que mide la identidad + 32 arriba y abajo).
-    <div className="bg-oh-surface pb-16 lg:pb-[176px]">
-    <section className="border-t border-white/10 bg-oh-bar text-oh-on-bar" aria-labelledby="perfil-title">
-      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-8 pt-6 md:px-8 md:pt-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-start lg:gap-12 lg:pb-8 lg:pt-8">
+    // (solo la tarjeta, que es blanca, cuelga). Celular: H 96 px, P 32 px → cuelga 64 px. Escritorio: H 112 px,
+    // P 32 px → cuelga 80 px: lo justo para que flote sin dejar un hueco blanco bajo la foto (dueño 2026-12-21).
+    // Noche: la página es más oscura que el azul y una raya dorada marca el corte (si no, azul y fondo se confundían).
+    <div className="bg-oh-page pb-16 lg:pb-20">
+    <section
+      className="border-t border-white/10 bg-oh-bar text-oh-on-bar [[data-theme=noche]_&]:border-b [[data-theme=noche]_&]:border-b-oh-gold/40"
+      aria-labelledby="perfil-title"
+    >
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 pb-8 pt-6 md:px-8 md:pt-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-center lg:gap-12 lg:pb-8 lg:pt-8">
         <div className="flex min-w-0 flex-col gap-5">
           <span className="oh-rise text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-gold">Mi perfil</span>
           <div className="flex min-w-0 items-center gap-4 md:gap-6">
@@ -421,7 +425,7 @@ function Hero({
           ) : null}
         </div>
 
-        <div className="oh-rise relative z-10 -mb-24 lg:-mb-[208px]" style={rise(3)}>
+        <div className="oh-rise relative z-10 -mb-24 lg:-mb-28" style={rise(3)}>
           <BountyCard profile={profile} onHelp={onHelp} onDaily={onDaily} />
         </div>
       </div>
@@ -441,7 +445,7 @@ function BountyCard({ profile, onHelp, onDaily }: { profile: MyProfile; onHelp: 
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <div className="pf-poster relative rounded-2xl border border-oh-line/90 bg-oh-surface p-5 text-oh-ink shadow-lg shadow-oh-navy/10 md:p-6">
+    <div className="pf-poster relative rounded-2xl border border-oh-line/90 bg-oh-surface p-5 text-oh-ink shadow-lg shadow-oh-navy/10 md:p-6 [[data-theme=noche]_&]:border-oh-gold/30 [[data-theme=noche]_&]:shadow-[0_24px_60px_-24px_rgb(0_0_0/0.9),0_0_0_1px_rgb(var(--oh-gold)/0.12)]">
       <div className="flex items-center justify-between gap-3">
         <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-subtle">Recompensa</span>
         <HelpButton onClick={onHelp} label="¿Cómo funcionan los Berries?" text="" className="-my-1" />
@@ -1028,14 +1032,12 @@ function CardImage({ card }: { card: MyProfile["best"][number] }) {
 }
 
 /**
- * Lugares vacíos (borde punteado) para que la fila no se vea sola: hasta 3, solo los que completan la última fila en
- * cada tamaño (3 · 4 · 6 columnas).
+ * Invitación al final de «Tus mejores cartas» (dueño 2026-12-21: los lugares vacíos parecían «te falta»): UNA tarjeta
+ * «¿Tu próximo hit?» → Mystery, solo si la última fila tiene espacio en ese tamaño (3 · 4 · 6 columnas).
  */
-function emptySlots(n: number) {
-  const fills = (cols: number, j: number) => n + j < Math.ceil(n / cols) * cols;
-  return [0, 1, 2]
-    .map((j) => ({ j, base: fills(3, j), sm: fills(4, j), lg: fills(6, j) }))
-    .filter((slot) => slot.base || slot.sm || slot.lg);
+function nextHitSlot(n: number) {
+  const room = (cols: number) => n % cols !== 0;
+  return { base: room(3), sm: room(4), lg: room(6) };
 }
 
 function BestCards({ cards }: { cards: MyProfile["best"] }) {
@@ -1060,23 +1062,34 @@ function BestCards({ cards }: { cards: MyProfile["best"] }) {
           </div>
         </li>
       ))}
-      {emptySlots(cards.length).map((slot) => (
-        <li
-          key={`slot-${slot.j}`}
-          aria-hidden
-          className={cn(
-            "min-w-0 flex-col",
-            slot.base ? "flex" : "hidden",
-            slot.sm ? "sm:flex" : "sm:hidden",
-            slot.lg ? "lg:flex" : "lg:hidden",
-          )}
-        >
-          <div className="flex aspect-[63/88] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-oh-line bg-oh-band/70 p-2 text-center text-oh-faint">
-            <Sparkles className="h-5 w-5" />
-            <span className="text-[12px] font-semibold">Próxima carta</span>
-          </div>
-        </li>
-      ))}
+      {(() => {
+        const slot = nextHitSlot(cards.length);
+        if (!slot.base && !slot.sm && !slot.lg) return null;
+        return (
+          <li
+            className={cn(
+              "min-w-0 flex-col",
+              slot.base ? "flex" : "hidden",
+              slot.sm ? "sm:flex" : "sm:hidden",
+              slot.lg ? "lg:flex" : "lg:hidden",
+            )}
+          >
+            <Link
+              href="/mystery"
+              className="oh-press group flex aspect-[63/88] flex-col items-center justify-center gap-2.5 rounded-xl border-2 border-dashed border-oh-gold/40 bg-oh-gold-soft/40 p-3 text-center outline-none transition-colors hover:border-oh-gold/70 hover:bg-oh-gold-soft/70 focus-visible:ring-2 focus-visible:ring-oh-gold"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
+                <Sparkles className="h-5 w-5" />
+              </span>
+              <span className="text-[13px] font-bold leading-snug text-oh-heading">¿Tu próximo hit?</span>
+              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-oh-gold-ink">
+                Ver Mystery
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
+              </span>
+            </Link>
+          </li>
+        );
+      })()}
     </ul>
   );
 }
@@ -1261,9 +1274,9 @@ function ProfileBands({ blocks }: { blocks: (ProfileBlock | null)[] }) {
   return (
     <>
       {shown.map((block, i) => {
-        const tone = i % 2 === 0 ? "surface" : "band";
+        const tone = i % 2 === 0 ? "page" : "band";
         return (
-          <div key={block.key} className={tone === "band" ? "bg-oh-band" : "bg-oh-surface"}>
+          <div key={block.key} className={tone === "band" ? "bg-oh-band" : "bg-oh-page"}>
             <div
               className={cn(
                 "mx-auto flex max-w-7xl flex-col gap-8 px-4 md:gap-10 md:px-8",

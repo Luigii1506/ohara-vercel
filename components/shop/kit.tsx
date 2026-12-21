@@ -269,10 +269,11 @@ export function NeedsLogin({ loggedIn }: { loggedIn: boolean }) {
   // Con sesión no se enseña nada (dueño 2026-12-19: «Ya entraste» sobraba).
   if (loggedIn) return null;
   return (
-    <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-oh-badge bg-oh-gold-soft px-2.5 text-xs font-semibold text-oh-gold-ink">
-      <Lock className="h-3 w-3" aria-hidden />
+    // Va como `meta` del encabezado: la pastilla la pone `PageMeta` (sin pastilla dentro de otra).
+    <>
+      <Lock className="h-3.5 w-3.5" aria-hidden />
       Necesitas cuenta
-    </span>
+    </>
   );
 }
 

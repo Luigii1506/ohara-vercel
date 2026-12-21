@@ -25,8 +25,6 @@ import type { SortOption } from "@/components/SortSelect";
 import DropdownSearch from "@/components/DropdownSearch";
 import type { DropdownSearchHandle } from "@/components/DropdownSearch";
 import { rarityFormatter } from "@/helpers/formatters";
-import { Button } from "@/components/ui/button";
-import BaseDrawer from "@/components/ui/BaseDrawer";
 import { Oswald } from "next/font/google";
 import { type PriceField } from "@/components/PriceFieldToggle";
 import FAB from "@/components/Fab";
@@ -48,10 +46,8 @@ import {
 } from "@/hooks/useCards";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import {
-  RefreshCw,
   WifiOff,
   SlidersHorizontal,
-  X,
   HelpCircle,
   AlertCircle,
 } from "lucide-react";
@@ -63,12 +59,14 @@ import {
 } from "@/lib/cardFilters";
 import LazyImage from "@/components/LazyImage";
 import {
+  Button as OhButton,
   EmptyState as OhEmptyState,
   IconButton as OhIconButton,
   PageHeader,
   Segmented as OhSegmented,
   Skeleton as OhSkeleton,
 } from "@/components/oh/primitives";
+import { ResponsiveModal } from "@/components/oh/overlays";
 import {
   ActiveFilterChips,
   FilterChoice,
@@ -456,6 +454,9 @@ const CardListClient = ({
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showFab, setShowFab] = useState(false);
+  // Título escondido al bajar (con margen para que no parpadee: se esconde pasando 80 px y vuelve casi arriba).
+  const [titleHidden, setTitleHidden] = useState(false);
+  const titleHiddenRef = useRef(false);
   const [isProVersion, setIsProVersion] = useState(false);
   const [showLargeImage, setShowLargeImage] = useState(false);
   const [alternatesCards, setAlternatesCards] = useState<
@@ -578,7 +579,6 @@ const CardListClient = ({
   }, [session?.user, addingToCollection, collectionCardIds, showCollectionToast, showToast]);
 
 
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -812,7 +812,6 @@ const CardListClient = ({
     isFetching,
     isLoading,
     error: cardsError,
-    refetch,
     queryKey: paginatedQueryKey,
     totalCount,
   } = usePaginatedCards(filters, {
@@ -897,7 +896,7 @@ const CardListClient = ({
     cards?.length,
   ]);
 
-  const { isSyncing, lastUpdated } = useCardsSyncStatus(paginatedQueryKey);
+  const { isSyncing } = useCardsSyncStatus(paginatedQueryKey);
   const isOnline = useOnlineStatus();
 
   // ✅ Datos ahora vienen de TanStack Query (arriba)
@@ -1117,6 +1116,12 @@ const CardListClient = ({
       if (scrollTop > 120 && showSearchChipsRef.current) {
         showSearchChipsRef.current = false;
         setShowSearchChips(false);
+      }
+
+      const nextTitleHidden = titleHiddenRef.current ? scrollTop > 8 : scrollTop > 80;
+      if (nextTitleHidden !== titleHiddenRef.current) {
+        titleHiddenRef.current = nextTitleHidden;
+        setTitleHidden(nextTitleHidden);
       }
 
       // Actualizar FAB solo si cambió el estado (sin setState innecesario)
@@ -1481,10 +1486,19 @@ const CardListClient = ({
       <div className="w-full bg-oh-bg">
         {/* Encabezado estándar (como /lists y /proxies): título · buscador + Filtros · lo filtrado. Igual en celular y
             escritorio; los filtros abren el MISMO panel (CardFiltersPanel). */}
-        <div className="flex flex-col gap-4 border-b border-oh-border px-4 pb-3 pt-5 md:px-6 md:pt-7">
+        <div className="flex flex-col border-b border-oh-border px-4 pb-3 pt-6 md:px-8 md:pt-10">
+          {/* Al bajar se esconde el título y solo queda el buscador + Filtros (más espacio para las cartas). */}
+          <div
+            className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${
+              titleHidden ? "-mt-3 grid-rows-[0fr] opacity-0 md:-mt-7" : "grid-rows-[1fr] opacity-100"
+            }`}
+            aria-hidden={titleHidden || undefined}
+          >
+            <div className="min-h-0 overflow-hidden">
           <PageHeader
+            className="pb-4"
             title="Cartas"
-            description={<span className="hidden md:inline">Todas las cartas de One Piece TCG con sus versiones y su precio.</span>}
+            description="Todas las cartas de One Piece TCG con sus versiones y su precio."
             meta={
               <span className="flex items-center gap-2">
                 {(isFetching || isFetchingNextPage || isCounting || isSyncing) && (
@@ -1505,7 +1519,6 @@ const CardListClient = ({
               </span>
             }
             actions={
-              <>
                 <OhSegmented
                   ariaLabel={t("view.title")}
                   className="hidden md:inline-flex"
@@ -1517,25 +1530,10 @@ const CardListClient = ({
                     { value: "text", label: t("view.description") },
                   ]}
                 />
-                <OhIconButton
-                  aria-label="Actualizar cartas"
-                  title={lastUpdated ? `Actualizado: ${lastUpdated.toLocaleTimeString()}` : "Actualizar cartas"}
-                  disabled={isRefreshing || isSyncing}
-                  onClick={async () => {
-                    setIsRefreshing(true);
-                    try {
-                      await refetch();
-                    } finally {
-                      setTimeout(() => setIsRefreshing(false), 500);
-                    }
-                  }}
-                  suppressHydrationWarning
-                >
-                  <RefreshCw className={`h-[18px] w-[18px] ${isRefreshing || isSyncing ? "animate-spin" : ""}`} aria-hidden />
-                </OhIconButton>
-              </>
             }
           />
+            </div>
+          </div>
           <div className="flex items-center gap-2 md:max-w-2xl">
             <div className="min-w-0 flex-1">
               <DropdownSearch
@@ -1558,7 +1556,7 @@ const CardListClient = ({
             </OhIconButton>
             <FiltersButton count={activeFilterCount} onClick={() => setIsModalOpen(true)} />
           </div>
-          <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} />
+          <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} className="mt-3" />
         </div>
 
         <CardFiltersPanel
@@ -1605,138 +1603,79 @@ const CardListClient = ({
           }
         />
 
-        <BaseDrawer
-          isOpen={showSearchModal}
-          onClose={() => handleCloseSearchModal(true)}
-          maxHeight="85vh"
-          desktopModal
-          desktopMaxWidth="max-w-lg"
-          showHandle={false}
-        >
-          <div className="rounded-t-[28px] border border-oh-border bg-oh-surface font-oh-sans text-oh-ink lg:rounded-oh-card">
-            <div className="p-5 space-y-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-oh-display text-xl font-semibold tracking-[-0.01em] text-oh-ink">
-                    {t("cardList.search.modalTitle")}
-                  </h3>
-                  <p className="text-xs text-oh-subtle">
-                    {t("cardList.search.modalDescription")}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleCloseSearchModal(true)}
-                  className="oh-press h-9 w-9 rounded-full border border-oh-border text-oh-subtle hover:text-oh-ink"
-                >
-                  <X className="h-4 w-4 mx-auto" />
-                  <span className="sr-only">{t("cardList.search.close")}</span>
-                </button>
-              </div>
-
-              <div className="grid gap-2">
-                {searchExamples.slice(0, 4).map((example) => (
-                  <div
-                    key={`modal-${example.label}`}
-                    className="rounded-xl border border-oh-border bg-oh-muted px-3 py-2"
-                  >
-                    <div className="text-sm font-semibold text-oh-ink">
-                      {example.label}
-                    </div>
-                    <div className="text-xs text-oh-subtle">
-                      {example.description}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setShowSearchHelp(true);
-                    handleCloseSearchModal(false);
-                  }}
-                  className="w-full"
-                >
-                  {t("cardList.search.examplesCta")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    markSearchTipsSeen();
-                    handleCloseSearchModal(false);
-                  }}
-                  className="w-full"
-                >
-                  {t("cardList.search.modalDismiss")}
-                </Button>
-              </div>
+        {/* Celular = hoja desde abajo; escritorio = diálogo al centro (ResponsiveModal, la pieza de toda la web). */}
+        <ResponsiveModal
+          open={showSearchModal}
+          onOpenChange={(open) => {
+            if (!open) handleCloseSearchModal(true);
+          }}
+          title={t("cardList.search.modalTitle")}
+          description={t("cardList.search.modalDescription")}
+          footer={
+            <div className="flex gap-3">
+              <OhButton
+                variant="secondary"
+                className="flex-1"
+                onClick={() => {
+                  markSearchTipsSeen();
+                  handleCloseSearchModal(false);
+                }}
+              >
+                {t("cardList.search.modalDismiss")}
+              </OhButton>
+              <OhButton
+                className="flex-1"
+                onClick={() => {
+                  setShowSearchHelp(true);
+                  handleCloseSearchModal(false);
+                }}
+              >
+                {t("cardList.search.examplesCta")}
+              </OhButton>
             </div>
-          </div>
-        </BaseDrawer>
-
-        <BaseDrawer
-          isOpen={showSearchHelp}
-          onClose={() => setShowSearchHelp(false)}
-          maxHeight="85vh"
+          }
         >
-          <div className="rounded-t-[28px] border border-oh-border bg-oh-surface font-oh-sans text-oh-ink lg:rounded-oh-card">
-            <div className="p-4 space-y-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-oh-display text-xl font-semibold tracking-[-0.01em] text-oh-ink">
-                    {t("cardList.search.helpTitle")}
-                  </h3>
-                  <p className="text-xs text-oh-subtle">
-                    {t("cardList.search.helpSubtitle")}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowSearchHelp(false)}
-                  className="oh-press h-9 w-9 rounded-full border border-oh-border text-oh-subtle hover:text-oh-ink"
-                >
-                  <X className="h-4 w-4 mx-auto" />
-                  <span className="sr-only">{t("cardList.search.close")}</span>
-                </button>
+          <div className="flex flex-col gap-2">
+            {searchExamples.slice(0, 4).map((example) => (
+              <div key={`modal-${example.label}`} className="rounded-oh-control border border-oh-border bg-oh-muted px-4 py-3">
+                <div className="text-sm font-semibold text-oh-ink">{example.label}</div>
+                <div className="text-xs text-oh-subtle">{example.description}</div>
               </div>
-
-              <p className="text-xs text-oh-subtle">
-                {t("cardList.search.helpHint")}
-              </p>
-
-              <div className="space-y-3">
-                {searchExamples.map((example) => (
-                  <button
-                    key={`help-${example.label}`}
-                    type="button"
-                    onClick={() => handleSearchExample(example.label)}
-                    className="oh-press w-full rounded-xl border border-oh-border bg-oh-surface px-4 py-3 text-left transition-colors hover:border-oh-ink/30"
-                  >
-                    <div className="text-sm font-semibold text-oh-ink">
-                      {example.label}
-                    </div>
-                    <div className="text-xs text-oh-subtle">
-                      {example.description}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
+            ))}
           </div>
-        </BaseDrawer>
+        </ResponsiveModal>
+
+        <ResponsiveModal
+          open={showSearchHelp}
+          onOpenChange={setShowSearchHelp}
+          title={t("cardList.search.helpTitle")}
+          description={t("cardList.search.helpSubtitle")}
+        >
+          <div className="flex flex-col gap-3 pb-2">
+            <p className="text-sm text-oh-subtle">{t("cardList.search.helpHint")}</p>
+            {searchExamples.map((example) => (
+              <button
+                key={`help-${example.label}`}
+                type="button"
+                onClick={() => handleSearchExample(example.label)}
+                className="oh-press w-full rounded-oh-control border border-oh-border-strong bg-oh-surface px-4 py-3 text-left outline-none transition-colors hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold"
+              >
+                <div className="text-sm font-semibold text-oh-ink">{example.label}</div>
+                <div className="text-xs text-oh-subtle">{example.description}</div>
+              </button>
+            ))}
+          </div>
+        </ResponsiveModal>
 
       </div>
 
       <div
-        className="relative min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain px-4 pb-6 pt-4 md:px-6 md:pt-5"
+        className="relative min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain px-4 pb-6 pt-4 md:px-8 md:pt-6"
         ref={scrollContainerRef}
         onScroll={handleScroll}
       >
         {showInitialOverlay && (
-          <div className="absolute inset-0 z-10 bg-oh-bg px-4 pt-4 md:px-6 md:pt-5">
+          <div className="absolute inset-0 z-10 bg-oh-bg px-4 pt-4 md:px-8 md:pt-6">
             <div
               className="grid gap-x-2.5 gap-y-5 md:gap-x-4 md:gap-y-6"
               style={{

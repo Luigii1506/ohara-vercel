@@ -444,7 +444,7 @@ export function ListsWorkspace({
   if (loading) {
     return (
       <div className="min-h-dvh w-full bg-oh-bg font-oh-sans text-oh-ink">
-        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 pb-10 pt-6 md:px-8 md:pt-10">
+        <div className="flex w-full flex-col gap-6 px-4 pb-10 pt-6 md:px-8 md:pt-10">
           <div className="flex items-end justify-between gap-3">
             <Skeleton className="h-10 w-44 md:h-12 md:w-64" />
             <Skeleton className="h-11 w-28 rounded-full" />
@@ -544,7 +544,7 @@ export function ListsWorkspace({
 
   return (
     <div className="min-h-dvh w-full bg-oh-bg font-oh-sans text-oh-ink">
-      <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 pb-12 pt-6 md:gap-6 md:px-8 md:pt-10">
+      <div className="flex w-full flex-col gap-5 px-4 pb-12 pt-6 md:gap-6 md:px-8 md:pt-10">
         <ListsHeader
           title={title}
           createLabel={createLabel}

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { DisplayTitle } from "@/components/oh/primitives";
+import { DisplayTitle, PageMeta } from "@/components/oh/primitives";
 
 /**
  * Encabezado de las VITRINAS (Tienda, Mystery, Cameos): el mismo `PageHeader` pero en banda azul marino pegada a la
@@ -35,10 +35,10 @@ export function PageBand({
       <div className={cn("mx-auto flex flex-col px-4 pt-6 md:px-8 md:pt-9", maxWidth, children ? "pb-0" : "pb-6 md:pb-8")}>
         {back ? <div className="-mt-2 mb-2 md:-mt-4">{back}</div> : null}
         <div className="flex items-end justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex min-w-0 items-baseline gap-3">
-              <DisplayTitle className="text-[30px] text-oh-on-bar md:text-[40px]">{title}</DisplayTitle>
-              {meta ? <span className="shrink-0 text-[13px] tabular-nums text-oh-bar-subtle">{meta}</span> : null}
+          <div className="flex min-w-0 flex-col gap-1.5 md:gap-2">
+            <div className="flex min-w-0 items-center gap-2.5 md:gap-3">
+              <DisplayTitle className="truncate text-[30px] text-oh-on-bar md:text-[40px]">{title}</DisplayTitle>
+              {meta ? <PageMeta onBar>{meta}</PageMeta> : null}
             </div>
             {description ? <div className="max-w-2xl text-[15px] leading-relaxed text-oh-bar-subtle md:text-base">{description}</div> : null}
           </div>

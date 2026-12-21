@@ -1,4 +1,5 @@
 import prisma from "@/lib/prisma";
+import { isUploadedAvatar } from "./avatar";
 import { getUsdMxnRate } from "@/lib/fx/usdMxn";
 import { ensureCustomers } from "@/lib/customers";
 import { getVipMatcher, listVips, normalizeVipName } from "@/lib/live-stream/vips";
@@ -44,7 +45,7 @@ export type MyProfile = {
   name: string;
   handle: string | null;
   avatarUrl: string | null;
-  avatarOptions: { source: "google" | "palmstreet"; url: string }[];
+  avatarOptions: { source: "google" | "palmstreet" | "upload"; url: string }[];
   since: string | null;
   linked: { username: string; avatarUrl: string | null } | null;
   pending: { username: string; avatarUrl: string | null; code: string; expiresAt: string; ttlMs: number } | null;
@@ -174,6 +175,8 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
   const avatarOptions: MyProfile["avatarOptions"] = [
     ...(user.image ? [{ source: "google" as const, url: user.image }] : []),
     ...(psAvatar ? [{ source: "palmstreet" as const, url: psAvatar }] : []),
+    // La que subió desde el perfil (si es la que tiene puesta).
+    ...(isUploadedAvatar(customer?.avatarUrl) ? [{ source: "upload" as const, url: customer!.avatarUrl! }] : []),
   ];
   const firstSale = valid.reduce<string | null>((min, sale) => (!min || sale.at < min ? sale.at : min), null);
   const firstSeen = viewers.reduce<Date | null>((min, v) => (!min || v.firstSeenAt < min ? v.firstSeenAt : min), null);
@@ -266,6 +269,7 @@ export async function setProfileAvatar(user: WebUser, source: unknown) {
 
 async function getAvatarOptions(user: WebUser) {
   const customerId = await existingWebCustomerId(user.id);
+  const current = customerId ? (await prisma.customer.findUnique({ where: { id: customerId }, select: { avatarUrl: true } }))?.avatarUrl : null;
   const ps = customerId
     ? palmstreetAccounts(
         await prisma.customerIdentity.findMany({ where: { customerId, key: { startsWith: "ps:" } }, select: { key: true, label: true } })
@@ -280,6 +284,7 @@ async function getAvatarOptions(user: WebUser) {
   return [
     ...(user.image ? [{ source: "google" as const, url: user.image }] : []),
     ...(viewer?.avatarUrl ? [{ source: "palmstreet" as const, url: viewer.avatarUrl }] : []),
+    ...(isUploadedAvatar(current) ? [{ source: "upload" as const, url: current! }] : []),
   ];
 }
 

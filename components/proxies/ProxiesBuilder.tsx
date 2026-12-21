@@ -665,6 +665,12 @@ const ProxiesBuilder = ({
               title="Proxies"
               description="Elige cartas, ajusta cuántas copias quieres y descarga un PDF listo para imprimir."
               actions={<PrintLanguageSegmented value={printLanguage} onChange={setPrintLanguage} className="md:hidden" />}
+              meta={
+                <span className="flex items-center gap-2">
+                  {isBusy ? <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden /> : null}
+                  {t("proxies.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
+                </span>
+              }
             />
 
             {/* Buscador + Filtros (la misma barra de /lists) y lo filtrado; se queda arriba al bajar. Fondo sólido. */}
@@ -702,18 +708,6 @@ const ProxiesBuilder = ({
                 }
               />
               <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} hideClear />
-              <div className="flex flex-col gap-0.5 text-[13px] text-oh-subtle md:flex-row md:items-center md:justify-between md:gap-3">
-                <span className="tabular-nums">
-                  {t("proxies.cardsFound", {
-                    count: totalResults?.toLocaleString() ?? "0",
-                  })}
-                  {isBusy ? <span className="ml-2">{t("proxies.loading")}</span> : null}
-                </span>
-                <span className="md:truncate md:text-right">
-                  <span className="md:hidden">Toca una carta para sumarla. Usa − para quitar una.</span>
-                  <span className="hidden md:inline">Haz clic en una carta para sumarla · el ojo la muestra en grande</span>
-                </span>
-              </div>
             </div>
 
             {/* Cuadrícula */}

@@ -41,10 +41,12 @@ export default async function CardListPage({ searchParams }: PageProps) {
   const params = toURLSearchParams(searchParams);
   const setCode = params.get("setCode");
 
-  const initialFilters = mergeFiltersWithSetCode(
-    buildFiltersFromSearchParams(params),
-    setCode
-  );
+  // Por defecto SOLO lo que se juega en Standard (dueño 2026-12-21; reglas en lib/cards/legality.ts).
+  // `?standardLegal=false` = todas (también las que rotaron y las baneadas).
+  const initialFilters = {
+    ...mergeFiltersWithSetCode(buildFiltersFromSearchParams(params), setCode),
+    standardLegal: params.get("standardLegal") === "false" ? undefined : true,
+  };
 
   // Detectar dispositivo móvil desde headers
   const headersList = headers();

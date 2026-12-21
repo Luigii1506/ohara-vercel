@@ -119,6 +119,7 @@ npm run migrate:check-urls      # Verificar URLs de imágenes
 npm run sync:tcg-catalog -- --dryRun=0  # Catálogo TCGplayer (tcgcsv.com) → TcgCatalogProduct
 npm run sync:tcgplayer-prices           # Precios TCGplayer (tcgcsv.com) de cartas y sellados
 npm run sync:sequences          # Sincronizar secuencias de cartas
+npm run sync:card-legality      # Bloque de cada carta (Limitless) → qué se juega en Standard
 
 # Torneos
 npm run tournaments:sync:limitless    # Scrape torneos de Limitless
@@ -217,6 +218,24 @@ TCGplayer con el mismo formato que su API. Categoría One Piece = `68`.
 - `lib/services/tcgplayerClient.ts` está **deprecado** (solo scripts de debug).
 
 ---
+
+## 🃏 Solo cartas que se juegan (`/card-list`)
+
+Dueño 2026-12-21: «no quiero mostrar las cartas que no son legales». /card-list arranca en **«Solo las que se juegan»**
+(Standard); en Filtros → Formato «Todas (también rotadas y baneadas)» o `?standardLegal=false` las muestra. Sin resultados
+→ botón «Ver también las que no se juegan». Proxies, Intercambios, carpetas y colección NO se filtran.
+
+- Reglas en `lib/cards/legality.ts` (puro, de en.onepiece-cardgame.com `/rules/blockicon-card/` y `/rules/restriction/`):
+  bloque de la carta ≥ el mínimo de la fecha (`standardMinBlock`: cada 1 de abril rota uno; abr 2026–mar 2027 = ②–⑤,
+  desde abr 2027 ③–⑥), «Block X» (Súper Paralelas y las de su número, `BLOCK_X` = 99) nunca rota, 15 cartas de ① se tratan
+  como ④ hasta mar 2029, y fuera las 6 baneadas. Las PAREJAS prohibidas no esconden nada. Bloque desconocido (null: DON!!,
+  promos raras) = se muestra.
+- `Card.regulationMark` = el bloque MÁS ALTO entre todas las impresiones de ese código (una reimpresión con bloque nuevo hace
+  legales las viejas). Lo llena `npm run sync:card-legality [-- --dry-run]` (`scripts/scrape-limitless-legality.ts`: descubre
+  TODOS los sets de Limitless, también mazos de inicio y promos; lo que no está ahí toma el bloque por su código). Correrlo
+  con cada set nuevo y cuando Bandai cambie la lista (actualizar también las listas de `legality.ts`). `standardLegal` es solo
+  lo que dice Limitless, para comparar (el dry-run avisa si difiere de nuestra regla).
+- La consulta (`standardLegalWhere` en `lib/cards/query.ts`) va en la lista, el contador y el valor total.
 
 ## 🎭 Cameos (`/master-sets`, público)
 

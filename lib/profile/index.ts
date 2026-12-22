@@ -1,6 +1,5 @@
 import prisma from "@/lib/prisma";
 import { isUploadedAvatar } from "./avatar";
-import { getUsdMxnRate } from "@/lib/fx/usdMxn";
 import { ensureCustomers } from "@/lib/customers";
 import { getVipMatcher, listVips, normalizeVipName } from "@/lib/live-stream/vips";
 import { loadSales, type Sale } from "@/lib/sales/center";
@@ -19,6 +18,7 @@ import { DAILY_STREAK_BONUS, LIVE_STREAK_BONUS, nextStreakBonus, PURCHASE_RATE }
 import { expireIfInactive, redemptionsOf, type MyRedemption } from "@/lib/berries/rewards";
 import type { LinkMissing } from "@/lib/shipping/links";
 import { existingWebCustomerId, LINK_TTL_MS, pendingLinkOf, takenLinkOf, type WebUser } from "./link";
+import { purchaseHistoryOf, type PurchaseHistory } from "./purchases";
 
 /**
  * /perfil (dueño 2026-12-21): todo lo de una persona, visto por ella misma. Sale de su sesión; con Palmstreet
@@ -28,18 +28,8 @@ import { existingWebCustomerId, LINK_TTL_MS, pendingLinkOf, takenLinkOf, type We
 
 const PALMSTREET = "palmstreet";
 
-export type ProfileCard = { name: string; code: string | null; imageUrl: string | null; valueMxn: number | null; tier: string | null };
-export type ProfilePurchase = {
-  key: string;
-  channel: Sale["channel"];
-  title: string;
-  origin: string;
-  at: string;
-  amountMxn: number | null;
-  quantity: number;
-  imageUrl: string | null;
-  cards: number;
-};
+/** Sin precio (dueño 2026-12-21: en el perfil no se enseña dinero; el valor solo ordena «mejores cartas»). */
+export type ProfileCard = { name: string; code: string | null; imageUrl: string | null; tier: string | null };
 
 export type MyProfile = {
   name: string;
@@ -80,7 +70,8 @@ export type MyProfile = {
     messages: number;
   };
   best: ProfileCard[];
-  recent: ProfilePurchase[];
+  /** Todo lo que se llevó, por día y sin dinero (lib/profile/purchases.ts). */
+  purchases: PurchaseHistory;
   redemptions: MyRedemption[];
 };
 
@@ -155,17 +146,17 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
     customer ? redemptionsOf(customer.id) : Promise.resolve([] as MyRedemption[]),
   ]);
 
-  // Números: todo lo comprado (cualquier fecha), en pesos.
-  const usd = sales.some((sale) => sale.amountMxn === null && sale.amountUsd);
-  const fx = usd ? await getUsdMxnRate().then((r) => r.rate).catch(() => null) : null;
-  const mxnOf = (sale: Sale) => sale.amountMxn ?? (sale.amountUsd && fx ? Math.round(sale.amountUsd * fx * 100) / 100 : null);
+  const purchases = await purchaseHistoryOf(sales, ps).catch((error) => {
+    console.error("[perfil] compras", error);
+    return { days: [], counts: { palmstreet: 0, mystery: 0, folder: 0 }, orders: 0 } satisfies PurchaseHistory;
+  });
   const valid = sales.filter((sale) => sale.flag !== "no_card");
   const items = valid.flatMap((sale) => sale.items.map((item) => ({ ...item, channel: sale.channel })));
   const best = items
     .filter((item) => item.valueMxn && item.channel !== "stream")
     .sort((a, b) => (b.valueMxn ?? 0) - (a.valueMxn ?? 0))
     .slice(0, 8)
-    .map((item): ProfileCard => ({ name: item.name, code: item.code, imageUrl: item.imageUrl, valueMxn: item.valueMxn, tier: item.tier ?? null }));
+    .map((item): ProfileCard => ({ name: item.name, code: item.code, imageUrl: item.imageUrl, tier: item.tier ?? null }));
 
   const seatIndex = seats?.seats.findIndex((seat) => customer && seat.customerKey === `c:${customer.id}`) ?? -1;
   const psAvatar = viewers.find((v) => v.avatarUrl)?.avatarUrl ?? null;
@@ -227,7 +218,8 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
       lives: { ...lives, next: nextStreakBonus(lives.streak, LIVE_STREAK_BONUS) },
     },
     stats: {
-      orders: valid.length,
+      // Con el historial de Palmstreet (export): también lo de antes de que Ohara leyera el live.
+      orders: Math.max(valid.length, purchases.orders),
       cards: items.filter((item) => item.channel !== "stream").length,
       mysteryPacks: items.filter((item) => item.channel === "mystery").length,
       hits: items.filter((item) => item.tier === "hit").length,
@@ -236,21 +228,7 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
     },
     best,
     redemptions,
-    recent: valid
-      .slice()
-      .sort((a, b) => b.at.localeCompare(a.at))
-      .slice(0, 12)
-      .map((sale) => ({
-        key: sale.key,
-        channel: sale.channel,
-        title: sale.title,
-        origin: sale.origin,
-        at: sale.at,
-        amountMxn: mxnOf(sale),
-        quantity: sale.quantity,
-        imageUrl: sale.imageUrl ?? sale.items.find((item) => item.imageUrl)?.imageUrl ?? null,
-        cards: sale.channel === "stream" ? 0 : sale.items.length,
-      })),
+    purchases,
   };
 }
 

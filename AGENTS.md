@@ -444,9 +444,15 @@ los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «
   rinde máx. ~640 ฿ el primer mes y ~350 ฿ después (antes ~1,380 ฿ = gastar $5,500); cada bono de racha se paga una vez
   cada 30 días (`STREAK_BONUS_COOLDOWN_DAYS`: romper la racha a propósito no vuelve a pagar los chicos). Diario y lives SOLO con Palmstreet vinculado. **Todo se RECLAMA** (dueño 2026-12-21: «así los obligo a siempre meterse a su perfil»): solo las compras llegan solas; vincular (`op: link_bonus`, `claimLinkBonus`; ya no lo da `linkAccounts` ni el perfil al abrir), dirección, diario (+ racha; el de un día que no se reclama se pierde) y lives (`op: lives`, `claimLiveBerries`: cada live con su bono de racha, se pierde `LIVE_CLAIM_HOURS` = 48 h después de terminar; la racha cuenta la asistencia aunque no reclame). La tarjeta «Recompensa» avisa «Tienes +N ฿ más por reclamar». Se sincroniza al abrir el perfil
   (`getMyProfile`, `GET /api/perfil`; `POST` ops `find | link | link_cancel | daily | address | avatar | redeem`).
-- **Sin «Gastado»** (dueño 2026-12-21: «en el perfil elimina cuánto ha gastado la persona»): «Tus números» ya no trae el
-  total gastado (ni sale en `GET /api/perfil`). El monto de cada compra sale tapado «$ ••••» hasta tocarlo; no se guarda:
-  al volver a abrir, tapado otra vez. El valor de las cartas sí se ve.
+- **Sin dinero en el perfil** (dueño 2026-12-21: «elimina cuánto ha gastado» y «no quiero mostrar precios ni nada»): ni
+  total gastado, ni monto de cada compra, ni valor de las cartas («Tus mejores cartas» solo se ORDENA por valor). Nada de
+  eso sale en `GET /api/perfil`.
+- **Tus compras** (`lib/profile/purchases.ts` + `components/profile/PurchaseLog.tsx`, dueño 2026-12-21: «ver mis compras
+  de la Palmera… hermoso, elegante, sin mostrar dinero»): diario por día (hora de México) de TODO: Palmstreet (órdenes del
+  live + el export de órdenes = también lo de antes del 5 dic; sin canceladas; el mismo producto el mismo día se junta
+  «×N · N compras», con Subasta/Regalo), Mystery (un renglón por día con las cartas que salieron, hits con filo dorado) y
+  carpetas (un renglón por carpeta por día con sus cartas). Filtro Todo · Palmstreet · Mystery · Carpetas, buscador (producto,
+  carta o código) y «Ver más días» (8 por vez). «Compras» de «Tus números» cuenta también las del export.
 - Lo que el perfil NO enseña: notas del dueño ni el perfil de Muse («carrilla», «no tocar»). Foto: la de Google o la de
   Palmstreet (`Customer.avatarUrl`).
 - **Canje** (`/canje`, público; `lib/berries/rewards.ts`, `BerryReward` + `BerryRedemption`; menú More → Canje de Berries y

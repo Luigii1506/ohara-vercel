@@ -444,8 +444,9 @@ los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «
   rinde máx. ~640 ฿ el primer mes y ~350 ฿ después (antes ~1,380 ฿ = gastar $5,500); cada bono de racha se paga una vez
   cada 30 días (`STREAK_BONUS_COOLDOWN_DAYS`: romper la racha a propósito no vuelve a pagar los chicos). Diario y lives SOLO con Palmstreet vinculado. **Todo se RECLAMA** (dueño 2026-12-21: «así los obligo a siempre meterse a su perfil»): solo las compras llegan solas; vincular (`op: link_bonus`, `claimLinkBonus`; ya no lo da `linkAccounts` ni el perfil al abrir), dirección, diario (+ racha; el de un día que no se reclama se pierde) y lives (`op: lives`, `claimLiveBerries`: cada live con su bono de racha, se pierde `LIVE_CLAIM_HOURS` = 48 h después de terminar; la racha cuenta la asistencia aunque no reclame). La tarjeta «Recompensa» avisa «Tienes +N ฿ más por reclamar». Se sincroniza al abrir el perfil
   (`getMyProfile`, `GET /api/perfil`; `POST` ops `find | link | link_cancel | daily | address | avatar | redeem`).
-- **Modo incógnito** (dueño 2026-12-21): el dinero del perfil («Gastado» y el monto de cada compra) sale tapado «$ ••••»
-  hasta tocar el ojo (o un monto tapado); no se guarda: al volver a abrir, tapado otra vez. El valor de las cartas sí se ve.
+- **Sin «Gastado»** (dueño 2026-12-21: «en el perfil elimina cuánto ha gastado la persona»): «Tus números» ya no trae el
+  total gastado (ni sale en `GET /api/perfil`). El monto de cada compra sale tapado «$ ••••» hasta tocarlo; no se guarda:
+  al volver a abrir, tapado otra vez. El valor de las cartas sí se ve.
 - Lo que el perfil NO enseña: notas del dueño ni el perfil de Muse («carrilla», «no tocar»). Foto: la de Google o la de
   Palmstreet (`Customer.avatarUrl`).
 - **Canje** (`/canje`, público; `lib/berries/rewards.ts`, `BerryReward` + `BerryRedemption`; menú More → Canje de Berries y

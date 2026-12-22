@@ -476,8 +476,8 @@ const ProxiesBuilder = ({
     setProxies((prev) => prev.filter((card) => card.cardId !== cardId));
   };
 
-  // «Elige el arte»: la carta cambia de versión en su mismo lugar y con sus copias. Si esa versión ya estaba en la
-  // hoja, se juntan.
+  // «Elige el arte»: la carta cambia de versión en su mismo lugar y con sus copias. Si esa versión ya está en la hoja
+  // como otra carta NO se juntan (tocar varios artes uno tras otro las fundía en una): solo te lleva a esa carta.
   const swapVersion = (
     fromCardId: number,
     base: CardWithCollectionData,
@@ -487,17 +487,7 @@ const ProxiesBuilder = ({
     if (fromCardId === toCardId) return;
     setProxies((prev) => {
       const from = prev.find((proxy) => proxy.cardId === fromCardId);
-      if (!from) return prev;
-      const already = prev.some((proxy) => proxy.cardId === toCardId);
-      if (already) {
-        return prev
-          .filter((proxy) => proxy.cardId !== fromCardId)
-          .map((proxy) =>
-            proxy.cardId === toCardId
-              ? { ...proxy, quantity: proxy.quantity + from.quantity }
-              : proxy
-          );
-      }
+      if (!from || prev.some((proxy) => proxy.cardId === toCardId)) return prev;
       return prev.map((proxy) =>
         proxy.cardId === fromCardId
           ? toProxyCard(base, version, from.quantity)

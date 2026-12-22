@@ -47,6 +47,8 @@ export function ProxyArtPicker({
     staleTime: 1000 * 60 * 30,
   });
   const versions = base ? versionsOf(base) : [];
+  // Copias de cada versión que ya está en la hoja.
+  const inSheet = new Map(proxies.map((item) => [item.cardId, item.quantity]));
 
   // Al abrir, las versiones de TODA la hoja en una sola consulta: pasar de carta en carta es instantáneo.
   const queryClient = useQueryClient();
@@ -188,14 +190,24 @@ export function ProxyArtPicker({
           ) : (
             <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
               {versions.map((version) => {
-                const selected = Number(version.id) === proxy.cardId;
+                const versionId = Number(version.id);
+                const selected = versionId === proxy.cardId;
+                // Ya está en tu hoja como OTRA carta: tocarlo te lleva a ella (nunca las junta sin querer).
+                const elsewhere = selected ? 0 : (inSheet.get(versionId) ?? 0);
                 return (
                   <li key={version.id}>
                     <button
                       type="button"
                       aria-pressed={selected}
+                      aria-label={
+                        elsewhere
+                          ? `${versionLabel(version)}: ya está en tu hoja (${elsewhere}). Ir a esa carta`
+                          : undefined
+                      }
                       onClick={() => {
-                        if (!selected && base) onSwap(proxy.cardId, base, version);
+                        if (selected) return;
+                        if (elsewhere) onCardIdChange(versionId);
+                        else if (base) onSwap(proxy.cardId, base, version);
                       }}
                       className={cn(
                         "group oh-press flex w-full flex-col gap-1.5 rounded-[10px] p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold",
@@ -213,6 +225,11 @@ export function ProxyArtPicker({
                         {selected ? (
                           <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-oh-primary text-oh-on-primary shadow-oh-card">
                             <Check className="h-3.5 w-3.5" aria-hidden />
+                          </span>
+                        ) : null}
+                        {elsewhere ? (
+                          <span className="absolute inset-x-1 bottom-1 rounded-oh-badge bg-oh-navy/90 px-1.5 py-0.5 text-center text-[10.5px] font-semibold text-white">
+                            En tu hoja ×{elsewhere}
                           </span>
                         ) : null}
                       </span>

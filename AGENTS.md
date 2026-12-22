@@ -254,7 +254,7 @@ espacio abajo»). Tres piezas; la hoja se guarda en el navegador (`ohara-proxies
   `Nami (OP01-016) ×2`, `1 Monkey.D.Luffy ST01-001`… (sin cantidad = 1, repetidos se suman, máx. 50 por carta). Entran con
   el arte normal; «Sumar a mi hoja» o «Reemplazar». Los códigos que no existen en la región se enseñan.
 - **Elige el arte** (`ProxyArtPicker`): tocar una carta de «Tu hoja» abre TODAS sus versiones (orden fijo: normal y luego
-  por id, `versionsOf`); tocar una la cambia en su lugar con sus copias (si ya estaba, se juntan). ← → pasan de carta. Las
+  por id, `versionsOf`); tocar una la cambia en su lugar con sus copias; una que YA está en la hoja dice «En tu hoja ×N» y tocarla te lleva a esa carta (nunca se juntan: tocar varios artes seguidos las fundía en una, dueño 2026-12-22). ← → pasan de carta. Las
   versiones salen de `GET /api/cards?exact=OP01-016,…` (filtro `exactCodes` de `lib/cards/query.ts`; al abrir se piden
   las de toda la hoja en UNA consulta, `lib/proxies/cards.ts`). En celular va DENTRO de la hoja de «Tus proxies».
 - **Imprimir** (`components/proxies/print/`): diálogo ÚNICO de la web (`ProxyPrintDialogHost` en `ClientLayout`;

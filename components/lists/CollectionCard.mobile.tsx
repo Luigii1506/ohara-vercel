@@ -2,8 +2,11 @@
 
 import { MoreHorizontal } from "lucide-react";
 import { ActionMenu, Badge, IconButton } from "@/components/oh";
+import { cn } from "@/lib/utils";
 import {
+  FavoriteStar,
   FolderSwatch,
+  folderTransitionName,
   SharedByLine,
   VisibilityBadgeIcon,
   useCollectionCardModel,
@@ -15,13 +18,22 @@ import { useI18n } from "@/components/i18n/I18nProvider";
  * Celular: fila de ancho completo. Toda la tarjeta abre la carpeta; ⋯ (44 px) abre la hoja de acciones.
  */
 export function CollectionCardMobile(props: CollectionCardProps) {
-  const { list, onView, index = 0 } = props;
+  const { list, onView, onToggleFavorite, index = 0 } = props;
+  const favorite = Boolean(list.isFavorite);
   const model = useCollectionCardModel(props);
   const { tx } = useI18n();
 
   return (
-    <div className="oh-rise" style={{ "--i": index } as React.CSSProperties}>
-      <div className="oh-press relative flex items-center gap-3.5 rounded-oh-card border border-oh-border bg-oh-surface p-3.5 pr-2 shadow-oh-xs">
+    <div
+      className="oh-rise"
+      style={{ "--i": index, viewTransitionName: folderTransitionName(list.id) } as React.CSSProperties}
+    >
+      <div
+        className={cn(
+          "oh-press relative flex items-center gap-3 rounded-oh-card border bg-oh-surface p-3.5 pr-1.5 shadow-oh-xs transition-colors duration-300",
+          favorite ? "border-oh-gold/55" : "border-oh-border",
+        )}
+      >
         {/* Toda la tarjeta se toca (botón que la cubre; el ⋯ queda encima). */}
         <button
           type="button"
@@ -59,7 +71,10 @@ export function CollectionCardMobile(props: CollectionCardProps) {
           </div>
         </div>
 
-        <div className="relative">
+        <div className="relative flex items-center">
+          {onToggleFavorite ? (
+            <FavoriteStar active={favorite} name={list.name} onToggle={() => onToggleFavorite(list)} />
+          ) : null}
           <ActionMenu
             title={list.name}
             items={model.items}

@@ -2,8 +2,11 @@
 
 import { ArrowUpRight, Eye, MoreHorizontal, Plus } from "lucide-react";
 import { ActionMenu, Badge, IconButton } from "@/components/oh";
+import { cn } from "@/lib/utils";
 import {
+  FavoriteStar,
   FolderSwatch,
+  folderTransitionName,
   SharedByLine,
   VisibilityBadgeIcon,
   useCollectionCardModel,
@@ -20,14 +23,23 @@ const HOVER_REVEAL =
  * aparecen los atajos (Agregar, Vista rápida). El resto en el menú ⋯.
  */
 export function CollectionCardDesktop(props: CollectionCardProps) {
-  const { list, onView, onAddCards, onPreview, index = 0 } = props;
+  const { list, onView, onAddCards, onPreview, onToggleFavorite, index = 0 } = props;
+  const favorite = Boolean(list.isFavorite);
   const model = useCollectionCardModel(props);
   const { tx } = useI18n();
 
   return (
     // oh-rise y oh-lift en elementos distintos: la animación de entrada fija `transform` y taparía el hover.
-    <div className="oh-rise h-full" style={{ "--i": index } as React.CSSProperties}>
-      <div className="oh-lift group relative flex h-full flex-col gap-4 rounded-oh-card border border-oh-border bg-oh-surface p-5 shadow-oh-xs">
+    <div
+      className="oh-rise h-full"
+      style={{ "--i": index, viewTransitionName: folderTransitionName(list.id) } as React.CSSProperties}
+    >
+      <div
+        className={cn(
+          "oh-lift group relative flex h-full flex-col gap-4 rounded-oh-card border bg-oh-surface p-5 shadow-oh-xs transition-colors duration-300",
+          favorite ? "border-oh-gold/55" : "border-oh-border",
+        )}
+      >
         <button
           type="button"
           onClick={() => onView(list)}
@@ -60,6 +72,9 @@ export function CollectionCardDesktop(props: CollectionCardProps) {
             >
               <Eye className="h-[18px] w-[18px]" />
             </IconButton>
+            {onToggleFavorite ? (
+              <FavoriteStar size="sm" active={favorite} name={list.name} onToggle={() => onToggleFavorite(list)} />
+            ) : null}
             <ActionMenu
               title={list.name}
               items={model.items}

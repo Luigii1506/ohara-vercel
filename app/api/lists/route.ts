@@ -24,6 +24,12 @@ export async function GET(request: NextRequest) {
     // Set nuevo → su Master Set se crea solo (no tumba la página si falla).
     if (isAdmin) await ensureMissingMasterSets().catch((error) => console.error("[lists] master sets", error));
     const shared = await sharedListRoles(user.id);
+    // ★ Mis favoritas (salen primero en su pestaña).
+    const favorites = new Set(
+      (await prisma.userListFavorite.findMany({ where: { userId: user.id }, select: { listId: true } })).map(
+        (favorite) => favorite.listId,
+      ),
+    );
     const lists = await prisma.userList.findMany({
       where: {
         OR: [
@@ -73,6 +79,7 @@ export async function GET(request: NextRequest) {
       return {
         ...list,
         purpose: normalizeListPurpose(list.purpose),
+        isFavorite: favorites.has(list.id),
         totalValue,
         currency,
         cards: undefined, // No enviar las cartas completas al frontend

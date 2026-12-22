@@ -343,6 +343,9 @@ const sanitizeNumber = (value: unknown, fallback: number) => {
   return Math.trunc(parsed);
 };
 
+const toPrice = (value: unknown) =>
+  value === null || value === undefined || Number.isNaN(Number(value)) ? null : Number(value);
+
 const sanitizeCard = (card: LiveOverlayCard): LiveOverlayCard => ({
   id: String(card.id ?? ""),
   name: String(card.name ?? "").trim(),
@@ -351,10 +354,9 @@ const sanitizeCard = (card: LiveOverlayCard): LiveOverlayCard => ({
   rarity: card.rarity ? String(card.rarity) : null,
   setTitle: card.setTitle ? String(card.setTitle) : null,
   alternateArt: card.alternateArt ? String(card.alternateArt) : null,
-  price:
-    card.price === null || card.price === undefined || Number.isNaN(Number(card.price))
-      ? null
-      : Number(card.price),
+  price: toPrice(card.price),
+  ...(card.marketPrice !== undefined ? { marketPrice: toPrice(card.marketPrice) } : {}),
+  ...(card.medianPrice !== undefined ? { medianPrice: toPrice(card.medianPrice) } : {}),
   priceCurrency: card.priceCurrency ? String(card.priceCurrency) : null,
   region: card.region ? String(card.region) : null,
   // «Unos segundos» (pedal del escáner): `hideAfterMs` 1–60 s, con la hora del SERVIDOR (el overlay usa ese reloj).

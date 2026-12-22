@@ -44,7 +44,10 @@ const toOverlayCard = (c: CardCandidate) => ({
   rarity: c.rarity,
   setTitle: c.setTitle,
   alternateArt: c.alternateArt,
+  // Market por defecto; la página pone el que eligió el dueño (Market o Median) antes de mandarla.
   price: c.marketPrice,
+  marketPrice: c.marketPrice,
+  medianPrice: c.midPrice,
   priceCurrency: c.priceCurrency ?? "USD",
   region: c.region,
 });
@@ -53,7 +56,7 @@ export type LiveScanCard = ReturnType<typeof toOverlayCard>;
 
 const CARD_SELECT = {
   id: true, name: true, code: true, setCode: true, rarity: true, region: true,
-  language: true, src: true, alternateArt: true, marketPrice: true, priceCurrency: true,
+  language: true, src: true, alternateArt: true, marketPrice: true, midPrice: true, priceCurrency: true,
   sets: { take: 1, select: { set: { select: { title: true } } } },
 } as const;
 
@@ -68,6 +71,7 @@ async function cardsById(ids: number[]): Promise<CardCandidate[]> {
       src: c.src.trim(),
       setTitle: c.sets[0]?.set.title ?? null,
       marketPrice: c.marketPrice === null ? null : Number(c.marketPrice),
+      midPrice: c.midPrice === null ? null : Number(c.midPrice),
       confidence: 0,
       reasons: [],
     }));

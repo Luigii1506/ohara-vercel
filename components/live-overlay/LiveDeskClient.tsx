@@ -32,6 +32,7 @@ import {
   studioControlClass,
 } from "@/components/studio/ui";
 import ObsLayersPopover from "@/components/studio/ObsLayersPopover";
+import { useOverlayPriceSource, withOverlayPrice, type OverlayPriceSource } from "@/lib/live-overlay/price";
 import LiveOrdersPanel, { type Act as StreamAct, type QueueInfo } from "@/components/live-stream/OrdersPanel";
 import type { Poll } from "@/components/live-stream/PollsPanel";
 import { useSetsQuery } from "@/hooks/queries/useSetsQuery";
@@ -315,8 +316,10 @@ const toOverlayCard = (card: CardWithCollectionData): LiveOverlayCard => ({
   rarity: card.rarity ?? null,
   setTitle: getSetTitleForCard(card),
   alternateArt: card.alternateArt ?? null,
-  // El overlay muestra el Listed Median (mid price), no el market.
+  // Los dos precios; el que sale en el stream lo elige el dueño en «En OBS» (withOverlayPrice al mandarla).
   price: normalizePrice((card as any).midPrice ?? card.marketPrice),
+  marketPrice: normalizePrice(card.marketPrice),
+  medianPrice: normalizePrice((card as any).midPrice),
   priceCurrency: card.priceCurrency ?? null,
   region: card.region ?? null,
 });
@@ -962,6 +965,19 @@ export default function LiveDeskClient({
   }, [overlayUrl]);
 
   const liveCardId = state.currentCard?.id ?? null;
+  const [priceSource, setPriceSource] = useOverlayPriceSource();
+
+  /** Market o Median: la carta que ya está en pantalla cambia al momento (las del pedal, que se van solas, no). */
+  const choosePriceSource = useCallback(
+    (next: OverlayPriceSource) => {
+      setPriceSource(next);
+      const current = state.currentCard;
+      if (!current || current.hideAt || (current.marketPrice === undefined && current.medianPrice === undefined)) return;
+      const priced = withOverlayPrice(current, next);
+      if (priced.price !== current.price) void runAction({ action: "show_card", card: priced }, `show-${current.id}`);
+    },
+    [setPriceSource, state.currentCard, runAction]
+  );
 
   // Click en una carta = toggle: si ya está en el overlay la quita, si no la pone.
   const toggleCard = useCallback(
@@ -969,10 +985,10 @@ export default function LiveDeskClient({
       if (liveCardId === item.id) {
         runAction({ action: "clear_card" }, `clear-${item.id}`);
       } else {
-        runAction({ action: "show_card", card: item }, `show-${item.id}`);
+        runAction({ action: "show_card", card: withOverlayPrice(item, priceSource) }, `show-${item.id}`);
       }
     },
-    [liveCardId, runAction]
+    [liveCardId, runAction, priceSource]
   );
 
   // ---- Escenas / efectos ----
@@ -2327,6 +2343,7 @@ export default function LiveDeskClient({
           actionLoading === `show-${item.id}` ||
           actionLoading === `clear-${item.id}`;
         const version = item.alternateArt || item.setTitle;
+        const shownPrice = withOverlayPrice(item, priceSource).price;
         return (
           <div key={`${item.baseId}-${item.id}`} className="group relative min-w-0">
             <button
@@ -2357,9 +2374,9 @@ export default function LiveDeskClient({
                     En vivo
                   </span>
                 ) : null}
-                {item.price != null ? (
+                {shownPrice != null ? (
                   <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 font-st-mono text-[11px] font-medium tabular-nums text-white">
-                    {fmtPrice(item.price, item.priceCurrency)}
+                    {fmtPrice(shownPrice, item.priceCurrency)}
                   </span>
                 ) : null}
                 {busy ? (
@@ -2615,6 +2632,8 @@ export default function LiveDeskClient({
     <ObsLayersPopover
       liveCard={liveCard}
       onClearCard={() => void runAction({ action: "clear_card" }, "clear")}
+      priceSource={priceSource}
+      onPriceSource={choosePriceSource}
       countersEnabled={state.countersEnabled}
       countersCount={state.counters.length}
       onToggleCounters={() =>

@@ -45,6 +45,8 @@ export type CardCandidate = {
   alternateArt: string | null;
   setTitle: string | null;
   marketPrice: number | null;
+  /** Listed Median de TCGplayer. */
+  midPrice: number | null;
   priceCurrency: string | null;
   confidence: number;
   reasons: string[];
@@ -384,6 +386,7 @@ function scoreCandidate(card: PoolCard, recognition: VisionRecognition): CardCan
     alternateArt: card.alternateArt,
     setTitle: card.sets?.[0]?.set?.title ?? null,
     marketPrice: card.marketPrice === null ? null : Number(card.marketPrice),
+    midPrice: card.midPrice === null ? null : Number(card.midPrice),
     priceCurrency: card.priceCurrency ?? null,
     confidence: clamp01(score),
     reasons,

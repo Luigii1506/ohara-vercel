@@ -16,8 +16,11 @@
 export const BERRY_MXN = 0.1;
 export const PURCHASE_RATE = { vip: 0.05, normal: 0.025 } as const;
 export const PURCHASE_HOLD_DAYS = 7;
-/** 21 dic 2026, 00:00 en México: el día que arrancaron los Berries. Lo de antes no cuenta. */
-export const PURCHASES_SINCE = new Date("2026-12-21T06:00:00Z");
+/**
+ * 21 dic 2026, 06:00 en México: el día que arrancaron los Berries. Lo de antes no cuenta. A las 6 y no a medianoche: el
+ * live de la noche del 20 siguió hasta las 3:50 am del 21 y esas compras son de anoche (dueño: «las compras son en la noche»).
+ */
+export const PURCHASES_SINCE = new Date("2026-12-21T12:00:00Z");
 /** Lives que cuentan para la racha: desde que arrancan los Berries (21 dic 2026, 00:00 en México). */
 export const LIVES_SINCE = new Date("2026-12-21T06:00:00Z");
 

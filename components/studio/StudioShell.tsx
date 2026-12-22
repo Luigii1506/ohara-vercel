@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
@@ -275,7 +276,8 @@ function StatusPills({
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link href={STUDIO_HOME} className="flex min-w-0 items-center gap-2.5" aria-label="Ohara Studio">
-      <span className="st-logo grid h-8 w-8 shrink-0 place-items-center rounded-[9px] text-[15px] font-bold">O</span>
+      {/* El mismo ícono que la pestaña del navegador (favicon), dueño 2026-12-22. */}
+      <Image src="/icons/icon-96x96.png" alt="" width={32} height={32} className="h-8 w-8 shrink-0" priority />
       {compact ? null : (
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="truncate text-[15px] font-bold tracking-tight text-st-ink">Ohara Studio</span>

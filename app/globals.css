@@ -1590,15 +1590,6 @@ input[type="number"] {
   body[data-studio] .font-mono {
     font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
   }
-  /* Lo único que cambia de FORMA entre modos (no solo de color). */
-  .st-logo {
-    background-color: rgb(26 24 20);
-    color: rgb(233 204 134);
-  }
-  [data-studio-theme="noche"] .st-logo {
-    background-image: linear-gradient(135deg, rgb(241 220 164), rgb(184 146 63));
-    color: rgb(26 20 5);
-  }
   /* Dónde estás (v2.1, dueño 2026-12-20): mismo en los dos modos = papel elevado + ícono en oro. */
   .st-nav-active {
     background-color: rgb(var(--st-raised));

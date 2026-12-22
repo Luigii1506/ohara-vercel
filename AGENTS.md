@@ -433,7 +433,8 @@ los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «
 - **Berries** (`lib/berries/rules.ts` puro + `lib/berries/index.ts`; `BerryEntry` = estado de cuenta, saldo = suma, `sourceKey`
   único = nunca dos veces lo mismo; `mergeCustomers` las mueve). 1 Berry = $0.10 MXN (solo interno: **al público NUNCA se le dice cuánto valen en pesos**, dueño
   2026-12-21; ni en el perfil, ni en la ayuda, ni en /canje). Compras (live, Mystery, carpetas) VIP 5 % /
-  demás 2.5 %, «en camino» 7 días (`availableAt`), desde el 21 nov 2026; venta que desaparece (cancelada/reembolsada) =
+  demás 2.5 %, «en camino» 7 días (`availableAt`), SOLO compras desde el 21 dic 2026 (`PURCHASES_SINCE`, dueño: «no se deben
+  tomar las compras pasadas»; los de antes se quitaron con `scripts/berries-drop-old-purchases.ts`); venta que desaparece (cancelada/reembolsada) =
   `void:` que las quita. Vincular +200 (también a quien el dueño ya había unido a mano), dirección +150 (botón «Reclamar»),
   diario +10 con bono a los 3/7/14/30 días, escribir en el chat de un live +15 con bono a 3/5/10 lives seguidos (desde el
   21 dic; lives con < 10 mensajes no cuentan). Diario y lives SOLO con Palmstreet vinculado. Se sincroniza al abrir el perfil

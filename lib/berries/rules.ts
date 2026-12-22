@@ -4,7 +4,9 @@
  *  - 1 Berry = $0.10 MXN (así una compra de $500 de un VIP da 250 Berries).
  *  - Compras (live, Mystery y carpetas): VIP 5 %, los demás 2.5 % del total en pesos. Quedan «en camino»
  *    PURCHASE_HOLD_DAYS días (si Palmstreet la cancela o reembolsa, se quitan solas) y luego se pueden usar.
- *    Cuentan las compras desde PURCHASES_SINCE (un mes antes de arrancar: «tenías N Berries esperándote»).
+ *    Cuentan SOLO las compras desde PURCHASES_SINCE, el día que arrancaron (dueño 2026-12-21: «no se deben tomar las
+ *    compras pasadas, se contarán a partir de hoy»; antes contaba desde el 21 nov y se quitaron con
+ *    `scripts/berries-drop-old-purchases.ts`).
  *  - Una vez: vincular Palmstreet (LINK_BONUS) y tener la dirección de envío (ADDRESS_BONUS).
  *  - Diario: «Reclamar» una vez al día (hora de México) + bono al llegar a 3, 7, 14 y 30 días seguidos.
  *  - Lives: escribir en el chat de un live da LIVE_BERRIES + bono por lives seguidos.
@@ -14,8 +16,8 @@
 export const BERRY_MXN = 0.1;
 export const PURCHASE_RATE = { vip: 0.05, normal: 0.025 } as const;
 export const PURCHASE_HOLD_DAYS = 7;
-/** 21 nov 2026, 00:00 en México. */
-export const PURCHASES_SINCE = new Date("2026-11-21T06:00:00Z");
+/** 21 dic 2026, 00:00 en México: el día que arrancaron los Berries. Lo de antes no cuenta. */
+export const PURCHASES_SINCE = new Date("2026-12-21T06:00:00Z");
 /** Lives que cuentan para la racha: desde que arrancan los Berries (21 dic 2026, 00:00 en México). */
 export const LIVES_SINCE = new Date("2026-12-21T06:00:00Z");
 

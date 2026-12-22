@@ -96,7 +96,7 @@ export async function syncPurchaseBerries(customerId: number, sales: Sale[], vip
 
   const existing = await prisma.berryEntry.findMany({
     where: { customerId, kind: { in: ["purchase", "purchase_void"] } },
-    select: { sourceKey: true, amount: true, label: true },
+    select: { sourceKey: true, amount: true, label: true, meta: true },
   });
   const have = new Set(existing.map((row) => row.sourceKey));
   const current = new Set<string>();
@@ -122,6 +122,9 @@ export async function syncPurchaseBerries(customerId: number, sales: Sale[], vip
 
   for (const row of existing) {
     if (!row.sourceKey.startsWith("sale:") || current.has(row.sourceKey)) continue;
+    // Una compra de antes de PURCHASES_SINCE no se «cancela»: no cuenta (la quita el script, sin dejar rastro).
+    const at = (row.meta as { at?: unknown } | null)?.at;
+    if (typeof at === "string" && new Date(at) < PURCHASES_SINCE) continue;
     const voidKey = `void:${row.sourceKey.slice(5)}`;
     if (have.has(voidKey)) continue;
     await award(customerId, {

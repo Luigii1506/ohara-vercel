@@ -49,6 +49,10 @@
       "schedule": "* * * * *"
     },
     {
+      "path": "/api/cron/berries",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/live-recordings",
       "schedule": "*/5 * * * *"
     },

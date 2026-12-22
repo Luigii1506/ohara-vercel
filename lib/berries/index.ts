@@ -93,7 +93,8 @@ export const primaryKeyOf = (ps: PalmstreetAccounts) => ps.userIds[0] ?? ps.view
  * Compras → Berries. Cada venta da una sola vez (`sale:<llave>`); si la venta desaparece (Palmstreet la canceló o
  * reembolsó, Mystery devuelto) se le quitan (`void:<llave>`). El % es el de hoy (VIP o no).
  */
-export async function syncPurchaseBerries(customerId: number, sales: Sale[], vip: boolean) {
+export async function syncPurchaseBerries(customerId: number, sales: Sale[], vip: boolean, options: { dryRun?: boolean } = {}) {
+  const result = { added: 0, berries: 0 };
   const counted = sales.filter((sale) => new Date(sale.at) >= PURCHASES_SINCE && sale.flag !== "no_card");
   const needsFx = counted.some((sale) => sale.amountMxn === null && sale.amountUsd);
   const fx = needsFx ? await getUsdMxnRate().then((r) => r.rate).catch(() => null) : null;
@@ -113,6 +114,9 @@ export async function syncPurchaseBerries(customerId: number, sales: Sale[], vip
     if (!mxn) continue;
     const amount = purchaseBerries(mxn, vip);
     if (amount <= 0) continue;
+    result.added += 1;
+    result.berries += amount;
+    if (options.dryRun) continue;
     const at = new Date(sale.at);
     await award(customerId, {
       amount,
@@ -131,6 +135,8 @@ export async function syncPurchaseBerries(customerId: number, sales: Sale[], vip
     if (typeof at === "string" && new Date(at) < PURCHASES_SINCE) continue;
     const voidKey = `void:${row.sourceKey.slice(5)}`;
     if (have.has(voidKey)) continue;
+    result.berries -= row.amount;
+    if (options.dryRun) continue;
     await award(customerId, {
       amount: -row.amount,
       kind: "purchase_void",
@@ -138,6 +144,7 @@ export async function syncPurchaseBerries(customerId: number, sales: Sale[], vip
       label: `Cancelada · ${row.label.replace(/^Compra · /, "")}`,
     });
   }
+  return result;
 }
 
 // ─── Lives ────────────────────────────────────────────────────────────────

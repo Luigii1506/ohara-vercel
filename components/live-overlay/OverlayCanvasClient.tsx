@@ -23,6 +23,8 @@ import {
   QueueBoard,
   QueueKeyframes,
   QueueAvatars,
+  QueueCarousel,
+  QUEUE_CAROUSEL_H,
   QueueList,
   QueueStrip,
   useQueueAnnounce,
@@ -1004,6 +1006,8 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
       ? { ...state.orderQueue, side: "right" as const }
       : state.orderQueue;
   const showQueueMini = Boolean(orderQueue?.current) && orderQueue?.view === "mini";
+  // Carrusel: franja hasta arriba de la zona segura (3 fijos + el resto corriendo).
+  const showQueueCarousel = Boolean(orderQueue?.current) && orderQueue?.view === "carousel";
   const showQueueList =
     Boolean(orderQueue?.current) && (orderQueue?.view === "list" || orderQueue?.view === "avatars");
   const queueSideW = orderQueue?.view === "avatars" ? QUEUE_AVATARS_W : QUEUE_LIST_W;
@@ -1034,6 +1038,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
     (mysteryShowcase ? MYSTERY_SHOWCASE_H + STAGE_GAP : 0) -
     (pollStripH ? pollStripH + STAGE_GAP : 0) -
     (showQueueMini ? QUEUE_STRIP_H + STAGE_GAP : 0) -
+    (showQueueCarousel ? QUEUE_CAROUSEL_H + STAGE_GAP : 0) -
     (goal ? GOAL_STRIP_H + STAGE_GAP : 0) -
     (banner ? BANNER_STRIP_H + STAGE_GAP : 0);
   // Columnas laterales: se llena primero la DERECHA (primera mitad) y la
@@ -1407,6 +1412,11 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
             transition: "opacity 250ms ease",
           }}
         >
+          {/* Fila de órdenes (carrusel): hasta arriba de la zona segura */}
+          {showQueueCarousel && orderQueue ? (
+            <QueueCarousel queue={orderQueue} width={SAFE_ZONE.width - SHADOW_ROOM} />
+          ) : null}
+
           {/* Meta: franja compacta */}
           {renderGoal()}
 

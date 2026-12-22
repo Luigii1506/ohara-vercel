@@ -22,6 +22,8 @@ import { playOverlaySfx } from "@/lib/live-overlay/sfx";
  *   (se despacha por orden completa: no hay "sobre 1/3")
  *   lista → columna a un lado del escenario: AHORA grande + los siguientes numerados
  *   avatares → columna angosta a un lado, solo las fotos (sin nombres), numeradas
+ *   carrusel → franja hasta arriba de la zona segura: los 3 primeros fijos y TODA la demás fila corriendo de
+ *              derecha a izquierda (fotos numeradas)
  *   (la columna va a la izquierda o a la derecha — `queue.side` — y la franja
  *   mini arriba o abajo del escenario — `queue.strip` —)
  *   aviso → tarjeta grande ~3 s en el centro: ¡TU TURNO! / PREPÁRATE / ¡HIT! / VIP SE ADELANTA
@@ -360,6 +362,153 @@ export function QueueAvatars({
         >
           +{hidden}
         </span>
+      ) : null}
+    </div>
+  );
+}
+
+// ─── Carrusel: toda la fila de izquierda a derecha, hasta arriba ─────────
+//
+// Dueño 2026-12-22: «los primeros 3 estáticos y los demás en carrusel súper smooth de derecha a izquierda, con todo y su
+// número». Los 3 primeros quedan fijos a la izquierda; el resto corre en una banda sin fin (dos copias seguidas). El
+// movimiento es por cuadro (requestAnimationFrame, transform directo, sin re-render de React): al cambiar la fila NO se
+// reinicia y, cuando el primero de la banda pasa a los fijos (se despachó a alguien), la banda se recorre un lugar para
+// que nadie brinque. Todo va sobre la tinta (nada semitransparente sobre el chroma).
+
+export const QUEUE_CAROUSEL_H = 58;
+const CAR_STATIC = 3;
+const CAR_HEAD = 36;
+const CAR_AV = 34;
+const CAR_SLOT = 46;
+/** Velocidad de la banda (px por segundo del lienzo): lenta para que se alcance a leer el número. */
+const CAR_SPEED = 26;
+
+function CarouselSlot({ item, position, size, ring }: { item: LiveOverlayQueueItem; position: number; size: number; ring: string }) {
+  return (
+    <span className="relative grid shrink-0 place-items-center" style={{ width: CAR_SLOT, height: QUEUE_CAROUSEL_H - 8 }}>
+      <QueueAvatar item={item} size={size} ring={ring} />
+      {tiered(item) ? (
+        <span className="absolute -top-0.5 left-0 text-[13px] leading-none" aria-hidden>
+          {tierIcon(item).trim()}
+        </span>
+      ) : null}
+      <span
+        className="absolute bottom-0 right-0.5 grid h-[17px] min-w-[17px] place-items-center rounded-full px-1 text-[11px] leading-none tabular-nums"
+        style={{ background: ring, color: PALM.ink, boxShadow: `0 0 0 2px ${PALM.ink}` }}
+      >
+        {position}
+      </span>
+    </span>
+  );
+}
+
+export function QueueCarousel({ queue, width }: { queue: LiveOverlayOrderQueue; width: number }) {
+  const current = queue.current;
+  const all = queue.full.length ? queue.full : current ? [current, ...queue.next] : [];
+  const fixed = all.slice(0, CAR_STATIC);
+  const rolling = all.slice(CAR_STATIC);
+
+  // Ancho de la banda: lo que sobra después del contador y los 3 fijos.
+  const inner = width - 8 - 10;
+  const laneW = Math.max(0, inner - CAR_HEAD - 6 - CAR_STATIC * CAR_SLOT - 10);
+  const copyW = rolling.length * CAR_SLOT;
+  const moving = copyW > laneW;
+
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const offset = useRef(0);
+  const firstRolling = useRef<number | null>(null);
+  const copyWRef = useRef(copyW);
+
+  // Se despachó al de adelante: el primero de la banda pasó a los fijos → recorrer un lugar (nadie brinca).
+  const rollingIds = rolling.map((item) => item.orderId);
+  const prevIds = useRef<number[]>([]);
+  if (rollingIds[0] !== firstRolling.current) {
+    const prev = prevIds.current;
+    if (prev.length > 1 && rollingIds[0] === prev[1]) offset.current -= CAR_SLOT;
+    firstRolling.current = rollingIds[0] ?? null;
+  }
+  prevIds.current = rollingIds;
+  copyWRef.current = copyW;
+
+  useEffect(() => {
+    if (!moving) {
+      offset.current = 0;
+      if (trackRef.current) trackRef.current.style.transform = "translate3d(0,0,0)";
+      return;
+    }
+    let raf = 0;
+    let last = performance.now();
+    const step = (t: number) => {
+      // Tope de 100 ms por cuadro: si OBS se congela un rato, la banda no pega un salto.
+      const dt = Math.min(100, t - last) / 1000;
+      last = t;
+      const w = copyWRef.current;
+      if (w > 0) {
+        offset.current = (((offset.current + CAR_SPEED * dt) % w) + w) % w;
+        if (trackRef.current) trackRef.current.style.transform = `translate3d(${-offset.current}px,0,0)`;
+      }
+      raf = window.requestAnimationFrame(step);
+    };
+    raf = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(raf);
+  }, [moving]);
+
+  if (!current) return null;
+  const ringOf = (item: LiveOverlayQueueItem, position: number) => tierColor(item) ?? (position === 1 ? PALM.lime : PALM.white);
+  const copy = (suffix: string) =>
+    rolling.map((item, index) => (
+      <CarouselSlot
+        key={`${item.orderId}${suffix}`}
+        item={item}
+        position={CAR_STATIC + index + 1}
+        size={CAR_AV}
+        ring={ringOf(item, CAR_STATIC + index + 1)}
+      />
+    ));
+
+  return (
+    <div
+      className="flex shrink-0 items-center overflow-hidden rounded-2xl border-[4px] pl-1.5 pr-1 [animation:overlay-queue-in_0.4s_ease-out]"
+      style={{ width, height: QUEUE_CAROUSEL_H, background: PALM.ink, borderColor: PALM.ink, boxShadow: stickerShadow(5) }}
+    >
+      {/* Cuántos hay */}
+      <span className="flex shrink-0 flex-col items-center justify-center leading-none" style={{ width: CAR_HEAD }}>
+        <span className="text-[11px] uppercase tracking-wide" style={{ color: PALM.lime }}>
+          Fila
+        </span>
+        <span className="mt-0.5 text-[18px] tabular-nums" style={{ color: PALM.white }}>
+          {queue.total}
+        </span>
+      </span>
+
+      {/* Los 3 primeros: fijos */}
+      <div className="ml-1.5 flex shrink-0 items-center">
+        {fixed.map((item, index) => (
+          <span
+            key={item.orderId}
+            className={tiered(item) ? "[animation:overlay-queue-vip_1.2s_ease-out]" : "[animation:overlay-queue-in_0.4s_ease-out]"}
+          >
+            <CarouselSlot item={item} position={index + 1} size={index === 0 ? 42 : 38} ring={ringOf(item, index + 1)} />
+          </span>
+        ))}
+      </div>
+
+      {/* Los demás: banda sin fin de derecha a izquierda */}
+      {rolling.length ? (
+        <div className="relative ml-2 h-full min-w-0 flex-1 overflow-hidden">
+          <span className="absolute inset-y-2 left-0 z-[1] w-[3px] rounded-full" style={{ background: "rgba(255,255,255,0.28)" }} />
+          <div ref={trackRef} className="flex h-full items-center pl-2 will-change-transform" style={{ width: "max-content" }}>
+            {copy("")}
+            {moving ? copy("-b") : null}
+          </div>
+          {moving ? (
+            <>
+              {/* Orillas que se desvanecen EN la tinta (opacas sobre el fondo negro, nunca sobre el chroma). */}
+              <span className="pointer-events-none absolute inset-y-0 left-[3px] z-[1] w-5" style={{ background: `linear-gradient(90deg, ${PALM.ink}, rgba(14,14,14,0))` }} />
+              <span className="pointer-events-none absolute inset-y-0 right-0 z-[1] w-6" style={{ background: `linear-gradient(270deg, ${PALM.ink}, rgba(14,14,14,0))` }} />
+            </>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

@@ -539,8 +539,9 @@ export const LIVE_OVERLAY_POLL_MAX_RECENT = 6;
  * Solo la vista (mini/lista/avatares/oculta) y el último aviso viven en la fila del overlay.
  *   list    → columna con nombres
  *   avatars → columna angosta solo con las fotos (sin nombres)
+ *   carousel → franja hasta arriba: los 3 primeros fijos y el resto corriendo de derecha a izquierda (toda la fila)
  */
-export const LIVE_OVERLAY_QUEUE_VIEWS = ["off", "mini", "list", "avatars"] as const;
+export const LIVE_OVERLAY_QUEUE_VIEWS = ["off", "mini", "list", "avatars", "carousel"] as const;
 export type LiveOverlayQueueView = (typeof LIVE_OVERLAY_QUEUE_VIEWS)[number];
 /** De qué lado va la columna (lista / avatares). */
 export type LiveOverlayQueueSide = "left" | "right";
@@ -658,7 +659,7 @@ export type LiveOverlayOrderQueue = {
   announce: LiveOverlayQueueAnnounce | null;
   /** Tablero de la fila completa (null = no se está mostrando). */
   board: LiveOverlayQueueBoard | null;
-  /** Toda la fila, en orden (solo mientras el tablero está activo). */
+  /** Toda la fila, en orden (mientras el tablero está activo o con la vista carrusel). */
   full: LiveOverlayQueueItem[];
   /** Agradecimientos recientes (suscripción / propina), del más viejo al más nuevo. */
   shoutouts?: LiveOverlayShoutout[];

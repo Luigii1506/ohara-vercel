@@ -56,7 +56,7 @@ import {
  *                      (queue_open_pack / queue_finish_order: nombres viejos, hacen lo mismo)
  *   queue_undo                              la última orden despachada vuelve a la fila
  *   queue_announce     { kind: "turn" | "next" | "hit" }   aviso grande
- *   queue_view         { view: "off" | "mini" | "list" | "avatars" | "toggle" | "cycle" }
+ *   queue_view         { view: "off" | "mini" | "list" | "avatars" | "carousel" | "toggle" | "cycle" }
  *   queue_position     { position: "left" | "right" | "top" | "bottom" | "flip" }
  *   queue_board        { show: true | false | "toggle" }  tablero con TODA la fila (páginas, se oculta solo)
  *                      lado de la columna / franja mini arriba o abajo ("flip" voltea lo visible)
@@ -400,7 +400,7 @@ async function handleQueue(overlayToken: string, action: string, body: Record<st
       }
       case "queue_view": {
         const view = String(body.view ?? "toggle");
-        if (!["off", "mini", "list", "avatars", "toggle", "cycle"].includes(view)) {
+        if (!["off", "mini", "list", "avatars", "carousel", "toggle", "cycle"].includes(view)) {
           return NextResponse.json({ error: "view: off | mini | list | avatars | toggle | cycle" }, { status: 400 });
         }
         result = { view: await setQueueView(overlayToken, view as "off") };

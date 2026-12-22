@@ -407,9 +407,12 @@ export async function getOverlayOrderQueue(
     total: rows.length,
     vipCount: rows.filter((row) => row.vip).length,
     announce: control.announce,
-    // Toda la fila solo mientras el tablero está en pantalla (no engorda el estado).
+    // Toda la fila solo mientras el tablero está en pantalla o con el carrusel (no engorda el estado).
     board: boardActive(control.board) ? control.board : null,
-    full: boardActive(control.board) ? rows.slice(0, LIVE_OVERLAY_QUEUE_BOARD_MAX).map(toItem) : [],
+    full:
+      boardActive(control.board) || control.view === "carousel"
+        ? rows.slice(0, LIVE_OVERLAY_QUEUE_BOARD_MAX).map(toItem)
+        : [],
     shoutouts: recentShoutouts(control.shoutouts),
     rankMoments: recentRankMoments(control.rankMoments),
   };
@@ -471,6 +474,14 @@ export async function dispatchCurrentOrder(token: string, expect: Expect = {}, b
     },
   });
   if (written.count === 0) throw new OrderQueueError("La fila cambió: revisa quién sigue", 409);
+
+  // Sus demás órdenes se quedan en SU lugar (dueño 2026-12-22): sin esto, al despachar la primera, el lugar de la persona
+  // pasaba a ser la hora de su siguiente compra y alguien que compró en medio se le metía entre sus órdenes.
+  const group = queueGroups(rows)[0];
+  const rest = group && group.rows[0]?.id === head.id ? group.rows.slice(1).map((row) => row.id) : [];
+  if (rest.length) {
+    await prisma.liveStreamOrder.updateMany({ where: { id: { in: rest }, status: "PENDING" }, data: { queueKey: group.key } });
+  }
 
   const following = rows[1];
   const turn = following ? makeAnnounce("turn", following) : null;
@@ -602,14 +613,15 @@ export async function announceQueue(token: string, kind: "turn" | "next" | "hit"
 
 /**
  * Vista de la fila en el overlay:
- *   "off" | "mini" | "list" | "avatars" → esa vista
+ *   "off" | "mini" | "list" | "avatars" | "carousel" → esa vista
  *   "toggle" → oculta / vuelve a la última visible
- *   "cycle"  → mini → lista → avatares → mini (y la prende si estaba oculta)
+ *   "cycle"  → mini → lista → avatares → carrusel → mini (y la prende si estaba oculta)
  */
 const QUEUE_VIEW_CYCLE: Record<Exclude<LiveOverlayQueueView, "off">, Exclude<LiveOverlayQueueView, "off">> = {
   mini: "list",
   list: "avatars",
-  avatars: "mini",
+  avatars: "carousel",
+  carousel: "mini",
 };
 
 export async function setQueueView(token: string, view: LiveOverlayQueueView | "toggle" | "cycle") {

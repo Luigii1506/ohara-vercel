@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { berriesToMxn, formatBerries } from "@/lib/berries/rules";
 import type { OwnerRedemption, RewardRow } from "@/lib/berries/rewards";
-import type { OwnerLinkRequest } from "@/lib/profile/link";
+import type { OwnerLinkedAccount, OwnerLinkRequest } from "@/lib/profile/link";
 import { customerHref } from "@/lib/customers/links";
 import {
   StudioBadge,
@@ -105,11 +105,19 @@ function LinksView() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [filter, setFilter] = useState<LinkFilter>("pending");
+  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
+  // «Vinculadas» = TODAS las personas con cuenta de Ohara y de Palmstreet (por /perfil o unidas a mano en Clientes).
+  const [accounts, setAccounts] = useState<OwnerLinkedAccount[] | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setRows((await api<{ requests: OwnerLinkRequest[] }>("/api/admin/berries?view=links")).requests);
+      const [links, linked] = await Promise.all([
+        api<{ requests: OwnerLinkRequest[] }>("/api/admin/berries?view=links"),
+        api<{ accounts: OwnerLinkedAccount[] }>("/api/admin/berries?view=linked"),
+      ]);
+      setRows(links.requests);
+      setAccounts(linked.accounts);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo cargar");
@@ -133,23 +141,33 @@ function LinksView() {
     }
   };
 
-  const count = (f: LinkFilter) => (rows ?? []).filter((r) => linkStage(r) === f).length;
-  const shown = (rows ?? []).filter((r) => linkStage(r) === filter);
+  const q = query.trim().replace(/^@+/, "").toLowerCase();
+  const hit = (...texts: (string | null | undefined)[]) => !q || texts.some((t) => (t ?? "").toLowerCase().includes(q));
+  const count = (f: LinkFilter) => (f === "linked" ? accounts?.length ?? 0 : (rows ?? []).filter((r) => linkStage(r) === f).length);
+  const shown = (rows ?? []).filter((r) => linkStage(r) === filter && hit(r.web.name, r.web.email, r.palmstreet.username));
+  const shownAccounts = (accounts ?? []).filter((a) =>
+    hit(a.name, ...a.web.flatMap((w) => [w.name, w.email]), ...a.palmstreet.map((p) => p.username)),
+  );
 
   return (
     <>
       <StudioToolbar
         left={
-          <StudioChips
-            label="Filtrar pedidos de vincular"
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "pending", label: "Pendientes", count: count("pending") },
-              { value: "linked", label: "Vinculadas", count: count("linked") },
-              { value: "closed", label: "Canceladas", count: count("closed") },
-            ]}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-full sm:w-64">
+              <StudioSearchInput value={query} onChange={setQuery} placeholder="Buscar nombre, correo o @usuario" />
+            </div>
+            <StudioChips
+              label="Filtrar vincular"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "pending", label: "Pendientes", count: count("pending") },
+                { value: "linked", label: "Vinculadas", count: count("linked") },
+                { value: "closed", label: "Canceladas", count: count("closed") },
+              ]}
+            />
+          </div>
         }
         right={
           <StudioIconButton aria-label="Refrescar" onClick={() => void load()}>
@@ -169,7 +187,9 @@ function LinksView() {
           cuentas pedían la misma de Palmstreet, se les quita el código. Acepta solo si sabes que es esa persona.
         </p>
       ) : null}
-      {rows && !shown.length ? (
+      {filter === "linked" ? (
+        <LinkedAccountsTable accounts={accounts ? shownAccounts : null} searching={Boolean(q)} />
+      ) : rows && !shown.length ? (
         <StudioCard>
           <StudioEmpty
             icon={Link2}
@@ -255,6 +275,99 @@ function LinksView() {
         </StudioCard>
       )}
     </>
+  );
+}
+
+function LinkedAccountsTable({ accounts, searching }: { accounts: OwnerLinkedAccount[] | null; searching: boolean }) {
+  if (!accounts) {
+    return (
+      <StudioCard>
+        <div className="h-40 animate-pulse bg-st-muted/50" />
+      </StudioCard>
+    );
+  }
+  if (!accounts.length) {
+    return (
+      <StudioCard>
+        <StudioEmpty icon={Link2} title={searching ? "Nadie con esa búsqueda" : "Nadie vinculado todavía"} />
+      </StudioCard>
+    );
+  }
+  return (
+    <StudioTable minWidth={900}>
+      <thead>
+        <tr>
+          <th className={STUDIO_TH}>Persona</th>
+          <th className={STUDIO_TH}>Cuentas de Ohara</th>
+          <th className={STUDIO_TH}>Cuentas de Palmstreet</th>
+          <th className={STUDIO_TH}>Cómo se vinculó</th>
+          <th className={STUDIO_TH}>Bono +200</th>
+        </tr>
+      </thead>
+      <tbody>
+        {accounts.map((a) => {
+          const total = a.web.length + a.palmstreet.length;
+          return (
+            <tr key={a.customerId} className={cn(STUDIO_TR, "align-top")}>
+              <td className={STUDIO_TD}>
+                <div className="flex flex-col items-start gap-1">
+                  <Link href={customerHref(a.customerId)} className="font-medium text-st-ink hover:underline">
+                    {a.name}
+                  </Link>
+                  {total > 2 ? <StudioBadge tone="info">{total} cuentas unidas</StudioBadge> : null}
+                  {a.guests ? (
+                    <span className="text-[11px] text-st-subtle">
+                      + {a.guests === 1 ? "1 navegador" : `${a.guests} navegadores`} de carpeta
+                    </span>
+                  ) : null}
+                </div>
+              </td>
+              <td className={STUDIO_TD}>
+                <ul className="flex flex-col gap-2">
+                  {a.web.map((w) => (
+                    <li key={w.userId} className="flex min-w-0 items-center gap-2.5">
+                      <Avatar url={w.image} name={w.name ?? "?"} />
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate text-st-ink">{w.name ?? "Sin nombre"}</span>
+                        {w.email ? <span className="truncate text-xs text-st-subtle">{w.email}</span> : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </td>
+              <td className={STUDIO_TD}>
+                <ul className="flex flex-col gap-2">
+                  {a.palmstreet.map((p) => (
+                    <li key={p.viewerKey} className="flex min-w-0 items-center gap-2.5">
+                      <Avatar url={p.avatarUrl} name={p.username} />
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate font-medium text-st-ink">@{p.username}</span>
+                        {p.byName ? <span className="text-[11px] text-st-subtle">Solo por nombre (compras viejas)</span> : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </td>
+              <td className={cn(STUDIO_TD, "whitespace-nowrap text-st-subtle")}>
+                {a.via.kind === "perfil" ? (
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-st-text">Pidió en /perfil</span>
+                    {a.via.at ? <span className="text-[11px]">{shortDate(a.via.at)}</span> : null}
+                  </div>
+                ) : (
+                  <span>Unida a mano (Clientes)</span>
+                )}
+              </td>
+              <td className={STUDIO_TD}>
+                <StudioBadge tone={a.bonusClaimed ? "success" : "warning"} dot>
+                  {a.bonusClaimed ? "Reclamado" : "Por reclamar"}
+                </StudioBadge>
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </StudioTable>
   );
 }
 

@@ -12,11 +12,11 @@ import {
   saveReward,
   setRewardActive,
 } from "@/lib/berries/rewards";
-import { approveLinkRequest, LinkError, ownerLinkRequests, rejectLinkRequest } from "@/lib/profile/link";
+import { approveLinkRequest, LinkError, ownerLinkedAccounts, ownerLinkRequests, rejectLinkRequest } from "@/lib/profile/link";
 
 /**
  * Studio → Berries (solo ADMIN, lo cuida middleware.ts).
- *   GET ?view=redemptions | rewards | balances | links
+ *   GET ?view=redemptions | rewards | balances | links | linked
  *   POST op: save_reward | toggle_reward | delete_reward | cancel_redemption | adjust | link_approve | link_reject
  */
 
@@ -33,6 +33,7 @@ export async function GET(request: NextRequest) {
     if (view === "rewards") return NextResponse.json({ rewards: await listRewards({ all: true }) }, { headers: NO_STORE });
     if (view === "balances") return NextResponse.json(await berryBalances(), { headers: NO_STORE });
     if (view === "links") return NextResponse.json({ requests: await ownerLinkRequests() }, { headers: NO_STORE });
+    if (view === "linked") return NextResponse.json({ accounts: await ownerLinkedAccounts() }, { headers: NO_STORE });
     return NextResponse.json({ redemptions: await ownerRedemptions(180) }, { headers: NO_STORE });
   } catch (error) {
     return fail(error);

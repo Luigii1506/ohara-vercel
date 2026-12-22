@@ -108,7 +108,7 @@ export type Order = {
 export type QueueInfo = {
   liveId: string | null;
   total: number;
-  view: "off" | "mini" | "list" | "avatars" | null;
+  view: "off" | "mini" | "list" | "avatars" | "carousel" | null;
   /** Lado de la columna (lista / avatares) en el overlay. */
   side?: "left" | "right";
   /** Franja mini arriba o abajo. */

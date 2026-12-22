@@ -666,7 +666,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (despachada) / `REJECTED`. Se despacha POR ORDEN COMPLETA (`queue_dispatch`), aunque el
   producto diga "(3 Sobres)". Orden (dueño 2026-12-21): **Rey de los Piratas → Yonko → VIP → los demás**
   (Rey/Yonko = ranking de la semana pasada, `getQueueRankMatcher` con `getRankingSeats`, todas sus cuentas unidas; cada
-  nivel con su color en el overlay: Rey rojo ☠️, Yonko cian ⚔️, VIP amarillo 👑; «se adelanta» con su título). **Por persona** (dueño 2026-12-22): TODAS las órdenes de un comprador van juntas, en el orden en que compró (`queueGroups`; misma persona = `queueBuyerKey`: userId o usuario); la persona toma el lugar de su primera orden o el que le diste a mano (la menor de sus `queueKey`), una compra nueva se forma detrás de las suyas y arrastrar una orden mueve a la persona completa (`moveQueueOrder` pone la misma `queueKey` a todas; el panel nunca la deja a la mitad de otra persona). VIP (tabla `LiveStreamVip`, `lib/live-stream/vips.ts`:
+  nivel con su color en el overlay: Rey rojo ☠️, Yonko cian ⚔️, VIP amarillo 👑; «se adelanta» con su título). **Por persona** (dueño 2026-12-22): TODAS las órdenes de un comprador van juntas, en el orden en que compró (`queueGroups`; misma persona = `queueBuyerKey`: userId o usuario); la persona toma el lugar de su primera orden o el que le diste a mano (la menor de sus `queueKey`), una compra nueva se forma detrás de las suyas y arrastrar una orden mueve a la persona completa (`moveQueueOrder` pone la misma `queueKey` a todas; el panel nunca la deja a la mitad de otra persona). Despachar sigue siendo UNA orden a la vez; al despachar la primera de alguien, sus demás quedan con la `queueKey` de su lugar (`dispatchCurrentOrder`): nadie se mete entre sus órdenes. VIP (tabla `LiveStreamVip`, `lib/live-stream/vips.ts`:
   suscriptores de Palmstreet, por `userId` o nombre, `until` para cancelados con acceso; se
   agregan/quitan desde el panel: 👑 VIPs o la corona de una orden; quien se suscribe en el live
   entra solo por el aviso oficial `seller_subscription_created` de `live_show_system_uid` con
@@ -677,7 +677,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (`BLIND_DISPATCH_GAP_MS`: doble pisotón); el teclado y el panel mandan `orderId` y no les aplica;
   arrastrar en el panel (`queue_move`, dnd-kit) fija `queueKey` entre los vecinos y
   `queue_reset_order` vuelve al automático. En el overlay: franja mini (arriba/abajo), lista con nombres o solo
-  avatares (columna izquierda/derecha; los contadores van al otro lado), tablero "fila
+  avatares (columna izquierda/derecha; los contadores van al otro lado), **carrusel** (dueño 2026-12-22: franja hasta arriba de la zona segura, 3 primeros fijos + TODA la demás fila corriendo de derecha a izquierda con su número; `QueueCarousel`, movimiento por cuadro sin reiniciarse al cambiar la fila; con esa vista `full` trae toda la fila), tablero "fila
   completa" (`queue_board`: toda la fila en páginas de 16, se oculta solo) + avisos
   (`components/live-overlay/scenes/OrderQueue.tsx`); vista, posición, último aviso y deshacer
   viven en `LiveOverlayState.orderQueue`. Teclado: acciones `queue_*` de `/api/live/device`

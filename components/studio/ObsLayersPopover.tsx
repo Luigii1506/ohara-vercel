@@ -39,6 +39,7 @@ const QUEUE_VIEWS = [
   { value: "mini", label: "Mini" },
   { value: "list", label: "Lista" },
   { value: "avatars", label: "Avatares" },
+  { value: "carousel", label: "Carrusel" },
 ] as const;
 
 function SwitchRow({
@@ -242,7 +243,8 @@ export default function ObsLayersPopover({
                   Fila de compras
                 </span>
                 <div className="flex items-center gap-1">
-                  {queueView !== "off" ? (
+                  {/* El carrusel siempre va hasta arriba: no tiene lado. */}
+                  {queueView !== "off" && queueView !== "carousel" ? (
                     <StudioIconButton
                       label={`Posición: ${position.label}. Cambiar lado`}
                       title={`${position.label} · cambiar lado`}

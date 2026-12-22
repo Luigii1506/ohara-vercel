@@ -81,11 +81,15 @@ import {
   cardFilterChips,
   useCardQuick,
   clearCardFilters,
+  restoreCardFilters,
+  snapshotCardFilters,
+  type CardFilterSnapshot,
   countCardFilters,
   type CardFilterValues,
 } from "@/components/oh/cardFilters";
 import { CardTile, versionTag } from "@/components/card-list/CardTile";
 import { CardsMobileBar } from "@/components/card-list/CardsMobileBar";
+import { UndoNotice } from "@/components/oh/UndoNotice";
 import { standardStatus } from "@/lib/cards/legality";
 import CardPreviewDialog from "@/components/deckbuilder/CardPreviewDialog";
 import VirtualizedCardGrid from "@/components/VirtualizedCardGrid";
@@ -189,6 +193,30 @@ type CardListClientProps = {
   initialData: CardsPage;
   initialFilters: CardsFilters;
 };
+
+
+/** Firma de «sin ningún filtro» (lo que deja «Limpiar»): si cambia, el «Deshacer» ya no aplica. */
+const EMPTY_FILTER_SIGNATURE = JSON.stringify([
+  {
+    colors: [],
+    colorsAll: false,
+    rarities: [],
+    categories: [],
+    counter: "",
+    trigger: "",
+    effects: [],
+    types: [],
+    sets: [],
+    costs: [],
+    power: [],
+    attributes: [],
+    altArts: [],
+    codes: [],
+    blocks: [],
+    legal: false,
+  } satisfies CardFilterSnapshot,
+  false,
+]);
 
 const CardListClient = ({
   initialData,
@@ -473,6 +501,8 @@ const CardListClient = ({
   const quickHiddenAtRef = useRef(80);
   /** Dónde empiezan las cartas dentro del scroll (para la cuadrícula virtual del celular). */
   const [listOffset, setListOffset] = useState(0);
+  /** Lo que había antes de «Limpiar» (para «Deshacer»). */
+  const [undoClear, setUndoClear] = useState<{ id: number; snapshot: CardFilterSnapshot; baseOnly: boolean } | null>(null);
   const [isProVersion, setIsProVersion] = useState(false);
   const [showLargeImage, setShowLargeImage] = useState(false);
   const [alternatesCards, setAlternatesCards] = useState<
@@ -1524,9 +1554,26 @@ const CardListClient = ({
   const mobileScrolled = titleHidden && !isDesktop;
   const fullFilterCount = countCardFilters(cardFilterValues) - (standardLegalOnly ? 1 : 0);
   const anyFilter = countCardFilters(cardFilterValues) > 0 || showOnlyBaseCards;
+  // «Limpiar» con «Deshacer» (dueño 2026-12-22): antes de borrar se guarda la foto de los filtros; el aviso se va solo,
+  // o en cuanto se cambia otro filtro (deshacer ya pisaría lo nuevo).
+  const filterSignature = JSON.stringify([snapshotCardFilters(cardFilterValues), showOnlyBaseCards]);
+  const filtersEmpty = filterSignature === EMPTY_FILTER_SIGNATURE;
+  useEffect(() => {
+    if (undoClear && !filtersEmpty) setUndoClear(null);
+  }, [undoClear, filtersEmpty]);
   const clearEverything = () => {
+    if (!anyFilter) return;
+    const snapshot = snapshotCardFilters(cardFilterValues);
+    const baseOnly = showOnlyBaseCards;
     clearCardFilters(cardFilterValues);
     setShowOnlyBaseCards(false);
+    setUndoClear((prev) => ({ id: (prev?.id ?? 0) + 1, snapshot, baseOnly }));
+  };
+  const undoClearFilters = () => {
+    if (!undoClear) return;
+    restoreCardFilters(cardFilterValues, undoClear.snapshot);
+    setShowOnlyBaseCards(undoClear.baseOnly);
+    setUndoClear(null);
   };
 
   const hasPreviousCard = currentCardIndex > 0;
@@ -1763,6 +1810,12 @@ const CardListClient = ({
           }
         >
           {showFab && isDesktop && <FAB onClick={handleScrollToTop} />}
+          <UndoNotice
+            notice={undoClear ? { id: undoClear.id, message: "Filtros borrados" } : null}
+            onUndo={undoClearFilters}
+            onDismiss={() => setUndoClear(null)}
+            className={mobileScrolled ? "bottom-[calc(var(--oh-tabbar-h,64px)+env(safe-area-inset-bottom)+96px)]" : undefined}
+          />
           <CardsMobileBar
             visible={mobileScrolled}
             canClear={anyFilter}

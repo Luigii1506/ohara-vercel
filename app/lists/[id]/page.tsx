@@ -646,7 +646,8 @@ const ListDetailPage = () => {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [list, currentPage]);
+    // navigationFunctions llega DESPUÉS de montar la carpeta: sin él aquí, las flechas no servían hasta cambiar de página.
+  }, [list, currentPage, navigationFunctions]);
 
   // Swipe detection functions
   const handleTouchStart = (e: React.TouchEvent) => {

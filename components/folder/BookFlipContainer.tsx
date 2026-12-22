@@ -294,18 +294,18 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
     }
   }, [currentPage, isResizing]);
 
+  // Lo que se expone llama SIEMPRE a la versión más nueva (celular/escritorio cambia con el tamaño). Antes se daban las
+  // funciones del primer render y solo si el libro ya existía: las flechas del teclado no servían al entrar a la carpeta.
+  const navRef = useRef({ next: navigateNext, prev: navigatePrev });
+  navRef.current = { next: navigateNext, prev: navigatePrev };
+
   // Effect to expose navigation functions
   useEffect(() => {
-    if (!bookRef.current || !onNavigationReady) return;
-
-    const flipBook = bookRef.current;
-
-    const navigation = {
-      flipNext: navigateNext,
-      flipPrev: navigatePrev,
-    };
-
-    onNavigationReady(navigation);
+    if (!onNavigationReady) return;
+    onNavigationReady({
+      flipNext: () => navRef.current.next(),
+      flipPrev: () => navRef.current.prev(),
+    });
   }, [onNavigationReady]);
 
   // Effect to handle non-passive touch events on interceptor

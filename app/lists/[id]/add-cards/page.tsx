@@ -1276,7 +1276,7 @@ const AddCardsPage = () => {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [list, currentPage, existingCards, pendingChanges]);
+  }, [list, currentPage, existingCards, pendingChanges, navigationFunctions]);
 
   // Swipe detection functions (same logic as page.tsx)
   const handleTouchStart = (e: React.TouchEvent) => {

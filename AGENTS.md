@@ -438,6 +438,8 @@ los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «
   diario +10 con bono a los 3/7/14/30 días, escribir en el chat de un live +15 con bono a 3/5/10 lives seguidos (desde el
   21 dic; lives con < 10 mensajes no cuentan). Diario y lives SOLO con Palmstreet vinculado. Se sincroniza al abrir el perfil
   (`getMyProfile`, `GET /api/perfil`; `POST` ops `find | link | link_cancel | daily | address | avatar | redeem`).
+- **Modo incógnito** (dueño 2026-12-21): el dinero del perfil («Gastado» y el monto de cada compra) sale tapado «$ ••••»
+  hasta tocar el ojo (o un monto tapado); no se guarda: al volver a abrir, tapado otra vez. El valor de las cartas sí se ve.
 - Lo que el perfil NO enseña: notas del dueño ni el perfil de Muse («carrilla», «no tocar»). Foto: la de Google o la de
   Palmstreet (`Customer.avatarUrl`).
 - **Canje** (`/canje`, público; `lib/berries/rewards.ts`, `BerryReward` + `BerryRedemption`; menú More → Canje de Berries y

@@ -666,7 +666,7 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   (despachada) / `REJECTED`. Se despacha POR ORDEN COMPLETA (`queue_dispatch`), aunque el
   producto diga "(3 Sobres)". Orden (dueño 2026-12-21): **Rey de los Piratas → Yonko → VIP → los demás**
   (Rey/Yonko = ranking de la semana pasada, `getQueueRankMatcher` con `getRankingSeats`, todas sus cuentas unidas; cada
-  nivel con su color en el overlay: Rey rojo ☠️, Yonko cian ⚔️, VIP amarillo 👑; «se adelanta» con su título). VIP (tabla `LiveStreamVip`, `lib/live-stream/vips.ts`:
+  nivel con su color en el overlay: Rey rojo ☠️, Yonko cian ⚔️, VIP amarillo 👑; «se adelanta» con su título). **Por persona** (dueño 2026-12-22): TODAS las órdenes de un comprador van juntas, en el orden en que compró (`queueGroups`; misma persona = `queueBuyerKey`: userId o usuario); la persona toma el lugar de su primera orden o el que le diste a mano (la menor de sus `queueKey`), una compra nueva se forma detrás de las suyas y arrastrar una orden mueve a la persona completa (`moveQueueOrder` pone la misma `queueKey` a todas; el panel nunca la deja a la mitad de otra persona). VIP (tabla `LiveStreamVip`, `lib/live-stream/vips.ts`:
   suscriptores de Palmstreet, por `userId` o nombre, `until` para cancelados con acceso; se
   agregan/quitan desde el panel: 👑 VIPs o la corona de una orden; quien se suscribe en el live
   entra solo por el aviso oficial `seller_subscription_created` de `live_show_system_uid` con

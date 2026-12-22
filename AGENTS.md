@@ -462,7 +462,7 @@ los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «
   (`/studio/berries/vincular`, dueño 2026-12-21: «aceptarles como admin sin que tengan que esperar al live»): pedidos de
   /perfil (cuenta de Ohara con nombre y correo → @ de Palmstreet, «otras N cuentas también la piden»); «Aceptar» =
   `op: link_approve` → `approveLinkRequest` (mismo `completeLink` que el `!cuenta`: une, bono +200, quita a los demás; un
-  código vencido también se acepta) · «Rechazar» = `link_reject` (CANCELLED). Sin franja en el overlay.
+  código vencido también se acepta) · «Rechazar» = `link_reject` (CANCELLED). Pestaña «Vinculadas» = TODAS las personas con cuenta web + Palmstreet (también las unidas a mano en Clientes) con todas sus cuentas (`ownerLinkedAccounts`, `GET ?view=linked`), cómo se vinculó y si ya reclamó el bono. Sin franja en el overlay.
 - **Ficha del cliente** (Studio → Clientes): tarjeta «Berries» de solo lectura (saldo, en camino, últimos movimientos).
 - **Overlay**: al vincular con `!cuenta` sale una franja chica «🔗 ¡Cuenta vinculada! @x +200 ฿» (`announceShoutout`
   `kind: "link"` → `LinkBanner` en `scenes/OrderQueue.tsx`, en cola con los agradecimientos).

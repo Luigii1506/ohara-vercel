@@ -312,3 +312,92 @@ async function linkAccounts(userId: number, ps: { viewerKey: string; username: s
   // El bono de vincular (LINK_BONUS) NO se da aquí: lo reclama en /perfil (dueño 2026-12-21, `claimLinkBonus`).
   return customerId;
 }
+
+// ─── Studio → Berries → Vincular → «Vinculadas» (dueño 2026-12-21: «quiero poder ver todas, con sus multicuentas») ───
+
+export type OwnerLinkedAccount = {
+  customerId: number;
+  name: string;
+  /** Cuentas web (Google/Discord) unidas a esta persona. */
+  web: { userId: number; name: string | null; email: string | null; image: string | null }[];
+  /** TODAS sus cuentas de Palmstreet (`byName` = la vieja guardada solo con su usuario). */
+  palmstreet: { viewerKey: string; username: string; avatarUrl: string | null; byName: boolean }[];
+  /** Llaves de invitado de carpeta (compras sin cuenta desde un navegador). */
+  guests: number;
+  /** Cómo quedó: pidió en /perfil (y cuándo se vinculó) o el dueño la unió a mano en Clientes. */
+  via: { kind: "perfil"; at: string | null } | { kind: "manual" };
+  /** ¿Ya reclamó el bono de vincular? */
+  bonusClaimed: boolean;
+};
+
+/** Toda persona (cliente) que tiene cuenta web Y de Palmstreet, venga de donde venga la unión. */
+export async function ownerLinkedAccounts(): Promise<OwnerLinkedAccount[]> {
+  const webIds = await prisma.customerIdentity.findMany({ where: { key: { startsWith: "u:" } }, select: { customerId: true } });
+  const candidates = Array.from(new Set(webIds.map((w) => w.customerId)));
+  if (!candidates.length) return [];
+  const identities = await prisma.customerIdentity.findMany({
+    where: { customerId: { in: candidates } },
+    select: { customerId: true, key: true, label: true },
+  });
+  const byCustomer = new Map<number, { key: string; label: string }[]>();
+  for (const identity of identities) {
+    const list = byCustomer.get(identity.customerId) ?? [];
+    list.push(identity);
+    byCustomer.set(identity.customerId, list);
+  }
+  const linked = candidates.filter((id) => (byCustomer.get(id) ?? []).some((i) => i.key.startsWith("ps:")));
+  if (!linked.length) return [];
+
+  const userIds = identities.filter((i) => linked.includes(i.customerId) && i.key.startsWith("u:")).map((i) => Number(i.key.slice(2)));
+  const viewerKeys = identities.filter((i) => linked.includes(i.customerId) && i.key.startsWith("ps:")).map((i) => i.key.slice(3));
+  const [customers, users, viewers, requests, bonuses] = await Promise.all([
+    prisma.customer.findMany({ where: { id: { in: linked } }, select: { id: true, name: true, avatarUrl: true } }),
+    prisma.user.findMany({ where: { id: { in: userIds.filter(Number.isFinite) } }, select: { id: true, name: true, email: true, image: true } }),
+    prisma.liveViewer.findMany({ where: { platform: PALMSTREET, viewerKey: { in: viewerKeys } }, select: { viewerKey: true, avatarUrl: true } }),
+    prisma.accountLinkRequest.findMany({
+      where: { status: "LINKED", userId: { in: userIds.filter(Number.isFinite) } },
+      select: { userId: true, linkedAt: true },
+      orderBy: { id: "desc" },
+    }),
+    prisma.berryEntry.findMany({ where: { customerId: { in: linked }, kind: "link" }, select: { customerId: true } }),
+  ]);
+  const customerById = new Map(customers.map((c) => [c.id, c]));
+  const userById = new Map(users.map((u) => [u.id, u]));
+  const avatarByKey = new Map(viewers.map((v) => [v.viewerKey, v.avatarUrl]));
+  const claimed = new Set(bonuses.map((b) => b.customerId));
+
+  return linked
+    .map((customerId): OwnerLinkedAccount => {
+      const list = byCustomer.get(customerId) ?? [];
+      const web = list
+        .filter((i) => i.key.startsWith("u:"))
+        .map((i) => {
+          const userId = Number(i.key.slice(2));
+          const user = userById.get(userId);
+          return { userId, name: user?.name ?? i.label ?? null, email: user?.email ?? null, image: user?.image ?? null };
+        });
+      const palmstreet = list
+        .filter((i) => i.key.startsWith("ps:"))
+        .map((i) => {
+          const viewerKey = i.key.slice(3);
+          return { viewerKey, username: i.label.replace(/^@+/, ""), avatarUrl: avatarByKey.get(viewerKey) ?? null, byName: viewerKey.startsWith("name:") };
+        })
+        // Primero la de id (la de verdad), luego las guardadas solo con nombre.
+        .sort((a, b) => Number(a.byName) - Number(b.byName));
+      const request = requests.find((r) => web.some((w) => w.userId === r.userId));
+      const customer = customerById.get(customerId);
+      return {
+        customerId,
+        name: customer?.name ?? palmstreet[0]?.username ?? "Cliente",
+        web,
+        palmstreet,
+        guests: list.filter((i) => i.key.startsWith("g:")).length,
+        via: request ? { kind: "perfil", at: request.linkedAt?.toISOString() ?? null } : { kind: "manual" },
+        bonusClaimed: claimed.has(customerId),
+      };
+    })
+    .sort((a, b) => {
+      const at = (x: OwnerLinkedAccount) => (x.via.kind === "perfil" && x.via.at ? Date.parse(x.via.at) : 0);
+      return at(b) - at(a) || a.name.localeCompare(b.name, "es");
+    });
+}

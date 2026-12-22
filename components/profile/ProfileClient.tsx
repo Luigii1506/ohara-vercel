@@ -11,6 +11,8 @@ import {
   Clock,
   Copy,
   Crown,
+  Eye,
+  EyeOff,
   Flame,
   ImagePlus,
   Link2,
@@ -157,6 +159,9 @@ export default function ProfileClient() {
   const [help, setHelp] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [party, setParty] = useState<Celebration | null>(null);
+  // Modo incógnito (dueño 2026-12-21): el dinero (gastado y cada compra) sale tapado hasta tocar el ojo. Cada vez que
+  // se abre la página vuelve a estar tapado (no se guarda), por si alguien ve la pantalla.
+  const [showMoney, setShowMoney] = useState(false);
   const wasPending = useRef(false);
 
   const celebrate = useCallback((title: string, amount: number | null) => {
@@ -268,7 +273,7 @@ export default function ProfileClient() {
                     node: (
                       <section aria-labelledby="numeros-title">
                         <SectionHead id="numeros-title" title="Tus números" subtitle="Desde que llegaste a Ohara. Solo tú los ves." />
-                        <Numbers profile={profile} />
+                        <Numbers profile={profile} showMoney={showMoney} onToggleMoney={() => setShowMoney((v) => !v)} />
                       </section>
                     ),
                   }
@@ -294,7 +299,7 @@ export default function ProfileClient() {
                         {profile.recent.length ? (
                           <section aria-labelledby="compras-title">
                             <SectionHead id="compras-title" title="Tus compras" subtitle="Live, Mystery y carpetas." />
-                            <Recent items={profile.recent} />
+                            <Recent items={profile.recent} showMoney={showMoney} onShowMoney={() => setShowMoney(true)} />
                           </section>
                         ) : null}
                         {profile.berries.moves.length ? (
@@ -1067,12 +1072,34 @@ function EarnGrid({ profile, onAddress }: { profile: MyProfile; onAddress: () =>
 
 // ─── Números, cartas, compras, movimientos ────────────────────────────────
 
-function Numbers({ profile }: { profile: MyProfile }) {
+/** Dinero tapado: «$ ••••» (mismo ancho siempre, no deja adivinar la cifra). */
+const HIDDEN_MONEY = "$ ••••";
+
+function MoneyToggle({ shown, onToggle, className }: { shown: boolean; onToggle: () => void; className?: string }) {
+  const Icon = shown ? EyeOff : Eye;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={shown}
+      aria-label={shown ? "Ocultar el dinero" : "Ver el dinero"}
+      title={shown ? "Ocultar el dinero" : "Ver el dinero"}
+      className={cn(
+        "oh-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-oh-control border border-oh-border-strong bg-oh-surface text-oh-heading outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold",
+        className,
+      )}
+    >
+      <Icon className="h-[18px] w-[18px]" aria-hidden />
+    </button>
+  );
+}
+
+function Numbers({ profile, showMoney, onToggleMoney }: { profile: MyProfile; showMoney: boolean; onToggleMoney: () => void }) {
   const s = profile.stats;
   const [ref, shown] = useReveal<HTMLDivElement>();
   const count = (n: number) => n.toLocaleString("es-MX");
   const items = [
-    { label: "Gastado", n: s.spentMxn, format: mxn, sub: "MXN en total", tone: "gold" as const },
+    { label: "Gastado", n: s.spentMxn, format: mxn, sub: "MXN en total", tone: "gold" as const, money: true },
     { label: "Compras", n: s.orders, format: count },
     { label: "Cartas", n: s.cards, format: count, sub: "Mystery y carpetas" },
     { label: "Mystery", n: s.mysteryPacks, format: count, sub: s.hits ? `${s.hits} ${s.hits === 1 ? "hit" : "hits"}` : "sobres" },
@@ -1088,9 +1115,18 @@ function Numbers({ profile }: { profile: MyProfile }) {
             {item.tone === "gold" ? <span className="h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden /> : null}
             {item.label}
           </span>
-          <span className="truncate text-2xl font-bold tabular-nums text-oh-heading">
-            <CountUpValue value={item.n} active={shown} format={item.format} />
-          </span>
+          {"money" in item ? (
+            <span className="flex min-w-0 items-center justify-between gap-2">
+              <span className="truncate text-2xl font-bold tabular-nums text-oh-heading">
+                {showMoney ? <CountUpValue value={item.n} active={shown} format={item.format} /> : HIDDEN_MONEY}
+              </span>
+              <MoneyToggle shown={showMoney} onToggle={onToggleMoney} />
+            </span>
+          ) : (
+            <span className="truncate text-2xl font-bold tabular-nums text-oh-heading">
+              <CountUpValue value={item.n} active={shown} format={item.format} />
+            </span>
+          )}
           {item.sub ? <span className="text-xs text-oh-subtle">{item.sub}</span> : null}
         </div>
       ))}
@@ -1191,7 +1227,7 @@ function BestCards({ cards }: { cards: MyProfile["best"] }) {
 
 const CHANNEL: Record<MyProfile["recent"][number]["channel"], string> = { stream: "Live", mystery: "Mystery", folder: "Carpeta", reward: "Canje" };
 
-function Recent({ items }: { items: MyProfile["recent"] }) {
+function Recent({ items, showMoney, onShowMoney }: { items: MyProfile["recent"]; showMoney: boolean; onShowMoney: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <ul className="divide-y divide-oh-line/70 overflow-hidden rounded-2xl border border-oh-line bg-oh-surface">
@@ -1213,7 +1249,20 @@ function Recent({ items }: { items: MyProfile["recent"] }) {
               </span>
             </div>
             {item.amountMxn !== null ? (
-              <span className="shrink-0 text-[15px] font-bold tabular-nums text-oh-heading">{mxn(item.amountMxn)}</span>
+              showMoney ? (
+                <span className="shrink-0 text-[15px] font-bold tabular-nums text-oh-heading">{mxn(item.amountMxn)}</span>
+              ) : (
+                // Tapado: tocarlo destapa todo el dinero de la página.
+                <button
+                  type="button"
+                  onClick={onShowMoney}
+                  aria-label="Ver el dinero"
+                  title="Ver el dinero"
+                  className="oh-press shrink-0 rounded-oh-badge px-1.5 py-0.5 text-[15px] font-bold tabular-nums text-oh-subtle outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold"
+                >
+                  {HIDDEN_MONEY}
+                </button>
+              )
             ) : null}
           </li>
         ))}

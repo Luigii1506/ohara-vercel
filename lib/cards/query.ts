@@ -14,6 +14,7 @@ import {
   resolveSearchSetMatch,
   shouldForceEmptyForUnresolvedSetSearch,
 } from "./setSearch";
+import { setIdsForSearchSet } from "@/lib/cards/tcgSetGroups";
 
 type AlternateRelation = {
   id: number;
@@ -344,11 +345,13 @@ const hasAltArtSearch = (filters: CardsFilters) => {
 
 const enrichFiltersWithResolvedSearchSet = async (filters: CardsFilters) => {
   if (typeof filters.searchSetId === "number" && Number.isInteger(filters.searchSetId)) {
+    // El set elegido en el buscador = todo su set de TCGplayer (p. ej. «OP10 Pre-release» junta sus sets de evento).
+    const ids = await setIdsForSearchSet(filters.searchSetId);
     return {
-      resolvedSearchSet: { ids: [filters.searchSetId], exclusive: true },
+      resolvedSearchSet: { ids, exclusive: true },
       enrichedFilters: {
         ...filters,
-        searchSetIds: [filters.searchSetId],
+        searchSetIds: ids,
         searchSetOnly: true,
         searchSetAnyRegion: true,
       },

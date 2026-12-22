@@ -269,6 +269,22 @@ espacio abajo»). Tres piezas; la hoja se guarda en el navegador (`ohara-proxies
   Las imágenes se preparan una vez por carta distinta (`preparePrintImages`, JPEG 744×1044 con la traducción si es
   español) y se reutilizan al volver a generar.
 
+## 🔎 Buscador de cartas: sets como TCGplayer
+
+Dueño 2026-12-22: al escribir «op18» salían OP10/OP11/OP12 Release Event (la búsqueda aceptaba una letra de diferencia)
+y montones de promos sueltas sin código. Ahora las sugerencias (`/api/cards/search-suggestions`, en /card-list, agregar
+cartas a una carpeta y la buylist) son SOLO los sets de TCGplayer (su botón «Set»): boosters, Extra/Premium, mazos de
+inicio, «Release Event Cards» (pre-release) y UNA bolsa de promos (OP-PR), cada una con su código en una etiqueta
+(OP18, ST-01, EB05, OP14-EB04) y su tipo.
+
+- `lib/cards/tcgSetGroups.ts`: cada uno de nuestros ~430 `Set` cae en el set de TCGplayer al que pertenece la MAYORÍA de
+  sus cartas US ligadas (`TcgCatalogProduct.metadata.groupId`). Sin listas a mano: un set nuevo aparece cuando el catálogo
+  se sincroniza y sus cartas se ligan. Caché 1 h.
+- Búsqueda (`rankTcgSetSuggestions`): el código manda («op18» = OP18 y luego su pre-release; números EXACTOS, nunca
+  OP10 por error de dedo); «op1» = OP10–OP18; palabras buscan en el nombre de TCGplayer («romance», «luffy», «promo»).
+- Elegir uno manda el id del set principal como `searchSetId` y el servidor lo expande a TODOS los sets del grupo
+  (`setIdsForSearchSet` en `enrichFiltersWithResolvedSearchSet`, `lib/cards/query.ts`).
+
 ## 🎭 Cameos (`/master-sets`, público)
 
 Cada personaje con todas las cartas donde aparece (cameo en el arte, sus cartas, menciones). Público (sin login):
@@ -1695,7 +1711,10 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   «Filtros» cambia según lo que se ve: arriba (filtros rápidos a la vista) abre «Más filtros» = solo los secundarios; ya
   abajo abre TODOS (y su número cuenta todos menos «Solo legales»). Abajo flota `CardsMobileBar` (marina, encima de las
   pestañas `--oh-tabbar-h`): Limpiar (todo; apagado si no hay nada) · Solo base · Legales (dorados cuando filtran) ·
-  Subir. Cambiar un filtro regresa la lista arriba. El botón de subir (FAB) queda solo en escritorio.
+  Subir. Cambiar un filtro regresa la lista arriba. El botón de subir (FAB) queda solo en escritorio. **«Limpiar» con
+  «Deshacer»** (dueño 2026-12-22; barra de abajo y ✕ de los filtros rápidos): antes de borrar se guarda la foto
+  (`snapshotCardFilters` / `restoreCardFilters` de `cardFilters.tsx`) y sale `UndoNotice` (`components/oh/UndoNotice.tsx`,
+  la pieza estándar de «Deshacer» en la web pública) 8 s; se va también en cuanto se cambia otro filtro.
 - **Filtros de cartas** (`components/oh/cardFilters.tsx`): `CardFiltersPanel` + `CardQuickFilters` + `useCardQuick` + `cardFilterChips` +
   `countCardFilters`/`clearCardFilters`. Lo usan /card-list, /proxies e /intercambios; lo propio de la página
   («Solo cartas base», precio Market/Median) entra con `before`. `FiltersSidebar`/`MobileFiltersDrawer`

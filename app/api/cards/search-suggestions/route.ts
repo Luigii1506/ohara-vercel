@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { rankSetSearchSuggestions } from "@/lib/cards/setSearch";
+import { rankTcgSetSuggestions, TCG_SET_KIND_LABEL, TCG_SET_KIND_LABEL_EN } from "@/lib/cards/tcgSetGroups";
+import { langFromRequest } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -18,15 +19,18 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ suggestions: [] }, { status: 200 });
     }
 
-    const suggestions = await rankSetSearchSuggestions(query, limit);
+    // Solo los sets «como TCGplayer» (boosters, mazos, pre-release, promos…), con su código; ver lib/cards/tcgSetGroups.ts.
+    const suggestions = await rankTcgSetSuggestions(query, limit);
 
     return NextResponse.json(
       {
         suggestions: suggestions.map((item) => ({
-          id: item.id,
-          value: item.title,
-          label: item.title,
+          // El id de nuestro set principal: el servidor lo expande a todo su set de TCGplayer (`setIdsForSearchSet`).
+          id: item.primarySetId,
+          value: item.code ? `${item.code} ${item.name}` : item.name,
+          label: item.name,
           code: item.code,
+          kind: (langFromRequest(req) === "en" ? TCG_SET_KIND_LABEL_EN : TCG_SET_KIND_LABEL)[item.kind],
         })),
       },
       { status: 200 }

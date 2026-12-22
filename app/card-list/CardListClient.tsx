@@ -457,12 +457,22 @@ const CardListClient = ({
     selectedSort === "price_high" || selectedSort === "price_low";
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  // Abierto desde la barra de abajo (celular, al bajar): el panel trae TODOS los filtros, también los de la fila.
+  // Celular, ya abajo: «Filtros» abre el panel con TODOS los filtros, también los de la fila de rápidos.
   const [panelFull, setPanelFull] = useState(false);
   const [showFab, setShowFab] = useState(false);
-  // Título escondido al bajar (con margen para que no parpadee: se esconde pasando 80 px y vuelve casi arriba).
+  // Ya bajó lo bastante para que los filtros rápidos quedaran debajo de la fila fija del buscador (celular: sale la
+  // barra de abajo). Con margen para que no parpadee.
   const [titleHidden, setTitleHidden] = useState(false);
   const titleHiddenRef = useRef(false);
+  // Encabezado DENTRO de la lista (se va con el scroll): banda, fila del buscador (fija) y filtros rápidos.
+  const bandRef = useRef<HTMLDivElement>(null);
+  const searchRowRef = useRef<HTMLDivElement>(null);
+  const quickRef = useRef<HTMLDivElement>(null);
+  const listTopRef = useRef<HTMLDivElement>(null);
+  /** scrollTop en el que los filtros rápidos ya pasaron debajo de la fila fija. */
+  const quickHiddenAtRef = useRef(80);
+  /** Dónde empiezan las cartas dentro del scroll (para la cuadrícula virtual del celular). */
+  const [listOffset, setListOffset] = useState(0);
   const [isProVersion, setIsProVersion] = useState(false);
   const [showLargeImage, setShowLargeImage] = useState(false);
   const [alternatesCards, setAlternatesCards] = useState<
@@ -921,6 +931,25 @@ const CardListClient = ({
   const showFabRef = useRef(false);
   const scrollRafRef = useRef<number | null>(null);
 
+  // Medidas del encabezado (cambian con los filtros elegidos, las pastillas o el ancho): solo al cambiar de tamaño.
+  useEffect(() => {
+    const measure = () => {
+      const row = searchRowRef.current;
+      const quick = quickRef.current;
+      const list = listTopRef.current;
+      if (row && quick) quickHiddenAtRef.current = Math.max(24, quick.offsetTop + quick.offsetHeight - row.offsetHeight);
+      if (list) {
+        const next = list.offsetTop + (parseFloat(getComputedStyle(list).paddingTop) || 0);
+        setListOffset((prev) => (Math.abs(prev - next) < 1 ? prev : next));
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    [bandRef.current, searchRowRef.current, quickRef.current].forEach((el) => el && observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
   const handleScrollToTop = useCallback(() => {
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
     setVisibleCount(SCROLL_RESET_COUNT);
@@ -1135,7 +1164,8 @@ const CardListClient = ({
         setShowSearchChips(false);
       }
 
-      const nextTitleHidden = titleHiddenRef.current ? scrollTop > 8 : scrollTop > 80;
+      const hideAt = quickHiddenAtRef.current;
+      const nextTitleHidden = titleHiddenRef.current ? scrollTop > hideAt - 24 : scrollTop > hideAt;
       if (nextTitleHidden !== titleHiddenRef.current) {
         titleHiddenRef.current = nextTitleHidden;
         setTitleHidden(nextTitleHidden);
@@ -1489,6 +1519,10 @@ const CardListClient = ({
   ];
   // El orden ya no es filtro (tiene su botón): no cuenta, no sale en las pastillas y «Limpiar» no lo toca.
   const activeFilterCount = countCardFilters(cardFilterValues, cardQuick);
+  // Celular, ya bajó: los filtros rápidos se escondieron, así que «Filtros» abre TODOS y cuenta todos (menos «Solo
+  // legales», que tiene su botón en la barra de abajo).
+  const mobileScrolled = titleHidden && !isDesktop;
+  const fullFilterCount = countCardFilters(cardFilterValues) - (standardLegalOnly ? 1 : 0);
   const anyFilter = countCardFilters(cardFilterValues) > 0 || showOnlyBaseCards;
   const clearEverything = () => {
     clearCardFilters(cardFilterValues);
@@ -1502,123 +1536,6 @@ const CardListClient = ({
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-oh-bg">
       {/* Encabezado y filtros */}
       <div className="w-full bg-oh-bg">
-        {/* Encabezado en la banda azul marino (dueño 2026-12-21: «el mismo header azul hermoso que los demás»): título ·
-            dato · una línea. Al bajar se esconde y solo queda el buscador + Filtros (más espacio para las cartas). */}
-        <div
-          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
-            titleHidden ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"
-          }`}
-          aria-hidden={titleHidden || undefined}
-        >
-          <div className="min-h-0 overflow-hidden">
-            <PageBand
-              maxWidth="max-w-none"
-              title="Cartas"
-              description="Todas las cartas de One Piece TCG con sus versiones y su precio."
-              actions={
-                <OhIconButton
-                  tone="onBar"
-                  onClick={() => setShowSearchHelp(true)}
-                  aria-label={t("cardList.search.helpButton")}
-                  title={t("cardList.search.helpButton")}
-                  className="md:hidden"
-                >
-                  <HelpCircle className="h-5 w-5" aria-hidden />
-                </OhIconButton>
-              }
-              meta={
-                <span className="flex items-center gap-2">
-                  {(isFetching || isFetchingNextPage || isCounting || isSyncing) && (
-                    <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
-                  )}
-                  {t("cardList.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
-                  {typeof valueData?.value === "number" && valueData.value > 0 && (
-                    <span className="hidden font-semibold text-oh-on-bar sm:inline">
-                      · {valueData.value.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })}
-                    </span>
-                  )}
-                  {!isOnline && (
-                    <span className="inline-flex items-center gap-1 text-oh-gold">
-                      <WifiOff className="h-3.5 w-3.5" aria-hidden />
-                      Sin conexión
-                    </span>
-                  )}
-                </span>
-              }
-            />
-          </div>
-        </div>
-        {/* Buscador + Filtros (como /lists y /proxies): igual en celular y escritorio; los filtros abren el MISMO panel. */}
-        {/* Celular: al bajar también se esconde (la barra de abajo trae Buscar · Ordenar · Mostrar · Filtros). */}
-        <div
-          className={`grid grid-cols-1 transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none md:grid-rows-[1fr] md:opacity-100 ${
-            titleHidden ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"
-          }`}
-        >
-        <div className={`min-h-0 ${titleHidden ? "overflow-hidden md:overflow-visible" : ""}`}>
-        <div className="flex flex-col border-b border-oh-border px-4 pb-3 pt-4 md:px-8 md:pt-5">
-          {/* Esta fila se queda siempre (también al bajar). Escritorio: buscador · ? · Ordenar · Filtros … vistas a la derecha.
-              Celular (dueño 2026-12-21: «hermoso y sencillo»): solo buscador ancho + Filtros; «Ordenar» va primero en la fila
-              de filtros rápidos y «?» junto al título. */}
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1 md:max-w-xl">
-              <DropdownSearch
-                ref={mobileSearchRef}
-                search={search}
-                setSearch={setSearch}
-                placeholder={`${t("cardList.search.placeholderPrefix")} ${dynamicPlaceholder}`}
-                suggestionsEndpoint="/api/cards/search-suggestions"
-                onSuggestionSelect={(suggestion) => handleSearchSuggestionSelect(suggestion.id)}
-                onSearchInputChange={handleSearchInputChange}
-              />
-            </div>
-            <OhIconButton
-              onClick={() => setShowSearchHelp(true)}
-              aria-label={t("cardList.search.helpButton")}
-              title={t("cardList.search.helpButton")}
-              className="hidden h-12 w-12 md:inline-flex"
-            >
-              <HelpCircle className="h-5 w-5" aria-hidden />
-            </OhIconButton>
-            <SortButton
-              options={sortChoices}
-              value={selectedSort || "default"}
-              defaultValue="default"
-              onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
-            />
-            <FiltersButton
-              count={activeFilterCount}
-              onClick={() => {
-                setPanelFull(false);
-                setIsModalOpen(true);
-              }}
-              label="Más filtros"
-            />
-            <OhSegmented
-              ariaLabel={t("view.title")}
-              className="ml-auto hidden shrink-0 md:inline-flex"
-              value={viewSelected}
-              onChange={setViewSelected}
-              options={[
-                { value: "list", label: t("view.images") },
-                { value: "alternate", label: t("view.alternates") },
-                { value: "text", label: t("view.description") },
-              ]}
-            />
-          </div>
-          <CardQuickFilters
-            filters={cardFilterValues}
-            canClear={anyFilter}
-            onClearAll={clearEverything}
-            baseOnly={{ on: showOnlyBaseCards, onChange: setShowOnlyBaseCards }}
-            totalResults={!isCounting && typeof totalResults === "number" ? totalResults : undefined}
-            className="mt-3"
-          />
-          <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} hideClear className="mt-3" />
-        </div>
-        </div>
-        </div>
-
         <CardFiltersPanel
           open={isModalOpen}
           onOpenChange={setIsModalOpen}
@@ -1708,10 +1625,117 @@ const CardListClient = ({
       </div>
 
       <div
-        className="relative min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain px-4 pb-6 pt-4 md:px-8 md:pt-6"
+        className="relative min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain"
         ref={scrollContainerRef}
         onScroll={handleScroll}
       >
+        {/* Banda azul (título · dato · una línea): va DENTRO de la lista y se va con el scroll, sin animación (dueño
+            2026-12-22: al bajar se sentía con lag; antes se encogía y empujaba las cartas). */}
+        <div ref={bandRef}>
+        <PageBand
+          maxWidth="max-w-none"
+          title="Cartas"
+          description="Todas las cartas de One Piece TCG con sus versiones y su precio."
+          actions={
+            <OhIconButton
+              tone="onBar"
+              onClick={() => setShowSearchHelp(true)}
+              aria-label={t("cardList.search.helpButton")}
+              title={t("cardList.search.helpButton")}
+              className="md:hidden"
+            >
+              <HelpCircle className="h-5 w-5" aria-hidden />
+            </OhIconButton>
+          }
+          meta={
+            <span className="flex items-center gap-2">
+              {(isFetching || isFetchingNextPage || isCounting || isSyncing) && (
+                <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
+              )}
+              {t("cardList.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
+              {typeof valueData?.value === "number" && valueData.value > 0 && (
+                <span className="hidden font-semibold text-oh-on-bar sm:inline">
+                  · {valueData.value.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })}
+                </span>
+              )}
+              {!isOnline && (
+                <span className="inline-flex items-center gap-1 text-oh-gold">
+                  <WifiOff className="h-3.5 w-3.5" aria-hidden />
+                  Sin conexión
+                </span>
+              )}
+            </span>
+          }
+        />
+        </div>
+        {/* Buscador + Filtros (como /lists y /proxies): igual en celular y escritorio; los filtros abren el MISMO panel.
+            Se pega arriba con CSS (`sticky`), sin JS al bajar, como en Proxies e Intercambios. Celular: solo se pega la fila
+            del buscador (+ Ordenar + Filtros); los filtros rápidos se van con el scroll (por eso el envoltorio es `contents`:
+            así la fila se pega en toda la lista) y abajo sale `CardsMobileBar`; ya abajo, Filtros abre TODOS. Escritorio: se
+            pegan la fila y los filtros rápidos. */}
+        <div className="contents oh-sticky-bar md:sticky md:top-0 md:z-20 md:flex md:flex-col md:border-b md:border-oh-border md:bg-oh-bg md:px-8 md:pb-3 md:pt-5">
+          <div
+            ref={searchRowRef}
+            className="oh-sticky-bar sticky top-0 z-20 flex items-center gap-2 bg-oh-bg px-4 py-3 md:static md:z-auto md:animate-none md:bg-transparent md:p-0"
+          >
+            <div className="min-w-0 flex-1 md:max-w-xl">
+              <DropdownSearch
+                ref={mobileSearchRef}
+                search={search}
+                setSearch={setSearch}
+                placeholder={`${t("cardList.search.placeholderPrefix")} ${dynamicPlaceholder}`}
+                suggestionsEndpoint="/api/cards/search-suggestions"
+                onSuggestionSelect={(suggestion) => handleSearchSuggestionSelect(suggestion.id)}
+                onSearchInputChange={handleSearchInputChange}
+              />
+            </div>
+            <OhIconButton
+              onClick={() => setShowSearchHelp(true)}
+              aria-label={t("cardList.search.helpButton")}
+              title={t("cardList.search.helpButton")}
+              className="hidden h-12 w-12 md:inline-flex"
+            >
+              <HelpCircle className="h-5 w-5" aria-hidden />
+            </OhIconButton>
+            <SortButton
+              options={sortChoices}
+              value={selectedSort || "default"}
+              defaultValue="default"
+              onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+            />
+            <FiltersButton
+              count={mobileScrolled ? fullFilterCount : activeFilterCount}
+              onClick={() => {
+                setPanelFull(mobileScrolled);
+                setIsModalOpen(true);
+              }}
+              label={mobileScrolled ? "Filtros" : "Más filtros"}
+            />
+            <OhSegmented
+              ariaLabel={t("view.title")}
+              className="ml-auto hidden shrink-0 md:inline-flex"
+              value={viewSelected}
+              onChange={setViewSelected}
+              options={[
+                { value: "list", label: t("view.images") },
+                { value: "alternate", label: t("view.alternates") },
+                { value: "text", label: t("view.description") },
+              ]}
+            />
+          </div>
+          <div ref={quickRef} className="border-b border-oh-border px-4 pb-3 md:border-0 md:p-0">
+            <CardQuickFilters
+              filters={cardFilterValues}
+              canClear={anyFilter}
+              onClearAll={clearEverything}
+              baseOnly={{ on: showOnlyBaseCards, onChange: setShowOnlyBaseCards }}
+              totalResults={!isCounting && typeof totalResults === "number" ? totalResults : undefined}
+              className="md:mt-3"
+            />
+            <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} hideClear className="mt-3" />
+          </div>
+        </div>
+        <div ref={listTopRef} className="relative px-4 pb-28 pt-4 md:px-8 md:pb-6 md:pt-6">
         {showInitialOverlay && (
           <div className="absolute inset-0 z-10 bg-oh-bg px-4 pt-4 md:px-8 md:pt-6">
             <div
@@ -1740,26 +1764,12 @@ const CardListClient = ({
         >
           {showFab && isDesktop && <FAB onClick={handleScrollToTop} />}
           <CardsMobileBar
-            visible={titleHidden && !isDesktop}
-            onSearch={() => {
-              scrollContainerRef.current?.scrollTo({ top: 0 });
-              titleHiddenRef.current = false;
-              setTitleHidden(false);
-              // Enfocar en el mismo toque: iOS solo abre el teclado así (no desde un setTimeout).
-              mobileSearchRef.current?.focus();
-            }}
-            sortOptions={sortChoices}
-            sortValue={selectedSort || "default"}
-            sortDefault="default"
-            onSortChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+            visible={mobileScrolled}
+            canClear={anyFilter}
+            onClear={clearEverything}
             legal={{ on: standardLegalOnly, onChange: setStandardLegalOnly }}
             baseOnly={{ on: showOnlyBaseCards, onChange: setShowOnlyBaseCards }}
-            filterCount={countCardFilters(cardFilterValues) - (standardLegalOnly ? 1 : 0)}
-            onOpenFilters={() => {
-              setPanelFull(true);
-              setIsModalOpen(true);
-            }}
-            totalResults={!isCounting && typeof totalResults === "number" ? totalResults : undefined}
+            onScrollTop={handleScrollToTop}
           />
 
           {!showInitialOverlay && filteredCards.length === 0 ? (
@@ -1795,6 +1805,7 @@ const CardListClient = ({
                       scrollContainerRef={
                         scrollContainerRef as React.RefObject<HTMLDivElement>
                       }
+                      scrollMargin={listOffset}
                       touchedCardId={touchedCardId}
                       setTouchedCardId={setTouchedCardId}
                       isDesktop={isDesktop}
@@ -1955,6 +1966,7 @@ const CardListClient = ({
               )}
             </>
           )}
+        </div>
         </div>
       </div>
 

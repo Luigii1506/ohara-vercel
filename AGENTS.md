@@ -245,6 +245,22 @@ carpetas y colección no filtran por legalidad.
   lo que dice Limitless, para comparar (el dry-run avisa si difiere de nuestra regla).
 - La consulta (`standardLegalWhere` en `lib/cards/query.ts`) va en la lista, el contador y el valor total.
 
+## 🔎 Buscador de cartas: sets como TCGplayer
+
+Dueño 2026-12-22: al escribir «op18» salían OP10/OP11/OP12 Release Event (la búsqueda aceptaba una letra de diferencia)
+y montones de promos sueltas sin código. Ahora las sugerencias (`/api/cards/search-suggestions`, en /card-list, agregar
+cartas a una carpeta y la buylist) son SOLO los sets de TCGplayer (su botón «Set»): boosters, Extra/Premium, mazos de
+inicio, «Release Event Cards» (pre-release) y UNA bolsa de promos (OP-PR), cada una con su código en una etiqueta
+(OP18, ST-01, EB05, OP14-EB04) y su tipo.
+
+- `lib/cards/tcgSetGroups.ts`: cada uno de nuestros ~430 `Set` cae en el set de TCGplayer al que pertenece la MAYORÍA de
+  sus cartas US ligadas (`TcgCatalogProduct.metadata.groupId`). Sin listas a mano: un set nuevo aparece cuando el catálogo
+  se sincroniza y sus cartas se ligan. Caché 1 h.
+- Búsqueda (`rankTcgSetSuggestions`): el código manda («op18» = OP18 y luego su pre-release; números EXACTOS, nunca
+  OP10 por error de dedo); «op1» = OP10–OP18; palabras buscan en el nombre de TCGplayer («romance», «luffy», «promo»).
+- Elegir uno manda el id del set principal como `searchSetId` y el servidor lo expande a TODOS los sets del grupo
+  (`setIdsForSearchSet` en `enrichFiltersWithResolvedSearchSet`, `lib/cards/query.ts`).
+
 ## 🎭 Cameos (`/master-sets`, público)
 
 Cada personaje con todas las cartas donde aparece (cameo en el arte, sus cartas, menciones). Público (sin login):

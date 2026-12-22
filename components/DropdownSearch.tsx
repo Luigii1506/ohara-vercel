@@ -8,6 +8,10 @@ type SearchSuggestion = {
   id: number | string;
   value: string;
   label?: string;
+  /** Código del set (OP18, ST-01, EB05…): va primero y en grande para que se reconozca al instante. */
+  code?: string | null;
+  /** Tipo: «Booster», «Pre-release», «Mazo de inicio», «Promos»… */
+  kind?: string;
 };
 
 interface DropdownSearchProps {
@@ -329,14 +333,24 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
                   event.preventDefault();
                   handleSuggestionSelect(suggestion);
                 }}
-                className={`flex min-h-[44px] w-full items-center justify-between gap-3 px-3.5 py-2 text-left transition-colors ${
+                className={`flex min-h-[48px] w-full items-center gap-3 px-3.5 py-2 text-left transition-colors ${
                   isActive
                     ? "bg-oh-gold-soft text-oh-gold-ink"
                     : "text-oh-ink hover:bg-oh-muted"
                 }`}
               >
-                <span className="block text-sm font-medium leading-5 whitespace-normal break-words">
-                  {suggestion.label ?? suggestion.value}
+                {suggestion.code ? (
+                  <span className="inline-flex h-7 w-[84px] shrink-0 items-center justify-center rounded-oh-badge bg-oh-primary px-1.5 font-oh-mono text-[11px] font-bold tracking-wide text-oh-on-primary">
+                    {suggestion.code}
+                  </span>
+                ) : null}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="block text-sm font-semibold leading-5 whitespace-normal break-words">
+                    {suggestion.label ?? suggestion.value}
+                  </span>
+                  {suggestion.kind ? (
+                    <span className="text-xs leading-4 text-oh-subtle">{suggestion.kind}</span>
+                  ) : null}
                 </span>
               </button>
             );

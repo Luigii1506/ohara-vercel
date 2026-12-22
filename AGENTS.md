@@ -1066,6 +1066,11 @@ Los compradores del stream dejan su dirección en Ohara y el panel arma la guía
   `lib/shipping/platformImport.ts` guarda `PlatformShippingSnapshot` por comprador (sin teléfono: Palmstreet
   no lo da; estado ISO → nombre J&T `MX_STATES`; colonia adivinada por CP `guessColonia`). NO toca
   `ShippingAddress`: es solo la base que el comprador confirma en su link.
+- **Correo de la cuenta vinculada** (dueño 2026-12-22: «con la vinculación obtenemos el correo»): si su dirección no trae
+  correo, `baseFor` (`lib/shipping/links.ts`) usa el de su cuenta web unida (`accountEmailFor`: identidad `u:` del mismo
+  cliente → `User.email`). Así Berries/Vincular, /perfil, el link, «Mis direcciones» y «Pedir datos» ya no dicen «Falta
+  correo»; se guarda en `ShippingAddress` la próxima vez que confirme o complete algo. Las guías ya hacían lo mismo
+  (`guideEmails`).
 - **Mis direcciones** (`/envio` con sesión y Palmstreet vinculado por «!cuenta»; dueño 2026-12-21): NO pide su usuario;
   ve sus direcciones COMPLETAS (las mismas 3 de Studio: Palmstreet · la que nos dio · la que anotó Ohara) y cuál usa la
   guía («Con esta te enviamos»). «Completar» llena solo lo que le falta a la que se usa (directo, `confirmMissing`, como su

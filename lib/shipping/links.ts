@@ -97,10 +97,34 @@ export const sameAddress = (a: AddressInput, b: AddressInput) =>
  * nombre de su pedido; de lo guardado solo teléfono, correo y respaldo de colonia/interior/referencias.
  * Sin dirección de Palmstreet: la guardada. `coloniaKnown` = es una colonia oficial de su C.P.
  */
+/**
+ * Correo de su cuenta web de Ohara (la que vinculó con «!cuenta», la que aceptó el dueño en Studio → Berries → Vincular o
+ * la que unió a mano en Clientes). Dueño 2026-12-22: «con la vinculación obtenemos el correo»: si su dirección no trae
+ * correo, se usa este y ya no se le pide. null = no tiene cuenta web unida o su correo no sirve.
+ */
+export async function accountEmailFor(buyerKey: string): Promise<string | null> {
+  const identity = await prisma.customerIdentity.findUnique({ where: { key: `ps:${buyerKey}` }, select: { customerId: true } });
+  if (!identity) return null;
+  const web = await prisma.customerIdentity.findMany({
+    where: { customerId: identity.customerId, key: { startsWith: "u:" } },
+    select: { key: true },
+    orderBy: { id: "asc" },
+  });
+  const userIds = web.map((w) => Number(w.key.slice(2))).filter(Number.isInteger);
+  if (!userIds.length) return null;
+  const users = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, email: true } });
+  for (const id of userIds) {
+    const email = users.find((u) => u.id === id)?.email?.trim().toLowerCase();
+    if (email && !emailProblem(email) && !email.endsWith("@privaterelay.palmstreet.com")) return email;
+  }
+  return null;
+}
+
 export async function baseFor(buyerKey: string) {
-  const [saved, snap] = await Promise.all([
+  const [saved, snap, accountEmail] = await Promise.all([
     prisma.shippingAddress.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey } } }),
     prisma.platformShippingSnapshot.findUnique({ where: { platform_buyerKey: { platform: PLATFORM, buyerKey } } }),
+    accountEmailFor(buyerKey).catch(() => null),
   ]);
   const savedAddress = saved ? (pickAddress(saved) as AddressInput) : null;
   const postalCode = snap ? effectivePostalCode(snap.postalCode, savedAddress) : (chosenAddress(savedAddress) ?? savedAddress)?.postalCode;
@@ -115,6 +139,8 @@ export async function baseFor(buyerKey: string) {
     const official = matchColonia(catalog, address.colonia);
     if (official) address = { ...address, colonia: official };
   }
+  // Sin correo en la dirección: el de su cuenta web (se guarda la próxima vez que se complete o confirme algo).
+  if (!String(address.email ?? "").trim() && accountEmail) address = { ...address, email: accountEmail };
   // Sin catálogo para ese C.P. no hay contra qué comparar: se confía en la guardada.
   const coloniaKnown = catalog.length ? Boolean(matchColonia(catalog, address.colonia)) : Boolean(savedAddress && address.colonia && address.colonia === savedAddress.colonia);
   return {

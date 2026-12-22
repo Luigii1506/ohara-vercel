@@ -441,7 +441,7 @@ export default function StudioShell({ children }: { children: React.ReactNode })
             {collapsed ? null : <span className="truncate">Colapsar</span>}
           </button>
           <Link
-            href="/admin"
+            href="/card-list"
             title="Volver a Ohara TCG"
             aria-label="Volver a Ohara TCG"
             className={cn(
@@ -582,7 +582,7 @@ export default function StudioShell({ children }: { children: React.ReactNode })
               </button>
             </div>
             <div className="flex flex-col gap-0.5">
-              {[...mobileMore, { key: "back" as const, href: "/admin", label: "Volver a Ohara TCG", hint: "La web de cartas" }].map((item) => {
+              {[...mobileMore, { key: "back" as const, href: "/card-list", label: "Volver a Ohara TCG", hint: "La web de cartas" }].map((item) => {
                 const Icon = item.key === "back" ? ArrowLeft : ICONS[item.key];
                 const active = section?.key === item.key;
                 return (

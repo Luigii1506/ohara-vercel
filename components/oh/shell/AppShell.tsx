@@ -7,6 +7,7 @@ import { signOut, useSession } from "next-auth/react";
 import * as RP from "@radix-ui/react-popover";
 import {
   ChevronDown,
+  ChevronRight,
   Copy,
   Folder,
   Globe,
@@ -242,23 +243,57 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
               </button>
             </RP.Trigger>
             <RP.Portal>
-              <RP.Content align="end" sideOffset={10} className="oh-fade z-50 grid w-[620px] grid-cols-2 gap-x-4 gap-y-5 rounded-oh-modal border border-oh-border bg-oh-raised p-5 font-oh-sans text-oh-ink shadow-oh-pop outline-none">
-                {ADMIN_NAV.map((group) => (
-                  <div key={group.category} className="flex flex-col gap-1">
-                    <span className="px-2 pb-1 text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">{group.category}</span>
-                    {group.items.map((item) => (
-                      <RP.Close asChild key={item.href}>
-                        <Link href={item.href} className="flex items-center gap-3 rounded-oh-control px-2 py-2 transition-colors hover:bg-oh-muted">
-                          <item.icon className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
-                          <span className="flex min-w-0 flex-col">
-                            <span className="text-sm font-semibold">{item.label}</span>
-                            <span className="truncate text-xs text-oh-subtle">{item.description}</span>
-                          </span>
-                        </Link>
-                      </RP.Close>
+              {/* Admin (dueño 2026-12-22: «no tiene scroll, se corta y hay muchísimo espacio»): Studio arriba como acceso
+                  principal y los demás grupos en 3 columnas compactas; alto máximo = lo que cabe en pantalla, con scroll. */}
+              <RP.Content
+                align="end"
+                sideOffset={10}
+                collisionPadding={16}
+                className="oh-fade z-50 flex max-h-[calc(100dvh-96px)] w-[min(780px,calc(100vw-32px))] flex-col overflow-hidden rounded-oh-modal border border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop outline-none"
+              >
+                <div className="min-h-0 overflow-y-auto overscroll-contain p-3">
+                  {ADMIN_NAV.filter((group) => group.featured).flatMap((group) => group.items).map((item) => (
+                    <RP.Close asChild key={item.href}>
+                      <Link
+                        href={item.href}
+                        className="group flex items-center gap-3 rounded-oh-card bg-oh-muted px-3.5 py-3 transition-colors hover:bg-oh-gold-soft"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-oh-control bg-oh-surface text-oh-gold-ink shadow-oh-card">
+                          <item.icon className="h-[18px] w-[18px]" aria-hidden />
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="text-[15px] font-bold text-oh-heading">{item.label}</span>
+                          <span className="truncate text-[12.5px] text-oh-subtle">{item.description}</span>
+                        </span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-oh-subtle transition-transform group-hover:translate-x-0.5" aria-hidden />
+                      </Link>
+                    </RP.Close>
+                  ))}
+                  <div className="mt-3 grid grid-cols-3 gap-x-2 gap-y-4">
+                    {ADMIN_NAV.filter((group) => !group.featured).map((group) => (
+                      <div key={group.category} className="flex min-w-0 flex-col">
+                        <span className="px-2.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">
+                          {group.category}
+                        </span>
+                        {group.items.map((item) => (
+                          <RP.Close asChild key={item.href}>
+                            <Link
+                              href={item.href}
+                              title={item.description}
+                              className="flex min-w-0 items-center gap-2.5 rounded-oh-control px-2.5 py-1.5 transition-colors hover:bg-oh-muted"
+                            >
+                              <item.icon className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
+                              <span className="flex min-w-0 flex-col leading-tight">
+                                <span className="truncate text-[13px] font-semibold">{item.label}</span>
+                                <span className="truncate text-[11.5px] text-oh-subtle">{item.description}</span>
+                              </span>
+                            </Link>
+                          </RP.Close>
+                        ))}
+                      </div>
                     ))}
                   </div>
-                ))}
+                </div>
               </RP.Content>
             </RP.Portal>
           </RP.Root>

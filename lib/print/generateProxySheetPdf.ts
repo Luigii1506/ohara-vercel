@@ -8,6 +8,8 @@ export interface PrintableCard {
   name: string;
   code: string;
   quantity: number;
+  /** «Usar mi imagen» (lib/proxies/customArt.ts): se imprime ESA imagen, tal cual (sin traducción encima). */
+  art?: { id: string; url: string } | null;
 }
 
 interface GenerateProxySheetPdfOptions {
@@ -111,9 +113,12 @@ function getProxiedImageUrl(originalUrl: string): string {
   }
 }
 
-/** Llave de una imagen ya preparada (la misma carta en otro idioma es otra imagen). */
-export function printImageKey(cardId: string | number, language: PrintLanguage) {
-  return `${normalizeCardId(cardId)}|${language}`;
+/**
+ * Llave de una imagen ya preparada (la misma carta en otro idioma es otra imagen). La imagen propia no depende del
+ * idioma: la llave es la de esa imagen.
+ */
+export function printImageKey(cardId: string | number, language: PrintLanguage, artId?: string | null) {
+  return artId ? `${normalizeCardId(cardId)}|art:${artId}` : `${normalizeCardId(cardId)}|${language}`;
 }
 
 /**
@@ -137,7 +142,7 @@ export async function preparePrintImages(
   const result = cache ?? new Map<string, string | null>();
   const unique = new Map<string, PrintableCard>();
   for (const card of cards) {
-    const key = printImageKey(card.cardId, language);
+    const key = printImageKey(card.cardId, language, card.art?.id);
     if (!unique.has(key)) unique.set(key, card);
   }
   const pending = Array.from(unique.entries()).filter(([key]) => !result.has(key));
@@ -148,7 +153,10 @@ export async function preparePrintImages(
 
   const overlayLookup =
     language === "es"
-      ? await fetchPrintOverlayData(pending.map(([, card]) => card), language).catch(() => null)
+      ? await fetchPrintOverlayData(
+          pending.filter(([, card]) => !card.art).map(([, card]) => card),
+          language,
+        ).catch(() => null)
       : null;
 
   let cursor = 0;
@@ -156,6 +164,18 @@ export async function preparePrintImages(
     while (cursor < pending.length) {
       const [key, card] = pending[cursor];
       cursor += 1;
+      if (card.art) {
+        // Ya viene recortada y en su tamaño (hasta 600 ppp): se usa tal cual.
+        try {
+          result.set(key, await blobUrlToDataUrl(card.art.url));
+        } catch (error) {
+          console.warn(`No se pudo leer tu imagen de ${card.code}:`, error);
+          result.set(key, null);
+        }
+        done += 1;
+        onProgress?.(done, total);
+        continue;
+      }
       const optimizedUrl = getOptimizedImageUrl(card.src, "large");
       const overlay = overlayLookup?.get(normalizeCardId(card.cardId)) ?? null;
       try {
@@ -221,6 +241,16 @@ async function fetchPrintOverlayData(
   return new Map(
     (data.cards ?? []).map((card) => [normalizeCardId(card.cardId), card])
   );
+}
+
+async function blobUrlToDataUrl(url: string): Promise<string> {
+  const blob = await (await fetch(url)).blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error("read"));
+    reader.readAsDataURL(blob);
+  });
 }
 
 function normalizeCardId(cardId: string | number) {

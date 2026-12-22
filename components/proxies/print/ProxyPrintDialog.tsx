@@ -97,7 +97,7 @@ export default function ProxyPrintDialog({
         .slice(pageIndex * layout.perPage, (pageIndex + 1) * layout.perPage)
         .map((card, index) => ({
           key: `${card.cardId}-${index}`,
-          src: getOptimizedImageUrl(card.src, "small"),
+          src: card.art?.url ?? getOptimizedImageUrl(card.src, "small"),
           name: card.name,
         })),
     [copies, pageIndex, layout.perPage],
@@ -135,7 +135,7 @@ export default function ProxyPrintDialog({
         onProgress: (done, total) => setBusy({ kind, done, total }),
       });
       const slots = copies.map((card) => ({
-        imageKey: printImageKey(card.cardId, language),
+        imageKey: printImageKey(card.cardId, language, card.art?.id),
         name: card.name,
         code: card.code,
       }));

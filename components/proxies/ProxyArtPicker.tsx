@@ -1,19 +1,30 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Minus, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Download, ImageUp, Loader2, Minus, Plus, Trash2 } from "lucide-react";
 import type { CardWithCollectionData, DeckCard } from "@/types";
 import { cn } from "@/lib/utils";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import { Button, IconButton, ResponsiveModal, Skeleton, useIsDesktop } from "@/components/oh";
 import { fetchCardsByCodes, versionLabel, versionsOf } from "@/lib/proxies/cards";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import {
+  downloadCardImage,
+  removeCustomArt,
+  saveCustomArt,
+  useCustomArt,
+  type CustomArt,
+  type CustomArtError,
+} from "@/lib/proxies/customArt";
 
 /**
  * «Elige el arte» (dueño 2026-12-22, idea de proxxied): tocar una carta de tu hoja abre TODAS sus versiones (normal,
  * alternas, manga, SP…). Tocar una la cambia al instante y conserva las copias. Con ← → (o los botones de abajo)
  * pasas a la siguiente carta de tu hoja sin cerrar.
+ *
+ * «Descargar» baja la imagen original de la versión elegida y «Usar mi imagen» pone una imagen de la persona (p. ej. la
+ * misma mejorada con upscale): solo vive en su navegador y se imprime tal cual (lib/proxies/customArt.ts).
  */
 export function ProxyArtPicker({
   open,
@@ -41,6 +52,7 @@ export function ProxyArtPicker({
   const index = proxies.findIndex((proxy) => proxy.cardId === cardId);
   const proxy = index >= 0 ? proxies[index] : null;
   const code = proxy?.code ?? "";
+  const art = useCustomArt(proxy?.cardId);
 
   const { data: base, isLoading, isError } = useQuery({
     queryKey: ["proxy-versions", code.toUpperCase(), region ?? ""],
@@ -172,15 +184,20 @@ export function ProxyArtPicker({
           <div className="flex flex-col gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              key={proxy.src}
-              src={getOptimizedImageUrl(proxy.src, "medium")}
+              key={art?.id ?? proxy.src}
+              src={art?.url ?? getOptimizedImageUrl(proxy.src, "medium")}
               alt={proxy.name}
               className="aspect-[63/88] w-full rounded-[10px] object-cover shadow-oh-pop animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none"
             />
             <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-semibold text-oh-heading">{current ? versionLabel(current) : "—"}</span>
-              <span className="text-xs text-oh-subtle">{proxy.set || " "}</span>
+              <span className="text-sm font-semibold text-oh-heading">
+                {art ? tx("Tu imagen", "Your image") : current ? versionLabel(current) : "—"}
+              </span>
+              <span className="text-xs tabular-nums text-oh-subtle">
+                {art ? `${art.sourceWidth} × ${art.sourceHeight} px` : proxy.set || " "}
+              </span>
             </div>
+            <MyImage proxy={proxy} art={art} />
             <p className="text-xs leading-snug text-oh-subtle">
               {tx("Usa ← → para pasar a la siguiente carta de tu hoja.", "Use ← → to go to the next card in your sheet.")}
             </p>
@@ -188,6 +205,8 @@ export function ProxyArtPicker({
         ) : null}
 
         <div className="flex min-w-0 flex-col gap-3">
+          {/* Celular: no hay columna de la izquierda; «Descargar / Usar mi imagen» va arriba (abajo quedaba tras 16 artes). */}
+          {desktop ? null : <MyImage proxy={proxy} art={art} compact />}
           <h3 className="text-[15px] font-bold text-oh-heading">{tx("Elige el arte", "Choose the art")}</h3>
           {isLoading ? (
             <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
@@ -203,11 +222,32 @@ export function ProxyArtPicker({
             </p>
           ) : (
             <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+              {art ? (
+                <li key="mine">
+                  <div className="flex w-full flex-col gap-1.5 rounded-[10px] bg-oh-gold-soft p-1 ring-2 ring-oh-gold">
+                    <span className="relative block overflow-hidden rounded-[7px] bg-oh-muted">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={art.url} alt="" className="aspect-[63/88] w-full object-cover" />
+                      <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-oh-primary text-oh-on-primary shadow-oh-card">
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                    </span>
+                    <span className="flex min-w-0 flex-col px-0.5">
+                      <span className="truncate text-[12px] font-semibold text-oh-ink">{tx("Tu imagen", "Your image")}</span>
+                      <span className="truncate text-[11px] tabular-nums text-oh-subtle">
+                        {art.sourceWidth} × {art.sourceHeight} px
+                      </span>
+                    </span>
+                  </div>
+                </li>
+              ) : null}
               {versions.map((version) => {
                 const versionId = Number(version.id);
-                const selected = versionId === proxy.cardId;
+                const isThisCard = versionId === proxy.cardId;
+                // Con tu imagen puesta, la versión de esta carta se ve sin elegir: tocarla regresa a nuestra imagen.
+                const selected = isThisCard && !art;
                 // Ya está en tu hoja como OTRA carta: tocarlo te lleva a ella (nunca las junta sin querer).
-                const elsewhere = selected ? 0 : (inSheet.get(versionId) ?? 0);
+                const elsewhere = isThisCard ? 0 : (inSheet.get(versionId) ?? 0);
                 return (
                   <li key={version.id}>
                     <button
@@ -222,7 +262,10 @@ export function ProxyArtPicker({
                           : undefined
                       }
                       onClick={() => {
-                        if (selected) return;
+                        if (isThisCard) {
+                          if (art) void removeCustomArt(proxy.cardId);
+                          return;
+                        }
                         if (elsewhere) onCardIdChange(versionId);
                         else if (base) onSwap(proxy.cardId, base, version);
                       }}
@@ -262,8 +305,133 @@ export function ProxyArtPicker({
               })}
             </ul>
           )}
+          {art ? (
+            <p className="text-xs leading-snug text-oh-subtle">
+              {tx("Toca un arte para dejar de usar tu imagen.", "Tap an art to stop using your image.")}
+            </p>
+          ) : null}
         </div>
       </div>
     </ResponsiveModal>
+  );
+}
+
+/**
+ * «Descargar» (la imagen original de la versión elegida) y «Usar mi imagen» / «Cambiar» / «Quitar». La imagen propia
+ * nunca sale del navegador.
+ */
+function MyImage({ proxy, art, compact }: { proxy: DeckCard; art: CustomArt | null; compact?: boolean }) {
+  const { tx } = useI18n();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState<"upload" | "download" | null>(null);
+  const [error, setError] = useState<CustomArtError | null>(null);
+
+  // Otra carta = sin el mensaje de la anterior.
+  useEffect(() => setError(null), [proxy.cardId]);
+
+  const pick = () => inputRef.current?.click();
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy("upload");
+    setError(null);
+    const result = await saveCustomArt(proxy.cardId, file);
+    if (!result.ok) setError(result.error);
+    setBusy(null);
+  };
+  const download = async () => {
+    setBusy("download");
+    await downloadCardImage(proxy.src, proxy.code);
+    setBusy(null);
+  };
+
+  const errorText =
+    error === "type"
+      ? tx("Ese archivo no es una imagen.", "That file isn't an image.")
+      : error === "size"
+        ? tx("La imagen pesa más de 40 MB.", "The image is larger than 40 MB.")
+        : error === "decode"
+          ? tx("No pudimos abrir esa imagen. Prueba con JPG, PNG o WebP.", "We couldn't open that image. Try JPG, PNG or WebP.")
+          : null;
+  const spinner = <Loader2 className="h-4 w-4 animate-spin" aria-hidden />;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(event) => {
+          void onFile(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+      <div className="grid grid-cols-2 gap-2">
+        {art ? (
+          <>
+            <Button variant="secondary" size="sm" onClick={pick} disabled={busy !== null}>
+              {busy === "upload" ? spinner : <ImageUp className="h-4 w-4" aria-hidden />}
+              {tx("Cambiar", "Replace")}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void removeCustomArt(proxy.cardId)}
+              disabled={busy !== null}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
+              {tx("Quitar", "Remove")}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="secondary" size="sm" onClick={download} disabled={busy !== null}>
+              {busy === "download" ? spinner : <Download className="h-4 w-4" aria-hidden />}
+              {tx("Descargar", "Download")}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={pick} disabled={busy !== null}>
+              {busy === "upload" ? spinner : <ImageUp className="h-4 w-4" aria-hidden />}
+              {tx("Usar mi imagen", "Use my image")}
+            </Button>
+          </>
+        )}
+      </div>
+      {errorText ? (
+        <p role="alert" className="text-xs font-medium leading-snug text-oh-live">
+          {errorText}
+        </p>
+      ) : null}
+      {art?.lowRes ? (
+        <p className="rounded-oh-badge bg-oh-warn-soft px-2.5 py-1.5 text-xs leading-snug text-oh-warn">
+          {tx(
+            "Es más chica que nuestra imagen: se va a ver igual o peor al imprimir.",
+            "It's smaller than our image: it will print the same or worse.",
+          )}
+        </p>
+      ) : null}
+      <p className="text-xs leading-snug text-oh-subtle">
+        {compact
+          ? art
+            ? tx(
+                "Tu imagen solo está en este navegador y se imprime tal cual. Se borra a los 30 días o al quitar la carta.",
+                "Your image stays only in this browser and prints as is. It's deleted after 30 days or when you remove the card.",
+              )
+            : tx(
+                "¿La mejoraste (upscale)? Súbela: solo se queda en este navegador.",
+                "Upscaled it? Upload it: it stays only in this browser.",
+              )
+          : art
+          ? tx(
+              "Solo está en este navegador: no se sube a Ohara. Se borra a los 30 días o al quitar la carta, y se imprime tal cual (sin la traducción al español).",
+              "It stays only in this browser and is never uploaded to Ohara. It's deleted after 30 days or when you remove the card, and prints as is (without the Spanish translation).",
+            )
+          : tx(
+              "¿La mejoraste (upscale) o tienes otro arte? Súbela y se imprime con ella. Solo se queda en este navegador.",
+              "Upscaled it or have other art? Upload it and it prints with it. It stays only in this browser.",
+            )}
+      </p>
+    </div>
   );
 }

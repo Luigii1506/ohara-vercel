@@ -4,6 +4,7 @@ import { Eye, Images, Minus, Plus } from "lucide-react";
 import type { DeckCard } from "@/types";
 import { cn } from "@/lib/utils";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
+import { useCustomArt } from "@/lib/proxies/customArt";
 import { Segmented } from "@/components/oh";
 import type { PrintLanguage } from "@/store/printQueueStore";
 import { useProxyPrintStore } from "@/store/proxyPrintStore";
@@ -96,6 +97,7 @@ export function ProxySelectedRow({
 }) {
   const stepSize = touch ? "h-11 w-11" : "h-9 w-9";
   const { tx } = useI18n();
+  const art = useCustomArt(proxy.cardId);
   return (
     <li
       className="oh-rise flex items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-2 pr-2.5 transition-colors hover:border-oh-border-strong"
@@ -109,7 +111,7 @@ export function ProxySelectedRow({
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={getOptimizedImageUrl(proxy.src, "small")}
+          src={art?.url ?? getOptimizedImageUrl(proxy.src, "small")}
           alt=""
           className="aspect-[5/7] w-full object-cover"
           loading={index < 12 ? "eager" : "lazy"}
@@ -129,7 +131,7 @@ export function ProxySelectedRow({
         <span className="line-clamp-1 text-[15px] font-semibold leading-snug text-oh-ink md:text-sm">{proxy.name}</span>
         <span className="inline-flex items-center gap-1 text-xs font-semibold text-oh-gold-ink">
           <Images className="h-3.5 w-3.5" aria-hidden />
-          {tx("Cambiar arte", "Change art")}
+          {art ? tx("Tu imagen · cambiar", "Your image · change") : tx("Cambiar arte", "Change art")}
         </span>
       </button>
 

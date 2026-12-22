@@ -12,11 +12,14 @@ import { THEME_COLOR, THEME_KEY, type ThemeMode, type ThemePref } from "@/compon
 
 export { THEME_COLOR, THEME_KEY, THEME_SCRIPT, type ThemeMode, type ThemePref } from "@/components/oh/themeScript";
 
+/** Dónde se tocó (px de la ventana): el tema nuevo crece en círculo desde ahí. */
+export type ThemeOrigin = { x: number; y: number };
+
 type ThemeCtx = {
   pref: ThemePref;
   mode: ThemeMode;
-  setPref: (pref: ThemePref) => void;
-  toggle: () => void;
+  setPref: (pref: ThemePref, origin?: ThemeOrigin) => void;
+  toggle: (origin?: ThemeOrigin) => void;
   /** La página está fija en Marfil (/admin): el botón de modo no se muestra. */
   paused: boolean;
 };
@@ -35,15 +38,51 @@ function readPref(): ThemePref {
   }
 }
 
-function apply(mode: ThemeMode, animate: boolean) {
+function setMode_(mode: ThemeMode) {
   const root = document.documentElement;
-  if (animate) {
-    root.classList.add("oh-theme-fade");
-    window.setTimeout(() => root.classList.remove("oh-theme-fade"), 300);
-  }
   root.setAttribute("data-theme", mode);
   root.style.colorScheme = mode === "noche" ? "dark" : "light";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[mode]);
+}
+
+type ViewTransitionDoc = Document & {
+  startViewTransition?: (update: () => void) => { ready: Promise<void>; finished: Promise<void> };
+};
+
+/**
+ * Cambio de tema «premium» (dueño 2026-12-22: «tarda mucho, animación lenta»). Antes cada elemento de la página animaba
+ * su color (miles en /card-list) y se trababa. Ahora el navegador toma una foto (View Transitions) y solo anima esa foto
+ * en la GPU: el tema nuevo crece en círculo desde donde tocaste (o se funde si no hay punto) en ~0.45 s. Sin soporte o
+ * con «reducir movimiento» = cambio al instante.
+ */
+function apply(mode: ThemeMode, animate: boolean, origin?: ThemeOrigin) {
+  const doc = document as ViewTransitionDoc;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!animate || reduced || typeof doc.startViewTransition !== "function") {
+    setMode_(mode);
+    return;
+  }
+  const root = document.documentElement;
+  // Sin transiciones propias mientras cambia: un `transition-colors` de un botón seguiría animando dentro de la foto nueva.
+  root.classList.add("oh-theme-switching", origin ? "oh-vt-theme-reveal" : "oh-vt-theme-fade");
+  const transition = doc.startViewTransition(() => setMode_(mode));
+  if (origin) {
+    const radius = Math.hypot(
+      Math.max(origin.x, window.innerWidth - origin.x),
+      Math.max(origin.y, window.innerHeight - origin.y),
+    );
+    transition.ready
+      .then(() => {
+        root.animate(
+          { clipPath: [`circle(0px at ${origin.x}px ${origin.y}px)`, `circle(${radius}px at ${origin.x}px ${origin.y}px)`] },
+          { duration: 450, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" },
+        );
+      })
+      .catch(() => undefined);
+  }
+  transition.finished
+    .catch(() => undefined)
+    .finally(() => root.classList.remove("oh-theme-switching", "oh-vt-theme-reveal", "oh-vt-theme-fade"));
 }
 
 /**
@@ -92,7 +131,7 @@ export function ThemeProvider({ children, paused = false }: { children: React.Re
     return () => media.removeEventListener("change", onChange);
   }, [pref]);
 
-  const setPref = useCallback((next: ThemePref) => {
+  const setPref = useCallback((next: ThemePref, origin?: ThemeOrigin) => {
     try {
       if (next === "system") localStorage.removeItem(THEME_KEY);
       else localStorage.setItem(THEME_KEY, next);
@@ -102,10 +141,13 @@ export function ThemeProvider({ children, paused = false }: { children: React.Re
     const nextMode = next === "system" ? systemMode() : next;
     setPrefState(next);
     setMode(nextMode);
-    if (!pausedRef.current) apply(nextMode, true);
+    if (!pausedRef.current) apply(nextMode, true, origin);
   }, []);
 
-  const toggle = useCallback(() => setPref(mode === "noche" ? "marfil" : "noche"), [mode, setPref]);
+  const toggle = useCallback(
+    (origin?: ThemeOrigin) => setPref(mode === "noche" ? "marfil" : "noche", origin),
+    [mode, setPref],
+  );
 
   const value = useMemo(() => ({ pref, mode, setPref, toggle, paused }), [pref, mode, setPref, toggle, paused]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

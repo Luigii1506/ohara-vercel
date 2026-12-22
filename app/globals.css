@@ -1326,10 +1326,25 @@ input[type="number"] {
     background-size: 200% 100%;
     animation: oh-shimmer 1.4s ease-in-out infinite;
   }
-  /* Cambio de tema: los colores se funden 250 ms (solo mientras cambia). */
-  .oh-theme-fade,
-  .oh-theme-fade * {
-    transition: background-color 0.25s, border-color 0.25s, color 0.25s, fill 0.25s !important;
+  /* Cambio de tema (components/oh/theme.tsx): View Transitions = una foto animada en la GPU, nunca cada elemento.
+     Círculo desde el botón: la foto vieja se queda quieta y la nueva crece encima (el clip-path lo pone JS). */
+  :root.oh-vt-theme-reveal::view-transition-old(root),
+  :root.oh-vt-theme-reveal::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  :root.oh-vt-theme-reveal::view-transition-new(root) {
+    z-index: 1;
+  }
+  .oh-theme-switching *,
+  .oh-theme-switching *::before,
+  .oh-theme-switching *::after {
+    transition: none !important;
+  }
+  /* Sin punto de origen (p. ej. sigue al sistema): fundido corto. */
+  :root.oh-vt-theme-fade::view-transition-group(root) {
+    animation-duration: 0.28s;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
   /* Hojas (celular) y diálogos (escritorio). */
   .oh-sheet[data-state="open"] {

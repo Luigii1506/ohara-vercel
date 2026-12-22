@@ -74,7 +74,11 @@ function ThemeIconButton({ size = "md" }: { size?: "sm" | "md" }) {
   return (
     <IconButton
       aria-label={mode === "noche" ? tx("Cambiar a modo claro", "Switch to light mode") : tx("Cambiar a modo oscuro", "Switch to dark mode")}
-      onClick={toggle}
+      onClick={(event) => {
+        // El tema nuevo crece en círculo desde el centro del botón.
+        const box = event.currentTarget.getBoundingClientRect();
+        toggle({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+      }}
       size={size}
       tone="ghost"
       className={cn(BAR_CONTROL, "w-10 px-0", size === "sm" && "h-9 w-9")}

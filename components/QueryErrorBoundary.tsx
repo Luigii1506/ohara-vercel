@@ -4,6 +4,7 @@ import React, { Component, ReactNode } from "react";
 import { QueryErrorResetBoundary } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface Props {
   children: ReactNode;
@@ -65,6 +66,7 @@ const DefaultErrorFallback = ({
   error: Error;
   reset: () => void;
 }) => {
+  const { tx } = useI18n();
   const isNetworkError = error.message.includes("fetch") ||
                          error.message.includes("Network");
   const isServerError = error.message.includes("500") ||
@@ -79,18 +81,24 @@ const DefaultErrorFallback = ({
 
         <h2 className="text-2xl font-bold text-gray-900 mb-2">
           {isNetworkError
-            ? "Error de Conexión"
+            ? tx("Error de Conexión", "Connection Error")
             : isServerError
-            ? "Error del Servidor"
-            : "Algo salió mal"}
+            ? tx("Error del Servidor", "Server Error")
+            : tx("Algo salió mal", "Something went wrong")}
         </h2>
 
         <p className="text-gray-600 mb-6">
           {isNetworkError
-            ? "No pudimos conectar con el servidor. Verifica tu conexión a internet."
+            ? tx(
+                "No pudimos conectar con el servidor. Verifica tu conexión a internet.",
+                "We couldn’t reach the server. Check your internet connection."
+              )
             : isServerError
-            ? "El servidor está experimentando problemas. Intenta de nuevo en unos momentos."
-            : error.message || "Ocurrió un error inesperado al cargar los datos."}
+            ? tx(
+                "El servidor está experimentando problemas. Intenta de nuevo en unos momentos.",
+                "The server is having trouble. Try again in a few moments."
+              )
+            : error.message || tx("Ocurrió un error inesperado al cargar los datos.", "Something unexpected went wrong while loading the data.")}
         </p>
 
         <div className="space-y-3">
@@ -99,7 +107,7 @@ const DefaultErrorFallback = ({
             className="w-full bg-blue-600 hover:bg-blue-700 text-white"
           >
             <RefreshCw className="h-4 w-4 mr-2" />
-            Intentar de Nuevo
+            {tx("Intentar de Nuevo", "Try Again")}
           </Button>
 
           <Button
@@ -107,7 +115,7 @@ const DefaultErrorFallback = ({
             variant="outline"
             className="w-full"
           >
-            Recargar Página
+            {tx("Recargar Página", "Reload Page")}
           </Button>
         </div>
 
@@ -115,7 +123,7 @@ const DefaultErrorFallback = ({
         {process.env.NODE_ENV === "development" && (
           <details className="mt-4 text-left">
             <summary className="cursor-pointer text-sm text-gray-500 hover:text-gray-700">
-              Detalles técnicos
+              {tx("Detalles técnicos", "Technical details")}
             </summary>
             <pre className="mt-2 p-3 bg-gray-100 rounded text-xs overflow-auto">
               {error.stack}
@@ -171,19 +179,20 @@ export const CardListErrorFallback = ({
   error: Error;
   reset: () => void;
 }) => {
+  const { tx } = useI18n();
   return (
     <div className="flex items-center justify-center min-h-[300px]">
       <div className="text-center">
         <AlertTriangle className="h-12 w-12 text-orange-500 mx-auto mb-4" />
         <h3 className="text-lg font-semibold mb-2">
-          No se pudieron cargar las cartas
+          {tx("No se pudieron cargar las cartas", "Couldn’t load the cards")}
         </h3>
         <p className="text-gray-600 mb-4 max-w-md">
-          {error.message || "Error al cargar la lista de cartas"}
+          {error.message || tx("Error al cargar la lista de cartas", "Error loading the card list")}
         </p>
         <Button onClick={reset} size="sm">
           <RefreshCw className="h-4 w-4 mr-2" />
-          Reintentar
+          {tx("Reintentar", "Retry")}
         </Button>
       </div>
     </div>

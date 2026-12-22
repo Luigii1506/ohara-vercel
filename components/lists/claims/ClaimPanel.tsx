@@ -6,6 +6,7 @@ import type { ClaimCardState, SoldBuyer } from "@/lib/lists/claims";
 import { timeLeft, type ListClaimsApi } from "./useListClaims";
 import { SellToForm } from "./SellToForm";
 import { Badge, Button, Eyebrow } from "@/components/oh";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Debajo del precio en el visor de la carta. Solo se vende (ya no hay
@@ -33,6 +34,7 @@ export function ClaimPanel({
   const view = claims.view;
   const state: ClaimCardState | undefined = claims.stateOf(listCardId);
   const [selling, setSelling] = useState(false);
+  const { tx, lang } = useI18n();
 
   useEffect(() => {
     claims.clearError();
@@ -51,7 +53,15 @@ export function ClaimPanel({
     }
   };
   const unsell = async (claimId: number, name: string) => {
-    if (!window.confirm(`¿Quitar la venta a ${name}? La carta vuelve a estar a la venta.`)) return;
+    if (
+      !window.confirm(
+        tx(
+          `¿Quitar la venta a ${name}? La carta vuelve a estar a la venta.`,
+          `Remove the sale to ${name}? The card goes back on sale.`
+        )
+      )
+    )
+      return;
     const ok = await claims.ownerOp("unpaid", [claimId], `unsell-${claimId}`);
     if (ok) onSoldChange?.(listCardId, false);
   };
@@ -64,8 +74,8 @@ export function ClaimPanel({
       <Box>
         {selling ? (
           <SellToForm
-            title="¿A quién se la vendiste?"
-            submitLabel="Guardar comprador"
+            title={tx("¿A quién se la vendiste?", "Who did you sell it to?")}
+            submitLabel={tx("Guardar comprador", "Save buyer")}
             busy={claims.busy === `sell-${listCardId}`}
             currency={currency}
             onSubmit={sell}
@@ -76,7 +86,7 @@ export function ClaimPanel({
             <SoldBox buyers={buyers} busy={claims.busy} onUnsell={unsell} />
             {noBuyer ? (
               <Button variant="secondary" size="sm" onClick={() => setSelling(true)} className="mt-1 self-start">
-                <HandCoins className="h-4 w-4" aria-hidden /> ¿A quién se la vendiste?
+                <HandCoins className="h-4 w-4" aria-hidden /> {tx("¿A quién se la vendiste?", "Who did you sell it to?")}
               </Button>
             ) : null}
           </>
@@ -94,8 +104,8 @@ export function ClaimPanel({
       <Box>
         {selling ? (
           <SellToForm
-            title="Vendida a…"
-            submitLabel="Marcar vendida"
+            title={tx("Vendida a…", "Sold to…")}
+            submitLabel={tx("Marcar vendida", "Mark sold")}
             busy={claims.busy === `sell-${listCardId}`}
             currency={currency}
             onSubmit={sell}
@@ -105,16 +115,19 @@ export function ClaimPanel({
           <>
             <p className="text-[15px] text-oh-ink">
               {state?.reserved
-                ? `Reservada para ${state.names[0] ?? "ti"}`
+                ? tx(`Reservada para ${state.names[0] ?? "ti"}`, `Reserved for ${state.names[0] ?? "you"}`)
                 : state?.review
-                  ? "Pagada: Mercado Pago está revisando el pago (no se suelta hasta que lo apruebe o lo rechace)"
+                  ? tx(
+                      "Pagada: Mercado Pago está revisando el pago (no se suelta hasta que lo apruebe o lo rechace)",
+                      "Paid: Mercado Pago is reviewing the payment (it isn't released until it's approved or declined)"
+                    )
                   : state?.paying
-                    ? "Alguien la está pagando ahorita"
-                    : "A la venta"}
+                    ? tx("Alguien la está pagando ahorita", "Someone is paying for it right now")
+                    : tx("A la venta", "For sale")}
             </p>
             {free ? (
               <Button variant="secondary" size="sm" onClick={() => setSelling(true)} className="self-start">
-                <HandCoins className="h-4 w-4" aria-hidden /> Vendida a…
+                <HandCoins className="h-4 w-4" aria-hidden /> {tx("Vendida a…", "Sold to…")}
               </Button>
             ) : null}
           </>
@@ -128,7 +141,7 @@ export function ClaimPanel({
     return (
       <Box>
         <p className="flex items-center gap-2 text-base font-semibold text-oh-ok">
-          <Check className="h-5 w-5" aria-hidden /> Pagada · ¡es tuya!
+          <Check className="h-5 w-5" aria-hidden /> {tx("Pagada · ¡es tuya!", "Paid · it's yours!")}
         </p>
       </Box>
     );
@@ -140,15 +153,18 @@ export function ClaimPanel({
     return (
       <Box>
         <p className="flex items-center gap-2 text-base font-semibold text-oh-warn">
-          <Clock className="h-5 w-5" aria-hidden /> Tu pago está en revisión
+          <Clock className="h-5 w-5" aria-hidden /> {tx("Tu pago está en revisión", "Your payment is in review")}
         </p>
         <p className="text-sm leading-relaxed text-oh-subtle">
-          <b>No pagues otra vez.</b> Si Mercado Pago lo aprueba, la carta es tuya; si lo rechaza, no se te cobra y vuelve
-          a la venta. Mientras, nadie más puede comprarla.
+          <b>{tx("No pagues otra vez.", "Don't pay again.")}</b>{" "}
+          {tx(
+            "Si Mercado Pago lo aprueba, la carta es tuya; si lo rechaza, no se te cobra y vuelve a la venta. Mientras, nadie más puede comprarla.",
+            "If Mercado Pago approves it, the card is yours; if it's declined, you're not charged and it goes back on sale. Meanwhile, no one else can buy it."
+          )}
         </p>
         {token ? (
           <a href={`/pago/${token}`} className="self-start text-sm font-semibold text-oh-ink underline underline-offset-4">
-            Ver mi pago
+            {tx("Ver mi pago", "View my payment")}
           </a>
         ) : null}
       </Box>
@@ -157,18 +173,21 @@ export function ClaimPanel({
 
   // La estoy pagando (carrito): se guarda unos minutos.
   if (mine?.status === "ACTIVE") {
-    const left = timeLeft(mine.expiresAt);
-    const overdue = left === "vencido";
+    const left = timeLeft(mine.expiresAt, undefined, lang);
+    const overdue = timeLeft(mine.expiresAt) === "vencido";
     return (
       <Box>
         <p className="flex items-center gap-2 text-base font-semibold text-oh-ok">
-          <Lock className="h-5 w-5" aria-hidden /> Te la guardamos mientras pagas
+          <Lock className="h-5 w-5" aria-hidden /> {tx("Te la guardamos mientras pagas", "We're holding it while you pay")}
         </p>
         {overdue ? (
-          <p className="text-sm text-oh-subtle">Estamos confirmando con Mercado Pago si alcanzó a pagarse.</p>
+          <p className="text-sm text-oh-subtle">
+            {tx("Estamos confirmando con Mercado Pago si alcanzó a pagarse.", "We're checking with Mercado Pago whether the payment went through.")}
+          </p>
         ) : left ? (
           <p className="text-sm text-oh-subtle">
-            Quedan <span className="font-oh-mono tabular-nums text-oh-ink">{left}</span>; si no se paga, se libera.
+            {tx("Quedan", "")} <span className="font-oh-mono tabular-nums text-oh-ink">{left}</span>
+            {tx("; si no se paga, se libera.", " left; if it isn't paid, it's released.")}
           </p>
         ) : null}
         {claims.cartToken ? (
@@ -176,7 +195,7 @@ export function ClaimPanel({
             href={`/pago/${claims.cartToken}`}
             className="oh-press mt-1 flex h-[52px] w-full items-center justify-center gap-2 rounded-full bg-oh-primary text-base font-semibold text-oh-on-primary hover:brightness-110"
           >
-            <Lock className="h-4 w-4" aria-hidden /> Volver al pago
+            <Lock className="h-4 w-4" aria-hidden /> {tx("Volver al pago", "Back to payment")}
           </a>
         ) : null}
       </Box>
@@ -189,7 +208,7 @@ export function ClaimPanel({
     return (
       <Box>
         <p className="flex items-center gap-2 text-[15px] font-semibold text-oh-warn">
-          <Lock className="h-4 w-4" aria-hidden /> Reservada · no está a la venta
+          <Lock className="h-4 w-4" aria-hidden /> {tx("Reservada · no está a la venta", "Reserved · not for sale")}
         </p>
       </Box>
     );
@@ -203,8 +222,14 @@ export function ClaimPanel({
       <Box>
         <p className="text-[15px] leading-relaxed text-oh-warn">
           {state?.review
-            ? "Alguien ya la pagó y Mercado Pago está revisando el pago. Si no lo aprueba, vuelve a la venta."
-            : "Alguien la está pagando ahorita. Si no termina, se libera en unos minutos."}
+            ? tx(
+                "Alguien ya la pagó y Mercado Pago está revisando el pago. Si no lo aprueba, vuelve a la venta.",
+                "Someone already paid for it and Mercado Pago is reviewing the payment. If it's not approved, it goes back on sale."
+              )
+            : tx(
+                "Alguien la está pagando ahorita. Si no termina, se libera en unos minutos.",
+                "Someone is paying for it right now. If they don't finish, it's released in a few minutes."
+              )}
         </p>
         {inCart ? (
           <button
@@ -212,7 +237,7 @@ export function ClaimPanel({
             onClick={() => claims.removeFromCart(listCardId)}
             className="self-start text-sm font-semibold text-oh-subtle underline-offset-4 hover:text-oh-ink hover:underline"
           >
-            Quitar de mi carrito
+            {tx("Quitar de mi carrito", "Remove from my cart")}
           </button>
         ) : null}
       </Box>
@@ -225,37 +250,39 @@ export function ClaimPanel({
         <div className="flex w-full gap-2">
           <Button size="lg" onClick={onOpenCart} className="flex-[2] px-4">
             <ShoppingCart className="h-5 w-5" aria-hidden />
-            Ver carrito <span className="font-oh-mono tabular-nums">({claims.cart.length})</span>
+            {tx("Ver carrito", "View cart")} <span className="font-oh-mono tabular-nums">({claims.cart.length})</span>
           </Button>
           <Button variant="secondary" size="lg" onClick={() => claims.removeFromCart(listCardId)} className="flex-1 px-4">
-            <X className="h-4 w-4" aria-hidden /> Quitar
+            <X className="h-4 w-4" aria-hidden /> {tx("Quitar", "Remove")}
           </Button>
         </div>
       ) : (
         <Button size="lg" block onClick={() => claims.addToCart(listCardId)} disabled={claims.cart.length >= 60}>
-          <ShoppingCart className="h-5 w-5" aria-hidden /> Agregar al carrito
+          <ShoppingCart className="h-5 w-5" aria-hidden /> {tx("Agregar al carrito", "Add to cart")}
         </Button>
       )}
-      <p className="text-xs text-oh-subtle">Pagas al momento con tarjeta o saldo de Mercado Pago.</p>
+      <p className="text-xs text-oh-subtle">
+        {tx("Pagas al momento con tarjeta o saldo de Mercado Pago.", "Pay right away with a card or Mercado Pago balance.")}
+      </p>
       <ErrorLine message={claims.error} />
     </Box>
   );
 }
 
-const VIA_LABEL: Record<SoldBuyer["via"], string> = {
-  mystery: "Mystery",
-  carpeta: "Pagó en la carpeta",
-  mano: "Vendida a mano",
+const VIA_LABEL: Record<SoldBuyer["via"], { es: string; en: string }> = {
+  mystery: { es: "Mystery", en: "Mystery" },
+  carpeta: { es: "Pagó en la carpeta", en: "Paid in the folder" },
+  mano: { es: "Vendida a mano", en: "Sold by hand" },
 };
 
-const money = (price: number | null, currency: string | null) =>
+const money = (price: number | null, currency: string | null, locale = "es-MX") =>
   price == null
     ? null
-    : new Intl.NumberFormat("es-MX", { style: "currency", currency: currency === "MXN" ? "MXN" : "USD" }).format(price);
+    : new Intl.NumberFormat(locale, { style: "currency", currency: currency === "MXN" ? "MXN" : "USD" }).format(price);
 
-const when = (iso: string | null) =>
+const when = (iso: string | null, locale = "es-MX") =>
   iso
-    ? new Date(iso).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+    ? new Date(iso).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
     : null;
 
 /** Solo el dueño: a quién se le vendió (o le salió en Mystery) esta carta. */
@@ -268,24 +295,31 @@ function SoldBox({
   busy: string | null;
   onUnsell: (claimId: number, name: string) => void;
 }) {
+  const { tx, locale } = useI18n();
   return (
     <>
-      <Eyebrow>{buyers.length > 1 ? `Vendida ${buyers.length} veces` : "Vendida a"}</Eyebrow>
+      <Eyebrow>
+        {buyers.length > 1
+          ? tx(`Vendida ${buyers.length} veces`, `Sold ${buyers.length} times`)
+          : tx("Vendida a", "Sold to")}
+      </Eyebrow>
       {buyers.length ? (
         <div className="flex w-full flex-col divide-y divide-oh-border">
           {buyers.map((buyer, i) => {
             const meta = [
-              buyer.via === "mystery" && buyer.poolId ? `Mystery · pool #${buyer.poolId}` : VIA_LABEL[buyer.via],
-              when(buyer.at),
-              money(buyer.price, buyer.currency),
+              buyer.via === "mystery" && buyer.poolId
+                ? `Mystery · pool #${buyer.poolId}`
+                : tx(VIA_LABEL[buyer.via].es, VIA_LABEL[buyer.via].en),
+              when(buyer.at, locale),
+              money(buyer.price, buyer.currency, locale),
             ].filter(Boolean);
             const packing =
               buyer.packing === "pending"
-                ? { text: "Por empacar", tone: "warn" as const }
+                ? { text: tx("Por empacar", "To pack"), tone: "warn" as const }
                 : buyer.packing === "packed"
-                  ? { text: "Empacada", tone: "neutral" as const }
+                  ? { text: tx("Empacada", "Packed"), tone: "neutral" as const }
                   : buyer.packing === "shipped"
-                    ? { text: "Enviada", tone: "ok" as const }
+                    ? { text: tx("Enviada", "Shipped"), tone: "ok" as const }
                     : null;
             return (
               <div key={i} className="flex flex-col items-start gap-1 py-2.5 first:pt-1 last:pb-0">
@@ -308,7 +342,7 @@ function SoldBox({
                     onClick={() => onUnsell(buyer.claimId!, buyer.name)}
                     className="oh-press -ml-2 inline-flex h-9 items-center gap-1.5 rounded-oh-control px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-muted hover:text-oh-ink disabled:opacity-40"
                   >
-                    <Undo2 className="h-4 w-4" aria-hidden /> Quitar venta
+                    <Undo2 className="h-4 w-4" aria-hidden /> {tx("Quitar venta", "Remove sale")}
                   </button>
                 ) : null}
               </div>
@@ -316,10 +350,12 @@ function SoldBox({
           })}
         </div>
       ) : (
-        <p className="text-sm text-oh-subtle">Cargando…</p>
+        <p className="text-sm text-oh-subtle">{tx("Cargando…", "Loading…")}</p>
       )}
       {buyers.length > 1 ? (
-        <p className="text-sm font-semibold text-oh-warn">Ojo: la carpeta tiene esta fila una vez.</p>
+        <p className="text-sm font-semibold text-oh-warn">
+          {tx("Ojo: la carpeta tiene esta fila una vez.", "Heads up: the folder has this row only once.")}
+        </p>
       ) : null}
     </>
   );

@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Clock, Eye, HandCoins, Loader2, Mail, Pencil, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
 import { Badge, Button, Eyebrow, IconButton, ResponsiveModal, Skeleton } from "@/components/oh";
 import { cn } from "@/lib/utils";
-import { LIST_MEMBER_ROLES, ROLE_HINT, ROLE_LABEL, type ListMemberRole } from "@/lib/lists/roles";
+import { LIST_MEMBER_ROLES, type ListMemberRole } from "@/lib/lists/roles";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { roleHintOf, roleLabelOf } from "@/components/lists/sharing/roleText";
 import type { ListMemberView } from "@/lib/lists/sharing";
 
 /**
@@ -41,6 +43,7 @@ export function ShareDrawer({
   /** Carpeta de venta: se puede dar el permiso «Ventas». */
   isSale: boolean;
 }) {
+  const { tx, lang } = useI18n();
   const [members, setMembers] = useState<ListMemberView[] | null>(null);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<ListMemberRole>("VIEW");
@@ -56,10 +59,10 @@ export function ShareDrawer({
       const json = await call(listId);
       setMembers(json.members ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo cargar");
+      setError(e instanceof Error ? e.message : tx("No se pudo cargar", "Couldn't load"));
       setMembers([]);
     }
-  }, [listId]);
+  }, [listId, tx]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -77,7 +80,7 @@ export function ShareDrawer({
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Algo salió mal");
+      setError(e instanceof Error ? e.message : tx("Algo salió mal", "Something went wrong"));
     } finally {
       setBusy(null);
     }
@@ -95,8 +98,11 @@ export function ShareDrawer({
       setMembers(json.members ?? []);
       setNotice(
         json.already
-          ? `${json.name} ahora es ${ROLE_LABEL[role]}.`
-          : `Listo: ${json.name} verá la invitación en sus carpetas.`
+          ? tx(`${json.name} ahora es ${roleLabelOf(role, "es")}.`, `${json.name} is now ${roleLabelOf(role, "en")}.`)
+          : tx(
+              `Listo: ${json.name} verá la invitación en sus carpetas.`,
+              `Done: ${json.name} will see the invitation in their folders.`
+            )
       );
       setEmail("");
       setFound(null);
@@ -110,7 +116,11 @@ export function ShareDrawer({
 
   const remove = (member: ListMemberView) => {
     const verb = member.status === "PENDING" ? "cancelar la invitación de" : "quitarle el acceso a";
-    if (!window.confirm(`¿${verb[0].toUpperCase()}${verb.slice(1)} ${member.name}?`)) return;
+    const question = tx(
+      `¿${verb[0].toUpperCase()}${verb.slice(1)} ${member.name}?`,
+      member.status === "PENDING" ? `Cancel ${member.name}'s invitation?` : `Remove ${member.name}'s access?`
+    );
+    if (!window.confirm(question)) return;
     void run(`remove-${member.userId}`, async () => {
       const json = await call(listId, { method: "DELETE", query: `?userId=${member.userId}` });
       setMembers(json.members ?? []);
@@ -128,7 +138,7 @@ export function ShareDrawer({
       size="sm"
       title={
         <span className="flex min-w-0 flex-col gap-1.5">
-          <Eyebrow className="font-oh-sans">Compartir</Eyebrow>
+          <Eyebrow className="font-oh-sans">{tx("Compartir", "Share")}</Eyebrow>
           <span className="block truncate">{listName}</span>
         </span>
       }
@@ -137,7 +147,7 @@ export function ShareDrawer({
         {/* Invitar */}
         <div className="flex flex-col gap-3 pb-5">
           <label className="flex flex-col gap-2">
-            <span className="text-sm font-semibold text-oh-ink">Invitar por correo</span>
+            <span className="text-sm font-semibold text-oh-ink">{tx("Invitar por correo", "Invite by email")}</span>
             <div className="flex gap-2">
               <div className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-oh-border bg-oh-surface pl-4 pr-3 text-oh-subtle transition-colors focus-within:border-oh-gold focus-within:ring-2 focus-within:ring-oh-gold/30">
                 <Mail className="h-[18px] w-[18px] shrink-0" aria-hidden />
@@ -153,19 +163,22 @@ export function ShareDrawer({
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && emailOk && !found) void lookup();
                   }}
-                  placeholder="correo@ejemplo.com"
+                  placeholder={tx("correo@ejemplo.com", "email@example.com")}
                   className="h-full min-w-0 flex-1 bg-transparent text-base text-oh-ink outline-none placeholder:text-oh-faint"
                 />
               </div>
               {!found ? (
                 <Button onClick={lookup} disabled={!emailOk || busy !== null} className="h-12 shrink-0">
                   {busy === "lookup" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                  Buscar
+                  {tx("Buscar", "Search")}
                 </Button>
               ) : null}
             </div>
             <span className="text-[13px] leading-relaxed text-oh-subtle">
-              Su correo completo, el de su cuenta de Ohara. Nadie ve la lista de usuarios.
+              {tx(
+                "Su correo completo, el de su cuenta de Ohara. Nadie ve la lista de usuarios.",
+                "Their full email, the one on their Ohara account. Nobody sees the user list."
+              )}
             </span>
           </label>
 
@@ -178,11 +191,11 @@ export function ShareDrawer({
                   <span className="truncate text-[13px] text-oh-subtle">{email.trim()}</span>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setFound(null)}>
-                  Cambiar
+                  {tx("Cambiar", "Change")}
                 </Button>
               </div>
 
-              <div role="radiogroup" aria-label="Permiso" className="grid gap-1.5">
+              <div role="radiogroup" aria-label={tx("Permiso", "Permission")} className="grid gap-1.5">
                 {roles.map((r) => {
                   const Icon = ROLE_ICON[r];
                   const active = role === r;
@@ -208,9 +221,9 @@ export function ShareDrawer({
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className={cn("text-sm font-semibold", active ? "text-oh-gold-ink" : "text-oh-ink")}>
-                          {ROLE_LABEL[r]}
+                          {roleLabelOf(r, lang)}
                         </span>
-                        <span className="text-[13px] text-oh-subtle">{ROLE_HINT[r]}</span>
+                        <span className="text-[13px] text-oh-subtle">{roleHintOf(r, lang)}</span>
                       </span>
                       {active ? <Check className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden /> : null}
                     </button>
@@ -224,7 +237,7 @@ export function ShareDrawer({
                 ) : (
                   <UserPlus className="h-4 w-4" aria-hidden />
                 )}
-                Invitar como {ROLE_LABEL[role]}
+                {tx("Invitar como", "Invite as")} {roleLabelOf(role, lang)}
               </Button>
             </div>
           ) : null}
@@ -236,22 +249,22 @@ export function ShareDrawer({
         {/* Con acceso */}
         <div className="flex flex-col gap-1 border-t border-oh-border pt-4">
           <span className="flex items-center gap-2 pb-1 text-sm font-semibold text-oh-ink">
-            <Users className="h-4 w-4 text-oh-subtle" aria-hidden /> Con acceso
+            <Users className="h-4 w-4 text-oh-subtle" aria-hidden /> {tx("Con acceso", "With access")}
           </span>
           <div className="flex min-h-12 items-center gap-3 py-1.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-oh-primary text-xs font-bold text-oh-on-primary">
-              Tú
+              {tx("Tú", "You")}
             </span>
-            <span className="flex-1 text-sm font-medium text-oh-ink">Tú</span>
-            <Badge tone="gold">Dueño</Badge>
+            <span className="flex-1 text-sm font-medium text-oh-ink">{tx("Tú", "You")}</span>
+            <Badge tone="gold">{roleLabelOf("OWNER", lang)}</Badge>
           </div>
           {members === null ? (
-            <div className="flex flex-col gap-2 py-1.5" aria-label="Cargando…">
+            <div className="flex flex-col gap-2 py-1.5" aria-label={tx("Cargando…", "Loading…")}>
               <Skeleton className="h-11 w-full" />
               <Skeleton className="h-11 w-4/5" />
             </div>
           ) : members.length === 0 ? (
-            <p className="py-2 text-sm text-oh-subtle">Nadie más todavía.</p>
+            <p className="py-2 text-sm text-oh-subtle">{tx("Nadie más todavía.", "No one else yet.")}</p>
           ) : (
             members.map((m) => (
               <div key={m.userId} className="flex min-h-12 items-center gap-3 py-1.5">
@@ -261,7 +274,7 @@ export function ShareDrawer({
                   <span className="flex min-w-0 items-center gap-1.5 text-xs text-oh-subtle">
                     {m.status === "PENDING" ? (
                       <Badge tone="warn" className="h-5 shrink-0 px-2 text-[11px]">
-                        <Clock className="h-3 w-3" aria-hidden /> Pendiente
+                        <Clock className="h-3 w-3" aria-hidden /> {tx("Pendiente", "Pending")}
                       </Badge>
                     ) : null}
                     <span className="truncate">{m.email}</span>
@@ -272,11 +285,11 @@ export function ShareDrawer({
                   disabled={busy !== null}
                   onChange={(e) => changeRole(m.userId, e.target.value as ListMemberRole)}
                   className="h-10 shrink-0 rounded-oh-control border border-oh-border bg-oh-surface px-3 text-base font-semibold text-oh-ink outline-none transition-colors hover:border-oh-ink/30 focus-visible:ring-2 focus-visible:ring-oh-gold disabled:opacity-45 md:text-sm"
-                  aria-label={`Permiso de ${m.name}`}
+                  aria-label={tx(`Permiso de ${m.name}`, `${m.name}'s permission`)}
                 >
                   {LIST_MEMBER_ROLES.filter((r) => isSale || r !== "SALES" || m.role === "SALES").map((r) => (
                     <option key={r} value={r}>
-                      {ROLE_LABEL[r]}
+                      {roleLabelOf(r, lang)}
                     </option>
                   ))}
                 </select>
@@ -284,8 +297,8 @@ export function ShareDrawer({
                   tone="ghost"
                   onClick={() => remove(m)}
                   disabled={busy !== null}
-                  aria-label={`Quitar a ${m.name}`}
-                  title={m.status === "PENDING" ? "Cancelar invitación" : "Quitar acceso"}
+                  aria-label={tx(`Quitar a ${m.name}`, `Remove ${m.name}`)}
+                  title={m.status === "PENDING" ? tx("Cancelar invitación", "Cancel invitation") : tx("Quitar acceso", "Remove access")}
                   className="hover:bg-oh-live-soft hover:text-oh-live"
                 >
                   {busy === `remove-${m.userId}` ? (
@@ -300,8 +313,10 @@ export function ShareDrawer({
         </div>
 
         <p className="mt-4 border-t border-oh-border pt-4 text-[13px] leading-relaxed text-oh-subtle">
-          Solo tú puedes borrar la carpeta, compartirla y elegir la cuenta de Mercado Pago: el dinero de las ventas
-          siempre llega a ti.
+          {tx(
+            "Solo tú puedes borrar la carpeta, compartirla y elegir la cuenta de Mercado Pago: el dinero de las ventas siempre llega a ti.",
+            "Only you can delete the folder, share it and choose the Mercado Pago account: sales money always goes to you."
+          )}
         </p>
       </div>
     </ResponsiveModal>

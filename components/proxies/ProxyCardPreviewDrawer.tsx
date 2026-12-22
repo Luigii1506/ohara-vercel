@@ -8,6 +8,7 @@ import CardDetails from "@/components/CardDetails";
 import { DeckCard, CardWithCollectionData } from "@/types";
 import { cn } from "@/lib/utils";
 import { ResponsiveModal } from "@/components/oh";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Vista de una carta de proxies (Noir & Oro, F4): hoja que sube en celular, diálogo centrado en escritorio
@@ -30,6 +31,7 @@ function LargeCardViewer({
   code: string;
   set?: string;
 }) {
+  const { tx } = useI18n();
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
@@ -40,7 +42,7 @@ function LargeCardViewer({
           className="oh-fade fixed inset-0 z-[60] flex cursor-zoom-out flex-col items-center justify-center gap-4 px-5 font-oh-sans outline-none"
         >
           <RD.Title className="sr-only">{name}</RD.Title>
-          <span className="text-sm font-medium text-white/75">Toca para cerrar</span>
+          <span className="text-sm font-medium text-white/75">{tx("Toca para cerrar", "Tap to close")}</span>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={getOptimizedImageUrl(src, "large")}
@@ -78,6 +80,7 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
   onRemove,
 }) => {
   const [showLargeImage, setShowLargeImage] = useState(false);
+  const { tx } = useI18n();
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [glarePosition, setGlarePosition] = useState({ x: 50, y: 50 });
   const [isHovering, setIsHovering] = useState(false);
@@ -189,7 +192,7 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
               ref={cardRef}
               role="button"
               tabIndex={0}
-              aria-label={`Ver ${card.name} en grande`}
+              aria-label={tx(`Ver ${card.name} en grande`, `View ${card.name} larger`)}
               className="relative cursor-zoom-in outline-none focus-visible:ring-2 focus-visible:ring-oh-gold rounded-xl"
               style={{ perspective: "1000px", touchAction: "none" }}
               onMouseMove={handleMouseMove}
@@ -280,7 +283,7 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
                     )}
                   >
                     <ZoomIn className="h-3 w-3" aria-hidden />
-                    <span>Toca para ampliar</span>
+                    <span>{tx("Toca para ampliar", "Tap to enlarge")}</span>
                   </div>
                 </div>
               </div>
@@ -295,13 +298,13 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
               <dl className="grid grid-cols-3 gap-2 text-center">
                 {card.cost && (
                   <div className="flex flex-col gap-1 rounded-oh-card bg-oh-muted p-3">
-                    <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">Costo</dt>
+                    <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">{tx("Costo", "Cost")}</dt>
                     <dd className="font-oh-mono text-xl font-semibold tabular-nums text-oh-ink">{card.cost}</dd>
                   </div>
                 )}
                 {card.power && (
                   <div className="flex flex-col gap-1 rounded-oh-card bg-oh-muted p-3">
-                    <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">Poder</dt>
+                    <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">{tx("Poder", "Power")}</dt>
                     <dd className="font-oh-mono text-xl font-semibold tabular-nums text-oh-ink">{card.power}</dd>
                   </div>
                 )}
@@ -329,10 +332,12 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
                     <Gavel className="h-5 w-5" aria-hidden />
                   </span>
                   <span className="flex flex-col">
-                    <span className="text-[15px] font-semibold text-oh-ink">Reglas oficiales</span>
+                    <span className="text-[15px] font-semibold text-oh-ink">{tx("Reglas oficiales", "Official rulings")}</span>
                     <span className="text-xs text-oh-subtle">
                       <span className="font-oh-mono tabular-nums">{rulings.length}</span>{" "}
-                      {rulings.length === 1 ? "pregunta con respuesta" : "preguntas con respuesta"}
+                      {rulings.length === 1
+                        ? tx("pregunta con respuesta", "question answered")
+                        : tx("preguntas con respuesta", "questions answered")}
                     </span>
                   </span>
                 </span>
@@ -361,13 +366,13 @@ const ProxyCardPreviewDrawer: React.FC<ProxyCardPreviewDrawerProps> = ({
                     >
                       <div className="flex gap-3">
                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-oh-muted font-oh-mono text-xs font-semibold text-oh-ink">
-                          P
+                          {tx("P", "Q")}
                         </span>
                         <p className="text-sm font-medium leading-relaxed text-oh-ink">{ruling.question}</p>
                       </div>
                       <div className="flex gap-3">
                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-oh-ok-soft font-oh-mono text-xs font-semibold text-oh-ok">
-                          R
+                          {tx("R", "A")}
                         </span>
                         <p className="text-sm leading-relaxed text-oh-subtle">{ruling.answer}</p>
                       </div>

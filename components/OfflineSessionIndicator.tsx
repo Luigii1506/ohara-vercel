@@ -2,9 +2,11 @@
 
 import { useOfflineSession } from "@/hooks/useOfflineSession";
 import { WifiOff, User } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 export function OfflineSessionIndicator() {
   const { session, isOffline, isLoading } = useOfflineSession();
+  const { tx } = useI18n();
 
   // No mostrar si está cargando o no hay sesión
   if (isLoading || !session) {
@@ -22,7 +24,7 @@ export function OfflineSessionIndicator() {
       <div className="flex items-center gap-2">
         <User className="w-4 h-4" />
         <span className="text-sm font-medium">
-          Modo offline - {session.user.email}
+          {tx("Modo offline", "Offline mode")} - {session.user.email}
         </span>
       </div>
     </div>

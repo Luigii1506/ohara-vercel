@@ -11,9 +11,10 @@ import { Chip as OhChip, FilterChoice, FilterSection, StatCard, type ActiveFilte
  * pastillas, mismos números. Todo sale de `@/components/oh` (las piezas de toda la web).
  */
 
-import { REGIONS, type PriceField } from "./cameoConstants";
+import { REGIONS, regionLabel, type PriceField } from "./cameoConstants";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
-export { REGIONS, type PriceField };
+export { REGIONS, regionLabel, type PriceField };
 
 const DEFAULTS: Record<string, string> = { region: "US", priceField: "marketPrice", search: "" };
 
@@ -78,16 +79,17 @@ export function ChipRow({ children }: { children: React.ReactNode }) {
 /** Idioma y precio de Cameos: secciones del panel de filtros estándar (`FilterPanel`), en lista y en detalle. */
 export function CameoFilterSections({ region, priceField }: { region: string; priceField: PriceField }) {
   const { set } = useUrlParams();
+  const { tx, lang } = useI18n();
   return (
     <>
-      <FilterSection icon={<Globe className="h-4 w-4" />} label="Idioma de las cartas">
+      <FilterSection icon={<Globe className="h-4 w-4" />} label={tx("Idioma de las cartas", "Card language")}>
         <FilterChoice
-          options={REGIONS.map((item) => ({ value: item.value, label: item.label }))}
+          options={REGIONS.map((item) => ({ value: item.value, label: lang === "en" ? item.labelEn : item.label }))}
           value={region}
           onChange={(value) => set({ region: value })}
         />
       </FilterSection>
-      <FilterSection icon={<BadgeDollarSign className="h-4 w-4" />} label="Precio">
+      <FilterSection icon={<BadgeDollarSign className="h-4 w-4" />} label={tx("Precio", "Price")}>
         <FilterChoice
           options={[
             { value: "marketPrice", label: "Market Price" },
@@ -104,11 +106,12 @@ export function CameoFilterSections({ region, priceField }: { region: string; pr
 /** Pastillas de lo filtrado (idioma ≠ inglés, precio ≠ Market) para `ActiveFilterChips`. */
 export function useCameoChips(region: string, priceField: PriceField): ActiveFilterChip[] {
   const { set } = useUrlParams();
+  const { lang } = useI18n();
   const chips: ActiveFilterChip[] = [];
   if (region !== "US") {
     chips.push({
       key: "region",
-      label: REGIONS.find((item) => item.value === region)?.label ?? region,
+      label: regionLabel(region, lang),
       onRemove: () => set({ region: "US" }),
     });
   }

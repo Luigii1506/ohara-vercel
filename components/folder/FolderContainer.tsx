@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { CardWithCollectionData } from "@/types";
 import { FolderCover } from "./FolderCover";
 import { FolderPage } from "./FolderPage";
@@ -66,6 +67,7 @@ export const FolderContainer: React.FC<FolderContainerProps> = ({
   movingCardIds,
   showInteriorPage = true,
 }) => {
+  const { tx } = useI18n();
   // Calculate safe page number
   const safePage = dimensions.showSinglePage
     ? Math.max(0, currentPage)
@@ -180,12 +182,12 @@ export const FolderContainer: React.FC<FolderContainerProps> = ({
             isInteriorCover={false}
             tabLabel={
               isFirstPageView
-                ? "Interior"
+                ? tx("Interior", "Inside")
                 : typeof leftPageNumber === "number"
                 ? leftPageNumber === 1
-                  ? "Primera página"
-                  : `Página ${leftPageNumber}`
-                : "Página"
+                  ? tx("Primera página", "First page")
+                  : tx(`Página ${leftPageNumber}`, `Page ${leftPageNumber}`)
+                : tx("Página", "Page")
             }
             listName={name}
             isEditing={isEditing}
@@ -228,11 +230,11 @@ export const FolderContainer: React.FC<FolderContainerProps> = ({
                 isInteriorCover={isFirstPageView}
                 tabLabel={
                   leftPageNumber === "cover"
-                    ? "Portada"
+                    ? tx("Portada", "Front cover")
                     : leftPageNumber === null
-                    ? "Cubierta"
+                    ? tx("Cubierta", "Cover")
                     : typeof leftPageNumber === "number"
-                    ? `Página ${leftPageNumber}`
+                    ? tx(`Página ${leftPageNumber}`, `Page ${leftPageNumber}`)
                     : undefined
                 }
                 listName={name}
@@ -263,7 +265,7 @@ export const FolderContainer: React.FC<FolderContainerProps> = ({
                 cards={rightGrid}
                 isInteriorCover={false}
                 tabLabel={
-                  rightPageNumber ? `Página ${rightPageNumber}` : undefined
+                  rightPageNumber ? tx(`Página ${rightPageNumber}`, `Page ${rightPageNumber}`) : undefined
                 }
                 listName={name}
                 isEditing={isEditing}

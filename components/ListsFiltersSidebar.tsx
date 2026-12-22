@@ -7,32 +7,33 @@ import { FilterChoice, FilterPanel, FilterSection as Section, type FilterOption 
 import { cn } from "@/lib/utils";
 import {
   getCreatableListPurposesForRole,
-  LIST_PURPOSE_LABELS,
   type ListPurpose,
 } from "@/lib/lists/purpose";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { purposeLabelOf } from "@/components/lists/purposeText";
 
 // Colores de las carpetas (datos, no tema): la muestra de cada opción.
 const colorOptions = [
-  { value: "red", label: "Rojo", color: "#ef4444" },
-  { value: "blue", label: "Azul", color: "#3b82f6" },
-  { value: "green", label: "Verde", color: "#10b981" },
-  { value: "yellow", label: "Amarillo", color: "#f59e0b" },
-  { value: "purple", label: "Púrpura", color: "#8b5cf6" },
-  { value: "pink", label: "Rosa", color: "#ec4899" },
-  { value: "orange", label: "Naranja", color: "#f97316" },
-  { value: "gray", label: "Gris", color: "#6b7280" },
+  { value: "red", label: "Rojo", labelEn: "Red", color: "#ef4444" },
+  { value: "blue", label: "Azul", labelEn: "Blue", color: "#3b82f6" },
+  { value: "green", label: "Verde", labelEn: "Green", color: "#10b981" },
+  { value: "yellow", label: "Amarillo", labelEn: "Yellow", color: "#f59e0b" },
+  { value: "purple", label: "Púrpura", labelEn: "Purple", color: "#8b5cf6" },
+  { value: "pink", label: "Rosa", labelEn: "Pink", color: "#ec4899" },
+  { value: "orange", label: "Naranja", labelEn: "Orange", color: "#f97316" },
+  { value: "gray", label: "Gris", labelEn: "Gray", color: "#6b7280" },
 ];
 
 /** Orden de /lists: va en su propio botón (`SortButton`), no en el panel. */
 export const LIST_SORT_OPTIONS = [
-  { value: "name-asc", label: "Nombre (A-Z)" },
-  { value: "name-desc", label: "Nombre (Z-A)" },
-  { value: "date-desc", label: "Más reciente" },
-  { value: "date-asc", label: "Más antiguo" },
-  { value: "cards-desc", label: "Más cartas" },
-  { value: "cards-asc", label: "Menos cartas" },
-  { value: "pages-desc", label: "Más páginas" },
-  { value: "pages-asc", label: "Menos páginas" },
+  { value: "name-asc", label: "Nombre (A-Z)", labelEn: "Name (A-Z)" },
+  { value: "name-desc", label: "Nombre (Z-A)", labelEn: "Name (Z-A)" },
+  { value: "date-desc", label: "Más reciente", labelEn: "Newest" },
+  { value: "date-asc", label: "Más antiguo", labelEn: "Oldest" },
+  { value: "cards-desc", label: "Más cartas", labelEn: "Most cards" },
+  { value: "cards-asc", label: "Menos cartas", labelEn: "Fewest cards" },
+  { value: "pages-desc", label: "Más páginas", labelEn: "Most pages" },
+  { value: "pages-asc", label: "Menos páginas", labelEn: "Fewest pages" },
 ];
 
 interface ListsFiltersSidebarProps {
@@ -99,6 +100,7 @@ const ListsFiltersSidebar = forwardRef<
     ref
   ) => {
     const { role } = useUser();
+    const { tx, lang } = useI18n();
     const creatablePurposes = getCreatableListPurposesForRole(role);
     const purposeBaseline = lockedPurpose ?? "all";
     const hasActiveFilters =
@@ -132,25 +134,25 @@ const ListsFiltersSidebar = forwardRef<
 
     const content = (
       <div ref={ref} className="contents">
-        <Section icon={<Folder className="h-4 w-4" />} label="Tipo de lista">
+        <Section icon={<Folder className="h-4 w-4" />} label={tx("Tipo de lista", "Folder type")}>
           {choice(
             [
-              { value: "all", label: "Todos" },
-              { value: "folder", label: "Carpetas", icon: <Folder className="h-3.5 w-3.5" aria-hidden /> },
-              { value: "list", label: "Listas", icon: <List className="h-3.5 w-3.5" aria-hidden /> },
+              { value: "all", label: tx("Todos", "All") },
+              { value: "folder", label: tx("Carpetas", "Folders"), icon: <Folder className="h-3.5 w-3.5" aria-hidden /> },
+              { value: "list", label: tx("Listas", "Lists"), icon: <List className="h-3.5 w-3.5" aria-hidden /> },
             ],
             selectedType,
             setSelectedType,
           )}
         </Section>
 
-        <Section icon={<Package className="h-4 w-4" />} label="Uso">
+        <Section icon={<Package className="h-4 w-4" />} label={tx("Uso", "Purpose")}>
           {choice(
             [
-              { value: "all", label: "Todos" },
+              { value: "all", label: tx("Todos", "All") },
               ...creatablePurposes.map((purpose) => ({
                 value: purpose as string,
-                label: LIST_PURPOSE_LABELS[purpose as ListPurpose],
+                label: purposeLabelOf(purpose as ListPurpose, lang),
                 disabled: Boolean(lockedPurpose),
               })),
             ],
@@ -159,36 +161,36 @@ const ListsFiltersSidebar = forwardRef<
           )}
           {lockedPurpose ? (
             <p className="text-[13px] text-oh-subtle">
-              Esta vista está fija en {LIST_PURPOSE_LABELS[lockedPurpose as ListPurpose]}.
+              {tx("Esta vista está fija en", "This view is locked to")} {purposeLabelOf(lockedPurpose, lang)}.
             </p>
           ) : null}
         </Section>
 
-        <Section icon={<Globe className="h-4 w-4" />} label="Visibilidad">
+        <Section icon={<Globe className="h-4 w-4" />} label={tx("Visibilidad", "Visibility")}>
           {choice(
             [
-              { value: "all", label: "Todas" },
-              { value: "public", label: "Públicas", icon: <Globe className="h-3.5 w-3.5" aria-hidden /> },
-              { value: "private", label: "Privadas", icon: <Lock className="h-3.5 w-3.5" aria-hidden /> },
+              { value: "all", label: tx("Todas", "All") },
+              { value: "public", label: tx("Públicas", "Public"), icon: <Globe className="h-3.5 w-3.5" aria-hidden /> },
+              { value: "private", label: tx("Privadas", "Private"), icon: <Lock className="h-3.5 w-3.5" aria-hidden /> },
             ],
             selectedVisibility,
             setSelectedVisibility,
           )}
         </Section>
 
-        <Section icon={<Package className="h-4 w-4" />} label="Estado del contenido">
+        <Section icon={<Package className="h-4 w-4" />} label={tx("Estado del contenido", "Contents")}>
           {choice(
             [
-              { value: "all", label: "Todas" },
-              { value: "with-cards", label: "Con cartas" },
-              { value: "empty", label: "Vacías" },
+              { value: "all", label: tx("Todas", "All") },
+              { value: "with-cards", label: tx("Con cartas", "With cards") },
+              { value: "empty", label: tx("Vacías", "Empty") },
             ],
             selectedStatus,
             setSelectedStatus,
           )}
         </Section>
 
-        <Section icon={<Palette className="h-4 w-4" />} label="Color de la carpeta">
+        <Section icon={<Palette className="h-4 w-4" />} label={tx("Color de la carpeta", "Folder color")}>
           <div className="flex flex-wrap gap-2.5">
             {colorOptions.map((color) => {
               const active = selectedColors.includes(color.value);
@@ -197,8 +199,8 @@ const ListsFiltersSidebar = forwardRef<
                   key={color.value}
                   type="button"
                   aria-pressed={active}
-                  aria-label={color.label}
-                  title={color.label}
+                  aria-label={tx(color.label, color.labelEn)}
+                  title={tx(color.label, color.labelEn)}
                   onClick={() => handleColorToggle(color.value)}
                   className={cn(
                     "oh-press flex h-11 w-11 items-center justify-center rounded-full outline-none ring-offset-2 ring-offset-oh-raised focus-visible:ring-2 focus-visible:ring-oh-gold",
@@ -214,18 +216,21 @@ const ListsFiltersSidebar = forwardRef<
           {selectedColors.length > 0 ? (
             <p className="text-[13px] text-oh-subtle">
               {selectedColors
-                .map((value) => colorOptions.find((c) => c.value === value)?.label)
+                .map((value) => {
+                  const c = colorOptions.find((option) => option.value === value);
+                  return c ? tx(c.label, c.labelEn) : undefined;
+                })
                 .filter(Boolean)
                 .join(" · ")}
             </p>
           ) : null}
         </Section>
 
-        <Section icon={<Layers className="h-4 w-4" />} label="Rango de cartas">
+        <Section icon={<Layers className="h-4 w-4" />} label={tx("Rango de cartas", "Card count")}>
           {choice(
             [
-              { value: "all", label: "Todas" },
-              { value: "empty", label: "Vacías (0)" },
+              { value: "all", label: tx("Todas", "All") },
+              { value: "empty", label: tx("Vacías (0)", "Empty (0)") },
               { value: "1-10", label: "1-10" },
               { value: "11-50", label: "11-50" },
               { value: "51-100", label: "51-100" },
@@ -243,14 +248,17 @@ const ListsFiltersSidebar = forwardRef<
       <FilterPanel
         open={isOpen}
         onOpenChange={setIsOpen}
-        title="Filtros"
-        description="Personaliza tu vista de binders, carpetas temáticas y venta"
+        title={tx("Filtros", "Filters")}
+        description={tx("Personaliza tu vista de binders, carpetas temáticas y venta", "Customize your view of binders, themed folders and sale folders")}
         onClear={clearAllFilters}
         canClear={hasActiveFilters}
         applyLabel={
           resultCount !== undefined
-            ? `Ver ${resultCount} ${resultCount === 1 ? "carpeta" : "carpetas"}`
-            : "Aplicar filtros"
+            ? tx(
+                `Ver ${resultCount} ${resultCount === 1 ? "carpeta" : "carpetas"}`,
+                `Show ${resultCount} ${resultCount === 1 ? "folder" : "folders"}`
+              )
+            : tx("Aplicar filtros", "Apply filters")
         }
       >
         {content}

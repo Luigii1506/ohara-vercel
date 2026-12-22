@@ -8,7 +8,7 @@ import {
   useEffect,
   useMemo,
 } from "react";
-import { ChevronUp, Printer, SearchX } from "lucide-react";
+import { ChevronUp, ClipboardPaste, Printer, SearchX } from "lucide-react";
 import { CardWithCollectionData } from "@/types";
 import React from "react";
 import { generateProxySheetPdf } from "@/lib/print/generateProxySheetPdf";
@@ -29,8 +29,11 @@ import { ProxySelectedPanel } from "./ProxySelectedPanel";
 import {
   PrintLanguageSegmented,
   cardsLabel,
-  sheetsLabel,
+  useSheetInfo,
 } from "./ProxySelectedList";
+import { ProxyArtPicker } from "./ProxyArtPicker";
+import { ProxyImportDialog } from "./ProxyImportDialog";
+import { toProxyCard } from "@/lib/proxies/cards";
 import type { CardsFilters, CardsPage } from "@/lib/cards/types";
 import {
   usePaginatedCards,
@@ -59,13 +62,18 @@ import {
   type CardFilterValues,
 } from "@/components/oh";
 
+/** Tu hoja se guarda en este navegador: recargar o volver otro día no la borra. */
+const SHEET_STORAGE_KEY = "ohara-proxies-sheet";
+
 /**
  * /proxies (Noir & Oro, F4 — docs/DESIGN_NOIR_ORO.md). Dos formas:
  *   · Celular: título + idioma, buscador + Filtros, cuadrícula de 3, barra fija abajo «N cartas · M hojas»
  *     + «Generar PDF» (abre la hoja ProxiesDrawer al tocar el resumen).
  *   · Escritorio: catálogo a la izquierda y panel fijo a la derecha con lo elegido, idioma, totales y «Generar PDF».
  *   · Filtros = los de toda la web (`CardFiltersPanel`, el mismo panel de /lists).
- * La lógica (filtros, paginación, cantidades, PDF) es la misma de antes: aquí solo cambió la vista.
+ * Dueño 2026-12-22 (idea de proxxied, pedida por un cliente): «Pegar lista» (ProxyImportDialog), tocar una carta de tu
+ * hoja = «Elige el arte» (ProxyArtPicker) y el PDF abre el diálogo de impresión con vista previa y ajustes de impresora
+ * (components/proxies/print). La hoja se guarda en el navegador.
  */
 
 const PAGE_SIZE = 60;
@@ -79,7 +87,7 @@ const ProxiesBuilder = ({
   initialData,
   initialFilters,
 }: ProxiesBuilderProps) => {
-  const { t } = useI18n();
+  const { t, tx, lang, locale } = useI18n();
   const { region } = useRegion();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const groupRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -89,6 +97,43 @@ const ProxiesBuilder = ({
   );
 
   const [proxies, setProxies] = useState<DeckCard[]>([]);
+  // Estado (no ref): así guardar espera al render donde YA está la hoja leída (StrictMode corre los efectos 2 veces).
+  const [sheetLoaded, setSheetLoaded] = useState(false);
+  const { sheetsLabel } = useSheetInfo();
+
+  // Cargar / guardar la hoja en el navegador (después de montar: el servidor no la conoce).
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(SHEET_STORAGE_KEY) ?? "null");
+      if (Array.isArray(saved)) {
+        setProxies(
+          saved.filter(
+            (card): card is DeckCard =>
+              card && typeof card.cardId === "number" && typeof card.src === "string" && card.quantity > 0
+          )
+        );
+      }
+    } catch {
+      /* hoja guardada dañada: se empieza vacía */
+    }
+    setSheetLoaded(true);
+  }, []);
+  useEffect(() => {
+    if (!sheetLoaded) return;
+    try {
+      window.localStorage.setItem(SHEET_STORAGE_KEY, JSON.stringify(proxies));
+    } catch {
+      /* sin espacio o modo privado: no pasa nada */
+    }
+  }, [proxies, sheetLoaded]);
+
+  const [artCardId, setArtCardId] = useState<number | null>(null);
+  const [isArtOpen, setIsArtOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const openArt = (cardId: number) => {
+    setArtCardId(cardId);
+    setIsArtOpen(true);
+  };
   const [search, setSearch] = useState("");
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [colorsAll, setColorsAll] = useState(false);
@@ -327,26 +372,7 @@ const ProxiesBuilder = ({
         )
       );
     } else {
-      setProxies((prev) => [
-        ...prev,
-        {
-          cardId: Number(alternate.id),
-          id: Number(alternate.id),
-          name: card.name,
-          rarity: card.rarity ?? "",
-          src: alternate.src,
-          quantity: 1,
-          code: card.code,
-          color: card.colors.length ? card.colors[0].color : "gray",
-          colors: card.colors,
-          cost: card.cost ?? "",
-          category: card.category,
-          set: card.sets[0]?.set?.title ?? "",
-          power: card.power ?? "",
-          counter: card.counter ?? "",
-          attribute: card.attribute ?? "",
-        },
-      ]);
+      setProxies((prev) => [...prev, toProxyCard(card, alternate, 1)]);
     }
 
     // Scroll to added group
@@ -448,6 +474,44 @@ const ProxiesBuilder = ({
 
   const removeCard = (cardId: number) => {
     setProxies((prev) => prev.filter((card) => card.cardId !== cardId));
+  };
+
+  // «Elige el arte»: la carta cambia de versión en su mismo lugar y con sus copias. Si esa versión ya está en la hoja
+  // como otra carta NO se juntan (tocar varios artes uno tras otro las fundía en una): solo te lleva a esa carta.
+  const swapVersion = (
+    fromCardId: number,
+    base: CardWithCollectionData,
+    version: CardWithCollectionData
+  ) => {
+    const toCardId = Number(version.id);
+    if (fromCardId === toCardId) return;
+    setProxies((prev) => {
+      const from = prev.find((proxy) => proxy.cardId === fromCardId);
+      if (!from || prev.some((proxy) => proxy.cardId === toCardId)) return prev;
+      return prev.map((proxy) =>
+        proxy.cardId === fromCardId
+          ? toProxyCard(base, version, from.quantity)
+          : proxy
+      );
+    });
+    setArtCardId(toCardId);
+  };
+
+  // «Pegar lista»: sumar (las repetidas suman copias) o reemplazar la hoja.
+  const importCards = (cards: DeckCard[], mode: "add" | "replace") => {
+    setProxies((prev) => {
+      if (mode === "replace") return cards;
+      const next = [...prev];
+      for (const card of cards) {
+        const index = next.findIndex((proxy) => proxy.cardId === card.cardId);
+        if (index >= 0) {
+          next[index] = { ...next[index], quantity: next[index].quantity + card.quantity };
+        } else {
+          next.push(card);
+        }
+      }
+      return next;
+    });
   };
 
   const handleSelectedCardChange = (card: CardWithCollectionData) => {
@@ -654,6 +718,20 @@ const ProxiesBuilder = ({
   const anyFilter = countCardFilters(filterValues) > 0 || showOnlyBaseCards;
   const isBusy = isFetching || isFetchingNextPage || isCounting;
 
+  // Montado dentro de la hoja de celular cuando está abierta (diálogos anidados), si no, aquí.
+  const artPicker = (
+    <ProxyArtPicker
+      open={isArtOpen}
+      onOpenChange={setIsArtOpen}
+      proxies={proxies}
+      cardId={artCardId}
+      onCardIdChange={setArtCardId}
+      region={region}
+      onSwap={swapVersion}
+      onQuantityChange={handleQuantityChange}
+    />
+  );
+
   return (
     <div className="relative flex h-full min-h-0 w-full flex-1 overflow-hidden bg-oh-bg">
       {/* Catálogo */}
@@ -666,16 +744,27 @@ const ProxiesBuilder = ({
           <PageBand
             maxWidth="max-w-none"
             title="Proxies"
-            description="Elige cartas, ajusta cuántas copias quieres y descarga un PDF listo para imprimir."
+            description={tx(
+              "Elige cartas o pega tu mazo, escoge el arte y ajusta la hoja a tu impresora.",
+              "Pick cards or paste your deck, choose the art, and fit the sheet to your printer.",
+            )}
             meta={
               <span className="flex items-center gap-2">
                 {isBusy ? <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden /> : null}
-                {t("proxies.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
+                {t("proxies.cardsFound", { count: totalResults?.toLocaleString(locale) ?? "0" })}
               </span>
             }
           >
-            {/* Celular: el idioma va abajo del texto (al lado le cortaba el título). Escritorio: está en «Tu hoja». */}
-            {isDesktop ? null : <PrintLanguageSegmented value={printLanguage} onChange={setPrintLanguage} onBar />}
+            {/* Celular: idioma y «Pegar lista» abajo del texto (al lado le cortaban el título). Escritorio: en «Tu hoja». */}
+            {isDesktop ? null : (
+              <div className="flex flex-wrap items-center gap-2">
+                <PrintLanguageSegmented value={printLanguage} onChange={setPrintLanguage} onBar />
+                <Button variant="onBarSecondary" size="sm" onClick={() => setIsImportOpen(true)}>
+                  <ClipboardPaste className="h-4 w-4" aria-hidden />
+                  {tx("Pegar lista", "Paste list")}
+                </Button>
+              </div>
+            )}
           </PageBand>
           <div className="flex w-full flex-col gap-5 px-4 pb-32 pt-1 md:gap-6 md:px-8 md:pb-12 md:pt-2">
 
@@ -685,13 +774,13 @@ const ProxiesBuilder = ({
                 value={search}
                 onChange={setSearch}
                 debounceMs={400}
-                placeholder="Busca la carta que quieres imprimir"
+                placeholder={tx("Busca la carta que quieres imprimir", "Search for the card you want to print")}
                 count={activeCount}
                 onOpenFilters={() => setIsFilterDrawerOpen(true)}
-                filtersLabel="Más filtros"
+                filtersLabel={tx("Más filtros", "More filters")}
                 sort={
                   <SortButton
-                    options={[{ value: "default", label: "Colección" }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
+                    options={[{ value: "default", label: tx("Colección", "Collection") }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
                     value={selectedSort || "default"}
                     defaultValue="default"
                     onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
@@ -724,12 +813,15 @@ const ProxiesBuilder = ({
               {!isLoading && filteredCards.length === 0 && (
                 <EmptyState
                   icon={<SearchX className="h-6 w-6" aria-hidden />}
-                  title="Ninguna carta coincide"
-                  description="Prueba con otra búsqueda o quita algunos filtros."
+                  title={tx("Ninguna carta coincide", "No cards match")}
+                  description={tx(
+                    "Prueba con otra búsqueda o quita algunos filtros.",
+                    "Try another search or remove some filters.",
+                  )}
                   action={
                     activeCount > 0 ? (
                       <Button variant="secondary" onClick={clearFilters}>
-                        Quitar filtros
+                        {tx("Quitar filtros", "Clear filters")}
                       </Button>
                     ) : undefined
                   }
@@ -855,11 +947,12 @@ const ProxiesBuilder = ({
         totalCards={totalCards}
         printLanguage={printLanguage}
         onPrintLanguageChange={setPrintLanguage}
-        onOpen={(proxy) => handleProxyCardClick(proxy)}
+        onOpen={(proxy) => openArt(proxy.cardId)}
         onPreview={previewProxy}
         onQuantityChange={handleQuantityChange}
         onClear={() => setProxies([])}
         onGenerate={handleProxies}
+        onPasteList={() => setIsImportOpen(true)}
       />
 
       {/* Barra fija abajo (celular): resumen (abre la lista) + Generar PDF */}
@@ -869,7 +962,7 @@ const ProxiesBuilder = ({
             <button
               type="button"
               onClick={() => setIsProxiesDrawerOpen(true)}
-              aria-label={`Ver tus ${cardsLabel(totalCards)}`}
+              aria-label={tx(`Ver tus ${cardsLabel(totalCards)}`, `View your ${cardsLabel(totalCards, "en")}`)}
               className="oh-press flex min-h-[48px] min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
             >
               <span className="flex min-w-0 flex-col">
@@ -877,7 +970,7 @@ const ProxiesBuilder = ({
                   key={totalCards}
                   className="font-oh-mono text-[15px] font-semibold tabular-nums leading-tight animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none"
                 >
-                  {cardsLabel(totalCards)}
+                  {cardsLabel(totalCards, lang)}
                 </span>
                 <span className="truncate text-xs leading-tight opacity-75">
                   {sheetsLabel(totalCards)}
@@ -891,7 +984,7 @@ const ProxiesBuilder = ({
               className="oh-press flex h-12 shrink-0 items-center gap-2 rounded-xl bg-oh-on-primary px-4 text-[15px] font-semibold text-oh-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
             >
               <Printer className="h-[18px] w-[18px]" aria-hidden />
-              Generar PDF
+              {tx("Imprimir", "Print")}
             </button>
           </div>
         </div>
@@ -951,7 +1044,7 @@ const ProxiesBuilder = ({
           onTouchEnd={() => setShowLargeImage(false)}
         >
           <div className="flex w-full max-w-3xl flex-col items-center gap-4">
-            <span className="text-sm font-medium text-white/75">Haz clic para cerrar</span>
+            <span className="text-sm font-medium text-white/75">{tx("Haz clic para cerrar", "Click to close")}</span>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={selectedFullCard.src}
@@ -1000,7 +1093,23 @@ const ProxiesBuilder = ({
         proxies={proxies}
         setProxies={setProxies}
         onGeneratePDF={handleProxies}
+        onOpenArt={openArt}
+        onPasteList={() => {
+          setIsProxiesDrawerOpen(false);
+          setIsImportOpen(true);
+        }}
         allCards={allCards}
+        artPicker={isProxiesDrawerOpen ? artPicker : null}
+      />
+
+      {isProxiesDrawerOpen ? null : artPicker}
+
+      <ProxyImportDialog
+        open={isImportOpen}
+        onOpenChange={setIsImportOpen}
+        hasCards={proxies.length > 0}
+        region={region}
+        onImport={importCards}
       />
     </div>
   );

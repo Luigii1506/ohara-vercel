@@ -4,6 +4,7 @@ import React from "react";
 import { ArrowUpToLine, FilterX, Layers, ShieldCheck } from "lucide-react";
 import type { ShowToggle } from "@/components/oh/cardFilterPickers";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Celular, al bajar por las cartas (dueño 2026-12-22): arriba se queda fija la fila del buscador con Ordenar y Filtros
@@ -28,6 +29,7 @@ export function CardsMobileBar({
   baseOnly: ShowToggle;
   onScrollTop: () => void;
 }) {
+  const { tx } = useI18n();
   const tab = visible ? 0 : -1;
 
   return (
@@ -39,19 +41,19 @@ export function CardsMobileBar({
       )}
     >
       <nav
-        aria-label="Atajos de la lista"
+        aria-label={tx("Atajos de la lista", "List shortcuts")}
         className="grid w-full grid-cols-4 gap-1 rounded-[14px] bg-oh-bar p-1 text-oh-on-bar shadow-[0_10px_30px_-8px_rgb(16_38_66/0.55),0_2px_6px_rgb(0_0_0/0.12)]"
       >
         <BarButton
           icon={<FilterX className="h-5 w-5" aria-hidden />}
-          label="Limpiar"
+          label={tx("Limpiar", "Clear")}
           disabled={!canClear}
           onClick={onClear}
           tabIndex={tab}
         />
         <BarButton
           icon={<Layers className="h-5 w-5" aria-hidden />}
-          label="Solo base"
+          label={tx("Solo base", "Base only")}
           active={baseOnly.on}
           aria-pressed={baseOnly.on}
           onClick={() => baseOnly.onChange(!baseOnly.on)}
@@ -59,13 +61,13 @@ export function CardsMobileBar({
         />
         <BarButton
           icon={<ShieldCheck className="h-5 w-5" aria-hidden />}
-          label="Legales"
+          label={tx("Legales", "Legal")}
           active={legal.on}
           aria-pressed={legal.on}
           onClick={() => legal.onChange(!legal.on)}
           tabIndex={tab}
         />
-        <BarButton icon={<ArrowUpToLine className="h-5 w-5" aria-hidden />} label="Subir" onClick={onScrollTop} tabIndex={tab} />
+        <BarButton icon={<ArrowUpToLine className="h-5 w-5" aria-hidden />} label={tx("Subir", "Top")} onClick={onScrollTop} tabIndex={tab} />
       </nav>
     </div>
   );

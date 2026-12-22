@@ -2,6 +2,7 @@ import { Badge } from "@/components/oh";
 import { ClaimChip } from "@/components/lists/claims/ClaimBadge";
 import type { ClaimBadge } from "@/components/lists/claims/useListClaims";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /** Lo que dice cómo está una carta de la carpeta (vendida, por empacar, faltante, carrito…). */
 export type CardSaleState = {
@@ -18,17 +19,18 @@ const SMALL = "h-5 px-2 text-[10.5px]";
  * pagada…) = su tono. Apiladas en columna para no chocar con el precio ni la cantidad.
  */
 export function CardStatusBadges({ state, className }: { state: CardSaleState; className?: string }) {
+  const { tx } = useI18n();
   const items: React.ReactNode[] = [];
   if (state.isSold) {
     items.push(
       <Badge key="sold" tone="live" className={SMALL}>
-        Vendida
+        {tx("Vendida", "Sold")}
       </Badge>,
     );
     if (state.toPack) {
       items.push(
         <Badge key="pack" tone="warn" className={SMALL}>
-          Por empacar
+          {tx("Por empacar", "To pack")}
         </Badge>,
       );
     }
@@ -36,7 +38,7 @@ export function CardStatusBadges({ state, className }: { state: CardSaleState; c
   if (state.isMissing) {
     items.push(
       <Badge key="missing" tone="warn" className={SMALL}>
-        Faltante
+        {tx("Faltante", "Missing")}
       </Badge>,
     );
   }

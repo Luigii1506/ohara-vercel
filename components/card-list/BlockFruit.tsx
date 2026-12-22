@@ -1,5 +1,6 @@
 import React from "react";
 import { cn } from "@/lib/utils";
+import type { Lang } from "@/lib/i18n/lang";
 
 /**
  * El bloque como lo trae la carta: una fruta del diablo con el número (dueño 2026-12-21: «usa el ícono que tiene la
@@ -10,11 +11,14 @@ export function BlockFruit({
   label,
   out = false,
   className,
+  lang = "es",
 }: {
   /** «1»…«5» o «X». */
   label: string;
   out?: boolean;
   className?: string;
+  /** Idioma de la página (para el texto que leen los lectores de pantalla). */
+  lang?: Lang;
 }) {
   const body = out ? "#b91c1c" : "#111317";
   const swirl = out ? "#dc4a4a" : "#3a3f48";
@@ -25,7 +29,7 @@ export function BlockFruit({
       // igual que la roja (dueño 2026-12-21: «debe verse igual para todas»).
       className={cn("shrink-0 noche:drop-shadow-[0_0_1px_rgba(255,255,255,0.9)]", className)}
       role="img"
-      aria-label={`Bloque ${label}`}
+      aria-label={lang === "en" ? `Block ${label}` : `Bloque ${label}`}
     >
       {/* Hoja y tallo */}
       <path d="M12.4 5.6c.2-1.5 1.1-2.7 2.6-3.3" fill="none" stroke={body} strokeWidth="1.5" strokeLinecap="round" />

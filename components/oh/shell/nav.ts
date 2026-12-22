@@ -17,27 +17,30 @@ import {
 } from "lucide-react";
 import { siDiscord, siFacebook, siInstagram, siTiktok, siYoutube } from "simple-icons/icons";
 
-/** Navegación pública (docs/DESIGN_NOIR_ORO.md). El menú va en español (decisión del dueño 2026-12-19). */
+/**
+ * Navegación pública (docs/DESIGN_NOIR_ORO.md). En inglés y en español (dueño 2026-12-22): `label` = español,
+ * `labelEn` = inglés; el menú usa el idioma de la página. El de Admin va solo en español (solo lo ve el dueño).
+ */
 
-export type NavItem = { href: string; label: string; match: string; private?: boolean };
+export type NavItem = { href: string; label: string; labelEn: string; match: string; private?: boolean };
 
 /** Las 4 secciones principales: barra de escritorio y pestañas de abajo en celular. */
 export const PRIMARY_NAV: NavItem[] = [
-  { href: "/card-list", label: "Cartas", match: "card-list" },
-  { href: "/lists", label: "Carpetas", match: "lists", private: true },
-  { href: "/tienda", label: "Tienda", match: "tienda" },
-  { href: "/proxies", label: "Proxies", match: "proxies" },
+  { href: "/card-list", label: "Cartas", labelEn: "Cards", match: "card-list" },
+  { href: "/lists", label: "Carpetas", labelEn: "Folders", match: "lists", private: true },
+  { href: "/tienda", label: "Tienda", labelEn: "Shop", match: "tienda" },
+  { href: "/proxies", label: "Proxies", labelEn: "Proxies", match: "proxies" },
 ];
 
 /** Lo que va en «Más» (celular) y en el menú de la cuenta (escritorio). */
-export const MORE_NAV: { href: string; label: string; hint: string }[] = [
-  { href: "/perfil", label: "Mi perfil", hint: "Tus Berries, compras y números" },
-  { href: "/canje", label: "Canje de Berries", hint: "Cambia tus Berries por premios" },
-  { href: "/compras", label: "Mis compras", hint: "Lo que compraste en nuestras carpetas" },
-  { href: "/intercambios", label: "Intercambios", hint: "Dale cartas a alguien del live" },
-  { href: "/envio", label: "Mi dirección", hint: "Para enviarte por J&T" },
-  { href: "/mystery", label: "Mystery Pack", hint: "Qué le tocó a cada quien" },
-  { href: "/master-sets", label: "Cameos", hint: "Cada personaje y sus cartas" },
+export const MORE_NAV: { href: string; label: string; labelEn: string; hint: string; hintEn: string }[] = [
+  { href: "/perfil", label: "Mi perfil", labelEn: "My profile", hint: "Tus Berries, compras y números", hintEn: "Your Berries, purchases and stats" },
+  { href: "/canje", label: "Canje de Berries", labelEn: "Redeem Berries", hint: "Cambia tus Berries por premios", hintEn: "Trade your Berries for rewards" },
+  { href: "/compras", label: "Mis compras", labelEn: "My purchases", hint: "Lo que compraste en nuestras carpetas", hintEn: "What you bought from our folders" },
+  { href: "/intercambios", label: "Intercambios", labelEn: "Trades", hint: "Dale cartas a alguien del live", hintEn: "Give cards to someone from the live" },
+  { href: "/envio", label: "Mi dirección", labelEn: "My address", hint: "Para enviarte por J&T", hintEn: "So we can ship to you with J&T" },
+  { href: "/mystery", label: "Mystery Pack", labelEn: "Mystery Pack", hint: "Qué le tocó a cada quien", hintEn: "What everyone pulled" },
+  { href: "/master-sets", label: "Cameos", labelEn: "Cameos", hint: "Cada personaje y sus cartas", hintEn: "Every character and their cards" },
 ];
 
 export const ADMIN_NAV = [

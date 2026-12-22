@@ -3,6 +3,7 @@
 import { AlertTriangle, ShoppingBag, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/oh";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Botones de la venta de la carpeta: «Ventas» (dueño) o «Carrito» + «Mis compras» (público).
@@ -36,23 +37,24 @@ function CountPill({ value, className }: { value: number; className?: string }) 
 export function SaleActions({ variant, ...props }: SaleActionsProps & { variant: "header" | "bar" }) {
   const bar = variant === "bar";
   const size = bar ? "lg" : "md";
+  const { tx } = useI18n();
 
   if (props.owner) {
     return (
-      <Button size={size} block={bar} onClick={props.onOwner} title="Qué se está pagando y qué se vendió">
+      <Button size={size} block={bar} onClick={props.onOwner} title={tx("Qué se está pagando y qué se vendió", "What's being paid and what sold")}>
         <ShoppingCart className="h-[18px] w-[18px]" aria-hidden />
-        <span>Ventas</span>
+        <span>{tx("Ventas", "Sales")}</span>
         {props.pending ? <CountPill value={props.pending} /> : null}
         {props.alerts ? (
           <span
             className="inline-flex items-center gap-1 rounded-full bg-oh-live px-1.5 font-oh-mono text-xs font-semibold tabular-nums text-oh-bg"
-            title="Pagos por revisar"
+            title={tx("Pagos por revisar", "Payments to review")}
           >
             <AlertTriangle className="h-3 w-3" aria-hidden />
             {props.alerts}
           </span>
         ) : null}
-        {props.disabled ? <span className="text-[11px] font-semibold uppercase tracking-wide opacity-70">apagado</span> : null}
+        {props.disabled ? <span className="text-[11px] font-semibold uppercase tracking-wide opacity-70">{tx("apagado", "off")}</span> : null}
       </Button>
     );
   }
@@ -64,17 +66,17 @@ export function SaleActions({ variant, ...props }: SaleActionsProps & { variant:
         <Button
           size={size}
           onClick={props.onCart}
-          title="Tu carrito: paga al momento"
+          title={tx("Tu carrito: paga al momento", "Your cart: pay right away")}
           className={cn(bar && "min-w-0 flex-[2]", bar && !cartCount && "bg-oh-gold text-oh-on-gold")}
         >
           <ShoppingCart className="h-[18px] w-[18px] shrink-0" aria-hidden />
           {cartCount ? (
             <>
-              <span>Carrito</span>
+              <span>{tx("Carrito", "Cart")}</span>
               <CountPill value={cartCount} />
             </>
           ) : (
-            <span className="truncate">{bar ? "Toca una carta para comprarla" : "Carrito"}</span>
+            <span className="truncate">{bar ? tx("Toca una carta para comprarla", "Tap a card to buy it") : tx("Carrito", "Cart")}</span>
           )}
         </Button>
       ) : null}
@@ -83,11 +85,11 @@ export function SaleActions({ variant, ...props }: SaleActionsProps & { variant:
           variant="secondary"
           size={size}
           onClick={props.onMine}
-          title="Lo que pagaste en esta carpeta"
+          title={tx("Lo que pagaste en esta carpeta", "What you paid for in this folder")}
           className={cn(bar && "min-w-0 flex-1 px-4")}
         >
           <ShoppingBag className="h-[18px] w-[18px] shrink-0" aria-hidden />
-          <span className="truncate">Mis compras</span>
+          <span className="truncate">{tx("Mis compras", "My purchases")}</span>
           <span className="rounded-full bg-oh-muted px-1.5 font-oh-mono text-xs tabular-nums">{props.mineCount ?? 0}</span>
         </Button>
       ) : null}

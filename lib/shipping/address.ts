@@ -4,6 +4,8 @@
  * Sin Prisma: lo usan también el formulario público y el panel.
  */
 
+import { tx, type Lang } from "@/lib/i18n/lang";
+
 export const LIMITS = {
   recipientName: 60,
   phone: 10,
@@ -109,11 +111,12 @@ export function emailTypoFix(email: string): string | null {
   return best ? `${text.slice(0, at)}@${best}` : null;
 }
 /** Revisión del correo del comprador: null = bien. */
-export function emailProblem(email: string | null | undefined, required = true): string | null {
+export function emailProblem(email: string | null | undefined, required = true, lang: Lang = "es"): string | null {
   const text = (email ?? "").trim();
-  if (!text) return required ? "Escribe tu correo." : null;
-  if (!text.includes("@")) return "Al correo le falta la @.";
-  if (!EMAIL_STRICT_RE.test(text)) return "Revisa el correo: algo así como nombre@gmail.com.";
+  if (!text) return required ? tx(lang, "Escribe tu correo.", "Enter your email.") : null;
+  if (!text.includes("@")) return tx(lang, "Al correo le falta la @.", "Your email is missing the @.");
+  if (!EMAIL_STRICT_RE.test(text))
+    return tx(lang, "Revisa el correo: algo así como nombre@gmail.com.", "Check your email: something like name@gmail.com.");
   return null;
 }
 
@@ -125,12 +128,17 @@ export function formatPhone(digits: string) {
   return parts.filter(Boolean).join(" ");
 }
 /** Revisión del teléfono del comprador: null = bien. */
-export function phoneProblem(phone: string | null | undefined): string | null {
+export function phoneProblem(phone: string | null | undefined, lang: Lang = "es"): string | null {
   const d = normalizePhone(phone);
-  if (!d) return "Escribe tu teléfono.";
-  if (d.length < 10) return `Faltan ${10 - d.length} dígito${10 - d.length === 1 ? "" : "s"}: son 10.`;
-  if (d.length > 10) return "Son solo 10 dígitos (sin +52).";
-  if (/^(\d)\1{9}$/.test(d) || d === "1234567890") return "Ese teléfono no parece real.";
+  if (!d) return tx(lang, "Escribe tu teléfono.", "Enter your phone number.");
+  if (d.length < 10)
+    return tx(
+      lang,
+      `Faltan ${10 - d.length} dígito${10 - d.length === 1 ? "" : "s"}: son 10.`,
+      `${10 - d.length} more digit${10 - d.length === 1 ? "" : "s"} needed: it's 10.`,
+    );
+  if (d.length > 10) return tx(lang, "Son solo 10 dígitos (sin +52).", "It's only 10 digits (no +52).");
+  if (/^(\d)\1{9}$/.test(d) || d === "1234567890") return tx(lang, "Ese teléfono no parece real.", "That phone number doesn't look real.");
   return null;
 }
 
@@ -188,7 +196,7 @@ export function validateAddress(
    * baseStreet: la calle viene de lo que ya teníamos (Palmstreet) y no se le pidió: se guarda aunque
    * le falte el número (el panel la marca) para no perder su teléfono.
    */
-  opts: { requireEmail?: boolean; baseStreet?: boolean } = {}
+  opts: { requireEmail?: boolean; baseStreet?: boolean; lang?: Lang } = {}
 ):
   | { ok: true; address: AddressInput }
   | { ok: false; errors: AddressFieldErrors } {
@@ -206,23 +214,96 @@ export function validateAddress(
   };
   address.interior = trimInterior(address.street, address.interior);
   const errors: AddressFieldErrors = {};
-  if (address.recipientName.length < 3) errors.recipientName = "Escribe el nombre completo de quien recibe.";
-  if (address.phone.length !== 10) errors.phone = "El teléfono debe tener 10 dígitos.";
+  const lang = opts.lang ?? "es";
+  if (address.recipientName.length < 3)
+    errors.recipientName = tx(lang, "Escribe el nombre completo de quien recibe.", "Enter the full name of the person receiving it.");
+  if (address.phone.length !== 10) errors.phone = tx(lang, "El teléfono debe tener 10 dígitos.", "The phone number must have 10 digits.");
   // Formularios del comprador: la revisión estricta (lo guardado y lo del dueño siguen con la suelta).
-  const emailError = opts.requireEmail ? emailProblem(address.email) : address.email && !EMAIL_RE.test(address.email) ? "Revisa el correo." : null;
+  const emailError = opts.requireEmail
+    ? emailProblem(address.email, true, lang)
+    : address.email && !EMAIL_RE.test(address.email)
+      ? tx(lang, "Revisa el correo.", "Check your email.")
+      : null;
   if (emailError) errors.email = emailError;
   if (opts.requireEmail && !errors.phone) {
-    const phoneError = phoneProblem(address.phone);
+    const phoneError = phoneProblem(address.phone, lang);
     if (phoneError) errors.phone = phoneError;
   }
-  if (address.postalCode.length !== 5) errors.postalCode = "El código postal tiene 5 dígitos.";
-  if (!address.state) errors.state = "Falta el estado.";
-  if (!address.city) errors.city = "Falta la ciudad o municipio.";
-  if (!address.colonia) errors.colonia = "Falta la colonia.";
+  if (address.postalCode.length !== 5) errors.postalCode = tx(lang, "El código postal tiene 5 dígitos.", "The ZIP code has 5 digits.");
+  if (!address.state) errors.state = tx(lang, "Falta el estado.", "State is missing.");
+  if (!address.city) errors.city = tx(lang, "Falta la ciudad o municipio.", "City is missing.");
+  if (!address.colonia) errors.colonia = tx(lang, "Falta la colonia.", "Neighborhood (colonia) is missing.");
   if (opts.baseStreet ? address.street.length < 4 : streetIncomplete(address.street)) {
-    errors.street = "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).";
+    errors.street = tx(
+      lang,
+      "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).",
+      "Enter the street and street number (or “S/N” if your home has none).",
+    );
   }
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, address };
+}
+
+// ─── Mensajes al comprador en inglés ───────────────────────────────────────
+
+/**
+ * Los mensajes que el servidor le regresa al comprador (lib/shipping/links.ts, myAddresses.ts, places.ts) salen en
+ * español; las rutas públicas de /api/envio los pasan por aquí para la página en inglés. Lo que no está en la lista
+ * se queda como viene.
+ */
+const BUYER_MESSAGES_EN: Record<string, string> = {
+  "Escribe tu correo.": "Enter your email.",
+  "Al correo le falta la @.": "Your email is missing the @.",
+  "Revisa el correo: algo así como nombre@gmail.com.": "Check your email: something like name@gmail.com.",
+  "Revisa el correo.": "Check your email.",
+  "Escribe tu teléfono.": "Enter your phone number.",
+  "Son solo 10 dígitos (sin +52).": "It's only 10 digits (no +52).",
+  "Ese teléfono no parece real.": "That phone number doesn't look real.",
+  "El teléfono debe tener 10 dígitos.": "The phone number must have 10 digits.",
+  "Escribe el nombre completo de quien recibe.": "Enter the full name of the person receiving it.",
+  "El código postal tiene 5 dígitos.": "The ZIP code has 5 digits.",
+  "Falta el estado.": "State is missing.",
+  "Falta la ciudad o municipio.": "City is missing.",
+  "Falta la colonia.": "Neighborhood (colonia) is missing.",
+  "Elige tu colonia.": "Pick your neighborhood (colonia).",
+  "Escribe la calle y el número exterior (o «S/N» si tu casa no tiene).":
+    "Enter the street and street number (or “S/N” if your home has none).",
+  "Escribe solo el número de tu casa (ej. 25 o 88A), o toca «Mi casa no tiene número».":
+    "Enter just your street number (e.g. 25 or 88A), or tap “My home has no number”.",
+  "Elige tu colonia de la lista. Si no aparece, revisa tu código postal.":
+    "Pick your neighborhood (colonia) from the list. If it's not there, check your ZIP code.",
+  "Elige tu estado de la lista.": "Pick your state from the list.",
+  "Revisa los campos marcados.": "Check the highlighted fields.",
+  "Escribe tu usuario de Palmstreet.": "Enter your Palmstreet username.",
+  "Este link ya venció. Pide uno nuevo.": "This link has expired. Ask for a new one.",
+  "Este link ya venció o no existe.": "This link has expired or doesn't exist.",
+  "Tu dirección sale de tu pedido en Palmstreet: si te cambiaste, cámbiala allá y aquí se actualiza sola.":
+    "Your address comes from your Palmstreet order: if you moved, change it there and it updates here on its own.",
+  "No tenemos datos tuyos todavía: llénalos completos.": "We don't have your details yet: please fill them all in.",
+  "Vincula tu cuenta de Palmstreet en tu perfil.": "Link your Palmstreet account in your profile.",
+  "Aún no tenemos tu dirección: agrégala completa.": "We don't have your address yet: add it in full.",
+  "¿Cuál dirección?": "Which address?",
+  "Esa dirección ya no está.": "That address is no longer there.",
+};
+
+/** Un mensaje del servidor para el comprador, en su idioma. */
+export function buyerMessage(lang: Lang, text: string): string {
+  if (lang !== "en") return text;
+  const known = BUYER_MESSAGES_EN[text];
+  if (known) return known;
+  const digits = text.match(/^Faltan (\d+) dígitos?: son 10\.$/);
+  if (digits) return `${digits[1]} more digit${digits[1] === "1" ? "" : "s"} needed: it's 10.`;
+  const city = text.match(/^Elige tu ciudad o municipio de (.+)\.$/);
+  if (city) return `Pick your city in ${city[1]}.`;
+  return text;
+}
+
+/** Lo mismo para los errores por campo. */
+export function buyerErrors(lang: Lang, errors: AddressFieldErrors | null | undefined): AddressFieldErrors {
+  const out: AddressFieldErrors = {};
+  for (const [key, value] of Object.entries(errors ?? {})) {
+    if (value) out[key as keyof AddressFieldErrors] = buyerMessage(lang, value);
+  }
+  return out;
 }
 
 // ─── Paquete y guía ────────────────────────────────────────────────────────

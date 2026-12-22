@@ -18,6 +18,8 @@ export type CardsFilters = {
   skipRegionScope?: boolean; // internal: no aplicar el scope de región por defecto (ej. Mi Colección, que muestra todas las regiones salvo filtro explícito)
   sets?: string[];
   setCodes?: string[];
+  /** Códigos EXACTOS (OP01-016, ST01-001): «Pegar lista» y «Cambiar arte» de /proxies. */
+  exactCodes?: string[];
   colors?: string[];
   colorsAll?: boolean; // con varios colores: la carta debe tener TODOS («Rojo y Azul»); sin esto basta uno
   rarities?: string[];

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Loader2, Search, UserPlus, X } from "lucide-react";
 import type { CustomerListItem } from "@/lib/customers/profile";
 import { Button } from "@/components/oh";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Solo el dueño, en el visor de la carta: «Vendida a…» (dueño 2026-12-20: la pagó por fuera de Mercado Pago).
@@ -55,6 +56,7 @@ export function SellToForm({
   onSubmit: (buyer: string | number, price: number | null) => void;
   onCancel: () => void;
 }) {
+  const { tx } = useI18n();
   const [all, setAll] = useState<CustomerListItem[] | null>(null);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Pick | null>(null);
@@ -99,7 +101,7 @@ export function SellToForm({
           type="button"
           onClick={onCancel}
           className="oh-press -mr-1 flex h-9 w-9 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
-          aria-label="Cerrar"
+          aria-label={tx("Cerrar", "Close")}
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
@@ -111,7 +113,11 @@ export function SellToForm({
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-sm font-semibold text-oh-ink">{picked.handle ?? picked.name}</span>
             <span className="truncate text-xs text-oh-subtle">
-              {picked.isNew ? "Cliente nuevo (usuario de Palmstreet)" : picked.handle ? picked.name : "Cliente"}
+              {picked.isNew
+                ? tx("Cliente nuevo (usuario de Palmstreet)", "New customer (Palmstreet username)")
+                : picked.handle
+                  ? picked.name
+                  : tx("Cliente", "Customer")}
             </span>
           </span>
           <button
@@ -119,7 +125,7 @@ export function SellToForm({
             onClick={() => setPicked(null)}
             className="oh-press h-9 rounded-oh-control px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-surface hover:text-oh-ink"
           >
-            Cambiar
+            {tx("Cambiar", "Change")}
           </button>
         </div>
       ) : (
@@ -130,7 +136,7 @@ export function SellToForm({
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="@usuario o nombre"
+              placeholder={tx("@usuario o nombre", "@username or name")}
               className="h-11 w-full rounded-oh-control border border-oh-border bg-oh-surface pl-10 pr-4 text-base text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
             />
           </div>
@@ -138,7 +144,7 @@ export function SellToForm({
             <div className="flex max-h-56 flex-col gap-1 overflow-y-auto">
               {all === null ? (
                 <p className="flex items-center gap-2 px-1 py-2 text-sm text-oh-subtle">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Buscando clientes…
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> {tx("Buscando clientes…", "Searching customers…")}
                 </p>
               ) : null}
               {options.map((o) => (
@@ -169,12 +175,13 @@ export function SellToForm({
                     <UserPlus className="h-4 w-4" aria-hidden />
                   </span>
                   <span className="text-sm">
-                    Usar <b className="font-semibold">@{needle}</b> <span className="text-oh-subtle">(nuevo)</span>
+                    {tx("Usar", "Use")} <b className="font-semibold">@{needle}</b>{" "}
+                    <span className="text-oh-subtle">{tx("(nuevo)", "(new)")}</span>
                   </span>
                 </button>
               ) : null}
               {all !== null && !options.length && !canBeNew ? (
-                <p className="px-1 py-2 text-sm text-oh-subtle">Nadie con ese nombre.</p>
+                <p className="px-1 py-2 text-sm text-oh-subtle">{tx("Nadie con ese nombre.", "No one with that name.")}</p>
               ) : null}
             </div>
           ) : null}
@@ -183,13 +190,13 @@ export function SellToForm({
 
       <label className="flex items-center gap-3 text-sm text-oh-subtle">
         <span className="shrink-0">
-          Precio (<span className="font-oh-mono">{currency}</span>)
+          {tx("Precio", "Price")} (<span className="font-oh-mono">{currency}</span>)
         </span>
         <input
           inputMode="decimal"
           value={price}
           onChange={(e) => setPrice(e.target.value)}
-          placeholder="El de la carpeta"
+          placeholder={tx("El de la carpeta", "The folder's price")}
           className="h-11 min-w-0 flex-1 rounded-oh-control border border-oh-border bg-oh-surface px-4 font-oh-mono text-base tabular-nums text-oh-ink outline-none placeholder:font-oh-sans placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
         />
       </label>

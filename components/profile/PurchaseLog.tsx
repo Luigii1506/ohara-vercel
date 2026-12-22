@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import { Badge, Button, SearchField, Segmented } from "@/components/oh";
 import type { PurchaseCard, PurchaseChannel, PurchaseDay, PurchaseHistory, PurchaseLine } from "@/lib/profile/purchases";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * «Tus compras» del perfil (dueño 2026-12-21): un diario por día de TODO lo que se llevó —Palmstreet, Mystery y
@@ -15,16 +16,18 @@ import type { PurchaseCard, PurchaseChannel, PurchaseDay, PurchaseHistory, Purch
 type Filter = "all" | PurchaseChannel;
 
 const LABEL: Record<PurchaseChannel, string> = { palmstreet: "Palmstreet", mystery: "Mystery", folder: "Carpeta" };
+const LABEL_EN: Record<PurchaseChannel, string> = { palmstreet: "Palmstreet", mystery: "Mystery", folder: "Folder" };
 const PAGE = 8;
 
-const monthOf = (day: string) =>
-  new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
-const weekdayOf = (day: string) =>
-  new Intl.DateTimeFormat("es-MX", { weekday: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)).replace(".", "");
+const monthOf = (day: string, locale = "es-MX") =>
+  new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+const weekdayOf = (day: string, locale = "es-MX") =>
+  new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)).replace(".", "");
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const count = (n: number) => n.toLocaleString("es-MX");
+const count = (n: number, locale = "es-MX") => n.toLocaleString(locale);
 
 export function PurchaseLog({ history }: { history: PurchaseHistory }) {
+  const { tx, locale } = useI18n();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);
@@ -33,10 +36,10 @@ export function PurchaseLog({ history }: { history: PurchaseHistory }) {
   const total = counts.palmstreet + counts.mystery + counts.folder;
   const options = (
     [
-      { value: "all", label: "Todo", count: total },
+      { value: "all", label: tx("Todo", "All"), count: total },
       { value: "palmstreet", label: "Palmstreet", count: counts.palmstreet },
       { value: "mystery", label: "Mystery", count: counts.mystery },
-      { value: "folder", label: "Carpetas", count: counts.folder },
+      { value: "folder", label: tx("Carpetas", "Folders"), count: counts.folder },
     ] as { value: Filter; label: string; count: number }[]
   ).filter((option) => option.value === "all" || option.count > 0);
 
@@ -58,7 +61,7 @@ export function PurchaseLog({ history }: { history: PurchaseHistory }) {
   }, [history.days, filter, query]);
 
   const visible = days.slice(0, shown);
-  const months = groupByMonth(visible);
+  const months = groupByMonth(visible, locale);
 
   return (
     <div className="flex flex-col gap-5">
@@ -66,8 +69,8 @@ export function PurchaseLog({ history }: { history: PurchaseHistory }) {
         {options.length > 2 ? (
           <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
             <Segmented
-              ariaLabel="Qué compras ver"
-              options={options.map((o) => ({ value: o.value, label: o.label, count: count(o.count) }))}
+              ariaLabel={tx("Qué compras ver", "Which purchases to show")}
+              options={options.map((o) => ({ value: o.value, label: o.label, count: count(o.count, locale) }))}
               value={filter}
               onChange={(value) => {
                 setFilter(value);
@@ -80,14 +83,14 @@ export function PurchaseLog({ history }: { history: PurchaseHistory }) {
         )}
         <SearchField
           wrapperClassName="md:w-80"
-          placeholder="Buscar carta o producto"
+          placeholder={tx("Buscar carta o producto", "Search card or product")}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
             setShown(PAGE);
           }}
           onClear={() => setQuery("")}
-          aria-label="Buscar en tus compras"
+          aria-label={tx("Buscar en tus compras", "Search your purchases")}
         />
       </div>
 
@@ -98,7 +101,10 @@ export function PurchaseLog({ history }: { history: PurchaseHistory }) {
               <div className="flex items-baseline gap-3">
                 <h3 className="text-[13px] font-bold uppercase tracking-[0.14em] text-oh-heading first-letter:uppercase">{month.label}</h3>
                 <span className="text-[13px] text-oh-subtle">
-                  {month.days.length} {month.days.length === 1 ? "día" : "días"} con compras
+                  {tx(
+                    `${month.days.length} ${month.days.length === 1 ? "día" : "días"} con compras`,
+                    `${month.days.length} ${month.days.length === 1 ? "day" : "days"} with purchases`,
+                  )}
                 </span>
               </div>
               <ol className="relative flex flex-col gap-3 before:absolute before:bottom-6 before:left-[23px] before:top-6 before:w-px before:bg-oh-line md:before:left-[35px]">
@@ -111,8 +117,8 @@ export function PurchaseLog({ history }: { history: PurchaseHistory }) {
           {days.length > shown ? (
             <div className="flex justify-center">
               <Button variant="secondary" onClick={() => setShown((n) => n + PAGE * 2)}>
-                Ver más días
-                <span className="text-oh-subtle">· quedan {days.length - shown}</span>
+                {tx("Ver más días", "Show more days")}
+                <span className="text-oh-subtle">{tx(`· quedan ${days.length - shown}`, `· ${days.length - shown} left`)}</span>
               </Button>
             </div>
           ) : null}
@@ -120,33 +126,34 @@ export function PurchaseLog({ history }: { history: PurchaseHistory }) {
       ) : (
         <div className="flex flex-col items-center gap-2 rounded-oh-card border border-dashed border-oh-border-strong bg-oh-surface px-6 py-10 text-center">
           <SearchX className="h-6 w-6 text-oh-faint" aria-hidden />
-          <p className="block text-[15px] font-semibold text-oh-heading">No encontramos nada así</p>
-          <p className="block text-[14px] text-oh-subtle">Prueba con otro nombre o código de carta.</p>
+          <p className="block text-[15px] font-semibold text-oh-heading">{tx("No encontramos nada así", "Nothing matches that")}</p>
+          <p className="block text-[14px] text-oh-subtle">{tx("Prueba con otro nombre o código de carta.", "Try another card name or code.")}</p>
         </div>
       )}
     </div>
   );
 }
 
-function groupByMonth(days: PurchaseDay[]) {
+function groupByMonth(days: PurchaseDay[], locale = "es-MX") {
   const out: { key: string; label: string; days: PurchaseDay[] }[] = [];
   for (const day of days) {
     const key = day.day.slice(0, 7);
     const last = out[out.length - 1];
     if (last?.key === key) last.days.push(day);
-    else out.push({ key, label: monthOf(day.day), days: [day] });
+    else out.push({ key, label: monthOf(day.day, locale), days: [day] });
   }
   return out;
 }
 
 function DayCard({ day }: { day: PurchaseDay }) {
+  const { locale } = useI18n();
   return (
     <li className="oh-rise relative flex gap-2.5 md:gap-4">
       {/* La fecha, como en un diario: número grande y el día de la semana. */}
       <div className="relative z-[1] flex w-12 shrink-0 flex-col items-center pt-3 md:w-[72px]">
         <span className="flex h-12 w-12 flex-col items-center justify-center rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-xs md:h-[72px] md:w-[72px]">
           <span className="font-oh-display text-[19px] leading-none text-oh-heading md:text-[28px]">{Number(day.day.slice(8, 10))}</span>
-          <span className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-oh-subtle md:text-[11px]">{weekdayOf(day.day)}</span>
+          <span className="mt-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-oh-subtle md:text-[11px]">{weekdayOf(day.day, locale)}</span>
         </span>
       </div>
       <ul className="min-w-0 flex-1 divide-y divide-oh-line/70 overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-card">
@@ -159,15 +166,16 @@ function DayCard({ day }: { day: PurchaseDay }) {
 }
 
 function Line({ line }: { line: PurchaseLine }) {
+  const { tx, lang, locale } = useI18n();
   const unit =
     line.channel === "mystery"
       ? line.quantity === 1
-        ? "sobre"
-        : "sobres"
+        ? tx("sobre", "pack")
+        : tx("sobres", "packs")
       : line.channel === "folder"
         ? line.quantity === 1
-          ? "carta"
-          : "cartas"
+          ? tx("carta", "card")
+          : tx("cartas", "cards")
         : null;
   return (
     <li className="pf-row flex flex-col gap-3 px-4 py-3.5">
@@ -176,18 +184,18 @@ function Line({ line }: { line: PurchaseLine }) {
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="line-clamp-2 text-[15px] font-semibold leading-snug text-oh-heading">{line.title}</span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-oh-subtle">
-            {LABEL[line.channel]}
-            {line.channel === "palmstreet" && line.orders > 1 ? <span>· {line.orders} compras</span> : null}
+            {(lang === "en" ? LABEL_EN : LABEL)[line.channel]}
+            {line.channel === "palmstreet" && line.orders > 1 ? <span>· {tx(`${line.orders} compras`, `${line.orders} purchases`)}</span> : null}
             {line.tag ? (
               <Badge tone={line.tag === "giveaway" ? "gold" : "neutral"} className="h-5 gap-1 px-1.5 text-[11px]">
                 {line.tag === "giveaway" ? <Gift className="h-3 w-3" aria-hidden /> : <Gavel className="h-3 w-3" aria-hidden />}
-                {line.tag === "giveaway" ? "Regalo" : "Subasta"}
+                {line.tag === "giveaway" ? tx("Regalo", "Giveaway") : tx("Subasta", "Auction")}
               </Badge>
             ) : null}
           </span>
         </div>
         <span className="shrink-0 rounded-oh-badge bg-oh-muted px-2 py-1 text-[13px] font-bold tabular-nums text-oh-heading">
-          {unit ? `${count(line.quantity)} ${unit}` : `×${count(line.quantity)}`}
+          {unit ? `${count(line.quantity, locale)} ${unit}` : `×${count(line.quantity, locale)}`}
         </span>
       </div>
       {line.cards.length ? <CardStrip cards={line.cards} total={line.quantity} /> : null}

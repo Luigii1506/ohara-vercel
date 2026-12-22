@@ -1,4 +1,7 @@
+"use client";
+
 import React from "react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +40,7 @@ const ListCard: React.FC<ListCardProps> = ({
   deletingId,
   showActions = true,
 }) => {
+  const { tx, locale } = useI18n();
   const getListTypeIcon = () => {
     if (list.isCollection) {
       return <Grid3X3 className="h-5 w-5 text-yellow-600" />;
@@ -49,8 +53,8 @@ const ListCard: React.FC<ListCardProps> = ({
   };
 
   const getListTypeLabel = () => {
-    if (list.isCollection) return "Colección";
-    return list.isOrdered ? "Ordenada" : "Simple";
+    if (list.isCollection) return tx("Colección", "Collection");
+    return list.isOrdered ? tx("Ordenada", "Ordered") : tx("Simple", "Simple");
   };
 
   const getListTypeBadgeColor = () => {
@@ -88,7 +92,7 @@ const ListCard: React.FC<ListCardProps> = ({
           {list.isPublic && (
             <Badge variant="outline" className="text-xs">
               <Eye className="h-3 w-3 mr-1" />
-              Pública
+              {tx("Pública", "Public")}
             </Badge>
           )}
         </div>
@@ -104,13 +108,14 @@ const ListCard: React.FC<ListCardProps> = ({
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-4 text-sm text-gray-500">
             <span className="font-medium">
-              {list._count.cards} carta{list._count.cards !== 1 ? "s" : ""}
+              {list._count.cards} {tx("carta", "card")}
+              {list._count.cards !== 1 ? "s" : ""}
             </span>
 
             {list.isOrdered && (
               <span>
-                {list.maxRows}×{list.maxColumns} • {list.totalPages} pág
-                {list.totalPages !== 1 ? "s" : ""}
+                {list.maxRows}×{list.maxColumns} • {list.totalPages}{" "}
+                {list.totalPages !== 1 ? tx("págs", "pages") : tx("pág", "page")}
               </span>
             )}
           </div>
@@ -122,7 +127,7 @@ const ListCard: React.FC<ListCardProps> = ({
             <Link href={`/lists/${list.id}`} className="flex-1">
               <Button variant="outline" className="w-full">
                 <Eye className="h-4 w-4 mr-2" />
-                Ver
+                {tx("Ver", "View")}
               </Button>
             </Link>
 
@@ -157,8 +162,8 @@ const ListCard: React.FC<ListCardProps> = ({
         {/* Created date */}
         <div className="mt-4 pt-4 border-t border-gray-200">
           <p className="text-xs text-gray-400">
-            Creada el{" "}
-            {new Date(list.createdAt).toLocaleDateString("es-ES", {
+            {tx("Creada el", "Created on")}{" "}
+            {new Date(list.createdAt).toLocaleDateString(locale, {
               year: "numeric",
               month: "long",
               day: "numeric",

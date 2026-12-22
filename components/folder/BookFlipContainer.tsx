@@ -163,7 +163,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
   onNavigateNext,
   maxNavigablePage,
 }) => {
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
   const bookRef = useRef<any>(null);
   const interceptorRef = useRef<HTMLDivElement>(null);
   const [isResizing, setIsResizing] = useState(false);
@@ -552,7 +552,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                   disabled={currentPage <= 0}
                   variant="ghost"
                   size="lg"
-                  aria-label="Páginas anteriores"
+                  aria-label={tx("Páginas anteriores", "Previous pages")}
                   className="absolute -left-8 top-1/2 -translate-y-1/2 z-30 group
                     oh-press h-14 w-14 rounded-full p-0
                     border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
@@ -572,7 +572,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                   disabled={currentPage >= (maxNavigablePage || totalPages)}
                   variant="ghost"
                   size="lg"
-                  aria-label="Páginas siguientes"
+                  aria-label={tx("Páginas siguientes", "Next pages")}
                   className="absolute -right-8 top-1/2 -translate-y-1/2 z-30 group
                     oh-press h-14 w-14 rounded-full p-0
                     border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
@@ -631,7 +631,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                     onClick={onNavigatePrev}
                     disabled={currentPage <= 0}
                     variant="ghost"
-                    aria-label="Página anterior"
+                    aria-label={tx("Página anterior", "Previous page")}
                     className="oh-press h-10 w-10 rounded-full p-0
                       border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
                       hover:bg-oh-raised hover:text-oh-gold-ink
@@ -654,7 +654,7 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
                     onClick={onNavigateNext}
                     disabled={currentPage >= (maxNavigablePage || totalPages)}
                     variant="ghost"
-                    aria-label="Página siguiente"
+                    aria-label={tx("Página siguiente", "Next page")}
                     className="oh-press h-10 w-10 rounded-full p-0
                       border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card
                       hover:bg-oh-raised hover:text-oh-gold-ink

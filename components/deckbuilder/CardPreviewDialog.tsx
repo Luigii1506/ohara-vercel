@@ -76,7 +76,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
   currentQuantity = 0,
   priceField = "marketPrice",
 }) => {
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
   const addToPrintQueue = usePrintQueueStore((state) => state.addCard);
   const [showLargeImage, setShowLargeImage] = useState(false);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
@@ -251,7 +251,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
 
   const handleAddToPrintQueue = () => {
     addToPrintQueue(displayedCard);
-    toast.success("Carta añadida a la cola de impresión");
+    toast.success(tx("Carta añadida a la cola de impresión", "Card added to the print queue"));
   };
 
   return (
@@ -448,7 +448,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
               className="inline-flex items-center gap-2 rounded-full bg-purple-600 px-4 py-2 text-xs font-semibold text-white shadow transition-colors hover:bg-purple-500"
             >
               <Printer className="h-4 w-4" />
-              <span>Imprimir</span>
+              <span>{tx("Imprimir", "Print")}</span>
             </button>
           </div>
 

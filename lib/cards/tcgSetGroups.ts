@@ -40,6 +40,17 @@ export const TCG_SET_KIND_LABEL: Record<TcgSetKind, string> = {
   other: "Especial",
 };
 
+/** Lo mismo en inglés (idioma de la página, dueño 2026-12-22). */
+export const TCG_SET_KIND_LABEL_EN: Record<TcgSetKind, string> = {
+  booster: "Booster",
+  prerelease: "Pre-release",
+  starter: "Starter deck",
+  extra: "Extra booster",
+  premium: "Premium booster",
+  promo: "Promos",
+  other: "Special",
+};
+
 /** Los sets de TCGplayer sin código en el nombre usan su abreviatura oficial. */
 const UNPREFIXED_CODES: Record<string, string> = {
   "one piece promotion cards": "OP-PR",

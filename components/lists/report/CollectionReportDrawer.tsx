@@ -5,12 +5,19 @@ import { Check, FileDown, DollarSign, AlertCircle, Loader2 } from "lucide-react"
 import { showSuccessToast, showErrorToast } from "@/lib/toastify";
 import { Badge, Button, Dialog, Segmented, Sheet } from "@/components/oh";
 import type { CollectionReportData, ReportConditionFilter } from "@/types";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 const CONDITION_OPTIONS: { value: ReportConditionFilter; label: string }[] = [
   { value: "Near Mint", label: "Near Mint" },
   { value: "Lightly Played", label: "Lightly Played" },
   { value: "Combined", label: "Combinado" },
 ];
+
+const CONDITION_LABELS_EN: Record<ReportConditionFilter, string> = {
+  "Near Mint": "Near Mint",
+  "Lightly Played": "Lightly Played",
+  Combined: "Combined",
+};
 
 // Declare jsPDF type for window
 declare global {
@@ -75,6 +82,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
   listId,
   listName,
 }) => {
+  const { tx, lang } = useI18n();
   const [status, setStatus] = useState<ReportStatus>("idle");
   const [progress, setProgress] = useState<ReportProgress>({
     current: 0,
@@ -638,12 +646,12 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
             pdf.setTextColor(239, 68, 68); // red-500
             pdf.setFont("helvetica", "bold");
             pdf.setFontSize(8);
-            pdf.text("SIN PRECIO", boxX, y + 24);
+            pdf.text(tx("SIN PRECIO", "NO PRICE"), boxX, y + 24);
             pdf.setFont("helvetica", "normal");
             pdf.setFontSize(7);
-            pdf.text("Fuera del reporte —", boxX, y + 31);
-            pdf.text("sin venta real", boxX, y + 37);
-            pdf.text("reciente", boxX, y + 43);
+            pdf.text(tx("Fuera del reporte —", "Left out of report —"), boxX, y + 31);
+            pdf.text(tx("sin venta real", "no actual"), boxX, y + 37);
+            pdf.text(tx("reciente", "recent sale"), boxX, y + 43);
           } else {
             const metricRows: Array<{
               label: string;
@@ -812,7 +820,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
       setError(err.message || "Unknown error occurred");
       showErrorToast(err.message || "Error generating report");
     }
-  }, [listId, loadImageWithProxy, selectedCondition]);
+  }, [listId, loadImageWithProxy, selectedCondition, tx]);
 
   // Download PDF
   const downloadPDF = useCallback(() => {
@@ -861,38 +869,37 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
               <DollarSign className="h-7 w-7" aria-hidden />
             </span>
             <h3 className="font-oh-display text-2xl leading-tight text-oh-ink">
-              Reporte de valor
+              {tx("Reporte de valor", "Value report")}
             </h3>
             <p className="text-[15px] leading-relaxed text-oh-subtle">
-              Un PDF con 3 precios de referencia por carta (mezcla de ventas
-              recientes, Listed Median y Market Price) y una tabla del
-              120%&nbsp;→&nbsp;50% para toda la carpeta.
+              {tx(
+                "Un PDF con 3 precios de referencia por carta (mezcla de ventas recientes, Listed Median y Market Price) y una tabla del 120%\u00a0→\u00a050% para toda la carpeta.",
+                "A PDF with 3 reference prices per card (a blend of recent sales, Listed Median and Market Price) and a 120%\u00a0→\u00a050% table for the whole folder."
+              )}
             </p>
           </div>
 
           {/* Condition selector */}
           <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4">
             <span className="text-xs font-semibold text-oh-subtle">
-              Condición de las ventas (promedio de ventas recientes)
+              {tx("Condición de las ventas (promedio de ventas recientes)", "Sales condition (average of recent sales)")}
             </span>
             <Segmented<ReportConditionFilter>
-              ariaLabel="Condición de las ventas"
+              ariaLabel={tx("Condición de las ventas", "Sales condition")}
               value={selectedCondition}
               onChange={setSelectedCondition}
               full
               size="sm"
               options={CONDITION_OPTIONS.map((opt) => ({
                 value: opt.value,
-                label: opt.label,
+                label: lang === "en" ? CONDITION_LABELS_EN[opt.value] : opt.label,
               }))}
             />
             <p className="text-xs leading-relaxed text-oh-subtle">
-              Filtra el promedio de ventas recientes y el precio «Low Listed»
-              (solo vendedores Gold Star, calificación ≥ 99.5 %) que usa «Avg + Low
-              Blend». Con Near Mint o Lightly Played, una carta sin vendedor Gold
-              Star en esa condición sale «N/A» en vez de mezclar el precio de otra
-              condición. Listed Median y Market Price siempre son el total de
-              TCGPlayer (todas las condiciones y vendedores).
+              {tx(
+                "Filtra el promedio de ventas recientes y el precio «Low Listed» (solo vendedores Gold Star, calificación ≥ 99.5 %) que usa «Avg + Low Blend». Con Near Mint o Lightly Played, una carta sin vendedor Gold Star en esa condición sale «N/A» en vez de mezclar el precio de otra condición. Listed Median y Market Price siempre son el total de TCGPlayer (todas las condiciones y vendedores).",
+                "Filters the average of recent sales and the “Low Listed” price (Gold Star sellers only, rating ≥ 99.5%) used by “Avg + Low Blend”. With Near Mint or Lightly Played, a card with no Gold Star seller in that condition shows “N/A” instead of mixing in another condition's price. Listed Median and Market Price are always TCGPlayer's total (all conditions and sellers)."
+              )}
             </p>
           </div>
         </div>
@@ -907,8 +914,8 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
           <div className="flex flex-col gap-1">
             <h3 className="font-oh-display text-2xl leading-tight text-oh-ink">
               {status === "fetching"
-                ? "Leyendo ventas…"
-                : "Armando el PDF…"}
+                ? tx("Leyendo ventas…", "Reading sales…")
+                : tx("Armando el PDF…", "Building the PDF…")}
             </h3>
             <p className="text-sm text-oh-subtle">{progress.message}</p>
           </div>
@@ -945,7 +952,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
             </span>
             <div className="flex min-w-0 flex-col gap-1">
               <h3 className="font-oh-display text-2xl leading-tight text-oh-ink">
-                ¡Reporte listo!
+                {tx("¡Reporte listo!", "Report ready!")}
               </h3>
               <Badge tone="gold" className="self-start">
                 {conditionLabel(reportData.condition)}
@@ -956,7 +963,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
           {/* Quick stats */}
           <dl className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
             {[
-              { label: "Cartas", value: String(reportData.totalQuantity), gold: false },
+              { label: tx("Cartas", "Cards"), value: String(reportData.totalQuantity), gold: false },
               { label: "Avg + Low Blend", value: formatCurrency(reportData.totalBlended), gold: true },
               { label: "Listed Median", value: formatCurrency(reportData.totalMidPrice), gold: true },
               { label: "Market Price", value: formatCurrency(reportData.totalMarketPrice), gold: true },
@@ -978,7 +985,10 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
             ))}
           </dl>
           <p className="text-xs text-oh-subtle">
-            La tabla completa del 120%&nbsp;→&nbsp;50% va en la portada del PDF.
+            {tx(
+              "La tabla completa del 120%\u00a0→\u00a050% va en la portada del PDF.",
+              "The full 120%\u00a0→\u00a050% table is on the PDF's cover page."
+            )}
           </p>
         </div>
       )}
@@ -991,7 +1001,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
           </span>
           <h3 className="font-oh-display text-2xl leading-tight text-oh-ink">Error</h3>
           <p className="max-w-sm text-sm text-oh-live">
-            {error || "No se pudo armar el reporte."}
+            {error || tx("No se pudo armar el reporte.", "Couldn't build the report.")}
           </p>
         </div>
       )}
@@ -1004,25 +1014,25 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
       <div className="flex flex-col gap-2">
         <Button size="lg" block onClick={generateReport}>
           <FileDown className="h-5 w-5" aria-hidden />
-          Generar reporte
+          {tx("Generar reporte", "Generate report")}
         </Button>
         <p className="text-center text-xs text-oh-subtle">
-          Puede tardar un poco según cuántas cartas tenga la carpeta.
+          {tx("Puede tardar un poco según cuántas cartas tenga la carpeta.", "It may take a while depending on how many cards the folder has.")}
         </p>
       </div>
     ) : status === "ready" && reportData ? (
       <div className="flex flex-col gap-1 md:flex-row-reverse md:items-center md:gap-3">
         <Button size="lg" block onClick={downloadPDF} className="md:w-auto md:flex-1">
           <FileDown className="h-5 w-5" aria-hidden />
-          Descargar PDF
+          {tx("Descargar PDF", "Download PDF")}
         </Button>
         <Button variant="ghost" onClick={resetState} className="text-oh-subtle">
-          Generar otra vez
+          {tx("Generar otra vez", "Generate again")}
         </Button>
       </div>
     ) : status === "error" ? (
       <Button size="lg" block onClick={generateReport}>
-        Intentar de nuevo
+        {tx("Intentar de nuevo", "Try again")}
       </Button>
     ) : undefined;
 
@@ -1036,7 +1046,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
       <Sheet
         open={isOpen}
         onOpenChange={onOpenChange}
-        title="Reporte de la carpeta"
+        title={tx("Reporte de la carpeta", "Folder report")}
         footer={footer}
         full
       >
@@ -1049,7 +1059,7 @@ const CollectionReportDrawer: React.FC<CollectionReportDrawerProps> = ({
     <Dialog
       open={isOpen}
       onOpenChange={onOpenChange}
-      title="Reporte de la carpeta"
+      title={tx("Reporte de la carpeta", "Folder report")}
       footer={footer}
       size="lg"
     >

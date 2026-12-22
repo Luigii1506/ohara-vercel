@@ -6,10 +6,28 @@ import { I18nProvider } from "@/components/i18n/I18nProvider";
 import AnnouncementGate from "@/components/announcements/AnnouncementGate";
 import { RegionProvider } from "@/components/region/RegionProvider";
 import PrintQueueFab from "@/components/print-queue/PrintQueueFab";
+import ProxyPrintDialogHost from "@/components/proxies/print/ProxyPrintDialogHost";
 import { ThemeProvider } from "@/components/oh/theme";
 import { BottomTabs, TopBars, useShellState } from "@/components/oh/shell/AppShell";
+import type { Lang } from "@/lib/i18n/lang";
 
+// Idioma de la página: UN solo proveedor arriba de todo (si se montara uno por rama, pasar a /login o al pago lo
+// reiniciaría). `initialLang` lo calcula el servidor (cookie del menú → teléfono → país).
 export default function ClientLayout({
+  children,
+  initialLang,
+}: Readonly<{
+  children: React.ReactNode;
+  initialLang: Lang;
+}>) {
+  return (
+    <I18nProvider initialLang={initialLang}>
+      <ClientLayoutInner>{children}</ClientLayoutInner>
+    </I18nProvider>
+  );
+}
+
+function ClientLayoutInner({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -41,9 +59,7 @@ export default function ClientLayout({
 
   if (outsideTheme) {
     return (
-      <RegionProvider>
-        <I18nProvider>{children}</I18nProvider>
-      </RegionProvider>
+      <RegionProvider>{children}</RegionProvider>
     ); // Renderiza directamente los hijos si es login, seller o user-store
   }
 
@@ -52,7 +68,7 @@ export default function ClientLayout({
   return (
     <ThemeProvider paused={isAdminPage}>
       <RegionProvider>
-        <I18nProvider>
+        <>
           <AnnouncementGate />
           <main
             data-oh-app=""
@@ -66,7 +82,8 @@ export default function ClientLayout({
             )}
           </main>
           <PrintQueueFab />
-        </I18nProvider>
+          <ProxyPrintDialogHost />
+        </>
       </RegionProvider>
     </ThemeProvider>
   );

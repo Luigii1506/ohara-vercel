@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Trash } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface ConfirmationModalProps {
   title?: string;
@@ -22,11 +23,12 @@ interface ConfirmationModalProps {
 }
 
 export default function ConfirmationModal({
-  title = "¿Estás seguro?",
-  description = "Esta acción no se puede deshacer. Esto eliminará permanentemente este elemento.",
+  title,
+  description,
   onConfirm,
   trigger,
 }: ConfirmationModalProps) {
+  const { tx } = useI18n();
   const [open, setOpen] = useState(false);
 
   const handleConfirm = () => {
@@ -46,15 +48,21 @@ export default function ConfirmationModal({
           className="flex items-center gap-1"
         >
           <Trash className="h-4 w-4" />
-          <span>Eliminar</span>
+          <span>{tx("Eliminar", "Delete")}</span>
         </Button>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{description}</DialogDescription>
+            <DialogTitle>{title ?? tx("¿Estás seguro?", "Are you sure?")}</DialogTitle>
+            <DialogDescription>
+              {description ??
+                tx(
+                  "Esta acción no se puede deshacer. Esto eliminará permanentemente este elemento.",
+                  "This can’t be undone. This will permanently delete this item."
+                )}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2">
             <Button
@@ -63,10 +71,10 @@ export default function ConfirmationModal({
               onClick={() => setOpen(false)}
               className="mt-2 sm:mt-0"
             >
-              Cancelar
+              {tx("Cancelar", "Cancel")}
             </Button>
             <Button type="button" variant="destructive" onClick={handleConfirm}>
-              Eliminar
+              {tx("Eliminar", "Delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

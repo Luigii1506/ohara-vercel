@@ -7,9 +7,11 @@ import Link from "next/link";
 import type React from "react";
 import { FolderOpen, Layers, ShoppingBag } from "lucide-react";
 import { OharaLogo } from "@/components/oh/OharaLogo";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 export default function Login() {
   const router = useRouter();
+  const { tx } = useI18n();
   const { data: session, status } = useSession();
   const [isVisible, setIsVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -102,14 +104,14 @@ export default function Login() {
               </svg>
         </span>
       )}
-      {isLoading ? "Abriendo Google…" : "Continuar con Google"}
+      {isLoading ? tx("Abriendo Google…", "Opening Google…") : tx("Continuar con Google", "Continue with Google")}
     </button>
   );
 
   const features = [
-    { icon: <Layers className="h-5 w-5" aria-hidden />, title: "Tu colección", text: "Marca las cartas que tienes y mira cuánto vale." },
-    { icon: <FolderOpen className="h-5 w-5" aria-hidden />, title: "Tus carpetas", text: "Ármalas como en físico y compártelas." },
-    { icon: <ShoppingBag className="h-5 w-5" aria-hidden />, title: "Tus compras", text: "Lo que compraste en el live y en las carpetas." },
+    { icon: <Layers className="h-5 w-5" aria-hidden />, title: tx("Tu colección", "Your collection"), text: tx("Marca las cartas que tienes y mira cuánto vale.", "Mark the cards you own and see what they’re worth.") },
+    { icon: <FolderOpen className="h-5 w-5" aria-hidden />, title: tx("Tus carpetas", "Your folders"), text: tx("Ármalas como en físico y compártelas.", "Build them like real binders and share them.") },
+    { icon: <ShoppingBag className="h-5 w-5" aria-hidden />, title: tx("Tus compras", "Your purchases"), text: tx("Lo que compraste en el live y en las carpetas.", "What you bought on the live and in folders.") },
   ];
 
   // Celular: pantalla completa, botón abajo (al alcance del pulgar). Escritorio: dos paneles (marca | entrar).
@@ -121,13 +123,13 @@ export default function Login() {
       {/* Escritorio: panel de marca */}
       <section className="oh-noche relative hidden w-[46%] flex-col justify-between overflow-hidden border-r border-oh-border bg-oh-bg p-12 text-oh-ink md:flex lg:p-16">
         <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-oh-gold/20 blur-3xl" aria-hidden />
-        <Link href="/" aria-label="Ohara TCG, inicio" className="relative flex w-fit">
+        <Link href="/" aria-label={tx("Ohara TCG, inicio", "Ohara TCG, home")} className="relative flex w-fit">
           <OharaLogo label={null} className="h-7" />
         </Link>
         <div className="relative flex flex-col gap-8">
           <span className="font-oh-mono text-[12px] uppercase tracking-[0.2em] text-oh-gold">One Piece Card Game</span>
           <h1 className="font-oh-display text-5xl font-semibold leading-[1.05] tracking-[-0.02em] lg:text-6xl">
-            Cada carta, <em className="text-oh-gold">en su lugar.</em>
+            {tx("Cada carta, ", "Every card, ")}<em className="text-oh-gold">{tx("en su lugar.", "in its place.")}</em>
           </h1>
           <ul className="flex flex-col gap-4">
             {features.map((feature, index) => (
@@ -153,14 +155,14 @@ export default function Login() {
       {/* Entrar (celular y escritorio) */}
       <section className="flex flex-1 flex-col px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-[calc(20px+env(safe-area-inset-top))] md:items-center md:justify-center md:px-12">
         <div className="flex items-center justify-between md:hidden">
-          <Link href="/" aria-label="Ohara TCG, inicio" className="flex">
+          <Link href="/" aria-label={tx("Ohara TCG, inicio", "Ohara TCG, home")} className="flex">
             <OharaLogo label={null} className="h-5" />
           </Link>
           <Link
             href="/"
             className="oh-press flex h-10 items-center rounded-oh-control border border-oh-border bg-oh-surface px-4 text-sm font-semibold"
           >
-            Ver cartas
+            {tx("Ver cartas", "See cards")}
           </Link>
         </div>
 
@@ -170,18 +172,18 @@ export default function Login() {
           }`}
         >
           <div className="mt-12 flex flex-col gap-3 md:mt-0">
-            <span className="oh-rise font-oh-mono text-[12px] uppercase tracking-[0.2em] text-oh-gold-ink">Bienvenido</span>
+            <span className="oh-rise font-oh-mono text-[12px] uppercase tracking-[0.2em] text-oh-gold-ink">{tx("Bienvenido", "Welcome")}</span>
             <h2
               className="oh-rise font-oh-display text-[40px] font-semibold leading-[1.05] tracking-[-0.02em] md:text-4xl"
               style={{ "--i": 1 } as React.CSSProperties}
             >
-              Entra a Ohara
+              {tx("Entra a Ohara", "Sign in to Ohara")}
             </h2>
             <p
               className="oh-rise text-[15px] leading-relaxed text-oh-subtle"
               style={{ "--i": 2 } as React.CSSProperties}
             >
-              Con tu cuenta de Google. Sin contraseñas nuevas.
+              {tx("Con tu cuenta de Google. Sin contraseñas nuevas.", "With your Google account. No new passwords.")}
             </p>
           </div>
 
@@ -206,7 +208,7 @@ export default function Login() {
 
           <div className="mt-auto flex flex-col gap-4 pt-8 md:mt-10 md:pt-0">
             {googleButton}
-            <p className="text-center text-xs text-oh-faint">Al continuar, aceptas nuestros términos de servicio.</p>
+            <p className="text-center text-xs text-oh-faint">{tx("Al continuar, aceptas nuestros términos de servicio.", "By continuing, you agree to our terms of service.")}</p>
           </div>
         </div>
       </section>

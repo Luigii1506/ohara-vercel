@@ -31,6 +31,8 @@ import {
 } from "./EnvioShell";
 import { btnGhost, btnInk, fieldCls } from "@/components/shop/kit";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import type { Lang } from "@/lib/i18n/lang";
 
 /**
  * Formulario de envío para compradores del stream.
@@ -83,6 +85,7 @@ export default function EnvioClient({ token }: { token?: string }) {
 type Me = { state: "anon" } | { state: "unlinked" } | Extract<MyAddressesData, { state: "linked" }>;
 
 function OpenEnvio() {
+  const { tx, lang } = useI18n();
   const [loading, setLoading] = useState(true);
   // Con sesión y Palmstreet vinculado: sus direcciones («Mis direcciones»), sin pedirle su usuario.
   const [me, setMe] = useState<Me | null>(null);
@@ -138,12 +141,12 @@ function OpenEnvio() {
   const review = () => {
     setError(null);
     const local =
-      where === "palmstreet" ? checkExtras(extras) : checkAddress(address);
+      where === "palmstreet" ? checkExtras(extras, lang) : checkAddress(address, lang);
     setErrors(local);
     if (username.replace(/^@+/, "").trim().length < 2)
-      return setError("Escribe tu usuario de Palmstreet.");
+      return setError(tx("Escribe tu usuario de Palmstreet.", "Enter your Palmstreet username."));
     if (Object.keys(local).length)
-      return setError("Revisa los campos marcados.");
+      return setError(tx("Revisa los campos marcados.", "Check the highlighted fields."));
     setStep("review");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -164,7 +167,7 @@ function OpenEnvio() {
       const data = await res.json();
       if (!res.ok) {
         setErrors(data.errors ?? {});
-        setError(data.error ?? "No se pudo guardar.");
+        setError(data.error ?? tx("No se pudo guardar.", "Couldn't save."));
         setStep("form");
         return;
       }
@@ -172,7 +175,7 @@ function OpenEnvio() {
       setStep("done");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
-      setError("Sin conexión. Inténtalo otra vez.");
+      setError(tx("Sin conexión. Inténtalo otra vez.", "No connection. Try again."));
     } finally {
       setSaving(false);
     }
@@ -190,7 +193,13 @@ function OpenEnvio() {
 
   if (me?.state === "linked") {
     return (
-      <Shell title="Tus direcciones" subtitle="Aquí ves a dónde te mandamos tus compras. Si cambias algo, Ohara lo revisa antes de tu próximo envío.">
+      <Shell
+        title={tx("Tus direcciones", "Your addresses")}
+        subtitle={tx(
+          "Aquí ves a dónde te mandamos tus compras. Si cambias algo, Ohara lo revisa antes de tu próximo envío.",
+          "Here's where we ship your orders. If you change something, Ohara reviews it before your next shipment.",
+        )}
+      >
         <MyAddresses initial={me} />
       </Shell>
     );
@@ -200,33 +209,41 @@ function OpenEnvio() {
     <Shell
       subtitle={
         step === "done"
-          ? "Ya tenemos tus datos."
-          : "Tu calle y código postal ya nos llegan de tu pedido en Palmstreet. Solo nos falta lo que Palmstreet no nos da."
+          ? tx("Ya tenemos tus datos.", "We have your details.")
+          : tx(
+              "Tu calle y código postal ya nos llegan de tu pedido en Palmstreet. Solo nos falta lo que Palmstreet no nos da.",
+              "Your street and ZIP code come from your Palmstreet order. We only need what Palmstreet doesn't give us.",
+            )
       }
     >
       {step === "form" ? (
         <section className="flex flex-col gap-4">
           {me?.state === "unlinked" ? (
             <p className="flex flex-col gap-2 rounded-oh-card bg-oh-gold-soft px-4 py-3 text-[13px] leading-relaxed text-oh-ink sm:flex-row sm:items-center sm:justify-between">
-              <span>Vincula tu cuenta de Palmstreet en tu perfil y aquí verás tus direcciones sin escribir tu usuario.</span>
+              <span>
+                {tx(
+                  "Vincula tu cuenta de Palmstreet en tu perfil y aquí verás tus direcciones sin escribir tu usuario.",
+                  "Link your Palmstreet account in your profile and you'll see your addresses here without typing your username.",
+                )}
+              </span>
               <Link href="/perfil#vincular" className={envioTextLink}>
-                Vincular
+                {tx("Vincular", "Link")}
               </Link>
             </p>
           ) : me?.state === "anon" ? (
             <p className="text-[13px] leading-relaxed text-oh-subtle">
-              ¿Tienes cuenta en Ohara?{" "}
+              {tx("¿Tienes cuenta en Ohara?", "Have an Ohara account?")}{" "}
               <Link href="/login?callbackUrl=%2Fenvio" className="font-semibold text-oh-gold-ink underline decoration-oh-gold/60 underline-offset-4">
-                Inicia sesión
+                {tx("Inicia sesión", "Sign in")}
               </Link>{" "}
-              para ver tus direcciones.
+              {tx("para ver tus direcciones.", "to see your addresses.")}
             </p>
           ) : null}
-          <Field label="Tu usuario de Palmstreet">
+          <Field label={tx("Tu usuario de Palmstreet", "Your Palmstreet username")}>
             <input
               value={username}
               onChange={(e) => setUsername(e.target.value.replace(/\s/g, ""))}
-              placeholder="@tu_usuario"
+              placeholder={tx("@tu_usuario", "@your_username")}
               autoCapitalize="off"
               autoCorrect="off"
               className={inputCls}
@@ -238,20 +255,20 @@ function OpenEnvio() {
           {where === "other" ? (
             <div className="flex flex-col gap-1.5">
               <span className="text-sm font-semibold text-oh-ink">
-                ¿A dónde te lo mandamos?
+                {tx("¿A dónde te lo mandamos?", "Where should we ship it?")}
               </span>
               <div className="grid gap-2">
                 <WhereOption
                   active={(where as Where) === "palmstreet"}
                   onClick={() => setWhere("palmstreet")}
-                  title="A la dirección de mi pedido en Palmstreet"
-                  hint="Solo te pedimos teléfono, correo y colonia."
+                  title={tx("A la dirección de mi pedido en Palmstreet", "To the address on my Palmstreet order")}
+                  hint={tx("Solo te pedimos teléfono, correo y colonia.", "We only ask for your phone, email and neighborhood (colonia).")}
                 />
                 <WhereOption
                   active={where === "other"}
                   onClick={() => setWhere("other")}
-                  title="A otra dirección"
-                  hint="La escribes completa."
+                  title={tx("A otra dirección", "To another address")}
+                  hint={tx("La escribes completa.", "You type the full address.")}
                 />
               </div>
             </div>
@@ -262,9 +279,10 @@ function OpenEnvio() {
                 aria-hidden
               />
               <span>
-                Te lo mandamos a la dirección de tu pedido en Palmstreet (si ya
-                la tenemos, usamos esa). ¿Te cambiaste de casa? Cámbiala en
-                Palmstreet.
+                {tx(
+                  "Te lo mandamos a la dirección de tu pedido en Palmstreet (si ya la tenemos, usamos esa). ¿Te cambiaste de casa? Cámbiala en Palmstreet.",
+                  "We ship to the address on your Palmstreet order (if we already have it, we use that one). Moved? Change it in Palmstreet.",
+                )}
               </span>
             </p>
           )}
@@ -273,8 +291,8 @@ function OpenEnvio() {
             <div className="grid gap-5 sm:grid-cols-2 sm:gap-x-4">
               <Field
                 wide
-                label="Nombre completo de quien recibe"
-                hint="Como en su identificación."
+                label={tx("Nombre completo de quien recibe", "Full name of the person receiving it")}
+                hint={tx("Como en su identificación.", "As it appears on their ID.")}
                 error={errors.recipientName}
               >
                 <input
@@ -291,8 +309,8 @@ function OpenEnvio() {
                 />
               </Field>
               <Field
-                label="Teléfono (10 dígitos)"
-                hint="La paquetería te llama si no encuentra tu casa."
+                label={tx("Teléfono (10 dígitos)", "Phone (10 digits)")}
+                hint={tx("La paquetería te llama si no encuentra tu casa.", "The carrier calls you if they can't find your home.")}
                 error={errors.phone}
               >
                 <PhoneInput
@@ -303,8 +321,8 @@ function OpenEnvio() {
                 />
               </Field>
               <Field
-                label="Tu correo"
-                hint="Para avisarte de tu envío."
+                label={tx("Tu correo", "Your email")}
+                hint={tx("Para avisarte de tu envío.", "To send you shipping updates.")}
                 error={errors.email}
               >
                 <EmailInput
@@ -315,8 +333,8 @@ function OpenEnvio() {
                 />
               </Field>
               <Field
-                label="Tu código postal"
-                hint="El mismo de tu dirección en Palmstreet."
+                label={tx("Tu código postal", "Your ZIP code")}
+                hint={tx("El mismo de tu dirección en Palmstreet.", "The same as your Palmstreet address.")}
                 error={errors.postalCode}
               >
                 <input
@@ -334,8 +352,8 @@ function OpenEnvio() {
                 />
               </Field>
               <Field
-                label="Tu colonia"
-                hint="Elígela de la lista: así la paquetería la encuentra."
+                label={tx("Tu colonia", "Your neighborhood (colonia)")}
+                hint={tx("Elígela de la lista: así la paquetería la encuentra.", "Pick it from the list so the carrier can find it.")}
                 error={errors.colonia}
               >
                 <ColoniaPicker
@@ -354,21 +372,21 @@ function OpenEnvio() {
                 onError={(street) => setErrors((prev) => ({ ...prev, street }))}
               />
               <Field
-                label="Número interior (opcional)"
-                hint="Solo el interior: «21», «Depto 4». No repitas tu calle."
+                label={tx("Número interior (opcional)", "Apt or unit (optional)")}
+                hint={tx("Solo el interior: «21», «Depto 4». No repitas tu calle.", "Just the unit: “21”, “Apt 4”. Don't repeat your street.")}
               >
                 <input
                   value={extras.interior}
                   onChange={(e) =>
                     setExtras({ ...extras, interior: e.target.value })
                   }
-                  placeholder="Depto 4, Casa B…"
+                  placeholder={tx("Depto 4, Casa B…", "Apt 4, House B…")}
                   className={inputCls}
                 />
               </Field>
               <Field
-                label="Referencias (opcional)"
-                hint="Entre qué calles, color de la casa…"
+                label={tx("Referencias (opcional)", "Delivery notes (optional)")}
+                hint={tx("Entre qué calles, color de la casa…", "Cross streets, house color…")}
               >
                 <input
                   value={extras.references}
@@ -396,7 +414,7 @@ function OpenEnvio() {
             onClick={review}
             className={`${btnInk} h-12 w-full md:ml-auto md:w-auto md:min-w-[200px]`}
           >
-            Revisar
+            {tx("Revisar", "Review")}
           </button>
         </section>
       ) : null}
@@ -405,14 +423,14 @@ function OpenEnvio() {
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 rounded-oh-card bg-oh-muted p-4 md:p-5">
             <span className="text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">
-              Confirma que esté bien
+              {tx("Confirma que esté bien", "Make sure it's right")}
             </span>
             <span className="text-sm text-oh-subtle">
               Palmstreet:{" "}
               <b className="font-semibold text-oh-ink">@{cleanUser}</b>
             </span>
             {where === "palmstreet" ? (
-              <ExtrasSummary extras={extras} />
+              <ExtrasSummary extras={extras} tx={tx} />
             ) : (
               <AddressSummary address={address} look="public" />
             )}
@@ -424,7 +442,7 @@ function OpenEnvio() {
               onClick={() => setStep("form")}
               className={`${btnGhost} h-12`}
             >
-              Corregir
+              {tx("Corregir", "Edit")}
             </button>
             <button
               type="button"
@@ -437,7 +455,7 @@ function OpenEnvio() {
               ) : (
                 <Check className="h-4 w-4" />
               )}{" "}
-              Guardar
+              {tx("Guardar", "Save")}
             </button>
           </div>
         </section>
@@ -454,12 +472,18 @@ function OpenEnvio() {
             </span>
             <div className="flex flex-col gap-0.5">
               <span className="font-oh-display text-xl leading-tight">
-                ¡Listo! Ya tenemos tus datos.
+                {tx("¡Listo! Ya tenemos tus datos.", "Done! We have your details.")}
               </span>
               <span className="text-sm">
                 {where === "palmstreet"
-                  ? "Te mandamos tus compras a la dirección de tu pedido en Palmstreet."
-                  : "Ohara revisa tu dirección antes de mandarte tus compras."}
+                  ? tx(
+                      "Te mandamos tus compras a la dirección de tu pedido en Palmstreet.",
+                      "We'll ship your orders to the address on your Palmstreet order.",
+                    )
+                  : tx(
+                      "Ohara revisa tu dirección antes de mandarte tus compras.",
+                      "Ohara reviews your address before shipping your orders.",
+                    )}
               </span>
             </div>
           </div>
@@ -467,9 +491,12 @@ function OpenEnvio() {
             {where === "palmstreet" ? (
               <>
                 <span className="text-sm text-oh-subtle">
-                  Enviamos a la dirección de tu pedido en Palmstreet con:
+                  {tx(
+                    "Enviamos a la dirección de tu pedido en Palmstreet con:",
+                    "We ship to the address on your Palmstreet order with:",
+                  )}
                 </span>
-                <ExtrasSummary extras={extras} />
+                <ExtrasSummary extras={extras} tx={tx} />
               </>
             ) : (
               <AddressSummary address={address} look="public" />
@@ -479,7 +506,7 @@ function OpenEnvio() {
               onClick={() => setStep("form")}
               className={envioTextLink}
             >
-              Cambiar mis datos
+              {tx("Cambiar mis datos", "Change my details")}
             </button>
           </div>
         </section>
@@ -490,8 +517,10 @@ function OpenEnvio() {
           className="mt-0.5 h-4 w-4 shrink-0 text-oh-gold-ink"
           aria-hidden
         />
-        Tus datos solo los usa Ohara TCG para enviarte tus compras. No se
-        publican ni se comparten fuera de la paquetería.
+        {tx(
+          "Tus datos solo los usa Ohara TCG para enviarte tus compras. No se publican ni se comparten fuera de la paquetería.",
+          "Ohara TCG only uses your details to ship your orders. They're never published or shared outside the carrier.",
+        )}
       </p>
     </Shell>
   );
@@ -536,16 +565,16 @@ function WhereOption({
   );
 }
 
-function ExtrasSummary({ extras }: { extras: Extras }) {
+function ExtrasSummary({ extras, tx }: { extras: Extras; tx: (es: string, en: string) => string }) {
   const rows: [string, string][] = [
-    ["Recibe", extras.recipientName],
-    ["Teléfono", formatPhone(extras.phone)],
-    ["Correo", extras.email],
-    ["C.P.", extras.postalCode],
-    ["Colonia", extras.colonia],
-    ["Calle", extras.street],
-    ["Interior", extras.interior],
-    ["Referencias", extras.references],
+    [tx("Recibe", "Recipient"), extras.recipientName],
+    [tx("Teléfono", "Phone"), formatPhone(extras.phone)],
+    [tx("Correo", "Email"), extras.email],
+    [tx("C.P.", "ZIP code"), extras.postalCode],
+    [tx("Colonia", "Neighborhood (colonia)"), extras.colonia],
+    [tx("Calle", "Street"), extras.street],
+    [tx("Interior", "Apt or unit"), extras.interior],
+    [tx("Referencias", "Delivery notes"), extras.references],
   ];
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-[15px]">
@@ -566,20 +595,21 @@ function ExtrasSummary({ extras }: { extras: Extras }) {
 const digits = (value: string) => value.replace(/\D/g, "");
 
 /** Revisión rápida en el navegador (el servidor vuelve a validar al guardar). */
-function checkExtras(e: Extras) {
+function checkExtras(e: Extras, lang: Lang) {
+  const t = (es: string, en: string) => (lang === "en" ? en : es);
   const errors: AddressFieldErrors = {};
   if (e.recipientName.trim().length < 3)
-    errors.recipientName = "Escribe el nombre completo de quien recibe.";
-  const phone = phoneProblem(e.phone);
+    errors.recipientName = t("Escribe el nombre completo de quien recibe.", "Enter the full name of the person receiving it.");
+  const phone = phoneProblem(e.phone, lang);
   if (phone) errors.phone = phone;
-  const email = emailProblem(e.email);
+  const email = emailProblem(e.email, true, lang);
   if (email) errors.email = email;
   if (digits(e.postalCode).length !== 5)
-    errors.postalCode = "El código postal tiene 5 dígitos.";
-  if (!e.colonia.trim()) errors.colonia = "Elige tu colonia.";
-  const street = streetProblem(e.street);
+    errors.postalCode = t("El código postal tiene 5 dígitos.", "The ZIP code has 5 digits.");
+  if (!e.colonia.trim()) errors.colonia = t("Elige tu colonia.", "Pick your neighborhood (colonia).");
+  const street = streetProblem(e.street, lang);
   if (street) errors.street = street.name ?? street.number;
   return errors;
 }
 
-const checkAddress = (a: AddressDraft): AddressFieldErrors => checkBuyerAddress(a);
+const checkAddress = (a: AddressDraft, lang: Lang): AddressFieldErrors => checkBuyerAddress(a, lang);

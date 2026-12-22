@@ -34,6 +34,7 @@ import { Badge, DisplayTitle } from "@/components/oh";
 import { cn } from "@/lib/utils";
 import { HELP } from "@/components/tienda/help";
 import TransferCatalog, { type CatalogTile } from "./TransferCatalog";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import {
   TRANSFER_MAX_ITEMS,
   TRANSFER_MAX_QTY,
@@ -54,8 +55,8 @@ import {
  */
 
 const TZ = "America/Mexico_City";
-const dayLabel = (iso: string) =>
-  new Intl.DateTimeFormat("es-MX", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(
+const dayLabel = (iso: string, locale = "es-MX") =>
+  new Intl.DateTimeFormat(locale, { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(
     new Date(iso)
   );
 const rise = (i: number) => ({ "--i": i }) as CSSProperties;
@@ -71,8 +72,17 @@ const STATUS_TONE: Record<TransferStatus, "warn" | "gold" | "ok" | "live" | "neu
   CANCELLED: "neutral",
 };
 
+const STATUS_LABEL_EN: Record<TransferStatus, string> = {
+  PENDING: "Pending",
+  ACCEPTED: "Accepted",
+  PACKED: "Packed",
+  REJECTED: "Rejected",
+  CANCELLED: "Cancelled",
+};
+
 export default function TransfersClient() {
   const { status } = useSession();
+  const { tx, lang } = useI18n();
   const [tab, setTab] = useState<"give" | "mine">("give");
   const [picked, setPicked] = useState<Picked>(new Map());
   const [recipient, setRecipient] = useState<TransferRecipient | null>(null);
@@ -133,7 +143,7 @@ export default function TransfersClient() {
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { transfer?: TransferRow; error?: string };
-      if (!res.ok || !data.transfer) throw new Error(data.error || "No se pudo guardar");
+      if (!res.ok || !data.transfer) throw new Error(data.error || tx("No se pudo guardar", "We couldn’t save it"));
       setDone(data.transfer);
       setPicked(new Map());
       setRecipient(null);
@@ -141,7 +151,7 @@ export default function TransfersClient() {
       setSheetOpen(false);
       void loadMine();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar");
+      setError(err instanceof Error ? err.message : tx("No se pudo guardar", "We couldn’t save it"));
     } finally {
       setSending(false);
     }
@@ -154,7 +164,7 @@ export default function TransfersClient() {
       body: JSON.stringify({ op: "cancel", id }),
     });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) window.alert(data.error || "No se pudo cancelar");
+    if (!res.ok) window.alert(data.error || tx("No se pudo cancelar", "We couldn’t cancel it"));
     void loadMine();
   };
 
@@ -164,22 +174,24 @@ export default function TransfersClient() {
     <ShopShell className="pb-28 md:pb-16">
       <ShopHero
         band
-        title="Intercambios"
+        title={tx("Intercambios", "Trades")}
         aside={status === "authenticated" ? null : <NeedsLogin loggedIn={false} />}
-        help={<HelpButton onClick={() => setHelp(true)} label="¿Cómo funcionan los intercambios?" />}
+        help={<HelpButton onClick={() => setHelp(true)} label={tx("¿Cómo funcionan los intercambios?", "How do trades work?")} />}
         subtitle={
           <p>
-            ¿Le regalaste o le vendiste cartas a alguien del live? Elige las cartas y a quién se las das. Nosotros nos encargamos de
-            que le lleguen.
+            {tx(
+              "¿Le regalaste o le vendiste cartas a alguien del live? Elige las cartas y a quién se las das. Nosotros nos encargamos de que le lleguen.",
+              "Did you gift or sell cards to someone from the live? Pick the cards and who gets them. We’ll make sure they arrive.",
+            )}
           </p>
         }
       >
         <div className="flex flex-col gap-4">
           <span className="inline-flex w-fit flex-wrap items-center gap-2 rounded-oh-card border border-oh-border bg-oh-surface px-3.5 py-2.5 text-sm text-oh-subtle shadow-oh-xs">
             <MessageCircle className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
-            En el live escribe
+            {tx("En el live escribe", "In the live, type")}
             <code className="rounded-oh-badge bg-oh-gold-soft px-2.5 py-0.5 font-oh-mono text-[13px] font-medium text-oh-gold-ink">
-              !cambio OP12-004 @usuario
+              {tx("!cambio OP12-004 @usuario", "!cambio OP12-004 @username")}
             </code>
           </span>
           {status === "authenticated" ? (
@@ -187,8 +199,8 @@ export default function TransfersClient() {
               value={tab}
               onChange={setTab}
               items={[
-                { value: "give", label: "Dar cartas" },
-                { value: "mine", label: "Mis intercambios", badge: pendingMine || null },
+                { value: "give", label: tx("Dar cartas", "Give cards") },
+                { value: "mine", label: tx("Mis intercambios", "My trades"), badge: pendingMine || null },
               ]}
             />
           ) : null}
@@ -205,19 +217,31 @@ export default function TransfersClient() {
         <main className="px-4 pt-4 md:px-8 md:pt-6">
           <LoginGate
             callbackUrl="/intercambios"
-            title="Inicia sesión para intercambiar"
+            title={tx("Inicia sesión para intercambiar", "Sign in to trade")}
             text={
               <>
-                Así sabemos quién da las cartas. En el live también puedes escribir{" "}
-                <code className="rounded-oh-badge bg-oh-muted px-2 py-0.5 font-oh-mono text-[13px] text-oh-ink">!cambio</code> en el chat.
+                {tx("Así sabemos quién da las cartas. En el live también puedes escribir", "That way we know who’s giving the cards. In the live you can also type")}{" "}
+                <code className="rounded-oh-badge bg-oh-muted px-2 py-0.5 font-oh-mono text-[13px] text-oh-ink">!cambio</code>{" "}
+                {tx("en el chat.", "in the chat.")}
               </>
             }
           />
         </main>
       ) : tab === "mine" ? (
         <main className="mx-auto grid max-w-7xl gap-10 px-4 pt-3 md:grid-cols-2 md:items-start md:gap-8 md:px-8 md:pt-4">
-          <History title="Las que diste" empty="Todavía no le das cartas a nadie." rows={mine?.sent ?? null} side="sent" onCancel={cancel} />
-          <History title="Las que te dieron" empty="Nadie te ha dado cartas todavía." rows={mine?.received ?? null} side="received" />
+          <History
+            title={tx("Las que diste", "Cards you gave")}
+            empty={tx("Todavía no le das cartas a nadie.", "You haven’t given cards to anyone yet.")}
+            rows={mine?.sent ?? null}
+            side="sent"
+            onCancel={cancel}
+          />
+          <History
+            title={tx("Las que te dieron", "Cards you got")}
+            empty={tx("Nadie te ha dado cartas todavía.", "No one has given you cards yet.")}
+            rows={mine?.received ?? null}
+            side="received"
+          />
         </main>
       ) : (
         <main className="mx-auto grid max-w-7xl gap-5 px-4 pt-3 md:grid-cols-[minmax(0,1fr)_320px] md:gap-6 md:px-8 md:pt-4 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -260,9 +284,13 @@ export default function TransfersClient() {
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-[15px] font-semibold">
-                  {count ? `${count} carta${count === 1 ? "" : "s"} para dar` : "Toca las cartas que vas a dar"}
+                  {count
+                    ? tx(`${count} carta${count === 1 ? "" : "s"} para dar`, `${count} card${count === 1 ? "" : "s"} to give`)
+                    : tx("Toca las cartas que vas a dar", "Tap the cards you’ll give")}
                 </span>
-                <span className="truncate text-[13px] text-oh-subtle">{recipient ? `A @${recipient.handle}` : "Luego eliges a quién"}</span>
+                <span className="truncate text-[13px] text-oh-subtle">
+                  {recipient ? tx(`A @${recipient.handle}`, `To @${recipient.handle}`) : tx("Luego eliges a quién", "Then choose who")}
+                </span>
               </span>
               <ChevronUp className="h-5 w-5 text-oh-subtle" aria-hidden />
             </button>
@@ -296,12 +324,13 @@ export default function TransfersClient() {
         </main>
       )}
 
-      {help ? <HelpSheet content={HELP.intercambios({ priceMxn: null })} onClose={() => setHelp(false)} /> : null}
+      {help ? <HelpSheet content={HELP.intercambios({ priceMxn: null, lang })} onClose={() => setHelp(false)} /> : null}
     </ShopShell>
   );
 }
 
 function DoneBanner({ transfer, onClose, onSeeMine }: { transfer: TransferRow; onClose: () => void; onSeeMine: () => void }) {
+  const { tx } = useI18n();
   const total = transfer.items.reduce((sum, item) => sum + item.quantity, 0);
   return (
     <div className="oh-rise flex items-center gap-3 rounded-oh-card border border-oh-ok/25 bg-oh-ok-soft px-4 py-3 text-oh-ink md:col-span-2">
@@ -310,22 +339,23 @@ function DoneBanner({ transfer, onClose, onSeeMine }: { transfer: TransferRow; o
       </span>
       <div className="min-w-0 flex-1">
         <p className="block text-[15px] font-semibold leading-tight">
-          ¡Listo! Le diste <span className="font-oh-mono tabular-nums">{total}</span> carta{total === 1 ? "" : "s"} a @{transfer.to.name}
+          {tx("¡Listo! Le diste", "Done! You gave")} <span className="font-oh-mono tabular-nums">{total}</span>{" "}
+          {tx(`carta${total === 1 ? "" : "s"} a @${transfer.to.name}`, `card${total === 1 ? "" : "s"} to @${transfer.to.name}`)}
         </p>
-        <p className="block text-[13px] text-oh-subtle">Ya nos llegó. Te avisamos aquí cuando lo empaquemos.</p>
+        <p className="block text-[13px] text-oh-subtle">{tx("Ya nos llegó. Te avisamos aquí cuando lo empaquemos.", "We got it. We’ll let you know here when we pack it.")}</p>
       </div>
       <button
         type="button"
         onClick={onSeeMine}
         className="hidden h-10 shrink-0 rounded-oh-control px-3 text-sm font-semibold text-oh-ok underline-offset-4 hover:underline md:block"
       >
-        Ver mis intercambios
+        {tx("Ver mis intercambios", "See my trades")}
       </button>
       <button
         type="button"
         onClick={onClose}
         className="oh-press grid h-11 w-11 shrink-0 place-items-center rounded-full text-oh-subtle hover:bg-oh-surface/60 hover:text-oh-ink"
-        aria-label="Cerrar"
+        aria-label={tx("Cerrar", "Close")}
       >
         <X className="h-4 w-4" aria-hidden />
       </button>
@@ -372,6 +402,7 @@ function TransferPanel({
   error: string | null;
   onClose?: () => void;
 }) {
+  const { tx } = useI18n();
   const rows = Array.from(picked.values());
   return (
     <div className="flex flex-col gap-3 p-1 md:gap-4">
@@ -384,14 +415,14 @@ function TransferPanel({
                 type="button"
                 onClick={onClose}
                 className="oh-press grid h-10 w-10 place-items-center rounded-full bg-oh-muted text-oh-ink"
-                aria-label="Cerrar"
+                aria-label={tx("Cerrar", "Close")}
               >
                 <X className="h-[18px] w-[18px]" aria-hidden />
               </button>
             ) : null
           }
         >
-          ¿A quién se las das?
+          {tx("¿A quién se las das?", "Who are you giving them to?")}
         </Step>
         <RecipientPicker value={recipient} onChange={setRecipient} />
       </StickerPanel>
@@ -399,9 +430,9 @@ function TransferPanel({
       <StickerPanel className="p-4 shadow-oh-xs">
         <Step
           n={2}
-          right={count ? <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">{count} en total</span> : null}
+          right={count ? <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">{tx(`${count} en total`, `${count} total`)}</span> : null}
         >
-          Cartas que das
+          {tx("Cartas que das", "Cards you’re giving")}
         </Step>
         {rows.length ? (
           <ul className="flex max-h-[42vh] flex-col gap-2 overflow-y-auto pr-1 md:max-h-[46vh]">
@@ -421,7 +452,7 @@ function TransferPanel({
                     type="button"
                     onClick={() => onQty(tile.id, quantity - 1)}
                     className="oh-press grid h-9 w-9 place-items-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
-                    aria-label={quantity === 1 ? "Quitar" : "Una menos"}
+                    aria-label={quantity === 1 ? tx("Quitar", "Remove") : tx("Una menos", "One less")}
                   >
                     {quantity === 1 ? <Trash2 className="h-4 w-4" aria-hidden /> : <Minus className="h-4 w-4" aria-hidden />}
                   </button>
@@ -430,7 +461,7 @@ function TransferPanel({
                     type="button"
                     onClick={() => onQty(tile.id, quantity + 1)}
                     className="oh-press grid h-9 w-9 place-items-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
-                    aria-label="Una más"
+                    aria-label={tx("Una más", "One more")}
                   >
                     <Plus className="h-4 w-4" aria-hidden />
                   </button>
@@ -440,15 +471,15 @@ function TransferPanel({
           </ul>
         ) : (
           <p className="block rounded-xl border border-dashed border-oh-border px-4 py-6 text-center text-sm text-oh-subtle">
-            Toca las cartas del catálogo para agregarlas.
+            {tx("Toca las cartas del catálogo para agregarlas.", "Tap cards in the catalog to add them.")}
           </p>
         )}
         <label className="mt-3 block">
-          <span className="text-[13px] font-semibold text-oh-subtle">Nota (opcional)</span>
+          <span className="text-[13px] font-semibold text-oh-subtle">{tx("Nota (opcional)", "Note (optional)")}</span>
           <input
             value={note}
             onChange={(event) => setNote(event.target.value.slice(0, 300))}
-            placeholder="Ej. regalo del live, me la compró por $100…"
+            placeholder={tx("Ej. regalo del live, me la compró por $100…", "E.g. live giveaway, they bought it for $100…")}
             className={`${fieldCls} mt-1.5`}
           />
         </label>
@@ -466,17 +497,25 @@ function TransferPanel({
       >
         {sending ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" aria-hidden /> : <Send className="h-5 w-5 shrink-0" aria-hidden />}
         <span className="truncate">
-          {!rows.length ? "Elige las cartas" : !recipient ? "Elige a quién" : `Dar ${count} carta${count === 1 ? "" : "s"} a @${recipient.handle}`}
+          {!rows.length
+            ? tx("Elige las cartas", "Choose the cards")
+            : !recipient
+              ? tx("Elige a quién", "Choose who")
+              : tx(`Dar ${count} carta${count === 1 ? "" : "s"} a @${recipient.handle}`, `Give ${count} card${count === 1 ? "" : "s"} to @${recipient.handle}`)}
         </span>
       </button>
       <p className="block px-2 text-center text-xs leading-relaxed text-oh-subtle">
-        No necesita confirmar: en cuanto lo mandes nos llega a nosotros y sale en el live.
+        {tx(
+          "No necesita confirmar: en cuanto lo mandes nos llega a nosotros y sale en el live.",
+          "They don’t need to confirm: as soon as you send it, it reaches us and shows up in the live.",
+        )}
       </p>
     </div>
   );
 }
 
 function RecipientPicker({ value, onChange }: { value: TransferRecipient | null; onChange: (value: TransferRecipient | null) => void }) {
+  const { tx } = useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<TransferRecipient[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -512,7 +551,7 @@ function RecipientPicker({ value, onChange }: { value: TransferRecipient | null;
         <Avatar name={value.handle} url={value.avatarUrl} size={40} />
         <div className="min-w-0 flex-1">
           <p className="block truncate text-[15px] font-semibold">@{value.handle}</p>
-          <p className="block text-xs text-oh-gold-ink">Recibe tus cartas</p>
+          <p className="block text-xs text-oh-gold-ink">{tx("Recibe tus cartas", "Gets your cards")}</p>
         </div>
         <button
           type="button"
@@ -522,7 +561,7 @@ function RecipientPicker({ value, onChange }: { value: TransferRecipient | null;
           }}
           className={cn(btnGhost, "h-10 px-3.5 text-[13px]")}
         >
-          Cambiar
+          {tx("Cambiar", "Change")}
         </button>
       </div>
     );
@@ -550,7 +589,7 @@ function RecipientPicker({ value, onChange }: { value: TransferRecipient | null;
               onChange(results[active]);
             }
           }}
-          placeholder="Escribe su usuario del live"
+          placeholder={tx("Escribe su usuario del live", "Type their live username")}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
@@ -582,13 +621,16 @@ function RecipientPicker({ value, onChange }: { value: TransferRecipient | null;
             </ul>
           ) : (
             <p className="block px-3 py-2.5 text-[13px] leading-relaxed text-oh-subtle">
-              No encontramos a <b className="font-semibold text-oh-ink">@{clean}</b>. Solo puedes darle cartas a quien ya está
-              registrado en Ohara (ha comprado o platicado en el live).
+              {tx("No encontramos a", "We couldn’t find")} <b className="font-semibold text-oh-ink">@{clean}</b>.{" "}
+              {tx(
+                "Solo puedes darle cartas a quien ya está registrado en Ohara (ha comprado o platicado en el live).",
+                "You can only give cards to someone already registered at Ohara (who has bought or chatted in the live).",
+              )}
             </p>
           )}
         </div>
       ) : (
-        <p className="mt-2 block px-1 text-[13px] text-oh-subtle">Mientras escribes te mostramos a la gente del live.</p>
+        <p className="mt-2 block px-1 text-[13px] text-oh-subtle">{tx("Mientras escribes te mostramos a la gente del live.", "As you type, we’ll show people from the live.")}</p>
       )}
     </div>
   );
@@ -631,6 +673,7 @@ function History({
   side: "sent" | "received";
   onCancel?: (id: number) => void;
 }) {
+  const { tx, lang, locale } = useI18n();
   return (
     <section className="flex min-w-0 flex-col">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -658,23 +701,25 @@ function History({
                   <Avatar name={other.name} url={other.avatarUrl} size={40} />
                   <div className="min-w-0 flex-1">
                     <p className="block truncate text-[15px] font-semibold text-oh-ink">
-                      {side === "sent" ? "A " : "De "}@{other.name}
+                      {side === "sent" ? tx("A ", "To ") : tx("De ", "From ")}@{other.name}
                     </p>
                     <p className="block text-[13px] text-oh-subtle">
-                      {dayLabel(row.createdAt)} · <span className="font-oh-mono tabular-nums">{total}</span> carta{total === 1 ? "" : "s"}
-                      {row.source === "chat" ? " · desde el chat" : ""}
+                      {dayLabel(row.createdAt, locale)} · <span className="font-oh-mono tabular-nums">{total}</span>{" "}
+                      {tx(`carta${total === 1 ? "" : "s"}`, `card${total === 1 ? "" : "s"}`)}
+                      {row.source === "chat" ? tx(" · desde el chat", " · from the chat") : ""}
                     </p>
                   </div>
-                  <Badge tone={STATUS_TONE[row.status]}>{TRANSFER_STATUS_LABEL[row.status]}</Badge>
+                  <Badge tone={STATUS_TONE[row.status]}>{lang === "en" ? STATUS_LABEL_EN[row.status] : TRANSFER_STATUS_LABEL[row.status]}</Badge>
                   {side === "sent" && row.status === "PENDING" && onCancel ? (
                     <button
                       type="button"
                       onClick={() => {
-                        if (window.confirm(`¿Cancelar las ${total} carta(s) para @${other.name}?`)) onCancel(row.id);
+                        if (window.confirm(tx(`¿Cancelar las ${total} carta(s) para @${other.name}?`, `Cancel the ${total} card(s) for @${other.name}?`)))
+                          onCancel(row.id);
                       }}
                       className={cn(btnGhost, "h-10 px-3.5 text-[13px]")}
                     >
-                      Cancelar
+                      {tx("Cancelar", "Cancel")}
                     </button>
                   ) : null}
                 </div>

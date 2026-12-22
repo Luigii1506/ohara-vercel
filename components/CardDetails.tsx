@@ -33,7 +33,7 @@ const CardDetails: React.FC<CardInfoProps> = ({
   isModal,
   isTextOnly = true,
 }) => {
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
   const [showSpanishText, setShowSpanishText] = useState(false);
   // Use texts if available, otherwise fallback to effects
   const hasTexts = (card?.texts?.length ?? 0) > 0;
@@ -211,7 +211,7 @@ const CardDetails: React.FC<CardInfoProps> = ({
                           checked={showSpanishText}
                           onCheckedChange={setShowSpanishText}
                           disabled={!hasSpanishText}
-                          aria-label="Toggle Spanish card text"
+                          aria-label={tx("Ver el texto de la carta en español", "Toggle Spanish card text")}
                         />
                         <span className="text-[11px] font-medium text-muted-foreground">
                           ES
@@ -220,8 +220,8 @@ const CardDetails: React.FC<CardInfoProps> = ({
                     </TooltipTrigger>
                     <TooltipContent side="top">
                       {hasSpanishText
-                        ? "Cambiar entre texto original y traduccion en espanol"
-                        : "Esta carta aun no tiene traduccion en espanol"}
+                        ? tx("Cambiar entre texto original y traduccion en espanol", "Switch between the original text and the Spanish translation")
+                        : tx("Esta carta aun no tiene traduccion en espanol", "This card doesn't have a Spanish translation yet")}
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
@@ -276,7 +276,7 @@ const CardDetails: React.FC<CardInfoProps> = ({
             </span>
             <div>
               <h4 className="text-[11px] font-bold uppercase tracking-wide mb-0.5">
-                Aviso
+                {tx("Aviso", "Notice")}
               </h4>
               <p className="text-[12px] leading-relaxed">{card.disclaimer}</p>
             </div>

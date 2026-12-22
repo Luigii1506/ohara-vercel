@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 export default function SharePage() {
   const router = useRouter();
+  const { tx } = useI18n();
   const [sharedData, setSharedData] = useState<{
     title?: string;
     text?: string;
@@ -44,7 +46,7 @@ export default function SharePage() {
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-white mx-auto mb-4"></div>
-          <p className="text-white">Procesando contenido compartido...</p>
+          <p className="text-white">{tx("Procesando contenido compartido...", "Processing shared content...")}</p>
         </div>
       </div>
     );
@@ -54,19 +56,19 @@ export default function SharePage() {
     <div className="flex items-center justify-center min-h-screen p-4">
       <div className="bg-[#1a1a1a] border border-white/10 rounded-lg p-6 max-w-md w-full">
         <h1 className="text-2xl font-bold text-white mb-4">
-          Contenido Compartido
+          {tx("Contenido Compartido", "Shared Content")}
         </h1>
 
         {sharedData.title && (
           <div className="mb-4">
-            <label className="text-white/70 text-sm">Título:</label>
+            <label className="text-white/70 text-sm">{tx("Título:", "Title:")}</label>
             <p className="text-white">{sharedData.title}</p>
           </div>
         )}
 
         {sharedData.text && (
           <div className="mb-4">
-            <label className="text-white/70 text-sm">Texto:</label>
+            <label className="text-white/70 text-sm">{tx("Texto:", "Text:")}</label>
             <p className="text-white">{sharedData.text}</p>
           </div>
         )}
@@ -83,13 +85,13 @@ export default function SharePage() {
             onClick={() => router.push("/")}
             className="flex-1 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white font-semibold py-2 px-4 rounded-lg transition-all duration-200"
           >
-            Ir al inicio
+            {tx("Ir al inicio", "Go home")}
           </button>
           <button
             onClick={() => router.push("/card-list")}
             className="flex-1 bg-white/10 hover:bg-white/20 text-white font-semibold py-2 px-4 rounded-lg transition-all duration-200"
           >
-            Ver cartas
+            {tx("Ver cartas", "View cards")}
           </button>
         </div>
       </div>

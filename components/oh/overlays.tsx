@@ -7,6 +7,7 @@ import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsDesktop } from "@/components/oh/useMedia";
 import { DisplayTitle } from "@/components/oh/primitives";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Lo que se ABRE (docs/DESIGN_NOIR_ORO.md §1): en celular una HOJA que sube desde abajo, en escritorio un
@@ -39,10 +40,13 @@ export function Sheet({
   className,
   full,
 }: ModalBaseProps & { full?: boolean }) {
+  const { tx } = useI18n();
   // Deslizar hacia abajo desde el jalador o el encabezado para cerrar.
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
   const onPointerDown = (event: React.PointerEvent) => {
+    // Sobre un botón (la ✕) no se arrastra: capturar el puntero le robaba el clic y la ✕ no cerraba.
+    if ((event.target as HTMLElement).closest("button, a, input, select, textarea, [role='button']")) return;
     start.current = event.clientY;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   };
@@ -90,7 +94,7 @@ export function Sheet({
                 ) : null}
               </div>
               <RD.Close
-                aria-label="Cerrar"
+                aria-label={tx("Cerrar", "Close")}
                 className="oh-press -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-oh-control bg-oh-muted text-oh-ink"
               >
                 <X className="h-[18px] w-[18px]" aria-hidden />
@@ -126,6 +130,7 @@ export function Dialog({
   className,
   size = "md",
 }: ModalBaseProps & { size?: keyof typeof DIALOG_SIZE }) {
+  const { tx } = useI18n();
   return (
     <RD.Root open={open} onOpenChange={onOpenChange}>
       <RD.Portal>
@@ -150,7 +155,7 @@ export function Dialog({
               ) : null}
             </div>
             <RD.Close
-              aria-label="Cerrar"
+              aria-label={tx("Cerrar", "Close")}
               className="oh-press -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-oh-control text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
             >
               <X className="h-5 w-5" aria-hidden />

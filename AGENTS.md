@@ -245,6 +245,30 @@ carpetas y colección no filtran por legalidad.
   lo que dice Limitless, para comparar (el dry-run avisa si difiere de nuestra regla).
 - La consulta (`standardLegalWhere` en `lib/cards/query.ts`) va en la lista, el contador y el valor total.
 
+## 🖨️ Proxies (`/proxies`, público)
+
+Dueño 2026-12-22 (idea de proxxied.com que pidió un cliente con una Epson ET-8500 por la bandeja trasera: «necesito
+espacio abajo»). Tres piezas; la hoja se guarda en el navegador (`ohara-proxies-sheet`).
+
+- **Pegar lista** (`ProxyImportDialog`, `lib/proxies/decklist.ts` puro): `4xOP01-016`, `4 OP01-016`, `OP01-016 x4`,
+  `Nami (OP01-016) ×2`, `1 Monkey.D.Luffy ST01-001`… (sin cantidad = 1, repetidos se suman, máx. 50 por carta). Entran con
+  el arte normal; «Sumar a mi hoja» o «Reemplazar». Los códigos que no existen en la región se enseñan.
+- **Elige el arte** (`ProxyArtPicker`): tocar una carta de «Tu hoja» abre TODAS sus versiones (orden fijo: normal y luego
+  por id, `versionsOf`); tocar una la cambia en su lugar con sus copias; una que YA está en la hoja dice «En tu hoja ×N» y tocarla te lleva a esa carta (nunca se juntan: tocar varios artes seguidos las fundía en una, dueño 2026-12-22). ← → pasan de carta. Las
+  versiones salen de `GET /api/cards?exact=OP01-016,…` (filtro `exactCodes` de `lib/cards/query.ts`; al abrir se piden
+  las de toda la hoja en UNA consulta, `lib/proxies/cards.ts`). En celular va DENTRO de la hoja de «Tus proxies».
+- **Imprimir** (`components/proxies/print/`): diálogo ÚNICO de la web (`ProxyPrintDialogHost` en `ClientLayout`;
+  `generateProxySheetPdf(cards, { language })` lo abre desde /proxies y la cola de impresión). Vista previa = SVG en mm
+  (lo que se ve es lo que sale; arrastrar o flechas mueven la cuadrícula, nunca fuera de la hoja). Ajustes en
+  `useProxyPrintStore` (localStorage `ohara-proxy-print-settings`, sin «Guardar»): papel Carta/A4, 9 o 6 por hoja, tamaño
+  real 63×88 o compacta 62×87 (la de antes), mover arriba/abajo/izq./der. en 0.5 mm («Espacio abajo» = 4 mm arriba y el
+  resto abajo), espacio entre cartas, escala 90–110 % y líneas de corte (fuera del arte). Avisa si una carta queda a < 3 mm
+  de la orilla. Geometría pura en `lib/print/proxyLayout.ts`; PDF REAL con jsPDF (`lib/print/proxyPdf.ts`, se carga al
+  generar; `PrintScaling: None`) en vez de imprimir la página web; «Imprimir» directo solo en Chrome/Edge/Firefox de
+  escritorio. **Hoja de prueba** con reglas rojas desde cada orilla (lo que la impresora no imprime) y regla de 50 mm.
+  Las imágenes se preparan una vez por carta distinta (`preparePrintImages`, JPEG 744×1044 con la traducción si es
+  español) y se reutilizan al volver a generar.
+
 ## 🔎 Buscador de cartas: sets como TCGplayer
 
 Dueño 2026-12-22: al escribir «op18» salían OP10/OP11/OP12 Release Event (la búsqueda aceptaba una letra de diferencia)
@@ -1589,6 +1613,25 @@ export function CardComponent({ cardId }: Props) {
   // ...
 }
 ```
+
+### Idioma de la página: inglés y español (dueño 2026-12-22)
+
+TODA la web pública va en los dos idiomas (Studio, /admin y el overlay siguen solo en español: solo los ve el dueño).
+El menú (globo en escritorio, «Más» en celular) dice **«Idioma» / «Language»** primero: es el idioma de la PÁGINA, no el de
+las cartas (eso es la región, y en Proxies el «idioma de las cartas» impresas, que es otra cosa).
+
+- **Cómo se elige** (`lib/i18n/lang.ts`, puro): 1) lo que eligió en el menú (cookie `ohara-lang`, 1 año) → 2) el idioma
+  de su teléfono/navegador (`Accept-Language`) si es español o inglés → 3) si su teléfono está en otro idioma, por país
+  (`x-vercel-ip-country`): México = español, resto = inglés.
+- **Sin parpadeo**: `app/layout.tsx` lo calcula en el servidor (`getRequestLang()` de `lib/i18n/server.ts`), pone
+  `<html lang>` y lo pasa a `ClientLayout` → `I18nProvider initialLang` (UN solo proveedor arriba de todo). Cambiarlo en
+  el menú escribe la cookie y hace `router.refresh()`.
+- **Para traducir un texto**: `const { tx, lang, locale } = useI18n(); tx("Imprimir", "Print")` (con variables:
+  `` tx(`${n} cartas`, `${n} cards`) ``; `locale` = es-MX / en-US para fechas y números). Fuera de un componente:
+  `tx(lang, es, en)` de `lib/i18n/lang.ts`; en el servidor `getRequestLang()`, y en una ruta de API
+  `langFromRequest(request)` para los mensajes que ve el cliente. El diccionario viejo `t(key)` (`messages.ts`) sigue para
+  lo que ya lo usaba; lo nuevo usa `tx` en su mismo lugar. **Todo texto nuevo de la web pública va con `tx`.**
+- Menú: `PRIMARY_NAV`/`MORE_NAV` (`components/oh/shell/nav.ts`) traen `labelEn`/`hintEn`.
 
 ### Tema Ohara (web pública)
 

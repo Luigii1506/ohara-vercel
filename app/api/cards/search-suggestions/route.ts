@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { rankTcgSetSuggestions, TCG_SET_KIND_LABEL } from "@/lib/cards/tcgSetGroups";
+import { rankTcgSetSuggestions, TCG_SET_KIND_LABEL, TCG_SET_KIND_LABEL_EN } from "@/lib/cards/tcgSetGroups";
+import { langFromRequest } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
           value: item.code ? `${item.code} ${item.name}` : item.name,
           label: item.name,
           code: item.code,
-          kind: TCG_SET_KIND_LABEL[item.kind],
+          kind: (langFromRequest(req) === "en" ? TCG_SET_KIND_LABEL_EN : TCG_SET_KIND_LABEL)[item.kind],
         })),
       },
       { status: 200 }

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { SearchField } from "@/components/oh/primitives";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 type SearchSuggestion = {
   id: number | string;
@@ -38,7 +39,7 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
     {
       search,
       setSearch,
-      placeholder = "Search from card list",
+      placeholder: placeholderProp,
       isInputClear,
       setIsInputClear,
       suggestionsEndpoint,
@@ -47,6 +48,8 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
     }: DropdownSearchProps,
     ref
   ) {
+  const { tx } = useI18n();
+  const placeholder = placeholderProp ?? tx("Buscar en la lista de cartas", "Search from card list");
   const [inputValue, setInputValue] = React.useState(search);
   const [suggestions, setSuggestions] = React.useState<SearchSuggestion[]>([]);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = React.useState(false);
@@ -369,7 +372,7 @@ const DropdownSearch = React.forwardRef<DropdownSearchHandle, DropdownSearchProp
         style={floatingStyle}
       >
         <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden />
-        Buscando sets…
+        {tx("Buscando sets…", "Searching sets…")}
       </div>
     ) : null;
 

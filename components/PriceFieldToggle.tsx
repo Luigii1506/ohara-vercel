@@ -10,6 +10,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 export type PriceField = "marketPrice" | "midPrice";
 
@@ -24,6 +25,7 @@ export default function PriceFieldToggle({
   onChange,
   className,
 }: PriceFieldToggleProps) {
+  const { tx } = useI18n();
   const isMedian = value === "midPrice";
 
   return (
@@ -47,7 +49,7 @@ export default function PriceFieldToggle({
               onCheckedChange={(checked) =>
                 onChange(checked ? "midPrice" : "marketPrice")
               }
-              aria-label="Cambiar entre Market Price y Listed Median"
+              aria-label={tx("Cambiar entre Market Price y Listed Median", "Switch between Market Price and Listed Median")}
             />
             <span
               className={cn(isMedian && "font-semibold text-oh-ink")}
@@ -57,7 +59,10 @@ export default function PriceFieldToggle({
           </div>
         </TooltipTrigger>
         <TooltipContent side="top">
-          Cambiar todos los precios visibles entre Market Price y Listed Median
+          {tx(
+            "Cambiar todos los precios visibles entre Market Price y Listed Median",
+            "Switch all visible prices between Market Price and Listed Median"
+          )}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

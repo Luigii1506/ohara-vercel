@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -9,6 +10,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function PWAInstallPrompt() {
+  const { tx } = useI18n();
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [showPrompt, setShowPrompt] = useState(false);
@@ -98,7 +100,7 @@ export function PWAInstallPrompt() {
         <button
           onClick={handleDismiss}
           className="absolute top-2 right-2 text-white/50 hover:text-white transition-colors"
-          aria-label="Cerrar"
+          aria-label={tx("Cerrar", "Close")}
         >
           <X size={20} />
         </button>
@@ -114,10 +116,10 @@ export function PWAInstallPrompt() {
 
           <div className="flex-1 pr-6">
             <h3 className="font-bold text-white text-lg mb-1">
-              Instalar Ohara TCG
+              {tx("Instalar Ohara TCG", "Install Ohara TCG")}
             </h3>
             <p className="text-white/70 text-sm mb-3">
-              Acceso rápido, modo offline y mejor experiencia. ¡Instala la app!
+              {tx("Acceso rápido, modo offline y mejor experiencia. ¡Instala la app!", "Quick access, offline mode and a better experience. Install the app!")}
             </p>
 
             <div className="flex gap-2">
@@ -125,13 +127,13 @@ export function PWAInstallPrompt() {
                 onClick={handleInstall}
                 className="flex-1 bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white font-semibold py-2 px-4 rounded-lg transition-all duration-200 shadow-lg"
               >
-                Instalar
+                {tx("Instalar", "Install")}
               </button>
               <button
                 onClick={handleDismiss}
                 className="px-4 py-2 text-white/70 hover:text-white transition-colors"
               >
-                Ahora no
+                {tx("Ahora no", "Not now")}
               </button>
             </div>
           </div>
@@ -142,6 +144,7 @@ export function PWAInstallPrompt() {
 }
 
 export function PWAUpdatePrompt() {
+  const { tx } = useI18n();
   const [showUpdate, setShowUpdate] = useState(false);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(
     null
@@ -236,7 +239,7 @@ export function PWAUpdatePrompt() {
         <button
           onClick={handleDismiss}
           className="absolute top-2 right-2 text-white/70 hover:text-white transition-colors"
-          aria-label="Cerrar"
+          aria-label={tx("Cerrar", "Close")}
         >
           <X size={20} />
         </button>
@@ -259,10 +262,12 @@ export function PWAUpdatePrompt() {
           </div>
 
           <div className="flex-1">
-            <h3 className="font-bold text-lg mb-1">Nueva versión disponible</h3>
+            <h3 className="font-bold text-lg mb-1">{tx("Nueva versión disponible", "New version available")}</h3>
             <p className="text-white/90 text-sm mb-3">
-              Hay una actualización lista. Recarga para obtener las últimas
-              mejoras.
+              {tx(
+                "Hay una actualización lista. Recarga para obtener las últimas mejoras.",
+                "An update is ready. Reload to get the latest improvements."
+              )}
             </p>
 
             <div className="flex gap-2">
@@ -270,13 +275,13 @@ export function PWAUpdatePrompt() {
                 onClick={handleUpdate}
                 className="flex-1 bg-white text-blue-600 font-semibold py-2 px-4 rounded-lg hover:bg-white/90 transition-all duration-200 shadow-lg"
               >
-                Actualizar ahora
+                {tx("Actualizar ahora", "Update now")}
               </button>
               <button
                 onClick={handleDismiss}
                 className="px-4 py-2 text-white/80 hover:text-white transition-colors"
               >
-                Después
+                {tx("Después", "Later")}
               </button>
             </div>
           </div>

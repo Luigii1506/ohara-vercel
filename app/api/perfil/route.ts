@@ -8,6 +8,9 @@ import { BerryError, claimAddress, claimDaily, claimLinkBonus, claimLiveBerries,
 import prisma from "@/lib/prisma";
 import { rateLimited } from "@/lib/shipping/rateLimit";
 import { redeemReward } from "@/lib/berries/rewards";
+import { langFromRequest } from "@/lib/i18n/server";
+import { profileMessage } from "@/lib/profile/i18n";
+import type { Lang } from "@/lib/i18n/lang";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -28,16 +31,17 @@ async function webUser(): Promise<WebUser | null> {
   return { id: auth.user.id as number, name: auth.user.name ?? null, image: auth.user.image ?? null };
 }
 
-const unauthorized = () => NextResponse.json({ error: "Inicia sesión" }, { status: 401, headers: NO_STORE });
+const unauthorized = (lang: Lang) => NextResponse.json({ error: profileMessage(lang, "Inicia sesión") }, { status: 401, headers: NO_STORE });
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const lang = langFromRequest(request);
   const user = await webUser();
-  if (!user) return unauthorized();
+  if (!user) return unauthorized(lang);
   try {
     return NextResponse.json({ profile: await getMyProfile(user) }, { headers: NO_STORE });
   } catch (error) {
     console.error("[perfil]", error);
-    return NextResponse.json({ error: "No pudimos cargar tu perfil" }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ error: profileMessage(lang, "No pudimos cargar tu perfil") }, { status: 500, headers: NO_STORE });
   }
 }
 
@@ -56,13 +60,14 @@ async function linkedAccounts(userId: number) {
 }
 
 export async function POST(request: NextRequest) {
+  const lang = langFromRequest(request);
   const user = await webUser();
-  if (!user) return unauthorized();
+  if (!user) return unauthorized(lang);
   let body: Record<string, unknown> = {};
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Petición inválida" }, { status: 400, headers: NO_STORE });
+    return NextResponse.json({ error: profileMessage(lang, "Petición inválida") }, { status: 400, headers: NO_STORE });
   }
   const op = String(body.op ?? "");
   const username = typeof body.username === "string" ? body.username : "";
@@ -70,13 +75,13 @@ export async function POST(request: NextRequest) {
     switch (op) {
       case "find": {
         if (rateLimited(`perfil-find:${user.id}`, 20, 60_000)) {
-          return NextResponse.json({ error: "Muchas búsquedas seguidas: espera un minuto." }, { status: 429, headers: NO_STORE });
+          return NextResponse.json({ error: profileMessage(lang, "Muchas búsquedas seguidas: espera un minuto.") }, { status: 429, headers: NO_STORE });
         }
         return NextResponse.json({ match: await previewLink(user.id, username) }, { headers: NO_STORE });
       }
       case "link": {
         if (rateLimited(`perfil-link:${user.id}`, 6, 60_000)) {
-          return NextResponse.json({ error: "Espera un minuto antes de pedir otro código." }, { status: 429, headers: NO_STORE });
+          return NextResponse.json({ error: profileMessage(lang, "Espera un minuto antes de pedir otro código.") }, { status: 429, headers: NO_STORE });
         }
         const pending = await startLink(user, username);
         return NextResponse.json({ ok: true, code: pending.code }, { headers: NO_STORE });
@@ -112,13 +117,13 @@ export async function POST(request: NextRequest) {
       case "avatar":
         return NextResponse.json({ ok: true, avatarUrl: await setProfileAvatar(user, body.source) }, { headers: NO_STORE });
       default:
-        return NextResponse.json({ error: "Operación desconocida" }, { status: 400, headers: NO_STORE });
+        return NextResponse.json({ error: profileMessage(lang, "Operación desconocida") }, { status: 400, headers: NO_STORE });
     }
   } catch (error) {
     if (error instanceof LinkError || error instanceof BerryError) {
-      return NextResponse.json({ error: error.message }, { status: 409, headers: NO_STORE });
+      return NextResponse.json({ error: profileMessage(lang, error.message) }, { status: 409, headers: NO_STORE });
     }
     console.error("[perfil] POST", op, error);
-    return NextResponse.json({ error: "Algo falló. Intenta otra vez." }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ error: profileMessage(lang, "Algo falló. Intenta otra vez.") }, { status: 500, headers: NO_STORE });
   }
 }

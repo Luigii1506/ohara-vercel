@@ -18,6 +18,8 @@ import {
   type ActiveFilterChip,
   useIsDesktopNow,
 } from "@/components/oh";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import type { Lang } from "@/lib/i18n/lang";
 import { CardStatusBadges } from "@/components/lists/folder-view/CardStatusBadges";
 import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
 import { Badge } from "@/components/oh";
@@ -74,34 +76,34 @@ type Props<T extends TableListCard> = {
   embedded?: boolean;
 };
 
-const SORT_LABELS: Record<SortKey, string> = {
-  price: "Precio",
-  name: "Nombre",
-  code: "Código",
-  quantity: "Cantidad",
-  position: "Posición",
+const SORT_LABELS: Record<SortKey, { es: string; en: string }> = {
+  price: { es: "Precio", en: "Price" },
+  name: { es: "Nombre", en: "Name" },
+  code: { es: "Código", en: "Code" },
+  quantity: { es: "Cantidad", en: "Qty" },
+  position: { es: "Posición", en: "Position" },
 };
 
 /** «Ordenar» (su propio botón, `SortButton`): cada orden con su dirección, como en /lists. */
-const SORT_CHOICES: { value: `${SortKey}-${SortDir}`; label: string }[] = [
-  { value: "price-desc", label: "Mayor precio" },
-  { value: "price-asc", label: "Menor precio" },
-  { value: "name-asc", label: "Nombre (A-Z)" },
-  { value: "name-desc", label: "Nombre (Z-A)" },
-  { value: "code-asc", label: "Código (A-Z)" },
-  { value: "code-desc", label: "Código (Z-A)" },
-  { value: "quantity-desc", label: "Más copias" },
-  { value: "quantity-asc", label: "Menos copias" },
-  { value: "position-asc", label: "Orden de la carpeta" },
-  { value: "position-desc", label: "Orden de la carpeta (al revés)" },
+const SORT_CHOICES: { value: `${SortKey}-${SortDir}`; label: string; labelEn: string }[] = [
+  { value: "price-desc", label: "Mayor precio", labelEn: "Highest price" },
+  { value: "price-asc", label: "Menor precio", labelEn: "Lowest price" },
+  { value: "name-asc", label: "Nombre (A-Z)", labelEn: "Name (A-Z)" },
+  { value: "name-desc", label: "Nombre (Z-A)", labelEn: "Name (Z-A)" },
+  { value: "code-asc", label: "Código (A-Z)", labelEn: "Code (A-Z)" },
+  { value: "code-desc", label: "Código (Z-A)", labelEn: "Code (Z-A)" },
+  { value: "quantity-desc", label: "Más copias", labelEn: "Most copies" },
+  { value: "quantity-asc", label: "Menos copias", labelEn: "Fewest copies" },
+  { value: "position-asc", label: "Orden de la carpeta", labelEn: "Folder order" },
+  { value: "position-desc", label: "Orden de la carpeta (al revés)", labelEn: "Folder order (reversed)" },
 ];
 const DEFAULT_SORT = "price-desc";
 
-const STATUS_LABELS: Record<StatusFilter, string> = {
-  all: "Todas",
-  available: "Disponibles",
-  sold: "Vendidas",
-  missing: "Faltantes",
+const STATUS_LABELS_BI: Record<StatusFilter, { es: string; en: string }> = {
+  all: { es: "Todas", en: "All" },
+  available: { es: "Disponibles", en: "Available" },
+  sold: { es: "Vendidas", en: "Sold" },
+  missing: { es: "Faltantes", en: "Missing" },
 };
 
 const DEFAULT_DIR: Record<SortKey, SortDir> = {
@@ -121,8 +123,12 @@ const normalize = (value: string) =>
 const positionValue = (c: TableListCard) =>
   (c.page ?? 9999) * 1_000_000 + (c.row ?? 999) * 1000 + (c.column ?? 999);
 
-const positionLabel = (c: TableListCard) => {
+const positionLabel = (c: TableListCard, lang: Lang = "es") => {
   if (c.page == null) return "—";
+  if (lang === "en") {
+    const slotEn = c.row != null && c.column != null ? ` · R${c.row} C${c.column}` : "";
+    return `Pg. ${c.page}${slotEn}`;
+  }
   const slot = c.row != null && c.column != null ? ` · F${c.row} C${c.column}` : "";
   return `Pág. ${c.page}${slot}`;
 };
@@ -144,6 +150,13 @@ export default function ListTableView<T extends TableListCard>({
   showTotal = false,
   embedded = false,
 }: Props<T>) {
+  const { tx, lang } = useI18n();
+  const STATUS_LABELS: Record<StatusFilter, string> = {
+    all: tx(STATUS_LABELS_BI.all.es, STATUS_LABELS_BI.all.en),
+    available: tx(STATUS_LABELS_BI.available.es, STATUS_LABELS_BI.available.en),
+    sold: tx(STATUS_LABELS_BI.sold.es, STATUS_LABELS_BI.sold.en),
+    missing: tx(STATUS_LABELS_BI.missing.es, STATUS_LABELS_BI.missing.en),
+  };
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [minPrice, setMinPrice] = useState("");
@@ -275,7 +288,9 @@ export default function ListTableView<T extends TableListCard>({
     }
   };
 
-  const sortChoices = SORT_CHOICES.filter((choice) => isOrdered || !choice.value.startsWith("position"));
+  const sortChoices = SORT_CHOICES.filter((choice) => isOrdered || !choice.value.startsWith("position")).map(
+    (choice) => ({ value: choice.value, label: tx(choice.label, choice.labelEn) })
+  );
 
   const statusOptions: { value: StatusFilter; label: string; count: number }[] = [
     { value: "all", label: STATUS_LABELS.all, count: counts.all },
@@ -290,16 +305,16 @@ export default function ListTableView<T extends TableListCard>({
 
   const priceChipLabel =
     minPrice !== "" && maxPrice !== ""
-      ? `Precio: ${minPrice} – ${maxPrice}`
+      ? tx(`Precio: ${minPrice} – ${maxPrice}`, `Price: ${minPrice} – ${maxPrice}`)
       : minPrice !== ""
-        ? `Precio: desde ${minPrice}`
-        : `Precio: hasta ${maxPrice}`;
+        ? tx(`Precio: desde ${minPrice}`, `Price: from ${minPrice}`)
+        : tx(`Precio: hasta ${maxPrice}`, `Price: up to ${maxPrice}`);
 
   const activeChips: ActiveFilterChip[] = [];
   if (query.trim() !== "")
     activeChips.push({
       key: "search",
-      label: `Buscar: ${query.length > 20 ? `${query.slice(0, 20)}…` : query}`,
+      label: `${tx("Buscar", "Search")}: ${query.length > 20 ? `${query.slice(0, 20)}…` : query}`,
       onRemove: () => setQuery(""),
     });
   if (status !== "all")
@@ -334,7 +349,7 @@ export default function ListTableView<T extends TableListCard>({
             active ? "text-oh-ink" : ""
           } ${align === "right" ? "flex-row-reverse" : ""}`}
         >
-          {SORT_LABELS[k]}
+          {tx(SORT_LABELS[k].es, SORT_LABELS[k].en)}
           <Icon className={`h-3.5 w-3.5 ${active ? "text-oh-gold-ink" : "opacity-40"}`} aria-hidden />
         </button>
       </th>
@@ -345,7 +360,7 @@ export default function ListTableView<T extends TableListCard>({
 
   const priceText = (listCard: T, price: number | null) =>
     price === null ? (
-      <span className="text-xs text-oh-faint">Sin precio</span>
+      <span className="text-xs text-oh-faint">{tx("Sin precio", "No price")}</span>
     ) : (
       <span
         className={`font-oh-mono font-semibold tabular-nums ${
@@ -362,8 +377,8 @@ export default function ListTableView<T extends TableListCard>({
       target="_blank"
       rel="noopener noreferrer"
       onClick={(e) => e.stopPropagation()}
-      title="Ver en TCGplayer"
-      aria-label="Ver en TCGplayer"
+      title={tx("Ver en TCGplayer", "View on TCGplayer")}
+      aria-label={tx("Ver en TCGplayer", "View on TCGplayer")}
       className={`oh-press inline-flex items-center justify-center rounded-full border border-oh-border bg-oh-surface hover:border-oh-ink/30 ${
         small ? "h-8 px-2" : "h-9 px-3"
       }`}
@@ -383,7 +398,7 @@ export default function ListTableView<T extends TableListCard>({
             className="oh-press inline-flex h-11 items-center gap-1.5 rounded-oh-control px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
-            <span className="hidden sm:inline">Volver</span>
+            <span className="hidden sm:inline">{tx("Volver", "Back")}</span>
           </button>
           <h1 className="mr-auto min-w-0 truncate font-oh-display text-xl text-oh-ink md:text-2xl">{listName}</h1>
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -408,8 +423,8 @@ export default function ListTableView<T extends TableListCard>({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onClear={() => setQuery("")}
-            placeholder="Buscar nombre, código…"
-            aria-label="Buscar cartas"
+            placeholder={tx("Buscar nombre, código…", "Search name, code…")}
+            aria-label={tx("Buscar cartas", "Search cards")}
             wrapperClassName="min-w-0 flex-1 md:max-w-[26rem]"
           />
           <SortButton options={sortChoices} value={sortValue} defaultValue={DEFAULT_SORT} onChange={setSort} />
@@ -421,16 +436,19 @@ export default function ListTableView<T extends TableListCard>({
       <FilterPanel
         open={showFilters}
         onOpenChange={setShowFilters}
-        description="Elige qué cartas ver"
+        description={tx("Elige qué cartas ver", "Choose which cards to see")}
         onClear={clearPanel}
         canClear={panelFilterCount > 0}
-        applyLabel={`Ver ${rows.length} ${rows.length === 1 ? "carta" : "cartas"}`}
+        applyLabel={tx(
+          `Ver ${rows.length} ${rows.length === 1 ? "carta" : "cartas"}`,
+          `Show ${rows.length} ${rows.length === 1 ? "card" : "cards"}`
+        )}
       >
-        <FilterSection icon={<CircleDot className="h-4 w-4" />} label="Estado">
+        <FilterSection icon={<CircleDot className="h-4 w-4" />} label={tx("Estado", "Status")}>
           <FilterChoice options={statusOptions} value={status} onChange={setStatus} />
         </FilterSection>
 
-        <FilterSection icon={<DollarSign className="h-4 w-4" />} label="Precio">
+        <FilterSection icon={<DollarSign className="h-4 w-4" />} label={tx("Precio", "Price")}>
           <div className="flex items-center gap-2">
             <input
               value={minPrice}
@@ -438,8 +456,8 @@ export default function ListTableView<T extends TableListCard>({
               inputMode="decimal"
               type="number"
               min={0}
-              placeholder="Mínimo"
-              aria-label="Precio mínimo"
+              placeholder={tx("Mínimo", "Min")}
+              aria-label={tx("Precio mínimo", "Minimum price")}
               className={`${FILTER_INPUT} font-oh-mono tabular-nums placeholder:font-oh-sans`}
             />
             <span className="text-oh-faint" aria-hidden>
@@ -451,8 +469,8 @@ export default function ListTableView<T extends TableListCard>({
               inputMode="decimal"
               type="number"
               min={0}
-              placeholder="Máximo"
-              aria-label="Precio máximo"
+              placeholder={tx("Máximo", "Max")}
+              aria-label={tx("Precio máximo", "Maximum price")}
               className={`${FILTER_INPUT} font-oh-mono tabular-nums placeholder:font-oh-sans`}
             />
           </div>
@@ -464,11 +482,11 @@ export default function ListTableView<T extends TableListCard>({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4 md:px-6 lg:px-10">
         {rows.length === 0 ? (
           <EmptyState
-            title={validCards.length === 0 ? "Lista vacía" : "Ninguna carta coincide"}
+            title={validCards.length === 0 ? tx("Lista vacía", "Empty folder") : tx("Ninguna carta coincide", "No cards match")}
             action={
               hasFilters ? (
                 <Button variant="secondary" onClick={clearFilters}>
-                  Limpiar filtros
+                  {tx("Limpiar filtros", "Clear filters")}
                 </Button>
               ) : undefined
             }
@@ -486,7 +504,7 @@ export default function ListTableView<T extends TableListCard>({
                     <th className="w-24 px-3 py-3" />
                     <SortHeader k="name" />
                     <SortHeader k="code" />
-                    <th className="px-3 py-3 font-semibold">Rareza</th>
+                    <th className="px-3 py-3 font-semibold">{tx("Rareza", "Rarity")}</th>
                     {isOrdered ? <SortHeader k="position" /> : null}
                     <SortHeader k="quantity" className="text-center" align="center" />
                     <SortHeader k="price" className="text-right" align="right" />
@@ -527,7 +545,7 @@ export default function ListTableView<T extends TableListCard>({
                         <td className="px-3 py-2.5 text-xs font-semibold text-oh-subtle">{listCard.card.rarity || "—"}</td>
                         {isOrdered ? (
                           <td className="whitespace-nowrap px-3 py-2.5 font-oh-mono text-xs text-oh-subtle">
-                            {positionLabel(listCard)}
+                            {positionLabel(listCard, lang)}
                           </td>
                         ) : null}
                         <td className="px-3 py-2.5 text-center font-oh-mono tabular-nums text-oh-ink">{qty}</td>
@@ -582,7 +600,7 @@ export default function ListTableView<T extends TableListCard>({
                       <div className="flex flex-wrap items-center gap-1.5">
                         {statusBadge(listCard)}
                         {isOrdered && listCard.page != null ? (
-                          <span className="font-oh-mono text-[11px] text-oh-subtle">{positionLabel(listCard)}</span>
+                          <span className="font-oh-mono text-[11px] text-oh-subtle">{positionLabel(listCard, lang)}</span>
                         ) : null}
                       </div>
                     </div>
@@ -604,13 +622,13 @@ export default function ListTableView<T extends TableListCard>({
       <div className="flex flex-shrink-0 items-center justify-between gap-3 border-t border-oh-border bg-oh-surface/90 px-4 py-2.5 text-sm backdrop-blur md:px-6 lg:px-10">
         <span className="text-oh-subtle">
           <span className="font-oh-mono font-semibold tabular-nums text-oh-ink">{rows.length}</span>
-          {rows.length !== validCards.length ? ` de ${validCards.length}` : ""} cartas
-          {summary.units !== rows.length ? ` · ${summary.units} unidades` : ""}
+          {rows.length !== validCards.length ? ` ${tx("de", "of")} ${validCards.length}` : ""} {tx("cartas", "cards")}
+          {summary.units !== rows.length ? ` · ${summary.units} ${tx("unidades", "units")}` : ""}
         </span>
         {showTotal ? (
           <span className="flex flex-col items-end leading-tight">
             <span className="text-[11px] uppercase tracking-[0.14em] text-oh-subtle">
-              {hasFilters ? "Valor filtrado" : "Valor total"}
+              {hasFilters ? tx("Valor filtrado", "Filtered value") : tx("Valor total", "Total value")}
             </span>
             <Price className="text-base">{formatMoney(summary.total, summary.currency)}</Price>
           </span>

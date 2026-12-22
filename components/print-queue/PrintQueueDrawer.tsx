@@ -9,6 +9,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { usePrintQueueStore } from "@/store/printQueueStore";
 import { generateProxySheetPdf } from "@/lib/print/generateProxySheetPdf";
 import PrintLanguageToggle from "./PrintLanguageToggle";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface PrintQueueDrawerProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
   onClose,
 }) => {
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const { tx } = useI18n();
   const items = usePrintQueueStore((state) => state.items);
   const updateQuantity = usePrintQueueStore((state) => state.updateQuantity);
   const removeCard = usePrintQueueStore((state) => state.removeCard);
@@ -51,10 +53,13 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
               </div>
               <div className="min-w-0 flex-1">
                 <h2 className="truncate font-oh-display text-xl font-semibold tracking-[-0.01em] text-oh-ink">
-                  Cola de impresión
+                  {tx("Cola de impresión", "Print queue")}
                 </h2>
                 <p className="text-xs text-oh-subtle">
-                  {totalCards} {totalCards === 1 ? "carta" : "cartas"}
+                  {tx(
+                    `${totalCards} ${totalCards === 1 ? "carta" : "cartas"}`,
+                    `${totalCards} ${totalCards === 1 ? "card" : "cards"}`,
+                  )}
                 </p>
               </div>
             </div>
@@ -74,14 +79,14 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
             <span className="font-oh-mono text-sm font-bold tabular-nums text-oh-gold-ink">
               {totalCards}
             </span>
-            <span className="text-xs text-oh-gold-ink/80">cartas</span>
+            <span className="text-xs text-oh-gold-ink/80">{tx("cartas", "cards")}</span>
           </div>
           <div className="flex items-center gap-1.5 rounded-oh-badge bg-oh-muted px-3 py-1.5">
             <span className="font-oh-mono text-sm font-bold tabular-nums text-oh-ink">
               {Math.ceil(totalCards / 9)}
             </span>
             <span className="text-xs text-oh-subtle">
-              {Math.ceil(totalCards / 9) === 1 ? "hoja" : "hojas"}
+              {Math.ceil(totalCards / 9) === 1 ? tx("hoja", "sheet") : tx("hojas", "sheets")}
             </span>
           </div>
         </div>
@@ -104,11 +109,13 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
                 <Printer className="h-6 w-6 text-oh-gold-ink" aria-hidden />
               </div>
               <h3 className="mb-2 font-oh-display text-2xl font-semibold text-oh-ink">
-                Cola vacía
+                {tx("Cola vacía", "Queue is empty")}
               </h3>
               <p className="text-[15px] leading-relaxed text-oh-subtle">
-                Agrega cartas a la cola de impresión desde el modal de detalle
-                en la lista de cartas.
+                {tx(
+                  "Agrega cartas a la cola de impresión desde el modal de detalle en la lista de cartas.",
+                  "Add cards to the print queue from the card detail window in the card list.",
+                )}
               </p>
             </div>
           </div>
@@ -129,7 +136,7 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
                   <button
                     onClick={() => removeCard(item.cardId)}
                     className="oh-press absolute right-1 top-1 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-oh-surface/90 text-oh-live shadow-oh-xs backdrop-blur hover:bg-oh-surface"
-                    aria-label="Quitar carta de la cola"
+                    aria-label={tx("Quitar carta de la cola", "Remove card from the queue")}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -176,7 +183,7 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
             disabled={items.length === 0}
           >
             <RotateCcw className="h-4 w-4 mr-1.5" />
-            Vaciar cola
+            {tx("Vaciar cola", "Clear queue")}
           </Button>
 
           <Button
@@ -186,7 +193,7 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
             className="oh-press h-12 flex-1 rounded-full bg-oh-primary font-semibold text-oh-on-primary hover:bg-oh-primary hover:opacity-90 disabled:opacity-50"
           >
             <Printer className="h-4 w-4 mr-1.5" />
-            Imprimir ahora
+            {tx("Imprimir ahora", "Print now")}
           </Button>
         </div>
       </div>
@@ -213,7 +220,7 @@ const PrintQueueDrawer: React.FC<PrintQueueDrawerProps> = ({
             onOpenAutoFocus={(e) => e.preventDefault()}
           >
             <DialogPrimitive.Title className="sr-only">
-              Cola de impresión
+              {tx("Cola de impresión", "Print queue")}
             </DialogPrimitive.Title>
             {content}
           </DialogPrimitive.Content>

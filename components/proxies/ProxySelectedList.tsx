@@ -1,31 +1,46 @@
 "use client";
 
-import { Eye, Minus, Plus } from "lucide-react";
+import { Eye, Images, Minus, Plus } from "lucide-react";
 import type { DeckCard } from "@/types";
 import { cn } from "@/lib/utils";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import { Segmented } from "@/components/oh";
 import type { PrintLanguage } from "@/store/printQueueStore";
+import { useProxyPrintStore } from "@/store/proxyPrintStore";
+import { COLUMNS, sheetsFor } from "@/lib/print/proxyLayout";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { tx, type Lang } from "@/lib/i18n/lang";
 
 /**
  * Piezas compartidas de la lista de proxies elegidas (Noir & Oro, F4): la usan el panel lateral de escritorio
  * (ProxySelectedPanel) y la hoja de celular (ProxiesDrawer). Misma forma en los dos: solo cambian de tamaño.
  */
 
-/** El PDF pone 9 cartas por hoja tamaño carta (lib/print/generateProxySheetPdf.ts). */
-export const PROXIES_PER_SHEET = 9;
-
-export function sheetsFor(totalCards: number): number {
-  return Math.ceil(totalCards / PROXIES_PER_SHEET);
+/** Cuántas cartas caben por hoja y en qué papel: lo dicen los ajustes de impresión (se guardan en el navegador). */
+export function useSheetInfo() {
+  const settings = useProxyPrintStore((state) => state.settings);
+  const { lang } = useI18n();
+  const perPage = COLUMNS * settings.rows;
+  const paper = settings.paper === "a4" ? "A4" : "tamaño carta";
+  return {
+    perPage,
+    sheetsLabel: (totalCards: number) => {
+      const sheets = sheetsFor(totalCards, perPage);
+      if (lang === "en") {
+        const paperEn = settings.paper === "a4" ? "A4" : "letter";
+        return `${sheets} ${paperEn} ${sheets === 1 ? "sheet" : "sheets"}`;
+      }
+      return `${sheets} ${sheets === 1 ? "hoja" : "hojas"} ${paper}`;
+    },
+  };
 }
 
-export function cardsLabel(totalCards: number): string {
-  return `${totalCards} ${totalCards === 1 ? "carta" : "cartas"}`;
-}
-
-export function sheetsLabel(totalCards: number): string {
-  const sheets = sheetsFor(totalCards);
-  return `${sheets} ${sheets === 1 ? "hoja" : "hojas"} tamaño carta`;
+export function cardsLabel(totalCards: number, lang: Lang = "es"): string {
+  return tx(
+    lang,
+    `${totalCards} ${totalCards === 1 ? "carta" : "cartas"}`,
+    `${totalCards} ${totalCards === 1 ? "card" : "cards"}`,
+  );
 }
 
 /** Idioma en el que se imprimen las cartas (mismo valor que el store de la cola de impresión). */
@@ -44,9 +59,10 @@ export function PrintLanguageSegmented({
   className?: string;
   onBar?: boolean;
 }) {
+  const { tx } = useI18n();
   return (
     <Segmented<PrintLanguage>
-      ariaLabel="Idioma de las cartas impresas"
+      ariaLabel={tx("Idioma de las cartas impresas", "Language of the printed cards")}
       onBar={onBar}
       size={size}
       full={full}
@@ -61,7 +77,7 @@ export function PrintLanguageSegmented({
   );
 }
 
-/** Fila de una carta elegida: miniatura (ver en grande), código, nombre y −/N/+. */
+/** Fila de una carta elegida: miniatura (ver en grande), código + nombre (abre «Elige el arte») y −/N/+. */
 export function ProxySelectedRow({
   proxy,
   index = 0,
@@ -79,6 +95,7 @@ export function ProxySelectedRow({
   onQuantityChange: (cardId: number, quantity: number) => void;
 }) {
   const stepSize = touch ? "h-11 w-11" : "h-9 w-9";
+  const { tx } = useI18n();
   return (
     <li
       className="oh-rise flex items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-2 pr-2.5 transition-colors hover:border-oh-border-strong"
@@ -87,7 +104,7 @@ export function ProxySelectedRow({
       <button
         type="button"
         onClick={onPreview}
-        aria-label={`Ver ${proxy.name} en grande`}
+        aria-label={tx(`Ver ${proxy.name} en grande`, `View ${proxy.name} larger`)}
         className="group/thumb oh-press oh-sheen relative w-12 shrink-0 overflow-hidden rounded-[6px] bg-oh-muted outline-none focus-visible:ring-2 focus-visible:ring-oh-primary"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -110,14 +127,21 @@ export function ProxySelectedRow({
       >
         <span className="text-xs font-medium tabular-nums text-oh-subtle">{proxy.code}</span>
         <span className="line-clamp-1 text-[15px] font-semibold leading-snug text-oh-ink md:text-sm">{proxy.name}</span>
-        {proxy.set ? <span className="line-clamp-1 text-xs text-oh-subtle">{proxy.set}</span> : null}
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-oh-gold-ink">
+          <Images className="h-3.5 w-3.5" aria-hidden />
+          {tx("Cambiar arte", "Change art")}
+        </span>
       </button>
 
       <div className="flex shrink-0 items-center gap-0.5 rounded-oh-control border border-oh-border-strong bg-oh-bg p-0.5">
         <button
           type="button"
           onClick={() => onQuantityChange(proxy.cardId, Math.max(0, proxy.quantity - 1))}
-          aria-label={proxy.quantity <= 1 ? `Quitar ${proxy.name}` : `Una copia menos de ${proxy.name}`}
+          aria-label={
+            proxy.quantity <= 1
+              ? tx(`Quitar ${proxy.name}`, `Remove ${proxy.name}`)
+              : tx(`Una copia menos de ${proxy.name}`, `One less copy of ${proxy.name}`)
+          }
           className={cn(
             "oh-press flex items-center justify-center rounded-md text-oh-heading outline-none hover:bg-oh-surface focus-visible:ring-2 focus-visible:ring-oh-primary",
             stepSize,
@@ -135,7 +159,7 @@ export function ProxySelectedRow({
         <button
           type="button"
           onClick={() => onQuantityChange(proxy.cardId, proxy.quantity + 1)}
-          aria-label={`Una copia más de ${proxy.name}`}
+          aria-label={tx(`Una copia más de ${proxy.name}`, `One more copy of ${proxy.name}`)}
           className={cn(
             // Neutro como el «−»: el ÚNICO botón principal del panel es «Generar PDF».
             "oh-press flex items-center justify-center rounded-md text-oh-heading outline-none hover:bg-oh-surface focus-visible:ring-2 focus-visible:ring-oh-primary",

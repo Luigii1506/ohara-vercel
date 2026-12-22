@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Button, Chip, DisplayTitle, IconButton, SearchField } from "@/components/oh/primitives";
 import { ActionMenu, Sheet } from "@/components/oh/overlays";
 import { useIsDesktop } from "@/components/oh/useMedia";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Filtros estándar de la web pública (dueño 2026-12-20: «los de /lists son hermosos, estandarízalos»).
@@ -26,7 +27,7 @@ export const FILTER_INPUT =
 export function FiltersButton({
   count,
   onClick,
-  label = "Filtros",
+  label: labelProp,
   className,
 }: {
   count: number;
@@ -35,6 +36,8 @@ export function FiltersButton({
   label?: string;
   className?: string;
 }) {
+  const { tx } = useI18n();
+  const label = labelProp ?? tx("Filtros", "Filters");
   return (
     <>
       <IconButton
@@ -88,20 +91,23 @@ export function SortButton<T extends string>({
   chip?: boolean;
   className?: string;
 }) {
+  const { tx } = useI18n();
   const current = options.find((option) => option.value === value);
   const changed = defaultValue !== undefined && value !== defaultValue;
-  const text = changed && current ? current.label : "Ordenar";
+  const sortWord = tx("Ordenar", "Sort");
+  const text = changed && current ? current.label : sortWord;
+  const sortedBy = current ? tx(`Ordenar: ${current.label}`, `Sort: ${current.label}`) : sortWord;
   if (chip) {
     return (
       <ActionMenu
-        title="Ordenar por"
+        title={tx("Ordenar por", "Sort by")}
         items={options.map((option) => ({
           label: option.label,
           selected: option.value === value,
           onSelect: () => onChange(option.value),
         }))}
         trigger={
-          <Chip active={changed} aria-label={current ? `Ordenar: ${current.label}` : "Ordenar"} className={className}>
+          <Chip active={changed} aria-label={sortedBy} className={className}>
             <ArrowUpDown className="h-4 w-4" aria-hidden />
             <span className="max-w-[130px] truncate">{text}</span>
             <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden />
@@ -112,7 +118,7 @@ export function SortButton<T extends string>({
   }
   return (
     <ActionMenu
-      title="Ordenar por"
+      title={tx("Ordenar por", "Sort by")}
       items={options.map((option) => ({
         label: option.label,
         selected: option.value === value,
@@ -122,8 +128,8 @@ export function SortButton<T extends string>({
         <Button
           type="button"
           variant={changed ? "primary" : "secondary"}
-          aria-label={current ? `Ordenar: ${current.label}` : "Ordenar"}
-          title={current ? `Ordenar: ${current.label}` : "Ordenar"}
+          aria-label={sortedBy}
+          title={sortedBy}
           className={cn("h-12 w-12 shrink-0 px-0 md:w-auto md:max-w-[240px] md:px-4", className)}
         >
           <ArrowUpDown className="h-[18px] w-[18px] shrink-0 md:h-4 md:w-4" aria-hidden />
@@ -145,7 +151,7 @@ export function FilterDropdown({
   summary,
   active,
   onClear,
-  applyLabel = "Listo",
+  applyLabel: applyLabelProp,
   children,
   className,
 }: {
@@ -160,6 +166,8 @@ export function FilterDropdown({
   children: React.ReactNode;
   className?: string;
 }) {
+  const { tx } = useI18n();
+  const applyLabel = applyLabelProp ?? tx("Listo", "Done");
   const desktop = useIsDesktop();
   const [open, setOpen] = React.useState(false);
   const trigger = (
@@ -177,7 +185,7 @@ export function FilterDropdown({
         onClick={onClear}
         className="text-sm font-semibold text-oh-gold-ink underline-offset-4 hover:underline"
       >
-        Quitar
+        {tx("Quitar", "Clear")}
       </button>
     ) : null;
 
@@ -362,7 +370,7 @@ export function FilterMultiChoice({
   selected,
   onChange,
   searchable,
-  searchPlaceholder = "Buscar…",
+  searchPlaceholder: searchPlaceholderProp,
   limit,
   disabledValues,
   swatchOf,
@@ -376,6 +384,8 @@ export function FilterMultiChoice({
   disabledValues?: string[];
   swatchOf?: (value: string) => string | undefined;
 }) {
+  const { tx } = useI18n();
+  const searchPlaceholder = searchPlaceholderProp ?? tx("Buscar…", "Search…");
   const [query, setQuery] = React.useState("");
   const [showAll, setShowAll] = React.useState(false);
   const q = query.trim().toLowerCase();
@@ -409,7 +419,7 @@ export function FilterMultiChoice({
         </label>
       ) : null}
       {visible.length === 0 ? (
-        <p className="text-sm text-oh-subtle">Nada con «{query}».</p>
+        <p className="text-sm text-oh-subtle">{tx(`Nada con «${query}».`, `Nothing matches “${query}”.`)}</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {visible.map((option) => {
@@ -437,7 +447,7 @@ export function FilterMultiChoice({
           onClick={() => setShowAll((value) => !value)}
           className="self-start text-sm font-semibold text-oh-gold-ink underline-offset-4 hover:underline"
         >
-          {showAll ? "Ver menos" : `Ver todas (${matches.length})`}
+          {showAll ? tx("Ver menos", "Show less") : tx(`Ver todas (${matches.length})`, `Show all (${matches.length})`)}
         </button>
       ) : null}
     </div>
@@ -484,11 +494,11 @@ export function FilterToggle({
 export function FilterPanel({
   open,
   onOpenChange,
-  title = "Filtros",
+  title: titleProp,
   description,
   onClear,
   canClear,
-  applyLabel = "Aplicar filtros",
+  applyLabel: applyLabelProp,
   children,
 }: {
   open: boolean;
@@ -501,13 +511,16 @@ export function FilterPanel({
   applyLabel?: string;
   children: React.ReactNode;
 }) {
+  const { tx } = useI18n();
+  const title = titleProp ?? tx("Filtros", "Filters");
+  const applyLabel = applyLabelProp ?? tx("Aplicar filtros", "Apply filters");
   const desktop = useIsDesktop();
   const content = <div className="flex flex-col gap-7 pb-2">{children}</div>;
   const footer = (
     <div className="flex gap-3">
       <Button variant="secondary" onClick={onClear} disabled={!canClear} className="flex-1">
         <FilterX className="h-4 w-4" aria-hidden />
-        Limpiar
+        {tx("Limpiar", "Clear")}
       </Button>
       <Button onClick={() => onOpenChange(false)} className="flex-[1.4]">
         {applyLabel}
@@ -543,7 +556,7 @@ export function FilterPanel({
               )}
             </div>
             <RD.Close
-              aria-label="Cerrar"
+              aria-label={tx("Cerrar", "Close")}
               className="oh-press -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-oh-control text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
             >
               <X className="h-5 w-5" aria-hidden />
@@ -578,12 +591,13 @@ export function ActiveFilterChips({
   hideClear?: boolean;
   className?: string;
 }) {
+  const { tx } = useI18n();
   if (chips.length === 0) return null;
   return (
     <div className={cn("oh-fade flex items-center gap-2", className)}>
       <div className="oh-scroll-x -mx-4 flex min-w-0 flex-1 items-center gap-2 px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
         {chips.map((chip) => (
-          <Chip key={chip.key} active onRemove={chip.onRemove} title="Quitar filtro">
+          <Chip key={chip.key} active onRemove={chip.onRemove} title={tx("Quitar filtro", "Remove filter")}>
             {chip.swatch ? (
               <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: chip.swatch }} />
             ) : null}
@@ -593,7 +607,7 @@ export function ActiveFilterChips({
       </div>
       {hideClear ? null : (
         <Button variant="ghost" size="sm" onClick={onClearAll} className="h-10 shrink-0 text-oh-live hover:bg-oh-live-soft">
-          Limpiar todo
+          {tx("Limpiar todo", "Clear all")}
         </Button>
       )}
     </div>

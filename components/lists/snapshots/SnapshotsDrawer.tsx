@@ -6,6 +6,7 @@ import { toast } from "react-toastify";
 import { cn } from "@/lib/utils";
 import { Button, EmptyState, ResponsiveModal, Skeleton } from "@/components/oh";
 import type { UserListSnapshot } from "@/types";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface SnapshotsDrawerProps {
   isOpen: boolean;
@@ -39,6 +40,7 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
   currentSnapshotId,
   onSelectSnapshot,
 }) => {
+  const { tx } = useI18n();
   const [loading, setLoading] = useState(false);
   const [snapshots, setSnapshots] = useState<UserListSnapshot[]>([]);
   const [creating, setCreating] = useState(false);
@@ -53,7 +55,7 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
       const data = await res.json();
       setSnapshots(data.snapshots ?? []);
     } catch {
-      toast.error("Error al cargar los snapshots");
+      toast.error(tx("Error al cargar los snapshots", "Couldn't load the snapshots"));
     } finally {
       setLoading(false);
     }
@@ -73,14 +75,14 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
       });
       if (!res.ok) {
         const err = await res.json();
-        throw new Error(err.error || "Error al crear el snapshot");
+        throw new Error(err.error || tx("Error al crear el snapshot", "Couldn't create the snapshot"));
       }
-      toast.success("Snapshot creado");
+      toast.success(tx("Snapshot creado", "Snapshot created"));
       setLabelInput("");
       fetchSnapshots();
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Error al crear el snapshot"
+        error instanceof Error ? error.message : tx("Error al crear el snapshot", "Couldn't create the snapshot")
       );
     } finally {
       setCreating(false);
@@ -99,11 +101,11 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
         { method: "DELETE" }
       );
       if (!res.ok) throw new Error();
-      toast.success("Snapshot eliminado");
+      toast.success(tx("Snapshot eliminado", "Snapshot deleted"));
       if (currentSnapshotId === snapshotId) onSelectSnapshot(null);
       fetchSnapshots();
     } catch {
-      toast.error("Error al eliminar el snapshot");
+      toast.error(tx("Error al eliminar el snapshot", "Couldn't delete the snapshot"));
     } finally {
       setDeletingId(null);
     }
@@ -127,7 +129,7 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
           <input
             value={labelInput}
             onChange={(e) => setLabelInput(e.target.value)}
-            placeholder="Nota (opcional), ej. Antes de la feria"
+            placeholder={tx("Nota (opcional), ej. Antes de la feria", "Note (optional), e.g. Before the fair")}
             className={INPUT}
           />
           <Button
@@ -140,7 +142,7 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
             ) : (
               <Camera className="h-4 w-4" aria-hidden />
             )}
-            Crear snapshot
+            {tx("Crear snapshot", "Create snapshot")}
           </Button>
         </div>
 
@@ -154,7 +156,7 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
             className="oh-press flex min-h-12 w-full items-center gap-2.5 rounded-oh-card bg-oh-ok-soft px-4 text-left text-sm font-semibold text-oh-ok"
           >
             <Eye className="h-4 w-4 shrink-0" aria-hidden />
-            Volver a la vista actual (en vivo)
+            {tx("Volver a la vista actual (en vivo)", "Back to the current view (live)")}
           </button>
         )}
 
@@ -167,8 +169,8 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
         ) : snapshots.length === 0 ? (
           <EmptyState
             icon={<History className="h-6 w-6" aria-hidden />}
-            title="Aún no hay snapshots"
-            description="Crea uno para empezar a llevar el historial de esta carpeta."
+            title={tx("Aún no hay snapshots", "No snapshots yet")}
+            description={tx("Crea uno para empezar a llevar el historial de esta carpeta.", "Create one to start tracking this folder's history.")}
             className="py-10"
           />
         ) : (
@@ -217,10 +219,10 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
                         </span>
                       )}
                       <span className="flex flex-wrap gap-x-3 gap-y-0.5 font-oh-mono text-xs tabular-nums text-oh-subtle">
-                        <span>{s.totalCards} cartas</span>
-                        <span>{s.totalUnique} únicas</span>
+                        <span>{tx(`${s.totalCards} cartas`, `${s.totalCards} cards`)}</span>
+                        <span>{tx(`${s.totalUnique} únicas`, `${s.totalUnique} unique`)}</span>
                         <span className="text-oh-ok">
-                          {s.soldCount} vendidas ·{" "}
+                          {tx(`${s.soldCount} vendidas`, `${s.soldCount} sold`)} ·{" "}
                           {formatCurrency(s.soldValue, s.currency)}
                         </span>
                       </span>
@@ -233,8 +235,8 @@ const SnapshotsDrawer: React.FC<SnapshotsDrawerProps> = ({
                         type="button"
                         onClick={(e) => handleDelete(e, s.id)}
                         disabled={deletingId === s.id}
-                        aria-label="Eliminar snapshot"
-                        title="Eliminar snapshot"
+                        aria-label={tx("Eliminar snapshot", "Delete snapshot")}
+                        title={tx("Eliminar snapshot", "Delete snapshot")}
                         className="oh-press -mr-2 flex h-10 w-10 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live disabled:opacity-45"
                       >
                         {deletingId === s.id ? (

@@ -14,6 +14,7 @@ import SpecialIcon from "./Icons/SpecialIcon";
 import { Ban, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { versionTag } from "@/components/card-list/CardTile";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import {
   CardEffectText,
   CardFamilyLine,
@@ -59,6 +60,7 @@ const StoreCard: React.FC<StoreCard> = ({
   look = "classic",
   index,
 }) => {
+  const { lang } = useI18n();
   const normalizedSelectedSets = React.useMemo(
     () => selectedSets.map((value) => value.toLowerCase()),
     [selectedSets],
@@ -142,7 +144,7 @@ const StoreCard: React.FC<StoreCard> = ({
   if (look === "public") {
     const shown = getCard();
     const variants = (card?.alternates?.length ?? 0) + 1;
-    const tag = versionTag(shown?.alternateArt);
+    const tag = versionTag(shown?.alternateArt, lang);
     const rarity = card?.rarity
       ? rarityFormatter(card.rarity)
       : card?.category === "DON"

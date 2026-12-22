@@ -24,6 +24,7 @@ import { sortByCollectionOrder } from "@/lib/cards/sort";
 import type { CardsFilters } from "@/lib/cards/types";
 import type { CardWithCollectionData } from "@/types";
 import { TRANSFER_MAX_QTY } from "@/lib/transfers/types";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Catálogo completo de /card-list con todos sus filtros (mismo patrón que
@@ -36,14 +37,14 @@ export type CatalogTile = { id: number; code: string; name: string; src: string;
 
 const PAGE_SIZE = 60;
 
-type SortOption = { value: string; label: string; description: string };
+type SortOption = { value: string; label: string; labelEn: string; description: string };
 
 const SORT_OPTIONS: SortOption[] = [
-  { value: "", label: "Como la colección", description: "OP → EB → ST → promos" },
-  { value: "code_asc", label: "Código ↑", description: "OP01-001 → …" },
-  { value: "code_desc", label: "Código ↓", description: "… → OP01-001" },
-  { value: "name_asc", label: "Nombre A-Z", description: "Por nombre" },
-  { value: "name_desc", label: "Nombre Z-A", description: "Por nombre, al revés" },
+  { value: "", label: "Como la colección", labelEn: "Collection order", description: "OP → EB → ST → promos" },
+  { value: "code_asc", label: "Código ↑", labelEn: "Code ↑", description: "OP01-001 → …" },
+  { value: "code_desc", label: "Código ↓", labelEn: "Code ↓", description: "… → OP01-001" },
+  { value: "name_asc", label: "Nombre A-Z", labelEn: "Name A-Z", description: "Por nombre" },
+  { value: "name_desc", label: "Nombre Z-A", labelEn: "Name Z-A", description: "Por nombre, al revés" },
 ];
 
 const setsOf = (value: string | null | undefined) =>
@@ -73,6 +74,7 @@ export default function TransferCatalog({
   onSetQty: (id: number, quantity: number) => void;
 }) {
   const { region } = useRegion();
+  const { tx } = useI18n();
   const [search, setSearch] = useState("");
   const cardQuick = useCardQuick();
   const [debounced, setDebounced] = useState("");
@@ -232,13 +234,13 @@ export default function TransferCatalog({
         <SearchFilterBar
           value={search}
           onChange={setSearch}
-          placeholder="Busca por nombre, código o efecto…"
+          placeholder={tx("Busca por nombre, código o efecto…", "Search by name, code or effect…")}
           count={activeCount}
           onOpenFilters={() => setFiltersOpen(true)}
-          filtersLabel="Más filtros"
+          filtersLabel={tx("Más filtros", "More filters")}
           sort={
             <SortButton
-              options={SORT_OPTIONS.map((option) => ({ value: option.value || "default", label: option.label }))}
+              options={SORT_OPTIONS.map((option) => ({ value: option.value || "default", label: tx(option.label, option.labelEn) }))}
               value={selectedSort || "default"}
               defaultValue="default"
               onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
@@ -267,9 +269,9 @@ export default function TransferCatalog({
             <Search className="h-6 w-6" />
           </span>
           <DisplayTitle as="h3" className="text-2xl">
-            No hay cartas con esos filtros
+            {tx("No hay cartas con esos filtros", "No cards match those filters")}
           </DisplayTitle>
-          <p className="block text-[15px] text-oh-subtle">Prueba con otro nombre o quita algún filtro.</p>
+          <p className="block text-[15px] text-oh-subtle">{tx("Prueba con otro nombre o quita algún filtro.", "Try another name or remove a filter.")}</p>
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-3 md:gap-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -286,7 +288,7 @@ export default function TransferCatalog({
                       ? "ring-[3px] ring-oh-gold ring-offset-2 ring-offset-oh-bg"
                       : "ring-1 ring-oh-border [@media(hover:hover)]:hover:-translate-y-1 [@media(hover:hover)]:hover:shadow-oh-card",
                   )}
-                  aria-label={`Agregar ${tile.name} ${tile.code}`}
+                  aria-label={tx(`Agregar ${tile.name} ${tile.code}`, `Add ${tile.name} ${tile.code}`)}
                 >
                   <LazyImage
                     src={tile.src}
@@ -301,7 +303,7 @@ export default function TransferCatalog({
                   type="button"
                   onClick={() => setZoom(tile)}
                   className="oh-press absolute right-1 top-1 grid h-9 w-9 place-items-center rounded-full bg-oh-raised/85 text-oh-ink shadow-oh-xs backdrop-blur-sm outline-none hover:bg-oh-raised focus-visible:ring-2 focus-visible:ring-oh-gold"
-                  aria-label="Ver en grande"
+                  aria-label={tx("Ver en grande", "View larger")}
                 >
                   <ZoomIn className="h-4 w-4" aria-hidden />
                 </button>
@@ -311,7 +313,7 @@ export default function TransferCatalog({
                       type="button"
                       onClick={() => onSetQty(tile.id, picked.quantity - 1)}
                       className="oh-press grid h-8 w-8 place-items-center rounded-full hover:bg-oh-on-gold/10"
-                      aria-label="Una menos"
+                      aria-label={tx("Una menos", "One less")}
                     >
                       <Minus className="h-4 w-4" aria-hidden />
                     </button>
@@ -320,7 +322,7 @@ export default function TransferCatalog({
                       type="button"
                       onClick={() => onSetQty(tile.id, Math.min(TRANSFER_MAX_QTY, picked.quantity + 1))}
                       className="oh-press grid h-8 w-8 place-items-center rounded-full hover:bg-oh-on-gold/10"
-                      aria-label="Una más"
+                      aria-label={tx("Una más", "One more")}
                     >
                       <Plus className="h-4 w-4" aria-hidden />
                     </button>
@@ -379,14 +381,14 @@ export default function TransferCatalog({
                 className="oh-press inline-flex h-12 items-center gap-2 rounded-oh-control bg-oh-gold px-6 text-[15px] font-semibold text-oh-on-gold outline-none hover:brightness-105 focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-black"
               >
                 {selected.has(zoom.id) ? <Check className="h-4 w-4" aria-hidden /> : <Plus className="h-4 w-4" aria-hidden />}
-                {selected.has(zoom.id) ? "Una más" : "Agregar"}
+                {selected.has(zoom.id) ? tx("Una más", "One more") : tx("Agregar", "Add")}
               </button>
               <button
                 type="button"
                 onClick={() => setZoom(null)}
                 className="oh-press inline-flex h-12 items-center rounded-oh-control border border-white/25 bg-white/10 px-6 text-[15px] font-semibold text-white outline-none hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-oh-gold"
               >
-                Cerrar
+                {tx("Cerrar", "Close")}
               </button>
             </div>
           </div>

@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { Layers } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface BaseCardsToggleProps {
   isActive: boolean;
@@ -15,6 +16,7 @@ export default function BaseCardsToggle({
   onToggle,
   className,
 }: BaseCardsToggleProps) {
+  const { tx } = useI18n();
   const [showTooltip, setShowTooltip] = useState(false);
   const [tooltipMessage, setTooltipMessage] = useState("");
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -33,7 +35,9 @@ export default function BaseCardsToggle({
     }
 
     // Set message based on new state
-    setTooltipMessage(isActive ? "Solo versiones normales" : "Todas las versiones");
+    setTooltipMessage(
+      isActive ? tx("Solo versiones normales", "Regular versions only") : tx("Todas las versiones", "All versions")
+    );
     setShowTooltip(true);
 
     // Hide tooltip after 2 seconds
@@ -46,6 +50,7 @@ export default function BaseCardsToggle({
         clearTimeout(timeoutRef.current);
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isActive]);
 
   return (
@@ -81,7 +86,11 @@ export default function BaseCardsToggle({
         type="button"
         onClick={onToggle}
         aria-pressed={isActive}
-        title={isActive ? "Mostrando solo normales" : "Mostrando todas las versiones"}
+        title={
+          isActive
+            ? tx("Mostrando solo normales", "Showing regular versions only")
+            : tx("Mostrando todas las versiones", "Showing all versions")
+        }
         className={cn(
           "oh-press relative inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-oh-control border px-3.5 text-sm font-semibold outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-oh-gold",
           isActive
@@ -110,7 +119,7 @@ export default function BaseCardsToggle({
         </div>
 
         <span className="whitespace-nowrap">
-          {isActive ? "Normales" : "Todas"}
+          {isActive ? tx("Normales", "Regular") : tx("Todas", "All")}
         </span>
       </button>
     </div>

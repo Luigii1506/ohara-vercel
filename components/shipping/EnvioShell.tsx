@@ -10,6 +10,7 @@ import {
   StickerPanel,
 } from "@/components/shop/kit";
 import { HELP } from "@/components/tienda/help";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Marco de la página /envio (formulario abierto y link personal), Noir & Oro: portada + el formulario en una
@@ -20,24 +21,30 @@ const POINTS = [
   {
     icon: ShieldCheck,
     title: "Solo para tu envío",
+    titleEn: "Only for your shipment",
     text: "Tus datos solo los usa Ohara TCG para mandarte tus compras. No se publican ni se comparten fuera de la paquetería.",
+    textEn: "Ohara TCG only uses your details to ship your orders. They're never published or shared outside the carrier.",
   },
   {
     icon: MapPin,
     title: "Colonia de la lista",
+    titleEn: "Neighborhood from the list",
     text: "Usamos el catálogo de Correos de México: así la paquetería encuentra tu casa a la primera.",
+    textEn: "We use the Correos de México catalog, so the carrier finds your home on the first try.",
   },
   {
     icon: Truck,
     title: "Enviamos por J&T Express",
+    titleEn: "We ship with J&T Express",
     text: "Con tu correo y tu teléfono te avisan y te llaman si no encuentran tu casa.",
+    textEn: "With your email and phone they send you updates and call you if they can't find your home.",
   },
 ];
 
 export function Shell({
   children,
-  title = "Tus datos",
-  accent = "de envío",
+  title: titleProp,
+  accent: accentProp,
   subtitle,
 }: {
   children: ReactNode;
@@ -46,6 +53,9 @@ export function Shell({
   subtitle?: ReactNode;
 }) {
   const [help, setHelp] = useState(false);
+  const { tx, lang } = useI18n();
+  const title = titleProp ?? tx("Tus datos", "Your shipping");
+  const accent = accentProp ?? tx("de envío", "details");
   return (
     <ShopShell className="pb-[calc(var(--oh-tabbar-h)+env(safe-area-inset-bottom)+32px)] md:pb-20">
       <ShopHero
@@ -56,7 +66,7 @@ export function Shell({
         help={
           <HelpButton
             onClick={() => setHelp(true)}
-            label="¿Cómo funciona el envío?"
+            label={tx("¿Cómo funciona el envío?", "How does shipping work?")}
           />
         }
       />
@@ -72,9 +82,9 @@ export function Shell({
           {/* Escritorio: cómo cuidamos sus datos, al lado del formulario. */}
           <aside
             className="sticky top-24 hidden flex-col gap-3 md:flex"
-            aria-label="Cómo cuidamos tus datos"
+            aria-label={tx("Cómo cuidamos tus datos", "How we protect your data")}
           >
-            {POINTS.map(({ icon: Icon, title: pointTitle, text }, index) => (
+            {POINTS.map(({ icon: Icon, title: pointTitle, titleEn, text, textEn }, index) => (
               <div
                 key={pointTitle}
                 className="oh-rise flex gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-xs"
@@ -88,10 +98,10 @@ export function Shell({
                 </span>
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="text-sm font-semibold text-oh-ink">
-                    {pointTitle}
+                    {tx(pointTitle, titleEn)}
                   </span>
                   <span className="text-[13px] leading-relaxed text-oh-subtle">
-                    {text}
+                    {tx(text, textEn)}
                   </span>
                 </div>
               </div>
@@ -100,14 +110,14 @@ export function Shell({
 
           {/* Celular: una línea abajo del formulario. */}
           <p className="mt-6 flex items-center justify-center gap-2 text-center text-[13px] font-medium text-oh-subtle md:hidden">
-            <Truck className="h-4 w-4" aria-hidden /> Enviamos por J&amp;T
-            Express
+            <Truck className="h-4 w-4" aria-hidden />{" "}
+            {tx("Enviamos por J&T Express", "We ship with J&T Express")}
           </p>
         </div>
       </main>
       {help ? (
         <HelpSheet
-          content={HELP.envio({ priceMxn: null })}
+          content={HELP.envio({ priceMxn: null, lang })}
           onClose={() => setHelp(false)}
         />
       ) : null}
@@ -117,8 +127,9 @@ export function Shell({
 
 /** Esqueleto del formulario mientras carga (nunca un spinner solo). */
 export function EnvioSkeleton() {
+  const { tx } = useI18n();
   return (
-    <div className="flex flex-col gap-5" aria-busy="true" aria-label="Cargando">
+    <div className="flex flex-col gap-5" aria-busy="true" aria-label={tx("Cargando", "Loading")}>
       {[0, 1, 2, 3].map((index) => (
         <div key={index} className="flex flex-col gap-2">
           <div aria-hidden className="oh-skeleton h-4 w-40 rounded-full" />

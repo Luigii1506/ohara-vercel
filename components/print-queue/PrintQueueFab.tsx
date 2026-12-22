@@ -7,12 +7,14 @@ import { Printer, Eye, Trash2 } from "lucide-react";
 import { usePrintQueueStore } from "@/store/printQueueStore";
 import { generateProxySheetPdf } from "@/lib/print/generateProxySheetPdf";
 import PrintQueueDrawer from "./PrintQueueDrawer";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 const PrintQueueFab = () => {
   const items = usePrintQueueStore((state) => state.items);
   const clearQueue = usePrintQueueStore((state) => state.clearQueue);
   const printLanguage = usePrintQueueStore((state) => state.printLanguage);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { tx } = useI18n();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   // En /proxies (celular) la página trae su propia barra de abajo: el botón se iría encima.
@@ -61,7 +63,7 @@ const PrintQueueFab = () => {
               className="flex min-h-[48px] w-full items-center gap-3 px-4 text-sm font-semibold text-oh-ink transition-colors hover:bg-oh-muted"
             >
               <Printer className="h-4 w-4 text-oh-gold-ink" aria-hidden />
-              Imprimir ahora
+              {tx("Imprimir ahora", "Print now")}
             </button>
             <button
               onClick={() => {
@@ -71,7 +73,7 @@ const PrintQueueFab = () => {
               className="flex min-h-[48px] w-full items-center gap-3 border-t border-oh-border/70 px-4 text-sm font-semibold text-oh-ink transition-colors hover:bg-oh-muted"
             >
               <Eye className="h-4 w-4 text-oh-subtle" aria-hidden />
-              Ver cola ({totalCards})
+              {tx(`Ver cola (${totalCards})`, `View queue (${totalCards})`)}
             </button>
             <button
               onClick={() => {
@@ -81,7 +83,7 @@ const PrintQueueFab = () => {
               className="flex min-h-[48px] w-full items-center gap-3 border-t border-oh-border/70 px-4 text-sm font-semibold text-oh-live transition-colors hover:bg-oh-live-soft"
             >
               <Trash2 className="h-4 w-4" aria-hidden />
-              Eliminar cola
+              {tx("Eliminar cola", "Delete queue")}
             </button>
           </div>
         )}
@@ -89,7 +91,7 @@ const PrintQueueFab = () => {
         <button
           onClick={() => setIsMenuOpen((prev) => !prev)}
           className="oh-press oh-rise relative flex h-14 w-14 items-center justify-center rounded-full bg-oh-primary text-oh-on-primary shadow-oh-pop transition-opacity hover:opacity-90"
-          aria-label="Cola de impresión"
+          aria-label={tx("Cola de impresión", "Print queue")}
         >
           <Printer className="h-6 w-6" aria-hidden />
           <div className="absolute -right-1 -top-1 flex h-6 min-w-[24px] items-center justify-center rounded-full border-2 border-oh-bg bg-oh-gold px-1 font-oh-mono text-[11px] font-bold text-oh-on-gold">

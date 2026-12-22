@@ -23,6 +23,8 @@ import {
   setCodesOptions,
   blockOptions,
 } from "@/helpers/constants";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { localizeCardOptions } from "@/components/oh/cardFilterPickers";
 
 interface FiltersSidebarProps {
   // "overlay" (default): panel flotante de pantalla completa con backdrop, tal
@@ -118,6 +120,22 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
     },
     ref
   ) => {
+    const { tx, lang } = useI18n();
+    // Etiquetas de las opciones en el idioma de la página (los `value` no cambian).
+    const opts = React.useMemo(
+      () => ({
+        category: localizeCardOptions(categoryOptions, "category", lang),
+        color: localizeCardOptions(colorOptions, "color", lang),
+        cost: localizeCardOptions(costOptions, "cost", lang),
+        power: localizeCardOptions(powerOptions, "power", lang),
+        counter: localizeCardOptions(counterOptions, "counter", lang),
+        effects: localizeCardOptions(effectsOptions, "effect", lang),
+        trigger: localizeCardOptions(triggerOptions, "trigger", lang),
+        attribute: localizeCardOptions(atributeOptions, "attribute", lang),
+        block: localizeCardOptions(blockOptions, "block", lang),
+      }),
+      [lang]
+    );
     const hasActiveFilters =
       selectedColors.length > 0 ||
       selectedRarities.length > 0 ||
@@ -156,9 +174,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedCodes}
               setSelected={setSelectedCodes}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, setCodesOptions, "Códigos")
+                oneLabel(selected, setCodesOptions, tx("Códigos", "Codes"))
               }
-              searchPlaceholder="Buscar código…"
+              searchPlaceholder={tx("Buscar código…", "Search code…")}
               isSearchable={true}
               isSolid={true}
             />
@@ -170,7 +188,7 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               displaySelectedAs={(selected) =>
                 oneLabel(selected, setOptions, "Sets")
               }
-              searchPlaceholder="Buscar set…"
+              searchPlaceholder={tx("Buscar set…", "Search set…")}
               isSearchable={true}
               isSolid={true}
             />
@@ -180,9 +198,9 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedAltArts}
               setSelected={setSelectedAltArts}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, altArtOptions, "Versiones")
+                oneLabel(selected, altArtOptions, tx("Versiones", "Versions"))
               }
-              searchPlaceholder="Buscar versión…"
+              searchPlaceholder={tx("Buscar versión…", "Search version…")}
               isSolid={true}
             />
 
@@ -191,23 +209,23 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedRarities}
               setSelected={setSelectedRarities}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, rarityOptions, "Rareza")
+                oneLabel(selected, rarityOptions, tx("Rareza", "Rarity"))
               }
-              searchPlaceholder="Buscar rareza…"
+              searchPlaceholder={tx("Buscar rareza…", "Search rarity…")}
               isSolid={true}
             />
 
             {setSelectedBlocks && (
               <MultiSelect
-                options={blockOptions}
+                options={opts.block}
                 selected={selectedBlocks ?? []}
                 setSelected={setSelectedBlocks}
                 displaySelectedAs={(selected) =>
                   selected.length === 1
-                    ? `Bloque ${selected[0]}`
-                    : "Bloque"
+                    ? tx(`Bloque ${selected[0]}`, `Block ${selected[0]}`)
+                    : tx("Bloque", "Block")
                 }
-                searchPlaceholder="Bloque..."
+                searchPlaceholder={tx("Bloque...", "Block...")}
                 isSolid={true}
               />
             )}
@@ -234,30 +252,30 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
                 >
                   {standardLegalOnly ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
                 </span>
-                Solo legal (Standard)
+                {tx("Solo legal (Standard)", "Legal only (Standard)")}
               </button>
             )}
 
             <MultiSelect
-              options={categoryOptions}
+              options={opts.category}
               selected={selectedCategories}
               setSelected={setSelectedCategories}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, categoryOptions, "Tipo")
+                oneLabel(selected, opts.category, tx("Tipo", "Type"))
               }
-              searchPlaceholder="Buscar tipo…"
+              searchPlaceholder={tx("Buscar tipo…", "Search type…")}
               isSolid={true}
               disabledOptions={disabledTypes}
             />
 
             <MultiSelect
-              options={colorOptions}
+              options={opts.color}
               selected={selectedColors}
               setSelected={setSelectedColors}
               buttonLabel="Color"
-              searchPlaceholder="Buscar color"
+              searchPlaceholder={tx("Buscar color", "Search color")}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, colorOptions, "Color")
+                oneLabel(selected, opts.color, "Color")
               }
               isColor={true}
               isSolid={true}
@@ -265,30 +283,30 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
             />
 
             <MultiSelect
-              options={costOptions}
+              options={opts.cost}
               selected={selectedCosts}
               setSelected={setSelectedCosts}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, costOptions, "Costo")
+                oneLabel(selected, opts.cost, tx("Costo", "Cost"))
               }
-              searchPlaceholder="Buscar costo…"
+              searchPlaceholder={tx("Buscar costo…", "Search cost…")}
               isSearchable={true}
               isSolid={true}
             />
             <MultiSelect
-              options={powerOptions}
+              options={opts.power}
               selected={selectedPower}
               setSelected={setSelectedPower}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, powerOptions, "Poder")
+                oneLabel(selected, opts.power, tx("Poder", "Power"))
               }
-              searchPlaceholder="Buscar poder…"
+              searchPlaceholder={tx("Buscar poder…", "Search power…")}
               isSearchable={true}
               isSolid={true}
             />
 
             <SingleSelect
-              options={counterOptions}
+              options={opts.counter}
               selected={selectedCounter}
               setSelected={setSelectedCounter}
               buttonLabel="Counter"
@@ -296,22 +314,22 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               isSolid={true}
             />
             <MultiSelect
-              options={effectsOptions}
+              options={opts.effects}
               selected={selectedEffects}
               setSelected={setSelectedEffects}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, effectsOptions, "Efectos")
+                oneLabel(selected, opts.effects, tx("Efectos", "Effects"))
               }
-              searchPlaceholder="Buscar efecto…"
+              searchPlaceholder={tx("Buscar efecto…", "Search effect…")}
               isSearchable={true}
               isSolid={true}
             />
 
             <SingleSelect
-              options={triggerOptions}
+              options={opts.trigger}
               selected={selectedTrigger}
               setSelected={setSelectedTrigger}
-              buttonLabel="Activador"
+              buttonLabel={tx("Activador", "Trigger")}
               isColor={false}
               isSolid={true}
             />
@@ -321,21 +339,21 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               selected={selectedTypes}
               setSelected={setSelectedTypes}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, typesOptions, "Familia")
+                oneLabel(selected, typesOptions, tx("Familia", "Family"))
               }
-              searchPlaceholder="Buscar familia…"
+              searchPlaceholder={tx("Buscar familia…", "Search family…")}
               isSearchable={true}
               isSolid={true}
             />
 
             <MultiSelect
-              options={atributeOptions}
+              options={opts.attribute}
               selected={selectedAttributes}
               setSelected={setSelectedAttributes}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, atributeOptions, "Atributo")
+                oneLabel(selected, opts.attribute, tx("Atributo", "Attribute"))
               }
-              searchPlaceholder="Buscar atributo…"
+              searchPlaceholder={tx("Buscar atributo…", "Search attribute…")}
               isSolid={true}
             />
       </>
@@ -349,7 +367,7 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
         >
           {hideHeader ? null : (
           <div className="flex h-12 flex-shrink-0 items-center justify-between border-b border-oh-border px-4">
-            <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-oh-subtle">Filtros</h2>
+            <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-oh-subtle">{tx("Filtros", "Filters")}</h2>
             {hasActiveFilters && (
               <button
                 type="button"
@@ -357,7 +375,7 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
                 className="oh-press -mr-2 flex h-8 items-center gap-1.5 rounded-oh-control px-3 text-xs font-semibold text-oh-live transition-colors duration-200 hover:bg-oh-live-soft"
               >
                 <FilterX className="h-3.5 w-3.5" aria-hidden />
-                Quitar
+                {tx("Quitar", "Clear")}
               </button>
             )}
           </div>
@@ -382,10 +400,10 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
           {/* Header */}
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-oh-border px-5 pb-4 pt-5">
             <h2 className="font-oh-display text-[26px] leading-none tracking-[-0.01em] text-oh-ink">
-              Filtros
+              {tx("Filtros", "Filters")}
             </h2>
             <IconButton
-              aria-label="Cerrar"
+              aria-label={tx("Cerrar", "Close")}
               tone="ghost"
               size="sm"
               className="bg-oh-muted text-oh-ink"
@@ -412,14 +430,14 @@ const FiltersSidebar = forwardRef<HTMLDivElement, FiltersSidebarProps>(
               onClick={clearAll}
             >
               <FilterX className="h-4 w-4" aria-hidden />
-              Quitar filtros
+              {tx("Quitar filtros", "Clear filters")}
             </OhButton>
             <OhButton
               variant="primary"
               className="flex-1"
               onClick={() => setIsOpen(false)}
             >
-              Cerrar
+              {tx("Cerrar", "Close")}
             </OhButton>
           </div>
         </div>

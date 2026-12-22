@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { Button, ResponsiveModal, Skeleton } from "@/components/oh";
 import { toast } from "react-toastify";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 declare global {
   interface Window {
@@ -139,9 +140,9 @@ const formatCurrency = (value: number) =>
     maximumFractionDigits: 2,
   });
 
-const formatDate = (iso: string | null) => {
-  if (!iso) return "Sin fecha";
-  return new Date(iso).toLocaleDateString("es-MX", {
+const formatDate = (iso: string | null, locale = "es-MX", noDate = "Sin fecha") => {
+  if (!iso) return noDate;
+  return new Date(iso).toLocaleDateString(locale, {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -164,6 +165,8 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
   listId,
   listName,
 }) => {
+  const { tx, locale } = useI18n();
+  const fmtDate = (iso: string | null) => formatDate(iso, locale, tx("Sin fecha", "No date"));
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<ConsignmentReportData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -177,16 +180,16 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
       const res = await fetch(`/api/lists/${listId}/consignment-report`);
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Error al generar el reporte");
+        throw new Error(err.error || tx("Error al generar el reporte", "Couldn't generate the report"));
       }
       const json = await res.json();
       setData(json);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error al generar el reporte");
+      setError(e instanceof Error ? e.message : tx("Error al generar el reporte", "Couldn't generate the report"));
     } finally {
       setLoading(false);
     }
-  }, [listId]);
+  }, [listId, tx]);
 
   useEffect(() => {
     if (isOpen) fetchReport();
@@ -195,7 +198,16 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
   const exportCsv = useCallback(() => {
     if (!data) return;
     const rows = [
-      ["Consignatario", "Cartas", "Cantidad", "Vendidas (cant)", "Vendido ($)", "Disponibles (cant)", "Disponible ($)", "Total ($)"],
+      [
+        tx("Consignatario", "Consignor"),
+        tx("Cartas", "Cards"),
+        tx("Cantidad", "Quantity"),
+        tx("Vendidas (cant)", "Sold (qty)"),
+        tx("Vendido ($)", "Sold ($)"),
+        tx("Disponibles (cant)", "Available (qty)"),
+        tx("Disponible ($)", "Available ($)"),
+        "Total ($)",
+      ],
       ...data.groups.map((g) => [
         g.name,
         String(g.totalCards),
@@ -217,18 +229,18 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
         data.grandTotal.totalValue.toFixed(2),
       ],
       [],
-      ["Detalle de ventas"],
+      [tx("Detalle de ventas", "Sales detail")],
       [
-        "Consignatario",
-        "Carta",
-        "Código",
-        "Cantidad",
-        "Vendido (USD)",
-        "Vendido (MXN)",
-        "Estimado",
+        tx("Consignatario", "Consignor"),
+        tx("Carta", "Card"),
+        tx("Código", "Code"),
+        tx("Cantidad", "Quantity"),
+        tx("Vendido (USD)", "Sold (USD)"),
+        tx("Vendido (MXN)", "Sold (MXN)"),
+        tx("Estimado", "Estimated"),
         "Market (USD)",
         "Market (MXN)",
-        "Fecha de venta",
+        tx("Fecha de venta", "Sale date"),
       ],
       ...data.groups.flatMap((g) =>
         g.soldItems.map((item) => [
@@ -238,12 +250,12 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
           String(item.quantity),
           item.soldPrice.toFixed(2),
           data.exchangeRateMxn ? (item.soldPrice * data.exchangeRateMxn).toFixed(2) : "",
-          item.isEstimatedPrice ? "Sí" : "No",
+          item.isEstimatedPrice ? tx("Sí", "Yes") : "No",
           item.marketPriceUsd !== null ? item.marketPriceUsd.toFixed(2) : "",
           item.marketPriceUsd !== null && data.exchangeRateMxn
             ? (item.marketPriceUsd * data.exchangeRateMxn).toFixed(2)
             : "",
-          formatDate(item.soldAt),
+          fmtDate(item.soldAt),
         ])
       ),
     ];
@@ -258,8 +270,9 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast.success("CSV descargado");
-  }, [data, listName]);
+    toast.success(tx("CSV descargado", "CSV downloaded"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, listName, tx, locale]);
 
   const exportPdf = useCallback(async () => {
     if (!data) return;
@@ -271,7 +284,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
         document.head.appendChild(script);
         await new Promise<void>((resolve, reject) => {
           script.onload = () => resolve();
-          script.onerror = () => reject(new Error("Error cargando la librería de PDF"));
+          script.onerror = () => reject(new Error(tx("Error cargando la librería de PDF", "Couldn't load the PDF library")));
         });
       }
       const { jsPDF } = window.jspdf;
@@ -286,7 +299,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
       pdf.setTextColor(255, 255, 255);
       pdf.setFontSize(18);
       pdf.setFont("helvetica", "bold");
-      pdf.text("Reporte de Consignación", margin, 16);
+      pdf.text(tx("Reporte de Consignación", "Consignment Report"), margin, 16);
       pdf.setFontSize(11);
       pdf.setFont("helvetica", "normal");
       pdf.text(data.listName, margin, 25);
@@ -295,7 +308,8 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
       pdf.setTextColor(100, 116, 139);
       pdf.setFontSize(9);
       pdf.text(
-        `Generado: ${new Date(data.generatedAt).toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short" })}`,
+        tx("Generado: ", "Generated: ") +
+          new Date(data.generatedAt).toLocaleString(locale, { dateStyle: "long", timeStyle: "short" }),
         margin,
         y
       );
@@ -357,15 +371,15 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
         pdf.setFontSize(8.5);
         pdf.setTextColor(100, 116, 139);
         pdf.text(
-          `${g.totalCards} carta(s)  ·  ${g.totalQuantity} unid.`,
+          tx(`${g.totalCards} carta(s)  ·  ${g.totalQuantity} unid.`, `${g.totalCards} card(s)  ·  ${g.totalQuantity} units`),
           margin + 12,
           y + SUMMARY_LINE_STAT1
         );
         pdf.setTextColor(5, 150, 105);
-        pdf.text(`Vendido: ${formatCurrency(g.soldValue)}`, margin + 12, y + SUMMARY_LINE_STAT2);
+        pdf.text(`${tx("Vendido", "Sold")}: ${formatCurrency(g.soldValue)}`, margin + 12, y + SUMMARY_LINE_STAT2);
         pdf.setTextColor(217, 119, 6);
         pdf.text(
-          `Disponible: ${formatCurrency(g.availableValue)}`,
+          `${tx("Disponible", "Available")}: ${formatCurrency(g.availableValue)}`,
           margin + 12,
           y + SUMMARY_LINE_STAT3
         );
@@ -379,7 +393,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
       pdf.setTextColor(255, 255, 255);
       pdf.setFontSize(10.5);
       pdf.setFont("helvetica", "bold");
-      pdf.text("Total de la carpeta", margin + 12, y + SUMMARY_LINE_NAME);
+      pdf.text(tx("Total de la carpeta", "Folder total"), margin + 12, y + SUMMARY_LINE_NAME);
       pdf.setFontSize(15);
       pdf.text(
         formatCurrency(data.grandTotal.totalValue),
@@ -391,19 +405,22 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
       pdf.setFontSize(8.5);
       pdf.setTextColor(203, 213, 225);
       pdf.text(
-        `${data.grandTotal.totalCards} carta(s)  ·  ${data.grandTotal.totalQuantity} unid.`,
+        tx(
+          `${data.grandTotal.totalCards} carta(s)  ·  ${data.grandTotal.totalQuantity} unid.`,
+          `${data.grandTotal.totalCards} card(s)  ·  ${data.grandTotal.totalQuantity} units`
+        ),
         margin + 12,
         y + SUMMARY_LINE_STAT1
       );
       pdf.setTextColor(110, 231, 183);
       pdf.text(
-        `Vendido: ${formatCurrency(data.grandTotal.soldValue)}`,
+        `${tx("Vendido", "Sold")}: ${formatCurrency(data.grandTotal.soldValue)}`,
         margin + 12,
         y + SUMMARY_LINE_STAT2
       );
       pdf.setTextColor(252, 211, 77);
       pdf.text(
-        `Disponible: ${formatCurrency(data.grandTotal.availableValue)}`,
+        `${tx("Disponible", "Available")}: ${formatCurrency(data.grandTotal.availableValue)}`,
         margin + 12,
         y + SUMMARY_LINE_STAT3
       );
@@ -412,7 +429,10 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
       pdf.setTextColor(148, 163, 184);
       pdf.setFontSize(7.5);
       pdf.text(
-        '"Vendido" usa el precio real de venta. "Disponible" es un valor estimado (precio personalizado o market price).',
+        tx(
+          '"Vendido" usa el precio real de venta. "Disponible" es un valor estimado (precio personalizado o market price).',
+          '"Sold" uses the actual sale price. "Available" is an estimated value (custom price or market price).'
+        ),
         margin,
         y + 8
       );
@@ -425,7 +445,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
         pdf.setTextColor(30, 41, 59);
         pdf.setFontSize(14);
         pdf.setFont("helvetica", "bold");
-        pdf.text("Detalle de ventas", margin, y);
+        pdf.text(tx("Detalle de ventas", "Sales detail"), margin, y);
         y += 10;
 
         groupsWithSales.forEach((g) => {
@@ -436,7 +456,10 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
           pdf.setFontSize(9.5);
           pdf.setFont("helvetica", "bold");
           pdf.text(
-            `${g.name}  ·  ${g.soldItems.length} venta(s)  ·  ${formatCurrency(g.soldValue)}`,
+            tx(
+              `${g.name}  ·  ${g.soldItems.length} venta(s)  ·  ${formatCurrency(g.soldValue)}`,
+              `${g.name}  ·  ${g.soldItems.length} sale(s)  ·  ${formatCurrency(g.soldValue)}`
+            ),
             margin + 3,
             y
           );
@@ -445,10 +468,10 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
           pdf.setFont("helvetica", "bold");
           pdf.setFontSize(8);
           pdf.setTextColor(71, 85, 105);
-          pdf.text("Carta", margin + 3, y);
-          pdf.text("Cant.", margin + 105, y);
-          pdf.text("Vendido", margin + 125, y);
-          pdf.text("Fecha", margin + 155, y);
+          pdf.text(tx("Carta", "Card"), margin + 3, y);
+          pdf.text(tx("Cant.", "Qty"), margin + 105, y);
+          pdf.text(tx("Vendido", "Sold"), margin + 125, y);
+          pdf.text(tx("Fecha", "Date"), margin + 155, y);
           y += 5;
           pdf.setDrawColor(226, 232, 240);
           pdf.setLineWidth(0.3);
@@ -473,7 +496,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
               y
             );
             pdf.setTextColor(100, 116, 139);
-            pdf.text(formatDate(item.soldAt), margin + 155, y);
+            pdf.text(fmtDate(item.soldAt), margin + 155, y);
 
             // Sub-línea: MXN (si hay tipo de cambio) y el market price de
             // referencia — siempre debajo, nunca lado a lado con lo de arriba.
@@ -516,7 +539,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
         pdf.setTextColor(30, 41, 59);
         pdf.setFontSize(14);
         pdf.setFont("helvetica", "bold");
-        pdf.text("Cartas vendidas (galería)", margin, y);
+        pdf.text(tx("Cartas vendidas (galería)", "Sold cards (gallery)"), margin, y);
         y += 10;
 
         const imgWidth = 20;
@@ -531,7 +554,10 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
           pdf.setFontSize(9.5);
           pdf.setFont("helvetica", "bold");
           pdf.text(
-            `${g.name}  ·  ${g.soldItems.length} venta(s)  ·  ${formatCurrency(g.soldValue)}`,
+            tx(
+              `${g.name}  ·  ${g.soldItems.length} venta(s)  ·  ${formatCurrency(g.soldValue)}`,
+              `${g.name}  ·  ${g.soldItems.length} sale(s)  ·  ${formatCurrency(g.soldValue)}`
+            ),
             margin + 3,
             y
           );
@@ -572,13 +598,13 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
             pdf.setFont("helvetica", "normal");
             pdf.setFontSize(7.5);
             pdf.setTextColor(100, 116, 139);
-            pdf.text(`Cantidad: ${item.quantity}   ·   ${formatDate(item.soldAt)}`, textX, ty);
+            pdf.text(`${tx("Cantidad", "Quantity")}: ${item.quantity}   ·   ${fmtDate(item.soldAt)}`, textX, ty);
             ty += 5.5;
 
             const soldMxn = formatMxn(item.soldPrice, data.exchangeRateMxn);
             pdf.setTextColor(5, 150, 105);
             pdf.text(
-              `Vendido: ${formatCurrency(item.soldPrice)}${
+              `${tx("Vendido", "Sold")}: ${formatCurrency(item.soldPrice)}${
                 item.isEstimatedPrice ? " (est.)" : ""
               }${soldMxn ? "   ·   " + soldMxn : ""}`,
               textX,
@@ -600,13 +626,14 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
 
       const safeName = listName.replace(/[^a-z0-9]/gi, "-").toLowerCase();
       pdf.save(`consignacion-${safeName}.pdf`);
-      toast.success("PDF descargado");
+      toast.success(tx("PDF descargado", "PDF downloaded"));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error al generar el PDF");
+      toast.error(e instanceof Error ? e.message : tx("Error al generar el PDF", "Couldn't generate the PDF"));
     } finally {
       setGeneratingPdf(false);
     }
-  }, [data, listName]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, listName, tx, locale]);
 
   // Deslinda TODAS las cartas de un consignatario en esta lista de golpe
   // (no lo elimina — sigue disponible para reutilizarlo después).
@@ -614,7 +641,10 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
     async (consignorId: number, name: string) => {
       if (
         !window.confirm(
-          `¿Quitar a "${name}" de TODAS sus cartas en esta carpeta? Las cartas no se borran, solo vuelven a contar como tuyas.`
+          tx(
+            `¿Quitar a "${name}" de TODAS sus cartas en esta carpeta? Las cartas no se borran, solo vuelven a contar como tuyas.`,
+            `Remove “${name}” from ALL their cards in this folder? The cards aren't deleted, they just count as yours again.`
+          )
         )
       )
         return;
@@ -625,16 +655,16 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
           { method: "PUT" }
         );
         const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error || "Error al deslindar");
-        toast.success(`${body.updated ?? 0} carta(s) desligadas de ${name}`);
+        if (!res.ok) throw new Error(body.error || tx("Error al deslindar", "Couldn't unassign"));
+        toast.success(tx(`${body.updated ?? 0} carta(s) desligadas de ${name}`, `${body.updated ?? 0} card(s) unassigned from ${name}`));
         fetchReport();
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Error al deslindar");
+        toast.error(e instanceof Error ? e.message : tx("Error al deslindar", "Couldn't unassign"));
       } finally {
         setUnassigningId(null);
       }
     },
-    [listId, fetchReport]
+    [listId, fetchReport, tx]
   );
 
   // Celular: PDF / CSV van en la barra fija de abajo de la hoja. Escritorio: en la barra de abajo del diálogo.
@@ -667,7 +697,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title="Reporte de consignación"
+      title={tx("Reporte de consignación", "Consignment report")}
       description={listName}
       size="lg"
       footer={exportBar}
@@ -689,7 +719,7 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
             </span>
             <p className="block text-[15px] text-oh-live">{error}</p>
             <Button size="sm" variant="secondary" onClick={fetchReport}>
-              Reintentar
+              {tx("Reintentar", "Retry")}
             </Button>
           </div>
         )}
@@ -699,14 +729,16 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
             <div className="flex gap-2.5 rounded-oh-card bg-oh-gold-soft p-3.5">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
               <p className="block text-[13px] leading-relaxed text-oh-ink">
-                <span className="font-semibold">¿Cómo asigno cartas a alguien?</span>{" "}
-                En la carpeta, abre "Opciones" → "Modo asignar consignatario",
-                toca las cartas que quieras y luego{" "}
-                <span className="font-semibold">"Asignar a…"</span>. Para
-                cambiar de color, renombrar o desligar a un consignatario,
-                usa "Opciones" → "Consignatarios". Las cartas sin asignar
-                cuentan como tuyas. Este panel es solo una vista previa —
-                para llevártelo usa PDF o CSV.
+                <span className="font-semibold">{tx("¿Cómo asigno cartas a alguien?", "How do I assign cards to someone?")}</span>{" "}
+                {tx(
+                  'En la carpeta, abre "Opciones" → "Modo asignar consignatario", toca las cartas que quieras y luego',
+                  "In the folder, open “Options” → “Assign consignor mode”, tap the cards you want and then"
+                )}{" "}
+                <span className="font-semibold">{tx('"Asignar a…"', "“Assign to…”")}</span>.{" "}
+                {tx(
+                  'Para cambiar de color, renombrar o desligar a un consignatario, usa "Opciones" → "Consignatarios". Las cartas sin asignar cuentan como tuyas. Este panel es solo una vista previa — para llevártelo usa PDF o CSV.',
+                  "To change a consignor's color, rename them or unassign them, use “Options” → “Consignors”. Unassigned cards count as yours. This panel is only a preview — to take it with you, use PDF or CSV."
+                )}
               </p>
             </div>
 
@@ -742,19 +774,19 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
                   <div className="flex flex-col gap-0.5 rounded-xl bg-oh-muted p-2.5">
                     <span className="font-semibold text-oh-subtle">Total</span>
                     <span className="font-oh-mono font-semibold tabular-nums text-oh-ink">
-                      {g.totalCards} cartas · {g.totalQuantity} unid.
+                      {tx(`${g.totalCards} cartas · ${g.totalQuantity} unid.`, `${g.totalCards} cards · ${g.totalQuantity} units`)}
                     </span>
                   </div>
                   <div className="flex flex-col gap-0.5 rounded-xl bg-oh-ok-soft p-2.5">
-                    <span className="font-semibold text-oh-ok">Vendido</span>
+                    <span className="font-semibold text-oh-ok">{tx("Vendido", "Sold")}</span>
                     <span className="font-oh-mono font-semibold tabular-nums text-oh-ink">
-                      {g.soldQuantity} unid. · {formatCurrency(g.soldValue)}
+                      {g.soldQuantity} {tx("unid.", "units")} · {formatCurrency(g.soldValue)}
                     </span>
                   </div>
                   <div className="flex flex-col gap-0.5 rounded-xl bg-oh-warn-soft p-2.5">
-                    <span className="font-semibold text-oh-warn">Disponible</span>
+                    <span className="font-semibold text-oh-warn">{tx("Disponible", "Available")}</span>
                     <span className="font-oh-mono font-semibold tabular-nums text-oh-ink">
-                      {g.availableQuantity} unid. · {formatCurrency(g.availableValue)}
+                      {g.availableQuantity} {tx("unid.", "units")} · {formatCurrency(g.availableValue)}
                     </span>
                   </div>
                 </div>
@@ -766,8 +798,8 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
                     className="oh-press mt-3 flex h-10 w-full items-center justify-center rounded-oh-control border border-oh-border bg-oh-surface text-[13px] font-semibold text-oh-ink hover:border-oh-ink/30 disabled:opacity-45"
                   >
                     {unassigningId === g.consignorId
-                      ? "Desligando…"
-                      : `Desligar todas sus cartas (${g.totalCards})`}
+                      ? tx("Desligando…", "Unassigning…")
+                      : tx(`Desligar todas sus cartas (${g.totalCards})`, `Unassign all their cards (${g.totalCards})`)}
                   </button>
                 )}
               </div>
@@ -775,21 +807,23 @@ const ConsignmentReportDrawer: React.FC<ConsignmentReportDrawerProps> = ({
 
             <div className="rounded-oh-card bg-oh-primary p-4 text-oh-on-primary">
               <div className="mb-2 flex items-baseline justify-between gap-3">
-                <p className="block font-oh-display text-xl">Total de la carpeta</p>
+                <p className="block font-oh-display text-xl">{tx("Total de la carpeta", "Folder total")}</p>
                 <p className="block font-oh-mono text-xl font-semibold tabular-nums">
                   {formatCurrency(data.grandTotal.totalValue)}
                 </p>
               </div>
               <div className="flex flex-col gap-1 font-oh-mono text-xs tabular-nums opacity-80">
-                <span>{data.grandTotal.totalCards} cartas</span>
-                <span>Vendido: {formatCurrency(data.grandTotal.soldValue)}</span>
-                <span>Disponible: {formatCurrency(data.grandTotal.availableValue)}</span>
+                <span>{tx(`${data.grandTotal.totalCards} cartas`, `${data.grandTotal.totalCards} cards`)}</span>
+                <span>{tx("Vendido", "Sold")}: {formatCurrency(data.grandTotal.soldValue)}</span>
+                <span>{tx("Disponible", "Available")}: {formatCurrency(data.grandTotal.availableValue)}</span>
               </div>
             </div>
 
             <p className="block pt-1 text-center text-xs text-oh-subtle">
-              "Vendido" usa el precio real de venta. "Disponible" es un
-              valor estimado (precio personalizado o market price).
+              {tx(
+                '"Vendido" usa el precio real de venta. "Disponible" es un valor estimado (precio personalizado o market price).',
+                "“Sold” uses the actual sale price. “Available” is an estimated value (custom price or market price)."
+              )}
             </p>
           </>
         )}

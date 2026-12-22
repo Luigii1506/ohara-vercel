@@ -10,6 +10,7 @@ import React, {
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CardWithCollectionData } from "@/types";
 import { CardTile, versionTag } from "@/components/card-list/CardTile";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { standardStatus } from "@/lib/cards/legality";
 import { smartPrefetch } from "@/lib/imageOptimization";
 
@@ -72,6 +73,7 @@ const VirtualizedCardGrid: React.FC<VirtualizedCardGridProps> = ({
   addingToCollection,
   onAddToCollection,
 }) => {
+  const { lang } = useI18n();
   const [containerWidth, setContainerWidth] = useState(0);
   const measureRef = useRef<HTMLDivElement>(null);
 
@@ -201,7 +203,7 @@ const VirtualizedCardGrid: React.FC<VirtualizedCardGridProps> = ({
           name={baseCard.name ?? card.name}
           code={baseCard.code}
           price={priceValue !== null ? priceText : null}
-          tag={card.id !== baseCard.id ? versionTag(card.alternateArt) : null}
+          tag={card.id !== baseCard.id ? versionTag(card.alternateArt, lang) : null}
           rarity={card.rarity || baseCard.rarity}
           block={baseCard.regulationMark}
           status={standardStatus(baseCard.code, baseCard.regulationMark)}
@@ -232,6 +234,7 @@ const VirtualizedCardGrid: React.FC<VirtualizedCardGridProps> = ({
       collectionCardIds,
       addingToCollection,
       onAddToCollection,
+      lang,
     ]
   );
 

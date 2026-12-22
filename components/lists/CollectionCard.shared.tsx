@@ -4,7 +4,9 @@ import { Eye, FolderOpen, Globe, Lock, LogOut, Pencil, Plus, Share2, Trash2, Use
 import type { ActionItem } from "@/components/oh";
 import { cn } from "@/lib/utils";
 import type { UserList } from "@/types";
-import { getListPurposeLabel } from "@/lib/lists/purpose";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { purposeLabelOf } from "@/components/lists/purposeText";
+import { roleLabelOf } from "@/components/lists/sharing/roleText";
 
 /**
  * Lo que comparten la tarjeta de carpeta de celular y la de escritorio (CollectionCard.tsx elige):
@@ -30,6 +32,7 @@ export interface CollectionCardProps {
 
 export function useCollectionCardModel(props: CollectionCardProps) {
   const { list, onAddCards, onEdit, onShare, onDelete, onShareAccess, onLeave, onPreview, formatCurrency } = props;
+  const { tx, lang } = useI18n();
   // Mía o compartida (lib/lists/access.ts): qué botones salen. El servidor lo vuelve a revisar.
   const role = list.access?.role ?? "OWNER";
   const isMine = role === "OWNER";
@@ -41,31 +44,31 @@ export function useCollectionCardModel(props: CollectionCardProps) {
   const value = hasValue ? formatCurrency(list.totalValue!, list.currency, list) : null;
 
   const items: ActionItem[] = [
-    { label: "Vista rápida", icon: <Eye className="h-[18px] w-[18px]" />, onSelect: () => onPreview(list) },
+    { label: tx("Vista rápida", "Quick view"), icon: <Eye className="h-[18px] w-[18px]" />, onSelect: () => onPreview(list) },
   ];
   if (canEditCards) {
-    items.push({ label: "Agregar cartas", icon: <Plus className="h-[18px] w-[18px]" />, onSelect: () => onAddCards(list) });
+    items.push({ label: tx("Agregar cartas", "Add cards"), icon: <Plus className="h-[18px] w-[18px]" />, onSelect: () => onAddCards(list) });
   }
   if (isMine && onShareAccess && !list.isCollection) {
     items.push({
-      label: "Dar acceso",
-      hint: "Invitar por correo",
+      label: tx("Dar acceso", "Give access"),
+      hint: tx("Invitar por correo", "Invite by email"),
       icon: <UserPlus className="h-[18px] w-[18px]" />,
       onSelect: () => onShareAccess(list),
     });
   }
   items.push({
-    label: "Copiar enlace",
-    hint: list.isPublic ? undefined : "Privada",
+    label: tx("Copiar enlace", "Copy link"),
+    hint: list.isPublic ? undefined : tx("Privada", "Private"),
     icon: <Share2 className="h-[18px] w-[18px]" />,
     onSelect: () => onShare(list),
   });
   if (canEditSettings) {
-    items.push({ label: "Editar", icon: <Pencil className="h-[18px] w-[18px]" />, onSelect: () => onEdit(list) });
+    items.push({ label: tx("Editar", "Edit"), icon: <Pencil className="h-[18px] w-[18px]" />, onSelect: () => onEdit(list) });
   }
   if (!isMine && onLeave && !list.masterSetCode) {
     items.push({
-      label: "Salir de la carpeta",
+      label: tx("Salir de la carpeta", "Leave folder"),
       tone: "danger",
       icon: <LogOut className="h-[18px] w-[18px]" />,
       onSelect: () => onLeave(list),
@@ -73,7 +76,7 @@ export function useCollectionCardModel(props: CollectionCardProps) {
   }
   if (isMine && list.isDeletable) {
     items.push({
-      label: "Eliminar",
+      label: tx("Eliminar", "Delete"),
       tone: "danger",
       icon: <Trash2 className="h-[18px] w-[18px]" />,
       onSelect: () => onDelete(list),
@@ -86,7 +89,8 @@ export function useCollectionCardModel(props: CollectionCardProps) {
     sharedBy,
     cardCount,
     value,
-    purposeLabel: getListPurposeLabel(list.purpose),
+    purposeLabel: purposeLabelOf(list.purpose, lang),
+    roleLabel: list.access ? roleLabelOf(list.access.role, lang, list.access.roleLabel) : undefined,
     items,
   };
 }
@@ -123,6 +127,7 @@ export function SharedByLine({
   roleLabel?: string;
   className?: string;
 }) {
+  const { tx } = useI18n();
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5 text-[13px] font-medium text-oh-gold-ink", className)}>
       {owner.image ? (
@@ -130,7 +135,7 @@ export function SharedByLine({
         <img src={owner.image} alt="" className="h-4 w-4 shrink-0 rounded-full object-cover" />
       ) : null}
       <span className="truncate">
-        de <b className="font-semibold">{owner.name.split(" ")[0]}</b>
+        {tx("de", "by")} <b className="font-semibold">{owner.name.split(" ")[0]}</b>
         {roleLabel ? ` · ${roleLabel}` : ""}
       </span>
     </span>

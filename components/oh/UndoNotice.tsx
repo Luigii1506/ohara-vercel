@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { Undo2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Aviso de abajo con «Deshacer» (dueño 2026-12-22: un toque a «Limpiar» sin querer no debe costar todos los filtros).
@@ -13,7 +14,7 @@ export function UndoNotice({
   notice,
   onUndo,
   onDismiss,
-  actionLabel = "Deshacer",
+  actionLabel: actionLabelProp,
   durationMs = 8000,
   className,
 }: {
@@ -26,6 +27,8 @@ export function UndoNotice({
   /** Para mover el aviso (p. ej. más arriba si hay otra barra flotante). */
   className?: string;
 }) {
+  const { tx } = useI18n();
+  const actionLabel = actionLabelProp ?? tx("Deshacer", "Undo");
   const id = notice?.id;
   useEffect(() => {
     if (id == null) return;
@@ -63,7 +66,7 @@ export function UndoNotice({
       <button
         type="button"
         onClick={onDismiss}
-        aria-label="Cerrar aviso"
+        aria-label={tx("Cerrar aviso", "Dismiss")}
         className="oh-press inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-oh-control text-oh-on-bar/70 outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-oh-gold"
       >
         <X className="h-4 w-4" aria-hidden />

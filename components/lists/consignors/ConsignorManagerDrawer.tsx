@@ -6,6 +6,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { EmptyState, ResponsiveModal, Skeleton } from "@/components/oh";
 import { toast } from "react-toastify";
 import { CONSIGNOR_COLOR_PALETTE } from "@/lib/consignors/colorPalette";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface ManagedConsignor {
   id: number;
@@ -45,21 +46,23 @@ const ColorPickerPopover = ({
   color: string | null;
   onPick: (color: string) => void;
   disabled?: boolean;
-}) => (
+}) => {
+  const { tx } = useI18n();
+  return (
   <Popover>
     <PopoverTrigger asChild disabled={disabled}>
       <button
         type="button"
         className="oh-press h-10 w-10 shrink-0 rounded-full border-[3px] border-oh-surface shadow-oh-xs ring-1 ring-oh-border transition-transform hover:scale-105 disabled:opacity-45"
         style={{ backgroundColor: color || "#94a3b8" }}
-        title="Cambiar color"
+        title={tx("Cambiar color", "Change color")}
       />
     </PopoverTrigger>
     <PopoverContent
       align="start"
       className="w-60 rounded-oh-card border-oh-border bg-oh-raised p-3.5 font-oh-sans text-oh-ink shadow-oh-pop"
     >
-      <p className="block mb-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">Elegir color</p>
+      <p className="block mb-2.5 text-xs font-semibold uppercase tracking-[0.12em] text-oh-subtle">{tx("Elegir color", "Pick a color")}</p>
       <div className="grid grid-cols-4 gap-3">
         {CONSIGNOR_COLOR_PALETTE.map((paletteColor) => (
           <button
@@ -79,7 +82,8 @@ const ColorPickerPopover = ({
       </div>
     </PopoverContent>
   </Popover>
-);
+  );
+};
 
 // Panel de gestión de consignatarios: a diferencia del reporte (que es solo
 // preview + descarga) y del picker de asignación (que solo resuelve "a
@@ -96,6 +100,7 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
   onConsignorUpdated,
   onConsignorClearedFromFolder,
 }) => {
+  const { tx } = useI18n();
   const [loading, setLoading] = useState(false);
   const [consignors, setConsignors] = useState<ManagedConsignor[]>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -120,11 +125,11 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
         }));
       setConsignors(managed);
     } catch {
-      toast.error("Error al cargar consignatarios");
+      toast.error(tx("Error al cargar consignatarios", "Couldn't load consignors"));
     } finally {
       setLoading(false);
     }
-  }, [listId]);
+  }, [listId, tx]);
 
   useEffect(() => {
     if (isOpen) fetchAll();
@@ -142,7 +147,7 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
           body: JSON.stringify({ name }),
         });
         const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error || "Error al renombrar");
+        if (!res.ok) throw new Error(body.error || tx("Error al renombrar", "Couldn't rename"));
         setConsignors((prev) =>
           prev
             .map((c) => (c.id === id ? { ...c, name } : c))
@@ -151,14 +156,14 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
         setEditingId(null);
         const color = consignors.find((c) => c.id === id)?.color ?? null;
         onConsignorUpdated?.({ id, name, color });
-        toast.success("Renombrado");
+        toast.success(tx("Renombrado", "Renamed"));
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Error al renombrar");
+        toast.error(error instanceof Error ? error.message : tx("Error al renombrar", "Couldn't rename"));
       } finally {
         setBusyId(null);
       }
     },
-    [editingName, consignors, onConsignorUpdated]
+    [editingName, consignors, onConsignorUpdated, tx]
   );
 
   const handleColorChange = useCallback(
@@ -171,24 +176,27 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
           body: JSON.stringify({ color }),
         });
         const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error || "Error al cambiar el color");
+        if (!res.ok) throw new Error(body.error || tx("Error al cambiar el color", "Couldn't change the color"));
         setConsignors((prev) => prev.map((c) => (c.id === id ? { ...c, color } : c)));
         const name = consignors.find((c) => c.id === id)?.name ?? "";
         onConsignorUpdated?.({ id, name, color });
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Error al cambiar el color");
+        toast.error(error instanceof Error ? error.message : tx("Error al cambiar el color", "Couldn't change the color"));
       } finally {
         setBusyId(null);
       }
     },
-    [consignors, onConsignorUpdated]
+    [consignors, onConsignorUpdated, tx]
   );
 
   const handleRemoveFromFolder = useCallback(
     async (id: number, name: string) => {
       if (
         !window.confirm(
-          `¿Quitar a "${name}" de TODAS sus cartas en esta carpeta? Las cartas no se borran, solo vuelven a contar como tuyas.`
+          tx(
+            `¿Quitar a "${name}" de TODAS sus cartas en esta carpeta? Las cartas no se borran, solo vuelven a contar como tuyas.`,
+            `Remove “${name}” from ALL their cards in this folder? The cards aren't deleted, they just count as yours again.`
+          )
         )
       )
         return;
@@ -198,41 +206,44 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
           method: "PUT",
         });
         const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error || "Error al deslindar");
+        if (!res.ok) throw new Error(body.error || tx("Error al deslindar", "Couldn't unassign"));
         setConsignors((prev) => prev.filter((c) => c.id !== id));
         onConsignorClearedFromFolder?.(id);
-        toast.success(`${body.updated ?? 0} carta(s) desligadas de ${name}`);
+        toast.success(tx(`${body.updated ?? 0} carta(s) desligadas de ${name}`, `${body.updated ?? 0} card(s) unassigned from ${name}`));
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Error al deslindar");
+        toast.error(error instanceof Error ? error.message : tx("Error al deslindar", "Couldn't unassign"));
       } finally {
         setBusyId(null);
       }
     },
-    [listId, onConsignorClearedFromFolder]
+    [listId, onConsignorClearedFromFolder, tx]
   );
 
   const handleDelete = useCallback(
     async (id: number, name: string) => {
       if (
         !window.confirm(
-          `¿Eliminar a "${name}" por completo? Sus cartas en TODAS tus carpetas quedarán sin asignar (vuelven a ser tuyas).`
+          tx(
+            `¿Eliminar a "${name}" por completo? Sus cartas en TODAS tus carpetas quedarán sin asignar (vuelven a ser tuyas).`,
+            `Delete “${name}” completely? Their cards in ALL your folders will be unassigned (they go back to being yours).`
+          )
         )
       )
         return;
       setBusyId(id);
       try {
         const res = await fetch(`/api/consignors/${id}`, { method: "DELETE" });
-        if (!res.ok) throw new Error("Error al eliminar");
+        if (!res.ok) throw new Error(tx("Error al eliminar", "Couldn't delete"));
         setConsignors((prev) => prev.filter((c) => c.id !== id));
         onConsignorClearedFromFolder?.(id);
-        toast.success("Consignatario eliminado");
+        toast.success(tx("Consignatario eliminado", "Consignor deleted"));
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Error al eliminar");
+        toast.error(error instanceof Error ? error.message : tx("Error al eliminar", "Couldn't delete"));
       } finally {
         setBusyId(null);
       }
     },
-    [onConsignorClearedFromFolder]
+    [onConsignorClearedFromFolder, tx]
   );
 
   return (
@@ -241,8 +252,8 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title="Consignatarios"
-      description="Colores, totales y gestión en esta carpeta"
+      title={tx("Consignatarios", "Consignors")}
+      description={tx("Colores, totales y gestión en esta carpeta", "Colors, totals and management in this folder")}
       size="md"
     >
       <div className="flex flex-col gap-2.5">
@@ -255,8 +266,11 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
         ) : consignors.length === 0 ? (
           <EmptyState
             icon={<Users className="h-6 w-6" aria-hidden />}
-            title="Nadie tiene cartas aquí"
-            description='Nadie tiene cartas asignadas en esta carpeta todavía. Usa "Modo asignar consignatario" para asignarles alguna.'
+            title={tx("Nadie tiene cartas aquí", "No one has cards here")}
+            description={tx(
+              'Nadie tiene cartas asignadas en esta carpeta todavía. Usa "Modo asignar consignatario" para asignarles alguna.',
+              "No one has cards assigned in this folder yet. Use “Assign consignor mode” to assign some."
+            )}
             className="py-10"
           />
         ) : (
@@ -306,8 +320,8 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
                         setEditingName(c.name);
                       }}
                       className="oh-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
-                      title="Renombrar"
-                      aria-label={`Renombrar a ${c.name}`}
+                      title={tx("Renombrar", "Rename")}
+                      aria-label={tx(`Renombrar a ${c.name}`, `Rename ${c.name}`)}
                     >
                       <Pencil className="h-4 w-4" aria-hidden />
                     </button>
@@ -319,17 +333,17 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
                   onClick={() => handleDelete(c.id, c.name)}
                   disabled={busyId === c.id}
                   className="oh-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live disabled:opacity-45"
-                  title="Eliminar consignatario"
-                  aria-label={`Eliminar a ${c.name}`}
+                  title={tx("Eliminar consignatario", "Delete consignor")}
+                  aria-label={tx(`Eliminar a ${c.name}`, `Delete ${c.name}`)}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </button>
               </div>
 
               <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 font-oh-mono text-xs tabular-nums text-oh-subtle">
-                <span>{c.totalCards} carta(s)</span>
-                <span>{c.totalQuantity} unid.</span>
-                <span className="text-oh-gold-ink">{formatCurrency(c.totalValue)} en esta carpeta</span>
+                <span>{tx(`${c.totalCards} carta(s)`, `${c.totalCards} card(s)`)}</span>
+                <span>{tx(`${c.totalQuantity} unid.`, `${c.totalQuantity} units`)}</span>
+                <span className="text-oh-gold-ink">{tx(`${formatCurrency(c.totalValue)} en esta carpeta`, `${formatCurrency(c.totalValue)} in this folder`)}</span>
               </p>
 
               <button
@@ -339,7 +353,7 @@ const ConsignorManagerDrawer: React.FC<ConsignorManagerDrawerProps> = ({
                 className="oh-press mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-oh-control border border-oh-border bg-oh-surface text-[13px] font-semibold text-oh-ink hover:border-oh-ink/30 disabled:opacity-45"
               >
                 <UserX className="h-4 w-4" aria-hidden />
-                {busyId === c.id ? "Quitando…" : `Quitar de esta carpeta (${c.totalCards})`}
+                {busyId === c.id ? tx("Quitando…", "Removing…") : tx(`Quitar de esta carpeta (${c.totalCards})`, `Remove from this folder (${c.totalCards})`)}
               </button>
             </div>
           ))

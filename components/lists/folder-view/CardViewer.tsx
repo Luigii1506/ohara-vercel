@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
 import { Eyebrow, Price, ResponsiveModal, useIsDesktop } from "@/components/oh";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { CardStatusBadges, type CardSaleState } from "./CardStatusBadges";
 
 /**
@@ -33,6 +34,7 @@ export function CardViewer({
   children?: React.ReactNode;
 }) {
   const desktop = useIsDesktop();
+  const { tx } = useI18n();
 
   const details = (
     <div className="flex min-w-0 flex-col gap-4">
@@ -43,7 +45,7 @@ export function CardViewer({
 
       {priceLabel ? (
         <div className="flex flex-col gap-1">
-          <Eyebrow>Precio</Eyebrow>
+          <Eyebrow>{tx("Precio", "Price")}</Eyebrow>
           <Price className="text-[28px] leading-none md:text-[32px]">{priceLabel}</Price>
         </div>
       ) : null}
@@ -56,7 +58,7 @@ export function CardViewer({
           className="oh-press inline-flex h-11 items-center gap-2 self-start rounded-oh-control border border-oh-border bg-oh-surface px-4 text-sm font-semibold text-oh-ink hover:border-oh-ink/30"
         >
           <TcgplayerLogo className="h-4 w-auto" />
-          Ver en TCGplayer
+          {tx("Ver en TCGplayer", "View on TCGplayer")}
           <ExternalLink className="h-3.5 w-3.5 text-oh-subtle" aria-hidden />
         </a>
       ) : null}

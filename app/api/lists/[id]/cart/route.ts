@@ -7,6 +7,8 @@ import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { CLAIMS_ADMIN_ONLY, ClaimError, claimsAllowedFor, hashGuestKey, type ClaimViewer } from "@/lib/lists/claims";
 import { checkoutCart } from "@/lib/lists/checkout";
 import { FxUnavailableError } from "@/lib/fx/usdMxn";
+import { langFromRequest } from "@/lib/i18n/server";
+import { buyerMessage } from "@/app/api/lists/buyerMessages";
 
 /**
  * Carrito de una carpeta de venta (con o sin cuenta): pagar al momento.
@@ -20,6 +22,7 @@ import { FxUnavailableError } from "@/lib/fx/usdMxn";
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+  const lang = langFromRequest(request);
   try {
     const listId = Number(params.id);
     if (!Number.isInteger(listId) || listId <= 0) throw new ClaimError("ID de carpeta inválido", 400);
@@ -46,9 +49,9 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
   } catch (error) {
     if (error instanceof ClaimError || error instanceof FxUnavailableError) {
       const status = error instanceof ClaimError ? error.status : 503;
-      return NextResponse.json({ error: error.message }, { status, headers: NO_STORE });
+      return NextResponse.json({ error: buyerMessage(lang, error.message) }, { status, headers: NO_STORE });
     }
     console.error("[list-cart]", error);
-    return NextResponse.json({ error: "Error del servidor" }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ error: buyerMessage(lang, "Error del servidor") }, { status: 500, headers: NO_STORE });
   }
 }

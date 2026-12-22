@@ -4,6 +4,7 @@ import React from "react";
 import { Eye, Minus, Plus } from "lucide-react";
 import LazyImage from "@/components/LazyImage";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Mosaico del catálogo de proxies (Noir & Oro, F4). Misma forma en celular y escritorio:
@@ -39,12 +40,16 @@ export const ProxyTile = React.memo(function ProxyTile({
   onPreview: () => void;
 }) {
   const selected = quantity > 0;
+  const { tx } = useI18n();
   return (
     <div
       role="button"
       tabIndex={0}
       aria-pressed={selected}
-      aria-label={`${name}${code ? ` · ${code}` : ""}${selected ? ` · ${quantity} en tu hoja` : ""}. Sumar una copia`}
+      aria-label={tx(
+        `${name}${code ? ` · ${code}` : ""}${selected ? ` · ${quantity} en tu hoja` : ""}. Sumar una copia`,
+        `${name}${code ? ` · ${code}` : ""}${selected ? ` · ${quantity} in your sheet` : ""}. Add a copy`,
+      )}
       onClick={onAdd}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -78,7 +83,11 @@ export const ProxyTile = React.memo(function ProxyTile({
                 event.stopPropagation();
                 onDecrement();
               }}
-              aria-label={quantity <= 1 ? `Quitar ${name}` : `Una copia menos de ${name}`}
+              aria-label={
+                quantity <= 1
+                  ? tx(`Quitar ${name}`, `Remove ${name}`)
+                  : tx(`Una copia menos de ${name}`, `One less copy of ${name}`)
+              }
               className="absolute bottom-0 left-0 z-10 flex h-11 w-11 items-end justify-start p-1.5 outline-none animate-in fade-in duration-200 motion-reduce:animate-none"
             >
               <span className="oh-press flex h-8 w-8 items-center justify-center rounded-oh-control border border-oh-border-strong bg-oh-surface text-oh-heading shadow-oh-card hover:bg-oh-muted">
@@ -106,7 +115,7 @@ export const ProxyTile = React.memo(function ProxyTile({
           event.stopPropagation();
           onPreview();
         }}
-        aria-label={`Ver ${name} en grande`}
+        aria-label={tx(`Ver ${name} en grande`, `View ${name} larger`)}
         className={cn("absolute left-0 top-0 z-10 flex h-11 w-11 items-start justify-start p-1.5 outline-none", HOVER_ONLY)}
       >
         <span className="flex h-7 w-7 items-center justify-center rounded-oh-control bg-black/60 text-white transition-colors hover:bg-black/80">

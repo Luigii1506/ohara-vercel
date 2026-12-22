@@ -6,6 +6,7 @@ import { CardGrid } from "./CardGrid";
 import { FolderTab } from "./FolderTab";
 import { GridCard, FolderDimensions } from "./types";
 import { QRCodeCanvas } from "qrcode.react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface FolderPageProps {
   pageNumber: number;
@@ -108,6 +109,7 @@ export const FolderPage: React.FC<FolderPageProps> = ({
   exchangeRate,
   onRemoveBackcard,
 }) => {
+  const { tx } = useI18n();
   return (
     <div
       className="relative rounded-lg  h-full flex flex-col"
@@ -148,7 +150,7 @@ export const FolderPage: React.FC<FolderPageProps> = ({
               </div>
               {typeof cardCount === "number" && (
                 <div className="mt-1 font-oh-mono text-sm tabular-nums text-white/70">
-                  {cardCount} cartas
+                  {cardCount} {tx("cartas", "cards")}
                 </div>
               )}
               {totalValueLabel && (

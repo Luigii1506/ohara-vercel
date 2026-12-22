@@ -4,6 +4,7 @@ import { useState, useCallback, useEffect } from "react";
 import { X, Check, Printer, FileDown } from "lucide-react";
 import { showSuccessToast, showErrorToast } from "@/lib/toastify";
 import { Button, ResponsiveModal } from "@/components/oh";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 // Declare jsPDF type for window
 declare global {
@@ -70,6 +71,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
   deckName = "deck",
 }) => {
   const [status, setStatus] = useState<ProxiesStatus>("idle");
+  const { tx } = useI18n();
   const [progress, setProgress] = useState({ current: 0, total: 0, message: "" });
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -156,12 +158,12 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
     );
 
     if (expandedCards.length === 0) {
-      showErrorToast("No hay cartas para imprimir");
+      showErrorToast(tx("No hay cartas para imprimir", "There are no cards to print"));
       return;
     }
 
     setStatus("loading");
-    setProgress({ current: 0, total: expandedCards.length, message: "Cargando jsPDF..." });
+    setProgress({ current: 0, total: expandedCards.length, message: tx("Cargando jsPDF...", "Loading jsPDF...") });
 
     try {
       // Load jsPDF if not already loaded
@@ -177,7 +179,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
 
       const { jsPDF } = window.jspdf;
 
-      setProgress({ current: 0, total: expandedCards.length, message: "Cargando imágenes..." });
+      setProgress({ current: 0, total: expandedCards.length, message: tx("Cargando imágenes...", "Loading images...") });
 
       // Load all images
       const imageCache = new Map<number, string>();
@@ -197,11 +199,14 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
         setProgress({
           current: i + 1,
           total: expandedCards.length,
-          message: `Cargando imágenes... ${i + 1}/${expandedCards.length}`,
+          message: tx(
+            `Cargando imágenes... ${i + 1}/${expandedCards.length}`,
+            `Loading images... ${i + 1}/${expandedCards.length}`,
+          ),
         });
       }
 
-      setProgress({ current: expandedCards.length, total: expandedCards.length, message: "Generando PDF..." });
+      setProgress({ current: expandedCards.length, total: expandedCards.length, message: tx("Generando PDF...", "Creating PDF...") });
 
       // Create PDF
       const pdf = new jsPDF({
@@ -232,7 +237,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
 
         pdf.setFontSize(10);
         pdf.setTextColor(100, 100, 100);
-        const text = card.name || `Carta ${globalIndex + 1}`;
+        const text = card.name || tx(`Carta ${globalIndex + 1}`, `Card ${globalIndex + 1}`);
         const lines = pdf.splitTextToSize(text, cardWidth - 10);
         pdf.text(lines, x + cardWidth / 2, y + cardHeight / 2 - lines.length * 2, { align: "center" });
 
@@ -244,7 +249,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
 
         pdf.setFontSize(7);
         pdf.setTextColor(200, 100, 100);
-        pdf.text("Error al cargar", x + cardWidth / 2, y + cardHeight - 5, { align: "center" });
+        pdf.text(tx("Error al cargar", "Failed to load"), x + cardWidth / 2, y + cardHeight - 5, { align: "center" });
       };
 
       for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
@@ -285,15 +290,15 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
       setPdfBlob(blob);
       setPdfUrl(url);
       setStatus("ready");
-      setProgress({ current: expandedCards.length, total: expandedCards.length, message: "PDF listo!" });
+      setProgress({ current: expandedCards.length, total: expandedCards.length, message: tx("PDF listo!", "PDF ready!") });
 
     } catch (error) {
       console.error("Error generating PDF:", error);
       setStatus("error");
-      setProgress({ current: 0, total: 0, message: "Error al generar el PDF" });
-      showErrorToast("Error al generar el PDF. Inténtalo de nuevo.");
+      setProgress({ current: 0, total: 0, message: tx("Error al generar el PDF", "Error creating the PDF") });
+      showErrorToast(tx("Error al generar el PDF. Inténtalo de nuevo.", "Error creating the PDF. Please try again."));
     }
-  }, [cards, loadImageWithProxy]);
+  }, [cards, loadImageWithProxy, tx]);
 
   // Download PDF
   const downloadPDF = useCallback(() => {
@@ -305,8 +310,8 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showSuccessToast("PDF descargado!");
-  }, [pdfBlob, deckName]);
+    showSuccessToast(tx("PDF descargado!", "PDF downloaded!"));
+  }, [pdfBlob, deckName, tx]);
 
   // Print PDF
   const printPDF = useCallback(() => {
@@ -358,13 +363,13 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
       {/* Datos del mazo */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-oh-control bg-oh-muted px-3">
-          <span className="text-xs font-semibold text-oh-subtle">Mazo</span>
+          <span className="text-xs font-semibold text-oh-subtle">{tx("Mazo", "Deck")}</span>
           <span className="max-w-[180px] truncate text-[13px] font-semibold text-oh-ink sm:max-w-none">
             {deckName}
           </span>
         </span>
         <span className="inline-flex h-8 items-center gap-1.5 rounded-oh-control bg-oh-muted px-3">
-          <span className="text-xs font-semibold text-oh-subtle">Cartas</span>
+          <span className="text-xs font-semibold text-oh-subtle">{tx("Cartas", "Cards")}</span>
           <span className="font-oh-mono text-[13px] font-semibold tabular-nums text-oh-ink">
             {totalCards}
           </span>
@@ -375,13 +380,16 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
       {status === "idle" && (
         <div className="oh-rise py-6 text-center">
           {iconBubble("gold", <Printer className="h-7 w-7" aria-hidden />)}
-          <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">PDF de proxies</h3>
+          <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">{tx("PDF de proxies", "Proxy PDF")}</h3>
           <p className="block mx-auto mb-6 max-w-xs text-[15px] leading-relaxed text-oh-subtle">
-            Genera un PDF con todas las cartas listas para imprimir como proxies.
+            {tx(
+              "Genera un PDF con todas las cartas listas para imprimir como proxies.",
+              "Create a PDF with all the cards ready to print as proxies.",
+            )}
           </p>
           <Button onClick={generatePDF} size="lg" block>
             <FileDown className="h-5 w-5" aria-hidden />
-            Generar PDF ({totalCards} cartas)
+            {tx(`Generar PDF (${totalCards} cartas)`, `Create PDF (${totalCards} cards)`)}
           </Button>
         </div>
       )}
@@ -396,7 +404,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
               style={{ borderTopColor: "transparent", borderRightColor: "transparent" }}
             />
           </div>
-          <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">Generando PDF…</h3>
+          <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">{tx("Generando PDF…", "Creating PDF…")}</h3>
           <p className="block mb-4 text-[15px] text-oh-subtle">{progress.message}</p>
           {progress.total > 0 && (
             <div className="mx-auto max-w-xs">
@@ -426,7 +434,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
                 id="pdf-preview-iframe"
                 src={pdfUrl}
                 className="h-[400px] w-full"
-                title="Vista previa del PDF"
+                title={tx("Vista previa del PDF", "PDF preview")}
               />
             </div>
           )}
@@ -435,9 +443,12 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
           {isMobile && (
             <div className="py-4">
               {iconBubble("ok", <Check className="h-7 w-7" aria-hidden />)}
-              <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">¡PDF listo!</h3>
+              <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">{tx("¡PDF listo!", "PDF ready!")}</h3>
               <p className="block mb-6 text-[15px] text-oh-subtle">
-                Tu PDF está listo. Descárgalo o imprímelo directamente.
+                {tx(
+                  "Tu PDF está listo. Descárgalo o imprímelo directamente.",
+                  "Your PDF is ready. Download it or print it directly.",
+                )}
               </p>
             </div>
           )}
@@ -447,7 +458,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
             {!isMobile && (
               <Button onClick={printPDF} size="lg" block className="md:flex-1">
                 <Printer className="h-5 w-5" aria-hidden />
-                Imprimir PDF
+                {tx("Imprimir PDF", "Print PDF")}
               </Button>
             )}
 
@@ -459,20 +470,20 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
               className="md:flex-1"
             >
               <FileDown className="h-5 w-5" aria-hidden />
-              Descargar PDF
+              {tx("Descargar PDF", "Download PDF")}
             </Button>
 
             {/* Celular: imprimir después */}
             {isMobile && (
               <Button onClick={printPDF} size="lg" block variant="secondary">
                 <Printer className="h-5 w-5" aria-hidden />
-                Imprimir
+                {tx("Imprimir", "Print")}
               </Button>
             )}
           </div>
 
           <Button onClick={resetState} variant="ghost" block className="mt-2 text-oh-subtle">
-            Generar de nuevo
+            {tx("Generar de nuevo", "Create again")}
           </Button>
         </div>
       )}
@@ -481,12 +492,12 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
       {status === "error" && (
         <div className="oh-rise py-6 text-center">
           {iconBubble("live", <X className="h-7 w-7" aria-hidden />)}
-          <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">Algo salió mal</h3>
+          <h3 className="mb-1.5 font-oh-display text-2xl text-oh-ink">{tx("Algo salió mal", "Something went wrong")}</h3>
           <p className="block mb-6 text-[15px] text-oh-subtle">
-            Hubo un error al generar el PDF. Inténtalo de nuevo.
+            {tx("Hubo un error al generar el PDF. Inténtalo de nuevo.", "There was an error creating the PDF. Please try again.")}
           </p>
           <Button onClick={generatePDF} size="lg" block>
-            Reintentar
+            {tx("Reintentar", "Retry")}
           </Button>
         </div>
       )}
@@ -500,7 +511,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
       onOpenChange={(open) => {
         if (!open && !isLoading) handleClose();
       }}
-      title="Generar proxies"
+      title={tx("Generar proxies", "Create proxies")}
       size="lg"
     >
       {content}

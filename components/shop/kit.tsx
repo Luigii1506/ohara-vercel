@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { ArrowRight, CircleHelp, Gift, Inbox, Lightbulb, Lock, Search, ShoppingBag, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BackLink, Button, Dialog, DisplayTitle, PageBand, PageHeader, Segmented, Sheet, StatCard, useIsDesktop } from "@/components/oh";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Kit de la tienda pública: /tienda, /mystery, /compras, /intercambios y /envio.
@@ -89,7 +90,8 @@ export function ShopShell({ children, className = "" }: { children: ReactNode; c
 
 /** Link «← Tienda» para regresar al centro de todo (el `BackLink` de toda la web). */
 export function BackToShop({ className = "", onBar = false }: { className?: string; onBar?: boolean }) {
-  return <BackLink href="/tienda" label="Tienda" onBar={onBar} className={className} />;
+  const { tx } = useI18n();
+  return <BackLink href="/tienda" label={tx("Tienda", "Shop")} onBar={onBar} className={className} />;
 }
 
 /**
@@ -244,6 +246,7 @@ export function ShopSkeleton({ className = "" }: { className?: string }) {
 
 /** Aviso de «necesitas cuenta» (Intercambios, etc.). */
 export function LoginGate({ callbackUrl, title, text }: { callbackUrl: string; title: string; text: ReactNode }) {
+  const { tx } = useI18n();
   return (
     <StickerPanel className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-9 text-center md:px-8">
       <span className="flex h-14 w-14 items-center justify-center rounded-oh-card bg-oh-gold-soft text-oh-gold-ink" aria-hidden>
@@ -256,23 +259,26 @@ export function LoginGate({ callbackUrl, title, text }: { callbackUrl: string; t
         <div className="text-[15px] leading-relaxed text-oh-subtle">{text}</div>
       </div>
       <Link href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`} className={cn(btnInk, "h-12 w-full")}>
-        Iniciar sesión
+        {tx("Iniciar sesión", "Sign in")}
         <ArrowRight className="h-4 w-4" aria-hidden />
       </Link>
-      <p className="block text-xs text-oh-subtle">Con Google o Discord. Es gratis y toma 10 segundos.</p>
+      <p className="block text-xs text-oh-subtle">
+        {tx("Con Google o Discord. Es gratis y toma 10 segundos.", "With Google or Discord. It's free and takes 10 seconds.")}
+      </p>
     </StickerPanel>
   );
 }
 
 /** Pastilla «Necesitas cuenta». */
 export function NeedsLogin({ loggedIn }: { loggedIn: boolean }) {
+  const { tx } = useI18n();
   // Con sesión no se enseña nada (dueño 2026-12-19: «Ya entraste» sobraba).
   if (loggedIn) return null;
   return (
     // Va como `meta` del encabezado: la pastilla la pone `PageMeta` (sin pastilla dentro de otra).
     <>
       <Lock className="h-3.5 w-3.5" aria-hidden />
-      Necesitas cuenta
+      {tx("Necesitas cuenta", "Account needed")}
     </>
   );
 }
@@ -310,7 +316,7 @@ const LEGACY_TONE: Record<string, HelpTone> = {
 export function HelpButton({
   onClick,
   label,
-  text = "¿Cómo funciona?",
+  text: textProp,
   tone = "default",
   className,
 }: {
@@ -320,6 +326,8 @@ export function HelpButton({
   tone?: "default" | "onPrimary";
   className?: string;
 }) {
+  const { tx } = useI18n();
+  const text = textProp ?? tx("¿Cómo funciona?", "How it works");
   const onPrimary = tone === "onPrimary";
   return (
     <button
@@ -347,6 +355,7 @@ export function HelpButton({
 
 /** Ventana de ayuda: hoja desde abajo en celular, diálogo al centro en escritorio. */
 export function HelpSheet({ content, onClose }: { content: HelpContent; onClose: () => void }) {
+  const { tx } = useI18n();
   const desktop = useIsDesktop();
   // Se monta al abrir: espera un cuadro para saber si es escritorio (sin pintar primero la hoja de celular).
   const [ready, setReady] = useState(false);
@@ -362,7 +371,7 @@ export function HelpSheet({ content, onClose }: { content: HelpContent; onClose:
       description={content.intro}
       footer={
         <Button block size="lg" onClick={onClose}>
-          ¡Entendido!
+          {tx("¡Entendido!", "Got it!")}
         </Button>
       }
     >
@@ -379,7 +388,7 @@ export function HelpSheet({ content, onClose }: { content: HelpContent; onClose:
 
       {content.terms?.length ? (
         <div className="mt-6 flex flex-col gap-2.5 rounded-oh-card bg-oh-muted p-4">
-          <p className="block text-xs font-semibold uppercase tracking-[0.14em] text-oh-subtle">Lo que vas a ver</p>
+          <p className="block text-xs font-semibold uppercase tracking-[0.14em] text-oh-subtle">{tx("Lo que vas a ver", "What you'll see")}</p>
           {content.terms.map((term) => {
             const tone = term.tone ?? LEGACY_TONE[(term.color ?? "").toLowerCase()] ?? "neutral";
             return (
@@ -414,6 +423,7 @@ export function HelpSheet({ content, onClose }: { content: HelpContent; onClose:
 }
 
 export function SheetClose({ onClose, autoFocus = true }: { onClose: () => void; autoFocus?: boolean }) {
+  const { tx } = useI18n();
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (autoFocus) ref.current?.focus();
@@ -424,7 +434,7 @@ export function SheetClose({ onClose, autoFocus = true }: { onClose: () => void;
       type="button"
       onClick={onClose}
       className="oh-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-oh-muted text-oh-ink outline-none hover:bg-oh-border focus-visible:ring-2 focus-visible:ring-oh-gold"
-      aria-label="Cerrar"
+      aria-label={tx("Cerrar", "Close")}
     >
       <X className="h-[18px] w-[18px]" aria-hidden />
     </button>
@@ -451,6 +461,7 @@ export function ShopSheet({
   accent?: string;
   panelClassName?: string;
 }) {
+  const { tx } = useI18n();
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -497,7 +508,7 @@ export function ShopSheet({
         type="button"
         className="shop-fade absolute inset-0 bg-black/45 backdrop-blur-[3px]"
         onClick={onClose}
-        aria-label="Cerrar"
+        aria-label={tx("Cerrar", "Close")}
         tabIndex={-1}
       />
       <div

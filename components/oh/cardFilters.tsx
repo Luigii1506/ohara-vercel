@@ -176,6 +176,67 @@ export function clearCardFilters(f: CardFilterValues) {
   f.setStandardLegalOnly?.(false);
 }
 
+/** Foto de los filtros (para «Deshacer» después de «Limpiar»). */
+export type CardFilterSnapshot = {
+  colors: string[];
+  colorsAll: boolean;
+  rarities: string[];
+  categories: string[];
+  counter: string;
+  trigger: string;
+  effects: string[];
+  types: string[];
+  sets: string[];
+  costs: string[];
+  power: string[];
+  attributes: string[];
+  altArts: string[];
+  codes: string[];
+  blocks: string[];
+  legal: boolean;
+};
+
+export function snapshotCardFilters(f: CardFilterValues): CardFilterSnapshot {
+  return {
+    colors: f.selectedColors,
+    colorsAll: f.colorsAll ?? false,
+    rarities: f.selectedRarities,
+    categories: f.selectedCategories,
+    counter: f.selectedCounter,
+    trigger: f.selectedTrigger,
+    effects: f.selectedEffects,
+    types: f.selectedTypes,
+    sets: f.selectedSets,
+    costs: f.selectedCosts,
+    power: f.selectedPower,
+    attributes: f.selectedAttributes,
+    altArts: f.selectedAltArts,
+    codes: f.selectedCodes,
+    blocks: f.selectedBlocks ?? [],
+    legal: f.standardLegalOnly ?? false,
+  };
+}
+
+/** Regresa los filtros a como estaban en la foto. */
+export function restoreCardFilters(f: CardFilterValues, s: CardFilterSnapshot) {
+  f.setSelectedColors(s.colors);
+  f.setColorsAll?.(s.colorsAll);
+  f.setSelectedRarities(s.rarities);
+  f.setSelectedCategories(s.categories);
+  f.setSelectedCounter(s.counter);
+  f.setSelectedTrigger(s.trigger);
+  f.setSelectedEffects(s.effects);
+  f.setSelectedTypes(s.types);
+  f.setSelectedSets(s.sets);
+  f.setSelectedCosts(s.costs);
+  f.setSelectedPower(s.power);
+  f.setSelectedAttributes(s.attributes);
+  f.setSelectedAltArts(s.altArts);
+  f.setSelectedCodes(s.codes);
+  f.setSelectedBlocks?.(s.blocks);
+  f.setStandardLegalOnly?.(s.legal);
+}
+
 /** Las pastillas de lo que está filtrado (cada una con su ×), para `ActiveFilterChips`. */
 export function cardFilterChips(
   f: CardFilterValues,

@@ -1652,7 +1652,10 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   «Filtros» cambia según lo que se ve: arriba (filtros rápidos a la vista) abre «Más filtros» = solo los secundarios; ya
   abajo abre TODOS (y su número cuenta todos menos «Solo legales»). Abajo flota `CardsMobileBar` (marina, encima de las
   pestañas `--oh-tabbar-h`): Limpiar (todo; apagado si no hay nada) · Solo base · Legales (dorados cuando filtran) ·
-  Subir. Cambiar un filtro regresa la lista arriba. El botón de subir (FAB) queda solo en escritorio.
+  Subir. Cambiar un filtro regresa la lista arriba. El botón de subir (FAB) queda solo en escritorio. **«Limpiar» con
+  «Deshacer»** (dueño 2026-12-22; barra de abajo y ✕ de los filtros rápidos): antes de borrar se guarda la foto
+  (`snapshotCardFilters` / `restoreCardFilters` de `cardFilters.tsx`) y sale `UndoNotice` (`components/oh/UndoNotice.tsx`,
+  la pieza estándar de «Deshacer» en la web pública) 8 s; se va también en cuanto se cambia otro filtro.
 - **Filtros de cartas** (`components/oh/cardFilters.tsx`): `CardFiltersPanel` + `CardQuickFilters` + `useCardQuick` + `cardFilterChips` +
   `countCardFilters`/`clearCardFilters`. Lo usan /card-list, /proxies e /intercambios; lo propio de la página
   («Solo cartas base», precio Market/Median) entra con `before`. `FiltersSidebar`/`MobileFiltersDrawer`

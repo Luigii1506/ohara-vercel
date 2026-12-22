@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   BookOpen,
+  Tag,
   Camera,
   Copy,
   Eye,
@@ -58,6 +59,7 @@ import { FolderHeader, type FolderView, type FolderViewOption } from "@/componen
 import { CardTile } from "@/components/lists/folder-view/CardTile";
 import { CardViewer } from "@/components/lists/folder-view/CardViewer";
 import { FolderSaleBar, SaleActions, type SaleActionsProps } from "@/components/lists/folder-view/SaleActions";
+import { FolderPageNav } from "@/components/lists/folder-view/FolderPageNav";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { roleLabelOf } from "@/components/lists/sharing/roleText";
 
@@ -454,8 +456,8 @@ const ListDetailPage = () => {
         list?.maxColumns || 3,
         // Antes de medir: una estimación con la ventana (se corrige en el primer cuadro).
         binderArea ?? {
-          width: windowSize.width - (folderIsMobile ? 16 : 48),
-          height: windowSize.height - (folderIsMobile ? 330 : 240),
+          width: windowSize.width - (folderIsMobile ? 8 : 48),
+          height: windowSize.height - (folderIsMobile ? 250 : 240),
         },
         folderIsMobile
       ),
@@ -840,7 +842,8 @@ const ListDetailPage = () => {
     return (
       <div
         ref={setBinderEl}
-        className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden px-2 pb-14 pt-2 md:px-6 md:pb-3 md:pt-6"
+        // Celular: casi orilla a orilla y sin renglón de páginas abajo (van en la barra de abajo, FolderPageNav).
+        className="relative flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden px-1 py-2 md:px-6 md:pb-3 md:pt-6"
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
@@ -868,7 +871,7 @@ const ListDetailPage = () => {
           onNavigationReady={setNavigationFunctions}
           // 🔄 Navigation inside folder
           showNavigationButtons={true}
-          mobileNavBelow
+          showMobileNavigationButtons={false}
           onNavigatePrev={navigatePrev}
           onNavigateNext={navigateNext}
           maxNavigablePage={totalPagesWithCover}
@@ -1030,6 +1033,18 @@ const ListDetailPage = () => {
 
   const canImport = !isMember && isLoggedIn;
   const mobileMenuItems: ActionItem[] = [];
+  // Celular: el precio de venta (admin) va en el ⋯ (antes era un 2.º renglón que le quitaba alto a la carpeta).
+  if (isAdmin) {
+    mobileMenuItems.push({
+      label: tx("Precio de venta", "Sale price"),
+      hint: pricingLabel,
+      icon: <Tag className="h-4 w-4" aria-hidden />,
+      onSelect: () => {
+        setPricingDraftSource(null);
+        setShowPricing(true);
+      },
+    });
+  }
   if (canShareHere) {
     mobileMenuItems.push({
       label: tx("Compartir", "Share"),
@@ -1107,7 +1122,6 @@ const ListDetailPage = () => {
         views={views}
         onViewChange={changeView}
         desktopActions={desktopActions}
-        mobileExtra={isAdmin ? openPricingMenu : null}
         menuItems={menuItems}
         mobileMenuItems={mobileMenuItems}
       />
@@ -1142,9 +1156,24 @@ const ListDetailPage = () => {
       )}
 
       {/* Celular: carrito / «Mis compras» / «Ventas» abajo, al alcance del pulgar. En escritorio van arriba. */}
-      {saleActions ? (
+      {/* Celular: páginas de la carpeta (‹ 3 / 22 ›) + carrito / «Mis compras» / «Ventas» en UNA barra abajo, al
+          alcance del pulgar. En escritorio van arriba y a los lados de la carpeta. */}
+      {saleActions || currentView === "binder" ? (
         <FolderSaleBar>
-          <SaleActions variant="bar" {...saleActions} />
+          {currentView === "binder" ? (
+            <FolderPageNav
+              page={Math.max(0, currentPage)}
+              totalPages={Math.max(1, list.totalPages || 1)}
+              onPrev={navigatePrev}
+              onNext={navigateNext}
+              className={saleActions ? undefined : "mx-auto"}
+            />
+          ) : null}
+          {saleActions ? (
+            <div className="min-w-0 flex-1">
+              <SaleActions variant="bar" compact={currentView === "binder"} {...saleActions} />
+            </div>
+          ) : null}
         </FolderSaleBar>
       ) : null}
 

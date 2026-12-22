@@ -1674,7 +1674,9 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   compras, Envío, Canje y Perfil (estos dos con su portada propia + `SheetCap`/`PageSheet`). Con `ShopHero`
   es `band`. Pestañas de la página = `BandTabs` como hijos de la banda (Carpetas). `PageHeader` queda solo para lo viejo.
   Excepción: la carpeta por dentro (/lists/[id]) conserva su encabezado compacto (dueño 2026-12-20: el alto es para la
-  carpeta). Título 30/40 px SIEMPRE,
+  carpeta). En celular (dueño 2026-12-22: «las cartas se ven más pequeñas») es UN renglón (volver · título · vista
+  con menú · ⋯; el precio de venta del admin va en el ⋯) y las páginas ‹ 3/22 › van en la barra de abajo junto a la venta
+  (`FolderPageNav` en `FolderSaleBar`): la carpeta en celular se limita por el alto y cada renglón le quitaba tamaño. Título 30/40 px SIEMPRE,
   sin etiqueta arriba, una línea de explicación, acciones a la derecha, número junto al título solo si no lo dicen las
   pestañas. `ShopHero` (shop/kit) ya es solo un envoltorio de esos dos (`band` = vitrina). Regreso = `BackLink`.
 - **Ancho** (dueño 2026-12-20: «Cartas, Carpetas y Proxies tienen padding diferente»): las herramientas de catálogo

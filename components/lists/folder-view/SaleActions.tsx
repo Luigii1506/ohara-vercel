@@ -34,7 +34,15 @@ function CountPill({ value, className }: { value: number; className?: string }) 
   );
 }
 
-export function SaleActions({ variant, ...props }: SaleActionsProps & { variant: "header" | "bar" }) {
+export function SaleActions({
+  variant,
+  compact = false,
+  ...props
+}: SaleActionsProps & {
+  variant: "header" | "bar";
+  /** Barra de celular que comparte renglón con las páginas de la carpeta: textos cortos. */
+  compact?: boolean;
+}) {
   const bar = variant === "bar";
   const size = bar ? "lg" : "md";
   const { tx } = useI18n();
@@ -76,7 +84,9 @@ export function SaleActions({ variant, ...props }: SaleActionsProps & { variant:
               <CountPill value={cartCount} />
             </>
           ) : (
-            <span className="truncate">{bar ? tx("Toca una carta para comprarla", "Tap a card to buy it") : tx("Carrito", "Cart")}</span>
+            <span className="truncate">
+              {bar && !compact ? tx("Toca una carta para comprarla", "Tap a card to buy it") : tx("Carrito", "Cart")}
+            </span>
           )}
         </Button>
       ) : null}
@@ -86,10 +96,11 @@ export function SaleActions({ variant, ...props }: SaleActionsProps & { variant:
           size={size}
           onClick={props.onMine}
           title={tx("Lo que pagaste en esta carpeta", "What you paid for in this folder")}
-          className={cn(bar && "min-w-0 flex-1 px-4")}
+          aria-label={compact ? tx("Mis compras", "My purchases") : undefined}
+          className={cn(bar && (compact ? "shrink-0 px-3" : "min-w-0 flex-1 px-4"))}
         >
           <ShoppingBag className="h-[18px] w-[18px] shrink-0" aria-hidden />
-          <span className="truncate">{tx("Mis compras", "My purchases")}</span>
+          {compact ? null : <span className="truncate">{tx("Mis compras", "My purchases")}</span>}
           <span className="rounded-full bg-oh-muted px-1.5 font-oh-mono text-xs tabular-nums">{props.mineCount ?? 0}</span>
         </Button>
       ) : null}
@@ -97,9 +108,11 @@ export function SaleActions({ variant, ...props }: SaleActionsProps & { variant:
   );
 }
 
-/** Barra fija abajo en celular (dentro del flujo de la página, sobre las pestañas de la app). */
+/** Barra fija abajo en celular (dentro del flujo de la página, sobre las pestañas de la app): páginas y/o venta. */
 export function FolderSaleBar({ children }: { children: React.ReactNode }) {
   return (
-    <div className="shrink-0 border-t border-oh-border bg-oh-surface/95 px-4 py-3 backdrop-blur-xl md:hidden">{children}</div>
+    <div className="flex shrink-0 items-center gap-2 border-t border-oh-border bg-oh-surface/95 px-3 py-2 backdrop-blur-xl md:hidden">
+      {children}
+    </div>
   );
 }

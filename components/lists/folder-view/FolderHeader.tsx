@@ -12,8 +12,10 @@ export type FolderViewOption = { value: FolderView; label: string; icon: React.R
 /**
  * Encabezado de la carpeta (Noir & Oro). Dos versiones, las dos en el HTML y CSS esconde una (md = 768 px):
  *   · Escritorio: título grande (Plus Jakarta 700) + meta a la izquierda; vistas, acciones principales y ⋯ a la derecha.
- *   · Celular: fila compacta (volver · título · ⋯), meta + vistas solo con ícono, y `mobileExtra` (precio de venta).
- * Las acciones de venta del público (carrito, «Mis compras») van abajo en celular (FolderSaleBar).
+ *   · Celular: UN renglón (volver · título + datos · vista · ⋯). Dueño 2026-12-22: «se ven más pequeñas las cartas»: cada
+ *     renglón de arriba le quitaba alto a la carpeta, que en celular se limita por el alto. Lo que iba en el 2.º renglón
+ *     se mudó: la vista a un botón con menú, la compartida a la línea de datos y el precio de venta (admin) al ⋯.
+ * Las acciones de venta del público (carrito, «Mis compras») y las páginas van abajo en celular (FolderSaleBar).
  */
 export function FolderHeader({
   title,
@@ -28,7 +30,6 @@ export function FolderHeader({
   views,
   onViewChange,
   desktopActions,
-  mobileExtra,
   menuItems,
   mobileMenuItems = [],
 }: {
@@ -49,7 +50,6 @@ export function FolderHeader({
   views: FolderViewOption[];
   onViewChange: (view: FolderView) => void;
   desktopActions?: React.ReactNode;
-  mobileExtra?: React.ReactNode;
   /** ⋯ en los dos (reporte, snapshots…). */
   menuItems: ActionItem[];
   /** Solo en el ⋯ del celular: lo que en escritorio va como botón (compartir, importar). */
@@ -128,42 +128,65 @@ export function FolderHeader({
       />
     ) : null;
 
+  // Celular: la vista es UN botón (el ícono de la vista actual) que abre el menú: el título se queda con el ancho.
+  const currentOption = views.find((option) => option.value === view) ?? views[0];
+  const viewMenu =
+    views.length > 1 && currentOption ? (
+      <ActionMenu
+        title={tx("Cómo ver la carpeta", "How to view the folder")}
+        items={views.map((option) => ({
+          label: option.label,
+          icon: option.icon,
+          selected: option.value === view,
+          onSelect: () => onViewChange(option.value),
+        }))}
+        trigger={
+          <IconButton aria-label={`${tx("Vista", "View")}: ${currentOption.label}`} className="shrink-0">
+            {currentOption.icon}
+          </IconButton>
+        }
+      />
+    ) : null;
+
   // Compacto a propósito (dueño 2026-12-20: «los espacios son importantes»): todo el alto que no usa el
   // encabezado se lo lleva la carpeta.
   return (
     <>
-      {/* ─── Celular: 2 renglones (volver · título + datos · ⋯) y (venta/compartida · vistas) ─── */}
-      <header className="oh-rise flex shrink-0 flex-col gap-2 border-b border-oh-border/70 px-3 pb-2 pt-1.5 md:hidden">
-        <div className="flex items-center gap-1.5">
-          <IconButton aria-label={tx("Volver a mis carpetas", "Back to my folders")} tone="ghost" onClick={onBack} className="-ml-1 shrink-0">
-            <ArrowLeft className="h-5 w-5" aria-hidden />
-          </IconButton>
-          <div className="flex min-w-0 flex-1 flex-col">
-            <DisplayTitle className="truncate text-[21px] leading-tight">{title}</DisplayTitle>
-            <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap font-oh-mono text-[12px] text-oh-subtle">
-              {dot}
-              <span className="flex min-w-0 items-center gap-1.5 truncate">
-                {pageLabel ? (
-                  <>
-                    <span className="text-oh-ink">{pageLabel}</span>
-                    <span aria-hidden className="text-oh-faint">
-                      ·
-                    </span>
-                  </>
-                ) : null}
-                {meta}
-              </span>
-            </div>
+      {/* ─── Celular: un renglón (volver · título + datos · vista · ⋯) ─── */}
+      <header className="oh-rise flex shrink-0 items-center gap-1 border-b border-oh-border/70 px-2 py-1 md:hidden">
+        <IconButton aria-label={tx("Volver a mis carpetas", "Back to my folders")} tone="ghost" onClick={onBack} className="shrink-0">
+          <ArrowLeft className="h-5 w-5" aria-hidden />
+        </IconButton>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <DisplayTitle className="truncate text-[19px] leading-tight">{title}</DisplayTitle>
+          <div className="flex min-w-0 items-center gap-1.5 whitespace-nowrap font-oh-mono text-[12px] text-oh-subtle">
+            {dot}
+            <span className="flex min-w-0 items-center gap-1.5 truncate">
+              {pageLabel ? (
+                <>
+                  <span className="text-oh-ink">{pageLabel}</span>
+                  <span aria-hidden className="text-oh-faint">
+                    ·
+                  </span>
+                </>
+              ) : null}
+              {meta}
+              {sharedText ? (
+                <>
+                  <span aria-hidden className="text-oh-faint">
+                    ·
+                  </span>
+                  <span className="inline-flex min-w-0 items-center gap-1 font-oh-sans font-semibold text-oh-ink" title={tx("Carpeta compartida contigo", "Folder shared with you")}>
+                    <Users className="h-3 w-3 shrink-0 text-oh-subtle" aria-hidden />
+                    <span className="truncate">{sharedText}</span>
+                  </span>
+                </>
+              ) : null}
+            </span>
           </div>
-          {menuOf([...mobileMenuItems, ...menuItems])}
         </div>
-        <div className="flex min-w-0 items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            {sharedChip}
-            {mobileExtra}
-          </div>
-          {viewSwitch(true)}
-        </div>
+        {viewMenu}
+        {menuOf([...mobileMenuItems, ...menuItems])}
       </header>
 
       {/* ─── Escritorio: un renglón ─── */}

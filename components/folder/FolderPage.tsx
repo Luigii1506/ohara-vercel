@@ -123,9 +123,10 @@ export const FolderPage: React.FC<FolderPageProps> = ({
       {/* Content with uniform padding - no holes to avoid */}
       <div
         className={`flex-1 min-h-0 ${
+          // Celular p-1: cada px de orilla es tamaño de carta (hooks/useFolderDimensions FOLDER_FIT.MOBILE_PAGE_PAD).
           isInteriorCover
-            ? "p-2 md:p-6" // Interior cover: uniform padding
-            : "p-2 md:p-6" // Regular pages: uniform padding
+            ? "p-1 md:p-6" // Interior cover: uniform padding
+            : "p-1 md:p-6" // Regular pages: uniform padding
         }`}
       >
         {isInteriorCover ? (

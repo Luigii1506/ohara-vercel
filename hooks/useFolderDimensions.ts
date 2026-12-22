@@ -195,7 +195,7 @@ export const FOLDER_FIT = {
   CELL_BORDER: 4, // CardGrid: border-2 por casilla
   DESKTOP_GAP: 6,
   DESKTOP_PAGE_PAD: 48, // FolderPage md:p-6
-  MOBILE_PAGE_PAD: 16, // FolderPage p-2
+  MOBILE_PAGE_PAD: 8, // FolderPage p-1
   SPINE: 8, // BookFlipContainer: binderWidth - 8 entre las dos páginas
   MOBILE_PAGE_TRIM: 8, // BookFlipContainer (celular): página = binderWidth - 8
   DESKTOP_WRAP_X: 40, // BookFlipContainer: px-5

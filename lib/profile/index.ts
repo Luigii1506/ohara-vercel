@@ -6,17 +6,16 @@ import { getVipMatcher, listVips, normalizeVipName } from "@/lib/live-stream/vip
 import { loadSales, type Sale } from "@/lib/sales/center";
 import { getRankingSeats } from "@/lib/tienda/ranking";
 import {
-  award,
   berryStatement,
   dailyState,
   addressCheck,
   palmstreetAccounts,
-  syncLiveBerries,
+  liveStreakOf,
   syncPurchaseBerries,
   type BerryMove,
   type LiveStreak,
 } from "@/lib/berries";
-import { DAILY_STREAK_BONUS, LINK_BONUS, LIVE_STREAK_BONUS, nextStreakBonus, PURCHASE_RATE } from "@/lib/berries/rules";
+import { DAILY_STREAK_BONUS, LIVE_STREAK_BONUS, nextStreakBonus, PURCHASE_RATE } from "@/lib/berries/rules";
 import { expireIfInactive, redemptionsOf, type MyRedemption } from "@/lib/berries/rewards";
 import type { LinkMissing } from "@/lib/shipping/links";
 import { existingWebCustomerId, LINK_TTL_MS, pendingLinkOf, takenLinkOf, type WebUser } from "./link";
@@ -68,6 +67,8 @@ export type MyProfile = {
     /** Qué le falta a su dirección para la guía (vacío = no tenemos nada suyo). */
     addressMissing: LinkMissing[];
     link: boolean;
+    /** Bono de vincular: «ready» = ya vinculó y falta tocar «Reclamar». */
+    linkBonus: "claimed" | "ready" | null;
     lives: LiveStreak & { next: { at: number; berries: number } | null };
   };
   stats: {
@@ -138,21 +139,12 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
   const vipActive = ps.userIds.some((userId) => vipMatcher({ userId })) || ps.names.some((username) => vipMatcher({ username }));
   const myVips = vips.filter((vip) => (vip.userId ? ps.userIds.includes(vip.userId) : ps.names.includes(normalizeVipName(vip.username))));
 
-  // Berries: compras siempre (las de su cuenta web también cuentan); lives solo con Palmstreet.
-  let lives: LiveStreak = { streak: 0, attended: 0, onAirNow: false, attendedNow: false };
+  // Berries: las compras se suman solas; lo demás (vincular, dirección, diario, lives) se RECLAMA aquí (dueño 2026-12-21).
+  let lives: LiveStreak = { streak: 0, attended: 0, onAirNow: false, attendedNow: false, claimable: null };
   if (customer) {
-    const [, , live] = await Promise.all([
-      // Vinculados a mano en Clientes (antes del perfil) también reciben el bono de vincular, una vez por cuenta.
-      linkedIdentity
-        ? award(customer.id, {
-            amount: LINK_BONUS,
-            kind: "link",
-            sourceKey: `link:${linkedIdentity.key.slice(3)}`,
-            label: `Vinculaste @${linkedIdentity.label}`,
-          }).catch(() => false)
-        : Promise.resolve(false),
+    const [, live] = await Promise.all([
       syncPurchaseBerries(customer.id, sales, vipActive).catch((error) => console.error("[perfil] compras→berries", error)),
-      linkedIdentity ? syncLiveBerries(customer.id, ps).catch(() => null) : Promise.resolve(null),
+      linkedIdentity ? liveStreakOf(customer.id, ps).catch(() => null) : Promise.resolve(null),
     ]);
     if (live) lives = live;
   }
@@ -232,6 +224,7 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
       address: statement?.claimed.address ? "claimed" : addressInfo.complete ? "ready" : "missing",
       addressMissing: addressInfo.missing,
       link: Boolean(linkedIdentity),
+      linkBonus: !linkedIdentity ? null : statement?.claimed.link ? "claimed" : "ready",
       lives: { ...lives, next: nextStreakBonus(lives.streak, LIVE_STREAK_BONUS) },
     },
     stats: {

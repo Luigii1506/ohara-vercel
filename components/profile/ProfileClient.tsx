@@ -34,6 +34,7 @@ import {
   DAILY_BERRIES,
   DAILY_STREAK_BONUS,
   LINK_BONUS,
+  LIVE_CLAIM_HOURS,
   LIVE_BERRIES,
   MIN_MY_LIVE_MESSAGES,
   LIVE_STREAK_BONUS,
@@ -134,6 +135,11 @@ const monthYear = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { month: "short", year: "numeric", timeZone: TZ }).format(new Date(iso)).replace(".", "");
 const mxn = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
 const pct = (rate: number) => `${(rate * 100).toLocaleString("es-MX", { maximumFractionDigits: 1 })} %`;
+/** «23 dic, 3:50 a. m.» (cuándo se pierde lo de un live). */
+const claimDeadline = (iso: string) =>
+  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: TZ })
+    .format(new Date(iso))
+    .replace(".", "");
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 const HELP: HelpContent = {
@@ -142,6 +148,7 @@ const HELP: HelpContent = {
   steps: [
     `Compra en el live, en el Mystery o en las carpetas: ganas ${pct(PURCHASE_RATE.normal)} de lo que pagas (los VIP ${pct(PURCHASE_RATE.vip)}).`,
     `Vincula tu cuenta de Palmstreet (+${LINK_BONUS}) y deja tu dirección de envío (+${ADDRESS_BONUS}). Una sola vez.`,
+    `Nada llega solo (menos lo de tus compras): entra a tu perfil y toca «Reclamar». El de cada día se pierde si no lo reclamas ese día y el de cada live, ${LIVE_CLAIM_HOURS / 24} días después del live.`,
     `Entra cada día y toca «Reclamar» (+${DAILY_BERRIES}). A los ${Object.keys(DAILY_STREAK_BONUS).join(", ")} días seguidos te damos un bono (cada bono, una vez al mes).`,
     `Platica en el chat de cada live: con ${MIN_MY_LIVE_MESSAGES} mensajes cuenta (+${LIVE_BERRIES}). Si vienes a ${Object.keys(LIVE_STREAK_BONUS).join(", ")} lives seguidos, bono extra (cada bono, una vez al mes).`,
   ],
@@ -175,7 +182,7 @@ export default function ProfileClient() {
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "No pudimos cargar tu perfil");
       const next = json.profile as MyProfile;
-      if (wasPending.current && next.linked) celebrate(`¡Listo, @${next.linked.username}!`, LINK_BONUS);
+      if (wasPending.current && next.linked) celebrate(`¡Listo, @${next.linked.username}! Reclama tus Berries`, null);
       wasPending.current = Boolean(next.pending);
       setProfile(next);
       setError(null);
@@ -261,6 +268,16 @@ export default function ProfileClient() {
                       onAddress={async () => {
                         const res = await post<{ amount: number }>({ op: "address" });
                         celebrate("¡Gracias por tu dirección!", res.amount);
+                        await load();
+                      }}
+                      onLink={async () => {
+                        const res = await post<{ amount: number }>({ op: "link_bonus" });
+                        celebrate("¡Gracias por vincular tu Palmstreet!", res.amount);
+                        await load();
+                      }}
+                      onLives={async () => {
+                        const res = await post<{ amount: number; streak: number; bonus: number }>({ op: "lives" });
+                        celebrate(res.bonus ? `¡Racha de ${res.streak} lives!` : "¡Gracias por venir al live!", res.amount);
                         await load();
                       }}
                     />
@@ -517,6 +534,11 @@ function BountyCard({ profile, onHelp, onDaily }: { profile: MyProfile; onHelp: 
   const balance = useCountUp(profile.berries.balance);
   const tilt = useTilt<HTMLDivElement>(3);
   const { daily } = profile.tasks;
+  // Lo demás que ya ganó y falta tocar (nada llega solo, dueño 2026-12-21): lo avisamos aquí arriba.
+  const toClaim =
+    (profile.tasks.linkBonus === "ready" ? LINK_BONUS : 0) +
+    (profile.tasks.address === "ready" && profile.linked ? ADDRESS_BONUS : 0) +
+    (profile.tasks.lives.claimable?.amount ?? 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -624,6 +646,15 @@ function BountyCard({ profile, onHelp, onDaily }: { profile: MyProfile; onHelp: 
             )}
           </Button>
           {error ? <p className="block text-[13px] text-oh-live">{error}</p> : null}
+          {toClaim ? (
+            <a
+              href="#ganar"
+              className="oh-press flex items-center justify-between gap-3 rounded-oh-control border border-oh-gold/40 bg-oh-gold-soft px-3.5 py-2.5 text-[14px] font-semibold text-oh-heading outline-none focus-visible:ring-2 focus-visible:ring-oh-primary"
+            >
+              <span>Tienes +{toClaim} ฿ más por reclamar</span>
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+            </a>
+          ) : null}
         </div>
       ) : (
         <div className="flex items-start gap-3">
@@ -966,12 +997,35 @@ function LockedBadge({ className }: { className?: string }) {
   );
 }
 
-function EarnGrid({ profile, onAddress }: { profile: MyProfile; onAddress: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function EarnGrid({
+  profile,
+  onAddress,
+  onLink,
+  onLives,
+}: {
+  profile: MyProfile;
+  onAddress: () => Promise<void>;
+  onLink: () => Promise<void>;
+  onLives: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState<"address" | "link" | "lives" | null>(null);
+  const [error, setError] = useState<{ on: "address" | "link" | "lives"; text: string } | null>(null);
   const vip = Boolean(profile.vip?.active);
   const linked = Boolean(profile.linked);
-  const { lives, address } = profile.tasks;
+  const { lives, address, linkBonus } = profile.tasks;
+  const claim = (on: "address" | "link" | "lives", run: () => Promise<void>) => async () => {
+    setBusy(on);
+    setError(null);
+    try {
+      await run();
+    } catch (e) {
+      setError({ on, text: e instanceof Error ? e.message : "No se pudo" });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const errorOf = (on: "address" | "link" | "lives") =>
+    error?.on === on ? <p className="block text-[13px] text-oh-live">{error.text}</p> : null;
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 md:gap-4 lg:grid-cols-4">
@@ -993,11 +1047,23 @@ function EarnGrid({ profile, onAddress }: { profile: MyProfile; onAddress: () =>
               </span>
               {lives.next ? <span className="ml-auto text-[12px]">a los {lives.next.at}: +{lives.next.berries}</span> : null}
             </div>
-            {lives.onAirNow ? (
+            {lives.onAirNow && !(lives.attendedNow && lives.claimable) ? (
               <p className="block text-[13px] font-medium text-oh-ok">
                 {lives.attendedNow ? "Ya contamos el live de hoy." : `¡Estamos en vivo! Escribe ${MIN_MY_LIVE_MESSAGES} mensajes en el chat.`}
               </p>
             ) : null}
+            {lives.claimable ? (
+              <>
+                <Button disabled={busy === "lives"} onClick={claim("lives", onLives)}>
+                  {busy === "lives" ? "Reclamando…" : `Reclamar +${lives.claimable.amount}`}
+                </Button>
+                <p className="block text-[12px]">
+                  {lives.claimable.lives === 1 ? "1 live" : `${lives.claimable.lives} lives`}
+                  {lives.claimable.until ? ` · se pierde${lives.claimable.lives === 1 ? "" : "n"} el ${claimDeadline(lives.claimable.until)}` : ""}
+                </p>
+              </>
+            ) : null}
+            {errorOf("lives")}
           </>
         ) : (
           <p className="block">Escribe en el chat de cada live y suma racha.</p>
@@ -1017,23 +1083,10 @@ function EarnGrid({ profile, onAddress }: { profile: MyProfile; onAddress: () =>
         ) : address === "ready" && linked ? (
           <>
             <p className="block">Ya tenemos tu dirección.</p>
-            <Button
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                setError(null);
-                try {
-                  await onAddress();
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : "No se pudo");
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              Reclamar +{ADDRESS_BONUS}
+            <Button disabled={busy === "address"} onClick={claim("address", onAddress)}>
+              {busy === "address" ? "Reclamando…" : `Reclamar +${ADDRESS_BONUS}`}
             </Button>
-            {error ? <p className="block text-[13px] text-oh-live">{error}</p> : null}
+            {errorOf("address")}
           </>
         ) : (
           <>
@@ -1053,8 +1106,16 @@ function EarnGrid({ profile, onAddress }: { profile: MyProfile; onAddress: () =>
         )}
       </EarnTile>
 
-      <EarnTile icon={Link2} title="Vincula Palmstreet" reward={`+${LINK_BONUS} una vez`} done={linked} index={3}>
-        {linked ? (
+      <EarnTile icon={Link2} title="Vincula Palmstreet" reward={`+${LINK_BONUS} una vez`} done={linked && linkBonus !== "ready"} index={3}>
+        {linked && linkBonus === "ready" ? (
+          <>
+            <p className="block">Vinculada con @{profile.linked!.username}.</p>
+            <Button disabled={busy === "link"} onClick={claim("link", onLink)}>
+              {busy === "link" ? "Reclamando…" : `Reclamar +${LINK_BONUS}`}
+            </Button>
+            {errorOf("link")}
+          </>
+        ) : linked ? (
           <p className="block">Vinculada con @{profile.linked!.username}.</p>
         ) : (
           <a

@@ -20,7 +20,7 @@ import {
   type LiveOverlayQueueStrip,
   type LiveOverlayQueueView,
 } from "@/lib/live-overlay/types";
-import { isLiveOnline, isPlatformVoided, packsOf, type LiveStreamOrderStatusValue } from "./types";
+import { isLiveOnline, isPlatformVoided, packsOf, queueBuyerKey, type LiveStreamOrderStatusValue } from "./types";
 import { getVipMatcher, invalidateVipCache, normalizeVipName, parseVipUntil } from "./vips";
 import { parseColorBreakProduct } from "@/lib/live-overlay/colorBreak";
 
@@ -33,6 +33,9 @@ import { parseColorBreakProduct } from "@/lib/live-overlay/colorBreak";
  *           …salvo las que se acomodaron a mano (arrastrar en el panel): esas
  *           guardan su lugar en `queueKey` (misma escala que la llave automática,
  *           así las órdenes nuevas se siguen acomodando solas alrededor).
+ *   Juntas: todas las órdenes de una persona van seguidas (dueño 2026-12-22): la persona toma el lugar de su primera
+ *           orden (o el que le diste a mano), sus órdenes van en el orden en que compró, una compra nueva se forma
+ *           detrás de las suyas y moverla mueve todas (`queueGroups`, `moveQueueOrder`).
  *
  * Se despacha POR ORDEN COMPLETA: aunque el producto diga "(3 Sobres)", la
  * orden es un solo turno. "Despachar" la pasa a OPENED y sale de la fila.
@@ -112,12 +115,30 @@ const MANUAL_GAP = 1000;
 export const autoQueueKey = (row: { createdAt: Date; vip: boolean; rank?: QueueRank | null }) =>
   row.createdAt.getTime() - queueLevel(row) * VIP_OFFSET;
 
-/** Llave efectiva: la puesta a mano, o la automática. */
-export const queueKeyOf = (row: Rankable) => row.queueKey ?? autoQueueKey(row);
-
-/** Rey → Yonko → VIP → el que compró primero, salvo lo acomodado a mano (empate: id). */
-export function compareQueue(a: Rankable, b: Rankable): number {
-  return queueKeyOf(a) - queueKeyOf(b) || a.id - b.id;
+/**
+ * La fila por persona: cada quien con TODAS sus órdenes juntas (en el orden en que compró). Lugar de la persona: lo que se
+ * le dio a mano (la menor de sus `queueKey`; así una compra nueva no la regresa a donde estaba) o, si no, su primera
+ * orden con la llave automática (Rey → Yonko → VIP → el que compró primero).
+ */
+export function queueGroups<T extends Rankable & { userId?: string | null; username?: string | null }>(rows: T[]) {
+  const byBuyer = new Map<string, T[]>();
+  for (const row of rows) {
+    const key = queueBuyerKey(row);
+    const list = byBuyer.get(key);
+    if (list) list.push(row);
+    else byBuyer.set(key, [row]);
+  }
+  return Array.from(byBuyer.entries())
+    .map(([buyer, list]) => {
+      const manual = list.map((row) => row.queueKey).filter((key): key is number => key != null);
+      return {
+        buyer,
+        key: manual.length ? Math.min(...manual) : Math.min(...list.map((row) => autoQueueKey(row))),
+        firstId: Math.min(...list.map((row) => row.id)),
+        rows: list.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id),
+      };
+    })
+    .sort((a, b) => a.key - b.key || a.firstId - b.firstId);
 }
 
 const QUEUE_SELECT = {
@@ -173,10 +194,10 @@ export function buildOrderQueueFromRows(
   isVip: (buyer: Buyer) => boolean,
   rankOf: QueueRankMatcher = NO_RANK
 ): QueueRow[] {
-  return rows
+  const queued = rows
     .filter((row) => (row.status === undefined || row.status === "PENDING") && !isPlatformVoided(row) && !parseColorBreakProduct(row.productName))
-    .map((row) => ({ ...row, vip: isVip(row), rank: rankOf(row) }))
-    .sort(compareQueue);
+    .map((row) => ({ ...row, vip: isVip(row), rank: rankOf(row) }));
+  return queueGroups(queued).flatMap((group) => group.rows);
 }
 
 /** La fila completa del live actual, ya ordenada. */
@@ -727,44 +748,49 @@ export async function recordQueueStep(
 // ─── Acomodar a mano (arrastrar en el panel) ──────────────────────────────
 
 /**
- * Mueve una orden de la fila justo después de `afterOrderId` (null = al
- * principio). Guarda su lugar en `queueKey` a la mitad entre sus nuevos
- * vecinos: lo demás no se toca y las órdenes nuevas se siguen acomodando
- * solas (VIP → el que compró primero) alrededor.
+ * Mueve a la PERSONA de esa orden (todas sus órdenes juntas) justo después de la persona de `afterOrderId` (null = al
+ * principio). Guarda su lugar en `queueKey` de todas sus órdenes, a la mitad entre las personas vecinas: lo demás no se
+ * toca y las órdenes nuevas se siguen acomodando solas (Rey → Yonko → VIP → el que compró primero) alrededor.
  */
 export async function moveQueueOrder(orderId: number, afterOrderId: number | null) {
   const { rows } = await loadOrderQueue();
-  const moved = rows.find((row) => row.id === orderId);
+  const groups = queueGroups(rows);
+  const moved = groups.find((group) => group.rows.some((row) => row.id === orderId));
   if (!moved) throw new OrderQueueError("Esa orden ya no está en la fila", 404);
-  const rest = rows.filter((row) => row.id !== orderId);
-  const index = afterOrderId == null ? 0 : rest.findIndex((row) => row.id === afterOrderId) + 1;
+  const position = () => rows.findIndex((row) => row.id === moved.rows[0].id) + 1;
+  // Soltarla junto a sus propias órdenes = no se mueve.
+  if (afterOrderId != null && moved.rows.some((row) => row.id === afterOrderId)) return { orderId, position: position() };
+  const rest = groups.filter((group) => group !== moved);
+  const index = afterOrderId == null ? 0 : rest.findIndex((group) => group.rows.some((row) => row.id === afterOrderId)) + 1;
   if (afterOrderId != null && index === 0) throw new OrderQueueError("La fila cambió: vuelve a intentarlo", 409);
-  const prev = rest[index - 1];
-  const next = rest[index];
-  const prevKey = prev ? queueKeyOf(prev) : null;
-  const nextKey = next ? queueKeyOf(next) : null;
-  let key =
+  const prevKey = rest[index - 1]?.key ?? null;
+  const nextKey = rest[index]?.key ?? null;
+  const key =
     prevKey !== null && nextKey !== null
       ? (prevKey + nextKey) / 2
       : prevKey !== null
         ? prevKey + MANUAL_GAP
         : nextKey !== null
           ? nextKey - MANUAL_GAP
-          : autoQueueKey(moved);
+          : moved.key;
+  const newPosition = rest.slice(0, index).reduce((n, group) => n + group.rows.length, 0) + 1;
 
   if ((prevKey !== null && key <= prevKey) || (nextKey !== null && key >= nextKey)) {
-    // Sin espacio entre los vecinos (misma llave): renumera la fila completa.
+    // Sin espacio entre los vecinos (misma llave): renumera a todas las personas.
     const ordered = [...rest.slice(0, index), moved, ...rest.slice(index)];
-    const base = queueKeyOf(ordered[0]);
+    const base = ordered[0].key;
     await prisma.$transaction(
-      ordered.map((row, i) =>
-        prisma.liveStreamOrder.update({ where: { id: row.id }, data: { queueKey: base + i * MANUAL_GAP } })
+      ordered.map((group, i) =>
+        prisma.liveStreamOrder.updateMany({
+          where: { id: { in: group.rows.map((row) => row.id) } },
+          data: { queueKey: base + i * MANUAL_GAP },
+        })
       )
     );
-    return { orderId, position: index + 1 };
+    return { orderId, position: newPosition };
   }
-  await prisma.liveStreamOrder.update({ where: { id: orderId }, data: { queueKey: key } });
-  return { orderId, position: index + 1 };
+  await prisma.liveStreamOrder.updateMany({ where: { id: { in: moved.rows.map((row) => row.id) } }, data: { queueKey: key } });
+  return { orderId, position: newPosition };
 }
 
 /** Quita todo lo acomodado a mano en el live actual: vuelve al orden automático. */

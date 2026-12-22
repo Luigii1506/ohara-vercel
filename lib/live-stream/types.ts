@@ -165,6 +165,10 @@ export type LiveStreamPollOption = {
  * ("(3 Sobres) Sobre de One Piece TCG" ×2 = 6). Sin "(N Sobres)" en el nombre,
  * 1 por unidad.
  */
+/** Misma persona de Palmstreet en la fila (sus órdenes van juntas): por su id, o por su usuario si la orden no trae id. */
+export const queueBuyerKey = (row: { userId?: string | null; username?: string | null }) =>
+  row.userId ? `id:${row.userId}` : `name:${(row.username ?? "").trim().replace(/^@+/, "").toLowerCase()}`;
+
 export function packsOf(order: { quantity: number; productName: string }): number {
   const match = /\((\d{1,2})\s*sobres?\)/i.exec(order.productName ?? "");
   const perUnit = match ? Math.max(1, Number(match[1])) : 1;

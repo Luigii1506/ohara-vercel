@@ -58,6 +58,7 @@ import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
 import {
   LIVE_STREAM_ORDER_STATUS_LABEL,
   isPlatformVoided,
+  queueBuyerKey,
   type LiveStreamOrderStatusValue,
 } from "@/lib/live-stream/types";
 
@@ -661,15 +662,35 @@ function SortableQueue({
     ? [...pendingIds.filter((id) => byId.has(id)), ...orders.map((o) => o.id).filter((id) => !pendingIds.includes(id))]
     : orders.map((order) => order.id);
 
+  // Cada persona con todas sus órdenes juntas (dueño 2026-12-22): mover una mueve todas; se acomoda después de la
+  // persona que quedó antes (nunca a la mitad de las órdenes de otra).
+  const buyerOf = (id: number) => queueBuyerKey(byId.get(id) ?? {});
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
-    const next = arrayMove(ids, ids.indexOf(Number(active.id)), ids.indexOf(Number(over.id)));
-    const index = next.indexOf(Number(active.id));
+    const activeId = Number(active.id);
+    const buyer = buyerOf(activeId);
+    const dropped = arrayMove(ids, ids.indexOf(activeId), ids.indexOf(Number(over.id)));
+    let after: number | null = null;
+    for (let i = dropped.indexOf(activeId) - 1; i >= 0; i--) {
+      if (buyerOf(dropped[i]) !== buyer) {
+        after = dropped[i];
+        break;
+      }
+    }
+    const group = ids.filter((id) => buyerOf(id) === buyer);
+    const rest = ids.filter((id) => buyerOf(id) !== buyer);
+    let insertAt = 0;
+    if (after !== null) {
+      const afterBuyer = buyerOf(after);
+      rest.forEach((id, i) => {
+        if (buyerOf(id) === afterBuyer) insertAt = i + 1;
+      });
+      after = rest[insertAt - 1] ?? null;
+    }
+    const next = [...rest.slice(0, insertAt), ...group, ...rest.slice(insertAt)];
+    if (next.every((id, i) => id === ids[i])) return;
     setPendingIds(next);
-    void act(
-      { action: "queue_move", orderId: Number(active.id), afterOrderId: index > 0 ? next[index - 1] : null },
-      "queue-move"
-    ).finally(() => setPendingIds(null));
+    void act({ action: "queue_move", orderId: activeId, afterOrderId: after }, "queue-move").finally(() => setPendingIds(null));
   };
 
   return (

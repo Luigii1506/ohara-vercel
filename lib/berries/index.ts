@@ -436,3 +436,120 @@ export async function berryStatement(customerId: number, now = new Date(), take 
       .sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id),
   };
 }
+
+// ─── Studio: recompensas y estado de cuenta de una persona (dueño 2026-12-21) ───
+
+export type OwnerRewardStatus = {
+  balance: number;
+  pending: number;
+  /** Bono de vincular: ya lo tocó o le falta tocar «Reclamar». */
+  link: "claimed" | "ready";
+  /** claimed = ya reclamó · ready = completa, falta tocar «Reclamar» · missing = le falta algo · none = no tenemos nada. */
+  address: { state: "claimed" | "ready" | "missing" | "none"; missing: LinkMissing[] };
+  daily: { streak: number; claimedToday: boolean; last: string | null };
+  lives: { streak: number; attended: number; claimable: number };
+};
+
+/** Lo de una persona para Studio (solo lectura: no da nada). */
+export async function rewardStatusOf(customerId: number, now = new Date()): Promise<OwnerRewardStatus> {
+  const identities = await prisma.customerIdentity.findMany({ where: { customerId }, select: { key: true, label: true } });
+  const ps = palmstreetAccounts(identities);
+  const [available, pending, claimed, address, daily, lives] = await Promise.all([
+    prisma.berryEntry.aggregate({ where: { customerId, availableAt: { lte: now } }, _sum: { amount: true } }),
+    prisma.berryEntry.aggregate({ where: { customerId, availableAt: { gt: now } }, _sum: { amount: true } }),
+    prisma.berryEntry.findMany({ where: { customerId, kind: { in: ["link", "address"] } }, select: { kind: true } }),
+    ps.viewerKeys.length ? addressCheck(ps).catch(() => ({ complete: false, missing: [] as LinkMissing[] })) : null,
+    dailyState(customerId, now),
+    ps.viewerKeys.length ? liveStreakOf(customerId, ps).catch(() => null) : null,
+  ]);
+  const has = (kind: string) => claimed.some((row) => row.kind === kind);
+  const days = Array.from(daily.days).sort();
+  return {
+    balance: available._sum.amount ?? 0,
+    pending: pending._sum.amount ?? 0,
+    link: has("link") ? "claimed" : "ready",
+    address: has("address")
+      ? { state: "claimed", missing: [] }
+      : address?.complete
+        ? { state: "ready", missing: [] }
+        : address?.missing.length
+          ? { state: "missing", missing: address.missing }
+          : { state: "none", missing: [] },
+    daily: { streak: daily.streak, claimedToday: daily.claimedToday, last: days[days.length - 1] ?? null },
+    lives: { streak: lives?.streak ?? 0, attended: lives?.attended ?? 0, claimable: lives?.claimable?.amount ?? 0 },
+  };
+}
+
+export const BERRY_KIND_LABEL: Record<string, string> = {
+  purchase: "Compras",
+  purchase_void: "Compras canceladas",
+  link: "Vincular Palmstreet",
+  address: "Dirección de envío",
+  daily: "Entrar cada día",
+  daily_streak: "Racha de días",
+  live: "Lives",
+  live_streak: "Racha de lives",
+  adjust: "Ajuste tuyo",
+  redeem: "Canjes",
+  refund: "Canje cancelado",
+  expire: "Vencidos",
+};
+
+export type OwnerBerryMove = {
+  id: number;
+  at: string;
+  amount: number;
+  kind: string;
+  label: string;
+  /** Aún «en camino» (compra reciente). */
+  pending: boolean;
+  availableAt: string;
+  /** Total (disponibles + en camino) después de este movimiento. */
+  total: number;
+};
+
+/** Estado de cuenta completo de una persona: cada movimiento, por qué y cómo fue subiendo. */
+export async function ownerBerryHistory(customerId: number) {
+  const now = new Date();
+  const [customer, rows, status] = await Promise.all([
+    prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, avatarUrl: true } }),
+    prisma.berryEntry.findMany({
+      where: { customerId },
+      select: { id: true, amount: true, kind: true, label: true, createdAt: true, availableAt: true, meta: true },
+    }),
+    rewardStatusOf(customerId, now),
+  ]);
+  if (!customer) throw new BerryError("Ese cliente no existe.");
+  const ordered = rows
+    .map((row) => ({ row, at: happenedAt(row) }))
+    .sort((a, b) => a.at.getTime() - b.at.getTime() || a.row.id - b.row.id);
+  let total = 0;
+  const moves: OwnerBerryMove[] = ordered.map(({ row, at }) => {
+    total += row.amount;
+    return {
+      id: row.id,
+      at: at.toISOString(),
+      amount: row.amount,
+      kind: row.kind,
+      label: row.label,
+      pending: row.availableAt > now,
+      availableAt: row.availableAt.toISOString(),
+      total,
+    };
+  });
+  const byKindMap = new Map<string, { kind: string; label: string; amount: number; count: number }>();
+  for (const row of rows) {
+    const item = byKindMap.get(row.kind) ?? { kind: row.kind, label: BERRY_KIND_LABEL[row.kind] ?? row.kind, amount: 0, count: 0 };
+    item.amount += row.amount;
+    item.count += 1;
+    byKindMap.set(row.kind, item);
+  }
+  return {
+    customer,
+    status,
+    earned: rows.filter((r) => r.amount > 0 && r.kind !== "refund").reduce((sum, r) => sum + r.amount, 0),
+    redeemed: -rows.filter((r) => r.kind === "redeem" || r.kind === "refund").reduce((sum, r) => sum + r.amount, 0),
+    byKind: Array.from(byKindMap.values()).sort((a, b) => b.amount - a.amount),
+    moves: moves.reverse(),
+  };
+}

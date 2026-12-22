@@ -1,5 +1,6 @@
 import { randomInt } from "crypto";
 import prisma from "@/lib/prisma";
+import { rewardStatusOf, type OwnerRewardStatus } from "@/lib/berries";
 import { ensureCustomers, mergeCustomers, unifyPalmstreetNames } from "@/lib/customers";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
@@ -328,6 +329,8 @@ export type OwnerLinkedAccount = {
   via: { kind: "perfil"; at: string | null } | { kind: "manual" };
   /** ¿Ya reclamó el bono de vincular? */
   bonusClaimed: boolean;
+  /** Saldo y cada recompensa (vincular, dirección, diario, lives). */
+  rewards: OwnerRewardStatus | null;
 };
 
 /** Toda persona (cliente) que tiene cuenta web Y de Palmstreet, venga de donde venga la unión. */
@@ -366,6 +369,13 @@ export async function ownerLinkedAccounts(): Promise<OwnerLinkedAccount[]> {
   const avatarByKey = new Map(viewers.map((v) => [v.viewerKey, v.avatarUrl]));
   const claimed = new Set(bonuses.map((b) => b.customerId));
 
+  const rewards = new Map<number, OwnerRewardStatus | null>();
+  for (let i = 0; i < linked.length; i += 8) {
+    await Promise.all(
+      linked.slice(i, i + 8).map(async (id) => rewards.set(id, await rewardStatusOf(id).catch(() => null))),
+    );
+  }
+
   return linked
     .map((customerId): OwnerLinkedAccount => {
       const list = byCustomer.get(customerId) ?? [];
@@ -394,6 +404,7 @@ export async function ownerLinkedAccounts(): Promise<OwnerLinkedAccount[]> {
         guests: list.filter((i) => i.key.startsWith("g:")).length,
         via: request ? { kind: "perfil", at: request.linkedAt?.toISOString() ?? null } : { kind: "manual" },
         bonusClaimed: claimed.has(customerId),
+        rewards: rewards.get(customerId) ?? null,
       };
     })
     .sort((a, b) => {

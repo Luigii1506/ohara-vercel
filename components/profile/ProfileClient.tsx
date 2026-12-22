@@ -11,8 +11,6 @@ import {
   Clock,
   Copy,
   Crown,
-  Eye,
-  EyeOff,
   Flame,
   ImagePlus,
   Link2,
@@ -291,7 +289,7 @@ export default function ProfileClient() {
                     node: (
                       <section aria-labelledby="numeros-title">
                         <SectionHead id="numeros-title" title="Tus números" subtitle="Desde que llegaste a Ohara. Solo tú los ves." />
-                        <Numbers profile={profile} showMoney={showMoney} onToggleMoney={() => setShowMoney((v) => !v)} />
+                        <Numbers profile={profile} />
                       </section>
                     ),
                   }
@@ -1136,31 +1134,12 @@ function EarnGrid({
 /** Dinero tapado: «$ ••••» (mismo ancho siempre, no deja adivinar la cifra). */
 const HIDDEN_MONEY = "$ ••••";
 
-function MoneyToggle({ shown, onToggle, className }: { shown: boolean; onToggle: () => void; className?: string }) {
-  const Icon = shown ? EyeOff : Eye;
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-pressed={shown}
-      aria-label={shown ? "Ocultar el dinero" : "Ver el dinero"}
-      title={shown ? "Ocultar el dinero" : "Ver el dinero"}
-      className={cn(
-        "oh-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-oh-control border border-oh-border-strong bg-oh-surface text-oh-heading outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold",
-        className,
-      )}
-    >
-      <Icon className="h-[18px] w-[18px]" aria-hidden />
-    </button>
-  );
-}
-
-function Numbers({ profile, showMoney, onToggleMoney }: { profile: MyProfile; showMoney: boolean; onToggleMoney: () => void }) {
+// Sin «Gastado» (dueño 2026-12-21: «en el perfil elimina cuánto ha gastado la persona»).
+function Numbers({ profile }: { profile: MyProfile }) {
   const s = profile.stats;
   const [ref, shown] = useReveal<HTMLDivElement>();
   const count = (n: number) => n.toLocaleString("es-MX");
   const items = [
-    { label: "Gastado", n: s.spentMxn, format: mxn, sub: "MXN en total", tone: "gold" as const, money: true },
     { label: "Compras", n: s.orders, format: count },
     { label: "Cartas", n: s.cards, format: count, sub: "Mystery y carpetas" },
     { label: "Mystery", n: s.mysteryPacks, format: count, sub: s.hits ? `${s.hits} ${s.hits === 1 ? "hit" : "hits"}` : "sobres" },
@@ -1169,25 +1148,13 @@ function Numbers({ profile, showMoney, onToggleMoney }: { profile: MyProfile; sh
   ];
   // UNA barra con divisores de 1 px (el fondo de la línea se asoma entre las celdas: gap-px).
   return (
-    <div ref={ref} className="oh-rise grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-oh-line bg-oh-line md:grid-cols-3 lg:grid-cols-6">
+    <div ref={ref} className="oh-rise grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-oh-line bg-oh-line md:grid-cols-5">
       {items.map((item) => (
-        <div key={item.label} className="pf-stat flex min-w-0 flex-col gap-0.5 bg-oh-surface px-5 py-4">
-          <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">
-            {item.tone === "gold" ? <span className="h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden /> : null}
-            {item.label}
+        <div key={item.label} className="pf-stat flex min-w-0 flex-col gap-0.5 bg-oh-surface px-5 py-4 last:col-span-2 md:last:col-span-1">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">{item.label}</span>
+          <span className="truncate text-2xl font-bold tabular-nums text-oh-heading">
+            <CountUpValue value={item.n} active={shown} format={item.format} />
           </span>
-          {"money" in item ? (
-            <span className="flex min-w-0 items-center justify-between gap-2">
-              <span className="truncate text-2xl font-bold tabular-nums text-oh-heading">
-                {showMoney ? <CountUpValue value={item.n} active={shown} format={item.format} /> : HIDDEN_MONEY}
-              </span>
-              <MoneyToggle shown={showMoney} onToggle={onToggleMoney} />
-            </span>
-          ) : (
-            <span className="truncate text-2xl font-bold tabular-nums text-oh-heading">
-              <CountUpValue value={item.n} active={shown} format={item.format} />
-            </span>
-          )}
           {item.sub ? <span className="text-xs text-oh-subtle">{item.sub}</span> : null}
         </div>
       ))}

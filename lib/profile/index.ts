@@ -72,7 +72,6 @@ export type MyProfile = {
     lives: LiveStreak & { next: { at: number; berries: number } | null };
   };
   stats: {
-    spentMxn: number;
     orders: number;
     cards: number;
     mysteryPacks: number;
@@ -228,7 +227,6 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
       lives: { ...lives, next: nextStreakBonus(lives.streak, LIVE_STREAK_BONUS) },
     },
     stats: {
-      spentMxn: Math.round(valid.reduce((sum, sale) => sum + (mxnOf(sale) ?? 0), 0)),
       orders: valid.length,
       cards: items.filter((item) => item.channel !== "stream").length,
       mysteryPacks: items.filter((item) => item.channel === "mystery").length,

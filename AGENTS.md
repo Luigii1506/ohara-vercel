@@ -1670,6 +1670,13 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   (`ShopStat` y el `Stat` de Cameos lo usan), buscador `SearchField` (`DropdownSearch` lo usa: busca al dejar de
   escribir, sin botón «Buscar»).
 
+### Error tras un deploy
+
+`app/error.tsx` y `app/global-error.tsx` (dueño 2026-12-22: «después de los cambios en perfil tronó; al refrescar ya no»):
+si una página truena, recargan solas UNA vez por minuto (`lib/app/recoverOnce.ts`, solo producción) con «Cargando la
+versión nueva…»; si vuelve a tronar, «Algo no cargó bien» + Recargar. Causa típica: la pestaña (o la app instalada) venía de
+antes del deploy y pide archivos que ya no existen. Lo de raíz es «Skew Protection» en Vercel.
+
 ### Rendimiento: reglas (2026-12-20, auditoría del dueño: «arregla toda mala práctica»)
 
 - **URL que solo guarda lo que ves** (vista, pestaña, carpeta elegida, detalle abierto): `window.history.replaceState`

@@ -32,6 +32,7 @@ import {
   useSheetInfo,
 } from "./ProxySelectedList";
 import { ProxyArtPicker } from "./ProxyArtPicker";
+import { useCustomArts, usePruneCustomArts } from "@/lib/proxies/customArt";
 import { ProxyImportDialog } from "./ProxyImportDialog";
 import { toProxyCard } from "@/lib/proxies/cards";
 import type { CardsFilters, CardsPage } from "@/lib/cards/types";
@@ -126,6 +127,13 @@ const ProxiesBuilder = ({
       /* sin espacio o modo privado: no pasa nada */
     }
   }, [proxies, sheetLoaded]);
+
+  // «Usar mi imagen»: vive solo en este navegador y se va con la carta (quitarla o cambiarle el arte la borra).
+  const customArts = useCustomArts();
+  usePruneCustomArts(
+    proxies.map((proxy) => proxy.cardId),
+    sheetLoaded,
+  );
 
   const [artCardId, setArtCardId] = useState<number | null>(null);
   const [isArtOpen, setIsArtOpen] = useState(false);
@@ -529,7 +537,13 @@ const ProxiesBuilder = ({
 
   // Generate PDF handler
   const handleProxies = () => {
-    generateProxySheetPdf(proxies, { language: printLanguage });
+    generateProxySheetPdf(
+      proxies.map((proxy) => {
+        const art = customArts.get(proxy.cardId);
+        return art ? { ...proxy, art: { id: art.id, url: art.url } } : proxy;
+      }),
+      { language: printLanguage },
+    );
   };
 
   // Filtered cards - server handles filtering AND sorting via sortBy parameter

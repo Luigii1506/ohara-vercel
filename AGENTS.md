@@ -268,6 +268,13 @@ espacio abajo»). Tres piezas; la hoja se guarda en el navegador (`ohara-proxies
   escritorio. **Hoja de prueba** con reglas rojas desde cada orilla (lo que la impresora no imprime) y regla de 50 mm.
   Las imágenes se preparan una vez por carta distinta (`preparePrintImages`, JPEG 744×1044 con la traducción si es
   español) y se reutilizan al volver a generar.
+- **Tu imagen** (dueño 2026-12-22, pedido de un cliente que mejora las imágenes con upscale; nuestras imágenes son de
+  600×838 ≈ 240 ppp a tamaño real): en «Elige el arte», «Descargar» baja la imagen original de la versión elegida y
+  «Usar mi imagen» pone una imagen propia a esa carta (`lib/proxies/customArt.ts`). NUNCA se sube a Ohara: vive en el
+  navegador (IndexedDB `ohara-proxy-art`, por cardId), recortada a 63×88 y en máx. 1488 px de ancho (600 ppp). Es
+  temporal: se borra a los 30 días, con «Quitar», al tocar otro arte o al quitar la carta de la hoja
+  (`usePruneCustomArts`). Se imprime tal cual (sin la traducción al español; `PrintableCard.art`, llave propia en
+  `printImageKey`). Sin descarga de todo el catálogo en .zip (decisión: regalaría las imágenes a quien las copie).
 
 ## 🔎 Buscador de cartas: sets como TCGplayer
 

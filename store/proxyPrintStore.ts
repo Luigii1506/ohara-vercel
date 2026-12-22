@@ -42,6 +42,8 @@ export type ProxyPrintCard = {
   name: string;
   code: string;
   quantity: number;
+  /** Imagen propia de la persona (solo en su navegador). */
+  art?: { id: string; url: string } | null;
 };
 
 /**

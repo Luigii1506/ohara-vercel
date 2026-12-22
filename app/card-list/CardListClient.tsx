@@ -318,6 +318,7 @@ const CardListClient = ({
   );
 
   const closeCardPreview = useCallback(() => {
+    modalFamilyRequestRef.current += 1; // la familia que venía en camino ya no se aplica
     setIsPreviewOpen(false);
     setTimeout(() => {
       setPreviewCard(null);
@@ -1078,6 +1079,13 @@ const CardListClient = ({
               (item) => String(item.id) === String(card.id)
             ) ?? card;
 
+          if (!isDesktop) {
+            // Celular: el detalle (CardPreviewDialog) toma las versiones de `base.alternates`, que en la lista a veces
+            // vienen vacías (cada alterna sale como su propia carta): se le pasan las de la familia completa.
+            setPreviewBaseCard({ ...fetchedBase, alternates: fetchedAlternates });
+            setPreviewCard(matchedSelected);
+            return;
+          }
           setBaseCard(fetchedBase);
           setAlternatesCards(fetchedAlternates);
           setSelectedCard(matchedSelected);
@@ -1100,6 +1108,7 @@ const CardListClient = ({
         return;
       }
       openCardPreview(card, base);
+      void hydrateModalFamily();
     },
     [
       isDesktop,

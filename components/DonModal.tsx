@@ -70,7 +70,7 @@ const DonModal: React.FC<DonModalProps> = ({
   const headerCard = activeCard;
 
   return (
-    <div className="w-full max-w-[950px] max-h-[96dvh] bg-white rounded-lg shadow-2xl flex flex-col overflow-hidden transition-shadow duration-300 relative">
+    <div className="w-full max-w-[950px] max-h-[96dvh] bg-oh-surface rounded-lg shadow-2xl flex flex-col overflow-hidden transition-shadow duration-300 relative">
       <div className="sticky top-0 bg-[#000] text-white p-4 flex flex-row md:justify-between items-center rounded-t-lg z-10 min-h-[80px] lg:min-h-[96px]">
         <div className="flex flex-col gap-2 justify-center items-center">
           <div className="flex items-center gap-2 w-max">
@@ -121,9 +121,9 @@ const DonModal: React.FC<DonModalProps> = ({
 
           <div className="w-full md:w-1/2 flex flex-col gap-6">
             {variants.length > 0 && (
-              <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+              <section className="rounded-xl border border-oh-border bg-oh-surface shadow-sm">
                 <div className="border-b px-5 py-4">
-                  <div className="flex items-center gap-2 text-lg font-semibold text-slate-900">
+                  <div className="flex items-center gap-2 text-lg font-semibold text-oh-ink">
                     <Star className="h-4 w-4" />
                     <span>Variantes</span>
                   </div>
@@ -145,8 +145,8 @@ const DonModal: React.FC<DonModalProps> = ({
                           onClick={() => handleVariantClick(variant)}
                           className={`flex flex-col rounded-lg border p-3 text-left transition ${
                             variant.id === activeCard.id
-                              ? "border-blue-500 bg-blue-50/70 shadow-sm"
-                              : "border-slate-200 hover:border-blue-400 hover:bg-blue-50/40"
+                              ? "border-blue-500 bg-blue-50/70 noche:bg-blue-500/15 shadow-sm"
+                              : "border-oh-border hover:border-blue-400 hover:bg-blue-50/40 noche:hover:bg-blue-500/10"
                           }`}
                         >
                           <img
@@ -158,7 +158,7 @@ const DonModal: React.FC<DonModalProps> = ({
                             {displayName ? (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <p className="text-sm font-semibold text-slate-900 line-clamp-1 cursor-help">
+                                  <p className="text-sm font-semibold text-oh-ink line-clamp-1 cursor-help">
                                     {displayName}
                                   </p>
                                 </TooltipTrigger>
@@ -170,7 +170,7 @@ const DonModal: React.FC<DonModalProps> = ({
                             {displaySet ? (
                               <Tooltip>
                                 <TooltipTrigger asChild>
-                                  <p className="text-xs text-slate-500 line-clamp-1 cursor-help">
+                                  <p className="text-xs text-oh-subtle line-clamp-1 cursor-help">
                                     {displaySet}
                                   </p>
                                 </TooltipTrigger>
@@ -188,29 +188,29 @@ const DonModal: React.FC<DonModalProps> = ({
               </section>
             )}
 
-            <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+            <section className="rounded-xl border border-oh-border bg-oh-surface shadow-sm">
               <div className="border-b px-5 py-4">
-                <div className="flex items-center gap-2 text-lg font-semibold text-slate-900 ">
+                <div className="flex items-center gap-2 text-lg font-semibold text-oh-ink ">
                   <Info className="h-4 w-4" />
                   <span>Detalles</span>
                 </div>
               </div>
-              <div className="px-5 py-4 space-y-3 text-sm text-slate-600">
+              <div className="px-5 py-4 space-y-3 text-sm text-oh-subtle">
                 {activeCard.alias ? (
                   <p className="flex flex-col">
-                    <span className="text-xs uppercase tracking-wide text-slate-400">
+                    <span className="text-xs uppercase tracking-wide text-oh-faint">
                       Alias
                     </span>
-                    <span className="text-base font-medium text-slate-900">
+                    <span className="text-base font-medium text-oh-ink">
                       {activeCard.alias}
                     </span>
                   </p>
                 ) : null}
                 <p className="flex flex-col">
-                  <span className="text-xs uppercase tracking-wide text-slate-400">
+                  <span className="text-xs uppercase tracking-wide text-oh-faint">
                     Set
                   </span>
-                  <span className="text-base font-medium text-slate-900">
+                  <span className="text-base font-medium text-oh-ink">
                     {setLabel}
                   </span>
                 </p>

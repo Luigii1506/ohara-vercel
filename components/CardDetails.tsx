@@ -226,7 +226,7 @@ const CardDetails: React.FC<CardInfoProps> = ({
                   </Tooltip>
                 </TooltipProvider>
               </div>
-              <div className="space-y-1 text-[13px] text-black font-[200]">
+              <div className="space-y-1 text-[13px] text-foreground font-[200]">
                 {displayTexts?.map((entry) => (
                   <p key={entry.key} className="text-justify whitespace-pre-line">
                     {highlightText(
@@ -270,7 +270,7 @@ const CardDetails: React.FC<CardInfoProps> = ({
         {/* Aviso de TCGplayer: pre-errata / no legal / reprint (solo versiones
             especiales). */}
         {card?.disclaimer && (
-          <div className="mt-6 flex gap-2 items-start rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
+          <div className="mt-6 flex gap-2 items-start rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 noche:border-oh-warn/40 noche:bg-oh-warn-soft noche:text-oh-warn">
             <span aria-hidden className="text-base leading-none mt-0.5">
               ⚠️
             </span>

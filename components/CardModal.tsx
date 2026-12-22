@@ -170,15 +170,15 @@ const CardModal: React.FC<CardModalProps> = ({
     if (hasPriceData) {
       return (
         <div
-          className={`w-full rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50 via-white to-blue-50 px-4 py-3 text-center shadow-sm ${className} min-h-[120px] flex flex-col justify-center`}
+          className={`w-full rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50 via-oh-surface to-blue-50 noche:border-oh-border noche:from-oh-muted noche:to-oh-muted px-4 py-3 text-center shadow-sm ${className} min-h-[120px] flex flex-col justify-center`}
         >
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700 noche:text-blue-300">
             {selectedPriceLabel}
           </p>
-          <p className="text-2xl font-bold text-gray-900 my-1">
+          <p className="text-2xl font-bold text-oh-ink my-1">
             {formattedMarketPrice}
           </p>
-          <p className="text-[11px] text-gray-500 min-h-[16px]">
+          <p className="text-[11px] text-oh-subtle min-h-[16px]">
             {formattedPriceUpdatedAt
               ? `Updated ${formattedPriceUpdatedAt}`
               : ""}
@@ -188,15 +188,15 @@ const CardModal: React.FC<CardModalProps> = ({
     } else {
       return (
         <div
-          className={`w-full rounded-2xl border border-gray-200 bg-gradient-to-b from-gray-50 via-white to-gray-50 px-4 py-3 text-center shadow-sm ${className} min-h-[120px] flex flex-col justify-center`}
+          className={`w-full rounded-2xl border border-oh-border bg-gradient-to-b from-oh-muted via-oh-surface to-oh-muted px-4 py-3 text-center shadow-sm ${className} min-h-[120px] flex flex-col justify-center`}
         >
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-600">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-oh-subtle">
             {selectedPriceLabel}
           </p>
-          <p className="text-sm font-medium text-gray-500 my-1">
+          <p className="text-sm font-medium text-oh-subtle my-1">
             No sales data available
           </p>
-          <p className="text-[11px] text-gray-400 min-h-[16px]">
+          <p className="text-[11px] text-oh-faint min-h-[16px]">
             This card currently has no market activity on TCGplayer
           </p>
         </div>
@@ -327,7 +327,7 @@ const CardModal: React.FC<CardModalProps> = ({
   }, [showLargeImage]);
 
   return (
-    <div className="w-full max-w-[950px] max-h-[96dvh] bg-white rounded-lg shadow-2xl flex flex-col overflow-hidden transition-shadow duration-300 relative">
+    <div className="w-full max-w-[950px] max-h-[96dvh] bg-oh-surface rounded-lg shadow-2xl flex flex-col overflow-hidden transition-shadow duration-300 relative">
       <div className="sticky top-0 bg-[#000] text-white p-4 flex flex-row md:justify-between items-center rounded-t-lg z-10 min-h-[80px] lg:min-h-[96px]">
         {!isCardFetching && (
           <>
@@ -373,7 +373,7 @@ const CardModal: React.FC<CardModalProps> = ({
       </div>
 
       <div className="p-3 md:p-6 overflow-y-auto overflow-x-hidden flex-1">
-        <div className="flex flex-col md:flex-row gap-4 bg-white rounded-b-lg h-full relative">
+        <div className="flex flex-col md:flex-row gap-4 bg-oh-surface rounded-b-lg h-full relative">
           {!isCardFetching ? (
             <>
               {/* Imagen principal - Desktop */}
@@ -518,10 +518,10 @@ const CardModal: React.FC<CardModalProps> = ({
                 className="w-full md:h-full overflow-y-auto overflow-x-hidden pb-5 lg:w-[50%] overscroll-contain"
                 style={{ WebkitOverflowScrolling: "touch" }}
               >
-                <TabsList className="sticky top-0 z-10 grid w-full grid-cols-3 h-auto bg-gradient-to-b from-gray-50 to-white border-b-2 border-gray-200 p-1 rounded-t-lg shadow-sm">
+                <TabsList className="sticky top-0 z-10 grid w-full grid-cols-3 h-auto bg-gradient-to-b from-oh-muted to-oh-surface border-b-2 border-oh-border p-1 rounded-t-lg shadow-sm">
                   <TabsTrigger
                     value="variants"
-                    className="py-2.5 px-3 text-xs md:text-sm font-semibold rounded-md transition-all duration-200 data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-md data-[state=inactive]:text-gray-600 data-[state=inactive]:hover:text-gray-900 data-[state=inactive]:hover:bg-gray-100/50 relative data-[state=active]:border data-[state=active]:border-blue-200"
+                    className="py-2.5 px-3 text-xs md:text-sm font-semibold rounded-md transition-all duration-200 data-[state=active]:bg-oh-surface data-[state=active]:text-blue-600 noche:data-[state=active]:text-blue-300 data-[state=active]:shadow-md data-[state=inactive]:text-oh-subtle data-[state=inactive]:hover:text-oh-ink data-[state=inactive]:hover:bg-oh-muted relative data-[state=active]:border data-[state=active]:border-blue-200 noche:data-[state=active]:border-blue-400/40"
                   >
                     <span className="flex items-center gap-1.5 justify-center">
                       <svg
@@ -532,14 +532,14 @@ const CardModal: React.FC<CardModalProps> = ({
                         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                       </svg>
                       <span className="hidden sm:inline">Variants</span>
-                      <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-bold rounded-full bg-blue-100 text-blue-700 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+                      <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-bold rounded-full bg-blue-100 noche:bg-blue-500/20 text-blue-700 noche:text-blue-300 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
                         {(alternatesCards?.length ?? 0) + 1}
                       </span>
                     </span>
                   </TabsTrigger>
                   <TabsTrigger
                     value="text"
-                    className="py-2.5 px-3 text-xs md:text-sm font-semibold rounded-md transition-all duration-200 data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-md data-[state=inactive]:text-gray-600 data-[state=inactive]:hover:text-gray-900 data-[state=inactive]:hover:bg-gray-100/50 relative data-[state=active]:border data-[state=active]:border-blue-200"
+                    className="py-2.5 px-3 text-xs md:text-sm font-semibold rounded-md transition-all duration-200 data-[state=active]:bg-oh-surface data-[state=active]:text-blue-600 noche:data-[state=active]:text-blue-300 data-[state=active]:shadow-md data-[state=inactive]:text-oh-subtle data-[state=inactive]:hover:text-oh-ink data-[state=inactive]:hover:bg-oh-muted relative data-[state=active]:border data-[state=active]:border-blue-200 noche:data-[state=active]:border-blue-400/40"
                   >
                     <span className="flex items-center gap-1.5 justify-center">
                       <svg
@@ -560,7 +560,7 @@ const CardModal: React.FC<CardModalProps> = ({
                   </TabsTrigger>
                   <TabsTrigger
                     value="rulings"
-                    className="py-2.5 px-3 text-xs md:text-sm font-semibold rounded-md transition-all duration-200 data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-md data-[state=inactive]:text-gray-600 data-[state=inactive]:hover:text-gray-900 data-[state=inactive]:hover:bg-gray-100/50 relative data-[state=active]:border data-[state=active]:border-blue-200"
+                    className="py-2.5 px-3 text-xs md:text-sm font-semibold rounded-md transition-all duration-200 data-[state=active]:bg-oh-surface data-[state=active]:text-blue-600 noche:data-[state=active]:text-blue-300 data-[state=active]:shadow-md data-[state=inactive]:text-oh-subtle data-[state=inactive]:hover:text-oh-ink data-[state=inactive]:hover:bg-oh-muted relative data-[state=active]:border data-[state=active]:border-blue-200 noche:data-[state=active]:border-blue-400/40"
                   >
                     <span className="flex items-center gap-1.5 justify-center">
                       <svg
@@ -577,7 +577,7 @@ const CardModal: React.FC<CardModalProps> = ({
                         />
                       </svg>
                       <span className="hidden sm:inline">Rulings</span>
-                      <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-bold rounded-full bg-blue-100 text-blue-700 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
+                      <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-bold rounded-full bg-blue-100 noche:bg-blue-500/20 text-blue-700 noche:text-blue-300 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
                         {baseCard.rulings?.length ?? 0}
                       </span>
                     </span>
@@ -593,7 +593,7 @@ const CardModal: React.FC<CardModalProps> = ({
                       className={`cursor-pointer border-2 rounded-lg p-2 transition-all hover:shadow-lg ${
                         baseSelected
                           ? "border-blue-500 shadow-md"
-                          : "border-gray-200"
+                          : "border-oh-border"
                       }`}
                       onClick={() => {
                         setBaseSelected(true);
@@ -608,7 +608,7 @@ const CardModal: React.FC<CardModalProps> = ({
                       <div className="text-center text-xs mt-2 font-semibold">
                         Base
                       </div>
-                      <div className="text-center text-xs text-gray-600 line-clamp-1">
+                      <div className="text-center text-xs text-oh-subtle line-clamp-1">
                         {baseCard?.sets[0]?.set?.title}
                       </div>
                     </div>
@@ -620,7 +620,7 @@ const CardModal: React.FC<CardModalProps> = ({
                         className={`cursor-pointer border-2 rounded-lg p-2 transition-all hover:shadow-lg ${
                           !baseSelected && indexSelected === index
                             ? "border-blue-500 shadow-md"
-                            : "border-gray-200"
+                            : "border-oh-border"
                         }`}
                         onClick={() => {
                           setBaseSelected(false);
@@ -636,7 +636,7 @@ const CardModal: React.FC<CardModalProps> = ({
                         <div className="text-center text-xs mt-2 font-semibold">
                           {alt?.alternateArt || `Variant ${index + 1}`}
                         </div>
-                        <div className="text-center text-xs text-gray-600 line-clamp-1">
+                        <div className="text-center text-xs text-oh-subtle line-clamp-1">
                           {alt?.sets[0]?.set?.title}
                         </div>
                       </div>

@@ -8,6 +8,7 @@ import BaseDrawer from "@/components/ui/BaseDrawer";
 import { berriesToMxn, formatBerries } from "@/lib/berries/rules";
 import type { OwnerRedemption, RewardRow } from "@/lib/berries/rewards";
 import type { OwnerLinkedAccount, OwnerLinkRequest } from "@/lib/profile/link";
+import type { OwnerBerryMove, OwnerRewardStatus } from "@/lib/berries";
 import { customerHref } from "@/lib/customers/links";
 import {
   StudioBadge,
@@ -49,6 +50,20 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 const send = <T,>(body: Record<string, unknown>) =>
   api<T>("/api/admin/berries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
+const BERRY_KIND_ES: Record<string, string> = {
+  purchase: "Compra",
+  purchase_void: "Compra cancelada",
+  link: "Vincular",
+  address: "Dirección",
+  daily: "Diario",
+  daily_streak: "Racha de días",
+  live: "Live",
+  live_streak: "Racha de lives",
+  adjust: "Ajuste tuyo",
+  redeem: "Canje",
+  refund: "Canje cancelado",
+  expire: "Vencidos",
+};
 const mxn = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
 const shortDate = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })
@@ -107,6 +122,7 @@ function LinksView() {
   const [filter, setFilter] = useState<LinkFilter>("pending");
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
+  const [historyOf, setHistoryOf] = useState<number | null>(null);
   // «Vinculadas» = TODAS las personas con cuenta de Ohara y de Palmstreet (por /perfil o unidas a mano en Clientes).
   const [accounts, setAccounts] = useState<OwnerLinkedAccount[] | null>(null);
 
@@ -188,7 +204,7 @@ function LinksView() {
         </p>
       ) : null}
       {filter === "linked" ? (
-        <LinkedAccountsTable accounts={accounts ? shownAccounts : null} searching={Boolean(q)} />
+        <LinkedAccountsTable accounts={accounts ? shownAccounts : null} searching={Boolean(q)} onHistory={setHistoryOf} />
       ) : rows && !shown.length ? (
         <StudioCard>
           <StudioEmpty
@@ -274,11 +290,20 @@ function LinksView() {
           <div className="h-40 animate-pulse bg-st-muted/50" />
         </StudioCard>
       )}
+      {historyOf ? <BerryHistoryDrawer customerId={historyOf} onClose={() => setHistoryOf(null)} /> : null}
     </>
   );
 }
 
-function LinkedAccountsTable({ accounts, searching }: { accounts: OwnerLinkedAccount[] | null; searching: boolean }) {
+function LinkedAccountsTable({
+  accounts,
+  searching,
+  onHistory,
+}: {
+  accounts: OwnerLinkedAccount[] | null;
+  searching: boolean;
+  onHistory: (customerId: number) => void;
+}) {
   if (!accounts) {
     return (
       <StudioCard>
@@ -294,14 +319,15 @@ function LinkedAccountsTable({ accounts, searching }: { accounts: OwnerLinkedAcc
     );
   }
   return (
-    <StudioTable minWidth={900}>
+    <StudioTable minWidth={1120}>
       <thead>
         <tr>
           <th className={STUDIO_TH}>Persona</th>
           <th className={STUDIO_TH}>Cuentas de Ohara</th>
           <th className={STUDIO_TH}>Cuentas de Palmstreet</th>
           <th className={STUDIO_TH}>Cómo se vinculó</th>
-          <th className={STUDIO_TH}>Bono +200</th>
+          <th className={STUDIO_TH}>Recompensas</th>
+          <th className={cn(STUDIO_TH, "text-right")}>Berries</th>
         </tr>
       </thead>
       <tbody>
@@ -359,15 +385,223 @@ function LinkedAccountsTable({ accounts, searching }: { accounts: OwnerLinkedAcc
                 )}
               </td>
               <td className={STUDIO_TD}>
-                <StudioBadge tone={a.bonusClaimed ? "success" : "warning"} dot>
-                  {a.bonusClaimed ? "Reclamado" : "Por reclamar"}
-                </StudioBadge>
+                {a.rewards ? (
+                  <RewardRows r={a.rewards} />
+                ) : (
+                  <StudioBadge tone={a.bonusClaimed ? "success" : "warning"} dot>
+                    {a.bonusClaimed ? "Vincular reclamado" : "Vincular por reclamar"}
+                  </StudioBadge>
+                )}
+              </td>
+              <td className={cn(STUDIO_TD, "text-right")}>
+                <div className="flex flex-col items-end gap-1">
+                  <span className="font-st-mono tabular-nums text-st-ink">{formatBerries(a.rewards?.balance ?? 0)}</span>
+                  {a.rewards?.pending ? <span className="text-[11px] text-st-subtle">+{formatBerries(a.rewards.pending)} en camino</span> : null}
+                  <StudioButton size="sm" variant="ghost" onClick={() => onHistory(a.customerId)}>
+                    Historial
+                  </StudioButton>
+                </div>
               </td>
             </tr>
           );
         })}
       </tbody>
     </StudioTable>
+  );
+}
+
+// ─── Recompensas y estado de cuenta de una persona ─────────────────────────
+
+const MISSING_ES: Record<string, string> = {
+  recipientName: "quién recibe",
+  street: "número de casa",
+  phone: "teléfono",
+  colonia: "colonia",
+  email: "correo",
+};
+const dayLabel = (day: string) =>
+  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)).replace(".", "");
+
+/** Vincular · Dirección · Diario · Lives de una persona, en renglones cortos. */
+function RewardRows({ r, linked = true }: { r: OwnerRewardStatus; linked?: boolean }) {
+  const row = (label: string, value: React.ReactNode) => (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-xs text-st-subtle">{label}</span>
+      <span className="text-right text-xs">{value}</span>
+    </div>
+  );
+  return (
+    <div className="flex min-w-[220px] flex-col gap-1.5">
+      {linked
+        ? row(
+            "Vincular",
+            <StudioBadge tone={r.link === "claimed" ? "success" : "warning"} dot>
+              {r.link === "claimed" ? "Reclamado" : "Por reclamar"}
+            </StudioBadge>,
+          )
+        : null}
+      {row(
+        "Dirección",
+        r.address.state === "claimed" ? (
+          <StudioBadge tone="success" dot>
+            Reclamada
+          </StudioBadge>
+        ) : r.address.state === "ready" ? (
+          <StudioBadge tone="warning" dot>
+            Completa · por reclamar
+          </StudioBadge>
+        ) : r.address.state === "missing" ? (
+          <span className="font-medium text-st-live-ink">Falta {r.address.missing.map((m) => MISSING_ES[m] ?? m).join(", ")}</span>
+        ) : (
+          <span className="text-st-subtle">Sin dirección</span>
+        ),
+      )}
+      {row(
+        "Diario",
+        r.daily.claimedToday ? (
+          <span className="font-medium text-st-ok-ink">Hoy ✓ · racha {r.daily.streak}</span>
+        ) : r.daily.last ? (
+          <span className="text-st-text">
+            Último {dayLabel(r.daily.last)}
+            {r.daily.streak ? ` · racha ${r.daily.streak}` : ""}
+          </span>
+        ) : (
+          <span className="text-st-subtle">Nunca</span>
+        ),
+      )}
+      {row(
+        "Lives",
+        <span className="text-st-text">
+          {r.lives.attended ? `${r.lives.attended} · racha ${r.lives.streak}` : "Ninguno"}
+          {r.lives.claimable ? <span className="ml-1 font-medium text-st-warn-ink">· +{r.lives.claimable} por reclamar</span> : null}
+        </span>,
+      )}
+    </div>
+  );
+}
+
+type BerryHistory = {
+  customer: { id: number; name: string; avatarUrl: string | null };
+  status: OwnerRewardStatus;
+  earned: number;
+  redeemed: number;
+  byKind: { kind: string; label: string; amount: number; count: number }[];
+  moves: OwnerBerryMove[];
+};
+
+function BerryHistoryDrawer({ customerId, onClose }: { customerId: number; onClose: () => void }) {
+  const [data, setData] = useState<BerryHistory | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api<BerryHistory>(`/api/admin/berries?view=history&customerId=${customerId}`)
+      .then((res) => alive && setData(res))
+      .catch((e) => alive && setError(e instanceof Error ? e.message : "No se pudo cargar"));
+    return () => {
+      alive = false;
+    };
+  }, [customerId]);
+
+  return (
+    <BaseDrawer isOpen onClose={onClose} desktopModal desktopMaxWidth="max-w-2xl" maxHeight="90vh">
+      <div className="flex max-h-[calc(90dvh-2.25rem)] flex-col md:max-h-[calc(85vh-1rem)]" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="flex shrink-0 items-start justify-between gap-3 px-5 pb-3 pt-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {data ? <Avatar url={data.customer.avatarUrl} name={data.customer.name} /> : null}
+            <div className="flex min-w-0 flex-col">
+              <h2 className="truncate text-base font-semibold text-st-ink">{data?.customer.name ?? "Berries"}</h2>
+              <span className="text-xs text-st-subtle">Estado de cuenta de Berries</span>
+            </div>
+          </div>
+          <div className="flex items-center gap-1">
+            <Link href={customerHref(customerId)} className="inline-flex h-8 items-center rounded-st px-2.5 text-sm font-medium text-st-subtle hover:bg-st-hover hover:text-st-ink">
+              Ver ficha
+            </Link>
+            <StudioIconButton size="icon-sm" variant="ghost" onClick={onClose} aria-label="Cerrar">
+              <X className="h-4 w-4" />
+            </StudioIconButton>
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-6">
+          {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
+          {!data && !error ? <div className="h-40 animate-pulse rounded-st-lg bg-st-muted/50" /> : null}
+          {data ? (
+            <>
+              <StudioStatStrip
+                items={[
+                  { label: "Disponibles", value: formatBerries(data.status.balance), tone: "gold" },
+                  { label: "En camino", value: formatBerries(data.status.pending), sub: "compras recientes" },
+                  { label: "Ganados", value: formatBerries(data.earned) },
+                  { label: "Canjeados", value: formatBerries(data.redeemed) },
+                ]}
+              />
+              <section className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold text-st-ink">Recompensas</h3>
+                <div className="rounded-st-lg border border-st-border bg-st-surface p-3">
+                  <RewardRows r={data.status} />
+                </div>
+              </section>
+              {data.byKind.length ? (
+                <section className="flex flex-col gap-2">
+                  <h3 className="text-sm font-semibold text-st-ink">De dónde salen</h3>
+                  <ul className="divide-y divide-st-border rounded-st-lg border border-st-border bg-st-surface">
+                    {data.byKind.map((k) => (
+                      <li key={k.kind} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                        <span className="text-st-text">
+                          {k.label} <span className="text-xs text-st-subtle">· {k.count}</span>
+                        </span>
+                        <span className={cn("font-st-mono tabular-nums", k.amount < 0 ? "text-st-live-ink" : "text-st-ink")}>
+                          {k.amount > 0 ? "+" : ""}
+                          {formatBerries(k.amount)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+              <section className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold text-st-ink">Movimientos</h3>
+                {data.moves.length ? (
+                  <StudioTable minWidth={480}>
+                    <thead>
+                      <tr>
+                        <th className={STUDIO_TH}>Cuándo</th>
+                        <th className={STUDIO_TH}>Por qué</th>
+                        <th className={cn(STUDIO_TH, "text-right")}>Berries</th>
+                        <th className={cn(STUDIO_TH, "text-right")}>Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.moves.map((m) => (
+                        <tr key={m.id} className={STUDIO_TR}>
+                          <td className={cn(STUDIO_TD, "whitespace-nowrap text-st-subtle")}>{shortDate(m.at)}</td>
+                          <td className={STUDIO_TD}>
+                            <div className="flex flex-col">
+                              <span className="text-st-text">{m.label}</span>
+                              <span className="text-[11px] text-st-subtle">
+                                {BERRY_KIND_ES[m.kind] ?? m.kind}
+                                {m.pending ? ` · en camino hasta ${shortDate(m.availableAt)}` : ""}
+                              </span>
+                            </div>
+                          </td>
+                          <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums", m.amount < 0 ? "text-st-live-ink" : "text-st-ok-ink")}>
+                            {m.amount > 0 ? "+" : ""}
+                            {formatBerries(m.amount)}
+                          </td>
+                          <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums text-st-subtle")}>{formatBerries(m.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </StudioTable>
+                ) : (
+                  <p className="text-sm text-st-subtle">Todavía no tiene movimientos.</p>
+                )}
+              </section>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </BaseDrawer>
   );
 }
 
@@ -837,6 +1071,7 @@ type Person = { id: number; name: string; avatarUrl: string | null; handles: str
 
 function BalancesView() {
   const [data, setData] = useState<Balances | null>(null);
+  const [historyOf, setHistoryOf] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [target, setTarget] = useState<Person | null>(null);
   const adjustRef = useRef<HTMLDivElement>(null);
@@ -905,6 +1140,9 @@ function BalancesView() {
                 <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums", row.balance < 0 && "text-st-live-ink")}>{formatBerries(row.balance)}</td>
                 <td className={cn(STUDIO_TD, "text-right tabular-nums text-st-subtle")}>{mxn(berriesToMxn(row.balance))}</td>
                 <td className={cn(STUDIO_TD, "text-right")}>
+                  <StudioButton size="sm" variant="ghost" onClick={() => setHistoryOf(row.customerId)}>
+                    Historial
+                  </StudioButton>
                   <StudioButton
                     size="sm"
                     variant="ghost"
@@ -925,6 +1163,7 @@ function BalancesView() {
           <div className="h-40 animate-pulse bg-st-muted/50" />
         </StudioCard>
       )}
+      {historyOf ? <BerryHistoryDrawer customerId={historyOf} onClose={() => setHistoryOf(null)} /> : null}
     </>
   );
 }

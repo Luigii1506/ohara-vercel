@@ -10,6 +10,7 @@ import { buildMissingEmbeddings, fetchScanIndex, type ScanIndex } from "./scanIn
 import type { LiveScanCard } from "@/app/api/admin/live-card-scan/route";
 import type { LiveOverlayState } from "@/lib/live-overlay/types";
 import { useOverlaySocket } from "@/lib/live-overlay/useOverlaySocket";
+import { OVERLAY_PRICE_LABEL, useOverlayPriceSource, withOverlayPrice, type OverlayPriceSource } from "@/lib/live-overlay/price";
 
 /**
  * Escáner en vivo: la cámara se ve todo el tiempo y, cuando una carta nueva se
@@ -158,6 +159,11 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   tagRef.current = tag;
   const usdMxnRef = useRef<number | null>(null);
   usdMxnRef.current = usdMxn;
+  // Market o Median: lo elige el dueño en /studio/en-vivo → «En OBS» (mismo navegador, se entera al instante).
+  const [priceSource] = useOverlayPriceSource();
+  const priceSourceRef = useRef(priceSource);
+  priceSourceRef.current = priceSource;
+  const priced = useCallback((card: LiveScanCard) => withOverlayPrice(card, priceSourceRef.current), []);
 
   const settings = useRef({ auto, variants, toOverlay, stillT, changeT, zone, sets, huellaFirst });
   settings.current = { auto, variants, toOverlay, stillT, changeT, zone, sets, huellaFirst };
@@ -308,11 +314,11 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          card ? { token: overlayToken, action: "show_card", card } : { token: overlayToken, action: "clear_card" }
+          card ? { token: overlayToken, action: "show_card", card: priced(card) } : { token: overlayToken, action: "clear_card" }
         ),
       }).catch(() => {});
     },
-    [overlayToken]
+    [overlayToken, priced]
   );
 
   /** La carta al stream en grande, con su precio (escena `hit`). */
@@ -323,7 +329,8 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         return;
       }
       const rate = usdMxnRef.current;
-      const priceUsd = card.price !== null && card.priceCurrency === "USD" ? card.price : null;
+      const price = priced(card).price;
+      const priceUsd = price !== null && card.priceCurrency === "USD" ? price : null;
       try {
         const res = await fetch("/api/admin/live-overlay", {
           method: "POST",
@@ -352,7 +359,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         setHitNotice({ ok: false, text: `No se pudo mandar el ¡HIT!: ${err?.message ?? "error"}`, at: Date.now() });
       }
     },
-    [overlayToken]
+    [overlayToken, priced]
   );
 
   /**
@@ -369,7 +376,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         const res = await fetch("/api/admin/live-overlay", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token: overlayToken, action: "show_card", card: { ...card, hideAfterMs: seconds * 1000 } }),
+          body: JSON.stringify({ token: overlayToken, action: "show_card", card: { ...priced(card), hideAfterMs: seconds * 1000 } }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         setHitNotice({ ok: true, text: `En pantalla ${seconds} s: ${card.name} (${card.code})`, at: Date.now() });
@@ -393,7 +400,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
         } catch {}
       }, seconds * 1000 + 1500);
     },
-    [overlayToken]
+    [overlayToken, priced]
   );
 
   /** Lo que hace el pedal (o el botón / tecla H) con la carta leída. */
@@ -783,7 +790,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
   const shownLeft = boxPct ? (mirror ? 100 - boxPct.left - boxPct.width : boxPct.left) : 0;
   const tagOnLeft = boxPct ? shownLeft + boxPct.width > 64 : false;
 
-  const total = history.reduce((s, h) => s + (h.card.price ?? 0), 0);
+  const total = history.reduce((s, h) => s + (withOverlayPrice(h.card, priceSource).price ?? 0), 0);
 
   return (
     <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden bg-st-hover text-st-ink">
@@ -902,6 +909,7 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                   <PriceTag
                     tag={tag}
                     usdMxn={usdMxn}
+                    priceSource={priceSource}
                     onPick={(c) => {
                       if (tag.state !== "done") return;
                       if (shadow && !shadow.verdict) markSample(Number(c.id), Number(c.id) === shadow.llmCardId ? "ok" : "wrong");
@@ -1086,10 +1094,13 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
                       </div>
                       <span
                         className={`shrink-0 text-sm font-semibold tabular-nums ${
-                          h.card.price && h.card.price >= HIT_USD ? "text-st-warn-ink" : "text-st-text"
+                          (withOverlayPrice(h.card, priceSource).price ?? 0) >= HIT_USD ? "text-st-warn-ink" : "text-st-text"
                         }`}
                       >
-                        {h.card.price !== null ? usd(h.card.price) : "—"}
+                        {(() => {
+                          const price = withOverlayPrice(h.card, priceSource).price;
+                          return price !== null ? usd(price) : "—";
+                        })()}
                       </span>
                     </button>
                   </li>
@@ -1111,10 +1122,12 @@ export default function LiveScanClient({ overlayToken }: { overlayToken: string 
 function PriceTag({
   tag,
   usdMxn,
+  priceSource,
   onPick,
 }: {
   tag: Tag;
   usdMxn: number | null;
+  priceSource: OverlayPriceSource;
   onPick: (card: LiveScanCard) => void;
 }) {
   if (tag.state === "error") {
@@ -1138,7 +1151,9 @@ function PriceTag({
     );
   }
 
-  const { card, versions, ms, by } = tag;
+  const { ms, by } = tag;
+  const card = withOverlayPrice(tag.card, priceSource);
+  const versions = tag.versions.map((v) => withOverlayPrice(v, priceSource));
   const hit = card.price !== null && card.price >= HIT_USD;
   return (
     <div
@@ -1171,7 +1186,10 @@ function PriceTag({
             <span className={`text-3xl font-black leading-none ${hit ? "text-st-warn-dot" : "text-st-ok-dot"}`}>
               {usd(card.price)}
             </span>
-            {usdMxn ? <span className="text-sm text-white/70">≈ {mxn(card.price * usdMxn)}</span> : null}
+            <span className="text-sm text-white/70">
+              {usdMxn ? `≈ ${mxn(card.price * usdMxn)} · ` : ""}
+              {OVERLAY_PRICE_LABEL[priceSource]}
+            </span>
           </>
         ) : (
           <span className="text-sm text-white/60">Sin precio de TCGplayer</span>

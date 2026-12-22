@@ -11,7 +11,11 @@ export type LiveOverlayCard = {
   rarity?: string | null;
   setTitle?: string | null;
   alternateArt?: string | null;
+  /** El que sale en pantalla (Market o Median, lo elige el dueño: lib/live-overlay/price.ts). */
   price?: number | null;
+  /** Los dos de TCGplayer, para cambiar el que sale sin volver a buscar la carta. */
+  marketPrice?: number | null;
+  medianPrice?: number | null;
   priceCurrency?: string | null;
   region?: string | null;
   /** ISO: el overlay la quita solo a esta hora (pedal del escáner: «unos segundos»; se manda `hideAfterMs`). Sin esto se queda hasta quitarla. */

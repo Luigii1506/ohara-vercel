@@ -12,18 +12,20 @@ import {
   PanelRight,
   PanelTop,
   Swords,
+  Tag,
   Vote,
   X,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StudioButton, StudioIconButton, StudioSegmented } from "@/components/studio/ui";
 import type { LiveOverlayCard } from "@/lib/live-overlay/types";
+import { OVERLAY_PRICE_LABEL, type OverlayPriceSource } from "@/lib/live-overlay/price";
 import type { Act, QueueInfo } from "@/components/live-stream/OrdersPanel";
 import type { Poll } from "@/components/live-stream/PollsPanel";
 
 /**
  * Controlador único de TODO lo que afecta el OBS en /studio/en-vivo:
- *   - Carta en pantalla
+ *   - Carta en pantalla + qué precio sale (Market / Median)
  *   - Fila de compras (Oculta / Mini / Lista / Avatares + lado + Tablero completo)
  *   - Contadores (ON / OFF)
  *   - Encuesta activa (ON / OFF + Arriba / Abajo)
@@ -86,6 +88,8 @@ function SwitchRow({
 export default function ObsLayersPopover({
   liveCard,
   onClearCard,
+  priceSource,
+  onPriceSource,
   countersEnabled,
   countersCount,
   onToggleCounters,
@@ -104,6 +108,8 @@ export default function ObsLayersPopover({
 }: {
   liveCard: LiveOverlayCard | null;
   onClearCard: () => void;
+  priceSource: OverlayPriceSource;
+  onPriceSource: (source: OverlayPriceSource) => void;
   countersEnabled: boolean;
   countersCount: number;
   onToggleCounters: () => void;
@@ -206,6 +212,25 @@ export default function ObsLayersPopover({
                 <X className="h-3 w-3" /> Quitar
               </StudioButton>
             ) : null}
+          </div>
+
+          {/* Qué precio sale con la carta (Live Desk, escáner y ¡HIT!) */}
+          <div className="flex items-center justify-between gap-3 py-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <Tag className="h-3.5 w-3.5 shrink-0 text-st-subtle" />
+              <div className="flex min-w-0 flex-col">
+                <span className="text-xs font-medium text-st-ink">Precio de la carta</span>
+                <span className="truncate text-[11px] text-st-subtle">
+                  {priceSource === "market" ? "Market Price de TCGplayer" : "Listed Median de TCGplayer"}
+                </span>
+              </div>
+            </div>
+            <StudioSegmented
+              size="xs"
+              value={priceSource}
+              onChange={(v) => onPriceSource(v as OverlayPriceSource)}
+              options={(["market", "median"] as const).map((value) => ({ value, label: OVERLAY_PRICE_LABEL[value] }))}
+            />
           </div>
 
           {/* 2. Fila de compras en OBS */}

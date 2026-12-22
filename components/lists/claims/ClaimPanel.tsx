@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { Check, Clock, HandCoins, Lock, ShoppingCart, Undo2, X } from "lucide-react";
 import type { ClaimCardState, SoldBuyer } from "@/lib/lists/claims";
 import { timeLeft, type ListClaimsApi } from "./useListClaims";
@@ -21,6 +21,7 @@ export function ClaimPanel({
   onOpenCart,
   currency = "USD",
   onSoldChange,
+  bare = false,
 }: {
   listCardId: number;
   isSold: boolean;
@@ -29,6 +30,39 @@ export function ClaimPanel({
   /** Moneda de la carpeta (el precio de una venta a mano se escribe en ella). */
   currency?: string;
   /** La carta cambió de vendida / a la venta (venta a mano o «Quitar venta»): la carpeta se repinta. */
+  onSoldChange?: (listCardId: number, sold: boolean) => void;
+  /** Sin el recuadro: va en la barra fija de abajo del visor (CardViewer `stickyActions`). */
+  bare?: boolean;
+}) {
+  return (
+    <BareContext.Provider value={bare}>
+      <ClaimPanelBody
+        listCardId={listCardId}
+        isSold={isSold}
+        claims={claims}
+        onOpenCart={onOpenCart}
+        currency={currency}
+        onSoldChange={onSoldChange}
+      />
+    </BareContext.Provider>
+  );
+}
+
+const BareContext = createContext(false);
+
+function ClaimPanelBody({
+  listCardId,
+  isSold,
+  claims,
+  onOpenCart,
+  currency,
+  onSoldChange,
+}: {
+  listCardId: number;
+  isSold: boolean;
+  claims: ListClaimsApi;
+  onOpenCart: () => void;
+  currency: string;
   onSoldChange?: (listCardId: number, sold: boolean) => void;
 }) {
   const view = claims.view;
@@ -244,26 +278,40 @@ export function ClaimPanel({
     );
   }
 
+  // Comprar = dorado (Tema Ohara: el dorado es para las acciones de dinero). Al agregarla, los botones cambian con una
+  // entrada suave (dueño 2026-12-22: «súper limpia… que vaya súper profesional»).
   return (
     <Box>
       {inCart ? (
-        <div className="flex w-full gap-2">
-          <Button size="lg" onClick={onOpenCart} className="flex-[2] px-4">
-            <ShoppingCart className="h-5 w-5" aria-hidden />
-            {tx("Ver carrito", "View cart")} <span className="font-oh-mono tabular-nums">({claims.cart.length})</span>
-          </Button>
-          <Button variant="secondary" size="lg" onClick={() => claims.removeFromCart(listCardId)} className="flex-1 px-4">
-            <X className="h-4 w-4" aria-hidden /> {tx("Quitar", "Remove")}
-          </Button>
+        // «En tu carrito» ya lo dice la etiqueta junto al código: aquí solo cambian los botones (con entrada suave).
+        <div key="in-cart" className="oh-rise flex w-full flex-col gap-2">
+          <div className="flex w-full gap-2">
+            <Button variant="gold" size="lg" onClick={onOpenCart} className="min-w-0 flex-[2] px-4">
+              <ShoppingCart className="h-5 w-5 shrink-0" aria-hidden />
+              <span className="truncate">{tx("Ver carrito", "View cart")}</span>
+              <span className="font-oh-mono tabular-nums">({claims.cart.length})</span>
+            </Button>
+            <Button variant="secondary" size="lg" onClick={() => claims.removeFromCart(listCardId)} className="flex-1 px-4">
+              <X className="h-4 w-4" aria-hidden /> {tx("Quitar", "Remove")}
+            </Button>
+          </div>
         </div>
       ) : (
-        <Button size="lg" block onClick={() => claims.addToCart(listCardId)} disabled={claims.cart.length >= 60}>
-          <ShoppingCart className="h-5 w-5" aria-hidden /> {tx("Agregar al carrito", "Add to cart")}
-        </Button>
+        <div key="add" className="flex w-full flex-col gap-2">
+          <Button
+            variant="gold"
+            size="lg"
+            block
+            onClick={() => claims.addToCart(listCardId)}
+            disabled={claims.cart.length >= 60}
+          >
+            <ShoppingCart className="h-5 w-5" aria-hidden /> {tx("Agregar al carrito", "Add to cart")}
+          </Button>
+          <p className="text-center text-xs text-oh-subtle">
+            {tx("Pagas al momento con tarjeta o saldo de Mercado Pago.", "Pay right away with a card or Mercado Pago balance.")}
+          </p>
+        </div>
       )}
-      <p className="text-xs text-oh-subtle">
-        {tx("Pagas al momento con tarjeta o saldo de Mercado Pago.", "Pay right away with a card or Mercado Pago balance.")}
-      </p>
       <ErrorLine message={claims.error} />
     </Box>
   );
@@ -362,10 +410,15 @@ function SoldBox({
 }
 
 function Box({ children }: { children: React.ReactNode }) {
+  const bare = useContext(BareContext);
   return (
     // El visor se cierra al tocar el fondo: aquí no.
     <div
-      className="flex w-full flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4 text-left shadow-oh-xs"
+      className={
+        bare
+          ? "flex w-full flex-col gap-2.5 text-left"
+          : "flex w-full flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4 text-left shadow-oh-xs"
+      }
       onClick={(event) => event.stopPropagation()}
     >
       {children}

@@ -1438,12 +1438,21 @@ input[type="number"] {
     from { box-shadow: 0 0 0 0 rgb(var(--oh-shadow) / 0); }
     to { box-shadow: 0 10px 20px -16px rgb(var(--oh-shadow) / 0.45); }
   }
+  /* Contador que «brinca» al cambiar (carrito: agregaste una carta). Se reinicia con `key`. */
+  .oh-bump {
+    animation: oh-bump 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  @keyframes oh-bump {
+    0% { transform: scale(0.6); }
+    60% { transform: scale(1.18); }
+    100% { transform: none; }
+  }
   @keyframes oh-pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.35; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .oh-rise, .oh-fade, .oh-sheet, .oh-dialog, .oh-panel, .oh-overlay, .oh-live-dot, .oh-skeleton, .oh-reveal,
+    .oh-rise, .oh-fade, .oh-sheet, .oh-dialog, .oh-panel, .oh-overlay, .oh-live-dot, .oh-skeleton, .oh-reveal, .oh-bump,
     .oh-sheet[data-state], .oh-dialog[data-state], .oh-panel[data-state], .oh-overlay[data-state] {
       animation: none !important;
     }

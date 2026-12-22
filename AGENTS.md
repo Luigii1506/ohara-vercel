@@ -420,6 +420,11 @@ carta) y las filas viejas se quedan como historial.
   carrito y sus compras; link personal `?apartados=<llave>` (nombre viejo) para otro dispositivo.
 - API: `app/api/lists/[id]/claims` (GET vista, PATCH dueño: ajustes u `op: paid|unpaid|release`). `unpaid` regresa
   la carta a la venta (una reserva vuelve a quedar reservada). La vista pública no trae contacto.
+- **Comprar en celular** (dueño 2026-12-22: «súper limpia, la más importante para mis usuarios»): «Agregar al carrito»
+  dorado y FIJO abajo del visor (`CardViewer stickyActions` + `ClaimPanel bare`; el dueño sigue con su recuadro); barra
+  de abajo = páginas + «Toca una carta para comprarla» (pista, no botón) o «Carrito · N» dorado que brinca (`oh-bump`);
+  el carrito pide el total en cuanto cambia (aunque esté cerrado: al abrir ya está) y pinta el precio de la carpeta al
+  instante; «Pagar ahora» nunca queda gris sin decir por qué (sin nombre → lleva al campo; sin Mercado Pago → aviso).
 - UI: `components/lists/claims/` (visor de la carta: «Agregar al carrito» / «Te la guardamos mientras pagas» /
   «Pagada · ¡es tuya!»; franja «Vendiéndose» / «Reservada» / «En tu carrito» en carpeta/cuadrícula/tabla; `CartDrawer`;
   «Mis compras» (`MyClaimsDrawer`: pagando ahora + pagadas + link personal); panel del dueño «Ventas»
@@ -1676,7 +1681,14 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   Excepción: la carpeta por dentro (/lists/[id]) conserva su encabezado compacto (dueño 2026-12-20: el alto es para la
   carpeta). En celular (dueño 2026-12-22: «las cartas se ven más pequeñas») es UN renglón (volver · título · vista
   con menú · ⋯; el precio de venta del admin va en el ⋯) y las páginas ‹ 3/22 › van en la barra de abajo junto a la venta
-  (`FolderPageNav` en `FolderSaleBar`): la carpeta en celular se limita por el alto y cada renglón le quitaba tamaño. Título 30/40 px SIEMPRE,
+  (`FolderPageNav` en `FolderSaleBar`): la carpeta en celular se limita por el alto y cada renglón le quitaba tamaño.
+  **Tamaño de la carpeta** (`fitFolderToArea`, `hooks/useFolderDimensions.ts`; dueño 2026-12-22: «lo mejor en todas partes»):
+  celular = una página; fuera del celular se calculan una y dos páginas y gana dos solo si sus cartas miden ≥ 80 %
+  (`TWO_PAGES_MIN_RATIO`; iPad vertical = una página con cartas ~2.5× más grandes, laptop/iPad horizontal = dos). El área
+  se mide SIN la barra de páginas (si no, iba y venía entre las dos). Márgenes de una sola fuente: `FOLDER_FIT` y
+  FolderPage usa `dimensions.pagePadding` (nada de `md:p-6`). El libro se arma una vez, ya medido (sin brinco), y en una
+  página arranca en la página 1 (la cubierta sigue a un ‹). Cada casilla pide la imagen de R2 de su tamaño
+  (`FolderCardImage` en CardGrid: thumb/small/medium por ancho × densidad, ~12× menos peso; si falta, la original). Título 30/40 px SIEMPRE,
   sin etiqueta arriba, una línea de explicación, acciones a la derecha, número junto al título solo si no lo dicen las
   pestañas. `ShopHero` (shop/kit) ya es solo un envoltorio de esos dos (`band` = vitrina). Regreso = `BackLink`.
 - **Ancho** (dueño 2026-12-20: «Cartas, Carpetas y Proxies tienen padding diferente»): las herramientas de catálogo

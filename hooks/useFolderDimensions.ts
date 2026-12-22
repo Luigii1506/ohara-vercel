@@ -187,52 +187,56 @@ export const useFolderDimensions = (
  * Carpeta que cabe EXACTO en un área medida (la de /lists/[id]): la carta más grande posible con su
  * proporción real (1.4), limitada por el ancho Y por el alto, sin la proporción fija del binder
  * (con 4 columnas esa proporción dejaba la carpeta chica y media pantalla vacía). Cada casilla mide
- * la carta + su borde: nada se estira. Cuenta el mismo cromo que pintan BookFlipContainer,
- * FolderPage y CardGrid; si se cambia allá, se cambia aquí.
+ * la carta + su borde: nada se estira.
+ *
+ * UNA sola fuente: estos números son los que pintan BookFlipContainer (px-5 / py-2, página = binderWidth − 8),
+ * CardGrid (border-2) y FolderPage (su padding sale de `pagePadding`, no de una clase). Si se cambia allá, aquí.
  */
 export const FOLDER_FIT = {
   CARD_RATIO: 1.4,
   CELL_BORDER: 4, // CardGrid: border-2 por casilla
   DESKTOP_GAP: 6,
-  DESKTOP_PAGE_PAD: 48, // FolderPage md:p-6
-  MOBILE_PAGE_PAD: 8, // FolderPage p-1
+  DESKTOP_PAGE_PAD: 48, // FolderPage: 24 px por lado (dimensions.pagePadding)
+  MOBILE_PAGE_PAD: 8, // FolderPage: 4 px por lado (dimensions.pagePadding)
   SPINE: 8, // BookFlipContainer: binderWidth - 8 entre las dos páginas
-  MOBILE_PAGE_TRIM: 8, // BookFlipContainer (celular): página = binderWidth - 8
+  MOBILE_PAGE_TRIM: 8, // BookFlipContainer (una página): página = binderWidth - 8
   DESKTOP_WRAP_X: 40, // BookFlipContainer: px-5
   WRAP_Y: 16, // BookFlipContainer: py-2
   DESKTOP_ARROWS: 32, // flechas (-left-8/-right-8, 56 px): lo que salen del marco, por los dos lados
+  /** Dos páginas solo si sus cartas miden al menos esto de las de una página (dueño 2026-12-22: «que se vea mejor en
+   *  todas partes»). Laptop/iPad horizontal ≈ 0.88–0.91 → dos páginas; iPad vertical ≈ 0.4 → una página grande. */
+  TWO_PAGES_MIN_RATIO: 0.8,
+  /** Tablet/escritorio con UNA página: la barra de páginas de abajo (FolderSaleBar: py-2 + botón h-11 + borde). */
+  SINGLE_NAV_BAR_H: 61,
 } as const;
 
-export function fitFolderToArea(
-  rows: number,
-  columns: number,
-  area: { width: number; height: number },
-  isMobile: boolean
-): FolderDimensions {
+// Nunca menos que esto: react-pageflip truena con anchos/altos de 0 o negativos («Invalid width or height»).
+const MIN_CARD_W = 24;
+
+/** Una página (celular, tablet en vertical, ventana angosta). */
+function fitOnePage(r: number, c: number, area: { width: number; height: number }, phone: boolean): FolderDimensions {
   const F = FOLDER_FIT;
-  const r = Math.max(1, rows);
-  const c = Math.max(1, columns);
-  // Nunca menos que esto: react-pageflip truena con anchos/altos de 0 o negativos («Invalid width or height»).
-  const MIN_CARD_W = 24;
+  const maxBinderW = Math.max(0, area.width);
+  const maxBinderH = Math.max(0, area.height - F.WRAP_Y);
+  const byWidth = (maxBinderW - F.MOBILE_PAGE_TRIM - F.MOBILE_PAGE_PAD) / c - F.CELL_BORDER;
+  const byHeight = ((maxBinderH - F.MOBILE_PAGE_PAD) / r - F.CELL_BORDER) / F.CARD_RATIO;
+  const cardWidth = Math.max(MIN_CARD_W, Math.floor(Math.min(byWidth, byHeight)));
+  const cardHeight = Math.floor(cardWidth * F.CARD_RATIO);
+  return {
+    binderWidth: c * (cardWidth + F.CELL_BORDER) + F.MOBILE_PAGE_PAD + F.MOBILE_PAGE_TRIM,
+    binderHeight: r * (cardHeight + F.CELL_BORDER) + F.MOBILE_PAGE_PAD,
+    cardWidth,
+    cardHeight,
+    gap: 0,
+    isMobile: phone,
+    showSinglePage: true,
+    pagePadding: F.MOBILE_PAGE_PAD / 2,
+  };
+}
 
-  if (isMobile) {
-    const maxBinderW = Math.max(0, area.width);
-    const maxBinderH = Math.max(0, area.height - F.WRAP_Y);
-    const byWidth = (maxBinderW - F.MOBILE_PAGE_TRIM - F.MOBILE_PAGE_PAD) / c - F.CELL_BORDER;
-    const byHeight = ((maxBinderH - F.MOBILE_PAGE_PAD) / r - F.CELL_BORDER) / F.CARD_RATIO;
-    const cardWidth = Math.max(MIN_CARD_W, Math.floor(Math.min(byWidth, byHeight)));
-    const cardHeight = Math.floor(cardWidth * F.CARD_RATIO);
-    return {
-      binderWidth: c * (cardWidth + F.CELL_BORDER) + F.MOBILE_PAGE_PAD + F.MOBILE_PAGE_TRIM,
-      binderHeight: r * (cardHeight + F.CELL_BORDER) + F.MOBILE_PAGE_PAD,
-      cardWidth,
-      cardHeight,
-      gap: 0,
-      isMobile: true,
-      showSinglePage: true,
-    };
-  }
-
+/** Dos páginas lado a lado (escritorio, iPad horizontal). */
+function fitTwoPages(r: number, c: number, area: { width: number; height: number }): FolderDimensions {
+  const F = FOLDER_FIT;
   const gap = F.DESKTOP_GAP;
   const maxBinderW = Math.max(0, area.width - F.DESKTOP_WRAP_X - F.DESKTOP_ARROWS);
   const maxBinderH = Math.max(0, area.height - F.WRAP_Y);
@@ -252,5 +256,28 @@ export function fitFolderToArea(
     gap,
     isMobile: false,
     showSinglePage: false,
+    pagePadding: F.DESKTOP_PAGE_PAD / 2,
   };
+}
+
+/**
+ * `phone` (< 768 px) = siempre una página. Si no, se calculan las dos formas y gana la que deja las cartas más
+ * grandes: dos páginas solo si sus cartas miden ≥ TWO_PAGES_MIN_RATIO de las de una (ver el doble vale un poco de
+ * tamaño, no la mitad). Antes el corte era fijo a 768 px y en un iPad vertical las cartas salían a menos de la mitad.
+ *
+ * Fuera del celular, `area` es el alto SIN la barra de páginas (la que sale solo con una página): una página la
+ * descuenta y dos no. Así la decisión no cambia al aparecer o irse la barra (si no, iba y venía entre las dos).
+ */
+export function fitFolderToArea(
+  rows: number,
+  columns: number,
+  area: { width: number; height: number },
+  phone: boolean
+): FolderDimensions {
+  const r = Math.max(1, rows);
+  const c = Math.max(1, columns);
+  if (phone) return fitOnePage(r, c, area, true);
+  const one = fitOnePage(r, c, { width: area.width, height: area.height - FOLDER_FIT.SINGLE_NAV_BAR_H }, false);
+  const two = fitTwoPages(r, c, area);
+  return two.cardWidth >= one.cardWidth * FOLDER_FIT.TWO_PAGES_MIN_RATIO ? two : one;
 }

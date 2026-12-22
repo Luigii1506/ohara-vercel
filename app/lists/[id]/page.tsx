@@ -1,6 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+
+// useLayoutEffect sin el aviso del servidor (la página también se pinta en el servidor).
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -24,7 +27,7 @@ import { toast } from "react-toastify";
 import { CardWithCollectionData } from "@/types";
 import { BookFlipContainer } from "@/components/folder";
 import { GridCard } from "@/components/folder/types";
-import { fitFolderToArea } from "@/hooks/useFolderDimensions";
+import { FOLDER_FIT, fitFolderToArea } from "@/hooks/useFolderDimensions";
 import { useUser } from "@/app/context/UserContext";
 import { CollectionReportDrawer } from "@/components/lists/report";
 import { SnapshotsDrawer } from "@/components/lists/snapshots";
@@ -435,10 +438,14 @@ const ListDetailPage = () => {
   // se decide con la ventana (mismo corte md que el CSS) para que el binder y el resto cambien juntos.
   const [binderEl, setBinderEl] = useState<HTMLDivElement | null>(null);
   const [binderArea, setBinderArea] = useState<{ width: number; height: number } | null>(null);
+  // Fuera del celular la barra de páginas solo sale con UNA página: el área se guarda SIN ella (se le suma su alto si
+  // está a la vista) para que decidir una o dos páginas no dependa de la barra (iba y venía, iPad horizontal).
+  const desktopNavBarRef = useRef(false);
   useEffect(() => {
     if (!binderEl || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
+      const width = entry.contentRect.width;
+      const height = entry.contentRect.height + (desktopNavBarRef.current ? FOLDER_FIT.SINGLE_NAV_BAR_H : 0);
       // Área escondida o a medio acomodar (cambio de vista/tamaño): no recalcular con ceros.
       if (width < 50 || height < 50) return;
       setBinderArea((prev) =>
@@ -463,6 +470,24 @@ const ListDetailPage = () => {
       ),
     [list?.maxRows, list?.maxColumns, binderArea, windowSize.width, windowSize.height, folderIsMobile]
   );
+  // Una página (celular, tablet vertical, ventana angosta) o dos: lo decide fitFolderToArea por el tamaño de la carta.
+  const folderSingle = folderDimensions.showSinglePage;
+  const binderView = !isTableView && Boolean(list?.isOrdered) && viewParam !== "grid";
+  const desktopNavBar = !folderIsMobile && folderSingle && binderView;
+  // Antes de que el ResizeObserver mida la carpeta con la barra ya puesta (o quitada).
+  useIsoLayoutEffect(() => {
+    desktopNavBarRef.current = desktopNavBar;
+  }, [desktopNavBar]);
+
+  // El libro se arma UNA vez, ya con la medida real (antes se armaba con una estimación y se volvía a armar al
+  // medir: un brinco al abrir). En una página arranca en la página 1: la cubierta (QR) no le sirve a quien compra
+  // desde el celular; sigue a un ‹ de distancia.
+  const [binderReady, setBinderReady] = useState(false);
+  useEffect(() => {
+    if (binderReady || !binderArea || !list?.isOrdered) return;
+    if (folderSingle && currentPage === 0 && (list.totalPages ?? 0) >= 1) setCurrentPage(1);
+    setBinderReady(true);
+  }, [binderReady, binderArea, list?.isOrdered, list?.totalPages, folderSingle, currentPage]);
 
   // Helper functions for FolderContainer
   const createGrid = (
@@ -625,7 +650,7 @@ const ListDetailPage = () => {
 
   // Swipe detection functions
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (!list?.isOrdered || windowSize.width >= 768) return; // Only on mobile and folders
+    if (!list?.isOrdered || !folderSingle) return; // Solo carpeta en una página (celular / tablet vertical)
 
     const touch = e.touches[0];
     setTouchStart({ x: touch.clientX, y: touch.clientY });
@@ -633,15 +658,14 @@ const ListDetailPage = () => {
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (!touchStart || !list?.isOrdered || windowSize.width >= 768) return;
+    if (!touchStart || !list?.isOrdered || !folderSingle) return;
 
     const touch = e.touches[0];
     setTouchEnd({ x: touch.clientX, y: touch.clientY });
   };
 
   const handleTouchEnd = () => {
-    if (!touchStart || !touchEnd || !list?.isOrdered || windowSize.width >= 768)
-      return;
+    if (!touchStart || !touchEnd || !list?.isOrdered || !folderSingle) return;
 
     const deltaX = touchStart.x - touchEnd.x;
     const deltaY = touchStart.y - touchEnd.y;
@@ -848,6 +872,7 @@ const ListDetailPage = () => {
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
       >
+        {binderReady ? (
         <BookFlipContainer
           name={list.name}
           color={list.color || "white"}
@@ -876,6 +901,7 @@ const ListDetailPage = () => {
           onNavigateNext={navigateNext}
           maxNavigablePage={totalPagesWithCover}
         />
+        ) : null}
       </div>
     );
   };
@@ -1158,18 +1184,20 @@ const ListDetailPage = () => {
       {/* Celular: carrito / «Mis compras» / «Ventas» abajo, al alcance del pulgar. En escritorio van arriba. */}
       {/* Celular: páginas de la carpeta (‹ 3 / 22 ›) + carrito / «Mis compras» / «Ventas» en UNA barra abajo, al
           alcance del pulgar. En escritorio van arriba y a los lados de la carpeta. */}
-      {saleActions || currentView === "binder" ? (
-        <FolderSaleBar>
+      {/* Celular: siempre (páginas y/o venta). Tablet/escritorio con la carpeta en UNA página: solo las páginas (la
+          venta va arriba); con dos páginas las flechas van a los lados de la carpeta. */}
+      {(folderIsMobile && (saleActions || currentView === "binder")) || desktopNavBar ? (
+        <FolderSaleBar visibleOnDesktop={!folderIsMobile}>
           {currentView === "binder" ? (
             <FolderPageNav
               page={Math.max(0, currentPage)}
               totalPages={Math.max(1, list.totalPages || 1)}
               onPrev={navigatePrev}
               onNext={navigateNext}
-              className={saleActions ? undefined : "mx-auto"}
+              className={saleActions && folderIsMobile ? undefined : "mx-auto"}
             />
           ) : null}
-          {saleActions ? (
+          {saleActions && folderIsMobile ? (
             <div className="min-w-0 flex-1">
               <SaleActions variant="bar" compact={currentView === "binder"} {...saleActions} />
             </div>
@@ -1181,6 +1209,8 @@ const ListDetailPage = () => {
         <CardViewer
           open={showLargeImage}
           onOpenChange={setShowLargeImage}
+          // Comprador: la compra fija abajo del visor en el celular.
+          stickyActions={!canSales}
           name={selectedCard.name}
           code={selectedCard.code}
           src={selectedCard.src}
@@ -1194,6 +1224,7 @@ const ListDetailPage = () => {
         >
           {claimsOn && selectedListCardId !== null ? (
             <ClaimPanel
+              bare={!canSales && folderIsMobile}
               listCardId={selectedListCardId}
               isSold={Boolean(list.cards.find((c) => c.id === selectedListCardId)?.isSold)}
               claims={claims}
@@ -1257,6 +1288,7 @@ const ListDetailPage = () => {
               code: listCard.card.code,
               src: listCard.card.src,
               page: listCard.page ?? null,
+              priceLabel: tilePriceOf(listCard).priceLabel,
             };
           }}
           onOpenCard={(listCardId) => {

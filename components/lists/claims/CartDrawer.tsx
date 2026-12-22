@@ -23,7 +23,15 @@ const usd = (value: number) =>
   `US${new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(value)}`;
 
 /** Lo que la carpeta ya sabe de cada carta (para pintar antes de que llegue el total). */
-export type CartCardInfo = { listCardId: number; name: string; code: string; src: string; page?: number | null };
+export type CartCardInfo = {
+  listCardId: number;
+  name: string;
+  code: string;
+  src: string;
+  page?: number | null;
+  /** El precio que ya enseña la carpeta (mismo que se cobra): se pinta al instante mientras llega el total. */
+  priceLabel?: string | null;
+};
 
 /**
  * Carrito de la carpeta (con o sin cuenta): cartas que quiero pagar AL MOMENTO.
@@ -46,7 +54,12 @@ export function CartDrawer({
 }) {
   const { tx, lang } = useI18n();
   const [quote, setQuote] = useState<CartQuote | null>(null);
-  const [loading, setLoading] = useState(false);
+  // De qué carrito es el total que tenemos: se pide en cuanto cambia el carrito (aunque esté cerrado), así al abrirlo
+  // ya está; si no coincide con el carrito de ahora, no se enseña un total viejo.
+  const [quoteKey, setQuoteKey] = useState<string | null>(null);
+  const [nameError, setNameError] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const [, setLoading] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
@@ -67,6 +80,7 @@ export function CartDrawer({
     const mySeq = ++seq.current;
     if (!cart.length) {
       setQuote(null);
+      setQuoteKey(null);
       setQuoteError(null);
       return;
     }
@@ -75,6 +89,7 @@ export function CartDrawer({
       const next = await claims.quoteCart(cart);
       if (mySeq === seq.current) {
         setQuote(next);
+        setQuoteKey(cartKey);
         setQuoteError(null);
       }
     } catch (error) {
@@ -85,19 +100,38 @@ export function CartDrawer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cartKey, claims.quoteCart]);
 
-  // Al abrir, al cambiar el carrito y cada 20 s (otra persona pudo apartar algo).
+  // En cuanto cambia el carrito (aunque esté cerrado: el total ya está listo al abrir) y, abierto, al abrir y cada
+  // 20 s (otra persona pudo apartar algo).
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(), 250);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+  // La recarga de cada 20 s usa SIEMPRE el carrito de ahora (con la función de cuando se abrió, pedía el viejo).
+  const loadRef = useRef(load);
+  loadRef.current = load;
   useEffect(() => {
     if (!isOpen) return;
-    void load();
-    const timer = window.setInterval(() => void load(), 20_000);
+    void loadRef.current();
+    const timer = window.setInterval(() => void loadRef.current(), 20_000);
     return () => window.clearInterval(timer);
-  }, [isOpen, load]);
+  }, [isOpen]);
+  useEffect(() => {
+    if (name.trim()) setNameError(false);
+  }, [name]);
 
+  // Un total de OTRO carrito (antes de quitar/agregar) no se enseña: solo las líneas que siguen sirven.
+  const fresh = quoteKey === cartKey ? quote : null;
   const lineOf = (listCardId: number) => quote?.lines.find((l) => l.listCardId === listCardId) ?? null;
   const blockedIds = (quote?.lines ?? []).filter((l) => l.blocked && cart.includes(l.listCardId)).map((l) => l.listCardId);
 
   const pay = async () => {
-    if (!name.trim()) return;
+    // Sin nombre: el botón no se queda gris sin decir por qué; te lleva al campo.
+    if (!name.trim()) {
+      setNameError(true);
+      nameRef.current?.focus();
+      nameRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
     setGoing(true);
     const token = await claims.payCart({ name: name.trim(), contact: contact.trim() });
     if (token) {
@@ -108,70 +142,86 @@ export function CartDrawer({
     void load();
   };
 
+  const paying = going || claims.busy === "pay-cart";
+  // Todo listo para pagar salvo (quizá) el nombre: el botón se ve activo y, sin nombre, lleva al campo.
+  const payReady = Boolean(fresh?.canPay) && !paying;
+  const payUnavailable = Boolean(fresh && !fresh.canPay && fresh.totalMxn != null && !blockedIds.length);
+
   const footer = cart.length ? (
     <div className="flex flex-col gap-3">
-      {quote?.totalMxn != null ? (
+      {fresh?.totalMxn != null ? (
         <div className="flex flex-col gap-1">
           <Line
-            label={tx(`${quote.count} carta${quote.count === 1 ? "" : "s"}`, `${quote.count} card${quote.count === 1 ? "" : "s"}`)}
-            value={mxn(quote.subtotalMxn ?? 0)}
-            hint={quote.subtotalUsd > 0 ? usd(quote.subtotalUsd) : undefined}
+            label={tx(`${fresh.count} carta${fresh.count === 1 ? "" : "s"}`, `${fresh.count} card${fresh.count === 1 ? "" : "s"}`)}
+            value={mxn(fresh.subtotalMxn ?? 0)}
           />
-          {quote.feeMxn ? <Line label={tx("Comisión de pago", "Payment fee")} value={mxn(quote.feeMxn)} /> : null}
+          {fresh.feeMxn ? <Line label={tx("Comisión de pago", "Payment fee")} value={mxn(fresh.feeMxn)} /> : null}
           <div className="flex items-end justify-between gap-3 pt-1">
             <span className="flex flex-col">
               <span className="text-sm font-semibold text-oh-ink">{tx("Total", "Total")}</span>
-              {quote.rate ? (
+              {fresh.rate ? (
                 <span className="text-xs text-oh-subtle">
-                  {tx("Dólar hoy:", "Dollar today:")} <span className="font-oh-mono tabular-nums">{mxn(quote.rate)}</span>
+                  {tx("Dólar hoy:", "Dollar today:")} <span className="font-oh-mono tabular-nums">{mxn(fresh.rate)}</span>
                 </span>
               ) : null}
             </span>
-            <Price className="text-[26px] leading-none text-oh-ink">
-              {mxnAmount(quote.totalMxn)}
+            <Price key={fresh.totalMxn} className="oh-fade text-[26px] leading-none text-oh-ink">
+              {mxnAmount(fresh.totalMxn)}
               <span className="ml-1 text-[0.5em] font-semibold text-oh-subtle">MXN</span>
             </Price>
           </div>
         </div>
-      ) : loading ? (
-        <div className="flex h-12 items-center justify-center text-sm text-oh-subtle">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> {tx("Calculando total…", "Calculating total…")}
-        </div>
       ) : quoteError ? (
         <p className="text-center text-sm font-semibold text-oh-live">{quoteError}</p>
-      ) : quote && !blockedIds.length ? (
+      ) : fresh && !blockedIds.length ? (
         <p className="text-center text-sm text-oh-subtle">
           {tx("Alguna carta no tiene precio: pregúntale al vendedor.", "A card has no price: ask the seller.")}
         </p>
+      ) : !fresh ? (
+        // Mismo alto que el total: nada brinca cuando llega.
+        <div className="flex flex-col gap-1.5" aria-busy="true">
+          <div className="flex justify-between">
+            <Skeleton className="h-4 w-16 rounded-full" />
+            <Skeleton className="h-4 w-24 rounded-full" />
+          </div>
+          <div className="flex items-end justify-between pt-1">
+            <span className="flex items-center gap-1.5 text-sm text-oh-subtle">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> {tx("Calculando total…", "Calculating total…")}
+            </span>
+            <Skeleton className="h-7 w-32 rounded-oh-control" />
+          </div>
+        </div>
       ) : null}
 
       <Button
+        variant="gold"
         size="lg"
         block
         onClick={pay}
-        disabled={!quote?.canPay || !name.trim() || going || claims.busy === "pay-cart"}
+        disabled={!payReady}
         className="h-14 text-[17px]"
       >
-        {going || claims.busy === "pay-cart" ? (
-          <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
-        ) : (
-          <Lock className="h-4 w-4" aria-hidden />
-        )}
-        {quote?.totalMxn != null ? (
+        {paying ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Lock className="h-4 w-4" aria-hidden />}
+        {fresh?.totalMxn != null ? (
           <>
-            {tx("Pagar ahora", "Pay now")} <span className="font-oh-mono tabular-nums">{mxn(quote.totalMxn)}</span>
+            {tx("Pagar ahora", "Pay now")} <span className="font-oh-mono tabular-nums">{mxn(fresh.totalMxn)}</span>
           </>
         ) : (
           tx("Pagar ahora", "Pay now")
         )}
       </Button>
-      <p className="text-center text-xs leading-relaxed text-oh-subtle">
-        {!name.trim() && quote?.canPay
-          ? tx("Escribe tu nombre para pagar.", "Enter your name to pay.")
-          : tx(
-              "Tarjeta o saldo de Mercado Pago · Te las guardamos mientras pagas; si te sales, regresan aquí",
-              "Card or Mercado Pago balance · We hold them while you pay; if you leave, they come back here"
-            )}
+      <p className={`text-center text-xs leading-relaxed ${nameError || payUnavailable ? "font-semibold text-oh-warn" : "text-oh-subtle"}`}>
+        {payUnavailable
+          ? tx(
+              "El pago en línea no está disponible en este momento. Escríbele al vendedor.",
+              "Online payment isn't available right now. Message the seller."
+            )
+          : nameError
+            ? tx("Escribe tu nombre o usuario para pagar.", "Enter your name or username to pay.")
+            : tx(
+                "Tarjeta o saldo de Mercado Pago · Te las guardamos mientras pagas",
+                "Card or Mercado Pago balance · We hold them while you pay"
+              )}
       </p>
       {claims.error ? <p className="text-center text-sm font-semibold text-oh-live">{claims.error}</p> : null}
     </div>
@@ -316,6 +366,8 @@ export function CartDrawer({
                                 <span className="font-oh-mono text-[11px] tabular-nums text-oh-subtle">{usd(line.price)}</span>
                               ) : null}
                             </>
+                          ) : info?.priceLabel ? (
+                            <Price className="text-sm">{info.priceLabel}</Price>
                           ) : (
                             <Skeleton className="h-4 w-16 rounded-full" />
                           )}
@@ -348,11 +400,16 @@ export function CartDrawer({
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-oh-ink">
                 {tx("Tu nombre o usuario del stream", "Your name or stream username")}
                 <input
+                  ref={nameRef}
                   value={name}
                   maxLength={40}
+                  autoComplete="nickname"
+                  autoCapitalize="none"
+                  enterKeyHint="next"
+                  aria-invalid={nameError || undefined}
                   onChange={(event) => setName(event.target.value)}
                   placeholder={tx("Ej. luffy_23", "e.g. luffy_23")}
-                  className={INPUT}
+                  className={nameError ? INPUT_ERROR : INPUT}
                 />
               </label>
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-oh-ink">
@@ -363,6 +420,7 @@ export function CartDrawer({
                 <input
                   value={contact}
                   maxLength={80}
+                  enterKeyHint="done"
                   onChange={(event) => setContact(event.target.value)}
                   placeholder={tx("Para coordinar el envío", "To coordinate shipping")}
                   className={INPUT}
@@ -376,8 +434,11 @@ export function CartDrawer({
   );
 }
 
-const INPUT =
-  "h-12 w-full rounded-oh-control border border-oh-border bg-oh-surface px-4 text-base font-normal text-oh-ink outline-none placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30";
+const INPUT_BASE =
+  "h-12 w-full rounded-oh-control border bg-oh-surface px-4 text-base font-normal text-oh-ink outline-none placeholder:text-oh-subtle";
+const INPUT = `${INPUT_BASE} border-oh-border focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30`;
+/** Falta el dato: borde de aviso también con el foco (el dorado del foco lo tapaba). */
+const INPUT_ERROR = `${INPUT_BASE} border-oh-warn ring-2 ring-oh-warn/30`;
 
 function Line({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (

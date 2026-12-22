@@ -8,6 +8,9 @@ export interface FolderDimensions {
   gap: number;
   isMobile: boolean;
   showSinglePage: boolean;
+  /** Padding de cada página (px por lado). Lo pone `fitFolderToArea` y FolderPage lo USA tal cual: la fórmula y el
+   *  diseño leen el mismo número (antes la clase `md:p-6` podía no coincidir con lo que se calculó). */
+  pagePadding?: number;
 }
 
 export interface ListCard {

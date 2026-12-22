@@ -35,6 +35,7 @@ import {
   DAILY_STREAK_BONUS,
   LINK_BONUS,
   LIVE_BERRIES,
+  MIN_MY_LIVE_MESSAGES,
   LIVE_STREAK_BONUS,
   PURCHASE_HOLD_DAYS,
   PURCHASE_RATE,
@@ -141,8 +142,8 @@ const HELP: HelpContent = {
   steps: [
     `Compra en el live, en el Mystery o en las carpetas: ganas ${pct(PURCHASE_RATE.normal)} de lo que pagas (los VIP ${pct(PURCHASE_RATE.vip)}).`,
     `Vincula tu cuenta de Palmstreet (+${LINK_BONUS}) y deja tu dirección de envío (+${ADDRESS_BONUS}). Una sola vez.`,
-    `Entra cada día y toca «Reclamar» (+${DAILY_BERRIES}). A los ${Object.keys(DAILY_STREAK_BONUS).join(", ")} días seguidos te damos un bono.`,
-    `Escribe en el chat de cada live (+${LIVE_BERRIES}). Si vienes a ${Object.keys(LIVE_STREAK_BONUS).join(", ")} lives seguidos, bono extra.`,
+    `Entra cada día y toca «Reclamar» (+${DAILY_BERRIES}). A los ${Object.keys(DAILY_STREAK_BONUS).join(", ")} días seguidos te damos un bono (cada bono, una vez al mes).`,
+    `Platica en el chat de cada live: con ${MIN_MY_LIVE_MESSAGES} mensajes cuenta (+${LIVE_BERRIES}). Si vienes a ${Object.keys(LIVE_STREAK_BONUS).join(", ")} lives seguidos, bono extra (cada bono, una vez al mes).`,
   ],
   terms: [
     { label: "Disponibles", text: "Los que ya puedes usar.", tone: "ok" },
@@ -985,7 +986,7 @@ function EarnGrid({ profile, onAddress }: { profile: MyProfile; onAddress: () =>
       <EarnTile icon={MessageCircle} title="Ven a los lives" reward={`+${LIVE_BERRIES} por live`} locked={!linked} index={1}>
         {linked ? (
           <>
-            <p className="block">Escribe en el chat y ya cuenta.</p>
+            <p className="block">Escribe {MIN_MY_LIVE_MESSAGES} mensajes en el chat y ya cuenta.</p>
             <div className="flex items-center gap-2 rounded-oh-control bg-oh-muted px-3 py-2">
               <Flame className={cn("h-4 w-4", lives.streak ? "text-oh-gold-ink" : "text-oh-faint")} aria-hidden />
               <span className="text-[13px] font-semibold text-oh-heading">
@@ -995,7 +996,7 @@ function EarnGrid({ profile, onAddress }: { profile: MyProfile; onAddress: () =>
             </div>
             {lives.onAirNow ? (
               <p className="block text-[13px] font-medium text-oh-ok">
-                {lives.attendedNow ? "Ya contamos el live de hoy." : "¡Estamos en vivo! Escribe en el chat."}
+                {lives.attendedNow ? "Ya contamos el live de hoy." : `¡Estamos en vivo! Escribe ${MIN_MY_LIVE_MESSAGES} mensajes en el chat.`}
               </p>
             ) : null}
           </>

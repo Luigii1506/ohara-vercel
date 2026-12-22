@@ -8,6 +8,45 @@ import { convertForListDisplay } from "@/lib/lists/currency";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { CardStatusBadges } from "@/components/lists/folder-view/CardStatusBadges";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { getOptimizedImageUrl, type ImageSize } from "@/lib/imageOptimization";
+
+/**
+ * Imagen de la carta en la carpeta con el tamaño que de verdad se ve (dueño 2026-12-22: «que vaya super profesional»):
+ * antes cada casilla bajaba la imagen completa (600–716 px, ~175 KB) para pintarla a 70–150 px; con la variante de R2
+ * de su tamaño pesa ~12 veces menos y cambiar de página en el celular no se atora decodificando. Si la variante no
+ * existe (carta nueva sin tamaños), cae a la original.
+ */
+function FolderCardImage({
+  src,
+  alt,
+  cssWidth,
+  className,
+}: {
+  src: string;
+  alt: string;
+  cssWidth: number;
+  className?: string;
+}) {
+  const dpr = typeof window === "undefined" ? 2 : Math.min(window.devicePixelRatio || 1, 3);
+  const need = cssWidth * dpr;
+  const size: ImageSize = need <= 200 ? "thumb" : need <= 300 ? "small" : need <= 600 ? "medium" : "large";
+  const optimized = getOptimizedImageUrl(src, size) || src;
+  const [failed, setFailed] = useState(false);
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      alt={alt}
+      className={className}
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      src={failed ? src : optimized}
+      onError={() => {
+        if (!failed && optimized !== src) setFailed(true);
+      }}
+    />
+  );
+}
 
 interface CardGridProps {
   cards: GridCard[][];
@@ -236,14 +275,14 @@ export const CardGrid: React.FC<CardGridProps> = ({
                           }
                         }}
                       >
-                        <img
+                        <FolderCardImage
+                          src={cell.card.src}
                           alt={cell.card.name}
+                          cssWidth={dimensions.cardWidth}
                           className={cn(
-                            "w-full h-full object-cover transition-opacity duration-300 opacity-100",
+                            "w-full h-full object-cover",
                             cell.existing?.isSold && "grayscale opacity-50"
                           )}
-                          loading="lazy"
-                          src={cell.card.src}
                         />
                       </div>
 

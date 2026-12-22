@@ -43,9 +43,15 @@ export const MORE_NAV: { href: string; label: string; labelEn: string; hint: str
   { href: "/master-sets", label: "Cameos", labelEn: "Cameos", hint: "Cada personaje y sus cartas", hintEn: "Every character and their cards" },
 ];
 
-export const ADMIN_NAV = [
+/** Menú Admin. `featured` = va arriba como acceso principal (Ohara Studio); los demás grupos van en columnas. */
+export const ADMIN_NAV: {
+  category: string;
+  featured?: boolean;
+  items: { href: string; label: string; icon: typeof Edit; description: string }[];
+}[] = [
   {
     category: "Stream",
+    featured: true,
     items: [{ href: "/studio/en-vivo", label: "Ohara Studio", icon: Sparkles, description: "En vivo, Mystery, pedidos, envíos y clientes" }],
   },
   {

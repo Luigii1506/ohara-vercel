@@ -708,7 +708,8 @@ export const BookFlipContainer: React.FC<BookFlipContainerProps> = ({
               }}
               startPage={startPage}
               drawShadow={true}
-              flippingTime={600}
+              // Una página: vuelta más ágil (se siente pesada a 600 ms en el celular).
+              flippingTime={450}
               usePortrait={true}
               useMouseEvents={false}
               swipeDistance={0}

@@ -121,12 +121,11 @@ export const FolderPage: React.FC<FolderPageProps> = ({
       {/* Folder holes removed - now using center divider line */}
 
       {/* Content with uniform padding - no holes to avoid */}
+      {/* Padding: el que calculó fitFolderToArea (`pagePadding`, una sola fuente con la fórmula); sin él (agregar
+          cartas, useFolderDimensions) la clase de siempre. */}
       <div
-        className={`flex-1 min-h-0 ${
-          isInteriorCover
-            ? "p-2 md:p-6" // Interior cover: uniform padding
-            : "p-2 md:p-6" // Regular pages: uniform padding
-        }`}
+        className={`flex-1 min-h-0 ${dimensions.pagePadding == null ? "p-2 md:p-6" : ""}`}
+        style={dimensions.pagePadding == null ? undefined : { padding: dimensions.pagePadding }}
       >
         {isInteriorCover ? (
           // Inside folder cover design

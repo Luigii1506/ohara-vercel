@@ -43,6 +43,7 @@ import {
 import { HelpButton, HelpSheet, LoginGate, ShopShell, type HelpContent } from "@/components/shop/kit";
 import { Badge, Button, DisplayTitle, PageSheet, ResponsiveModal, SheetCap, Skeleton } from "@/components/oh";
 import { Party, post, useCountUp, type Celebration } from "@/components/profile/kit";
+import { PurchaseLog } from "@/components/profile/PurchaseLog";
 
 /**
  * /perfil (dueño 2026-12-21): mi foto, mi título (Rey / Yonko / VIP), mis Berries, cómo ganar más, mis números,
@@ -131,7 +132,6 @@ const shortDate = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: TZ }).format(new Date(iso)).replace(".", "");
 const monthYear = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { month: "short", year: "numeric", timeZone: TZ }).format(new Date(iso)).replace(".", "");
-const mxn = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
 const pct = (rate: number) => `${(rate * 100).toLocaleString("es-MX", { maximumFractionDigits: 1 })} %`;
 /** «23 dic, 3:50 a. m.» (cuándo se pierde lo de un live). */
 const claimDeadline = (iso: string) =>
@@ -165,9 +165,6 @@ export default function ProfileClient() {
   const [help, setHelp] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [party, setParty] = useState<Celebration | null>(null);
-  // Modo incógnito (dueño 2026-12-21): el dinero (gastado y cada compra) sale tapado hasta tocar el ojo. Cada vez que
-  // se abre la página vuelve a estar tapado (no se guarda), por si alguien ve la pantalla.
-  const [showMoney, setShowMoney] = useState(false);
   const wasPending = useRef(false);
 
   const celebrate = useCallback((title: string, amount: number | null) => {
@@ -306,25 +303,31 @@ export default function ProfileClient() {
                     ),
                   }
                 : null,
-              profile.recent.length || profile.berries.moves.length
+              profile.purchases.days.length
+                ? {
+                    key: "compras",
+                    label: "Compras",
+                    node: (
+                      <section id="compras" className="scroll-mt-24" aria-labelledby="compras-title">
+                        <SectionHead
+                          id="compras-title"
+                          title="Tus compras"
+                          subtitle="Todo lo que te has llevado: lives de Palmstreet, Mystery y carpetas. Solo tú lo ves."
+                        />
+                        <PurchaseLog history={profile.purchases} />
+                      </section>
+                    ),
+                  }
+                : null,
+              profile.berries.moves.length
                 ? {
                     key: "historial",
-                    label: "Historial",
+                    label: "Movimientos",
                     node: (
-                      <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-6">
-                        {profile.recent.length ? (
-                          <section aria-labelledby="compras-title">
-                            <SectionHead id="compras-title" title="Tus compras" subtitle="Live, Mystery y carpetas." />
-                            <Recent items={profile.recent} showMoney={showMoney} onShowMoney={() => setShowMoney(true)} />
-                          </section>
-                        ) : null}
-                        {profile.berries.moves.length ? (
-                          <section aria-labelledby="movimientos-title">
-                            <SectionHead id="movimientos-title" title="Movimientos" subtitle="Cada Berry que ganas, como tu estado de cuenta." />
-                            <Moves moves={profile.berries.moves} />
-                          </section>
-                        ) : null}
-                      </div>
+                      <section aria-labelledby="movimientos-title" className="max-w-3xl">
+                        <SectionHead id="movimientos-title" title="Movimientos" subtitle="Cada Berry que ganas, como tu estado de cuenta." />
+                        <Moves moves={profile.berries.moves} />
+                      </section>
                     ),
                   }
                 : null,
@@ -1132,7 +1135,6 @@ function EarnGrid({
 // ─── Números, cartas, compras, movimientos ────────────────────────────────
 
 /** Dinero tapado: «$ ••••» (mismo ancho siempre, no deja adivinar la cifra). */
-const HIDDEN_MONEY = "$ ••••";
 
 // Sin «Gastado» (dueño 2026-12-21: «en el perfil elimina cuánto ha gastado la persona»).
 function Numbers({ profile }: { profile: MyProfile }) {
@@ -1217,7 +1219,6 @@ function BestCards({ cards }: { cards: MyProfile["best"] }) {
             <span className="truncate text-[13px] font-semibold text-oh-heading" title={card.name}>
               {card.name}
             </span>
-            {card.valueMxn ? <span className="text-[13px] font-bold tabular-nums text-oh-gold-ink">≈ {mxn(card.valueMxn)}</span> : null}
           </div>
         </li>
       ))}
@@ -1250,56 +1251,6 @@ function BestCards({ cards }: { cards: MyProfile["best"] }) {
         );
       })()}
     </ul>
-  );
-}
-
-const CHANNEL: Record<MyProfile["recent"][number]["channel"], string> = { stream: "Live", mystery: "Mystery", folder: "Carpeta", reward: "Canje" };
-
-function Recent({ items, showMoney, onShowMoney }: { items: MyProfile["recent"]; showMoney: boolean; onShowMoney: () => void }) {
-  return (
-    <div className="flex flex-col gap-3">
-      <ul className="divide-y divide-oh-line/70 overflow-hidden rounded-2xl border border-oh-line bg-oh-surface">
-        {items.map((item) => (
-          <li key={item.key} className="pf-row group flex items-center gap-3.5 px-4 py-3">
-            <div className="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[6px] bg-oh-muted transition-transform duration-300 group-hover:scale-105">
-              {item.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={getOptimizedImageUrl(item.imageUrl, "thumb")} alt="" loading="lazy" className="h-full w-full object-cover" />
-              ) : (
-                <ShoppingBag className="h-4 w-4 text-oh-faint" aria-hidden />
-              )}
-            </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="truncate text-[15px] font-semibold text-oh-heading">{item.title}</span>
-              <span className="truncate text-[13px] text-oh-subtle">
-                {CHANNEL[item.channel]} · {shortDate(item.at)}
-                {item.cards > 1 ? ` · ${item.cards} cartas` : ""}
-              </span>
-            </div>
-            {item.amountMxn !== null ? (
-              showMoney ? (
-                <span className="shrink-0 text-[15px] font-bold tabular-nums text-oh-heading">{mxn(item.amountMxn)}</span>
-              ) : (
-                // Tapado: tocarlo destapa todo el dinero de la página.
-                <button
-                  type="button"
-                  onClick={onShowMoney}
-                  aria-label="Ver el dinero"
-                  title="Ver el dinero"
-                  className="oh-press shrink-0 rounded-oh-badge px-1.5 py-0.5 text-[15px] font-bold tabular-nums text-oh-subtle outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold"
-                >
-                  {HIDDEN_MONEY}
-                </button>
-              )
-            ) : null}
-          </li>
-        ))}
-      </ul>
-      <Link href="/compras" className="inline-flex items-center gap-1.5 self-start text-[14px] font-semibold text-oh-heading underline-offset-4 hover:underline">
-        Ver mis cartas de carpetas
-        <ArrowRight className="h-4 w-4" aria-hidden />
-      </Link>
-    </div>
   );
 }
 

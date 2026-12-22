@@ -1,140 +1,92 @@
 "use client";
 
 import React from "react";
-import { ArrowUpDown, Eye, Search, SlidersHorizontal } from "lucide-react";
-import { Button } from "@/components/oh/primitives";
-import { ActionMenu, Sheet } from "@/components/oh/overlays";
-import { ShowOptions, showSummary, type ShowToggle } from "@/components/oh/cardFilterPickers";
+import { ArrowUpToLine, FilterX, Layers, ShieldCheck } from "lucide-react";
+import type { ShowToggle } from "@/components/oh/cardFilterPickers";
 import { cn } from "@/lib/utils";
 
 /**
- * Celular, al bajar por las cartas (dueño 2026-12-21, diseño «Al bajar»): arriba se esconde todo (título, buscador y
- * filtros) para que se vean más cartas, y abajo flota esta barra marina con lo que se usa sin regresar: Buscar (sube y
- * abre el buscador), Ordenar, Mostrar (Solo legales · Solo cartas base) y Filtros (con su número). Solo en celular,
- * encima de las pestañas de abajo (`--oh-tabbar-h`).
+ * Celular, al bajar por las cartas (dueño 2026-12-22): arriba se queda fija la fila del buscador con Ordenar y Filtros
+ * (Filtros abre TODOS los filtros), y abajo flota esta barra marina con lo que se usa sin regresar: Limpiar (todos los
+ * filtros), Solo base (esconde alternas), Legales (solo Standard) y Subir. Los dos interruptores se pintan de dorado
+ * cuando están filtrando. Cambiar un filtro regresa la lista hasta arriba (se esconde la barra y se ve el conteo). Solo
+ * en celular, encima de las pestañas de abajo (`--oh-tabbar-h`).
  */
 export function CardsMobileBar({
   visible,
-  onSearch,
-  sortOptions,
-  sortValue,
-  sortDefault,
-  onSortChange,
+  canClear,
+  onClear,
   legal,
   baseOnly,
-  filterCount,
-  onOpenFilters,
-  totalResults,
+  onScrollTop,
 }: {
   visible: boolean;
-  onSearch: () => void;
-  sortOptions: { value: string; label: string }[];
-  sortValue: string;
-  sortDefault: string;
-  onSortChange: (value: string) => void;
-  legal?: ShowToggle;
-  baseOnly?: ShowToggle;
-  /** Todo lo filtrado (a la vista y en el panel). */
-  filterCount: number;
-  onOpenFilters: () => void;
-  totalResults?: number;
+  /** Hay algo que limpiar (filtros, legales o solo base). */
+  canClear: boolean;
+  onClear: () => void;
+  legal: ShowToggle;
+  baseOnly: ShowToggle;
+  onScrollTop: () => void;
 }) {
-  const [showOpen, setShowOpen] = React.useState(false);
-  const showOn = !!showSummary(legal, baseOnly);
-  const sortChanged = sortValue !== sortDefault;
-  const applyLabel =
-    typeof totalResults === "number"
-      ? `Ver ${totalResults.toLocaleString("es-MX")} ${totalResults === 1 ? "carta" : "cartas"}`
-      : "Listo";
+  const tab = visible ? 0 : -1;
 
   return (
-    <>
+    <div
+      aria-hidden={!visible || undefined}
+      className={cn(
+        "fixed inset-x-3 bottom-[calc(var(--oh-tabbar-h,64px)+env(safe-area-inset-bottom)+11px)] z-40 transition-[transform,opacity] duration-300 ease-oh motion-reduce:transition-none md:hidden",
+        visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-[calc(100%+24px)] opacity-0",
+      )}
+    >
       <nav
-        aria-label="Buscar y filtrar"
-        aria-hidden={!visible || undefined}
-        className={cn(
-          "fixed inset-x-3 bottom-[calc(var(--oh-tabbar-h,64px)+env(safe-area-inset-bottom)+11px)] z-40 grid grid-cols-4 rounded-[14px] bg-oh-bar p-1 text-oh-on-bar shadow-[0_10px_30px_-8px_rgb(16_38_66/0.55),0_2px_6px_rgb(0_0_0/0.12)] transition-[transform,opacity] duration-300 ease-oh motion-reduce:transition-none md:hidden",
-          visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-[calc(100%+24px)] opacity-0",
-        )}
+        aria-label="Atajos de la lista"
+        className="grid w-full grid-cols-4 gap-1 rounded-[14px] bg-oh-bar p-1 text-oh-on-bar shadow-[0_10px_30px_-8px_rgb(16_38_66/0.55),0_2px_6px_rgb(0_0_0/0.12)]"
       >
-        <BarButton icon={<Search className="h-5 w-5" aria-hidden />} label="Buscar" onClick={onSearch} tabIndex={visible ? 0 : -1} />
-        <ActionMenu
-          title="Ordenar por"
-          items={sortOptions.map((option) => ({
-            label: option.label,
-            selected: option.value === sortValue,
-            onSelect: () => onSortChange(option.value),
-          }))}
-          trigger={
-            <BarButton
-              icon={<ArrowUpDown className="h-5 w-5" aria-hidden />}
-              label="Ordenar"
-              dot={sortChanged}
-              tabIndex={visible ? 0 : -1}
-            />
-          }
-        />
-        {legal || baseOnly ? (
-          <BarButton
-            icon={<Eye className="h-5 w-5" aria-hidden />}
-            label="Mostrar"
-            dot={showOn}
-            onClick={() => setShowOpen(true)}
-            tabIndex={visible ? 0 : -1}
-          />
-        ) : (
-          <span />
-        )}
         <BarButton
-          icon={<SlidersHorizontal className="h-5 w-5" aria-hidden />}
-          label="Filtros"
-          badge={filterCount}
-          onClick={onOpenFilters}
-          tabIndex={visible ? 0 : -1}
+          icon={<FilterX className="h-5 w-5" aria-hidden />}
+          label="Limpiar"
+          disabled={!canClear}
+          onClick={onClear}
+          tabIndex={tab}
         />
+        <BarButton
+          icon={<Layers className="h-5 w-5" aria-hidden />}
+          label="Solo base"
+          active={baseOnly.on}
+          aria-pressed={baseOnly.on}
+          onClick={() => baseOnly.onChange(!baseOnly.on)}
+          tabIndex={tab}
+        />
+        <BarButton
+          icon={<ShieldCheck className="h-5 w-5" aria-hidden />}
+          label="Legales"
+          active={legal.on}
+          aria-pressed={legal.on}
+          onClick={() => legal.onChange(!legal.on)}
+          tabIndex={tab}
+        />
+        <BarButton icon={<ArrowUpToLine className="h-5 w-5" aria-hidden />} label="Subir" onClick={onScrollTop} tabIndex={tab} />
       </nav>
-      <Sheet
-        open={showOpen}
-        onOpenChange={setShowOpen}
-        title="Mostrar"
-        footer={
-          <div className="flex justify-end">
-            <Button onClick={() => setShowOpen(false)} className="px-6">
-              {applyLabel}
-            </Button>
-          </div>
-        }
-      >
-        <ShowOptions legal={legal} baseOnly={baseOnly} />
-      </Sheet>
-    </>
+    </div>
   );
 }
 
 const BarButton = React.forwardRef<
   HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement> & { icon: React.ReactNode; label: string; dot?: boolean; badge?: number }
->(function BarButton({ icon, label, dot, badge, className, ...props }, ref) {
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { icon: React.ReactNode; label: string; active?: boolean }
+>(function BarButton({ icon, label, active, className, ...props }, ref) {
   return (
     <button
       ref={ref}
       type="button"
       className={cn(
-        "oh-press relative flex h-14 flex-col items-center justify-center gap-1 rounded-[10px] text-[11px] font-semibold text-oh-on-bar outline-none active:bg-white/10 focus-visible:ring-2 focus-visible:ring-oh-gold",
+        "oh-press relative flex h-14 flex-col items-center justify-center gap-1 rounded-[10px] text-[11px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-oh-gold disabled:opacity-40",
+        active ? "bg-oh-gold text-oh-on-gold" : "text-oh-on-bar active:bg-white/10",
         className,
       )}
       {...props}
     >
-      <span className="relative">
-        {icon}
-        {badge ? (
-          <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-oh-gold px-1 text-[10px] font-bold tabular-nums text-oh-on-gold">
-            {badge}
-          </span>
-        ) : dot ? (
-          <span aria-hidden className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-oh-gold ring-2 ring-oh-bar" />
-        ) : null}
-      </span>
+      {icon}
       {label}
     </button>
   );

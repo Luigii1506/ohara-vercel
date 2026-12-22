@@ -1618,7 +1618,7 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   cae en el mismo lugar en las tres. Vitrinas y lo demás de la tienda, centrado en `max-w-7xl px-4 md:px-8`.
 - **Junto al título**: el número o dato va en `PageMeta` (lo pone `PageHeader`/`PageBand` con `meta`); no pasar otra
   pastilla adentro (p. ej. `NeedsLogin` ya es solo ícono + texto).
-- **/card-list al hacer scroll** (dueño 2026-12-20): el título se esconde (pasados 80 px, vuelve arriba de 8 px); se
+- **/card-list al hacer scroll** (dueño 2026-12-20): el título se va con el scroll; se
   quedan buscador, «?», Ordenar, Filtros, las vistas (Imágenes · Alternas · Descripción, a la derecha de esa fila) y los
   filtros rápidos. Sin botón de refrescar.
 - **Filtros** (`components/oh/filters.tsx`): barra `SearchFilterBar` (buscador + `sort` + «Filtros») → `FilterPanel`
@@ -1644,10 +1644,15 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   agrupado (Lo más nuevo · Booster · Extra booster · Premium y promos · Mazos de inicio plegados), Color con muestras
   grandes y, con 2+, «Rojo o Azul / Rojo y Azul» (`colorsAll`: la carta trae TODOS; `?colorsAll=true` → `AND` en
   `buildWhere`/`buildDirectWhere`), Tipo y Rareza en cuadros, Costo como teclado 0–10 y Efecto con «Los más usados» + A–Z.
-  Elegido = borde marino + palomita; la hoja dice «Ver N cartas». **Al bajar** en /card-list (celular) se esconde todo
-  arriba (título, buscador y filtros) y flota abajo `CardsMobileBar` (marina, encima de las pestañas `--oh-tabbar-h`):
-  Buscar (sube y enfoca el buscador) · Ordenar · Mostrar · Filtros (abre el panel con TODOS los filtros); el botón de
-  subir (FAB) queda solo en escritorio.
+  Elegido = borde marino + palomita; la hoja dice «Ver N cartas». **Al bajar** en /card-list (celular; dueño 2026-12-22) se
+  van el título y los filtros rápidos, pero la fila del buscador + Ordenar + Filtros se queda fija arriba. Todo con el
+  scroll nativo (el encabezado va DENTRO de la lista y la fila es `sticky`, como Proxies): NADA de animar alturas, que
+  hacía brincar las cartas y re-medir la cuadrícula virtual en cada cuadro (se sentía con lag); la cuadrícula del celular
+  recibe `scrollMargin` = dónde empiezan las cartas. Ahí
+  «Filtros» cambia según lo que se ve: arriba (filtros rápidos a la vista) abre «Más filtros» = solo los secundarios; ya
+  abajo abre TODOS (y su número cuenta todos menos «Solo legales»). Abajo flota `CardsMobileBar` (marina, encima de las
+  pestañas `--oh-tabbar-h`): Limpiar (todo; apagado si no hay nada) · Solo base · Legales (dorados cuando filtran) ·
+  Subir. Cambiar un filtro regresa la lista arriba. El botón de subir (FAB) queda solo en escritorio.
 - **Filtros de cartas** (`components/oh/cardFilters.tsx`): `CardFiltersPanel` + `CardQuickFilters` + `useCardQuick` + `cardFilterChips` +
   `countCardFilters`/`clearCardFilters`. Lo usan /card-list, /proxies e /intercambios; lo propio de la página
   («Solo cartas base», precio Market/Median) entra con `before`. `FiltersSidebar`/`MobileFiltersDrawer`

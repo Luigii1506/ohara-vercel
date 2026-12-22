@@ -30,6 +30,8 @@ interface VirtualizedCardGridProps {
   formatCurrency: (value: number, currency?: string | null) => string;
   getCardPriceValue: (card: CardWithCollectionData) => number | null;
   scrollContainerRef: React.RefObject<HTMLDivElement>;
+  /** Pixeles entre el principio del scroll y la cuadrícula (encabezado dentro del scroll). */
+  scrollMargin?: number;
   touchedCardId: number | string | null;
   setTouchedCardId: (id: number | string | null) => void;
   isDesktop: boolean;
@@ -59,6 +61,7 @@ const VirtualizedCardGrid: React.FC<VirtualizedCardGridProps> = ({
   formatCurrency,
   getCardPriceValue,
   scrollContainerRef,
+  scrollMargin = 0,
   touchedCardId,
   setTouchedCardId,
   isDesktop,
@@ -147,6 +150,8 @@ const VirtualizedCardGrid: React.FC<VirtualizedCardGridProps> = ({
   const rowVirtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollContainerRef.current,
+    // Lo que hay arriba de la cuadrícula dentro del scroll (en /card-list, el encabezado que se va al bajar).
+    scrollMargin,
     estimateSize: () => rowHeight,
     overscan: 5, // Render 5 extra rows above/below for smooth scrolling
   });
@@ -251,7 +256,7 @@ const VirtualizedCardGrid: React.FC<VirtualizedCardGridProps> = ({
                 top: 0,
                 left: 0,
                 width: "100%",
-                transform: `translateY(${virtualRow.start}px)`,
+                transform: `translateY(${virtualRow.start - scrollMargin}px)`,
               }}
             >
               <div

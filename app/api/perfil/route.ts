@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { getMyProfile, setProfileAvatar } from "@/lib/profile";
 import { cancelLink, LinkError, previewLink, startLink, type WebUser } from "@/lib/profile/link";
-import { BerryError, claimAddress, claimDaily, palmstreetAccounts, primaryKeyOf } from "@/lib/berries";
+import { BerryError, claimAddress, claimDaily, claimLinkBonus, claimLiveBerries, palmstreetAccounts, primaryKeyOf } from "@/lib/berries";
 import prisma from "@/lib/prisma";
 import { rateLimited } from "@/lib/shipping/rateLimit";
 import { redeemReward } from "@/lib/berries/rewards";
@@ -17,7 +17,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
  *   POST op: find {username}  → ¿existe ese usuario de Palmstreet? (foto para confirmar; con freno)
  *        op: link {username}  → código «!cuenta 123456» para escribir en el live
  *        op: link_cancel
- *        op: daily | address  → reclamar Berries
+ *        op: daily | address | link_bonus | lives  → reclamar Berries (todo se reclama, nada llega solo salvo compras)
  *        op: avatar {source: google | palmstreet}
  *        op: redeem {rewardId}    → canjear un premio de /canje
  */
@@ -51,7 +51,8 @@ async function linkedAccounts(userId: number) {
   });
   const ps = palmstreetAccounts(identities);
   const primary = primaryKeyOf(ps);
-  return primary ? { customerId: own.customerId, ps, primary } : null;
+  const username = identities.find((i) => i.key === `ps:${primary}`)?.label?.replace(/^@+/, "") ?? "";
+  return primary ? { customerId: own.customerId, ps, primary, username } : null;
 }
 
 export async function POST(request: NextRequest) {
@@ -83,12 +84,21 @@ export async function POST(request: NextRequest) {
       case "link_cancel":
         await cancelLink(user.id);
         return NextResponse.json({ ok: true }, { headers: NO_STORE });
+      // Todo lo que no es compra se reclama tocando aquí (dueño 2026-12-21).
       case "daily":
-      case "address": {
+      case "address":
+      case "link_bonus":
+      case "lives": {
         const linked = await linkedAccounts(user.id);
         if (!linked) throw new BerryError("Primero vincula tu cuenta de Palmstreet.");
         const result =
-          op === "daily" ? await claimDaily(linked.customerId, linked.primary) : await claimAddress(linked.customerId, linked.ps);
+          op === "daily"
+            ? await claimDaily(linked.customerId, linked.primary)
+            : op === "address"
+              ? await claimAddress(linked.customerId, linked.ps)
+              : op === "link_bonus"
+                ? await claimLinkBonus(linked.customerId, linked.ps, linked.username)
+                : await claimLiveBerries(linked.customerId, linked.ps);
         return NextResponse.json({ ok: true, ...result }, { headers: NO_STORE });
       }
       case "redeem": {

@@ -9,7 +9,9 @@ import {
   ADDRESS_BONUS,
   DAILY_BERRIES,
   DAILY_STREAK_BONUS,
+  LINK_BONUS,
   LIVE_BERRIES,
+  LIVE_CLAIM_HOURS,
   LIVE_STREAK_BONUS,
   LIVES_SINCE,
   MIN_MY_LIVE_MESSAGES,
@@ -143,15 +145,26 @@ export async function syncPurchaseBerries(customerId: number, sales: Sale[], vip
 const liveLabel = (date: Date) =>
   new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" }).format(date).replace(".", "");
 
-export type LiveStreak = { streak: number; attended: number; onAirNow: boolean; attendedNow: boolean };
+export type LiveStreak = {
+  streak: number;
+  attended: number;
+  onAirNow: boolean;
+  attendedNow: boolean;
+  /** Lives que ya cuentan y falta RECLAMAR (con su bono de racha); `until` = el primero que se pierde. */
+  claimable: { lives: number; amount: number; until: string | null } | null;
+};
+
+type LiveClaim = { liveId: string; firstSeenAt: Date; run: number; bonus: number; until: Date | null };
 
 /**
  * Lives: escribir en el chat da LIVE_BERRIES por live; la racha = lives seguidos en los que escribió (desde
- * LIVES_SINCE). Un live al aire en el que aún no escribe no rompe la racha.
+ * LIVES_SINCE). Un live al aire en el que aún no escribe no rompe la racha. NO da nada: dice qué se puede reclamar
+ * (dueño 2026-12-21: todo se reclama en /perfil); un live se pierde LIVE_CLAIM_HOURS después de terminar. La racha
+ * cuenta la asistencia aunque no reclame.
  */
-export async function syncLiveBerries(customerId: number, ps: PalmstreetAccounts): Promise<LiveStreak> {
+async function liveBerriesState(customerId: number, ps: PalmstreetAccounts, now = new Date()): Promise<{ state: LiveStreak; claims: LiveClaim[] }> {
   const primary = primaryKeyOf(ps);
-  const empty = { streak: 0, attended: 0, onAirNow: false, attendedNow: false };
+  const empty = { state: { streak: 0, attended: 0, onAirNow: false, attendedNow: false, claimable: null }, claims: [] };
   if (!primary) return empty;
 
   const lives = await prisma.liveStreamLive.findMany({
@@ -161,7 +174,7 @@ export async function syncLiveBerries(customerId: number, ps: PalmstreetAccounts
   });
   if (!lives.length) return empty;
   const liveIds = lives.map((live) => live.liveId);
-  const [busy, mine] = await Promise.all([
+  const [busy, mine, given] = await Promise.all([
     prisma.liveStreamEvent.groupBy({
       by: ["liveId"],
       where: { platform: PALMSTREET, kind: "chat", liveId: { in: liveIds } },
@@ -180,10 +193,10 @@ export async function syncLiveBerries(customerId: number, ps: PalmstreetAccounts
       },
       _count: { _all: true },
     }),
+    prisma.berryEntry.findMany({ where: { customerId, kind: "live" }, select: { sourceKey: true } }),
   ]);
   const messages = new Map(busy.map((row) => [row.liveId, row._count._all]));
-  // Cuenta con MIN_MY_LIVE_MESSAGES mensajes suyos; lo que ya se dio antes de la regla se queda (award es de una vez).
-  const given = await prisma.berryEntry.findMany({ where: { customerId, kind: "live" }, select: { sourceKey: true } });
+  // Cuenta con MIN_MY_LIVE_MESSAGES mensajes suyos; lo que ya se dio antes de la regla se queda.
   const givenLives = new Set(given.map((row) => row.sourceKey.split(":")[1]));
   const attended = new Set(
     mine
@@ -191,37 +204,82 @@ export async function syncLiveBerries(customerId: number, ps: PalmstreetAccounts
       .map((row) => row.liveId)
       .filter((id): id is string => Boolean(id)),
   );
-  const now = Date.now();
-  const real = lives.filter((live) => (messages.get(live.liveId) ?? 0) >= MIN_LIVE_MESSAGES || isLiveOnline(live, now));
+  const nowMs = now.getTime();
+  const real = lives.filter((live) => (messages.get(live.liveId) ?? 0) >= MIN_LIVE_MESSAGES || isLiveOnline(live, nowMs));
 
   let run = 0;
+  const claims: LiveClaim[] = [];
   for (const live of real) {
+    const online = isLiveOnline(live, nowMs);
     if (!attended.has(live.liveId)) {
-      if (!isLiveOnline(live, now)) run = 0;
+      if (!online) run = 0;
       continue;
     }
     run += 1;
-    await award(customerId, {
-      amount: LIVE_BERRIES,
-      kind: "live",
-      sourceKey: `live:${live.liveId}:${primary}`,
-      label: `Viniste al live del ${liveLabel(live.firstSeenAt)}`,
-      availableAt: live.firstSeenAt,
-    });
-    const bonus = LIVE_STREAK_BONUS[run];
-    if (bonus && !(await streakBonusPaidRecently(customerId, "live_streak", run, live.firstSeenAt, live.liveId))) {
-      await award(customerId, {
-        amount: bonus,
-        kind: "live_streak",
-        sourceKey: `live_streak:${run}:${live.liveId}:${primary}`,
-        label: `Racha de ${run} lives seguidos`,
-        availableAt: live.firstSeenAt,
-      });
-    }
+    if (givenLives.has(live.liveId)) continue;
+    const until = online ? null : new Date((live.endedAt ?? live.lastSeenAt).getTime() + LIVE_CLAIM_HOURS * 60 * 60 * 1000);
+    if (until && until.getTime() <= nowMs) continue;
+    const step = LIVE_STREAK_BONUS[run];
+    const bonus = step && !(await streakBonusPaidRecently(customerId, "live_streak", run, live.firstSeenAt, live.liveId)) ? step : 0;
+    claims.push({ liveId: live.liveId, firstSeenAt: live.firstSeenAt, run, bonus, until });
   }
   const last = real[real.length - 1];
-  const onAirNow = Boolean(last && isLiveOnline(last, now));
-  return { streak: run, attended: real.filter((live) => attended.has(live.liveId)).length, onAirNow, attendedNow: onAirNow && attended.has(last.liveId) };
+  const onAirNow = Boolean(last && isLiveOnline(last, nowMs));
+  const untils = claims.map((c) => c.until).filter((d): d is Date => Boolean(d)).sort((a, b) => a.getTime() - b.getTime());
+  return {
+    state: {
+      streak: run,
+      attended: real.filter((live) => attended.has(live.liveId)).length,
+      onAirNow,
+      attendedNow: onAirNow && attended.has(last.liveId),
+      claimable: claims.length
+        ? { lives: claims.length, amount: claims.reduce((sum, c) => sum + LIVE_BERRIES + c.bonus, 0), until: untils[0]?.toISOString() ?? null }
+        : null,
+    },
+    claims,
+  };
+}
+
+export async function liveStreakOf(customerId: number, ps: PalmstreetAccounts) {
+  return (await liveBerriesState(customerId, ps)).state;
+}
+
+/** «Reclamar» de los lives: da cada live pendiente (y su bono de racha) que no se ha perdido. */
+export async function claimLiveBerries(customerId: number, ps: PalmstreetAccounts) {
+  const primary = primaryKeyOf(ps);
+  if (!primary) throw new BerryError("Primero vincula tu cuenta de Palmstreet.");
+  const { claims } = await liveBerriesState(customerId, ps);
+  if (!claims.length) throw new BerryError("No tienes Berries de lives por reclamar.");
+  let amount = 0;
+  let bonus = 0;
+  let best = 0;
+  for (const claim of claims) {
+    const ok = await award(customerId, {
+      amount: LIVE_BERRIES,
+      kind: "live",
+      sourceKey: `live:${claim.liveId}:${primary}`,
+      label: `Viniste al live del ${liveLabel(claim.firstSeenAt)}`,
+      availableAt: claim.firstSeenAt,
+    });
+    if (!ok) continue;
+    amount += LIVE_BERRIES;
+    if (claim.bonus) {
+      const gave = await award(customerId, {
+        amount: claim.bonus,
+        kind: "live_streak",
+        sourceKey: `live_streak:${claim.run}:${claim.liveId}:${primary}`,
+        label: `Racha de ${claim.run} lives seguidos`,
+        availableAt: claim.firstSeenAt,
+      });
+      if (gave) {
+        amount += claim.bonus;
+        bonus += claim.bonus;
+        best = Math.max(best, claim.run);
+      }
+    }
+  }
+  if (!amount) throw new BerryError("Ya reclamaste estos Berries.");
+  return { amount, bonus, streak: best };
 }
 
 /**
@@ -315,6 +373,22 @@ export async function claimAddress(customerId: number, ps: PalmstreetAccounts) {
   });
   if (!created) throw new BerryError("Ya reclamaste estos Berries.");
   return { amount: ADDRESS_BONUS };
+}
+
+/** «Reclamar» de vincular Palmstreet: una sola vez por cliente (también a quien el dueño unió a mano). */
+export async function claimLinkBonus(customerId: number, ps: PalmstreetAccounts, username: string) {
+  const primary = primaryKeyOf(ps);
+  if (!primary) throw new BerryError("Primero vincula tu cuenta de Palmstreet.");
+  const already = await prisma.berryEntry.count({ where: { customerId, kind: "link" } });
+  if (already) throw new BerryError("Ya reclamaste estos Berries.");
+  const created = await award(customerId, {
+    amount: LINK_BONUS,
+    kind: "link",
+    sourceKey: `link:${primary}`,
+    label: `Vinculaste @${username}`,
+  });
+  if (!created) throw new BerryError("Ya reclamaste estos Berries.");
+  return { amount: LINK_BONUS };
 }
 
 // ─── Saldo ────────────────────────────────────────────────────────────────

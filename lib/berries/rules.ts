@@ -10,6 +10,9 @@
  *  - Una vez: vincular Palmstreet (LINK_BONUS) y tener la dirección de envío (ADDRESS_BONUS).
  *  - Diario: «Reclamar» una vez al día (hora de México) + bono al llegar a 3, 7, 14 y 30 días seguidos.
  *  - Lives: escribir en el chat de un live da LIVE_BERRIES + bono por lives seguidos.
+ *  - TODO lo que no es compra se RECLAMA tocando en /perfil (dueño 2026-12-21: «tiene que darle clic para que les den
+ *    los Berries… así los obligo a siempre meterse a su perfil»): vincular, dirección, diario (+ su racha) y cada live
+ *    (+ su racha). El diario que no se reclama ese día se pierde; un live, LIVE_CLAIM_HOURS después de que termina.
  *  - Diario y lives SOLO con Palmstreet vinculado (sin eso se juntarían puntos con cuentas de Google de mentira).
  */
 
@@ -41,6 +44,8 @@ export const LIVE_STREAK_BONUS: Record<number, number> = { 3: 15, 5: 30, 10: 75 
 export const STREAK_BONUS_COOLDOWN_DAYS = 30;
 /** Mensajes SUYOS en el chat para que un live cuente (un «hola» y salirse no cuenta). */
 export const MIN_MY_LIVE_MESSAGES = 3;
+/** Horas para reclamar los Berries de un live después de que termina (el diario se pierde al día siguiente). */
+export const LIVE_CLAIM_HOURS = 48;
 
 /** Pesos → Berries de una compra (hacia abajo: nunca damos de más). */
 export const purchaseBerries = (mxn: number, vip: boolean) =>

@@ -3,8 +3,6 @@ import prisma from "@/lib/prisma";
 import { ensureCustomers, mergeCustomers, unifyPalmstreetNames } from "@/lib/customers";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { PALMSTREET_SELLER_ID } from "@/lib/live-stream/vips";
-import { award } from "@/lib/berries";
-import { LINK_BONUS } from "@/lib/berries/rules";
 
 /**
  * Vincular la cuenta web (Google/Discord) con la de Palmstreet (dueño 2026-12-21).
@@ -14,7 +12,7 @@ import { LINK_BONUS } from "@/lib/berries/rules";
  *      live puede ser hasta la noche; dueño 2026-12-21).
  *   3. Escribe «!cuenta 123456» en el chat del live. Solo cuenta si lo escribe ESA cuenta de Palmstreet
  *      (Palmstreet manda quién escribió; nadie escribe desde la cuenta de otro). Entonces se unen sus
- *      clientes (lib/customers) y gana LINK_BONUS Berries una sola vez por cuenta de Palmstreet.
+ *      clientes (lib/customers) y puede RECLAMAR LINK_BONUS Berries en /perfil, una sola vez.
  *
  * Una cuenta de Palmstreet va con UNA cuenta web y viceversa. Que el código se vea en el chat no importa: desde otra
  * cuenta no sirve. Varias cuentas web pueden pedir código para la MISMA cuenta de Palmstreet (cualquiera dice «es
@@ -311,11 +309,6 @@ async function linkAccounts(userId: number, ps: { viewerKey: string; username: s
   if (!ps.viewerKey.startsWith("name:")) {
     await unifyPalmstreetNames([{ userId: ps.viewerKey, username: ps.username }]).catch(() => 0);
   }
-  await award(customerId, {
-    amount: LINK_BONUS,
-    kind: "link",
-    sourceKey: `link:${ps.viewerKey}`,
-    label: `Vinculaste @${ps.username}`,
-  });
+  // El bono de vincular (LINK_BONUS) NO se da aquí: lo reclama en /perfil (dueño 2026-12-21, `claimLinkBonus`).
   return customerId;
 }

@@ -2806,7 +2806,7 @@ model AccountLinkRequest {
   avatarUrl String?
   /// 6 dígitos. Se puede volver a enseñar: solo sirve escrito desde esa cuenta.
   code      String
-  /// PENDING | LINKED | CANCELLED
+  /// PENDING | LINKED | CANCELLED | TAKEN (esa cuenta de Palmstreet la vinculó primero otra cuenta web)
   status    String    @default("PENDING")
   expiresAt DateTime
   linkedAt  DateTime?

@@ -426,10 +426,12 @@ Dueño 2026-12-21: perfil de cada cliente (foto, título Rey/Yonko/VIP, números
 los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «Recompensa» tipo cartel). Menú: More → Mi perfil.
 
 - **Vincular Palmstreet** (`lib/profile/link.ts`, `AccountLinkRequest`): usuario EXACTO (sin lista de usuarios) → «¿eres tú?»
-  → código de 6 dígitos, un solo uso, 20 min → lo escribe en el chat del live: **`!cuenta 123456`** (procesador en `ingest.ts`;
+  → código de 6 dígitos, un solo uso, **7 días** (dueño 2026-12-21: el live puede ser hasta la noche; sin cuenta regresiva) → lo escribe en el chat del live: **`!cuenta 123456`** (procesador en `ingest.ts`;
   nunca llega a Muse). Solo vale si lo escribe ESA cuenta de Palmstreet (`viewerKeyOf` del autor = el del pedido): verlo en
   el chat no le sirve a nadie más. Vincular = `mergeCustomers` (cuenta web → cliente de Palmstreet) + `unifyPalmstreetNames`.
-  Una cuenta de Palmstreet con UNA cuenta web. La página revisa cada 4 s mientras espera. Sin SMS (decisión: cuesta y el
+  Una cuenta de Palmstreet con UNA cuenta web. **Primero gana** (dueño 2026-12-21): varias cuentas web pueden pedir código
+  para la MISMA cuenta de Palmstreet («es mía»); la primera que se vincula se la queda y a las demás se les quita
+  (`TAKEN`; su perfil dice «@x ya la vinculó otra cuenta de Ohara», `taken` de `getMyProfile`). La página revisa cada 4 s mientras espera. Sin SMS (decisión: cuesta y el
   teléfono del export puede venir mal).
 - **Berries** (`lib/berries/rules.ts` puro + `lib/berries/index.ts`; `BerryEntry` = estado de cuenta, saldo = suma, `sourceKey`
   único = nunca dos veces lo mismo; `mergeCustomers` las mueve). 1 Berry = $0.10 MXN (solo interno: **al público NUNCA se le dice cuánto valen en pesos**, dueño
@@ -456,7 +458,11 @@ los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «
 - **Studio → Berries** (`/studio/berries`, `components/berries/BerriesStudioClient.tsx`, `/api/admin/berries`): **Canjes**
   (chips por etapa; «Cancelar» con razón = `refund:<id>` +costo y regresa la existencia; no si ya se envió) · **Premios**
   (crear, editar se guarda solo, prender/apagar, borrar solo si nadie lo canjeó) · **Saldos** (totales, quién tiene más,
-  «Dar o quitar» con razón = `adjust:<uuid>`, la razón la ve el cliente). Una devolución no cuenta como «dado».
+  «Dar o quitar» con razón = `adjust:<uuid>`, la razón la ve el cliente). Una devolución no cuenta como «dado». **Vincular**
+  (`/studio/berries/vincular`, dueño 2026-12-21: «aceptarles como admin sin que tengan que esperar al live»): pedidos de
+  /perfil (cuenta de Ohara con nombre y correo → @ de Palmstreet, «otras N cuentas también la piden»); «Aceptar» =
+  `op: link_approve` → `approveLinkRequest` (mismo `completeLink` que el `!cuenta`: une, bono +200, quita a los demás; un
+  código vencido también se acepta) · «Rechazar» = `link_reject` (CANCELLED). Sin franja en el overlay.
 - **Ficha del cliente** (Studio → Clientes): tarjeta «Berries» de solo lectura (saldo, en camino, últimos movimientos).
 - **Overlay**: al vincular con `!cuenta` sale una franja chica «🔗 ¡Cuenta vinculada! @x +200 ฿» (`announceShoutout`
   `kind: "link"` → `LinkBanner` en `scenes/OrderQueue.tsx`, en cola con los agradecimientos).

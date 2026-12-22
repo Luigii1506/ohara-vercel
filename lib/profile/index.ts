@@ -19,7 +19,7 @@ import {
 import { DAILY_STREAK_BONUS, LINK_BONUS, LIVE_STREAK_BONUS, nextStreakBonus, PURCHASE_RATE } from "@/lib/berries/rules";
 import { expireIfInactive, redemptionsOf, type MyRedemption } from "@/lib/berries/rewards";
 import type { LinkMissing } from "@/lib/shipping/links";
-import { existingWebCustomerId, LINK_TTL_MS, pendingLinkOf, type WebUser } from "./link";
+import { existingWebCustomerId, LINK_TTL_MS, pendingLinkOf, takenLinkOf, type WebUser } from "./link";
 
 /**
  * /perfil (dueño 2026-12-21): todo lo de una persona, visto por ella misma. Sale de su sesión; con Palmstreet
@@ -50,6 +50,8 @@ export type MyProfile = {
   since: string | null;
   linked: { username: string; avatarUrl: string | null } | null;
   pending: { username: string; avatarUrl: string | null; code: string; expiresAt: string; ttlMs: number } | null;
+  /** Pidió código para una cuenta de Palmstreet que vinculó primero otra cuenta web. */
+  taken: { username: string } | null;
   vip: { active: boolean; until: string | null } | null;
   rank: { title: "king" | "yonko"; place: number } | null;
   birthday: { month: number; day: number } | null;
@@ -115,7 +117,7 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
   const linkedIdentity =
     identities.find((i) => i.key.startsWith("ps:") && !i.key.startsWith("ps:name:")) ?? identities.find((i) => i.key.startsWith("ps:"));
 
-  const [viewers, pending, sales, vipMatcher, vips, seats] = await Promise.all([
+  const [viewers, pending, taken, sales, vipMatcher, vips, seats] = await Promise.all([
     ps.viewerKeys.length
       ? prisma.liveViewer.findMany({
           where: { platform: PALMSTREET, viewerKey: { in: ps.viewerKeys } },
@@ -123,6 +125,7 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
         })
       : Promise.resolve([]),
     linkedIdentity ? Promise.resolve(null) : pendingLinkOf(user.id),
+    linkedIdentity ? Promise.resolve(null) : takenLinkOf(user.id),
     // Los canjes de Berries no son compras: van aparte («Tus canjes»).
     customer
       ? loadSales(null, { customerId: customer.id, includeShipping: false }).then((r) => r.sales.filter((sale) => sale.channel !== "reward"))
@@ -201,6 +204,7 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
           ttlMs: LINK_TTL_MS,
         }
       : null,
+    taken,
     vip: myVips.length
       ? {
           active: vipActive,

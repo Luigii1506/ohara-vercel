@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Coins, Gift, Package, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { ArrowRight, Coins, Gift, Link2, Package, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { berriesToMxn, formatBerries } from "@/lib/berries/rules";
 import type { OwnerRedemption, RewardRow } from "@/lib/berries/rewards";
+import type { OwnerLinkRequest } from "@/lib/profile/link";
 import { customerHref } from "@/lib/customers/links";
 import {
   StudioBadge,
@@ -33,10 +34,11 @@ import {
 
 /**
  * Studio → Berries (dueño 2026-12-21): Canjes (lo que pidieron en /canje; empacar va en Pedidos → Empaque, aquí solo se
- * ve y se cancela), Premios (la tienda de /canje) y Saldos (quién tiene cuántos + regalar o quitar a mano).
+ * ve y se cancela), Premios (la tienda de /canje), Saldos (quién tiene cuántos + regalar o quitar a mano) y Vincular
+ * (pedidos de /perfil para unir su cuenta web con la de Palmstreet: el dueño los acepta sin esperar el «!cuenta»).
  */
 
-type View = "redemptions" | "rewards" | "balances";
+type View = "redemptions" | "rewards" | "balances" | "links";
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { cache: "no-store", ...init });
@@ -56,7 +58,7 @@ const shortDate = (iso: string) =>
 export default function BerriesStudioClient({ view }: { view: View }) {
   return (
     <StudioPage>
-      {view === "rewards" ? <RewardsView /> : view === "balances" ? <BalancesView /> : <RedemptionsView />}
+      {view === "rewards" ? <RewardsView /> : view === "balances" ? <BalancesView /> : view === "links" ? <LinksView /> : <RedemptionsView />}
     </StudioPage>
   );
 }
@@ -84,6 +86,175 @@ function Thumb({ url, className }: { url: string | null; className?: string }) {
         <Gift className="h-4 w-4 text-st-faint" />
       )}
     </span>
+  );
+}
+
+// ─── Vincular ─────────────────────────────────────────────────────────────
+
+type LinkFilter = "pending" | "linked" | "closed";
+const LINK_UI: Record<OwnerLinkRequest["status"], { label: string; tone: StudioTone }> = {
+  PENDING: { label: "Pendiente", tone: "warning" },
+  LINKED: { label: "Vinculada", tone: "success" },
+  TAKEN: { label: "Se la ganó otra", tone: "neutral" },
+  CANCELLED: { label: "Cancelada", tone: "neutral" },
+};
+const linkStage = (r: OwnerLinkRequest): LinkFilter => (r.status === "PENDING" ? "pending" : r.status === "LINKED" ? "linked" : "closed");
+
+function LinksView() {
+  const [rows, setRows] = useState<OwnerLinkRequest[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [filter, setFilter] = useState<LinkFilter>("pending");
+  const [busy, setBusy] = useState<number | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setRows((await api<{ requests: OwnerLinkRequest[] }>("/api/admin/berries?view=links")).requests);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo cargar");
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const act = async (row: OwnerLinkRequest, op: "link_approve" | "link_reject") => {
+    setBusy(row.id);
+    setNotice(null);
+    try {
+      await send({ op, id: row.id });
+      setNotice(op === "link_approve" ? `Listo: @${row.palmstreet.username} quedó vinculada con ${row.web.name ?? "su cuenta web"}.` : null);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Algo falló");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const count = (f: LinkFilter) => (rows ?? []).filter((r) => linkStage(r) === f).length;
+  const shown = (rows ?? []).filter((r) => linkStage(r) === filter);
+
+  return (
+    <>
+      <StudioToolbar
+        left={
+          <StudioChips
+            label="Filtrar pedidos de vincular"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "pending", label: "Pendientes", count: count("pending") },
+              { value: "linked", label: "Vinculadas", count: count("linked") },
+              { value: "closed", label: "Canceladas", count: count("closed") },
+            ]}
+          />
+        }
+        right={
+          <StudioIconButton aria-label="Refrescar" onClick={() => void load()}>
+            <RefreshCw className="h-4 w-4" />
+          </StudioIconButton>
+        }
+      />
+      {error ? <StudioBanner tone="danger">{error}</StudioBanner> : null}
+      {notice ? (
+        <StudioBanner tone="success" onDismiss={() => setNotice(null)}>
+          {notice}
+        </StudioBanner>
+      ) : null}
+      {filter === "pending" && rows?.length ? (
+        <p className="text-[13px] text-st-subtle">
+          «Aceptar» los vincula al momento (como si hubiera escrito su «!cuenta» en el live) y le da sus Berries de bono. Si otras
+          cuentas pedían la misma de Palmstreet, se les quita el código. Acepta solo si sabes que es esa persona.
+        </p>
+      ) : null}
+      {rows && !shown.length ? (
+        <StudioCard>
+          <StudioEmpty
+            icon={Link2}
+            title={filter === "pending" ? "Nadie está esperando" : "Nada en este filtro"}
+            description={filter === "pending" ? "Cuando alguien pida su código en /perfil, sale aquí para que lo aceptes sin esperar al live." : undefined}
+          />
+        </StudioCard>
+      ) : rows ? (
+        <StudioTable minWidth={860}>
+          <thead>
+            <tr>
+              <th className={STUDIO_TH}>Cuenta de Ohara</th>
+              <th className={STUDIO_TH} />
+              <th className={STUDIO_TH}>Palmstreet</th>
+              <th className={STUDIO_TH}>Pidió</th>
+              <th className={STUDIO_TH}>Estado</th>
+              <th className={STUDIO_TH} />
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr key={row.id} className={STUDIO_TR}>
+                <td className={STUDIO_TD}>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Avatar url={row.web.image} name={row.web.name ?? "?"} />
+                    <div className="flex min-w-0 flex-col">
+                      <span className="truncate font-medium text-st-ink">{row.web.name ?? "Sin nombre"}</span>
+                      {row.web.email ? <span className="truncate text-xs text-st-subtle">{row.web.email}</span> : null}
+                    </div>
+                  </div>
+                </td>
+                <td className={cn(STUDIO_TD, "w-8 text-st-faint")}>
+                  <ArrowRight className="h-4 w-4" />
+                </td>
+                <td className={STUDIO_TD}>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Avatar url={row.palmstreet.avatarUrl} name={row.palmstreet.username} />
+                    <div className="flex min-w-0 flex-col">
+                      {row.customerId ? (
+                        <Link href={customerHref(row.customerId)} className="truncate font-medium text-st-ink hover:underline">
+                          @{row.palmstreet.username}
+                        </Link>
+                      ) : (
+                        <span className="truncate font-medium text-st-ink">@{row.palmstreet.username}</span>
+                      )}
+                      {row.rivals ? (
+                        <span className="text-xs font-medium text-st-warn-ink">
+                          {row.rivals === 1 ? "Otra cuenta también la pide" : `Otras ${row.rivals} cuentas también la piden`}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                </td>
+                <td className={cn(STUDIO_TD, "whitespace-nowrap text-st-subtle")}>{shortDate(row.createdAt)}</td>
+                <td className={STUDIO_TD}>
+                  <div className="flex flex-col items-start gap-0.5">
+                    <StudioBadge tone={LINK_UI[row.status].tone} dot>
+                      {LINK_UI[row.status].label}
+                    </StudioBadge>
+                    {row.expired ? <span className="text-[11px] text-st-subtle">Su código ya venció</span> : null}
+                    {row.linkedAt ? <span className="text-[11px] text-st-subtle">{shortDate(row.linkedAt)}</span> : null}
+                  </div>
+                </td>
+                <td className={cn(STUDIO_TD, "text-right")}>
+                  {row.status === "PENDING" ? (
+                    <div className="flex justify-end gap-1.5">
+                      <StudioButton size="sm" variant="ghost" disabled={busy !== null} onClick={() => void act(row, "link_reject")}>
+                        Rechazar
+                      </StudioButton>
+                      <StudioButton size="sm" variant="secondary" disabled={busy !== null} onClick={() => void act(row, "link_approve")}>
+                        {busy === row.id ? "Vinculando…" : "Aceptar"}
+                      </StudioButton>
+                    </div>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </StudioTable>
+      ) : (
+        <StudioCard>
+          <div className="h-40 animate-pulse bg-st-muted/50" />
+        </StudioCard>
+      )}
+    </>
   );
 }
 

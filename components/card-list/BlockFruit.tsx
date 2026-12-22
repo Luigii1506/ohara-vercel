@@ -19,7 +19,14 @@ export function BlockFruit({
   const body = out ? "#b91c1c" : "#111317";
   const swirl = out ? "#dc4a4a" : "#3a3f48";
   return (
-    <svg viewBox="0 0 24 24" className={cn("shrink-0", className)} role="img" aria-label={`Bloque ${label}`}>
+    <svg
+      viewBox="0 0 24 24"
+      // En Noche la fruta negra se perdía en el fondo azul (solo se veía el número): un filo claro la dibuja completa,
+      // igual que la roja (dueño 2026-12-21: «debe verse igual para todas»).
+      className={cn("shrink-0 noche:drop-shadow-[0_0_1px_rgba(255,255,255,0.9)]", className)}
+      role="img"
+      aria-label={`Bloque ${label}`}
+    >
       {/* Hoja y tallo */}
       <path d="M12.4 5.6c.2-1.5 1.1-2.7 2.6-3.3" fill="none" stroke={body} strokeWidth="1.5" strokeLinecap="round" />
       <path d="M13.2 4.2c1.9-1.6 4.6-1.5 5.9-.4-1.4 1.6-4 2.2-5.9.4Z" fill={body} />

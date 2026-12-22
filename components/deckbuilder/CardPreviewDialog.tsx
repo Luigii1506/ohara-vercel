@@ -267,33 +267,33 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
       >
         {/* Header - Use base card info */}
         <div
-          className="sticky top-0 z-10 border-b border-slate-200 bg-white px-4 pb-3 pt-1"
+          className="sticky top-0 z-10 border-b border-oh-border bg-oh-surface px-4 pb-3 pt-1"
           style={{ paddingTop: "max(0.25rem, env(safe-area-inset-top))" }}
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               {/* Code, Rarity, Category */}
-              <div className="flex items-center gap-2 text-slate-500 text-xs mb-1">
+              <div className="flex items-center gap-2 text-oh-subtle text-xs mb-1">
                 <span
-                  className={`${oswald.className} font-medium text-slate-700`}
+                  className={`${oswald.className} font-medium text-oh-ink`}
                 >
                   {displayedCard.code}
                 </span>
-                <span className="text-slate-300">•</span>
+                <span className="text-oh-faint">•</span>
                 <span>{displayedCard.rarity ?? infoCard.rarity}</span>
-                <span className="text-slate-300">•</span>
+                <span className="text-oh-faint">•</span>
                 <span>{infoCard.category}</span>
               </div>
               {/* Name — identidad: siempre la variante mostrada, no la
                   "representativa de familia" (crítico para DON!!, ver
                   DonModal.tsx: muchas cartas DON comparten código genérico
                   sin ser variantes entre sí). */}
-              <h2 className="text-lg font-bold text-slate-900 leading-tight">
+              <h2 className="text-lg font-bold text-oh-ink leading-tight">
                 {displayedCard.name}
               </h2>
               {/* Types - from base card */}
               {infoCard.types && infoCard.types.length > 0 && (
-                <p className="block text-xs text-slate-500 mt-0.5">
+                <p className="block text-xs text-oh-subtle mt-0.5">
                   {infoCard.types
                     .map((t: { type: string }) => t.type)
                     .join(" / ")}
@@ -302,7 +302,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
             </div>
             <button
               onClick={onClose}
-              className="flex-shrink-0 rounded-full border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-50 active:scale-95"
+              className="flex-shrink-0 rounded-full border border-oh-border bg-oh-surface p-2 text-oh-subtle transition-colors hover:bg-oh-muted active:scale-95"
             >
               <X className="h-5 w-5" />
             </button>
@@ -319,7 +319,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
           onPointerDown={(e) => e.stopPropagation()}
         >
           {/* Card Image with 3D Tilt Effect */}
-          <div className="px-4 pt-3 pb-2 flex justify-center bg-gradient-to-b from-slate-100 to-slate-50">
+          <div className="px-4 pt-3 pb-2 flex justify-center bg-gradient-to-b from-oh-muted to-oh-bg">
             <div
               ref={cardRef}
               className="relative cursor-pointer"
@@ -431,7 +431,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
           </div>
 
           {selectedVariantId != null && (
-            <p className="block px-4 pb-1 text-center text-[11px] font-medium text-slate-400">
+            <p className="block px-4 pb-1 text-center text-[11px] font-medium text-oh-faint">
               {displayedCard.alias && displayedCard.alias !== "0"
                 ? displayedCard.alias
                 : displayedCard.alternateArt || t("cardPreview.tabVariants")}
@@ -458,20 +458,20 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
             onValueChange={(value) => setActiveTab(value as TabId)}
             className="mt-1"
           >
-            <div className="sticky top-0 z-[5] border-b border-slate-200 bg-white px-4">
+            <div className="sticky top-0 z-[5] border-b border-oh-border bg-oh-surface px-4">
               <TabsList className="relative flex h-auto w-full gap-0 rounded-none bg-transparent p-0">
                 {tabs.map((tab) => (
                   <TabsTrigger
                     key={tab.id}
                     value={tab.id}
-                    className="relative z-10 flex flex-1 items-center justify-center gap-1.5 rounded-none bg-transparent px-1 py-2.5 text-[12px] font-semibold text-slate-400 shadow-none transition-colors data-[state=active]:bg-transparent data-[state=active]:text-slate-900 data-[state=active]:shadow-none"
+                    className="relative z-10 flex flex-1 items-center justify-center gap-1.5 rounded-none bg-transparent px-1 py-2.5 text-[12px] font-semibold text-oh-faint shadow-none transition-colors data-[state=active]:bg-transparent data-[state=active]:text-oh-ink data-[state=active]:shadow-none"
                   >
                     <tab.icon className="h-[15px] w-[15px]" strokeWidth={2.25} />
                     <span>{tab.label}</span>
                   </TabsTrigger>
                 ))}
                 <div
-                  className="absolute bottom-0 left-0 h-[2.5px] rounded-full bg-slate-900 transition-transform duration-300 ease-out"
+                  className="absolute bottom-0 left-0 h-[2.5px] rounded-full bg-oh-ink transition-transform duration-300 ease-out"
                   style={{
                     width: `${100 / tabs.length}%`,
                     transform: `translateX(${activeIndex * 100}%)`,
@@ -494,15 +494,15 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
             <TabsContent value="pricing" className="mt-0 px-4 py-4 space-y-4">
               {priceValue ? (
                 <>
-                  <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-teal-50 p-4 text-center">
-                    <p className="block text-[11px] font-bold uppercase tracking-wide text-emerald-700/70">
+                  <div className="rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-teal-50 noche:border-oh-ok/25 noche:from-oh-ok-soft noche:to-oh-ok-soft p-4 text-center">
+                    <p className="block text-[11px] font-bold uppercase tracking-wide text-emerald-700/70 noche:text-oh-ok/80">
                       {selectedPriceLabel}
                     </p>
-                    <p className="mt-1 block text-3xl font-black text-emerald-700">
+                    <p className="mt-1 block text-3xl font-black text-emerald-700 noche:text-oh-ok">
                       {formatCurrency(priceValue, displayedCard.priceCurrency)}
                     </p>
                     {displayedCard.priceUpdatedAt && (
-                      <p className="mt-1 block text-[11px] text-emerald-700/60">
+                      <p className="mt-1 block text-[11px] text-emerald-700/60 noche:text-oh-ok/80">
                         {t("cardPreview.priceLastUpdated", {
                           date: new Date(
                             displayedCard.priceUpdatedAt as unknown as string
@@ -545,7 +545,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                   )}
                 </>
               ) : (
-                <div className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-400">
+                <div className="rounded-2xl border border-dashed border-oh-border py-8 text-center text-sm text-oh-faint">
                   {t("cardPreview.noPriceData")}
                 </div>
               )}
@@ -571,7 +571,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm">
                     <Gavel className="h-4 w-4" />
                   </div>
-                  <p className="text-xs font-semibold text-amber-700">
+                  <p className="text-xs font-semibold text-amber-700 noche:text-oh-warn">
                     {t("cardPreview.rulingsSubtitle", { count: rulings.length })}
                   </p>
                 </div>
@@ -579,23 +579,23 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                   {rulings.map((ruling, index) => (
                     <div
                       key={ruling.id || index}
-                      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                      className="rounded-xl border border-oh-border bg-oh-surface p-4 shadow-sm"
                     >
                       {/* Question */}
                       <div className="flex gap-3 mb-3">
-                        <span className="flex-shrink-0 flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-blue-600 text-xs font-bold">
+                        <span className="flex-shrink-0 flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-blue-600 noche:bg-blue-500/20 noche:text-blue-300 text-xs font-bold">
                           Q
                         </span>
-                        <p className="text-sm font-medium text-slate-800 leading-relaxed">
+                        <p className="text-sm font-medium text-oh-ink leading-relaxed">
                           {ruling.question}
                         </p>
                       </div>
                       {/* Answer */}
                       <div className="flex gap-3">
-                        <span className="flex-shrink-0 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 text-xs font-bold">
+                        <span className="flex-shrink-0 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 noche:bg-oh-ok-soft noche:text-oh-ok text-xs font-bold">
                           A
                         </span>
-                        <p className="text-sm text-slate-600 leading-relaxed">
+                        <p className="text-sm text-oh-subtle leading-relaxed">
                           {ruling.answer}
                         </p>
                       </div>
@@ -625,13 +625,13 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                         key={variant.id}
                         onClick={() => selectVariant(variant)}
                         onPointerDown={(e) => e.stopPropagation()}
-                        className={`group flex flex-col overflow-hidden rounded-xl border-2 bg-white text-left transition-all ${
+                        className={`group flex flex-col overflow-hidden rounded-xl border-2 bg-oh-surface text-left transition-all ${
                           isSelected
-                            ? "border-slate-900 shadow-md"
-                            : "border-slate-150 hover:border-slate-300"
+                            ? "border-oh-ink shadow-md"
+                            : "border-oh-border hover:border-oh-border-strong"
                         }`}
                       >
-                        <div className="relative aspect-[2.5/3.5] w-full overflow-hidden bg-slate-100">
+                        <div className="relative aspect-[2.5/3.5] w-full overflow-hidden bg-oh-muted">
                           <img
                             src={getOptimizedImageUrl(variant.src, "small")}
                             alt={variant.name}
@@ -639,21 +639,21 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                             draggable={false}
                           />
                           {isSelected && (
-                            <div className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-white shadow">
+                            <div className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-oh-ink text-oh-surface shadow">
                               <Check className="h-3 w-3" strokeWidth={3} />
                             </div>
                           )}
                         </div>
                         <div className="px-2 py-1.5">
-                          <p className="truncate text-[11px] font-semibold text-slate-700">
+                          <p className="truncate text-[11px] font-semibold text-oh-ink">
                             {label}
                           </p>
                           {vPrice ? (
-                            <p className="text-[11px] font-bold text-emerald-600">
+                            <p className="text-[11px] font-bold text-emerald-600 noche:text-oh-ok">
                               {formatCurrency(vPrice, variant.priceCurrency)}
                             </p>
                           ) : (
-                            <p className="text-[11px] text-slate-300">—</p>
+                            <p className="text-[11px] text-oh-faint">—</p>
                           )}
                         </div>
                       </button>
@@ -661,7 +661,7 @@ const CardPreviewDialog: React.FC<CardPreviewDialogProps> = ({
                   })}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-400">
+                <div className="rounded-2xl border border-dashed border-oh-border py-8 text-center text-sm text-oh-faint">
                   {t("cardPreview.noVariants")}
                 </div>
               )}
@@ -720,16 +720,16 @@ const PriceStat: React.FC<{
   <div
     className={`rounded-xl border p-2.5 text-center ${
       emphasize
-        ? "border-slate-300 bg-slate-50"
-        : "border-slate-100 bg-white"
+        ? "border-oh-border-strong bg-oh-muted"
+        : "border-oh-border bg-oh-surface"
     }`}
   >
-    <p className="block text-[9px] font-bold uppercase tracking-wide text-slate-400">
+    <p className="block text-[9px] font-bold uppercase tracking-wide text-oh-faint">
       {label}
     </p>
     <p
       className={`mt-0.5 block text-sm font-bold ${
-        emphasize ? "text-slate-800" : "text-slate-600"
+        emphasize ? "text-oh-ink" : "text-oh-subtle"
       }`}
     >
       {value ? formatCurrency(value, currency) : "—"}
@@ -765,18 +765,18 @@ const PriceHistoryCard: React.FC<{
   const up = (changePct ?? 0) >= 0;
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3.5">
+    <div className="rounded-2xl border border-oh-border bg-oh-surface p-3.5">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <p className="text-xs font-bold text-slate-700">
+          <p className="text-xs font-bold text-oh-ink">
             {t("cardPreview.chartTitle")}
           </p>
           {hasData && changePct != null && (
             <span
               className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                 up
-                  ? "bg-emerald-50 text-emerald-600"
-                  : "bg-rose-50 text-rose-600"
+                  ? "bg-emerald-50 text-emerald-600 noche:bg-oh-ok-soft noche:text-oh-ok"
+                  : "bg-rose-50 text-rose-600 noche:bg-oh-live-soft noche:text-oh-live"
               }`}
             >
               {up ? (
@@ -797,8 +797,8 @@ const PriceHistoryCard: React.FC<{
               onClick={() => onRangeChange(r.key)}
               className={`rounded-lg px-2 py-1 text-[11px] font-bold transition-colors ${
                 range === r.key
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                  ? "bg-oh-ink text-oh-surface"
+                  : "bg-oh-muted text-oh-subtle hover:bg-oh-border"
               }`}
             >
               {t(r.labelKey)}
@@ -809,12 +809,12 @@ const PriceHistoryCard: React.FC<{
 
       {loading ? (
         <div className="flex h-40 items-center justify-center">
-          <Loader2 className="h-5 w-5 animate-spin text-slate-300" />
+          <Loader2 className="h-5 w-5 animate-spin text-oh-faint" />
         </div>
       ) : hasData ? (
         <PriceHistoryChart history={history!} currency={currency} t={t} />
       ) : (
-        <div className="flex h-40 items-center justify-center text-center text-xs text-slate-400">
+        <div className="flex h-40 items-center justify-center text-center text-xs text-oh-faint">
           {t("cardPreview.chartNoData")}
         </div>
       )}
@@ -973,7 +973,7 @@ const PriceHistoryChart: React.FC<{
           </>
         )}
       </svg>
-      <div className="mt-1 flex items-center justify-between px-0.5 text-[10px] text-slate-400">
+      <div className="mt-1 flex items-center justify-between px-0.5 text-[10px] text-oh-faint">
         <span>{history[0].date}</span>
         <span>
           {t("cardPreview.chartMin")} {formatCurrency(min, currency)} ·{" "}

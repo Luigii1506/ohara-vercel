@@ -1586,6 +1586,11 @@ Oro (`docs/DESIGN_NOIR_ORO.md` sigue valiendo para «celular y escritorio por pi
   14 px · `rounded-oh-badge` 6 px. Nada de píldoras en botones; `rounded-full` solo para avatares, puntos y contadores.
 - Sombras casi invisibles (`shadow-oh-card`), sin gradientes de fondo. **Sin resplandores** en los encabezados (dueño 2026-12-21:
   quitó el brillo dorado de la esquina de la banda): la banda es azul liso.
+- **Modo oscuro de lo que trae colores fijos** (dueño 2026-12-21: el detalle de carta se veía blanco/mezclado en Noche):
+  grises y blancos → tokens `oh-*`; acentos (azul, verde, ámbar) con la variante `noche:` (tailwind.config.ts,
+  `:root[data-theme="noche"] &`), así en claro se ve igual que antes. Así quedaron CardModal, DonModal, CardPreviewDialog
+  y CardDetails (solo colores: su contenido sigue siendo el original). La fruta del bloque lleva un filo claro en Noche.
+  En celular el detalle también pide la familia completa de la carta (sus versiones) al abrirse, como en escritorio.
 - `DisplayTitle` pone su interlineado DESPUÉS del `className` (tailwind-merge borra un `leading-*` que va antes de
   `text-[NNpx]`).
 

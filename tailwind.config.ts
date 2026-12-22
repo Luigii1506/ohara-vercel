@@ -177,5 +177,11 @@ module.exports = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // `noche:` = solo en el tema oscuro de la web pública (<html data-theme="noche">). Para lo que trae colores fijos de
+    // claro (p. ej. el detalle de carta original) y necesita su versión oscura sin cambiar cómo se ve en claro.
+    ({ addVariant }: { addVariant: (name: string, selector: string) => void }) =>
+      addVariant("noche", ':root[data-theme="noche"] &'),
+  ],
 };

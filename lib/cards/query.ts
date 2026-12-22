@@ -208,6 +208,7 @@ export const buildFiltersFromSearchParams = (
     sets: splitParam(params.get("sets")),
     setCodes: normalizeSetCodesParam(params.get("codes")),
     colors: splitParam(params.get("colors")),
+    colorsAll: params.get("colorsAll") === "true" ? true : undefined,
     rarities: splitParam(params.get("rarities")),
     categories: splitParam(params.get("categories")),
     excludeCategories: splitParam(params.get("excludeCategories")),
@@ -632,13 +633,17 @@ const buildWhere = (
   }
 
   if (filters.colors?.length) {
+    const hasColor = (value: string): Prisma.CardWhereInput => ({
+      colors: {
+        some: { color: { equals: value, mode: "insensitive" } },
+      },
+    });
     andConditions.push(
       withAlternates(
-        buildInsensitiveListCondition(filters.colors, (value) => ({
-          colors: {
-            some: { color: { equals: value, mode: "insensitive" } },
-          },
-        }))
+        // «Rojo y Azul»: la carta trae TODOS los colores elegidos; si no, basta uno.
+        filters.colorsAll && filters.colors.length > 1
+          ? { AND: filters.colors.map(hasColor) }
+          : buildInsensitiveListCondition(filters.colors, hasColor)
       )
     );
   }
@@ -1723,13 +1728,16 @@ export const buildDirectWhere = (filters: CardsFilters): Prisma.CardWhereInput =
   }
 
   if (filters.colors?.length) {
-    andConditions.push({
-      OR: filters.colors.map((value) => ({
-        colors: {
-          some: { color: { equals: value, mode: "insensitive" as const } },
-        },
-      })),
-    });
+    const colorConditions = filters.colors.map((value) => ({
+      colors: {
+        some: { color: { equals: value, mode: "insensitive" as const } },
+      },
+    }));
+    andConditions.push(
+      filters.colorsAll && filters.colors.length > 1
+        ? { AND: colorConditions }
+        : { OR: colorConditions }
+    );
   }
 
   if (filters.rarities?.length) {

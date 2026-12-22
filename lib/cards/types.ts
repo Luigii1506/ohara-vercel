@@ -19,6 +19,7 @@ export type CardsFilters = {
   sets?: string[];
   setCodes?: string[];
   colors?: string[];
+  colorsAll?: boolean; // con varios colores: la carta debe tener TODOS («Rojo y Azul»); sin esto basta uno
   rarities?: string[];
   categories?: string[];
   excludeCategories?: string[];

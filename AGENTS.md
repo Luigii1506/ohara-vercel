@@ -222,9 +222,9 @@ TCGplayer con el mismo formato que su API. Categoría One Piece = `68`.
 ## 🃏 Legales, rareza y bloque en `/card-list`
 
 Dueño 2026-12-21: primero pidió esconder lo que no se juega y luego cambió a **verlas todas con un interruptor**:
-«Solo legales» en la fila de filtros (`ToggleChip` en `CardQuickFilters`; `?standardLegal=true`). Junto a él va «Solo
-cartas base» (esconde las alternas; prop `baseOnly` de `CardQuickFilters`, también en Proxies e Intercambios; ya no está
-en el panel de Filtros ni cuenta en su número). Apagado (por defecto),
+«Solo legales» dentro de «Mostrar», el primer filtro de la fila (`ShowOptions` en `CardQuickFilters`; `?standardLegal=true`).
+Junto a él va «Solo cartas base» (esconde las alternas; prop `baseOnly` de `CardQuickFilters`, también en Proxies e
+Intercambios; ya no está en el panel de Filtros ni cuenta en su número). Apagado (por defecto),
 la carta que no se juega sale con el arte en gris (vuelve a color al pasar el mouse) y una banda en la esquina «Rotada»
 (rojo) o «Baneada» (negro con filo rojo) (`OutRibbon` en `components/card-list/CardTile.tsx`, `standardStatus`). Junto
 al nombre, DEBAJO del arte (nada encima de la carta, dueño 2026-12-21), va la sigla de la rareza en su color (C, UC, R, SR,
@@ -1611,10 +1611,18 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   escritorio, + «Limpiar» (borra TODO, también lo del panel; en celular va primero). Con `useCardQuick()` lo que está a
   la vista NO sale en el panel, ni en las pastillas (`ActiveFilterChips hideClear`), ni en el número de «Filtros». El
   panel de cartas ya no trae «Set» (dueño: no se necesita) y «Precio que se muestra» (ADMIN) va al final (`after`).
-- **Celular en páginas de cartas** (dueño 2026-12-21: «hermoso en celular, sencillo»): arriba SOLO buscador ancho +
-  «Filtros»; «Ordenar» va primero en la fila de filtros rápidos como pastilla (`SortButton chip` en `sort` de
-  `CardQuickFilters`; el de la barra lleva `hidden md:inline-flex`) y el «?» de /card-list junto al título. La fila se
-  desliza con la orilla derecha desvanecida (máscara).
+- **Filtros de cartas en celular** (dueño 2026-12-21, eligió «A + Mostrar» en el lienzo de opciones): fila 1 = buscador +
+  «Ordenar» (solo ícono) + «Más filtros» (solo ícono con número); fila 2 (se desliza, orilla desvanecida) = ✕ roja de
+  «Limpiar» al principio (solo con algo prendido) · **Mostrar** (Solo legales · Solo cartas base, interruptores) · Código ·
+  Color · Tipo · Costo · Rareza · Efecto, sin íconos en las pastillas. Escritorio igual, con «Limpiar» en texto al final.
+  Cada filtro tiene su forma propia (`components/oh/cardFilterPickers.tsx`, también en el panel completo): Código
+  agrupado (Lo más nuevo · Booster · Extra booster · Premium y promos · Mazos de inicio plegados), Color con muestras
+  grandes y, con 2+, «Rojo o Azul / Rojo y Azul» (`colorsAll`: la carta trae TODOS; `?colorsAll=true` → `AND` en
+  `buildWhere`/`buildDirectWhere`), Tipo y Rareza en cuadros, Costo como teclado 0–10 y Efecto con «Los más usados» + A–Z.
+  Elegido = borde marino + palomita; la hoja dice «Ver N cartas». **Al bajar** en /card-list (celular) se esconde todo
+  arriba (título, buscador y filtros) y flota abajo `CardsMobileBar` (marina, encima de las pestañas `--oh-tabbar-h`):
+  Buscar (sube y enfoca el buscador) · Ordenar · Mostrar · Filtros (abre el panel con TODOS los filtros); el botón de
+  subir (FAB) queda solo en escritorio.
 - **Filtros de cartas** (`components/oh/cardFilters.tsx`): `CardFiltersPanel` + `CardQuickFilters` + `useCardQuick` + `cardFilterChips` +
   `countCardFilters`/`clearCardFilters`. Lo usan /card-list, /proxies e /intercambios; lo propio de la página
   («Solo cartas base», precio Market/Median) entra con `before`. `FiltersSidebar`/`MobileFiltersDrawer`

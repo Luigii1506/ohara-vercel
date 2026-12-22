@@ -436,8 +436,10 @@ los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «
   demás 2.5 %, «en camino» 7 días (`availableAt`), SOLO compras desde el 21 dic 2026 a las 6 am de México (`PURCHASES_SINCE`; el live de anoche pasó la medianoche, dueño: «no se deben
   tomar las compras pasadas»; los de antes se quitaron con `scripts/berries-drop-old-purchases.ts`); venta que desaparece (cancelada/reembolsada) =
   `void:` que las quita. Vincular +200 (también a quien el dueño ya había unido a mano), dirección +150 (botón «Reclamar»),
-  diario +10 con bono a los 3/7/14/30 días, escribir en el chat de un live +15 con bono a 3/5/10 lives seguidos (desde el
-  21 dic; lives con < 10 mensajes no cuentan). Diario y lives SOLO con Palmstreet vinculado. Se sincroniza al abrir el perfil
+  diario +5 con bono a los 3/7/14/30 días (+10/25/50/100), live +10 con 3+ mensajes suyos en el chat y bono a 3/5/10 lives
+  seguidos (+15/30/75) (desde el 21 dic; lives con < 10 mensajes no cuentan). **Sin inflar** (dueño 2026-12-21): lo gratis
+  rinde máx. ~640 ฿ el primer mes y ~350 ฿ después (antes ~1,380 ฿ = gastar $5,500); cada bono de racha se paga una vez
+  cada 30 días (`STREAK_BONUS_COOLDOWN_DAYS`: romper la racha a propósito no vuelve a pagar los chicos). Diario y lives SOLO con Palmstreet vinculado. Se sincroniza al abrir el perfil
   (`getMyProfile`, `GET /api/perfil`; `POST` ops `find | link | link_cancel | daily | address | avatar | redeem`).
 - **Modo incógnito** (dueño 2026-12-21): el dinero del perfil («Gastado» y el monto de cada compra) sale tapado «$ ••••»
   hasta tocar el ojo (o un monto tapado); no se guarda: al volver a abrir, tapado otra vez. El valor de las cartas sí se ve.

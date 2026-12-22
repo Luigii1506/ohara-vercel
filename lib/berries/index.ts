@@ -12,7 +12,9 @@ import {
   LIVE_BERRIES,
   LIVE_STREAK_BONUS,
   LIVES_SINCE,
+  MIN_MY_LIVE_MESSAGES,
   PURCHASE_HOLD_DAYS,
+  STREAK_BONUS_COOLDOWN_DAYS,
   PURCHASES_SINCE,
   dailyStreak,
   mxDay,
@@ -180,7 +182,15 @@ export async function syncLiveBerries(customerId: number, ps: PalmstreetAccounts
     }),
   ]);
   const messages = new Map(busy.map((row) => [row.liveId, row._count._all]));
-  const attended = new Set(mine.map((row) => row.liveId).filter((id): id is string => Boolean(id)));
+  // Cuenta con MIN_MY_LIVE_MESSAGES mensajes suyos; lo que ya se dio antes de la regla se queda (award es de una vez).
+  const given = await prisma.berryEntry.findMany({ where: { customerId, kind: "live" }, select: { sourceKey: true } });
+  const givenLives = new Set(given.map((row) => row.sourceKey.split(":")[1]));
+  const attended = new Set(
+    mine
+      .filter((row) => row._count._all >= MIN_MY_LIVE_MESSAGES || (row.liveId && givenLives.has(row.liveId)))
+      .map((row) => row.liveId)
+      .filter((id): id is string => Boolean(id)),
+  );
   const now = Date.now();
   const real = lives.filter((live) => (messages.get(live.liveId) ?? 0) >= MIN_LIVE_MESSAGES || isLiveOnline(live, now));
 
@@ -199,7 +209,7 @@ export async function syncLiveBerries(customerId: number, ps: PalmstreetAccounts
       availableAt: live.firstSeenAt,
     });
     const bonus = LIVE_STREAK_BONUS[run];
-    if (bonus) {
+    if (bonus && !(await streakBonusPaidRecently(customerId, "live_streak", run, live.firstSeenAt, live.liveId))) {
       await award(customerId, {
         amount: bonus,
         kind: "live_streak",
@@ -212,6 +222,25 @@ export async function syncLiveBerries(customerId: number, ps: PalmstreetAccounts
   const last = real[real.length - 1];
   const onAirNow = Boolean(last && isLiveOnline(last, now));
   return { streak: run, attended: real.filter((live) => attended.has(live.liveId)).length, onAirNow, attendedNow: onAirNow && attended.has(last.liveId) };
+}
+
+/**
+ * ¿Ya se le pagó el bono de esta racha (p. ej. «3 lives seguidos») en los últimos STREAK_BONUS_COOLDOWN_DAYS? Así romper
+ * la racha a propósito y volver a empezar no paga otra vez los bonos chicos. `self` = la llave de ESTE bono (no cuenta).
+ */
+async function streakBonusPaidRecently(customerId: number, kind: "daily_streak" | "live_streak", step: number, at: Date, self: string) {
+  const since = new Date(at.getTime() - STREAK_BONUS_COOLDOWN_DAYS * DAY_MS);
+  const rows = await prisma.berryEntry.findMany({
+    where: {
+      customerId,
+      kind,
+      sourceKey: { startsWith: `${kind}:${step}:` },
+      // live_streak guarda la hora del live en availableAt; daily_streak, cuando se reclamó.
+      ...(kind === "live_streak" ? { availableAt: { gte: since, lte: at } } : { createdAt: { gte: since } }),
+    },
+    select: { sourceKey: true },
+  });
+  return rows.some((row) => !row.sourceKey.includes(`:${self}:`));
 }
 
 // ─── Diario y dirección ───────────────────────────────────────────────────
@@ -240,7 +269,7 @@ export async function claimDaily(customerId: number, primary: string, now = new 
   const { streak } = await dailyState(customerId, now);
   const bonus = DAILY_STREAK_BONUS[streak];
   let bonusGiven = 0;
-  if (bonus) {
+  if (bonus && !(await streakBonusPaidRecently(customerId, "daily_streak", streak, now, today))) {
     const ok = await award(customerId, {
       amount: bonus,
       kind: "daily_streak",

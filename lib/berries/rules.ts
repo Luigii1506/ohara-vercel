@@ -26,10 +26,21 @@ export const LIVES_SINCE = new Date("2026-12-21T06:00:00Z");
 
 export const LINK_BONUS = 200;
 export const ADDRESS_BONUS = 150;
-export const DAILY_BERRIES = 10;
-export const DAILY_STREAK_BONUS: Record<number, number> = { 3: 20, 7: 70, 14: 150, 30: 300 };
-export const LIVE_BERRIES = 15;
-export const LIVE_STREAK_BONUS: Record<number, number> = { 3: 30, 5: 60, 10: 150 };
+/*
+ * Lo gratis (diario + lives) NO debe rendir más que comprar (dueño 2026-12-21: «que no se inflen los Berries como loco»).
+ * Antes: diario 10 + bonos 20/70/150/300 y live 15 + bonos 30/60/150 = hasta ~1,380 ฿ ($138) al mes sin comprar, lo
+ * que gana alguien normal gastando $5,500. Ahora: máximo ~640 ฿ el primer mes y ~350 ฿ los siguientes (≈ lo que da
+ * comprar $1,000–1,400). Además: cada bono de racha se paga UNA vez cada STREAK_BONUS_COOLDOWN_DAYS (romper la racha a
+ * propósito para volver a cobrar los de 3/7/14 días ya no sirve) y un live cuenta con MIN_MY_LIVE_MESSAGES mensajes.
+ */
+export const DAILY_BERRIES = 5;
+export const DAILY_STREAK_BONUS: Record<number, number> = { 3: 10, 7: 25, 14: 50, 30: 100 };
+export const LIVE_BERRIES = 10;
+export const LIVE_STREAK_BONUS: Record<number, number> = { 3: 15, 5: 30, 10: 75 };
+/** Un bono de racha (p. ej. «7 días seguidos») se vuelve a pagar hasta pasados estos días. */
+export const STREAK_BONUS_COOLDOWN_DAYS = 30;
+/** Mensajes SUYOS en el chat para que un live cuente (un «hola» y salirse no cuenta). */
+export const MIN_MY_LIVE_MESSAGES = 3;
 
 /** Pesos → Berries de una compra (hacia abajo: nunca damos de más). */
 export const purchaseBerries = (mxn: number, vip: boolean) =>

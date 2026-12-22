@@ -368,9 +368,12 @@ export function CardQuickFilters({
   canClear,
   onClearAll,
   sort,
+  baseOnly,
   className,
 }: {
   filters: CardFilterValues;
+  /** «Solo cartas base» a la vista junto a «Solo legales» (dueño 2026-12-21): esconde las alternas. */
+  baseOnly?: { on: boolean; onChange: (next: boolean) => void };
   /** Celular: «Ordenar» (`SortButton chip`) va primero en esta fila, así el buscador queda ancho arriba. */
   sort?: React.ReactNode;
   /** ¿Hay algo filtrado (aquí o en el panel)? Prende «Limpiar». */
@@ -398,7 +401,24 @@ export function CardQuickFilters({
           <span aria-hidden className="h-6 w-px bg-oh-border" />
         </div>
       ) : null}
-      {f.setStandardLegalOnly ? <LegalToggle on={!!f.standardLegalOnly} onChange={f.setStandardLegalOnly} /> : null}
+      {f.setStandardLegalOnly ? (
+        <ToggleChip
+          on={!!f.standardLegalOnly}
+          onChange={f.setStandardLegalOnly}
+          icon={<ShieldCheck className={ICON} aria-hidden />}
+          label="Solo legales"
+          title="Solo las que se juegan en Standard"
+        />
+      ) : null}
+      {baseOnly ? (
+        <ToggleChip
+          on={baseOnly.on}
+          onChange={baseOnly.onChange}
+          icon={<Layers className={ICON} aria-hidden />}
+          label="Solo cartas base"
+          title="Esconde las alternas: solo la versión normal de cada carta"
+        />
+      ) : null}
       <FilterDropdown
         label="Código"
         icon={<Tag className={ICON} aria-hidden />}
@@ -492,14 +512,26 @@ export function CardQuickFilters({
 }
 
 /**
- * «Solo legales»: interruptor a la vista (dueño 2026-12-21: «un filtro que podamos hacer toggle»). Apagado = todas las
- * cartas, y las que no se juegan salen marcadas (banda «Rotada» / «Baneada» en la carta).
+ * Interruptor a la vista: «Solo legales» (dueño 2026-12-21: «un filtro que podamos hacer toggle»; apagado = todas, y
+ * las que no se juegan salen marcadas) y «Solo cartas base» (esconde las alternas).
  */
-function LegalToggle({ on, onChange }: { on: boolean; onChange: (next: boolean) => void }) {
+function ToggleChip({
+  on,
+  onChange,
+  icon,
+  label,
+  title,
+}: {
+  on: boolean;
+  onChange: (next: boolean) => void;
+  icon: React.ReactNode;
+  label: string;
+  title: string;
+}) {
   return (
-    <Chip active={on} role="switch" aria-checked={on} onClick={() => onChange(!on)} title="Solo las que se juegan en Standard">
-      <ShieldCheck className={ICON} aria-hidden />
-      Solo legales
+    <Chip active={on} role="switch" aria-checked={on} onClick={() => onChange(!on)} title={title}>
+      {icon}
+      {label}
       <span
         aria-hidden
         className={cn(

@@ -222,7 +222,9 @@ TCGplayer con el mismo formato que su API. Categoría One Piece = `68`.
 ## 🃏 Legales, rareza y bloque en `/card-list`
 
 Dueño 2026-12-21: primero pidió esconder lo que no se juega y luego cambió a **verlas todas con un interruptor**:
-«Solo legales» en la fila de filtros (`LegalToggle` en `CardQuickFilters`; `?standardLegal=true`). Apagado (por defecto),
+«Solo legales» en la fila de filtros (`ToggleChip` en `CardQuickFilters`; `?standardLegal=true`). Junto a él va «Solo
+cartas base» (esconde las alternas; prop `baseOnly` de `CardQuickFilters`, también en Proxies e Intercambios; ya no está
+en el panel de Filtros ni cuenta en su número). Apagado (por defecto),
 la carta que no se juega sale con el arte en gris (vuelve a color al pasar el mouse) y una banda en la esquina «Rotada»
 (rojo) o «Baneada» (negro con filo rojo) (`OutRibbon` en `components/card-list/CardTile.tsx`, `standardStatus`). Junto
 al nombre, DEBAJO del arte (nada encima de la carta, dueño 2026-12-21), va la sigla de la rareza en su color (C, UC, R, SR,

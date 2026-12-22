@@ -71,7 +71,6 @@ import {
   ActiveFilterChips,
   FilterChoice,
   FilterSection,
-  FilterToggle,
   FiltersButton,
   SortButton,
   type ActiveFilterChip,
@@ -93,7 +92,6 @@ import {
   BadgeDollarSign,
   ChevronLeft,
   ChevronRight,
-  Layers,
   Plus,
 } from "lucide-react";
 import { sortByCollectionOrder } from "@/lib/cards/sort";
@@ -1467,13 +1465,10 @@ const CardListClient = ({
     ...sortOptions.map((option) => ({ value: option.value, label: option.label })),
   ];
   const activeFilterChips: ActiveFilterChip[] = [
-    ...(showOnlyBaseCards
-      ? [{ key: "base", label: "Solo cartas base", onRemove: () => setShowOnlyBaseCards(false) }]
-      : []),
     ...cardFilterChips(cardFilterValues, cardQuick),
   ];
   // El orden ya no es filtro (tiene su botón): no cuenta, no sale en las pastillas y «Limpiar» no lo toca.
-  const activeFilterCount = countCardFilters(cardFilterValues, cardQuick) + (showOnlyBaseCards ? 1 : 0);
+  const activeFilterCount = countCardFilters(cardFilterValues, cardQuick);
   const anyFilter = countCardFilters(cardFilterValues) > 0 || showOnlyBaseCards;
   const clearEverything = () => {
     clearCardFilters(cardFilterValues);
@@ -1582,6 +1577,7 @@ const CardListClient = ({
             filters={cardFilterValues}
             canClear={anyFilter}
             onClearAll={clearEverything}
+            baseOnly={{ on: showOnlyBaseCards, onChange: setShowOnlyBaseCards }}
             sort={
               <SortButton
                 chip
@@ -1601,20 +1597,6 @@ const CardListClient = ({
           onOpenChange={setIsModalOpen}
           filters={cardFilterValues}
           totalResults={Number(totalResults ?? 0)}
-          extraCount={showOnlyBaseCards ? 1 : 0}
-          onClearExtra={() => setShowOnlyBaseCards(false)}
-          before={
-            <>
-              <FilterSection icon={<Layers className="h-4 w-4" />} label="Mostrar">
-                <FilterToggle
-                  checked={showOnlyBaseCards}
-                  onChange={setShowOnlyBaseCards}
-                  label="Solo cartas base"
-                  hint="Esconde las alternas: solo la versión normal de cada carta"
-                />
-              </FilterSection>
-            </>
-          }
           after={
             isAdmin ? (
               <FilterSection icon={<BadgeDollarSign className="h-4 w-4" />} label="Precio que se muestra">

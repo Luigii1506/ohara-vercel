@@ -1,15 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Layers, Loader2, Minus, Plus, Search, ZoomIn } from "lucide-react";
+import { Check, Loader2, Minus, Plus, Search, ZoomIn } from "lucide-react";
 import LazyImage from "@/components/LazyImage";
 import {
   ActiveFilterChips,
   CardFiltersPanel,
   CardQuickFilters,
   DisplayTitle,
-  FilterSection,
-  FilterToggle,
   SearchFilterBar,
   SortButton,
   cardFilterChips,
@@ -211,10 +209,9 @@ export default function TransferCatalog({
   };
   // El orden tiene su botón (no es filtro); código, color y rareza van a la vista (`CardQuickFilters`).
   const activeChips: ActiveFilterChip[] = [
-    ...(baseOnly ? [{ key: "base", label: "Solo cartas base", onRemove: () => setBaseOnly(false) }] : []),
     ...cardFilterChips(filterValues, cardQuick),
   ];
-  const activeCount = countCardFilters(filterValues, cardQuick) + (baseOnly ? 1 : 0);
+  const activeCount = countCardFilters(filterValues, cardQuick);
   const anyFilter = countCardFilters(filterValues) > 0 || baseOnly;
   const clearEverything = () => {
     clearCardFilters(filterValues);
@@ -247,6 +244,7 @@ export default function TransferCatalog({
           filters={filterValues}
           canClear={anyFilter}
           onClearAll={clearEverything}
+          baseOnly={{ on: baseOnly, onChange: setBaseOnly }}
           sort={
             <SortButton
               chip
@@ -349,21 +347,7 @@ export default function TransferCatalog({
         onOpenChange={setFiltersOpen}
         filters={filterValues}
         totalResults={typeof total === "number" ? total : undefined}
-        extraCount={baseOnly ? 1 : 0}
-        onClearExtra={() => setBaseOnly(false)}
         quick={cardQuick}
-        before={
-          <>
-            <FilterSection icon={<Layers className="h-4 w-4" />} label="Mostrar">
-              <FilterToggle
-                checked={baseOnly}
-                onChange={setBaseOnly}
-                label="Solo cartas base"
-                hint="Esconde las alternas: solo la versión normal de cada carta"
-              />
-            </FilterSection>
-          </>
-        }
       />
 
       {zoom ? (

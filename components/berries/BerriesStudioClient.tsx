@@ -6,7 +6,7 @@ import { ArrowRight, Coins, Gift, Link2, Package, Plus, RefreshCw, Trash2, X } f
 import { cn } from "@/lib/utils";
 import BaseDrawer from "@/components/ui/BaseDrawer";
 import { berriesToMxn, formatBerries } from "@/lib/berries/rules";
-import type { OwnerRedemption, RewardRow } from "@/lib/berries/rewards";
+import type { BerryWeek, OwnerRedemption, RewardRow } from "@/lib/berries/rewards";
 import type { OwnerLinkedAccount, OwnerLinkRequest } from "@/lib/profile/link";
 import type { OwnerBerryMove, OwnerRewardStatus } from "@/lib/berries";
 import { customerHref } from "@/lib/customers/links";
@@ -1064,6 +1064,7 @@ function RewardDrawer({ draft, onClose }: { draft: Draft; onClose: () => void })
 // ─── Saldos ───────────────────────────────────────────────────────────────
 
 type Balances = {
+  week: BerryWeek;
   totals: { given: number; redeemed: number; pending: number; outstanding: number };
   rows: { customerId: number; name: string; avatarUrl: string | null; balance: number }[];
 };
@@ -1101,6 +1102,8 @@ function BalancesView() {
           ]}
         />
       ) : null}
+
+      {data ? <WeekCard week={data.week} /> : null}
 
       <div ref={adjustRef}>
         <AdjustCard
@@ -1165,6 +1168,54 @@ function BalancesView() {
       )}
       {historyOf ? <BerryHistoryDrawer customerId={historyOf} onClose={() => setHistoryOf(null)} /> : null}
     </>
+  );
+}
+
+const weekLabel = (iso: string) =>
+  new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "America/Mexico_City" })
+    .format(new Date(iso))
+    .replace(/\./g, "");
+
+/** Lo que se generó esta semana (lunes a hoy) contra la semana pasada, por tipo. */
+function WeekCard({ week }: { week: BerryWeek }) {
+  const rows = week.rows.filter((row) => row.thisWeek || row.lastWeek);
+  const signed = (n: number) => (n < 0 ? `−${formatBerries(-n)}` : formatBerries(n));
+  return (
+    <StudioTable minWidth={420}>
+      <thead>
+        <tr>
+          <th className={STUDIO_TH}>Berries de la semana · desde {weekLabel(week.start)}</th>
+          <th className={cn(STUDIO_TH, "text-right")}>Esta semana</th>
+          <th className={cn(STUDIO_TH, "text-right")}>Semana pasada</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={row.key} className={STUDIO_TR}>
+            <td className={cn(STUDIO_TD, "text-st-text")}>{row.label}</td>
+            <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums text-st-ink", row.thisWeek < 0 && "text-st-live-ink")}>{signed(row.thisWeek)}</td>
+            <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums text-st-subtle")}>{signed(row.lastWeek)}</td>
+          </tr>
+        ))}
+        <tr className={STUDIO_TR}>
+          <td className={cn(STUDIO_TD, "font-semibold text-st-ink")}>
+            Generados
+            <span className="ml-2 text-xs font-normal text-st-subtle">
+              {week.people.thisWeek} {week.people.thisWeek === 1 ? "persona" : "personas"} · ≈ {mxn(berriesToMxn(week.total.thisWeek))} MXN
+            </span>
+          </td>
+          <td className={cn(STUDIO_TD, "text-right font-st-mono font-semibold tabular-nums text-st-gold-ink")}>{signed(week.total.thisWeek)}</td>
+          <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums text-st-subtle")}>{signed(week.total.lastWeek)}</td>
+        </tr>
+        {week.redeemed.thisWeek || week.redeemed.lastWeek ? (
+          <tr className={STUDIO_TR}>
+            <td className={cn(STUDIO_TD, "text-st-text")}>Canjeados en premios</td>
+            <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums text-st-ink")}>{formatBerries(week.redeemed.thisWeek)}</td>
+            <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums text-st-subtle")}>{formatBerries(week.redeemed.lastWeek)}</td>
+          </tr>
+        ) : null}
+      </tbody>
+    </StudioTable>
   );
 }
 

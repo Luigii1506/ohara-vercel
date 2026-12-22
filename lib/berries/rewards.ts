@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { liveCustomerId } from "@/lib/customers";
 import { BerryError } from "./index";
+import { weekStartMx } from "@/lib/tienda/ranking";
 
 /**
  * Tienda de canje (/canje, dueño 2026-12-21): premios que el dueño da de alta en Studio → Berries. Canjear descuenta
@@ -279,9 +280,70 @@ export async function ownerRedemptions(days = 90): Promise<OwnerRedemption[]> {
 }
 
 /** Studio → Berries → Saldos: quién tiene más Berries (y cuánto se ha dado/canjeado en total). */
+/** Cómo se juntan los movimientos en «Berries de la semana» (Studio → Berries → Saldos). */
+const WEEK_GROUPS: { key: string; label: string; kinds: string[] }[] = [
+  { key: "purchase", label: "Compras", kinds: ["purchase", "purchase_void"] },
+  { key: "live", label: "Lives", kinds: ["live", "live_streak"] },
+  { key: "daily", label: "Entrar diario", kinds: ["daily", "daily_streak"] },
+  { key: "link", label: "Vincular Palmstreet", kinds: ["link"] },
+  { key: "address", label: "Dirección de envío", kinds: ["address"] },
+  { key: "adjust", label: "Dados o quitados por ti", kinds: ["adjust"] },
+];
+
+export type BerryWeekRow = { key: string; label: string; thisWeek: number; lastWeek: number };
+export type BerryWeek = {
+  /** Lunes 00:00 de México de esta semana. */
+  start: string;
+  rows: BerryWeekRow[];
+  /** Berries generados (todo lo de `rows`). */
+  total: { thisWeek: number; lastWeek: number };
+  /** Gastados en canjes (ya sin las devoluciones). */
+  redeemed: { thisWeek: number; lastWeek: number };
+  /** Personas que ganaron algo. */
+  people: { thisWeek: number; lastWeek: number };
+};
+
+/**
+ * Lo que se generó esta semana (lunes a hoy, hora de México) contra la semana pasada completa, por tipo (dueño 2026-12-22:
+ * «¿por qué no veo cuántos puntos se generan en la semana?»). Cuenta por cuándo se ganó (`createdAt`), aunque aún esté
+ * «en camino».
+ */
+export async function berryWeek(now = new Date()): Promise<BerryWeek> {
+  const start = weekStartMx(now.getTime());
+  const prev = new Date(start.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const range = (from: Date, to: Date) => ({ createdAt: { gte: from, lt: to } });
+  const [byKindNow, byKindPrev, peopleNow, peoplePrev] = await Promise.all([
+    prisma.berryEntry.groupBy({ by: ["kind"], where: range(start, now), _sum: { amount: true } }),
+    prisma.berryEntry.groupBy({ by: ["kind"], where: range(prev, start), _sum: { amount: true } }),
+    prisma.berryEntry.groupBy({ by: ["customerId"], where: { ...range(start, now), amount: { gt: 0 }, kind: { not: "refund" } } }),
+    prisma.berryEntry.groupBy({ by: ["customerId"], where: { ...range(prev, start), amount: { gt: 0 }, kind: { not: "refund" } } }),
+  ]);
+  const sumOf = (rows: { kind: string; _sum: { amount: number | null } }[], kinds: string[]) =>
+    rows.filter((row) => kinds.includes(row.kind)).reduce((total, row) => total + (row._sum.amount ?? 0), 0);
+  const rows = WEEK_GROUPS.map((group) => ({
+    key: group.key,
+    label: group.label,
+    thisWeek: sumOf(byKindNow, group.kinds),
+    lastWeek: sumOf(byKindPrev, group.kinds),
+  }));
+  return {
+    start: start.toISOString(),
+    rows,
+    total: {
+      thisWeek: rows.reduce((total, row) => total + row.thisWeek, 0),
+      lastWeek: rows.reduce((total, row) => total + row.lastWeek, 0),
+    },
+    redeemed: {
+      thisWeek: -sumOf(byKindNow, ["redeem", "refund"]),
+      lastWeek: -sumOf(byKindPrev, ["redeem", "refund"]),
+    },
+    people: { thisWeek: peopleNow.length, lastWeek: peoplePrev.length },
+  };
+}
+
 export async function berryBalances(limit = 200) {
   const now = new Date();
-  const [sums, totals] = await Promise.all([
+  const [sums, totals, week] = await Promise.all([
     prisma.berryEntry.groupBy({
       by: ["customerId"],
       where: { availableAt: { lte: now } },
@@ -296,6 +358,7 @@ export async function berryBalances(limit = 200) {
       prisma.berryEntry.aggregate({ where: { availableAt: { gt: now } }, _sum: { amount: true } }),
       prisma.berryEntry.aggregate({ where: { availableAt: { lte: now } }, _sum: { amount: true } }),
     ]),
+    berryWeek(now),
   ]);
   const customers = sums.length
     ? await prisma.customer.findMany({
@@ -306,6 +369,7 @@ export async function berryBalances(limit = 200) {
   const byId = new Map(customers.map((row) => [row.id, row]));
   const [given, redeemed, pending, outstanding] = totals;
   return {
+    week,
     totals: {
       given: given._sum.amount ?? 0,
       redeemed: -(redeemed._sum.amount ?? 0),

@@ -33,7 +33,8 @@ import {
   typesOptions,
 } from "@/helpers/constants";
 import { getColors } from "@/helpers/functions";
-import { Button } from "@/components/oh/primitives";
+import { Button, Chip } from "@/components/oh/primitives";
+import { cn } from "@/lib/utils";
 import {
   CategoryPicker,
   CodePicker,
@@ -413,8 +414,29 @@ export function CardQuickFilters({
           <X className="h-[18px] w-[18px]" strokeWidth={2.5} aria-hidden />
         </button>
       ) : null}
+      {/* Escritorio: «Solo legales» y «Solo cartas base» sueltos, como interruptores (dueño 2026-12-21: «en desktop déjalo
+          separado como antes, solo en mobile se juntan»). Celular: juntos en «Mostrar». */}
+      {legal ? (
+        <ToggleChip
+          on={legal.on}
+          onChange={legal.onChange}
+          icon={<ShieldCheck className={ICON} aria-hidden />}
+          label="Solo legales"
+          title="Solo las que se juegan en Standard"
+        />
+      ) : null}
+      {baseOnly ? (
+        <ToggleChip
+          on={baseOnly.on}
+          onChange={baseOnly.onChange}
+          icon={<Layers className={ICON} aria-hidden />}
+          label="Solo cartas base"
+          title="Esconde las alternas: solo la versión normal de cada carta"
+        />
+      ) : null}
       {legal || baseOnly ? (
         <FilterDropdown
+          className="md:hidden"
           label="Mostrar"
           summary={showText}
           active={!!showText}
@@ -503,6 +525,42 @@ export function CardQuickFilters({
         </Button>
       ) : null}
     </div>
+  );
+}
+
+/** Interruptor a la vista, solo en escritorio («Solo legales», «Solo cartas base»); en celular van dentro de «Mostrar». */
+function ToggleChip({
+  on,
+  onChange,
+  icon,
+  label,
+  title,
+}: {
+  on: boolean;
+  onChange: (next: boolean) => void;
+  icon: React.ReactNode;
+  label: string;
+  title: string;
+}) {
+  return (
+    <Chip active={on} role="switch" aria-checked={on} onClick={() => onChange(!on)} title={title} className="hidden md:inline-flex">
+      {icon}
+      {label}
+      <span
+        aria-hidden
+        className={cn(
+          "relative ml-0.5 inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors duration-200",
+          on ? "bg-oh-gold" : "bg-oh-border-strong",
+        )}
+      >
+        <span
+          className={cn(
+            "absolute left-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.3)] transition-transform duration-200 ease-oh",
+            on && "translate-x-3.5",
+          )}
+        />
+      </span>
+    </Chip>
   );
 }
 

@@ -982,9 +982,8 @@ const CardListClient = ({
           nextCard = { ...nextCard, alternates: filteredAlts };
         }
       }
-      if (showOnlyBaseCards && nextCard.alternates?.length) {
-        nextCard = { ...nextCard, alternates: [] };
-      }
+      // «Solo cartas base» NO les quita las alternas: la cuadrícula ya las esconde (`visibleCardsData`) y el visor de la
+      // carta debe enseñar sus variantes (dueño 2026-12-21: «en el modal de variantes sí deberían aparecer»).
       return nextCard;
     }).filter((card) => {
       const baseMatches = cardMatchesActiveFilters(card, {
@@ -994,6 +993,8 @@ const CardListClient = ({
         selectedAltArts,
       });
 
+      // Con «Solo cartas base» la carta base es la que tiene que cumplir (sus alternas se ven solo en el visor).
+      if (showOnlyBaseCards) return baseMatches;
       return baseMatches || (card.alternates?.length ?? 0) > 0;
     });
 

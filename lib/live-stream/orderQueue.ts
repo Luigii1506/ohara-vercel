@@ -805,14 +805,42 @@ export async function moveQueueOrder(orderId: number, afterOrderId: number | nul
   return { orderId, position: newPosition };
 }
 
-/** Quita todo lo acomodado a mano en el live actual: vuelve al orden automático. */
+/**
+ * Quita todo lo acomodado a mano en el live actual: vuelve al orden automático. Menos a la persona que estás atendiendo
+ * (dueño 2026-12-22): si ya le despachaste una orden y le quedan otras que compró antes, siguen en el lugar de su primera
+ * orden (la automática de la despachada), así «Orden automático» no la separa.
+ */
+/** La última orden despachada del live (= a quién estás atendiendo) y su comprador. */
+export async function attendedBuyer(liveId: string) {
+  const last = await prisma.liveStreamOrder.findFirst({
+    where: { platform: PLATFORM, liveId, status: "OPENED", lastOpenedAt: { not: null } },
+    orderBy: { lastOpenedAt: "desc" },
+    select: { userId: true, username: true, createdAt: true, lastOpenedAt: true },
+  });
+  return { last, buyer: last ? queueBuyerKey(last) : null };
+}
+
 export async function resetQueueOrder() {
   const liveId = await getCurrentLiveId();
   if (!liveId) return { count: 0 };
+  const { last, buyer } = await attendedBuyer(liveId);
+  const pending = await prisma.liveStreamOrder.findMany({
+    where: { platform: PLATFORM, liveId, status: "PENDING" },
+    select: { id: true, userId: true, username: true, createdAt: true, queueKey: true },
+  });
+  const keep =
+    last?.lastOpenedAt && buyer
+      ? pending.filter((row) => queueBuyerKey(row) === buyer && row.createdAt <= last.lastOpenedAt!).map((row) => row.id)
+      : [];
   const { count } = await prisma.liveStreamOrder.updateMany({
-    where: { platform: PLATFORM, liveId, status: "PENDING", queueKey: { not: null } },
+    where: { platform: PLATFORM, liveId, status: "PENDING", queueKey: { not: null }, id: { notIn: keep } },
     data: { queueKey: null },
   });
+  if (last && keep.length) {
+    const [isVip, rankOf] = await Promise.all([getVipMatcher(), getQueueRankMatcher()]);
+    const key = autoQueueKey({ createdAt: last.createdAt, vip: isVip(last), rank: rankOf(last) });
+    await prisma.liveStreamOrder.updateMany({ where: { id: { in: keep } }, data: { queueKey: key } });
+  }
   return { count };
 }
 

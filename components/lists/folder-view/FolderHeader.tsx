@@ -3,6 +3,7 @@
 import { ArrowLeft, MoreHorizontal, Users } from "lucide-react";
 import { ActionMenu, DisplayTitle, IconButton, Segmented, type ActionItem } from "@/components/oh";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 export type FolderView = "binder" | "grid" | "table";
 
@@ -54,14 +55,15 @@ export function FolderHeader({
   /** Solo en el ⋯ del celular: lo que en escritorio va como botón (compartir, importar). */
   mobileMenuItems?: ActionItem[];
 }) {
+  const { tx } = useI18n();
   const sharedText = shared
-    ? `${shared.ownerName ? `de ${shared.ownerName.split(" ")[0]} · ` : ""}${shared.roleLabel ?? ""}`
+    ? `${shared.ownerName ? `${tx("de", "by")} ${shared.ownerName.split(" ")[0]} · ` : ""}${shared.roleLabel ?? ""}`
     : null;
 
   const meta = (
     <>
       <span className="tabular-nums">
-        <span className="text-oh-ink">{cardCount}</span> cartas
+        <span className="text-oh-ink">{cardCount}</span> {tx("cartas", "cards")}
       </span>
       {valueLabel ? (
         <>
@@ -77,7 +79,7 @@ export function FolderHeader({
   const sharedChip = sharedText ? (
     <span
       className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-oh-badge bg-oh-muted px-2.5 font-oh-sans text-xs font-semibold text-oh-ink"
-      title="Carpeta compartida contigo"
+      title={tx("Carpeta compartida contigo", "Folder shared with you")}
     >
       <Users className="h-3.5 w-3.5 shrink-0 text-oh-subtle" aria-hidden />
       <span className="truncate">{sharedText}</span>
@@ -87,10 +89,10 @@ export function FolderHeader({
   const menuOf = (items: ActionItem[]) =>
     items.length ? (
       <ActionMenu
-        title="Más opciones"
+        title={tx("Más opciones", "More options")}
         items={items}
         trigger={
-          <IconButton aria-label="Más opciones">
+          <IconButton aria-label={tx("Más opciones", "More options")}>
             <MoreHorizontal className="h-5 w-5" aria-hidden />
           </IconButton>
         }
@@ -104,7 +106,7 @@ export function FolderHeader({
   const viewSwitch = (compact: boolean) =>
     views.length > 1 ? (
       <Segmented<FolderView>
-        ariaLabel="Cómo ver la carpeta"
+        ariaLabel={tx("Cómo ver la carpeta", "How to view the folder")}
         value={view}
         onChange={onViewChange}
         className="shrink-0"
@@ -133,7 +135,7 @@ export function FolderHeader({
       {/* ─── Celular: 2 renglones (volver · título + datos · ⋯) y (venta/compartida · vistas) ─── */}
       <header className="oh-rise flex shrink-0 flex-col gap-2 border-b border-oh-border/70 px-3 pb-2 pt-1.5 md:hidden">
         <div className="flex items-center gap-1.5">
-          <IconButton aria-label="Volver a mis carpetas" tone="ghost" onClick={onBack} className="-ml-1 shrink-0">
+          <IconButton aria-label={tx("Volver a mis carpetas", "Back to my folders")} tone="ghost" onClick={onBack} className="-ml-1 shrink-0">
             <ArrowLeft className="h-5 w-5" aria-hidden />
           </IconButton>
           <div className="flex min-w-0 flex-1 flex-col">
@@ -167,7 +169,7 @@ export function FolderHeader({
       {/* ─── Escritorio: un renglón ─── */}
       <header className="oh-rise hidden shrink-0 items-center justify-between gap-4 px-6 pb-2 pt-4 md:flex lg:px-10">
         <div className="flex min-w-0 items-center gap-3">
-          <IconButton aria-label="Volver a mis carpetas" onClick={onBack} className="shrink-0">
+          <IconButton aria-label={tx("Volver a mis carpetas", "Back to my folders")} onClick={onBack} className="shrink-0">
             <ArrowLeft className="h-5 w-5" aria-hidden />
           </IconButton>
           <div className="flex min-w-0 flex-col">

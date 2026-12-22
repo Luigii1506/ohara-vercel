@@ -47,6 +47,7 @@ import {
   printBlob,
 } from "@/lib/print/proxyPdf";
 import { SheetPreview, type PreviewCard } from "./SheetPreview";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Diálogo de impresión de proxies (dueño 2026-12-22, inspirado en lo que pidió un cliente con una Epson ET-8500):
@@ -76,6 +77,8 @@ export default function ProxyPrintDialog({
   const language = usePrintQueueStore((state) => state.printLanguage);
   const setLanguage = usePrintQueueStore((state) => state.setPrintLanguage);
   const layout = useMemo(() => computeSheetLayout(settings), [settings]);
+  const { tx, lang, locale } = useI18n();
+  const mm = (value: number) => formatMm(value, locale);
 
   // Cada copia en orden (4 copias = 4 lugares).
   const copies = useMemo(
@@ -136,12 +139,17 @@ export default function ProxyPrintDialog({
         name: card.name,
         code: card.code,
       }));
-      const blob = await buildProxyPdf(slots, imageCache, settings);
+      const blob = await buildProxyPdf(slots, imageCache, settings, lang);
       if (kind === "print") printBlob(blob, fileName());
       else downloadBlob(blob, fileName());
     } catch (err) {
       console.error("Error al generar el PDF de proxies:", err);
-      setError("No se pudo generar el PDF. Revisa tu conexión e inténtalo de nuevo.");
+      setError(
+        tx(
+          "No se pudo generar el PDF. Revisa tu conexión e inténtalo de nuevo.",
+          "Couldn't create the PDF. Check your connection and try again.",
+        ),
+      );
     } finally {
       setBusy(null);
     }
@@ -151,10 +159,10 @@ export default function ProxyPrintDialog({
     if (busy) return;
     setBusy({ kind: "test", done: 0, total: 1 });
     try {
-      downloadBlob(await buildCalibrationPdf(settings), "hoja-de-prueba-ohara.pdf");
+      downloadBlob(await buildCalibrationPdf(settings, lang), tx("hoja-de-prueba-ohara.pdf", "ohara-test-sheet.pdf"));
     } catch (err) {
       console.error(err);
-      setError("No se pudo generar la hoja de prueba.");
+      setError(tx("No se pudo generar la hoja de prueba.", "Couldn't create the test sheet."));
     } finally {
       setBusy(null);
     }
@@ -163,16 +171,22 @@ export default function ProxyPrintDialog({
   const { margins } = layout;
   // Va en el renglón de abajo de la hoja (alto fijo): si fuera en el pie, al salir y quitarse movía toda la vista.
   const warn = layout.issues.offPage
-    ? "Hay cartas fuera de la hoja: se cortarían. Muévelas hacia el centro."
+    ? tx(
+        "Hay cartas fuera de la hoja: se cortarían. Muévelas hacia el centro.",
+        "Some cards are off the sheet and would get cut. Move them toward the center.",
+      )
     : layout.issues.tight.length
-      ? `En rojo: a menos de ${SAFE_MARGIN_MM} mm de la orilla. Muchas impresoras no imprimen tan pegado.`
+      ? tx(
+          `En rojo: a menos de ${SAFE_MARGIN_MM} mm de la orilla. Muchas impresoras no imprimen tan pegado.`,
+          `In red: less than ${SAFE_MARGIN_MM} mm from the edge. Many printers can't print that close.`,
+        )
       : null;
 
   const progress = busy && busy.kind !== "test" ? Math.round((busy.done / Math.max(1, busy.total)) * 100) : 0;
   const busyLabel = busy
     ? busy.done < busy.total
-      ? `Preparando ${busy.done}/${busy.total}…`
-      : "Armando el PDF…"
+      ? tx(`Preparando ${busy.done}/${busy.total}…`, `Preparing ${busy.done}/${busy.total}…`)
+      : tx("Armando el PDF…", "Building the PDF…")
     : null;
 
   const preview = (
@@ -191,14 +205,16 @@ export default function ProxyPrintDialog({
           </p>
         ) : (
           <span className="line-clamp-2 text-xs text-oh-subtle">
-            <span className="hidden md:inline">Arrastra las cartas o usa las flechas · </span>
-            {PAPERS[settings.paper].label} · {CARD_SIZES[settings.cardSize].detail}
+            <span className="hidden md:inline">
+              {tx("Arrastra las cartas o usa las flechas · ", "Drag the cards or use the arrow keys · ")}
+            </span>
+            {tx(PAPERS[settings.paper].label, PAPERS[settings.paper].labelEn)} · {CARD_SIZES[settings.cardSize].detail}
           </span>
         )}
         {totalSheets > 1 ? (
           <div className="flex items-center gap-1">
             <IconButton
-              aria-label="Hoja anterior"
+              aria-label={tx("Hoja anterior", "Previous sheet")}
               size="sm"
               tone="ghost"
               disabled={pageIndex === 0}
@@ -207,10 +223,10 @@ export default function ProxyPrintDialog({
               <ChevronLeft className="h-4 w-4" aria-hidden />
             </IconButton>
             <span className="min-w-[4.5rem] text-center font-oh-mono text-xs font-semibold tabular-nums text-oh-ink">
-              Hoja {pageIndex + 1} de {totalSheets}
+              {tx(`Hoja ${pageIndex + 1} de ${totalSheets}`, `Sheet ${pageIndex + 1} of ${totalSheets}`)}
             </span>
             <IconButton
-              aria-label="Hoja siguiente"
+              aria-label={tx("Hoja siguiente", "Next sheet")}
               size="sm"
               tone="ghost"
               disabled={pageIndex >= totalSheets - 1}
@@ -226,9 +242,9 @@ export default function ProxyPrintDialog({
 
   const settingsPanel = (
     <div className="flex flex-col gap-6">
-      <Section title="Idioma de las cartas">
+      <Section title={tx("Idioma de las cartas", "Card language")}>
         <Segmented<PrintLanguage>
-          ariaLabel="Idioma de las cartas impresas"
+          ariaLabel={tx("Idioma de las cartas impresas", "Language of the printed cards")}
           full
           value={language}
           onChange={setLanguage}
@@ -239,68 +255,88 @@ export default function ProxyPrintDialog({
         />
       </Section>
 
-      <Section title="Hoja">
+      <Section title={tx("Hoja", "Sheet")}>
         <Segmented<PaperId>
-          ariaLabel="Tamaño del papel"
+          ariaLabel={tx("Tamaño del papel", "Paper size")}
           full
           value={settings.paper}
           onChange={(paper) => update({ paper })}
           options={(Object.keys(PAPERS) as PaperId[]).map((id) => ({
             value: id,
-            label: <TwoLine title={PAPERS[id].label} detail={PAPERS[id].detail} />,
+            label: <TwoLine title={tx(PAPERS[id].label, PAPERS[id].labelEn)} detail={PAPERS[id].detail} />,
           }))}
           className="[&>button]:h-auto [&>button]:py-1.5"
         />
         <Segmented<"3" | "2">
-          ariaLabel="Cartas por hoja"
+          ariaLabel={tx("Cartas por hoja", "Cards per sheet")}
           full
           value={String(settings.rows) as "3" | "2"}
           onChange={(rows) => update({ rows: rows === "2" ? 2 : 3 })}
           options={[
-            { value: "3", label: <TwoLine title="9 por hoja" detail="3 × 3" /> },
-            { value: "2", label: <TwoLine title="6 por hoja" detail="3 × 2 · más margen" /> },
+            { value: "3", label: <TwoLine title={tx("9 por hoja", "9 per sheet")} detail="3 × 3" /> },
+            {
+              value: "2",
+              label: (
+                <TwoLine title={tx("6 por hoja", "6 per sheet")} detail={tx("3 × 2 · más margen", "3 × 2 · more margin")} />
+              ),
+            },
           ]}
           className="[&>button]:h-auto [&>button]:py-1.5"
         />
       </Section>
 
-      <Section title="Tamaño de la carta">
+      <Section title={tx("Tamaño de la carta", "Card size")}>
         <Segmented<CardSizeId>
-          ariaLabel="Tamaño de la carta"
+          ariaLabel={tx("Tamaño de la carta", "Card size")}
           full
           value={settings.cardSize}
           onChange={(cardSize) => update({ cardSize })}
           options={(Object.keys(CARD_SIZES) as CardSizeId[]).map((id) => ({
             value: id,
-            label: <TwoLine title={CARD_SIZES[id].label} detail={CARD_SIZES[id].detail} />,
+            label: <TwoLine title={tx(CARD_SIZES[id].label, CARD_SIZES[id].labelEn)} detail={CARD_SIZES[id].detail} />,
           }))}
           className="[&>button]:h-auto [&>button]:py-1.5"
         />
       </Section>
 
       <Section
-        title="Posición en la hoja"
-        hint="¿Tu impresora no imprime hasta abajo (bandeja trasera o alimentación manual)? Sube las cartas."
+        title={tx("Posición en la hoja", "Position on the sheet")}
+        hint={tx(
+          "¿Tu impresora no imprime hasta abajo (bandeja trasera o alimentación manual)? Sube las cartas.",
+          "Your printer doesn't print all the way to the bottom (rear tray or manual feed)? Move the cards up.",
+        )}
       >
         <div className="grid grid-cols-2 gap-2">
           <Nudger
-            label="Arriba / abajo"
+            label={tx("Arriba / abajo", "Up / down")}
             value={settings.offsetY}
-            describe={(v) => (v < 0 ? ["más arriba", formatMm(-v)] : v > 0 ? ["más abajo", formatMm(v)] : ["centrada", "0 mm"])}
+            describe={(v) =>
+              v < 0
+                ? [tx("más arriba", "higher"), mm(-v)]
+                : v > 0
+                  ? [tx("más abajo", "lower"), mm(v)]
+                  : [tx("centrada", "centered"), "0 mm"]
+            }
             minusIcon={<ArrowUp className="h-4 w-4" aria-hidden />}
             plusIcon={<ArrowDown className="h-4 w-4" aria-hidden />}
-            minusLabel="Subir 0.5 mm"
-            plusLabel="Bajar 0.5 mm"
+            minusLabel={tx("Subir 0.5 mm", "Move up 0.5 mm")}
+            plusLabel={tx("Bajar 0.5 mm", "Move down 0.5 mm")}
             onStep={(delta) => nudge(0, delta)}
           />
           <Nudger
-            label="Izquierda / derecha"
+            label={tx("Izquierda / derecha", "Left / right")}
             value={settings.offsetX}
-            describe={(v) => (v < 0 ? ["a la izquierda", formatMm(-v)] : v > 0 ? ["a la derecha", formatMm(v)] : ["centrada", "0 mm"])}
+            describe={(v) =>
+              v < 0
+                ? [tx("a la izquierda", "to the left"), mm(-v)]
+                : v > 0
+                  ? [tx("a la derecha", "to the right"), mm(v)]
+                  : [tx("centrada", "centered"), "0 mm"]
+            }
             minusIcon={<ArrowLeft className="h-4 w-4" aria-hidden />}
             plusIcon={<ArrowRight className="h-4 w-4" aria-hidden />}
-            minusLabel="A la izquierda 0.5 mm"
-            plusLabel="A la derecha 0.5 mm"
+            minusLabel={tx("A la izquierda 0.5 mm", "Move left 0.5 mm")}
+            plusLabel={tx("A la derecha 0.5 mm", "Move right 0.5 mm")}
             onStep={(delta) => nudge(delta, 0)}
           />
         </div>
@@ -309,87 +345,109 @@ export default function ProxyPrintDialog({
             onClick={() => update({ offsetY: layout.range.minY + SAFE_MARGIN_MM + 1 })}
             icon={<AlignVerticalJustifyStart className="h-4 w-4" aria-hidden />}
           >
-            Espacio abajo
+            {tx("Espacio abajo", "Space at bottom")}
           </QuickButton>
           <QuickButton
             onClick={() => update({ offsetX: 0, offsetY: 0 })}
             icon={<Crosshair className="h-4 w-4" aria-hidden />}
           >
-            Centrar
+            {tx("Centrar", "Center")}
           </QuickButton>
           <QuickButton
             onClick={() => update({ offsetY: layout.range.maxY - SAFE_MARGIN_MM - 1 })}
             icon={<AlignVerticalJustifyEnd className="h-4 w-4" aria-hidden />}
           >
-            Espacio arriba
+            {tx("Espacio arriba", "Space at top")}
           </QuickButton>
         </div>
         <MarginsReadout margins={margins} tight={layout.issues.tight} />
       </Section>
 
-      <Section title="Espacio entre cartas" hint="0 mm = pegadas: un solo corte entre carta y carta.">
+      <Section
+        title={tx("Espacio entre cartas", "Space between cards")}
+        hint={tx("0 mm = pegadas: un solo corte entre carta y carta.", "0 mm = touching: a single cut between cards.")}
+      >
         <Stepper
-          ariaLabel="Espacio entre cartas"
+          ariaLabel={tx("Espacio entre cartas", "Space between cards")}
+          lessLabel={tx("Menos espacio entre cartas", "Less space between cards")}
+          moreLabel={tx("Más espacio entre cartas", "More space between cards")}
           value={settings.gap}
           step={0.5}
           min={LIMITS.gap.min}
           max={LIMITS.gap.max}
-          format={formatMm}
+          format={mm}
           onChange={(gap) => update({ gap })}
         />
       </Section>
 
-      <Section title="Líneas de corte" hint="Van en el margen, nunca encima del arte.">
+      <Section
+        title={tx("Líneas de corte", "Cut lines")}
+        hint={tx("Van en el margen, nunca encima del arte.", "They go in the margin, never over the art.")}
+      >
         <Segmented<CutGuides>
-          ariaLabel="Líneas de corte"
+          ariaLabel={tx("Líneas de corte", "Cut lines")}
           full
           value={settings.guides}
           onChange={(guides) => update({ guides })}
           options={[
-            { value: "none", label: "Ninguna" },
-            { value: "corners", label: "Marcas" },
-            { value: "lines", label: "Completas" },
+            { value: "none", label: tx("Ninguna", "None") },
+            { value: "corners", label: tx("Marcas", "Marks") },
+            { value: "lines", label: tx("Completas", "Full") },
           ]}
         />
       </Section>
 
       <Section
-        title="Calibrar tu impresora"
-        hint="Imprime la hoja de prueba en papel normal: con sus reglas ves cuánto no imprime tu impresora en cada orilla y si la carta mide lo que debe."
+        title={tx("Calibrar tu impresora", "Calibrate your printer")}
+        hint={tx(
+          "Imprime la hoja de prueba en papel normal: con sus reglas ves cuánto no imprime tu impresora en cada orilla y si la carta mide lo que debe.",
+          "Print the test sheet on plain paper: its rulers show how much your printer leaves unprinted on each edge and whether the card measures what it should.",
+        )}
       >
         <Button variant="secondary" block onClick={testSheet} disabled={Boolean(busy)}>
           <FileCheck2 className="h-[18px] w-[18px]" aria-hidden />
-          Descargar hoja de prueba
+          {tx("Descargar hoja de prueba", "Download test sheet")}
         </Button>
         <div className="flex flex-col gap-1.5">
-          <span className="text-[13px] font-semibold text-oh-ink">Escala</span>
+          <span className="text-[13px] font-semibold text-oh-ink">{tx("Escala", "Scale")}</span>
           <Stepper
-            ariaLabel="Escala de impresión"
+            ariaLabel={tx("Escala de impresión", "Print scale")}
+            lessLabel={tx("Menos escala de impresión", "Lower print scale")}
+            moreLabel={tx("Más escala de impresión", "Higher print scale")}
             value={settings.scale}
             step={0.5}
             min={LIMITS.scale.min}
             max={LIMITS.scale.max}
-            format={(v) => `${v.toLocaleString("es-MX", { maximumFractionDigits: 1 })} %`}
+            format={(v) =>
+              tx(
+                `${v.toLocaleString(locale, { maximumFractionDigits: 1 })} %`,
+                `${v.toLocaleString(locale, { maximumFractionDigits: 1 })}%`,
+              )
+            }
             onChange={(scale) => update({ scale })}
           />
           <span className="text-xs leading-snug text-oh-subtle">
-            Si la carta impresa mide {CARD_SIZES[settings.cardSize].width - 1} mm en vez de{" "}
-            {CARD_SIZES[settings.cardSize].width}, súbela un poco.
+            {tx(
+              `Si la carta impresa mide ${CARD_SIZES[settings.cardSize].width - 1} mm en vez de ${CARD_SIZES[settings.cardSize].width}, súbela un poco.`,
+              `If the printed card measures ${CARD_SIZES[settings.cardSize].width - 1} mm instead of ${CARD_SIZES[settings.cardSize].width}, raise it a little.`,
+            )}
           </span>
         </div>
       </Section>
 
       <Button variant="ghost" size="sm" onClick={reset} className="self-start text-oh-subtle">
         <RotateCcw className="h-4 w-4" aria-hidden />
-        Volver a los ajustes de fábrica
+        {tx("Volver a los ajustes de fábrica", "Reset to default settings")}
       </Button>
     </div>
   );
 
   const summary = (
     <span className="font-oh-mono text-[13px] tabular-nums text-oh-subtle">
-      {copies.length} {copies.length === 1 ? "carta" : "cartas"} · {totalSheets}{" "}
-      {totalSheets === 1 ? "hoja" : "hojas"}
+      {tx(
+        `${copies.length} ${copies.length === 1 ? "carta" : "cartas"} · ${totalSheets} ${totalSheets === 1 ? "hoja" : "hojas"}`,
+        `${copies.length} ${copies.length === 1 ? "card" : "cards"} · ${totalSheets} ${totalSheets === 1 ? "sheet" : "sheets"}`,
+      )}
     </span>
   );
 
@@ -411,7 +469,7 @@ export default function ProxyPrintDialog({
             className="flex-1 md:flex-none"
           >
             <Printer className="h-[18px] w-[18px]" aria-hidden />
-            {busy?.kind === "print" ? busyLabel : "Imprimir"}
+            {busy?.kind === "print" ? busyLabel : tx("Imprimir", "Print")}
           </Button>
         ) : null}
         <Button
@@ -421,12 +479,21 @@ export default function ProxyPrintDialog({
           className="flex-[1.4] md:flex-none"
         >
           <Download className="h-[18px] w-[18px]" aria-hidden />
-          {busy?.kind === "pdf" ? busyLabel : "Descargar PDF"}
+          {busy?.kind === "pdf" ? busyLabel : tx("Descargar PDF", "Download PDF")}
         </Button>
       </div>
       <p className="text-center text-xs text-oh-subtle md:text-right">
-        Al imprimir elige <strong className="font-semibold text-oh-ink">«Tamaño real»</strong> o{" "}
-        <strong className="font-semibold text-oh-ink">100 %</strong>, nunca «Ajustar a la página».
+        {lang === "en" ? (
+          <>
+            When printing, choose <strong className="font-semibold text-oh-ink">“Actual size”</strong> or{" "}
+            <strong className="font-semibold text-oh-ink">100%</strong>, never “Fit to page”.
+          </>
+        ) : (
+          <>
+            Al imprimir elige <strong className="font-semibold text-oh-ink">«Tamaño real»</strong> o{" "}
+            <strong className="font-semibold text-oh-ink">100 %</strong>, nunca «Ajustar a la página».
+          </>
+        )}
       </p>
     </div>
   );
@@ -447,13 +514,13 @@ export default function ProxyPrintDialog({
             <div className="flex min-w-0 flex-col">
               <RD.Title asChild>
                 <DisplayTitle as="h2" className="text-[22px] md:text-[26px]">
-                  Imprimir proxies
+                  {tx("Imprimir proxies", "Print proxies")}
                 </DisplayTitle>
               </RD.Title>
               <div className="md:hidden">{summary}</div>
             </div>
             <RD.Close asChild>
-              <IconButton aria-label="Cerrar" tone="ghost">
+              <IconButton aria-label={tx("Cerrar", "Close")} tone="ghost">
                 <X className="h-5 w-5" aria-hidden />
               </IconButton>
             </RD.Close>
@@ -465,7 +532,7 @@ export default function ProxyPrintDialog({
               <div className="h-[46dvh] md:h-full">{preview}</div>
             </div>
             <aside
-              aria-label="Ajustes de impresión"
+              aria-label={tx("Ajustes de impresión", "Print settings")}
               className="flex flex-col border-oh-border md:w-[380px] md:min-h-0 md:shrink-0 md:overflow-y-auto md:border-l lg:w-[400px]"
             >
               <div className="px-4 py-5 md:px-6">{settingsPanel}</div>
@@ -565,6 +632,8 @@ function Nudger({
 
 function Stepper({
   ariaLabel,
+  lessLabel,
+  moreLabel,
   value,
   step,
   min,
@@ -573,6 +642,8 @@ function Stepper({
   onChange,
 }: {
   ariaLabel: string;
+  lessLabel: string;
+  moreLabel: string;
   value: number;
   step: number;
   min: number;
@@ -586,13 +657,13 @@ function Stepper({
       aria-label={ariaLabel}
       className="flex items-center gap-1 rounded-oh-control border border-oh-border-strong bg-oh-surface p-1"
     >
-      <RepeatButton aria-label={`Menos ${ariaLabel.toLowerCase()}`} disabled={value <= min} onStep={() => onChange(value - step)}>
+      <RepeatButton aria-label={lessLabel} disabled={value <= min} onStep={() => onChange(value - step)}>
         <Minus className="h-4 w-4" aria-hidden />
       </RepeatButton>
       <span aria-live="polite" className="flex-1 text-center font-oh-mono text-sm font-semibold tabular-nums text-oh-ink">
         {format(value)}
       </span>
-      <RepeatButton aria-label={`Más ${ariaLabel.toLowerCase()}`} disabled={value >= max} onStep={() => onChange(value + step)}>
+      <RepeatButton aria-label={moreLabel} disabled={value >= max} onStep={() => onChange(value + step)}>
         <Plus className="h-4 w-4" aria-hidden />
       </RepeatButton>
     </div>
@@ -650,11 +721,12 @@ function MarginsReadout({
   margins: { top: number; bottom: number; left: number; right: number };
   tight: Array<"top" | "bottom" | "left" | "right">;
 }) {
+  const { tx, locale } = useI18n();
   const items: Array<{ side: "top" | "bottom" | "left" | "right"; label: string }> = [
-    { side: "top", label: "Arriba" },
-    { side: "bottom", label: "Abajo" },
-    { side: "left", label: "Izquierda" },
-    { side: "right", label: "Derecha" },
+    { side: "top", label: tx("Arriba", "Top") },
+    { side: "bottom", label: tx("Abajo", "Bottom") },
+    { side: "left", label: tx("Izquierda", "Left") },
+    { side: "right", label: tx("Derecha", "Right") },
   ];
   return (
     <dl className="grid grid-cols-4 gap-1 rounded-oh-card bg-oh-muted p-1">
@@ -667,7 +739,7 @@ function MarginsReadout({
           >
             <dt className={cn("text-[11px] font-medium", bad ? "text-oh-live" : "text-oh-subtle")}>{label}</dt>
             <dd className={cn("font-oh-mono text-[13px] font-semibold tabular-nums", bad ? "text-oh-live" : "text-oh-ink")}>
-              {formatMm(margins[side])}
+              {formatMm(margins[side], locale)}
             </dd>
           </div>
         );

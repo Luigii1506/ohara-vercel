@@ -17,6 +17,7 @@ import { useCartStore, CartItem } from "@/store/cartStore";
 import { usePrintQueueStore } from "@/store/printQueueStore";
 import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
 import type { PriceField } from "@/components/PriceFieldToggle";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Abre TCGplayer usando Universal Links (iOS) / App Links (Android)
@@ -105,6 +106,7 @@ const CardModal: React.FC<CardModalProps> = ({
   onNavigateNext,
   priceField = "marketPrice",
 }) => {
+  const { tx } = useI18n();
   const [baseSelected, setBaseSelected] = React.useState<boolean | undefined>(
     false
   );
@@ -133,7 +135,7 @@ const CardModal: React.FC<CardModalProps> = ({
     const cardToPrint = selectedCard ?? baseCard;
     if (!cardToPrint) return;
     addToPrintQueue(cardToPrint);
-    toast.success("Carta añadida a la cola de impresión");
+    toast.success(tx("Carta añadida a la cola de impresión", "Card added to the print queue"));
   };
 
   const [indexSelected, setIndexSelected] = React.useState(0);
@@ -180,7 +182,7 @@ const CardModal: React.FC<CardModalProps> = ({
           </p>
           <p className="text-[11px] text-oh-subtle min-h-[16px]">
             {formattedPriceUpdatedAt
-              ? `Updated ${formattedPriceUpdatedAt}`
+              ? tx(`Actualizado ${formattedPriceUpdatedAt}`, `Updated ${formattedPriceUpdatedAt}`)
               : ""}
           </p>
         </div>
@@ -194,10 +196,13 @@ const CardModal: React.FC<CardModalProps> = ({
             {selectedPriceLabel}
           </p>
           <p className="text-sm font-medium text-oh-subtle my-1">
-            No sales data available
+            {tx("Sin datos de ventas", "No sales data available")}
           </p>
           <p className="text-[11px] text-oh-faint min-h-[16px]">
-            This card currently has no market activity on TCGplayer
+            {tx(
+              "Esta carta no tiene movimiento en TCGplayer por ahora",
+              "This card currently has no market activity on TCGplayer"
+            )}
           </p>
         </div>
       );
@@ -341,7 +346,7 @@ const CardModal: React.FC<CardModalProps> = ({
                     {(alternatesCards?.length ?? 0) + 1}
                   </span>
                   <span className="text-md md:text-md text-white leading-[16px] md:leading-[16px]">
-                    {alternatesCards?.length === 0 ? "variant" : "variants"}
+                    {alternatesCards?.length === 0 ? tx("versión", "variant") : tx("versiones", "variants")}
                   </span>
                 </div>
               </div>
@@ -365,7 +370,7 @@ const CardModal: React.FC<CardModalProps> = ({
                 {baseCard?.name}
               </h1>
             </div>
-            <button onClick={() => setIsOpen(false)} aria-label="Close">
+            <button onClick={() => setIsOpen(false)} aria-label={tx("Cerrar", "Close")}>
               <X className="h-[30px] w-[30px] md:h-[60px] md:w-[60px] text-white cursor-pointer" />
             </button>
           </>
@@ -426,7 +431,7 @@ const CardModal: React.FC<CardModalProps> = ({
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600 text-white text-xs font-semibold shadow hover:bg-blue-500 transition-colors mt-2 cursor-pointer"
                       >
                         <TcgplayerLogo className="h-5 w-12 text-white" />
-                        <span>View on TCGplayer</span>
+                        <span>{tx("Ver en TCGplayer", "View on TCGplayer")}</span>
                       </button>
                     )}
 
@@ -438,7 +443,7 @@ const CardModal: React.FC<CardModalProps> = ({
                       className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-600 text-white text-xs font-semibold shadow hover:bg-purple-500 transition-colors mt-2 cursor-pointer"
                     >
                       <Printer className="h-4 w-4" />
-                      <span>Imprimir</span>
+                      <span>{tx("Imprimir", "Print")}</span>
                     </button>
                   </div>
                 </div>
@@ -495,7 +500,7 @@ const CardModal: React.FC<CardModalProps> = ({
                       className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600 text-white text-xs font-semibold shadow hover:bg-blue-500 transition-colors cursor-pointer"
                     >
                       <TcgplayerLogo className="h-5 w-12 text-white" />
-                      <span className="text-xs">View on TCGplayer</span>
+                      <span className="text-xs">{tx("Ver en TCGplayer", "View on TCGplayer")}</span>
                     </button>
                   )}
 
@@ -507,7 +512,7 @@ const CardModal: React.FC<CardModalProps> = ({
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-purple-600 text-white text-xs font-semibold shadow hover:bg-purple-500 transition-colors cursor-pointer"
                   >
                     <Printer className="h-4 w-4" />
-                    <span className="text-xs">Imprimir</span>
+                    <span className="text-xs">{tx("Imprimir", "Print")}</span>
                   </button>
                 </div>
               </div>
@@ -531,7 +536,7 @@ const CardModal: React.FC<CardModalProps> = ({
                       >
                         <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
                       </svg>
-                      <span className="hidden sm:inline">Variants</span>
+                      <span className="hidden sm:inline">{tx("Versiones", "Variants")}</span>
                       <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-bold rounded-full bg-blue-100 noche:bg-blue-500/20 text-blue-700 noche:text-blue-300 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
                         {(alternatesCards?.length ?? 0) + 1}
                       </span>
@@ -555,7 +560,7 @@ const CardModal: React.FC<CardModalProps> = ({
                           d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
                         />
                       </svg>
-                      <span className="hidden sm:inline">Details</span>
+                      <span className="hidden sm:inline">{tx("Detalles", "Details")}</span>
                     </span>
                   </TabsTrigger>
                   <TabsTrigger
@@ -576,7 +581,7 @@ const CardModal: React.FC<CardModalProps> = ({
                           d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"
                         />
                       </svg>
-                      <span className="hidden sm:inline">Rulings</span>
+                      <span className="hidden sm:inline">{tx("Reglas", "Rulings")}</span>
                       <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[10px] font-bold rounded-full bg-blue-100 noche:bg-blue-500/20 text-blue-700 noche:text-blue-300 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
                         {baseCard.rulings?.length ?? 0}
                       </span>
@@ -634,7 +639,7 @@ const CardModal: React.FC<CardModalProps> = ({
                           className="w-full h-auto rounded"
                         />
                         <div className="text-center text-xs mt-2 font-semibold">
-                          {alt?.alternateArt || `Variant ${index + 1}`}
+                          {alt?.alternateArt || tx(`Versión ${index + 1}`, `Variant ${index + 1}`)}
                         </div>
                         <div className="text-center text-xs text-oh-subtle line-clamp-1">
                           {alt?.sets[0]?.set?.title}

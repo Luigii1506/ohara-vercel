@@ -26,16 +26,16 @@ export type ProxyPrintSettings = {
   guides: CutGuides;
 };
 
-export const PAPERS: Record<PaperId, { label: string; detail: string; width: number; height: number }> = {
-  letter: { label: "Carta", detail: "216 × 279 mm", width: 215.9, height: 279.4 },
-  a4: { label: "A4", detail: "210 × 297 mm", width: 210, height: 297 },
+export const PAPERS: Record<PaperId, { label: string; labelEn: string; detail: string; width: number; height: number }> = {
+  letter: { label: "Carta", labelEn: "Letter", detail: "216 × 279 mm", width: 215.9, height: 279.4 },
+  a4: { label: "A4", labelEn: "A4", detail: "210 × 297 mm", width: 210, height: 297 },
 };
 
-export const CARD_SIZES: Record<CardSizeId, { label: string; detail: string; width: number; height: number }> = {
+export const CARD_SIZES: Record<CardSizeId, { label: string; labelEn: string; detail: string; width: number; height: number }> = {
   // Tamaño oficial de las cartas de One Piece (caben en las mismas micas que las originales).
-  standard: { label: "Tamaño real", detail: "63 × 88 mm", width: 63, height: 88 },
+  standard: { label: "Tamaño real", labelEn: "Actual size", detail: "63 × 88 mm", width: 63, height: 88 },
   // El que usaba Ohara antes del 2026-12-22: un poco más chica, entra en micas con la carta original.
-  compact: { label: "Compacta", detail: "62 × 87 mm", width: 62, height: 87 },
+  compact: { label: "Compacta", labelEn: "Compact", detail: "62 × 87 mm", width: 62, height: 87 },
 };
 
 export const COLUMNS = 3;
@@ -203,7 +203,7 @@ export function sheetsFor(totalCards: number, perPage: number): number {
 }
 
 /** «4.5 mm» con coma o punto según el navegador; sin «-0». */
-export function formatMm(value: number): string {
+export function formatMm(value: number, locale = "es-MX"): string {
   const rounded = Math.round(value * 10) / 10;
-  return `${(Object.is(rounded, -0) ? 0 : rounded).toLocaleString("es-MX", { maximumFractionDigits: 1 })} mm`;
+  return `${(Object.is(rounded, -0) ? 0 : rounded).toLocaleString(locale, { maximumFractionDigits: 1 })} mm`;
 }

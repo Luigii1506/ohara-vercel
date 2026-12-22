@@ -11,6 +11,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 const oswald = Oswald({
   subsets: ["latin"],
@@ -36,6 +37,7 @@ const DonModal: React.FC<DonModalProps> = ({
   onNavigatePrevious,
   onNavigateNext,
 }) => {
+  const { tx } = useI18n();
   const activeCard = selectedCard ?? baseCard;
   const variants = React.useMemo(() => {
     const list: CardWithCollectionData[] = [baseCard];
@@ -61,7 +63,7 @@ const DonModal: React.FC<DonModalProps> = ({
     ? primarySet.code
       ? `${primarySet.code} · ${primarySet.title}`
       : primarySet.title
-    : "Sin set";
+    : tx("Sin set", "No set");
   // El encabezado (nombre/set) es de identidad — debe ser SIEMPRE la variante
   // realmente abierta (activeCard), no la "representativa de la familia"
   // (baseCard). Para DON!! esto importaba especialmente: muchas cartas DON
@@ -82,7 +84,7 @@ const DonModal: React.FC<DonModalProps> = ({
                 {variantCount}
               </span>
               <span className="text-md md:text-md text-white leading-[16px] md:leading-[16px]">
-                {variantCount === 1 ? "variante" : "variantes"}
+                {variantCount === 1 ? tx("variante", "variant") : tx("variantes", "variants")}
               </span>
             </div>
           </div>
@@ -103,7 +105,7 @@ const DonModal: React.FC<DonModalProps> = ({
         <button
           type="button"
           onClick={() => setIsOpen(false)}
-          aria-label="Close"
+          aria-label={tx("Cerrar", "Close")}
         >
           <X className="h-[30px] w-[30px] md:h-[40px] md:w-[40px] text-white cursor-pointer" />
         </button>
@@ -125,7 +127,7 @@ const DonModal: React.FC<DonModalProps> = ({
                 <div className="border-b px-5 py-4">
                   <div className="flex items-center gap-2 text-lg font-semibold text-oh-ink">
                     <Star className="h-4 w-4" />
-                    <span>Variantes</span>
+                    <span>{tx("Variantes", "Variants")}</span>
                   </div>
                 </div>
                 <TooltipProvider delayDuration={200}>
@@ -136,7 +138,7 @@ const DonModal: React.FC<DonModalProps> = ({
                         ? `${variant.name} (Base)`
                         : variant.alias || variant.name;
                       const displaySet =
-                        variant.sets?.[0]?.set?.title || variant.setCode || "Sin set";
+                        variant.sets?.[0]?.set?.title || variant.setCode || tx("Sin set", "No set");
 
                       return (
                         <button
@@ -192,7 +194,7 @@ const DonModal: React.FC<DonModalProps> = ({
               <div className="border-b px-5 py-4">
                 <div className="flex items-center gap-2 text-lg font-semibold text-oh-ink ">
                   <Info className="h-4 w-4" />
-                  <span>Detalles</span>
+                  <span>{tx("Detalles", "Details")}</span>
                 </div>
               </div>
               <div className="px-5 py-4 space-y-3 text-sm text-oh-subtle">

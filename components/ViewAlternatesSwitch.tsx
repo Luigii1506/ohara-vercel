@@ -2,6 +2,7 @@
 
 import CardEye from "@/components/Icons/CardEye";
 import EyeClose from "@/components/Icons/EyeClose";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface ViewAlternatesSwitchProps {
   viewAlternates: boolean;
@@ -14,6 +15,7 @@ export default function ViewAlternatesSwitch({
   setViewAlternates,
   setIsDataReady,
 }: ViewAlternatesSwitchProps) {
+  const { tx } = useI18n();
   const toggleView = () => {
     setIsDataReady(false);
     setViewAlternates(!viewAlternates);
@@ -33,7 +35,7 @@ export default function ViewAlternatesSwitch({
       ) : (
         <CardEye size="28" color={viewAlternates ? "#FFFFFF" : "#000000"} />
       )}
-      <span className="sr-only">Alternar vista</span>
+      <span className="sr-only">{tx("Alternar vista", "Toggle view")}</span>
     </button>
   );
 }

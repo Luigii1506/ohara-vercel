@@ -18,6 +18,9 @@ import {
 import { parseCheckoutSettings, withCheckouts } from "@/lib/lists/checkout";
 import { IDENTITY_KEY_RE, liveCustomerId, resolveCustomerRef } from "@/lib/customers";
 import { getListAccess, type ListCan } from "@/lib/lists/access";
+import { langFromRequest } from "@/lib/i18n/server";
+import type { Lang } from "@/lib/i18n/lang";
+import { buyerMessage } from "@/app/api/lists/buyerMessages";
 
 /**
  * Venta desde una carpeta (ya no hay apartados: solo carrito y pagar).
@@ -74,12 +77,12 @@ const viewOf = async ({ list, isOwner, viewer }: Ctx, fresh?: { claimsEnabled: b
     isOwner
   );
 
-const fail = (error: unknown) => {
+const fail = (error: unknown, lang: Lang = "es") => {
   if (error instanceof ClaimError) {
-    return NextResponse.json({ error: error.message }, { status: error.status, headers: NO_STORE });
+    return NextResponse.json({ error: buyerMessage(lang, error.message) }, { status: error.status, headers: NO_STORE });
   }
   console.error("[list-claims]", error);
-  return NextResponse.json({ error: "Error del servidor" }, { status: 500, headers: NO_STORE });
+  return NextResponse.json({ error: buyerMessage(lang, "Error del servidor") }, { status: 500, headers: NO_STORE });
 };
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
@@ -87,7 +90,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     const ctx = await context(request, params.id);
     return NextResponse.json(await viewOf(ctx), { headers: NO_STORE });
   } catch (error) {
-    return fail(error);
+    return fail(error, langFromRequest(request));
   }
 }
 

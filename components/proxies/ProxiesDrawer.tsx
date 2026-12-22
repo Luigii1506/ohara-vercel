@@ -12,6 +12,7 @@ import {
   cardsLabel,
   useSheetInfo,
 } from "./ProxySelectedList";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Lista de proxies elegidas en CELULAR (Noir & Oro, F4): hoja de pantalla completa que se abre desde la barra
@@ -44,6 +45,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
   artPicker,
 }) => {
   const { sheetsLabel } = useSheetInfo();
+  const { tx, lang } = useI18n();
   const [selectedCard, setSelectedCard] = useState<DeckCard | null>(null);
   const [selectedFullCard, setSelectedFullCard] =
     useState<CardWithCollectionData | null>(null);
@@ -120,10 +122,10 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
           if (!open) onClose();
         }}
         full
-        title="Tus proxies"
+        title={tx("Tus proxies", "Your proxies")}
         description={
           <span className="font-oh-mono tabular-nums">
-            {cardsLabel(totalCards)} · {sheetsLabel(totalCards)}
+            {cardsLabel(totalCards, lang)} · {sheetsLabel(totalCards)}
           </span>
         }
         footer={
@@ -136,7 +138,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
               className="flex-1"
             >
               <RotateCcw className="h-[18px] w-[18px]" aria-hidden />
-              Vaciar
+              {tx("Vaciar", "Clear")}
             </Button>
             <Button
               size="lg"
@@ -148,14 +150,14 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
               className="flex-[1.6]"
             >
               <Printer className="h-[18px] w-[18px]" aria-hidden />
-              Imprimir / PDF
+              {tx("Imprimir / PDF", "Print / PDF")}
             </Button>
           </div>
         }
       >
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <span className="text-sm font-semibold text-oh-subtle">Idioma de impresión</span>
+            <span className="text-sm font-semibold text-oh-subtle">{tx("Idioma de impresión", "Card language")}</span>
             <PrintLanguageSegmented
               value={printLanguage}
               onChange={setPrintLanguage}
@@ -166,14 +168,17 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
 
           <Button variant="secondary" size="md" block onClick={onPasteList}>
             <ClipboardPaste className="h-[18px] w-[18px]" aria-hidden />
-            Pegar lista de mi mazo
+            {tx("Pegar lista de mi mazo", "Paste my deck list")}
           </Button>
 
           {empty ? (
             <EmptyState
               icon={<Layers className="h-6 w-6" aria-hidden />}
-              title="Aún no eliges cartas"
-              description="Toca cartas del catálogo para sumarlas a tu hoja de impresión."
+              title={tx("Aún no eliges cartas", "No cards picked yet")}
+              description={tx(
+                "Toca cartas del catálogo para sumarlas a tu hoja de impresión.",
+                "Tap cards in the catalog to add them to your print sheet.",
+              )}
             />
           ) : (
             <ul className="flex flex-col gap-2">

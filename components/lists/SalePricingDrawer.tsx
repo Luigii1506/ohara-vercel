@@ -6,6 +6,7 @@ import { Calculator, Loader2, Settings2 } from "lucide-react";
 import { Badge, Button, Price, ResponsiveModal, Segmented } from "@/components/oh";
 import { Switch } from "@/components/ui/switch";
 import { PRICE_SOURCES, type ListPriceSource } from "@/lib/lists/pricing";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Precio de venta de la carpeta (solo ADMIN). Se elige aquí y NADA cambia hasta
@@ -25,17 +26,17 @@ export type SalePricingStats = {
 
 type Condition = "Near Mint" | "Lightly Played" | "Combined";
 
-const CONDITIONS: { value: Condition; label: string }[] = [
-  { value: "Near Mint", label: "Near Mint" },
-  { value: "Lightly Played", label: "Lightly Played" },
-  { value: "Combined", label: "Todas" },
+const CONDITIONS: { value: Condition; label: string; labelEn: string }[] = [
+  { value: "Near Mint", label: "Near Mint", labelEn: "Near Mint" },
+  { value: "Lightly Played", label: "Lightly Played", labelEn: "Lightly Played" },
+  { value: "Combined", label: "Todas", labelEn: "All" },
 ];
 
 /** Una tanda tarda ~1–15 s; si en 75 s no respondió, algo se atoró. */
 const BATCH_TIMEOUT_MS = 75_000;
 
-const when = (iso: string) =>
-  new Intl.DateTimeFormat("es-MX", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+const when = (iso: string, locale = "es-MX") =>
+  new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 
 export function SalePricingDrawer({
   isOpen,
@@ -73,6 +74,7 @@ export function SalePricingDrawer({
   onApply: (next: { priceSource: ListPriceSource; minPrice: number | null }) => Promise<boolean>;
   onBlendDone: () => void;
 }) {
+  const { tx, lang, locale } = useI18n();
   const currency = (displayCurrency || "USD").toUpperCase();
   const [source, setSource] = useState<ListPriceSource>(priceSource);
   const [minOn, setMinOn] = useState(Boolean(minPrice));
@@ -138,7 +140,7 @@ export function SalePricingDrawer({
         }
         const data = await res.json().catch(() => null);
         if (!res.ok || !data) {
-          throw new Error(data?.error || `El servidor respondió ${res.status}`);
+          throw new Error(data?.error || tx(`El servidor respondió ${res.status}`, `The server responded ${res.status}`));
         }
         counts.current = {
           updated: counts.current.updated + data.updated,
@@ -151,14 +153,26 @@ export function SalePricingDrawer({
       }
       const c = counts.current;
       setResult(
-        `Listo: ${c.updated} con Blend · ${c.noSales} sin ventas recientes (usan Listed Median)` +
-          (c.failed ? ` · ${c.failed} sin respuesta de TCGplayer: vuelve a calcular` : "")
+        tx(
+          `Listo: ${c.updated} con Blend · ${c.noSales} sin ventas recientes (usan Listed Median)`,
+          `Done: ${c.updated} with Blend · ${c.noSales} with no recent sales (using Listed Median)`
+        ) +
+          (c.failed
+            ? tx(
+                ` · ${c.failed} sin respuesta de TCGplayer: vuelve a calcular`,
+                ` · ${c.failed} with no answer from TCGplayer: calculate again`
+              )
+            : "")
       );
       onBlendDone();
     } catch (error) {
       const aborted = error instanceof DOMException && error.name === "AbortError";
       setBlendError({
-        message: aborted ? "TCGplayer tardó demasiado en esta tanda" : error instanceof Error ? error.message : "No se pudo calcular",
+        message: aborted
+          ? tx("TCGplayer tardó demasiado en esta tanda", "TCGplayer took too long on this batch")
+          : error instanceof Error
+            ? error.message
+            : tx("No se pudo calcular", "Couldn't calculate"),
         offset,
       });
       // Lo que ya se calculó sí quedó guardado.
@@ -199,29 +213,35 @@ export function SalePricingDrawer({
       onOpenChange={(open) => {
         if (!open) safeClose();
       }}
-      title="Precio de venta"
+      title={tx("Precio de venta", "Sale price")}
       description={
         isOwner
-          ? "Lo que ve y paga la gente. Nada cambia hasta que tocas «Aceptar». Las cartas con precio propio no cambian."
-          : "No es tu carpeta: «Aceptar» solo cambia la vista en tu pantalla."
+          ? tx(
+              "Lo que ve y paga la gente. Nada cambia hasta que tocas «Aceptar». Las cartas con precio propio no cambian.",
+              "What people see and pay. Nothing changes until you tap “Accept”. Cards with their own price don't change."
+            )
+          : tx(
+              "No es tu carpeta: «Aceptar» solo cambia la vista en tu pantalla.",
+              "Not your folder: “Accept” only changes the view on your screen."
+            )
       }
       size="md"
       fullOnMobile
       footer={
         <div className="flex gap-2">
           <Button variant="secondary" onClick={safeClose} disabled={busy} className="flex-1">
-            Cancelar
+            {tx("Cancelar", "Cancel")}
           </Button>
           <Button onClick={() => void apply()} disabled={busy || !dirty || minInvalid} className="flex-1">
             {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-            {minInvalid ? "Escribe el mínimo" : dirty ? "Aceptar" : "Sin cambios"}
+            {minInvalid ? tx("Escribe el mínimo", "Enter the minimum") : dirty ? tx("Aceptar", "Accept") : tx("Sin cambios", "No changes")}
           </Button>
         </div>
       }
     >
       <div className="flex flex-col gap-5 pt-1">
         {/* Fuente */}
-        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Precio de venta">
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label={tx("Precio de venta", "Sale price")}>
           {PRICE_SOURCES.map((option) => {
             const active = source === option.value;
             return (
@@ -241,7 +261,7 @@ export function SalePricingDrawer({
                     {option.label}
                     {priceSource === option.value ? (
                       <Badge tone="ok" className="h-5 px-2 text-[10.5px] uppercase">
-                        actual
+                        {tx("actual", "current")}
                       </Badge>
                     ) : null}
                   </span>
@@ -250,12 +270,12 @@ export function SalePricingDrawer({
                       <span className="font-oh-mono tabular-nums">
                         {stats.withBlend}/{stats.withProduct}
                       </span>{" "}
-                      cartas con Blend · las demás usan Listed Median
+                      {tx("cartas con Blend · las demás usan Listed Median", "cards with Blend · the rest use Listed Median")}
                     </span>
                   ) : null}
                 </span>
                 <span className="flex shrink-0 flex-col items-end">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">Total a la venta</span>
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">{tx("Total a la venta", "Total for sale")}</span>
                   <Price className="text-sm">{totals[option.value]}</Price>
                 </span>
               </button>
@@ -267,10 +287,18 @@ export function SalePricingDrawer({
         <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4">
           <label className="flex items-center justify-between gap-3">
             <span className="flex flex-col gap-0.5">
-              <span className="text-[15px] font-semibold text-oh-ink">Precio mínimo</span>
+              <span className="text-[15px] font-semibold text-oh-ink">{tx("Precio mínimo", "Minimum price")}</span>
               <span className="text-sm text-oh-subtle">
-                Lo que valga menos se vende a este precio (no cambia su Market ni su Median).
-                {draftMin ? ` Suben ${floored} carta${floored === 1 ? "" : "s"}.` : ""}
+                {tx(
+                  "Lo que valga menos se vende a este precio (no cambia su Market ni su Median).",
+                  "Anything worth less sells at this price (its Market and Median don't change)."
+                )}
+                {draftMin
+                  ? tx(
+                      ` Suben ${floored} carta${floored === 1 ? "" : "s"}.`,
+                      ` ${floored} card${floored === 1 ? " goes" : "s go"} up.`
+                    )
+                  : ""}
               </span>
             </span>
             <Switch checked={minOn} disabled={busy} onCheckedChange={setMinOn} />
@@ -283,7 +311,7 @@ export function SalePricingDrawer({
                 step="0.01"
                 min="0"
                 disabled={busy}
-                placeholder={currency === "MXN" ? "Ej. 50" : "Ej. 3"}
+                placeholder={currency === "MXN" ? tx("Ej. 50", "E.g. 50") : tx("Ej. 3", "E.g. 3")}
                 value={minText}
                 onChange={(e) => setMinText(e.target.value)}
                 className="h-12 w-full rounded-oh-control border border-oh-border bg-oh-surface px-4 font-oh-mono text-base tabular-nums text-oh-ink outline-none placeholder:font-oh-sans placeholder:text-oh-subtle focus:border-oh-gold focus:ring-2 focus:ring-oh-gold/30"
@@ -298,22 +326,29 @@ export function SalePricingDrawer({
           <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-muted/60 p-4">
             <span className="flex flex-col gap-0.5">
               <span className="flex items-center gap-1.5 text-[15px] font-semibold text-oh-ink">
-                <Calculator className="h-4 w-4 text-oh-gold-ink" aria-hidden /> Calcular Avg + Low Blend
+                <Calculator className="h-4 w-4 text-oh-gold-ink" aria-hidden /> {tx("Calcular Avg + Low Blend", "Calculate Avg + Low Blend")}
               </span>
               <span className="text-sm leading-relaxed text-oh-subtle">
-                Como el reporte: promedio de las últimas 3 ventas + el más barato de un vendedor Gold Star. Se guarda
-                en cada carta; no cambia el precio de venta.
-                {blendUpdatedAt ? ` Último cálculo: ${when(blendUpdatedAt)} (${blendCondition ?? "Near Mint"}).` : " Aún no se calcula."}
+                {tx(
+                  "Como el reporte: promedio de las últimas 3 ventas + el más barato de un vendedor Gold Star. Se guarda en cada carta; no cambia el precio de venta.",
+                  "Like the report: average of the last 3 sales + the cheapest from a Gold Star seller. It's saved on each card; it doesn't change the sale price."
+                )}
+                {blendUpdatedAt
+                  ? tx(
+                      ` Último cálculo: ${when(blendUpdatedAt, locale)} (${blendCondition ?? "Near Mint"}).`,
+                      ` Last calculated: ${when(blendUpdatedAt, locale)} (${blendCondition ?? "Near Mint"}).`
+                    )
+                  : tx(" Aún no se calcula.", " Not calculated yet.")}
               </span>
             </span>
             <Segmented<Condition>
-              ariaLabel="Condición"
+              ariaLabel={tx("Condición", "Condition")}
               full
               value={condition}
               onChange={(value) => {
                 if (!busy) setCondition(value);
               }}
-              options={CONDITIONS}
+              options={CONDITIONS.map((c) => ({ value: c.value, label: lang === "en" ? c.labelEn : c.label }))}
             />
 
             {running ? (
@@ -322,13 +357,13 @@ export function SalePricingDrawer({
                   <span className="flex items-center gap-1.5">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
                     {progress.total === null ? (
-                      "Empezando…"
+                      tx("Empezando…", "Starting…")
                     ) : (
                       <span>
                         <span className="font-oh-mono tabular-nums">
-                          {progress.done} de {progress.total}
+                          {progress.done} {tx("de", "of")} {progress.total}
                         </span>{" "}
-                        productos
+                        {tx("productos", "products")}
                       </span>
                     )}
                   </span>
@@ -341,12 +376,15 @@ export function SalePricingDrawer({
                   />
                 </div>
                 <span className="text-xs text-oh-subtle">
-                  {counts.current.updated} con Blend · {counts.current.noSales} sin ventas. No cierres esta ventana.
+                  {tx(
+                    `${counts.current.updated} con Blend · ${counts.current.noSales} sin ventas. No cierres esta ventana.`,
+                    `${counts.current.updated} with Blend · ${counts.current.noSales} with no sales. Don't close this window.`
+                  )}
                 </span>
               </div>
             ) : (
               <Button block disabled={busy || stats.withProduct === 0} onClick={() => void runBlend(0)}>
-                {blendUpdatedAt ? "Volver a calcular Blend" : "Calcular Blend"}
+                {blendUpdatedAt ? tx("Volver a calcular Blend", "Recalculate Blend") : tx("Calcular Blend", "Calculate Blend")}
               </Button>
             )}
 
@@ -354,10 +392,15 @@ export function SalePricingDrawer({
               <div className="flex items-center justify-between gap-2 rounded-xl bg-oh-live-soft px-3 py-2.5 text-sm text-oh-live">
                 <span>
                   {blendError.message}
-                  {blendError.offset > 0 ? ` (iba en ${blendError.offset}; lo calculado sí se guardó)` : ""}
+                  {blendError.offset > 0
+                    ? tx(
+                        ` (iba en ${blendError.offset}; lo calculado sí se guardó)`,
+                        ` (stopped at ${blendError.offset}; what was calculated was saved)`
+                      )
+                    : ""}
                 </span>
                 <Button variant="danger" size="sm" onClick={() => void runBlend(blendError.offset)} className="shrink-0">
-                  Reintentar
+                  {tx("Reintentar", "Retry")}
                 </Button>
               </div>
             ) : null}
@@ -369,15 +412,18 @@ export function SalePricingDrawer({
         <div className="flex items-center justify-between gap-3 text-sm text-oh-subtle">
           <span>
             {currency === "MXN" && exchangeRate
-              ? `Pesos · 1 USD = $${exchangeRate.toFixed(2)} MXN ${exchangeRateAuto ? "(automático, del día)" : "(fijo)"}`
-              : "Dólares (USD)"}
+              ? tx(
+                  `Pesos · 1 USD = $${exchangeRate.toFixed(2)} MXN ${exchangeRateAuto ? "(automático, del día)" : "(fijo)"}`,
+                  `Pesos · 1 USD = $${exchangeRate.toFixed(2)} MXN ${exchangeRateAuto ? "(automatic, today's)" : "(fixed)"}`
+                )
+              : tx("Dólares (USD)", "Dollars (USD)")}
           </span>
           {isOwner ? (
             <Link
               href={`/lists/${listId}/edit`}
               className="oh-press flex h-10 items-center gap-1.5 rounded-oh-control px-3 font-semibold text-oh-ink hover:bg-oh-muted"
             >
-              <Settings2 className="h-4 w-4" aria-hidden /> Moneda
+              <Settings2 className="h-4 w-4" aria-hidden /> {tx("Moneda", "Currency")}
             </Link>
           ) : null}
         </div>

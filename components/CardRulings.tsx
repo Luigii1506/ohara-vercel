@@ -1,6 +1,9 @@
+"use client";
+
 import React from "react";
 import { CardWithCollectionData } from "@/types";
 import { highlightText } from "@/helpers/functions";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface CardRulingsProps {
   card: CardWithCollectionData | undefined;
@@ -15,6 +18,7 @@ const CardRulings: React.FC<CardRulingsProps> = ({
   isModal,
   isTextOnly = true,
 }) => {
+  const { tx } = useI18n();
   const rulings = card?.rulings ?? [];
   return (
     <div className="flex flex-col gap-2.5">
@@ -32,7 +36,7 @@ const CardRulings: React.FC<CardRulingsProps> = ({
                 Q
               </span>
               <p className="text-[14px] font-semibold leading-relaxed text-oh-ink">
-                <span className="sr-only">P: </span>
+                <span className="sr-only">{tx("P: ", "Q: ")}</span>
                 {highlightText(ruling.question, searchTerm)}
               </p>
             </div>
@@ -44,7 +48,7 @@ const CardRulings: React.FC<CardRulingsProps> = ({
                 A
               </span>
               <p className="text-[14px] leading-relaxed text-oh-subtle">
-                <span className="sr-only">R: </span>
+                <span className="sr-only">{tx("R: ", "A: ")}</span>
                 {highlightText(ruling.answer, searchTerm)}
               </p>
             </div>
@@ -52,7 +56,7 @@ const CardRulings: React.FC<CardRulingsProps> = ({
         ))
       ) : (
         <p className="rounded-oh-card border border-dashed border-oh-border px-4 py-6 text-center text-sm text-oh-subtle">
-          No hay reglas para esta carta
+          {tx("No hay reglas para esta carta", "No rulings for this card")}
         </p>
       )}
     </div>

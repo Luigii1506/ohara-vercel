@@ -196,7 +196,7 @@ const CardListClient = ({
 }: CardListClientProps) => {
   // useSearchParams() es nullable en Next; fallback a uno vacío para no romper.
   const searchParams = useSearchParams() ?? new URLSearchParams();
-  const { t } = useI18n();
+  const { t, tx, lang } = useI18n();
   const { region, setRegion, selectedRegions } = useRegion();
   const { showCollectionToast, showToast } = useToast();
   const [priceField, setPriceField] = useState<PriceField>("marketPrice");
@@ -509,7 +509,7 @@ const CardListClient = ({
     e.preventDefault();
 
     if (!session?.user) {
-      showToast("Inicia sesión", "info");
+      showToast(tx("Inicia sesión", "Sign in"), "info");
       return;
     }
 
@@ -552,7 +552,7 @@ const CardListClient = ({
             newMap.set(cardKey, currentQty);
             return newMap;
           });
-          showToast("Error al quitar", "error");
+          showToast(tx("Error al quitar", "Couldn't remove it"), "error");
         }
       } else {
         // Add to collection
@@ -569,7 +569,7 @@ const CardListClient = ({
             newMap.delete(cardKey);
             return newMap;
           });
-          showToast("Error al agregar", "error");
+          showToast(tx("Error al agregar", "Couldn't add it"), "error");
         }
       }
     } catch (error) {
@@ -584,7 +584,7 @@ const CardListClient = ({
         }
         return newMap;
       });
-      showToast("Error de conexión", "error");
+      showToast(tx("Error de conexión", "Connection error"), "error");
     } finally {
       setAddingToCollection(prev => {
         const newSet = new Set(prev);
@@ -592,7 +592,7 @@ const CardListClient = ({
         return newSet;
       });
     }
-  }, [session?.user, addingToCollection, collectionCardIds, showCollectionToast, showToast]);
+  }, [session?.user, addingToCollection, collectionCardIds, showCollectionToast, showToast, tx]);
 
 
 
@@ -1436,11 +1436,11 @@ const CardListClient = ({
       <div className="flex min-h-[70dvh] items-center justify-center bg-oh-bg px-4">
         <OhEmptyState
           icon={<AlertCircle className="h-6 w-6" aria-hidden />}
-          title="Error al cargar cartas"
+          title={tx("Error al cargar cartas", "Couldn't load cards")}
           description={
             cardsError instanceof Error
               ? cardsError.message
-              : "Ocurrió un error inesperado"
+              : tx("Ocurrió un error inesperado", "Something unexpected went wrong")
           }
         />
       </div>
@@ -1511,7 +1511,7 @@ const CardListClient = ({
   };
   const cardQuick = useCardQuick();
   const sortChoices = [
-    { value: "default", label: "Colección" },
+    { value: "default", label: tx("Colección", "Collection") },
     ...sortOptions.map((option) => ({ value: option.value, label: option.label })),
   ];
   const activeFilterChips: ActiveFilterChip[] = [
@@ -1543,7 +1543,7 @@ const CardListClient = ({
           totalResults={Number(totalResults ?? 0)}
           after={
             isAdmin ? (
-              <FilterSection icon={<BadgeDollarSign className="h-4 w-4" />} label="Precio que se muestra">
+              <FilterSection icon={<BadgeDollarSign className="h-4 w-4" />} label={tx("Precio que se muestra", "Price shown")}>
                 <FilterChoice
                   options={[
                     { value: "marketPrice", label: "Market Price" },
@@ -1634,8 +1634,11 @@ const CardListClient = ({
         <div ref={bandRef}>
         <PageBand
           maxWidth="max-w-none"
-          title="Cartas"
-          description="Todas las cartas de One Piece TCG con sus versiones y su precio."
+          title={tx("Cartas", "Cards")}
+          description={tx(
+            "Todas las cartas de One Piece TCG con sus versiones y su precio.",
+            "Every One Piece TCG card with all its versions and prices."
+          )}
           actions={
             <OhIconButton
               tone="onBar"
@@ -1661,7 +1664,7 @@ const CardListClient = ({
               {!isOnline && (
                 <span className="inline-flex items-center gap-1 text-oh-gold">
                   <WifiOff className="h-3.5 w-3.5" aria-hidden />
-                  Sin conexión
+                  {tx("Sin conexión", "Offline")}
                 </span>
               )}
             </span>
@@ -1709,7 +1712,7 @@ const CardListClient = ({
                 setPanelFull(mobileScrolled);
                 setIsModalOpen(true);
               }}
-              label={mobileScrolled ? "Filtros" : "Más filtros"}
+              label={mobileScrolled ? tx("Filtros", "Filters") : tx("Más filtros", "More filters")}
             />
             <OhSegmented
               ariaLabel={t("view.title")}
@@ -1775,16 +1778,19 @@ const CardListClient = ({
           {!showInitialOverlay && filteredCards.length === 0 ? (
             <OhEmptyState
               icon={<SlidersHorizontal className="h-6 w-6" aria-hidden />}
-              title="Sin cartas"
+              title={tx("Sin cartas", "No cards")}
               description={
                 standardLegalOnly
-                  ? "No hay cartas que se jueguen en Standard con esta búsqueda. Puede que ya haya rotado o esté baneada."
+                  ? tx(
+                      "No hay cartas que se jueguen en Standard con esta búsqueda. Puede que ya haya rotado o esté baneada.",
+                      "No Standard-legal cards match this search. They may have rotated or been banned."
+                    )
                   : t("cardList.noResults")
               }
               action={
                 standardLegalOnly ? (
                   <OhButton variant="secondary" onClick={() => setStandardLegalOnly(false)}>
-                    Ver también las que no se juegan
+                    {tx("Ver también las que no se juegan", "Also show cards that aren't legal")}
                   </OhButton>
                 ) : undefined
               }
@@ -1832,7 +1838,7 @@ const CardListClient = ({
                                 name={card.name}
                                 code={card.code}
                                 price={value !== null ? formatCurrency(value, item.priceCurrency) : null}
-                                tag={isAlt ? versionTag(item.alternateArt) : null}
+                                tag={isAlt ? versionTag(item.alternateArt, lang) : null}
                                 rarity={item.rarity || card.rarity}
                                 block={card.regulationMark}
                                 status={standardStatus(card.code, card.regulationMark)}
@@ -1906,7 +1912,7 @@ const CardListClient = ({
                           name={label ?? (isBase ? "Base" : card.name)}
                           code={setTitle(item) ?? card.code}
                           price={value !== null ? formatCurrency(value, item.priceCurrency) : null}
-                          tag={isBase ? null : versionTag(item.alternateArt)}
+                          tag={isBase ? null : versionTag(item.alternateArt, lang)}
                           rarity={item.rarity || card.rarity}
                           block={card.regulationMark}
                           status={standardStatus(card.code, card.regulationMark)}
@@ -1944,7 +1950,7 @@ const CardListClient = ({
                               {card.category === "DON" ? card.sets?.[0]?.set?.title : highlightText(card?.code, search)}
                             </span>
                             <span className="rounded-oh-badge bg-oh-gold-soft px-2.5 py-0.5 font-semibold text-oh-gold-ink">
-                              {variants} {variants === 1 ? "versión" : "versiones"}
+                              {variants} {variants === 1 ? tx("versión", "version") : tx("versiones", "versions")}
                             </span>
                           </div>
                         </header>
@@ -2010,7 +2016,7 @@ const CardListClient = ({
               <button
                 type="button"
                 className="oh-press absolute left-2 top-1/2 z-[60] flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-oh-border bg-oh-surface/95 text-oh-ink shadow-oh-pop backdrop-blur lg:hidden"
-                aria-label="Carta anterior"
+                aria-label={tx("Carta anterior", "Previous card")}
                 onPointerDown={(e) => {
                   e.stopPropagation();
                 }}
@@ -2027,7 +2033,7 @@ const CardListClient = ({
               <button
                 type="button"
                 className="oh-press absolute right-2 top-1/2 z-[60] flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-full border border-oh-border bg-oh-surface/95 text-oh-ink shadow-oh-pop backdrop-blur lg:hidden"
-                aria-label="Carta siguiente"
+                aria-label={tx("Carta siguiente", "Next card")}
                 onPointerDown={(e) => {
                   e.stopPropagation();
                 }}
@@ -2047,7 +2053,7 @@ const CardListClient = ({
                 <button
                   type="button"
                   className="oh-press absolute -left-[72px] top-1/2 z-[60] hidden h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full border border-oh-border bg-oh-surface text-oh-ink shadow-oh-pop outline-none transition-colors hover:border-oh-gold/60 hover:text-oh-gold-ink focus-visible:ring-2 focus-visible:ring-oh-gold lg:flex"
-                  aria-label="Carta anterior"
+                  aria-label={tx("Carta anterior", "Previous card")}
                   onPointerDown={(e) => {
                     e.stopPropagation();
                   }}
@@ -2064,7 +2070,7 @@ const CardListClient = ({
                 <button
                   type="button"
                   className="oh-press absolute -right-[72px] top-1/2 z-[60] hidden h-14 w-14 -translate-y-1/2 items-center justify-center rounded-full border border-oh-border bg-oh-surface text-oh-ink shadow-oh-pop outline-none transition-colors hover:border-oh-gold/60 hover:text-oh-gold-ink focus-visible:ring-2 focus-visible:ring-oh-gold lg:flex"
-                  aria-label="Carta siguiente"
+                  aria-label={tx("Carta siguiente", "Next card")}
                   onPointerDown={(e) => {
                     e.stopPropagation();
                   }}
@@ -2134,7 +2140,7 @@ const CardListClient = ({
         >
           <div className="w-full max-w-3xl pointer-events-none">
             <div className="px-5 py-2 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-white/60">
-              Toca para cerrar
+              {tx("Toca para cerrar", "Tap to close")}
             </div>
             <div className="flex flex-col items-center gap-3 px-5 mb-3">
               <img

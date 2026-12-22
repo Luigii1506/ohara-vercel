@@ -5,6 +5,8 @@ import { Check, CreditCard, DollarSign, Loader2, Tag } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button, Segmented, Skeleton } from "@/components/oh";
 import { PRICE_SOURCES, type ListPriceSource } from "@/lib/lists/pricing";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { tx as txLang, type Lang } from "@/lib/i18n/lang";
 
 /**
  * Moneda y precio de venta de la carpeta (solo ADMIN), igual en crear y editar.
@@ -44,11 +46,12 @@ export function pricingPayload(value: ListPricingValue) {
 }
 
 /** Error que impide guardar (null = bien). */
-export function pricingError(value: ListPricingValue): string | null {
+export function pricingError(value: ListPricingValue, lang: Lang = "es"): string | null {
   if (value.displayCurrency !== "USD" && !value.exchangeRateAuto && !(Number(value.exchangeRate) > 0)) {
-    return "Ingresa un tipo de cambio válido";
+    return txLang(lang, "Ingresa un tipo de cambio válido", "Enter a valid exchange rate");
   }
-  if (value.minPriceOn && !(Number(value.minPrice) > 0)) return "Escribe el precio mínimo (o apágalo)";
+  if (value.minPriceOn && !(Number(value.minPrice) > 0))
+    return txLang(lang, "Escribe el precio mínimo (o apágalo)", "Enter the minimum price (or turn it off)");
   return null;
 }
 
@@ -58,6 +61,12 @@ const HINT: Record<ListPriceSource, string> = {
   blend: "Promedio de las últimas ventas + el más barato de un vendedor Gold Star (como el reporte). Se calcula en la carpeta con «Calcular Blend»; mientras, usa Listed Median.",
 };
 
+const HINT_EN: Record<ListPriceSource, string> = {
+  median: "TCGplayer Listed Median (the usual one).",
+  market: "TCGplayer Market Price.",
+  blend: "Average of recent sales + the cheapest from a Gold Star seller (like the report). It's calculated in the folder with “Calculate Blend”; until then, Listed Median is used.",
+};
+
 export function ListPricingFields({
   value,
   onChange,
@@ -65,6 +74,7 @@ export function ListPricingFields({
   value: ListPricingValue;
   onChange: (next: ListPricingValue) => void;
 }) {
+  const { tx, lang } = useI18n();
   const set = (patch: Partial<ListPricingValue>) => onChange({ ...value, ...patch });
   const [today, setToday] = useState<{ rate: number; source: string; date: string | null } | null>(null);
   const [loadingRate, setLoadingRate] = useState(false);
@@ -109,15 +119,15 @@ export function ListPricingFields({
     <div className="space-y-6 font-oh-sans">
       {/* Moneda */}
       <section className="space-y-3">
-        <SectionTitle icon={DollarSign}>Moneda de precios</SectionTitle>
+        <SectionTitle icon={DollarSign}>{tx("Moneda de precios", "Price currency")}</SectionTitle>
         <Segmented
           full
-          ariaLabel="Moneda de precios"
+          ariaLabel={tx("Moneda de precios", "Price currency")}
           value={value.displayCurrency}
           onChange={(cur) => set({ displayCurrency: cur })}
           options={[
-            { value: "USD", label: "Dólares (USD)" },
-            { value: "MXN", label: "Pesos (MXN)" },
+            { value: "USD", label: tx("Dólares (USD)", "Dollars (USD)") },
+            { value: "MXN", label: tx("Pesos (MXN)", "Pesos (MXN)") },
           ]}
         />
 
@@ -125,13 +135,16 @@ export function ListPricingFields({
           <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4">
             <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
               <span className="flex min-w-0 flex-col">
-                <span className="text-sm font-semibold text-oh-ink">Tipo de cambio automático</span>
+                <span className="text-sm font-semibold text-oh-ink">{tx("Tipo de cambio automático", "Automatic exchange rate")}</span>
                 <span className="text-xs text-oh-subtle">
                   {loadingRate
-                    ? "Buscando el de hoy…"
+                    ? tx("Buscando el de hoy…", "Getting today's rate…")
                     : today
-                      ? `Hoy: 1 USD = $${today.rate.toFixed(4)} MXN. Se actualiza solo cada día.`
-                      : "El del día (se actualiza solo)."}
+                      ? tx(
+                          `Hoy: 1 USD = $${today.rate.toFixed(4)} MXN. Se actualiza solo cada día.`,
+                          `Today: 1 USD = $${today.rate.toFixed(4)} MXN. Updates automatically every day.`
+                        )
+                      : tx("El del día (se actualiza solo).", "Today's rate (updates automatically).")}
                 </span>
               </span>
               <Switch
@@ -143,7 +156,7 @@ export function ListPricingFields({
             {value.exchangeRateAuto ? null : (
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="list-fx-rate" className="text-sm font-medium text-oh-ink">
-                  Tipo de cambio (1 USD = ? MXN)
+                  {tx("Tipo de cambio (1 USD = ? MXN)", "Exchange rate (1 USD = ? MXN)")}
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -152,7 +165,7 @@ export function ListPricingFields({
                     inputMode="decimal"
                     step="0.01"
                     min="0"
-                    placeholder="Ej. 18.50"
+                    placeholder={tx("Ej. 18.50", "E.g. 18.50")}
                     value={value.exchangeRate}
                     onChange={(e) => set({ exchangeRate: e.target.value })}
                     className={INPUT}
@@ -165,14 +178,17 @@ export function ListPricingFields({
                       className="h-11 shrink-0"
                       onClick={() => set({ exchangeRate: today.rate.toFixed(2) })}
                     >
-                      Usar el de hoy
+                      {tx("Usar el de hoy", "Use today's")}
                     </Button>
                   ) : loadingRate ? (
                     <Loader2 className="h-4 w-4 shrink-0 animate-spin text-oh-faint" />
                   ) : null}
                 </div>
                 <span className="text-xs text-oh-subtle">
-                  Los precios (en USD) se muestran y se cobran en pesos con este tipo de cambio.
+                  {tx(
+                    "Los precios (en USD) se muestran y se cobran en pesos con este tipo de cambio.",
+                    "Prices (in USD) are shown and charged in pesos at this exchange rate."
+                  )}
                 </span>
               </div>
             )}
@@ -182,7 +198,7 @@ export function ListPricingFields({
 
       {/* Precio de venta */}
       <section className="space-y-3">
-        <SectionTitle icon={Tag}>Precio de venta</SectionTitle>
+        <SectionTitle icon={Tag}>{tx("Precio de venta", "Sale price")}</SectionTitle>
         <div className="grid grid-cols-3 gap-2">
           {PRICE_SOURCES.map((source) => {
             const active = value.priceSource === source.value;
@@ -204,15 +220,19 @@ export function ListPricingFields({
           })}
         </div>
         <p className="text-xs text-oh-subtle">
-          {HINT[value.priceSource]} Las cartas con precio propio se quedan con el suyo.
+          {lang === "en" ? HINT_EN[value.priceSource] : HINT[value.priceSource]}{" "}
+          {tx("Las cartas con precio propio se quedan con el suyo.", "Cards with their own price keep it.")}
         </p>
 
         <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-surface p-4">
           <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
             <span className="flex min-w-0 flex-col">
-              <span className="text-sm font-semibold text-oh-ink">Precio mínimo</span>
+              <span className="text-sm font-semibold text-oh-ink">{tx("Precio mínimo", "Minimum price")}</span>
               <span className="text-xs text-oh-subtle">
-                Las cartas que valgan menos se venden a este precio. No cambia su Market ni su Median.
+                {tx(
+                  "Las cartas que valgan menos se venden a este precio. No cambia su Market ni su Median.",
+                  "Cards worth less sell at this price. Their Market and Median don't change."
+                )}
               </span>
             </span>
             <Switch
@@ -228,8 +248,8 @@ export function ListPricingFields({
                 inputMode="decimal"
                 step="0.01"
                 min="0"
-                aria-label="Precio mínimo"
-                placeholder={value.displayCurrency === "MXN" ? "Ej. 50" : "Ej. 3"}
+                aria-label={tx("Precio mínimo", "Minimum price")}
+                placeholder={value.displayCurrency === "MXN" ? tx("Ej. 50", "E.g. 50") : tx("Ej. 3", "E.g. 3")}
                 value={value.minPrice}
                 onChange={(e) => set({ minPrice: e.target.value })}
                 className={INPUT}
@@ -242,12 +262,12 @@ export function ListPricingFields({
 
       {/* Cuenta de Mercado Pago */}
       <section className="space-y-3">
-        <SectionTitle icon={CreditCard}>Cuenta de Mercado Pago</SectionTitle>
+        <SectionTitle icon={CreditCard}>{tx("Cuenta de Mercado Pago", "Mercado Pago account")}</SectionTitle>
         {accounts === null ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Skeleton className="h-14 rounded-oh-card" />
             <Skeleton className="hidden h-14 rounded-oh-card sm:block" />
-            <span className="sr-only">Cargando cuentas…</span>
+            <span className="sr-only">{tx("Cargando cuentas…", "Loading accounts…")}</span>
           </div>
         ) : (
           <>
@@ -279,12 +299,12 @@ export function ListPricingFields({
                           }`}
                         >
                           {!account.ready
-                            ? "Sin token en Vercel"
+                            ? tx("Sin token en Vercel", "No token in Vercel")
                             : account.webhookSecret
                               ? account.value
-                                ? `Cuenta ${account.key}`
-                                : "Principal"
-                              : "Falta la clave del webhook"}
+                                ? tx(`Cuenta ${account.key}`, `Account ${account.key}`)
+                                : tx("Principal", "Main")
+                              : tx("Falta la clave del webhook", "Webhook secret missing")}
                         </span>
                       </span>
                       {active ? <Check className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden /> : null}
@@ -293,8 +313,10 @@ export function ListPricingFields({
                 })}
             </div>
             <p className="text-xs text-oh-subtle">
-              El dinero de las ventas de esta carpeta llega a esta cuenta. Los cobros que ya se crearon se quedan
-              con la cuenta con la que se hicieron.
+              {tx(
+                "El dinero de las ventas de esta carpeta llega a esta cuenta. Los cobros que ya se crearon se quedan con la cuenta con la que se hicieron.",
+                "Money from this folder's sales goes to this account. Charges already created stay with the account they were made with."
+              )}
             </p>
           </>
         )}

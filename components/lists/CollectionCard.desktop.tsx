@@ -9,6 +9,7 @@ import {
   useCollectionCardModel,
   type CollectionCardProps,
 } from "@/components/lists/CollectionCard.shared";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /** Solo se esconden con mouse: en tabletas (táctil) siempre se ven. */
 const HOVER_REVEAL =
@@ -21,6 +22,7 @@ const HOVER_REVEAL =
 export function CollectionCardDesktop(props: CollectionCardProps) {
   const { list, onView, onAddCards, onPreview, index = 0 } = props;
   const model = useCollectionCardModel(props);
+  const { tx } = useI18n();
 
   return (
     // oh-rise y oh-lift en elementos distintos: la animación de entrada fija `transform` y taparía el hover.
@@ -29,7 +31,7 @@ export function CollectionCardDesktop(props: CollectionCardProps) {
         <button
           type="button"
           onClick={() => onView(list)}
-          aria-label={`Abrir ${list.name}`}
+          aria-label={tx(`Abrir ${list.name}`, `Open ${list.name}`)}
           className="absolute inset-0 rounded-oh-card outline-none focus-visible:ring-2 focus-visible:ring-oh-gold focus-visible:ring-offset-2 focus-visible:ring-offset-oh-bg"
         />
 
@@ -38,8 +40,8 @@ export function CollectionCardDesktop(props: CollectionCardProps) {
           <div className="flex items-center gap-1">
             {model.canEditCards ? (
               <IconButton
-                aria-label="Agregar cartas"
-                title="Agregar cartas"
+                aria-label={tx("Agregar cartas", "Add cards")}
+                title={tx("Agregar cartas", "Add cards")}
                 tone="ghost"
                 size="sm"
                 onClick={() => onAddCards(list)}
@@ -49,8 +51,8 @@ export function CollectionCardDesktop(props: CollectionCardProps) {
               </IconButton>
             ) : null}
             <IconButton
-              aria-label="Vista rápida"
-              title="Vista rápida"
+              aria-label={tx("Vista rápida", "Quick view")}
+              title={tx("Vista rápida", "Quick view")}
               tone="ghost"
               size="sm"
               onClick={() => onPreview(list)}
@@ -62,7 +64,7 @@ export function CollectionCardDesktop(props: CollectionCardProps) {
               title={list.name}
               items={model.items}
               trigger={
-                <IconButton aria-label="Más opciones" tone="ghost" size="sm" className="data-[state=open]:bg-oh-muted">
+                <IconButton aria-label={tx("Más opciones", "More options")} tone="ghost" size="sm" className="data-[state=open]:bg-oh-muted">
                   <MoreHorizontal className="h-5 w-5" />
                 </IconButton>
               }
@@ -74,7 +76,7 @@ export function CollectionCardDesktop(props: CollectionCardProps) {
           <h3 className="truncate font-oh-display text-[22px] leading-tight tracking-[-0.01em] text-oh-ink">{list.name}</h3>
           <p className="flex min-w-0 items-baseline gap-1.5 text-sm text-oh-subtle">
             <span className="shrink-0">
-              <span className="font-oh-mono tabular-nums">{model.cardCount}</span> cartas
+              <span className="font-oh-mono tabular-nums">{model.cardCount}</span> {tx("cartas", "cards")}
             </span>
             {list.totalPages ? (
               <>
@@ -82,7 +84,7 @@ export function CollectionCardDesktop(props: CollectionCardProps) {
                   ·
                 </span>
                 <span className="shrink-0">
-                  <span className="font-oh-mono tabular-nums">{list.totalPages}</span> págs
+                  <span className="font-oh-mono tabular-nums">{list.totalPages}</span> {list.totalPages === 1 ? tx("pág", "page") : tx("págs", "pages")}
                 </span>
               </>
             ) : null}
@@ -96,10 +98,10 @@ export function CollectionCardDesktop(props: CollectionCardProps) {
           <Badge className="shrink-0">{model.purposeLabel}</Badge>
           <Badge className="shrink-0">
             <VisibilityBadgeIcon isPublic={Boolean(list.isPublic)} />
-            {list.isPublic ? "Pública" : "Privada"}
+            {list.isPublic ? tx("Pública", "Public") : tx("Privada", "Private")}
           </Badge>
           {model.sharedBy ? (
-            <SharedByLine owner={model.sharedBy} roleLabel={list.access?.roleLabel} className="ml-auto" />
+            <SharedByLine owner={model.sharedBy} roleLabel={model.roleLabel} className="ml-auto" />
           ) : (
             <ArrowUpRight
               aria-hidden

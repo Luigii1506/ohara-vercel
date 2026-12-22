@@ -13,12 +13,14 @@ import { CardDetailSkeleton } from "@/components/skeletons";
 import "react-medium-image-zoom/dist/styles.css";
 import SearchFilters from "@/components/home/SearchFilters";
 import Breadcrumb from "@/components/Breadcrumbs";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import CardModal from "@/components/CardModal";
 import { LazyLoadImage } from "react-lazy-load-image-component";
 import "react-lazy-load-image-component/src/effects/blur.css";
 
 const CardList = ({ params }: { params: { id: string } }) => {
   const { id } = params;
+  const { tx } = useI18n();
   const [cards, setCards] = useState<CardWithCollectionData[]>([]);
   const [selectedCard, setSelectedCard] = useState<CardWithCollectionData>();
   const [isDataReady, setIsDataReady] = useState(false);
@@ -115,7 +117,7 @@ const CardList = ({ params }: { params: { id: string } }) => {
     <div className="bg-[#f2eede] p-4 pt-8 md:py-16 md:px-[200px] overflow-y-scroll flex-1">
       <Breadcrumb />
       <h2 className="title text-lg md:text-3xl mb-8  text-[#938156] text-left">
-        CARD LIST ({id})
+        {tx("LISTA DE CARTAS", "CARD LIST")} ({id})
       </h2>
 
       <div className="mb-[4rem] px-4 w-full flex justify-center border-b border-[#938156]">

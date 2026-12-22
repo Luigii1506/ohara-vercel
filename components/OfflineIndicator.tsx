@@ -3,6 +3,7 @@
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { WifiOff, Wifi } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * 📡 Componente que muestra estado de conexión
@@ -13,6 +14,7 @@ import { useEffect, useState } from "react";
  */
 export const OfflineIndicator = () => {
   const isOnline = useOnlineStatus();
+  const { tx } = useI18n();
   const [showReconnected, setShowReconnected] = useState(false);
   const [wasOffline, setWasOffline] = useState(false);
 
@@ -37,7 +39,7 @@ export const OfflineIndicator = () => {
           <div className="container mx-auto flex items-center justify-center gap-2">
             <WifiOff className="h-5 w-5" />
             <span className="font-medium">
-              Sin conexión a internet - Modo Offline
+              {tx("Sin conexión a internet - Modo Offline", "No internet connection - Offline mode")}
             </span>
           </div>
         </div>
@@ -48,7 +50,7 @@ export const OfflineIndicator = () => {
         <div className="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50 bg-green-500 text-white py-3 px-6 rounded-lg shadow-xl animate-slide-up">
           <div className="flex items-center gap-2">
             <Wifi className="h-5 w-5" />
-            <span className="font-medium">Conexión restablecida</span>
+            <span className="font-medium">{tx("Conexión restablecida", "Connection restored")}</span>
           </div>
         </div>
       )}
@@ -61,6 +63,7 @@ export const OfflineIndicator = () => {
  */
 export const OfflineStatusDot = () => {
   const isOnline = useOnlineStatus();
+  const { tx } = useI18n();
 
   return (
     <div className="fixed top-4 right-4 z-40 flex items-center gap-2">
@@ -72,7 +75,7 @@ export const OfflineStatusDot = () => {
         } shadow-lg`}
       />
       <span className="text-xs font-medium text-gray-600 hidden sm:inline">
-        {isOnline ? "En línea" : "Sin conexión"}
+        {isOnline ? tx("En línea", "Online") : tx("Sin conexión", "Offline")}
       </span>
     </div>
   );
@@ -83,6 +86,7 @@ export const OfflineStatusDot = () => {
  */
 export const OfflineBadge = () => {
   const isOnline = useOnlineStatus();
+  const { tx } = useI18n();
 
   if (isOnline) return null;
 

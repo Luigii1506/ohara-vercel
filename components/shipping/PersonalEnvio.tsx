@@ -39,6 +39,7 @@ import {
 import { btnGhost, btnInk, fieldCls } from "@/components/shop/kit";
 import { DisplayTitle } from "@/components/oh/primitives";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Link personal de envío (/envio/<token>). Lo que tenemos del comprador sale
@@ -65,15 +66,18 @@ type Info = {
 };
 type Step = "summary" | "confirm" | "form" | "review" | "done";
 
-const MISSING_LABEL: Record<Missing, string> = {
-  recipientName: "quién recibe",
-  phone: "tu teléfono",
-  colonia: "tu colonia",
-  email: "tu correo",
-  street: "el número de tu casa",
+const MISSING_LABEL: Record<Missing, [string, string]> = {
+  recipientName: ["quién recibe", "who's receiving it"],
+  phone: ["tu teléfono", "your phone number"],
+  colonia: ["tu colonia", "your neighborhood (colonia)"],
+  email: ["tu correo", "your email"],
+  street: ["el número de tu casa", "your street number"],
 };
 
+const FATAL_ES = "Este link ya venció o no existe. Pídele a Ohara uno nuevo por mensaje.";
+
 export default function PersonalEnvio({ token }: { token: string }) {
+  const { tx, lang } = useI18n();
   const [info, setInfo] = useState<Info | null>(null);
   const [loading, setLoading] = useState(true);
   const [fatal, setFatal] = useState<string | null>(null);
@@ -100,9 +104,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
       ? ((await res.json()) as Info | { kind: string })
       : null;
     if (!data || data.kind !== "personal") {
-      setFatal(
-        "Este link ya venció o no existe. Pídele a Ohara uno nuevo por mensaje.",
-      );
+      setFatal(FATAL_ES);
       return null;
     }
     const personal = data as Info;
@@ -138,7 +140,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setErrors(data.errors ?? {});
-        setError(data.error ?? "No se pudo guardar.");
+        setError(data.error ?? tx("No se pudo guardar.", "Couldn't save."));
         return false;
       }
       await load();
@@ -147,7 +149,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return true;
     } catch {
-      setError("Sin conexión. Inténtalo otra vez.");
+      setError(tx("Sin conexión. Inténtalo otra vez.", "No connection. Try again."));
       return false;
     } finally {
       setSaving(false);
@@ -170,32 +172,35 @@ export default function PersonalEnvio({ token }: { token: string }) {
       info?.missing.includes("recipientName") &&
       extra.recipientName.trim().length < 3
     )
-      local.recipientName = "Escribe el nombre completo de quien recibe.";
+      local.recipientName = tx("Escribe el nombre completo de quien recibe.", "Enter the full name of the person receiving it.");
     if (
       info?.missing.includes("phone") &&
-      phoneProblem(extra.phone)
+      phoneProblem(extra.phone, lang)
     )
-      local.phone = phoneProblem(extra.phone) ?? undefined;
+      local.phone = phoneProblem(extra.phone, lang) ?? undefined;
     if (info?.missing.includes("colonia") && !colonia)
       local.colonia = info?.colonias.length
-        ? "Elige tu colonia de la lista."
-        : "Escribe tu colonia.";
+        ? tx("Elige tu colonia de la lista.", "Pick your neighborhood (colonia) from the list.")
+        : tx("Escribe tu colonia.", "Enter your neighborhood (colonia).");
     if (info?.missing.includes("street")) {
       if (info.streetNeedsNumber) {
         if (!houseNumber(extra.streetNumber))
-          local.street = "Escribe solo el número de tu casa (ej. 25 o 88A), o toca «Mi casa no tiene número».";
+          local.street = tx(
+            "Escribe solo el número de tu casa (ej. 25 o 88A), o toca «Mi casa no tiene número».",
+            "Enter just your street number (e.g. 25 or 88A), or tap “My home has no number”.",
+          );
       } else {
-        const street = streetProblem(extra.street);
+        const street = streetProblem(extra.street, lang);
         if (street) local.street = street.name ?? street.number;
       }
     }
     if (info?.missing.includes("email")) {
-      const email = emailProblem(extra.email);
+      const email = emailProblem(extra.email, true, lang);
       if (email) local.email = email;
     }
     setErrors(local);
     if (Object.keys(local).length)
-      return setError("Revisa los campos marcados.");
+      return setError(tx("Revisa los campos marcados.", "Check the highlighted fields."));
     submit({
       mode: "confirm",
       recipientName: extra.recipientName,
@@ -210,10 +215,10 @@ export default function PersonalEnvio({ token }: { token: string }) {
   };
 
   const review = () => {
-    const local: AddressFieldErrors = checkBuyerAddress(address);
+    const local: AddressFieldErrors = checkBuyerAddress(address, lang);
     setErrors(local);
     if (Object.keys(local).length)
-      return setError("Revisa los campos marcados.");
+      return setError(tx("Revisa los campos marcados.", "Check the highlighted fields."));
     setError(null);
     setStep("review");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -237,21 +242,23 @@ export default function PersonalEnvio({ token }: { token: string }) {
             <Link2Off className="h-6 w-6" />
           </span>
           <DisplayTitle as="h2" className="text-2xl md:text-[28px]">
-            Link vencido o no válido
+            {tx("Link vencido o no válido", "Expired or invalid link")}
           </DisplayTitle>
           <p className="max-w-sm text-[15px] leading-relaxed text-oh-subtle">
-            {fatal ?? "Link no válido."}
+            {fatal === FATAL_ES
+              ? tx(FATAL_ES, "This link has expired or doesn't exist. Ask Ohara for a new one by message.")
+              : (fatal ?? tx("Link no válido.", "Invalid link."))}
           </p>
           <div className="mt-2 flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <Link href="/envio" className={`${btnInk} h-12`}>
-              Llenar el formulario{" "}
+              {tx("Llenar el formulario", "Fill out the form")}{" "}
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
             <Link
               href="/tienda"
               className={`${btnGhost} h-12 px-5 text-[15px]`}
             >
-              Ir a la tienda
+              {tx("Ir a la tienda", "Go to the shop")}
             </Link>
           </div>
         </div>
@@ -263,14 +270,17 @@ export default function PersonalEnvio({ token }: { token: string }) {
 
   return (
     <Shell
-      title={info.username ? "Hola," : "Tus datos"}
-      accent={info.username ? `@${info.username}` : "de envío"}
+      title={info.username ? tx("Hola,", "Hi,") : tx("Tus datos", "Your shipping")}
+      accent={info.username ? `@${info.username}` : tx("de envío", "details")}
       subtitle={
         step === "done"
-          ? "Ya tenemos tus datos para mandarte tus compras."
+          ? tx("Ya tenemos tus datos para mandarte tus compras.", "We have your details to ship your orders.")
           : step === "form" || step === "review"
-            ? "Escribe dónde te mandamos tus compras del live de Ohara TCG."
-            : "Revisa que estos sean tus datos de envío."
+            ? tx(
+                "Escribe dónde te mandamos tus compras del live de Ohara TCG.",
+                "Tell us where to ship your Ohara TCG live orders.",
+              )
+            : tx("Revisa que estos sean tus datos de envío.", "Check that these are your shipping details.")
       }
     >
       {error ? <EnvioError>{error}</EnvioError> : null}
@@ -285,11 +295,13 @@ export default function PersonalEnvio({ token }: { token: string }) {
           </span>
           <div className="flex flex-col gap-0.5">
             <span className="font-oh-display text-xl leading-tight">
-              ¡Listo! Tus datos quedaron guardados.
+              {tx("¡Listo! Tus datos quedaron guardados.", "Done! Your details are saved.")}
             </span>
             <span className="text-sm">
-              Ohara los usará para tu guía. Si te cambias de casa, vuelve a este
-              link mientras siga activo.
+              {tx(
+                "Ohara los usará para tu guía. Si te cambias de casa, vuelve a este link mientras siga activo.",
+                "Ohara will use them for your shipping label. If you move, come back to this link while it's still active.",
+              )}
             </span>
           </div>
         </div>
@@ -300,23 +312,24 @@ export default function PersonalEnvio({ token }: { token: string }) {
           <div className="flex flex-col gap-3 rounded-oh-card bg-oh-muted p-4 md:p-5">
             <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">
               <Lock className="h-3.5 w-3.5 text-oh-gold-ink" aria-hidden />{" "}
-              Tapados para cuidar tus datos
+              {tx("Tapados para cuidar tus datos", "Hidden to protect your data")}
             </span>
             <MaskedRows
               masked={m}
               missing={step === "done" ? [] : info.missing}
+              tx={tx}
             />
             {info.source === "palmstreet" && step === "summary" ? (
               <span className="text-[13px] text-oh-subtle">
-                Los tomamos de tu pedido en Palmstreet.
+                {tx("Los tomamos de tu pedido en Palmstreet.", "We took them from your Palmstreet order.")}
               </span>
             ) : null}
           </div>
           {step === "summary" && info.missing.length ? (
             <p className="block text-[15px] text-oh-subtle">
-              Solo nos falta{" "}
+              {tx("Solo nos falta", "We just need")}{" "}
               <b className="font-semibold text-oh-ink">
-                {info.missing.map((k) => MISSING_LABEL[k]).join(" y ")}
+                {info.missing.map((k) => tx(...MISSING_LABEL[k])).join(tx(" y ", " and "))}
               </b>
               .
             </p>
@@ -334,7 +347,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
                 ) : (
                   <Check className="h-4 w-4" />
                 )}
-                Sí, son mis datos
+                {tx("Sí, son mis datos", "Yes, these are my details")}
               </button>
               {info.fromPalmstreet ? (
                 <p className="flex gap-2 rounded-oh-card px-1 py-2 text-[13px] leading-relaxed text-oh-subtle md:flex-1">
@@ -342,8 +355,10 @@ export default function PersonalEnvio({ token }: { token: string }) {
                     className="mt-0.5 h-4 w-4 shrink-0 text-oh-gold-ink"
                     aria-hidden
                   />
-                  ¿Te cambiaste de casa? Cambia tu dirección en Palmstreet y
-                  aquí se actualiza sola.
+                  {tx(
+                    "¿Te cambiaste de casa? Cambia tu dirección en Palmstreet y aquí se actualiza sola.",
+                    "Moved? Change your address in Palmstreet and it updates here on its own.",
+                  )}
                 </p>
               ) : (
                 <button
@@ -356,7 +371,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
                   }}
                   className={`${btnGhost} h-12`}
                 >
-                  <PencilLine className="h-4 w-4" /> No, quiero corregirlos
+                  <PencilLine className="h-4 w-4" /> {tx("No, quiero corregirlos", "No, I want to fix them")}
                 </button>
               )}
             </div>
@@ -366,8 +381,10 @@ export default function PersonalEnvio({ token }: { token: string }) {
                 className="mt-0.5 h-4 w-4 shrink-0 text-oh-gold-ink"
                 aria-hidden
               />
-              ¿Te cambiaste de casa? Cambia tu dirección en Palmstreet y aquí se
-              actualiza sola.
+              {tx(
+                "¿Te cambiaste de casa? Cambia tu dirección en Palmstreet y aquí se actualiza sola.",
+                "Moved? Change your address in Palmstreet and it updates here on its own.",
+              )}
             </p>
           ) : (
             <button
@@ -375,7 +392,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
               onClick={() => setStep("form")}
               className={envioTextLink}
             >
-              Cambiar mis datos
+              {tx("Cambiar mis datos", "Change my details")}
             </button>
           )}
         </section>
@@ -386,7 +403,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
           {info.missing.includes("recipientName") ? (
             <Field
               wide
-              label="Nombre completo de quien recibe"
+              label={tx("Nombre completo de quien recibe", "Full name of the person receiving it")}
               error={errors.recipientName}
             >
               <input
@@ -402,8 +419,11 @@ export default function PersonalEnvio({ token }: { token: string }) {
           {info.missing.includes("street") && info.streetNeedsNumber ? (
             <Field
               wide
-              label="Número de tu casa"
-              hint="Tu calle ya la tenemos de tu pedido en Palmstreet, pero sin el número. Escribe solo el número exterior (el de la fachada)."
+              label={tx("Número de tu casa", "Your street number")}
+              hint={tx(
+                "Tu calle ya la tenemos de tu pedido en Palmstreet, pero sin el número. Escribe solo el número exterior (el de la fachada).",
+                "We have your street from your Palmstreet order, but without the number. Enter just the street number (the one on the front of your home).",
+              )}
               error={errors.street}
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -411,7 +431,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
                   value={extra.streetNumber === "S/N" ? "" : extra.streetNumber}
                   onChange={(e) => setExtra({ ...extra, streetNumber: e.target.value.slice(0, 12) })}
                   inputMode="text"
-                  placeholder={extra.streetNumber === "S/N" ? "Sin número" : "Ej. 25 o 88A"}
+                  placeholder={extra.streetNumber === "S/N" ? tx("Sin número", "No number") : tx("Ej. 25 o 88A", "E.g. 25 or 88A")}
                   disabled={extra.streetNumber === "S/N"}
                   className={cn(fieldCls, "sm:max-w-[12rem]", errors.street && fieldErrorCls)}
                 />
@@ -422,7 +442,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
                   aria-pressed={extra.streetNumber === "S/N"}
                 >
                   {extra.streetNumber === "S/N" ? <Check className="h-4 w-4" /> : null}
-                  Mi casa no tiene número
+                  {tx("Mi casa no tiene número", "My home has no number")}
                 </button>
               </div>
             </Field>
@@ -432,13 +452,16 @@ export default function PersonalEnvio({ token }: { token: string }) {
               onChange={(street) => setExtra((prev) => ({ ...prev, street }))}
               error={errors.street}
               onError={(street) => setErrors((prev) => ({ ...prev, street }))}
-              hint="Tu calle de Palmstreet no trae el número: escríbela aquí con su número."
+              hint={tx(
+                "Tu calle de Palmstreet no trae el número: escríbela aquí con su número.",
+                "Your Palmstreet street has no number: type it here with its number.",
+              )}
             />
           ) : null}
           {info.missing.includes("phone") ? (
             <Field
-              label="Teléfono (10 dígitos)"
-              hint="La paquetería te llama si no encuentra tu casa."
+              label={tx("Teléfono (10 dígitos)", "Phone (10 digits)")}
+              hint={tx("La paquetería te llama si no encuentra tu casa.", "The carrier calls you if they can't find your home.")}
               error={errors.phone}
             >
               <PhoneInput
@@ -451,8 +474,8 @@ export default function PersonalEnvio({ token }: { token: string }) {
           ) : null}
           {info.missing.includes("email") ? (
             <Field
-              label="Tu correo"
-              hint="Para avisarte de tu envío."
+              label={tx("Tu correo", "Your email")}
+              hint={tx("Para avisarte de tu envío.", "To send you shipping updates.")}
               error={errors.email}
             >
               <EmailInput
@@ -464,7 +487,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
             </Field>
           ) : null}
           {info.missing.includes("colonia") ? (
-            <Field wide label="Tu colonia" error={errors.colonia}>
+            <Field wide label={tx("Tu colonia", "Your neighborhood (colonia)")} error={errors.colonia}>
               {info.colonias.length ? (
                 <div className="relative">
                   <select
@@ -478,7 +501,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
                       errors.colonia && fieldErrorCls,
                     )}
                   >
-                    <option value="">Elige tu colonia…</option>
+                    <option value="">{tx("Elige tu colonia…", "Pick your neighborhood (colonia)…")}</option>
                     {info.colonias.map((c) => (
                       <option key={c} value={c}>
                         {c}
@@ -493,8 +516,10 @@ export default function PersonalEnvio({ token }: { token: string }) {
               ) : null}
               {info.colonias.length ? (
                 <span className="block px-1 text-[13px] text-oh-subtle">
-                  ¿No aparece tu colonia? Escríbenos: puede que tu código postal
-                  esté mal.
+                  {tx(
+                    "¿No aparece tu colonia? Escríbenos: puede que tu código postal esté mal.",
+                    "Don't see your neighborhood? Message us: your ZIP code might be wrong.",
+                  )}
                 </span>
               ) : (
                 <input
@@ -502,7 +527,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
                   onChange={(e) =>
                     setExtra({ ...extra, coloniaOther: e.target.value })
                   }
-                  placeholder="Escribe tu colonia"
+                  placeholder={tx("Escribe tu colonia", "Enter your neighborhood (colonia)")}
                   className={cn(fieldCls, errors.colonia && fieldErrorCls)}
                 />
               )}
@@ -510,23 +535,23 @@ export default function PersonalEnvio({ token }: { token: string }) {
           ) : null}
           {m && !m.interior ? (
             <Field
-              label="Número interior (opcional)"
-              hint="Solo el interior: «21», «Depto 4». No repitas tu calle."
+              label={tx("Número interior (opcional)", "Apt or unit (optional)")}
+              hint={tx("Solo el interior: «21», «Depto 4». No repitas tu calle.", "Just the unit: “21”, “Apt 4”. Don't repeat your street.")}
             >
               <input
                 value={extra.interior}
                 onChange={(e) =>
                   setExtra({ ...extra, interior: e.target.value })
                 }
-                placeholder="Depto 4, Casa B…"
+                placeholder={tx("Depto 4, Casa B…", "Apt 4, House B…")}
                 className={fieldCls}
               />
             </Field>
           ) : null}
           {m && !m.references ? (
             <Field
-              label="Referencias (opcional)"
-              hint="Entre qué calles, color de la casa…"
+              label={tx("Referencias (opcional)", "Delivery notes (optional)")}
+              hint={tx("Entre qué calles, color de la casa…", "Cross streets, house color…")}
             >
               <input
                 value={extra.references}
@@ -543,7 +568,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
               onClick={() => setStep("summary")}
               className={`${btnGhost} h-12`}
             >
-              Atrás
+              {tx("Atrás", "Back")}
             </button>
             <button
               type="button"
@@ -556,7 +581,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
               ) : (
                 <Check className="h-4 w-4" />
               )}{" "}
-              Guardar
+              {tx("Guardar", "Save")}
             </button>
           </div>
         </section>
@@ -566,8 +591,10 @@ export default function PersonalEnvio({ token }: { token: string }) {
         <section className="flex flex-col gap-4">
           {info.source === "saved" ? (
             <p className="block rounded-oh-card bg-oh-warn-soft px-4 py-3 text-[13px] font-medium leading-relaxed text-oh-warn">
-              Escribe tu dirección completa. Por seguridad, Ohara revisa los
-              cambios antes de tu siguiente envío.
+              {tx(
+                "Escribe tu dirección completa. Por seguridad, Ohara revisa los cambios antes de tu siguiente envío.",
+                "Enter your full address. For your security, Ohara reviews changes before your next shipment.",
+              )}
             </p>
           ) : null}
           <AddressFields
@@ -585,13 +612,13 @@ export default function PersonalEnvio({ token }: { token: string }) {
                 onClick={() => setStep("summary")}
                 className={`${btnGhost} h-12`}
               >
-                Atrás
+                {tx("Atrás", "Back")}
               </button>
             ) : (
               <span />
             )}
             <button type="button" onClick={review} className={`${btnInk} h-12`}>
-              Revisar
+              {tx("Revisar", "Review")}
             </button>
           </div>
         </section>
@@ -601,7 +628,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
         <section className="flex flex-col gap-4">
           <div className="flex flex-col gap-3 rounded-oh-card bg-oh-muted p-4 md:p-5">
             <span className="text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">
-              Confirma que esté bien
+              {tx("Confirma que esté bien", "Make sure it's right")}
             </span>
             <AddressSummary address={address} look="public" />
           </div>
@@ -611,7 +638,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
               onClick={() => setStep("form")}
               className={`${btnGhost} h-12`}
             >
-              Corregir
+              {tx("Corregir", "Edit")}
             </button>
             <button
               type="button"
@@ -624,7 +651,7 @@ export default function PersonalEnvio({ token }: { token: string }) {
               ) : (
                 <Check className="h-4 w-4" />
               )}{" "}
-              Guardar
+              {tx("Guardar", "Save")}
             </button>
           </div>
         </section>
@@ -635,8 +662,10 @@ export default function PersonalEnvio({ token }: { token: string }) {
           className="mt-0.5 h-4 w-4 shrink-0 text-oh-gold-ink"
           aria-hidden
         />
-        Este link es solo tuyo: no lo compartas. Tus datos solo los usa Ohara
-        TCG para enviarte tus compras y nunca se muestran completos aquí.
+        {tx(
+          "Este link es solo tuyo: no lo compartas. Tus datos solo los usa Ohara TCG para enviarte tus compras y nunca se muestran completos aquí.",
+          "This link is just for you: don't share it. Ohara TCG only uses your details to ship your orders, and they're never shown in full here.",
+        )}
       </p>
     </Shell>
   );
@@ -645,10 +674,21 @@ export default function PersonalEnvio({ token }: { token: string }) {
 function MaskedRows({
   masked: m,
   missing,
+  tx,
 }: {
   masked: MaskedAddress;
   missing: Missing[];
+  tx: (es: string, en: string) => string;
 }) {
+  const EN: Record<string, string> = {
+    Recibe: "Recipient",
+    Calle: "Street",
+    Colonia: "Neighborhood (colonia)",
+    Ciudad: "City",
+    "C.P.": "ZIP code",
+    Teléfono: "Phone",
+    Correo: "Email",
+  };
   const rows: [string, string | null][] = [
     ["Recibe", missing.includes("recipientName") ? null : m.recipientName],
     [
@@ -656,7 +696,7 @@ function MaskedRows({
       missing.includes("street")
         ? null
         : m.street
-          ? `${m.street}${m.interior ? " · con interior" : ""}`
+          ? `${m.street}${m.interior ? tx(" · con interior", " · with unit") : ""}`
           : null,
     ],
     ["Colonia", missing.includes("colonia") ? null : m.colonia],
@@ -682,7 +722,7 @@ function MaskedRows({
         )
         .map(([label, value]) => (
           <div key={label} className="contents">
-            <dt className="text-oh-subtle">{label}</dt>
+            <dt className="text-oh-subtle">{tx(label, EN[label] ?? label)}</dt>
             <dd
               className={
                 value
@@ -694,7 +734,7 @@ function MaskedRows({
                 value
               ) : (
                 <span className="inline-flex h-6 items-center rounded-oh-badge bg-oh-warn-soft px-2.5 text-xs font-semibold text-oh-warn">
-                  Falta
+                  {tx("Falta", "Missing")}
                 </span>
               )}
             </dd>

@@ -2,6 +2,20 @@
 
 import { useEffect, useState } from "react";
 import { reloadOnceAfterError } from "@/lib/app/recoverOnce";
+import { LANG_COOKIE, isLang, type Lang } from "@/lib/i18n/lang";
+
+/** Aquí no hay I18nProvider: el idioma sale de la cookie del menú, del <html lang> o del navegador. */
+function clientLang(): Lang {
+  const cookie = document.cookie
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${LANG_COOKIE}=`))
+    ?.slice(LANG_COOKIE.length + 1);
+  if (isLang(cookie)) return cookie;
+  const htmlLang = document.documentElement.lang?.slice(0, 2);
+  if (isLang(htmlLang)) return htmlLang;
+  return (navigator.language || "").toLowerCase().startsWith("es") ? "es" : "en";
+}
 
 /**
  * Lo mismo que app/error.tsx, pero cuando truena el layout de la raíz (aquí no hay estilos de la app: va con estilos
@@ -9,6 +23,12 @@ import { reloadOnceAfterError } from "@/lib/app/recoverOnce";
  */
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   const [reloading, setReloading] = useState(true);
+  const [lang, setLang] = useState<Lang>("es");
+  const tx = (es: string, en: string) => (lang === "en" ? en : es);
+
+  useEffect(() => {
+    setLang(clientLang());
+  }, []);
 
   useEffect(() => {
     console.error(error);
@@ -16,7 +36,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
   }, [error]);
 
   return (
-    <html lang="es" translate="no">
+    <html lang={lang} translate="no">
       <body
         style={{
           margin: 0,
@@ -33,10 +53,14 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
       >
         <div style={{ maxWidth: 420 }}>
           <h1 style={{ fontSize: 26, color: "#102642", margin: "0 0 12px" }}>
-            {reloading ? "Cargando la versión nueva…" : "Algo no cargó bien"}
+            {reloading
+              ? tx("Cargando la versión nueva…", "Loading the new version…")
+              : tx("Algo no cargó bien", "Something didn’t load right")}
           </h1>
           <p style={{ fontSize: 15, lineHeight: 1.5, margin: "0 0 24px", color: "#5B6472" }}>
-            {reloading ? "Ohara se acaba de actualizar. Un segundo." : "Recarga la página. Si vuelve a pasar, avísanos en el live."}
+            {reloading
+              ? tx("Ohara se acaba de actualizar. Un segundo.", "Ohara was just updated. One second.")
+              : tx("Recarga la página. Si vuelve a pasar, avísanos en el live.", "Reload the page. If it happens again, let us know on the live.")}
           </p>
           {reloading ? null : (
             <button
@@ -54,7 +78,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
                 cursor: "pointer",
               }}
             >
-              Recargar
+              {tx("Recargar", "Reload")}
             </button>
           )}
         </div>

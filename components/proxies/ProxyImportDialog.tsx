@@ -6,6 +6,7 @@ import type { DeckCard } from "@/types";
 import { Button, ResponsiveModal, Segmented } from "@/components/oh";
 import { parseDecklist } from "@/lib/proxies/decklist";
 import { fetchCardsByCodes, toProxyCard } from "@/lib/proxies/cards";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 const EXAMPLE = `1xOP01-001
 4xOP01-016
@@ -37,6 +38,7 @@ export function ProxyImportDialog({
   const [missing, setMissing] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const parsed = useMemo(() => parseDecklist(text), [text]);
+  const { tx } = useI18n();
 
   const close = (next: boolean) => {
     onOpenChange(next);
@@ -74,15 +76,23 @@ export function ProxyImportDialog({
       }
     } catch (err) {
       console.error(err);
-      setError("No pudimos buscar las cartas. Revisa tu conexión e inténtalo de nuevo.");
+      setError(
+        tx(
+          "No pudimos buscar las cartas. Revisa tu conexión e inténtalo de nuevo.",
+          "We couldn't look up the cards. Check your connection and try again.",
+        ),
+      );
     } finally {
       setBusy(false);
     }
   };
 
   const summary = parsed.entries.length
-    ? `${parsed.total} ${parsed.total === 1 ? "carta" : "cartas"} · ${parsed.entries.length} distintas`
-    : "Pega tu lista para ver cuántas cartas son";
+    ? tx(
+        `${parsed.total} ${parsed.total === 1 ? "carta" : "cartas"} · ${parsed.entries.length} distintas`,
+        `${parsed.total} ${parsed.total === 1 ? "card" : "cards"} · ${parsed.entries.length} unique`,
+      )
+    : tx("Pega tu lista para ver cuántas cartas son", "Paste your list to see how many cards it has");
 
   return (
     <ResponsiveModal
@@ -90,19 +100,29 @@ export function ProxyImportDialog({
       onOpenChange={close}
       size="md"
       fullOnMobile
-      title="Pegar lista"
-      description="Pega tu mazo como lo exporta el simulador: una carta por renglón con su código. Entran con el arte normal; luego toca cada carta para cambiarlo."
+      title={tx("Pegar lista", "Paste list")}
+      description={tx(
+        "Pega tu mazo como lo exporta el simulador: una carta por renglón con su código. Entran con el arte normal; luego toca cada carta para cambiarlo.",
+        "Paste your deck the way the simulator exports it: one card per line with its code. They come in with the normal art; then tap each card to change it.",
+      )}
       footer={
         missing ? (
           <Button size="lg" block onClick={() => close(false)}>
-            Listo
+            {tx("Listo", "Done")}
           </Button>
         ) : (
           <div className="flex items-center gap-3">
             <span className="hidden min-w-0 flex-1 font-oh-mono text-[13px] tabular-nums text-oh-subtle md:block">{summary}</span>
             <Button size="lg" onClick={submit} disabled={!parsed.entries.length || busy} className="flex-1 md:flex-none">
               <ClipboardPaste className="h-[18px] w-[18px]" aria-hidden />
-              {busy ? "Buscando…" : parsed.total ? `Agregar ${parsed.total} ${parsed.total === 1 ? "carta" : "cartas"}` : "Agregar"}
+              {busy
+                ? tx("Buscando…", "Searching…")
+                : parsed.total
+                  ? tx(
+                      `Agregar ${parsed.total} ${parsed.total === 1 ? "carta" : "cartas"}`,
+                      `Add ${parsed.total} ${parsed.total === 1 ? "card" : "cards"}`,
+                    )
+                  : tx("Agregar", "Add")}
             </Button>
           </div>
         )
@@ -112,15 +132,17 @@ export function ProxyImportDialog({
         <div className="flex flex-col gap-3 py-2">
           <p className="flex items-start gap-2 rounded-oh-control bg-oh-warn-soft px-3 py-2.5 text-sm leading-snug text-oh-warn">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-            Agregamos lo demás, pero no encontramos {missing.length === 1 ? "este código" : "estos códigos"} en la región
-            que tienes elegida:
+            {tx(
+              `Agregamos lo demás, pero no encontramos ${missing.length === 1 ? "este código" : "estos códigos"} en la región que tienes elegida:`,
+              `We added the rest, but couldn't find ${missing.length === 1 ? "this code" : "these codes"} in the region you have selected:`,
+            )}
           </p>
           <p className="font-oh-mono text-sm font-semibold text-oh-ink">{missing.join(" · ")}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-1.5">
-            <span className="sr-only">Tu lista de cartas</span>
+            <span className="sr-only">{tx("Tu lista de cartas", "Your card list")}</span>
             <textarea
               value={text}
               onChange={(event) => setText(event.target.value)}
@@ -134,20 +156,23 @@ export function ProxyImportDialog({
           <span className="font-oh-mono text-[13px] tabular-nums text-oh-subtle md:hidden">{summary}</span>
           {parsed.unparsed.length ? (
             <p className="text-[13px] leading-snug text-oh-subtle">
-              {parsed.unparsed.length === 1 ? "Un renglón no trae" : `${parsed.unparsed.length} renglones no traen`} código de
-              carta y se van a saltar: <span className="text-oh-ink">{parsed.unparsed.slice(0, 3).join(" · ")}</span>
+              {tx(
+                `${parsed.unparsed.length === 1 ? "Un renglón no trae" : `${parsed.unparsed.length} renglones no traen`} código de carta y se van a saltar: `,
+                `${parsed.unparsed.length === 1 ? "One line has" : `${parsed.unparsed.length} lines have`} no card code and will be skipped: `,
+              )}
+              <span className="text-oh-ink">{parsed.unparsed.slice(0, 3).join(" · ")}</span>
               {parsed.unparsed.length > 3 ? "…" : ""}
             </p>
           ) : null}
           {hasCards ? (
             <Segmented<Mode>
-              ariaLabel="Qué hacer con lo que ya tienes"
+              ariaLabel={tx("Qué hacer con lo que ya tienes", "What to do with what you already have")}
               full
               value={mode}
               onChange={setMode}
               options={[
-                { value: "add", label: "Sumar a mi hoja" },
-                { value: "replace", label: "Reemplazar mi hoja" },
+                { value: "add", label: tx("Sumar a mi hoja", "Add to my sheet") },
+                { value: "replace", label: tx("Reemplazar mi hoja", "Replace my sheet") },
               ]}
             />
           ) : null}

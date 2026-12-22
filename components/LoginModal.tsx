@@ -6,6 +6,7 @@ import type React from "react";
 
 import { ResponsiveModal } from "@/components/oh/overlays";
 import { OharaLogo } from "@/components/oh/OharaLogo";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -14,6 +15,7 @@ interface LoginModalProps {
 
 export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
   const { data: session, status } = useSession();
+  const { tx } = useI18n();
 
   const popupCenter = (url: string, title: string) => {
     const dualScreenLeft = window.screenLeft ?? window.screenX;
@@ -56,7 +58,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
     <ResponsiveModal
       open={isOpen}
       onOpenChange={(open) => !open && onClose()}
-      title="Entrar a Ohara"
+      title={tx("Entrar a Ohara", "Sign in to Ohara")}
       hideTitle
       size="sm"
     >
@@ -66,13 +68,13 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
           className="oh-rise mt-5 font-oh-display text-[26px] font-semibold leading-tight tracking-[-0.01em] text-oh-ink"
           style={{ "--i": 1 } as React.CSSProperties}
         >
-          Bienvenido a Ohara
+          {tx("Bienvenido a Ohara", "Welcome to Ohara")}
         </h2>
         <p
           className="oh-rise mt-2 max-w-xs text-[15px] leading-relaxed text-oh-subtle"
           style={{ "--i": 2 } as React.CSSProperties}
         >
-          Inicia sesión para guardar tus carpetas, tu colección y tus compras.
+          {tx("Inicia sesión para guardar tus carpetas, tu colección y tus compras.", "Sign in to save your folders, your collection and your purchases.")}
         </p>
 
         <button
@@ -106,10 +108,10 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
               />
               <path d="M1 1h22v22H1z" fill="none" />
             </svg>
-          Continuar con Google
+          {tx("Continuar con Google", "Continue with Google")}
         </button>
 
-        <p className="mt-5 text-xs text-oh-faint">Al iniciar sesión, aceptas nuestros términos y condiciones</p>
+        <p className="mt-5 text-xs text-oh-faint">{tx("Al iniciar sesión, aceptas nuestros términos y condiciones", "By signing in, you agree to our terms and conditions")}</p>
       </div>
     </ResponsiveModal>
   );

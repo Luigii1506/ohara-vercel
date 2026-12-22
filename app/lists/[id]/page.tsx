@@ -58,6 +58,8 @@ import { FolderHeader, type FolderView, type FolderViewOption } from "@/componen
 import { CardTile } from "@/components/lists/folder-view/CardTile";
 import { CardViewer } from "@/components/lists/folder-view/CardViewer";
 import { FolderSaleBar, SaleActions, type SaleActionsProps } from "@/components/lists/folder-view/SaleActions";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { roleLabelOf } from "@/components/lists/sharing/roleText";
 
 interface ListCard {
   id: number;
@@ -116,6 +118,7 @@ const ListDetailPage = () => {
   const searchParams = useSearchParams();
   const listId = params.id as string;
   const { role, userId } = useUser();
+  const { tx, lang } = useI18n();
   const isAdmin = role === "ADMIN";
   const isLoggedIn = Boolean(userId);
 
@@ -326,8 +329,8 @@ const ListDetailPage = () => {
   const pricingLabel = (() => {
     const short = PRICE_SOURCES.find((p) => p.value === activeSource)?.short ?? "Median";
     const min = minPriceOf(pricing);
-    const minText = min ? ` · mín ${min.currency === "MXN" ? "$" : "US$"}${min.amount}` : "";
-    return `${previewSource ? "Vista: " : ""}${short}${minText}`;
+    const minText = min ? ` · ${tx("mín", "min")} ${min.currency === "MXN" ? "$" : "US$"}${min.amount}` : "";
+    return `${previewSource ? tx("Vista: ", "Preview: ") : ""}${short}${minText}`;
   })();
 
   // Números del panel de precio (totales con cada fuente y el mínimo que se esté eligiendo).
@@ -359,13 +362,18 @@ const ListDetailPage = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(next),
       });
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "No se pudo guardar");
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || tx("No se pudo guardar", "Couldn't save"));
       const label = PRICE_SOURCES.find((p) => p.value === next.priceSource)?.label;
-      toast.success(`Listo: vende a ${label}${next.minPrice ? ` con mínimo de ${next.minPrice}` : ""}`);
+      toast.success(
+        tx(
+          `Listo: vende a ${label}${next.minPrice ? ` con mínimo de ${next.minPrice}` : ""}`,
+          `Done: selling at ${label}${next.minPrice ? ` with a minimum of ${next.minPrice}` : ""}`
+        )
+      );
       return true;
     } catch (error) {
       setList(before);
-      toast.error(error instanceof Error ? error.message : "No se pudo guardar");
+      toast.error(error instanceof Error ? error.message : tx("No se pudo guardar", "Couldn't save"));
       return false;
     }
   };
@@ -676,7 +684,7 @@ const ListDetailPage = () => {
       if (data.access) setAccess(data.access);
     } catch (error) {
       console.error("Error fetching list:", error);
-      toast.error("Error al cargar la lista");
+      toast.error(tx("Error al cargar la lista", "Error loading the folder"));
     } finally {
       setLoading(false);
     }
@@ -688,7 +696,7 @@ const ListDetailPage = () => {
 
   // Llegó con su link personal: ya ve sus compras en este dispositivo.
   useEffect(() => {
-    if (claims.recovered) toast.success("Listo: tus compras están en este dispositivo");
+    if (claims.recovered) toast.success(tx("Listo: tus compras están en este dispositivo", "Done: your purchases are on this device"));
   }, [claims.recovered]);
 
   // Cuando la URL trae ?snapshot=<id>, cargamos ese snapshot congelado en
@@ -783,14 +791,14 @@ const ListDetailPage = () => {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error || "No se pudo importar la lista");
+        throw new Error(err?.error || tx("No se pudo importar la lista", "Couldn't import the folder"));
       }
       const created = await res.json();
       const newId = created?.id ?? created?.list?.id;
-      toast.success("Lista importada a tu cuenta");
+      toast.success(tx("Lista importada a tu cuenta", "Folder imported to your account"));
       if (newId) router.push(`/lists/${newId}`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error al importar la lista");
+      toast.error(e instanceof Error ? e.message : tx("Error al importar la lista", "Error importing the folder"));
     } finally {
       setImporting(false);
     }
@@ -805,7 +813,11 @@ const ListDetailPage = () => {
     if (priceValue === null) return { priceLabel: null, pricePrefix: "", tcgUrl: null };
     return {
       priceLabel: formatCurrency(priceValue, listCard.customCurrency || listCard.card.priceCurrency),
-      pricePrefix: listCard.isSold ? "Vendida en " : listCard.isMissing ? "Objetivo " : "",
+      pricePrefix: listCard.isSold
+        ? tx("Vendida en ", "Sold for ")
+        : listCard.isMissing
+          ? tx("Objetivo ", "Target ")
+          : "",
       tcgUrl: listCard.isSold ? null : getTcgUrl(listCard.card),
     };
   };
@@ -901,8 +913,8 @@ const ListDetailPage = () => {
         ) : (
           <EmptyState
             icon={<List className="h-6 w-6" aria-hidden />}
-            title="Lista vacía"
-            description="Tu lista está esperando las primeras cartas"
+            title={tx("Lista vacía", "Empty folder")}
+            description={tx("Tu lista está esperando las primeras cartas", "Your folder is waiting for its first cards")}
             className="h-full justify-center"
           />
         )}
@@ -935,15 +947,18 @@ const ListDetailPage = () => {
     return (
       <div className="flex w-full items-center justify-center px-4">
         <EmptyState
-          title="Lista no encontrada"
-          description="La lista que buscas no existe o no tienes acceso a ella."
+          title={tx("Lista no encontrada", "Folder not found")}
+          description={tx(
+            "La lista que buscas no existe o no tienes acceso a ella.",
+            "The folder you're looking for doesn't exist or you don't have access to it."
+          )}
           action={
             <Link
               href="/lists"
               className="oh-press mt-2 inline-flex h-11 items-center gap-2 rounded-oh-control bg-oh-primary px-5 text-[15px] font-semibold text-oh-on-primary hover:brightness-110"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden />
-              Volver a las listas
+              {tx("Volver a las listas", "Back to folders")}
             </Link>
           }
         />
@@ -954,13 +969,13 @@ const ListDetailPage = () => {
   // ─── Vistas: carpeta (páginas) / cuadrícula / lista ───
   const views: FolderViewOption[] = list.isOrdered
     ? [
-        { value: "binder", label: "Carpeta", icon: <BookOpen className="h-4 w-4" aria-hidden /> },
-        { value: "grid", label: "Cuadrícula", icon: <LayoutGrid className="h-4 w-4" aria-hidden /> },
-        { value: "table", label: "Lista", icon: <Rows3 className="h-4 w-4" aria-hidden /> },
+        { value: "binder", label: tx("Carpeta", "Folder"), icon: <BookOpen className="h-4 w-4" aria-hidden /> },
+        { value: "grid", label: tx("Cuadrícula", "Grid"), icon: <LayoutGrid className="h-4 w-4" aria-hidden /> },
+        { value: "table", label: tx("Lista", "List"), icon: <Rows3 className="h-4 w-4" aria-hidden /> },
       ]
     : [
-        { value: "grid", label: "Cuadrícula", icon: <LayoutGrid className="h-4 w-4" aria-hidden /> },
-        { value: "table", label: "Lista", icon: <Rows3 className="h-4 w-4" aria-hidden /> },
+        { value: "grid", label: tx("Cuadrícula", "Grid"), icon: <LayoutGrid className="h-4 w-4" aria-hidden /> },
+        { value: "table", label: tx("Lista", "List"), icon: <Rows3 className="h-4 w-4" aria-hidden /> },
       ];
   const currentView: FolderView = isTableView ? "table" : list.isOrdered && viewParam !== "grid" ? "binder" : "grid";
   const changeView = (next: FolderView) => {
@@ -998,8 +1013,8 @@ const ListDetailPage = () => {
   if (isAdmin && isOwner && !list.isCollection && !viewingSnapshotId) {
     // La carpeta es el inventario físico: de aquí salen los pools de Mystery.
     menuItems.push({
-      label: "Armar Mystery",
-      hint: "Armar un pool de Mystery Pack con cartas de esta carpeta",
+      label: tx("Armar Mystery", "Build Mystery"),
+      hint: tx("Armar un pool de Mystery Pack con cartas de esta carpeta", "Build a Mystery Pack pool with cards from this folder"),
       icon: <Gift className="h-4 w-4" aria-hidden />,
       onSelect: () => router.push(`/studio/mystery?folder=${list.id}#armar`),
     });
@@ -1007,7 +1022,7 @@ const ListDetailPage = () => {
   if (canEditCards && !list.isCollection) {
     menuItems.push({
       label: "Snapshots",
-      hint: "Ver snapshots de esta carpeta",
+      hint: tx("Ver snapshots de esta carpeta", "View snapshots of this folder"),
       icon: <Camera className="h-4 w-4" aria-hidden />,
       onSelect: () => setShowSnapshotsDrawer(true),
     });
@@ -1017,16 +1032,16 @@ const ListDetailPage = () => {
   const mobileMenuItems: ActionItem[] = [];
   if (canShareHere) {
     mobileMenuItems.push({
-      label: "Compartir",
-      hint: "Dar acceso a otra persona",
+      label: tx("Compartir", "Share"),
+      hint: tx("Dar acceso a otra persona", "Give someone else access"),
       icon: <UserPlus className="h-4 w-4" aria-hidden />,
       onSelect: () => setShowShare(true),
     });
   }
   if (canImport) {
     mobileMenuItems.push({
-      label: importing ? "Importando…" : "Importar copia",
-      hint: "Crear una copia de esta lista en tu cuenta",
+      label: importing ? tx("Importando…", "Importing…") : tx("Importar copia", "Import a copy"),
+      hint: tx("Crear una copia de esta lista en tu cuenta", "Make a copy of this folder in your account"),
       icon: importing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />,
       disabled: importing,
       onSelect: () => void handleImportList(),
@@ -1037,15 +1052,15 @@ const ListDetailPage = () => {
     <>
       {saleActions ? <SaleActions variant="header" {...saleActions} /> : null}
       {canShareHere ? (
-        <Button variant="secondary" onClick={() => setShowShare(true)} title="Dar acceso a otra persona">
+        <Button variant="secondary" onClick={() => setShowShare(true)} title={tx("Dar acceso a otra persona", "Give someone else access")}>
           <UserPlus className="h-4 w-4" aria-hidden />
-          Compartir
+          {tx("Compartir", "Share")}
         </Button>
       ) : null}
       {canImport ? (
-        <Button variant="secondary" onClick={handleImportList} disabled={importing} title="Crear una copia de esta lista en tu cuenta">
+        <Button variant="secondary" onClick={handleImportList} disabled={importing} title={tx("Crear una copia de esta lista en tu cuenta", "Make a copy of this folder in your account")}>
           {importing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
-          {importing ? "Importando…" : "Importar copia"}
+          {importing ? tx("Importando…", "Importing…") : tx("Importar copia", "Import a copy")}
         </Button>
       ) : null}
       {isAdmin ? openPricingMenu : null}
@@ -1069,24 +1084,24 @@ const ListDetailPage = () => {
             <Camera className="h-4 w-4 shrink-0" aria-hidden />
             <span className="truncate font-semibold">
               {loadingSnapshot
-                ? "Cargando snapshot…"
-                : `Viendo snapshot${snapshotData?.label ? `: ${snapshotData.label}` : ""}`}
+                ? tx("Cargando snapshot…", "Loading snapshot…")
+                : `${tx("Viendo snapshot", "Viewing snapshot")}${snapshotData?.label ? `: ${snapshotData.label}` : ""}`}
             </span>
           </div>
           <Button size="sm" onClick={() => goToSnapshot(null)} className="shrink-0">
             <Eye className="h-3.5 w-3.5" aria-hidden />
-            Vista actual
+            {tx("Vista actual", "Current view")}
           </Button>
         </div>
       )}
 
       <FolderHeader
         title={list.name}
-        kindLabel={list.isOrdered ? "Carpeta" : "Lista"}
+        kindLabel={list.isOrdered ? tx("Carpeta", "Folder") : tx("Lista", "List")}
         color={list.color}
         cardCount={displayedCards.length}
         valueLabel={isMember || isAdmin ? folderTotalLabel : null}
-        shared={sharedWithMe ? { ownerName: access.ownerName, roleLabel: access.roleLabel } : null}
+        shared={sharedWithMe ? { ownerName: access.ownerName, roleLabel: roleLabelOf(access.role, lang, access.roleLabel) } : null}
         onBack={() => router.push("/lists")}
         view={currentView}
         views={views}
@@ -1116,7 +1131,7 @@ const ListDetailPage = () => {
             onCardClick={handleCardClick}
             onBack={() => router.push("/lists")}
             onExitTable={() => setTableView(false)}
-            exitLabel={list.isOrdered ? "Modo carpeta" : "Modo cuadrícula"}
+            exitLabel={list.isOrdered ? tx("Modo carpeta", "Folder mode") : tx("Modo cuadrícula", "Grid mode")}
             showTotal={isMember || isAdmin}
           />
         </div>

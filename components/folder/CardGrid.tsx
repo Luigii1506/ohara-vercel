@@ -7,6 +7,7 @@ import { GridCard, FolderDimensions } from "./types";
 import { convertForListDisplay } from "@/lib/lists/currency";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { CardStatusBadges } from "@/components/lists/folder-view/CardStatusBadges";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface CardGridProps {
   cards: GridCard[][];
@@ -99,6 +100,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
   exchangeRate,
   onRemoveBackcard,
 }) => {
+  const { tx } = useI18n();
   // Qué celda tiene su popover de "Opciones" abierto (una a la vez).
   const [openOptionsId, setOpenOptionsId] = useState<string | null>(null);
   // Precio de venta de la carpeta (si la página lo da): lib/lists/pricing.ts.
@@ -389,7 +391,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                 <button
                                   onClick={(e) => e.stopPropagation()}
                                   className="oh-press flex h-9 w-9 items-center justify-center rounded-full border border-oh-border bg-oh-raised/95 text-oh-ink shadow-oh-card backdrop-blur"
-                                  title="Opciones"
+                                  title={tx("Opciones", "Options")}
                                 >
                                   <MoreVertical className="h-4 w-4" />
                                 </button>
@@ -410,7 +412,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                     className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-oh-muted"
                                   >
                                     <DollarSign className="h-4 w-4" />
-                                    <span>Editar precio</span>
+                                    <span>{tx("Editar precio", "Edit price")}</span>
                                   </div>
                                 )}
                                 {onToggleSold && (
@@ -424,8 +426,8 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                     <Tag className="h-4 w-4" />
                                     <span>
                                       {cell.existing?.isSold
-                                        ? "Marcar como disponible"
-                                        : "Marcar como vendida"}
+                                        ? tx("Marcar como disponible", "Mark as available")
+                                        : tx("Marcar como vendida", "Mark as sold")}
                                     </span>
                                   </div>
                                 )}
@@ -443,8 +445,8 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                     <Check className="h-4 w-4" />
                                     <span>
                                       {cell.existing?.isMissing
-                                        ? "Marcar como conseguida"
-                                        : "Marcar como faltante"}
+                                        ? tx("Marcar como conseguida", "Mark as obtained")
+                                        : tx("Marcar como faltante", "Mark as missing")}
                                     </span>
                                   </div>
                                 )}
@@ -457,7 +459,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                     className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-oh-muted"
                                   >
                                     <ExternalLink className="h-4 w-4" />
-                                    <span>Ver en TCGplayer</span>
+                                    <span>{tx("Ver en TCGplayer", "View on TCGplayer")}</span>
                                   </a>
                                 )}
                                 {cell.existing?.consignor && onUnassignConsignor && (
@@ -467,10 +469,13 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                       setOpenOptionsId(null);
                                     }}
                                     className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-oh-muted"
-                                    title={`Quitar a ${cell.existing.consignor.name} de esta carta`}
+                                    title={tx(
+                                      `Quitar a ${cell.existing.consignor.name} de esta carta`,
+                                      `Remove ${cell.existing.consignor.name} from this card`
+                                    )}
                                   >
                                     <UserMinus className="h-4 w-4" />
-                                    <span>Quitar consignatario</span>
+                                    <span>{tx("Quitar consignatario", "Remove consignor")}</span>
                                   </div>
                                 )}
                                 <div className="my-1 border-t border-oh-border" />
@@ -493,10 +498,14 @@ export const CardGrid: React.FC<CardGridProps> = ({
                                       ? "cursor-not-allowed text-oh-faint"
                                       : "cursor-pointer text-oh-live hover:bg-oh-live-soft"
                                   )}
-                                  title={cardTapMode ? "Sal del modo de selección para eliminar cartas" : undefined}
+                                  title={
+                                    cardTapMode
+                                      ? tx("Sal del modo de selección para eliminar cartas", "Exit selection mode to delete cards")
+                                      : undefined
+                                  }
                                 >
                                   <Trash2 className="h-4 w-4" />
-                                  <span>Eliminar carta</span>
+                                  <span>{tx("Eliminar carta", "Delete card")}</span>
                                 </div>
                               </PopoverContent>
                             </Popover>
@@ -528,7 +537,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                       }
                     >
                       <img
-                        alt="Reverso de carta"
+                        alt={tx("Reverso de carta", "Card back")}
                         className="w-full h-full object-cover transition-opacity duration-300 opacity-80 hover:opacity-100"
                         loading="lazy"
                         src={cell.backcardImageUrl || "/assets/images/backcard.webp"}
@@ -547,8 +556,8 @@ export const CardGrid: React.FC<CardGridProps> = ({
                           className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-oh-live text-oh-bg opacity-0 shadow-oh-card transition-opacity duration-200 group-hover:opacity-100"
                           title={
                             cell.backcardImageUrl
-                              ? "Quitar sleeve"
-                              : "Quitar reverso de carta"
+                              ? tx("Quitar sleeve", "Remove sleeve")
+                              : tx("Quitar reverso de carta", "Remove card back")
                           }
                         >
                           <X className="h-4 w-4" />
@@ -610,7 +619,7 @@ export const CardGrid: React.FC<CardGridProps> = ({
                         <>
                           <Plus className="mx-auto mb-1 h-8 w-8 text-oh-ok" />
                           <div className="text-xs font-medium text-oh-ok">
-                            Colocar aquí
+                            {tx("Colocar aquí", "Place here")}
                           </div>
                         </>
                       ) : (

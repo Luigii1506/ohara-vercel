@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Sheet, Skeleton, useIsDesktop } from "@/components/oh";
 import { cn } from "@/lib/utils";
 import { toast } from "react-toastify";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 export interface Consignor {
   id: number;
@@ -35,6 +36,7 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
   trigger,
   disabled,
 }) => {
+  const { tx } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [consignors, setConsignors] = useState<Consignor[]>([]);
@@ -51,11 +53,11 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
       const data = await res.json();
       setConsignors(data.consignors ?? []);
     } catch {
-      toast.error("Error al cargar consignatarios");
+      toast.error(tx("Error al cargar consignatarios", "Couldn't load consignors"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tx]);
 
   const assign = useCallback(
     async (consignorId: number | null, consignor: Consignor | null) => {
@@ -69,22 +71,28 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error(err.error || "Error al asignar");
+          throw new Error(err.error || tx("Error al asignar", "Couldn't assign"));
         }
         toast.success(
           consignor
-            ? `${selectedListCardIds.length} carta(s) asignadas a ${consignor.name}`
-            : `${selectedListCardIds.length} carta(s) marcadas como tuyas`
+            ? tx(
+                `${selectedListCardIds.length} carta(s) asignadas a ${consignor.name}`,
+                `${selectedListCardIds.length} card(s) assigned to ${consignor.name}`
+              )
+            : tx(
+                `${selectedListCardIds.length} carta(s) marcadas como tuyas`,
+                `${selectedListCardIds.length} card(s) marked as yours`
+              )
         );
         onAssigned(consignor);
         setIsOpen(false);
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Error al asignar");
+        toast.error(error instanceof Error ? error.message : tx("Error al asignar", "Couldn't assign"));
       } finally {
         setBusy(false);
       }
     },
-    [listId, selectedListCardIds, onAssigned]
+    [listId, selectedListCardIds, onAssigned, tx]
   );
 
   const handleCreateAndAssign = useCallback(async () => {
@@ -105,16 +113,16 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
           await assign(data.consignor.id, data.consignor);
           return;
         }
-        throw new Error(data.error || "Error al crear consignatario");
+        throw new Error(data.error || tx("Error al crear consignatario", "Couldn't create consignor"));
       }
       setNewName("");
       setConsignors((prev) => [...prev, data.consignor].sort((a, b) => a.name.localeCompare(b.name)));
       await assign(data.consignor.id, data.consignor);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Error al crear consignatario");
+      toast.error(error instanceof Error ? error.message : tx("Error al crear consignatario", "Couldn't create consignor"));
       setBusy(false);
     }
-  }, [newName, assign]);
+  }, [newName, assign, tx]);
 
   const handleRename = useCallback(
     async (consignorId: number, e: React.MouseEvent | React.KeyboardEvent) => {
@@ -129,38 +137,46 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
           body: JSON.stringify({ name }),
         });
         const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body.error || "Error al renombrar");
+        if (!res.ok) throw new Error(body.error || tx("Error al renombrar", "Couldn't rename"));
         setConsignors((prev) =>
           prev
             .map((c) => (c.id === consignorId ? { ...c, name } : c))
             .sort((a, b) => a.name.localeCompare(b.name))
         );
         setEditingId(null);
-        toast.success("Renombrado");
+        toast.success(tx("Renombrado", "Renamed"));
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Error al renombrar");
+        toast.error(error instanceof Error ? error.message : tx("Error al renombrar", "Couldn't rename"));
       } finally {
         setBusy(false);
       }
     },
-    [editingName]
+    [editingName, tx]
   );
 
   const handleDelete = useCallback(async (consignorId: number, name: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!window.confirm(`¿Eliminar a "${name}"? Sus cartas quedarán sin asignar (vuelven a ser tuyas).`)) return;
+    if (
+      !window.confirm(
+        tx(
+          `¿Eliminar a "${name}"? Sus cartas quedarán sin asignar (vuelven a ser tuyas).`,
+          `Delete “${name}”? Their cards will be unassigned (they go back to being yours).`
+        )
+      )
+    )
+      return;
     setBusy(true);
     try {
       const res = await fetch(`/api/consignors/${consignorId}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Error al eliminar");
+      if (!res.ok) throw new Error(tx("Error al eliminar", "Couldn't delete"));
       setConsignors((prev) => prev.filter((c) => c.id !== consignorId));
-      toast.success("Consignatario eliminado");
+      toast.success(tx("Consignatario eliminado", "Consignor deleted"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Error al eliminar");
+      toast.error(error instanceof Error ? error.message : tx("Error al eliminar", "Couldn't delete"));
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [tx]);
 
   const handleOpenChange = (open: boolean) => {
     setIsOpen(open);
@@ -182,7 +198,7 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
         )}
       >
         <User className="h-4 w-4 text-oh-subtle" aria-hidden />
-        <span>Yo (quitar asignación)</span>
+        <span>{tx("Yo (quitar asignación)", "Me (remove assignment)")}</span>
       </button>
 
       <div className="my-1 border-t border-oh-border" />
@@ -196,7 +212,7 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
           </div>
         ) : consignors.length === 0 ? (
           <p className="block px-2.5 py-2 text-[13px] text-oh-subtle">
-            Aún no tienes consignatarios — crea uno abajo.
+            {tx("Aún no tienes consignatarios — crea uno abajo.", "You don't have any consignors yet — create one below.")}
           </p>
         ) : (
           consignors.map((c) =>
@@ -253,8 +269,8 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
                     "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-raised hover:text-oh-ink",
                     desktop && "opacity-0 focus:opacity-100 group-hover:opacity-100"
                   )}
-                  title="Renombrar"
-                  aria-label={`Renombrar a ${c.name}`}
+                  title={tx("Renombrar", "Rename")}
+                  aria-label={tx(`Renombrar a ${c.name}`, `Rename ${c.name}`)}
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden />
                 </button>
@@ -265,8 +281,8 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
                     "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live",
                     desktop && "opacity-0 focus:opacity-100 group-hover:opacity-100"
                   )}
-                  title="Eliminar"
-                  aria-label={`Eliminar a ${c.name}`}
+                  title={tx("Eliminar", "Delete")}
+                  aria-label={tx(`Eliminar a ${c.name}`, `Delete ${c.name}`)}
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
                 </button>
@@ -285,7 +301,7 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
           onKeyDown={(e) => {
             if (e.key === "Enter") handleCreateAndAssign();
           }}
-          placeholder="Nuevo consignatario…"
+          placeholder={tx("Nuevo consignatario…", "New consignor…")}
           className={INPUT}
           disabled={busy}
         />
@@ -294,8 +310,8 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
           onClick={handleCreateAndAssign}
           disabled={busy || !newName.trim()}
           className="oh-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-oh-primary text-oh-on-primary disabled:opacity-45"
-          title="Crear y asignar"
-          aria-label="Crear y asignar"
+          title={tx("Crear y asignar", "Create and assign")}
+          aria-label={tx("Crear y asignar", "Create and assign")}
         >
           {busy ? (
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -307,7 +323,7 @@ const ConsignorPicker: React.FC<ConsignorPickerProps> = ({
     </div>
   );
 
-  const title = `Asignar ${selectedListCardIds.length} carta(s) a…`;
+  const title = tx(`Asignar ${selectedListCardIds.length} carta(s) a…`, `Assign ${selectedListCardIds.length} card(s) to…`);
 
   if (!desktop) {
     return (

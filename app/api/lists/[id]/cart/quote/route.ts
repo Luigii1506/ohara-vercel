@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { CLAIMS_ADMIN_ONLY, ClaimError, claimsAllowedFor, hashGuestKey, type ClaimViewer } from "@/lib/lists/claims";
 import { quoteCart } from "@/lib/lists/checkout";
+import { langFromRequest } from "@/lib/i18n/server";
+import { buyerMessage } from "@/app/api/lists/buyerMessages";
 
 /**
  * POST { listCardIds } → el carrito en pesos: cuáles se pueden comprar (y por
@@ -14,6 +16,7 @@ import { quoteCart } from "@/lib/lists/checkout";
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+  const lang = langFromRequest(request);
   try {
     const listId = Number(params.id);
     if (!Number.isInteger(listId) || listId <= 0) throw new ClaimError("ID de carpeta inválido", 400);
@@ -32,8 +35,9 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     const quote = await quoteCart({ id: list.id, ownerRole: list.user?.role ?? null }, viewer, body.listCardIds);
     return NextResponse.json(quote, { headers: NO_STORE });
   } catch (error) {
-    if (error instanceof ClaimError) return NextResponse.json({ error: error.message }, { status: error.status, headers: NO_STORE });
+    if (error instanceof ClaimError)
+      return NextResponse.json({ error: buyerMessage(lang, error.message) }, { status: error.status, headers: NO_STORE });
     console.error("[list-cart] quote", error);
-    return NextResponse.json({ error: "Error del servidor" }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ error: buyerMessage(lang, "Error del servidor") }, { status: 500, headers: NO_STORE });
   }
 }

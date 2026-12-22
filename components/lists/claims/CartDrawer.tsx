@@ -5,6 +5,16 @@ import { AlertTriangle, Loader2, Lock, ShoppingCart, Trash2, X } from "lucide-re
 import { Button, EmptyState, Price, ResponsiveModal, Skeleton } from "@/components/oh";
 import type { CartQuote } from "@/lib/lists/checkoutTypes";
 import type { ListClaimsApi } from "./useListClaims";
+import { useI18n } from "@/components/i18n/I18nProvider";
+
+/** Por qué ya no se puede comprar (en inglés; el español lo manda el servidor en `line.blocked`). */
+const BLOCKED_EN: Record<string, string> = {
+  held: "someone else is paying for it",
+  sold: "it already sold",
+  reserved: "it's reserved",
+  missing: "it's not available",
+  gone: "it's no longer in the folder",
+};
 
 const mxnAmount = (value: number) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", minimumFractionDigits: 2 }).format(value);
@@ -34,6 +44,7 @@ export function CartDrawer({
   cardInfo: (listCardId: number) => CartCardInfo | null;
   onOpenCard?: (listCardId: number) => void;
 }) {
+  const { tx, lang } = useI18n();
   const [quote, setQuote] = useState<CartQuote | null>(null);
   const [loading, setLoading] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -67,7 +78,7 @@ export function CartDrawer({
         setQuoteError(null);
       }
     } catch (error) {
-      if (mySeq === seq.current) setQuoteError(error instanceof Error ? error.message : "No se pudo calcular el total");
+      if (mySeq === seq.current) setQuoteError(error instanceof Error ? error.message : tx("No se pudo calcular el total", "Couldn't calculate the total"));
     } finally {
       if (mySeq === seq.current) setLoading(false);
     }
@@ -102,17 +113,17 @@ export function CartDrawer({
       {quote?.totalMxn != null ? (
         <div className="flex flex-col gap-1">
           <Line
-            label={`${quote.count} carta${quote.count === 1 ? "" : "s"}`}
+            label={tx(`${quote.count} carta${quote.count === 1 ? "" : "s"}`, `${quote.count} card${quote.count === 1 ? "" : "s"}`)}
             value={mxn(quote.subtotalMxn ?? 0)}
             hint={quote.subtotalUsd > 0 ? usd(quote.subtotalUsd) : undefined}
           />
-          {quote.feeMxn ? <Line label="Comisión de pago" value={mxn(quote.feeMxn)} /> : null}
+          {quote.feeMxn ? <Line label={tx("Comisión de pago", "Payment fee")} value={mxn(quote.feeMxn)} /> : null}
           <div className="flex items-end justify-between gap-3 pt-1">
             <span className="flex flex-col">
-              <span className="text-sm font-semibold text-oh-ink">Total</span>
+              <span className="text-sm font-semibold text-oh-ink">{tx("Total", "Total")}</span>
               {quote.rate ? (
                 <span className="text-xs text-oh-subtle">
-                  Dólar hoy: <span className="font-oh-mono tabular-nums">{mxn(quote.rate)}</span>
+                  {tx("Dólar hoy:", "Dollar today:")} <span className="font-oh-mono tabular-nums">{mxn(quote.rate)}</span>
                 </span>
               ) : null}
             </span>
@@ -124,12 +135,14 @@ export function CartDrawer({
         </div>
       ) : loading ? (
         <div className="flex h-12 items-center justify-center text-sm text-oh-subtle">
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> Calculando total…
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> {tx("Calculando total…", "Calculating total…")}
         </div>
       ) : quoteError ? (
         <p className="text-center text-sm font-semibold text-oh-live">{quoteError}</p>
       ) : quote && !blockedIds.length ? (
-        <p className="text-center text-sm text-oh-subtle">Alguna carta no tiene precio: pregúntale al vendedor.</p>
+        <p className="text-center text-sm text-oh-subtle">
+          {tx("Alguna carta no tiene precio: pregúntale al vendedor.", "A card has no price: ask the seller.")}
+        </p>
       ) : null}
 
       <Button
@@ -146,16 +159,19 @@ export function CartDrawer({
         )}
         {quote?.totalMxn != null ? (
           <>
-            Pagar ahora <span className="font-oh-mono tabular-nums">{mxn(quote.totalMxn)}</span>
+            {tx("Pagar ahora", "Pay now")} <span className="font-oh-mono tabular-nums">{mxn(quote.totalMxn)}</span>
           </>
         ) : (
-          "Pagar ahora"
+          tx("Pagar ahora", "Pay now")
         )}
       </Button>
       <p className="text-center text-xs leading-relaxed text-oh-subtle">
         {!name.trim() && quote?.canPay
-          ? "Escribe tu nombre para pagar."
-          : "Tarjeta o saldo de Mercado Pago · Te las guardamos mientras pagas; si te sales, regresan aquí"}
+          ? tx("Escribe tu nombre para pagar.", "Enter your name to pay.")
+          : tx(
+              "Tarjeta o saldo de Mercado Pago · Te las guardamos mientras pagas; si te sales, regresan aquí",
+              "Card or Mercado Pago balance · We hold them while you pay; if you leave, they come back here"
+            )}
       </p>
       {claims.error ? <p className="text-center text-sm font-semibold text-oh-live">{claims.error}</p> : null}
     </div>
@@ -167,8 +183,8 @@ export function CartDrawer({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title="Mi carrito"
-      description="Se paga al momento. Las cartas no se guardan hasta que pagas."
+      title={tx("Mi carrito", "My cart")}
+      description={tx("Se paga al momento. Las cartas no se guardan hasta que pagas.", "You pay right away. Cards aren't held until you pay.")}
       footer={footer}
       size="md"
       fullOnMobile
@@ -178,16 +194,23 @@ export function CartDrawer({
           <div className="flex items-start gap-3 rounded-oh-card bg-oh-warn-soft p-3.5 text-oh-warn">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
             <span className="flex flex-1 flex-col gap-1 text-sm leading-relaxed text-oh-ink">
-              <b className="font-semibold text-oh-warn">Tu pago no se completó</b>
-              <span>
-                No se te cobró nada. Tus cartas regresaron a tu carrito: si siguen libres, toca <b>Pagar ahora</b> para
-                intentar otra vez (puedes usar otra tarjeta o tu saldo de Mercado Pago).
-              </span>
+              <b className="font-semibold text-oh-warn">{tx("Tu pago no se completó", "Your payment didn't go through")}</b>
+              {lang === "en" ? (
+                <span>
+                  You weren&apos;t charged. Your cards are back in your cart: if they&apos;re still available, tap{" "}
+                  <b>Pay now</b> to try again (you can use another card or your Mercado Pago balance).
+                </span>
+              ) : (
+                <span>
+                  No se te cobró nada. Tus cartas regresaron a tu carrito: si siguen libres, toca <b>Pagar ahora</b> para
+                  intentar otra vez (puedes usar otra tarjeta o tu saldo de Mercado Pago).
+                </span>
+              )}
             </span>
             <button
               type="button"
               onClick={claims.clearPaymentNotice}
-              aria-label="Cerrar aviso"
+              aria-label={tx("Cerrar aviso", "Dismiss notice")}
               className="oh-press -mr-1 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full hover:bg-oh-surface/60"
             >
               <X className="h-4 w-4" aria-hidden />
@@ -197,11 +220,17 @@ export function CartDrawer({
         {!cart.length ? (
           <EmptyState
             icon={<ShoppingCart className="h-6 w-6" aria-hidden />}
-            title="Tu carrito está vacío"
+            title={tx("Tu carrito está vacío", "Your cart is empty")}
             description={
-              <>
-                Abre una carta de la carpeta y toca <b className="text-oh-ink">Agregar al carrito</b>.
-              </>
+              lang === "en" ? (
+                <>
+                  Open a card from the folder and tap <b className="text-oh-ink">Add to cart</b>.
+                </>
+              ) : (
+                <>
+                  Abre una carta de la carpeta y toca <b className="text-oh-ink">Agregar al carrito</b>.
+                </>
+              )
             }
             className="py-10"
           />
@@ -212,8 +241,13 @@ export function CartDrawer({
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-oh-warn" aria-hidden />
                 <div className="flex flex-1 flex-col gap-2">
                   <span className="text-sm text-oh-ink">
-                    {blockedIds.length === 1 ? "Una carta ya no se puede comprar." : `${blockedIds.length} cartas ya no se pueden comprar.`}{" "}
-                    Quítalas para pagar el resto.
+                    {blockedIds.length === 1
+                      ? tx("Una carta ya no se puede comprar.", "One card can no longer be bought.")
+                      : tx(
+                          `${blockedIds.length} cartas ya no se pueden comprar.`,
+                          `${blockedIds.length} cards can no longer be bought.`
+                        )}{" "}
+                    {tx("Quítalas para pagar el resto.", "Remove them to pay for the rest.")}
                   </span>
                   <Button
                     variant="secondary"
@@ -221,7 +255,7 @@ export function CartDrawer({
                     onClick={() => blockedIds.forEach((id) => claims.removeFromCart(id))}
                     className="self-start"
                   >
-                    Quitarlas
+                    {tx("Quitarlas", "Remove them")}
                   </Button>
                 </div>
               </div>
@@ -231,7 +265,7 @@ export function CartDrawer({
               {cart.map((listCardId, index) => {
                 const info = cardInfo(listCardId);
                 const line = lineOf(listCardId);
-                const title = info?.name ?? line?.name ?? "Carta";
+                const title = info?.name ?? line?.name ?? tx("Carta", "Card");
                 const code = info?.code ?? line?.code ?? "";
                 const src = info?.src ?? line?.src ?? "";
                 return (
@@ -242,7 +276,7 @@ export function CartDrawer({
                     }`}
                     style={{ "--i": index } as React.CSSProperties}
                   >
-                    <button type="button" onClick={() => onOpenCard?.(listCardId)} className="oh-press shrink-0" title="Ver carta">
+                    <button type="button" onClick={() => onOpenCard?.(listCardId)} className="oh-press shrink-0" title={tx("Ver carta", "View card")}>
                       {src ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -261,19 +295,22 @@ export function CartDrawer({
                         <div className="flex min-w-0 flex-col">
                           <span className="whitespace-nowrap font-oh-mono text-xs tabular-nums text-oh-subtle">
                             {code}
-                            {info?.page ? ` · pág. ${info.page}` : ""}
+                            {info?.page ? ` · ${tx("pág.", "pg.")} ${info.page}` : ""}
                           </span>
                           {line?.blocked ? (
-                            <span className="text-xs font-semibold leading-tight text-oh-warn">Ya no: {line.blocked}</span>
+                            <span className="text-xs font-semibold leading-tight text-oh-warn">
+                              {tx("Ya no:", "Not anymore:")}{" "}
+                              {lang === "en" ? BLOCKED_EN[line.status] ?? line.blocked : line.blocked}
+                            </span>
                           ) : line?.status === "mine" ? (
-                            <span className="text-xs font-semibold leading-tight text-oh-ok">Ya la estás pagando</span>
+                            <span className="text-xs font-semibold leading-tight text-oh-ok">{tx("Ya la estás pagando", "You're already paying for it")}</span>
                           ) : null}
                         </div>
                         <span className={`flex shrink-0 flex-col items-end whitespace-nowrap ${line?.blocked ? "opacity-50" : ""}`}>
                           {line ? (
                             <>
                               <Price className="text-sm">
-                                {line.mxn != null ? mxn(line.mxn) : line.price != null ? usd(line.price) : "Sin precio"}
+                                {line.mxn != null ? mxn(line.mxn) : line.price != null ? usd(line.price) : tx("Sin precio", "No price")}
                               </Price>
                               {line.mxn != null && line.price != null && (line.currency ?? "USD").toUpperCase() === "USD" ? (
                                 <span className="font-oh-mono text-[11px] tabular-nums text-oh-subtle">{usd(line.price)}</span>
@@ -287,8 +324,8 @@ export function CartDrawer({
                     </div>
                     <button
                       type="button"
-                      aria-label="Quitar del carrito"
-                      title="Quitar del carrito"
+                      aria-label={tx("Quitar del carrito", "Remove from cart")}
+                      title={tx("Quitar del carrito", "Remove from cart")}
                       onClick={() => claims.removeFromCart(listCardId)}
                       className="oh-press -mr-1 -mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live"
                     >
@@ -304,29 +341,30 @@ export function CartDrawer({
               onClick={claims.clearCart}
               className="oh-press -ml-2 flex h-10 items-center gap-1.5 self-start rounded-oh-control px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live"
             >
-              <Trash2 className="h-4 w-4" aria-hidden /> Vaciar carrito
+              <Trash2 className="h-4 w-4" aria-hidden /> {tx("Vaciar carrito", "Empty cart")}
             </button>
 
             <div className="flex flex-col gap-3 rounded-oh-card border border-oh-border bg-oh-muted/60 p-3.5">
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-oh-ink">
-                Tu nombre o usuario del stream
+                {tx("Tu nombre o usuario del stream", "Your name or stream username")}
                 <input
                   value={name}
                   maxLength={40}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Ej. luffy_23"
+                  placeholder={tx("Ej. luffy_23", "e.g. luffy_23")}
                   className={INPUT}
                 />
               </label>
               <label className="flex flex-col gap-1.5 text-sm font-semibold text-oh-ink">
                 <span>
-                  WhatsApp o usuario de Palmstreet <span className="font-normal text-oh-subtle">(opcional)</span>
+                  {tx("WhatsApp o usuario de Palmstreet", "WhatsApp or Palmstreet username")}{" "}
+                  <span className="font-normal text-oh-subtle">{tx("(opcional)", "(optional)")}</span>
                 </span>
                 <input
                   value={contact}
                   maxLength={80}
                   onChange={(event) => setContact(event.target.value)}
-                  placeholder="Para coordinar el envío"
+                  placeholder={tx("Para coordinar el envío", "To coordinate shipping")}
                   className={INPUT}
                 />
               </label>

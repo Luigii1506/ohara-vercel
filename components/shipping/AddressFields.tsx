@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { fieldCls } from "@/components/shop/kit";
 import { EmailInput, PhoneInput, StreetInputs } from "./BuyerInputs";
 import { cityOf, matchState, MX_STATE_NAMES } from "@/lib/shipping/states";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Campos de una dirección de envío en México. El C.P. trae el estado y la
@@ -67,6 +68,7 @@ export function AddressFields({
   /** Formularios del comprador: avisa el error de un campo al salir de él (undefined = ya está bien). */
   onFieldError?: (key: keyof AddressDraft, message: string | undefined) => void;
 }) {
+  const { tx } = useI18n();
   const [colonias, setColonias] = useState<string[]>([]);
   const [lookup, setLookup] = useState<"idle" | "loading" | "found" | "none">("idle");
   const [manualColonia, setManualColonia] = useState(false);
@@ -129,18 +131,24 @@ export function AddressFields({
 
   return (
     <div className={grid}>
-      <Field look={look} label="Nombre completo de quien recibe" error={errors?.recipientName} hint={lock("recipientName")} wide>
+      <Field
+        look={look}
+        label={tx("Nombre completo de quien recibe", "Full name of the person receiving it")}
+        error={errors?.recipientName}
+        hint={lock("recipientName")}
+        wide
+      >
         <input
           disabled={Boolean(lock("recipientName"))}
           value={value.recipientName}
           onChange={(e) => set("recipientName", e.target.value)}
           maxLength={60}
           autoComplete="name"
-          placeholder="Como aparece en su identificación"
+          placeholder={tx("Como aparece en su identificación", "As it appears on their ID")}
           className={inputCls(errors?.recipientName)}
         />
       </Field>
-      <Field look={look} label="Teléfono (10 dígitos)" error={errors?.phone} hint={lock("phone")}>
+      <Field look={look} label={tx("Teléfono (10 dígitos)", "Phone (10 digits)")} error={errors?.phone} hint={lock("phone")}>
         {pub ? (
           <PhoneInput
             value={value.phone}
@@ -161,7 +169,11 @@ export function AddressFields({
         />
         )}
       </Field>
-      <Field look={look} label={emailRequired ? "Correo" : "Correo (opcional)"} error={errors?.email}>
+      <Field
+        look={look}
+        label={emailRequired ? tx("Correo", "Email") : tx("Correo (opcional)", "Email (optional)")}
+        error={errors?.email}
+      >
         {pub ? (
           <EmailInput
             value={value.email}
@@ -177,16 +189,22 @@ export function AddressFields({
           type="email"
           inputMode="email"
           autoComplete="email"
-          placeholder={emailRequired ? "tucorreo@gmail.com" : "para avisos de la paquetería"}
+          placeholder={emailRequired ? "tucorreo@gmail.com" : tx("para avisos de la paquetería", "for carrier updates")}
           className={inputCls(errors?.email)}
         />
         )}
       </Field>
       <Field
         look={look}
-        label="Código postal"
+        label={tx("Código postal", "ZIP code")}
         error={errors?.postalCode}
-        hint={lookup === "loading" ? "Buscando colonias…" : lookup === "none" ? "No encontramos ese C.P.: escribe tu colonia." : undefined}
+        hint={
+          lookup === "loading"
+            ? tx("Buscando colonias…", "Looking up neighborhoods…")
+            : lookup === "none"
+              ? tx("No encontramos ese C.P.: escribe tu colonia.", "We couldn't find that ZIP code: enter your neighborhood (colonia).")
+              : undefined
+        }
       >
         <div className="relative">
           <input
@@ -194,7 +212,7 @@ export function AddressFields({
             onChange={(e) => set("postalCode", e.target.value.replace(/\D/g, "").slice(0, 5))}
             inputMode="numeric"
             autoComplete="postal-code"
-            placeholder="5 dígitos"
+            placeholder={tx("5 dígitos", "5 digits")}
             className={inputCls(errors?.postalCode)}
           />
           {lookup === "loading" ? (
@@ -202,7 +220,7 @@ export function AddressFields({
           ) : null}
         </div>
       </Field>
-      <Field look={look} label="Colonia" error={errors?.colonia} hint={lock("colonia")}>
+      <Field look={look} label={tx("Colonia", "Neighborhood (colonia)")} error={errors?.colonia} hint={lock("colonia")}>
         {colonias.length && !manualColonia ? (
           <SelectBox pub={pub}>
           <select
@@ -216,18 +234,20 @@ export function AddressFields({
             }}
             className={pub ? cn(inputCls(errors?.colonia), "appearance-none pr-11") : inputCls(errors?.colonia)}
           >
-            <option value="">Elige tu colonia</option>
+            <option value="">{tx("Elige tu colonia", "Pick your neighborhood (colonia)")}</option>
             {colonias.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
             ))}
-            {officialOnly ? null : <option value={OTHER}>Otra colonia (escribirla)</option>}
+            {officialOnly ? null : <option value={OTHER}>{tx("Otra colonia (escribirla)", "Other neighborhood (type it)")}</option>}
           </select>
           </SelectBox>
         ) : null}
         {colonias.length && !manualColonia && officialOnly ? (
-          <span className={pub ? "block px-1 text-[13px] text-oh-subtle" : "mt-1 block text-xs text-slate-500"}>¿No aparece tu colonia? Revisa tu código postal.</span>
+          <span className={pub ? "block px-1 text-[13px] text-oh-subtle" : "mt-1 block text-xs text-slate-500"}>
+            {tx("¿No aparece tu colonia? Revisa tu código postal.", "Don't see your neighborhood? Check your ZIP code.")}
+          </span>
         ) : null}
         {colonias.length && !manualColonia ? null : (
           <div className="flex flex-col gap-1">
@@ -235,7 +255,7 @@ export function AddressFields({
               disabled={Boolean(lock("colonia"))}
               value={value.colonia}
               onChange={(e) => set("colonia", e.target.value)}
-              placeholder="Escríbela completa"
+              placeholder={tx("Escríbela completa", "Type the full name")}
               className={inputCls(errors?.colonia)}
             />
             {colonias.length && !officialOnly ? (
@@ -248,7 +268,7 @@ export function AddressFields({
                     : "self-start text-xs font-semibold text-sky-700 hover:underline [[data-studio]_&]:text-st-info-ink"
                 }
               >
-                Elegir de la lista
+                {tx("Elegir de la lista", "Pick from the list")}
               </button>
             ) : null}
           </div>
@@ -268,10 +288,10 @@ export function AddressFields({
         )
       ) : (
         <>
-          <Field look={look} label="Estado" error={errors?.state} hint={lock("state")}>
+          <Field look={look} label={tx("Estado", "State")} error={errors?.state} hint={lock("state")}>
             <input disabled={Boolean(lock("state"))} value={value.state} onChange={(e) => set("state", e.target.value)} autoComplete="address-level1" className={inputCls(errors?.state)} />
           </Field>
-          <Field look={look} label="Ciudad o municipio" error={errors?.city} hint={lock("city")}>
+          <Field look={look} label={tx("Ciudad o municipio", "City")} error={errors?.city} hint={lock("city")}>
             <input disabled={Boolean(lock("city"))} value={value.city} onChange={(e) => set("city", e.target.value)} autoComplete="address-level2" className={inputCls(errors?.city)} />
           </Field>
         </>
@@ -279,7 +299,7 @@ export function AddressFields({
       {pub && !lock("street") ? (
         <StreetInputs value={value.street} onChange={(street) => set("street", street)} error={errors?.street} onError={(m) => onFieldError?.("street", m)} />
       ) : (
-      <Field look={look} label="Calle y número" error={errors?.street} hint={lock("street")} wide>
+      <Field look={look} label={tx("Calle y número", "Street and number")} error={errors?.street} hint={lock("street")} wide>
         <input
           disabled={Boolean(lock("street"))}
           value={value.street}
@@ -290,15 +310,31 @@ export function AddressFields({
         />
       </Field>
       )}
-      <Field look={look} label="Número interior (opcional)" error={errors?.interior} hint={lock("interior") ?? "Solo el interior: «21», «Depto 4». No repitas la calle."}>
-        <input disabled={Boolean(lock("interior"))} value={value.interior} onChange={(e) => set("interior", e.target.value)} placeholder="Depto, edificio…" className={inputCls(errors?.interior)} />
+      <Field
+        look={look}
+        label={tx("Número interior (opcional)", "Apt or unit (optional)")}
+        error={errors?.interior}
+        hint={lock("interior") ?? tx("Solo el interior: «21», «Depto 4». No repitas la calle.", "Just the unit: “21”, “Apt 4”. Don't repeat the street.")}
+      >
+        <input
+          disabled={Boolean(lock("interior"))}
+          value={value.interior}
+          onChange={(e) => set("interior", e.target.value)}
+          placeholder={tx("Depto, edificio…", "Apt, building…")}
+          className={inputCls(errors?.interior)}
+        />
       </Field>
-      <Field look={look} label="Entre calles y referencias (opcional)" error={errors?.references} hint={lock("references")}>
+      <Field
+        look={look}
+        label={tx("Entre calles y referencias (opcional)", "Cross streets and delivery notes (optional)")}
+        error={errors?.references}
+        hint={lock("references")}
+      >
         <input
           disabled={Boolean(lock("references"))}
           value={value.references}
           onChange={(e) => set("references", e.target.value)}
-          placeholder="Casa azul, entre X y Y"
+          placeholder={tx("Casa azul, entre X y Y", "Blue house, between X and Y")}
           className={inputCls(errors?.references)}
         />
       </Field>
@@ -341,13 +377,14 @@ function SelectBox({ pub, children }: { pub: boolean; children: React.ReactNode 
 
 /** Estado y ciudad que salen del C.P. (catálogo de Correos): se ven, no se escriben. Antes del C.P., cómo se llenan. */
 function PlaceFromCp({ pub, state, city, ready, error }: { pub: boolean; state: string; city: string; ready: boolean; error?: string }) {
+  const { tx } = useI18n();
   const text = ready ? [city, state].filter(Boolean).join(", ") : "";
   return (
     <Field
       look={pub ? "public" : "studio"}
-      label="Ciudad y estado"
+      label={tx("Ciudad y estado", "City and state")}
       error={error}
-      hint={ready ? "Salen solos de tu código postal." : undefined}
+      hint={ready ? tx("Salen solos de tu código postal.", "Filled in automatically from your ZIP code.") : undefined}
       wide
     >
       <div
@@ -363,7 +400,9 @@ function PlaceFromCp({ pub, state, city, ready, error }: { pub: boolean; state: 
             <span className={pub ? "truncate font-semibold text-oh-ink" : "truncate font-medium text-zinc-800"}>{text}</span>
           </>
         ) : (
-          <span className={pub ? "text-oh-faint" : "text-zinc-400"}>Escribe tu código postal y se llenan solos</span>
+          <span className={pub ? "text-oh-faint" : "text-zinc-400"}>
+            {tx("Escribe tu código postal y se llenan solos", "Enter your ZIP code and they fill in automatically")}
+          </span>
         )}
       </div>
     </Field>
@@ -384,6 +423,7 @@ function PlacePicker({
   errors?: AddressFieldErrors;
   onChange: (next: { state: string; city: string }) => void;
 }) {
+  const { tx } = useI18n();
   const look: AddressLook = pub ? "public" : "studio";
   const selected = matchState(state);
   const [places, setPlaces] = useState<{ state: string; list: string[] } | null>(null);
@@ -405,7 +445,12 @@ function PlacePicker({
 
   return (
     <>
-      <Field look={look} label="Estado" error={errors?.state} hint="No encontramos tu C.P.: elígelo de la lista.">
+      <Field
+        look={look}
+        label={tx("Estado", "State")}
+        error={errors?.state}
+        hint={tx("No encontramos tu C.P.: elígelo de la lista.", "We couldn't find your ZIP code: pick it from the list.")}
+      >
         <SelectBox pub={pub}>
           <select
             value={selected ?? ""}
@@ -413,7 +458,7 @@ function PlacePicker({
             autoComplete="address-level1"
             className={cn(selectCls, errors?.state && pub && "border-oh-live")}
           >
-            <option value="">Elige tu estado</option>
+            <option value="">{tx("Elige tu estado", "Pick your state")}</option>
             {MX_STATE_NAMES.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -422,10 +467,10 @@ function PlacePicker({
           </select>
         </SelectBox>
       </Field>
-      <Field look={look} label="Ciudad o municipio" error={errors?.city}>
+      <Field look={look} label={tx("Ciudad o municipio", "City")} error={errors?.city}>
         {!selected ? (
           <div className={pub ? cn(fieldCls, "flex items-center bg-oh-muted text-oh-faint") : "rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-400"}>
-            Primero elige tu estado
+            {tx("Primero elige tu estado", "Pick your state first")}
           </div>
         ) : list?.length ? (
           <SelectBox pub={pub}>
@@ -435,7 +480,7 @@ function PlacePicker({
               autoComplete="address-level2"
               className={cn(selectCls, errors?.city && pub && "border-oh-live")}
             >
-              <option value="">Elige tu ciudad o municipio</option>
+              <option value="">{tx("Elige tu ciudad o municipio", "Pick your city")}</option>
               {list.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -448,13 +493,13 @@ function PlacePicker({
             value={city}
             onChange={(e) => onChange({ state: selected, city: e.target.value })}
             autoComplete="address-level2"
-            placeholder="Escríbela completa"
+            placeholder={tx("Escríbela completa", "Type the full name")}
             className={pub ? publicInputCls(errors?.city) : studioInputCls(errors?.city)}
           />
         ) : (
           <div className={pub ? cn(fieldCls, "flex items-center gap-2 bg-oh-muted text-oh-faint") : "flex items-center gap-2 px-3 py-2 text-sm text-zinc-400"}>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            Cargando ciudades…
+            {tx("Cargando ciudades…", "Loading cities…")}
           </div>
         )}
       </Field>
@@ -498,6 +543,7 @@ export function AddressSummary({
   /** Aspecto: "studio" (por defecto) o "public" (Noir & Oro). */
   look?: AddressLook;
 }) {
+  const { tx } = useI18n();
   if (look === "public") {
     return (
       <div className={cn("flex flex-col gap-1 text-[15px] leading-relaxed text-oh-ink", className)}>
@@ -508,10 +554,11 @@ export function AddressSummary({
         </span>
         <span>
           {address.street}
-          {address.interior ? `, Int. ${address.interior}` : ""}
+          {address.interior ? tx(`, Int. ${address.interior}`, `, Unit ${address.interior}`) : ""}
         </span>
         <span>
-          {address.colonia ? `Col. ${address.colonia}, ` : ""}C.P. <span className="font-oh-mono tabular-nums">{address.postalCode}</span>
+          {address.colonia ? `Col. ${address.colonia}, ` : ""}
+          {tx("C.P.", "ZIP")} <span className="font-oh-mono tabular-nums">{address.postalCode}</span>
         </span>
         <span>
           {address.city}, {address.state}

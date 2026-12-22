@@ -11,11 +11,27 @@ import {
   cardsLabel,
   useSheetInfo,
 } from "./ProxySelectedList";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 const STEPS = [
-  { title: "Elige cartas", text: "Haz clic en una carta del catálogo para sumarla, o pega la lista de tu mazo." },
-  { title: "Elige el arte", text: "Toca una carta de tu hoja para ver todas sus versiones." },
-  { title: "Ajusta y descarga", text: "Mueve las cartas para tu impresora y descarga el PDF listo para recortar." },
+  {
+    title: "Elige cartas",
+    titleEn: "Pick cards",
+    text: "Haz clic en una carta del catálogo para sumarla, o pega la lista de tu mazo.",
+    textEn: "Click a card in the catalog to add it, or paste your deck list.",
+  },
+  {
+    title: "Elige el arte",
+    titleEn: "Choose the art",
+    text: "Toca una carta de tu hoja para ver todas sus versiones.",
+    textEn: "Tap a card in your sheet to see all its versions.",
+  },
+  {
+    title: "Ajusta y descarga",
+    titleEn: "Adjust and download",
+    text: "Mueve las cartas para tu impresora y descarga el PDF listo para recortar.",
+    textEn: "Move the cards to fit your printer and download the PDF ready to cut.",
+  },
 ];
 
 /**
@@ -50,9 +66,10 @@ export function ProxySelectedPanel({
 }) {
   const empty = proxies.length === 0;
   const { sheetsLabel } = useSheetInfo();
+  const { tx, lang } = useI18n();
   return (
     <aside
-      aria-label="Tu hoja de proxies"
+      aria-label={tx("Tu hoja de proxies", "Your proxy sheet")}
       className={cn(
         "h-full w-[340px] shrink-0 flex-col border-l border-oh-border bg-oh-surface lg:w-[380px] xl:w-[400px]",
         className,
@@ -60,14 +77,14 @@ export function ProxySelectedPanel({
     >
       <div className="flex shrink-0 flex-col gap-4 border-b border-oh-border px-6 pb-5 pt-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-[22px] font-bold leading-tight text-oh-heading">Tu hoja</h2>
+          <h2 className="text-[22px] font-bold leading-tight text-oh-heading">{tx("Tu hoja", "Your sheet")}</h2>
           <Button variant="secondary" size="sm" onClick={onPasteList}>
             <ClipboardPaste className="h-4 w-4" aria-hidden />
-            Pegar lista
+            {tx("Pegar lista", "Paste list")}
           </Button>
         </div>
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] font-medium text-oh-subtle">Idioma de impresión</span>
+          <span className="text-[13px] font-medium text-oh-subtle">{tx("Idioma de impresión", "Card language")}</span>
           <PrintLanguageSegmented value={printLanguage} onChange={onPrintLanguageChange} full />
         </div>
       </div>
@@ -82,8 +99,8 @@ export function ProxySelectedPanel({
                   {i + 1}
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5 pt-0.5">
-                  <span className="text-[15px] font-semibold text-oh-heading">{step.title}</span>
-                  <span className="text-[13px] leading-snug text-oh-subtle">{step.text}</span>
+                  <span className="text-[15px] font-semibold text-oh-heading">{tx(step.title, step.titleEn)}</span>
+                  <span className="text-[13px] leading-snug text-oh-subtle">{tx(step.text, step.textEn)}</span>
                 </span>
               </li>
             ))}
@@ -108,23 +125,25 @@ export function ProxySelectedPanel({
         <dl className="flex items-center justify-between gap-3 text-sm">
           <div className="flex flex-col">
             <dt className="text-xs text-oh-subtle">Total</dt>
-            <dd className="font-bold tabular-nums text-oh-ink">{cardsLabel(totalCards)}</dd>
+            <dd className="font-bold tabular-nums text-oh-ink">{cardsLabel(totalCards, lang)}</dd>
           </div>
           <div className="flex flex-col items-end">
-            <dt className="text-xs text-oh-subtle">Se imprimen en</dt>
+            <dt className="text-xs text-oh-subtle">{tx("Se imprimen en", "Prints on")}</dt>
             <dd className="font-bold tabular-nums text-oh-ink">{sheetsLabel(totalCards)}</dd>
           </div>
         </dl>
         <Button size="lg" block onClick={onGenerate} disabled={empty}>
           <Printer className="h-[18px] w-[18px]" aria-hidden />
-          Imprimir / PDF
+          {tx("Imprimir / PDF", "Print / PDF")}
         </Button>
         {empty ? (
-          <p className="text-center text-[13px] text-oh-subtle">Agrega al menos una carta para generar el PDF.</p>
+          <p className="text-center text-[13px] text-oh-subtle">
+            {tx("Agrega al menos una carta para generar el PDF.", "Add at least one card to create the PDF.")}
+          </p>
         ) : (
           <Button variant="ghost" size="sm" onClick={onClear} className="self-center text-oh-subtle">
             <RotateCcw className="h-4 w-4" aria-hidden />
-            Vaciar la hoja
+            {tx("Vaciar la hoja", "Clear the sheet")}
           </Button>
         )}
       </div>

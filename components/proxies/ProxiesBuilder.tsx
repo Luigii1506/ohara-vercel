@@ -87,7 +87,7 @@ const ProxiesBuilder = ({
   initialData,
   initialFilters,
 }: ProxiesBuilderProps) => {
-  const { t } = useI18n();
+  const { t, tx, lang, locale } = useI18n();
   const { region } = useRegion();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const groupRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -744,11 +744,14 @@ const ProxiesBuilder = ({
           <PageBand
             maxWidth="max-w-none"
             title="Proxies"
-            description="Elige cartas o pega tu mazo, escoge el arte y ajusta la hoja a tu impresora."
+            description={tx(
+              "Elige cartas o pega tu mazo, escoge el arte y ajusta la hoja a tu impresora.",
+              "Pick cards or paste your deck, choose the art, and fit the sheet to your printer.",
+            )}
             meta={
               <span className="flex items-center gap-2">
                 {isBusy ? <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-gold" aria-hidden /> : null}
-                {t("proxies.cardsFound", { count: totalResults?.toLocaleString() ?? "0" })}
+                {t("proxies.cardsFound", { count: totalResults?.toLocaleString(locale) ?? "0" })}
               </span>
             }
           >
@@ -758,7 +761,7 @@ const ProxiesBuilder = ({
                 <PrintLanguageSegmented value={printLanguage} onChange={setPrintLanguage} onBar />
                 <Button variant="onBarSecondary" size="sm" onClick={() => setIsImportOpen(true)}>
                   <ClipboardPaste className="h-4 w-4" aria-hidden />
-                  Pegar lista
+                  {tx("Pegar lista", "Paste list")}
                 </Button>
               </div>
             )}
@@ -771,13 +774,13 @@ const ProxiesBuilder = ({
                 value={search}
                 onChange={setSearch}
                 debounceMs={400}
-                placeholder="Busca la carta que quieres imprimir"
+                placeholder={tx("Busca la carta que quieres imprimir", "Search for the card you want to print")}
                 count={activeCount}
                 onOpenFilters={() => setIsFilterDrawerOpen(true)}
-                filtersLabel="Más filtros"
+                filtersLabel={tx("Más filtros", "More filters")}
                 sort={
                   <SortButton
-                    options={[{ value: "default", label: "Colección" }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
+                    options={[{ value: "default", label: tx("Colección", "Collection") }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
                     value={selectedSort || "default"}
                     defaultValue="default"
                     onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
@@ -810,12 +813,15 @@ const ProxiesBuilder = ({
               {!isLoading && filteredCards.length === 0 && (
                 <EmptyState
                   icon={<SearchX className="h-6 w-6" aria-hidden />}
-                  title="Ninguna carta coincide"
-                  description="Prueba con otra búsqueda o quita algunos filtros."
+                  title={tx("Ninguna carta coincide", "No cards match")}
+                  description={tx(
+                    "Prueba con otra búsqueda o quita algunos filtros.",
+                    "Try another search or remove some filters.",
+                  )}
                   action={
                     activeCount > 0 ? (
                       <Button variant="secondary" onClick={clearFilters}>
-                        Quitar filtros
+                        {tx("Quitar filtros", "Clear filters")}
                       </Button>
                     ) : undefined
                   }
@@ -956,7 +962,7 @@ const ProxiesBuilder = ({
             <button
               type="button"
               onClick={() => setIsProxiesDrawerOpen(true)}
-              aria-label={`Ver tus ${cardsLabel(totalCards)}`}
+              aria-label={tx(`Ver tus ${cardsLabel(totalCards)}`, `View your ${cardsLabel(totalCards, "en")}`)}
               className="oh-press flex min-h-[48px] min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
             >
               <span className="flex min-w-0 flex-col">
@@ -964,7 +970,7 @@ const ProxiesBuilder = ({
                   key={totalCards}
                   className="font-oh-mono text-[15px] font-semibold tabular-nums leading-tight animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none"
                 >
-                  {cardsLabel(totalCards)}
+                  {cardsLabel(totalCards, lang)}
                 </span>
                 <span className="truncate text-xs leading-tight opacity-75">
                   {sheetsLabel(totalCards)}
@@ -978,7 +984,7 @@ const ProxiesBuilder = ({
               className="oh-press flex h-12 shrink-0 items-center gap-2 rounded-xl bg-oh-on-primary px-4 text-[15px] font-semibold text-oh-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
             >
               <Printer className="h-[18px] w-[18px]" aria-hidden />
-              Imprimir
+              {tx("Imprimir", "Print")}
             </button>
           </div>
         </div>
@@ -1038,7 +1044,7 @@ const ProxiesBuilder = ({
           onTouchEnd={() => setShowLargeImage(false)}
         >
           <div className="flex w-full max-w-3xl flex-col items-center gap-4">
-            <span className="text-sm font-medium text-white/75">Haz clic para cerrar</span>
+            <span className="text-sm font-medium text-white/75">{tx("Haz clic para cerrar", "Click to close")}</span>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={selectedFullCard.src}

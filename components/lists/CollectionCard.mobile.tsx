@@ -9,6 +9,7 @@ import {
   useCollectionCardModel,
   type CollectionCardProps,
 } from "@/components/lists/CollectionCard.shared";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Celular: fila de ancho completo. Toda la tarjeta abre la carpeta; ⋯ (44 px) abre la hoja de acciones.
@@ -16,6 +17,7 @@ import {
 export function CollectionCardMobile(props: CollectionCardProps) {
   const { list, onView, index = 0 } = props;
   const model = useCollectionCardModel(props);
+  const { tx } = useI18n();
 
   return (
     <div className="oh-rise" style={{ "--i": index } as React.CSSProperties}>
@@ -24,7 +26,7 @@ export function CollectionCardMobile(props: CollectionCardProps) {
         <button
           type="button"
           onClick={() => onView(list)}
-          aria-label={`Abrir ${list.name}`}
+          aria-label={tx(`Abrir ${list.name}`, `Open ${list.name}`)}
           className="absolute inset-0 rounded-oh-card outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
         />
         <FolderSwatch color={list.color} className="pointer-events-none relative" />
@@ -33,7 +35,7 @@ export function CollectionCardMobile(props: CollectionCardProps) {
           <h3 className="truncate text-base font-semibold leading-tight text-oh-ink">{list.name}</h3>
           <p className="flex min-w-0 items-baseline gap-1.5 text-[13px] text-oh-subtle">
             <span className="shrink-0">
-              <span className="font-oh-mono tabular-nums">{model.cardCount}</span> cartas
+              <span className="font-oh-mono tabular-nums">{model.cardCount}</span> {tx("cartas", "cards")}
             </span>
             {model.value ? (
               <>
@@ -48,11 +50,11 @@ export function CollectionCardMobile(props: CollectionCardProps) {
             <Badge className="h-5 shrink-0 px-2 text-[11px]">{model.purposeLabel}</Badge>
             {!list.isPublic ? (
               <Badge className="h-5 shrink-0 px-2 text-[11px]">
-                <VisibilityBadgeIcon isPublic={false} /> Privada
+                <VisibilityBadgeIcon isPublic={false} /> {tx("Privada", "Private")}
               </Badge>
             ) : null}
             {model.sharedBy ? (
-              <SharedByLine owner={model.sharedBy} roleLabel={list.access?.roleLabel} className="text-xs" />
+              <SharedByLine owner={model.sharedBy} roleLabel={model.roleLabel} className="text-xs" />
             ) : null}
           </div>
         </div>
@@ -62,7 +64,7 @@ export function CollectionCardMobile(props: CollectionCardProps) {
             title={list.name}
             items={model.items}
             trigger={
-              <IconButton aria-label="Más opciones" tone="ghost">
+              <IconButton aria-label={tx("Más opciones", "More options")} tone="ghost">
                 <MoreHorizontal className="h-5 w-5" />
               </IconButton>
             }

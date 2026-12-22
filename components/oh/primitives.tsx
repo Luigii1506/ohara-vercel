@@ -4,6 +4,7 @@ import { forwardRef } from "react";
 import Link from "next/link";
 import { ArrowLeft, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Piezas básicas del Tema Ohara (docs/diseno.md). Misma forma en celular y escritorio: solo cambian de tamaño.
@@ -184,6 +185,7 @@ export const SearchField = forwardRef<
   HTMLInputElement,
   React.InputHTMLAttributes<HTMLInputElement> & { onClear?: () => void; trailing?: React.ReactNode; wrapperClassName?: string }
 >(function SearchField({ onClear, trailing, wrapperClassName, className, value, ...props }, ref) {
+  const { tx } = useI18n();
   return (
     <label
       className={cn(
@@ -206,7 +208,7 @@ export const SearchField = forwardRef<
         <button
           type="button"
           onClick={onClear}
-          aria-label="Borrar búsqueda"
+          aria-label={tx("Borrar búsqueda", "Clear search")}
           className="oh-press flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-oh-subtle hover:bg-oh-muted hover:text-oh-ink"
         >
           <X className="h-4 w-4" aria-hidden />

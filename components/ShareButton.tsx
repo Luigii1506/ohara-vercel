@@ -2,6 +2,7 @@
 
 import { Share2 } from "lucide-react";
 import { useState } from "react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 interface ShareButtonProps {
   title: string;
@@ -16,6 +17,7 @@ export function ShareButton({
   url,
   className = "",
 }: ShareButtonProps) {
+  const { tx } = useI18n();
   const [isSupported, setIsSupported] = useState(true);
 
   const handleShare = async () => {
@@ -26,7 +28,7 @@ export function ShareButton({
         await navigator.clipboard.writeText(
           `${title}\n${text}\n${url || window.location.href}`
         );
-        alert("Enlace copiado al portapapeles!");
+        alert(tx("Enlace copiado al portapapeles!", "Link copied to clipboard!"));
       } catch (error) {
         console.error("Error copying to clipboard:", error);
       }
@@ -57,10 +59,10 @@ export function ShareButton({
     <button
       onClick={handleShare}
       className={`inline-flex items-center gap-2 ${className}`}
-      title={isSupported ? "Compartir" : "Copiar enlace"}
+      title={isSupported ? tx("Compartir", "Share") : tx("Copiar enlace", "Copy link")}
     >
       <Share2 size={20} />
-      {isSupported ? "Compartir" : "Copiar enlace"}
+      {isSupported ? tx("Compartir", "Share") : tx("Copiar enlace", "Copy link")}
     </button>
   );
 }

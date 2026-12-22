@@ -25,6 +25,7 @@ import SpecialIcon from "./Icons/SpecialIcon";
 import RangedIcons from "./Icons/RangedIcons";
 import WisdomIcons from "./Icons/WisdomIcons";
 import StrikeIcon from "./Icons/StrikeIcon";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 export interface Option {
   value: string;
@@ -54,8 +55,8 @@ export default function MultiSelect({
   options,
   selected,
   setSelected,
-  buttonLabel = "Select",
-  searchPlaceholder = "Search...",
+  buttonLabel: buttonLabelProp,
+  searchPlaceholder: searchPlaceholderProp,
   displaySelectedAs,
   isColor = false,
   isSearchable = false,
@@ -64,6 +65,9 @@ export default function MultiSelect({
   isFullWidth = false,
   isDisabled = false,
 }: MultiSelectProps): JSX.Element {
+  const { tx } = useI18n();
+  const buttonLabel = buttonLabelProp ?? tx("Elegir", "Select");
+  const searchPlaceholder = searchPlaceholderProp ?? tx("Buscar…", "Search...");
   const [open, setOpen] = React.useState<boolean>(false);
   const [searchValue, setSearchValue] = React.useState("");
   const searchInputRef = React.useRef<HTMLInputElement>(null);
@@ -317,7 +321,7 @@ export default function MultiSelect({
           } border-b border-oh-border bg-oh-muted/50`}
         >
           <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-oh-subtle">
-            Seleccionados{" "}
+            {tx("Seleccionados", "Selected")}{" "}
             <span className="font-oh-mono tabular-nums">({selected.length})</span>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -351,7 +355,7 @@ export default function MultiSelect({
 
       <CommandList>
         <CommandEmpty className="py-6 text-center text-sm text-oh-subtle">
-          No se encontró ningún resultado.
+          {tx("No se encontró ningún resultado.", "No results found.")}
         </CommandEmpty>
         <CommandGroup className="max-h-[300px] overflow-auto p-1.5 text-oh-ink">
           {filteredOptions?.map((option: Option) => {
@@ -452,7 +456,7 @@ export default function MultiSelect({
         e.stopPropagation();
         setSelected([]);
       }}
-      aria-label="Quitar selección"
+      aria-label={tx("Quitar selección", "Clear selection")}
       className="-ml-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-200 hover:bg-oh-gold/25"
     >
       <X size={15} className="text-oh-gold-ink" />

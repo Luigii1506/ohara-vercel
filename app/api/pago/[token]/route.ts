@@ -2,6 +2,8 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { getPublicCheckout, syncCheckoutFromMercadoPago } from "@/lib/lists/checkout";
+import { langFromRequest } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/lang";
 
 /**
  * GET → estado del link de pago (público, por token). Con `?sync=1` (al
@@ -11,6 +13,7 @@ import { getPublicCheckout, syncCheckoutFromMercadoPago } from "@/lib/lists/chec
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function GET(request: NextRequest, { params }: { params: { token: string } }) {
+  const lang = langFromRequest(request);
   try {
     const url = request.nextUrl;
     if (url.searchParams.get("sync") === "1") {
@@ -21,10 +24,10 @@ export async function GET(request: NextRequest, { params }: { params: { token: s
       }
     }
     const checkout = await getPublicCheckout(params.token);
-    if (!checkout) return NextResponse.json({ error: "Ese link de pago no existe" }, { status: 404, headers: NO_STORE });
+    if (!checkout) return NextResponse.json({ error: tx(lang, "Ese link de pago no existe", "That payment link doesn't exist") }, { status: 404, headers: NO_STORE });
     return NextResponse.json(checkout, { headers: NO_STORE });
   } catch (error) {
     console.error("[pago] get", error);
-    return NextResponse.json({ error: "Error del servidor" }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ error: tx(lang, "Error del servidor", "Server error") }, { status: 500, headers: NO_STORE });
   }
 }

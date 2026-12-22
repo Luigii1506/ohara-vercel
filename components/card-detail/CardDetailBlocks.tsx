@@ -161,7 +161,7 @@ export function CardEffectText({
   size?: "sm" | "md";
   className?: string;
 }) {
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
   const [showSpanishText, setShowSpanishText] = useState(false);
   const hasTexts = (card?.texts?.length ?? 0) > 0;
   const hasEffects = (card?.effects?.length ?? 0) > 0;
@@ -231,7 +231,7 @@ export function CardEffectText({
                       checked={showSpanishText}
                       onCheckedChange={setShowSpanishText}
                       disabled={!hasSpanishText}
-                      aria-label="Toggle Spanish card text"
+                      aria-label={tx("Ver el texto de la carta en español", "Toggle Spanish card text")}
                     />
                     <span
                       className={cn(
@@ -245,8 +245,8 @@ export function CardEffectText({
                 </TooltipTrigger>
                 <TooltipContent side="top" className="font-oh-sans">
                   {hasSpanishText
-                    ? "Cambiar entre texto original y traduccion en espanol"
-                    : "Esta carta aun no tiene traduccion en espanol"}
+                    ? tx("Cambiar entre texto original y traduccion en espanol", "Switch between the original text and the Spanish translation")
+                    : tx("Esta carta aun no tiene traduccion en espanol", "This card doesn't have a Spanish translation yet")}
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
@@ -284,7 +284,7 @@ export function CardEffectText({
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <div className="flex flex-col gap-0.5">
             <span className="text-[11px] font-bold uppercase tracking-[0.14em]">
-              Aviso
+              {tx("Aviso", "Notice")}
             </span>
             <p className="text-[13px] leading-relaxed">{card.disclaimer}</p>
           </div>

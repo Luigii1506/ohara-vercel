@@ -8,7 +8,11 @@ import { formatBerries } from "@/lib/berries/rules";
 export async function post<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<T> {
   const res = await fetch("/api/perfil", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((json as { error?: string }).error || "Algo falló. Intenta otra vez.");
+  if (!res.ok) {
+    // El idioma de la página (lo pone I18nProvider en <html lang>): esta función no es un componente.
+    const en = typeof document !== "undefined" && document.documentElement.lang === "en";
+    throw new Error((json as { error?: string }).error || (en ? "Something went wrong. Please try again." : "Algo falló. Intenta otra vez."));
+  }
   return json as T;
 }
 

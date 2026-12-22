@@ -8,6 +8,7 @@ import {
   type CutGuides,
   type SheetLayout,
 } from "@/lib/print/proxyLayout";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 export type PreviewCard = { key: string; src: string; name: string } | null;
 
@@ -33,6 +34,7 @@ export function SheetPreview({
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const { tx } = useI18n();
   const { page, grid } = layout;
   const segments = cutGuideSegments(layout, guides);
 
@@ -89,7 +91,10 @@ export function SheetPreview({
       ref={svgRef}
       viewBox={`0 0 ${page.width} ${page.height}`}
       role="img"
-      aria-label="Vista previa de la hoja. Arrastra las cartas o usa las flechas del teclado para moverlas."
+      aria-label={tx(
+        "Vista previa de la hoja. Arrastra las cartas o usa las flechas del teclado para moverlas.",
+        "Sheet preview. Drag the cards or use the arrow keys to move them.",
+      )}
       tabIndex={0}
       onKeyDown={onKeyDown}
       className={cn(

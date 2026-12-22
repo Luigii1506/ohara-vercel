@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ClaimCardState, ClaimsView, OwnerClaimOp } from "@/lib/lists/claims";
 import type { CartQuote } from "@/lib/lists/checkoutTypes";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import type { Lang } from "@/lib/i18n/lang";
 
 /**
  * Venta de una carpeta desde el navegador (ya no hay apartados: solo carrito).
@@ -111,6 +113,7 @@ function adoptRecoveryKey(): boolean {
 }
 
 export function useListClaims(listId: number | null) {
+  const { tx } = useI18n();
   const [view, setView] = useState<ClaimsView | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -257,14 +260,14 @@ export function useListClaims(listId: number | null) {
         if (json?.view) setView(json.view);
         return true;
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Algo salió mal");
+        setError(e instanceof Error ? e.message : tx("Algo salió mal", "Something went wrong"));
         void refresh(); // lo que haya cambiado mientras (alguien la compró primero)
         return false;
       } finally {
         setBusy(null);
       }
     },
-    [refresh]
+    [refresh, tx]
   );
 
   const setProfile = useCallback((next: ClaimProfile) => {
@@ -412,12 +415,28 @@ export function claimBadgeOf(state: ClaimCardState | undefined, inCart = false):
   return null;
 }
 
+/** Lo que dice cada etiqueta de `claimBadgeOf` en inglés (la etiqueta en español es la llave). */
+const CLAIM_LABEL_EN: Record<string, string> = {
+  Tuya: "Yours",
+  "En revisión": "In review",
+  Pagando: "Paying",
+  "Vendiéndose": "Selling",
+  Reservada: "Reserved",
+  "No disponible": "Unavailable",
+  "En tu carrito": "In your cart",
+};
+
+/** La etiqueta de la insignia en el idioma de la página. */
+export function claimLabelText(label: string, lang: Lang): string {
+  return lang === "en" ? CLAIM_LABEL_EN[label] ?? label : label;
+}
+
 /** "3 h 20 min", "12 min": cuánto le queda a un carrito en pago. */
-export function timeLeft(expiresAt: string | null | undefined, now = Date.now()): string | null {
+export function timeLeft(expiresAt: string | null | undefined, now = Date.now(), lang: Lang = "es"): string | null {
   if (!expiresAt) return null;
   const ms = new Date(expiresAt).getTime() - now;
   if (!Number.isFinite(ms)) return null;
-  if (ms <= 0) return "vencido";
+  if (ms <= 0) return lang === "en" ? "expired" : "vencido";
   const min = Math.ceil(ms / 60_000);
   if (min < 60) return `${min} min`;
   const h = Math.floor(min / 60);

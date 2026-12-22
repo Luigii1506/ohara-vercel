@@ -5,6 +5,8 @@ import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import prisma from "@/lib/prisma";
 import { berryStatement, hasAddress, palmstreetAccounts } from "@/lib/berries";
 import { listRewards, redemptionsOf } from "@/lib/berries/rewards";
+import { tx } from "@/lib/i18n/lang";
+import { langFromRequest } from "@/lib/i18n/server";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -12,7 +14,7 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * /canje — la tienda de Berries. Público: los premios. Con sesión: además mi saldo, si ya vinculé Palmstreet,
  * si ya tengo dirección y mis canjes. Canjear = POST /api/perfil { op: "redeem" }.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const rewards = (await listRewards()).map(({ redeemed: _r, active: _a, sortOrder: _s, ...reward }) => reward);
     const auth = await getAuthenticatedUser();
@@ -41,6 +43,9 @@ export async function GET() {
     );
   } catch (error) {
     console.error("[canje]", error);
-    return NextResponse.json({ error: "No pudimos cargar los premios" }, { status: 500, headers: NO_STORE });
+    return NextResponse.json(
+      { error: tx(langFromRequest(request), "No pudimos cargar los premios", "We couldn't load the rewards") },
+      { status: 500, headers: NO_STORE },
+    );
   }
 }

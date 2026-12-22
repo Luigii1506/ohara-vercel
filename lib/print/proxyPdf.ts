@@ -7,6 +7,7 @@ import {
   PAPERS,
   type ProxyPrintSettings,
 } from "@/lib/print/proxyLayout";
+import { localeOf, tx, type Lang } from "@/lib/i18n/lang";
 
 /**
  * PDF de verdad, en milímetros exactos (jsPDF, se carga solo al generar). Antes se imprimía la página web y el
@@ -42,7 +43,15 @@ function drawGuides(pdf: JsPdf, settings: ProxyPrintSettings) {
   for (const s of segments) pdf.line(s.x1, s.y1, s.x2, s.y2);
 }
 
-function drawMissing(pdf: JsPdf, x: number, y: number, width: number, height: number, card: PdfSlotCard) {
+function drawMissing(
+  pdf: JsPdf,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  card: PdfSlotCard,
+  lang: Lang,
+) {
   pdf.setFillColor(244, 246, 249);
   pdf.setDrawColor(190, 196, 206);
   pdf.setLineWidth(0.3);
@@ -56,7 +65,7 @@ function drawMissing(pdf: JsPdf, x: number, y: number, width: number, height: nu
   pdf.setFontSize(8);
   pdf.setTextColor(110, 116, 128);
   pdf.text(card.code, x + width / 2, y + height / 2 + 6, { align: "center" });
-  pdf.text("No se pudo cargar la imagen", x + width / 2, y + height - 6, { align: "center" });
+  pdf.text(tx(lang, "No se pudo cargar la imagen", "Couldn't load the image"), x + width / 2, y + height - 6, { align: "center" });
 }
 
 /** Todas las copias en orden, 9 (o 6) por hoja, con la posición, espacio y escala de la persona. */
@@ -64,6 +73,7 @@ export async function buildProxyPdf(
   slots: PdfSlotCard[],
   images: Map<string, string | null>,
   settings: ProxyPrintSettings,
+  lang: Lang = "es",
 ): Promise<Blob> {
   const pdf = await newPdf(settings);
   const layout = computeSheetLayout(settings);
@@ -80,7 +90,7 @@ export async function buildProxyPdf(
         // El alias hace que el PDF guarde cada imagen UNA vez aunque haya 4 copias.
         pdf.addImage(data, "JPEG", rect.x, rect.y, rect.width, rect.height, card.imageKey, "FAST");
       } else {
-        drawMissing(pdf, rect.x, rect.y, rect.width, rect.height, card);
+        drawMissing(pdf, rect.x, rect.y, rect.width, rect.height, card, lang);
       }
     });
     drawGuides(pdf, settings);
@@ -93,12 +103,14 @@ export async function buildProxyPdf(
  * Hoja de prueba: los recuadros de las cartas donde van a caer, reglas desde cada orilla (para ver cuánto NO
  * imprime tu impresora) y una regla de 50 mm para revisar la escala. Se imprime en papel normal.
  */
-export async function buildCalibrationPdf(settings: ProxyPrintSettings): Promise<Blob> {
+export async function buildCalibrationPdf(settings: ProxyPrintSettings, lang: Lang = "es"): Promise<Blob> {
   const pdf = await newPdf(settings);
   const layout = computeSheetLayout(settings);
   const { page } = layout;
   const cardSize = CARD_SIZES[settings.cardSize];
-  pdf.setProperties({ title: "Hoja de prueba · Proxies Ohara TCG", creator: "oharatcg.com" });
+  const t = (es: string, en: string) => tx(lang, es, en);
+  const mm = (value: number) => formatMm(value, localeOf(lang));
+  pdf.setProperties({ title: t("Hoja de prueba · Proxies Ohara TCG", "Test sheet · Ohara TCG Proxies"), creator: "oharatcg.com" });
 
   // Recuadros de las cartas.
   pdf.setDrawColor(16, 38, 66);
@@ -147,25 +159,42 @@ export async function buildCalibrationPdf(settings: ProxyPrintSettings): Promise
   pdf.setTextColor(16, 38, 66);
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(8.5);
-  pdf.text("Hoja de prueba", left, y);
+  pdf.text(t("Hoja de prueba", "Test sheet"), left, y);
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(6.5);
   pdf.setTextColor(32, 37, 45);
-  const lines = [
-    `Cada recuadro debe medir ${cardSize.width} x ${cardSize.height} mm.`,
-    "Si mide distinto, corrige la escala.",
-    "",
-    "Reglas rojas de las orillas: el primer",
-    "número que SÍ se ve es lo que tu",
-    "impresora deja sin imprimir.",
-    "Mueve las cartas para que nada",
-    "quede en esa zona.",
-    "",
-    `Margen: arriba ${formatMm(layout.margins.top)}, abajo ${formatMm(layout.margins.bottom)}`,
-    `izq. ${formatMm(layout.margins.left)}, der. ${formatMm(layout.margins.right)}`,
-    "",
-    "Imprime a «Tamaño real» / 100 %.",
-  ];
+  const lines =
+    lang === "en"
+      ? [
+          `Each box should measure ${cardSize.width} x ${cardSize.height} mm.`,
+          "If it measures differently, fix the scale.",
+          "",
+          "Red rulers on the edges: the first",
+          "number you CAN see is how much your",
+          "printer leaves unprinted.",
+          "Move the cards so nothing",
+          "lands in that area.",
+          "",
+          `Margin: top ${mm(layout.margins.top)}, bottom ${mm(layout.margins.bottom)}`,
+          `left ${mm(layout.margins.left)}, right ${mm(layout.margins.right)}`,
+          "",
+          "Print at \u201cActual size\u201d / 100%.",
+        ]
+      : [
+          `Cada recuadro debe medir ${cardSize.width} x ${cardSize.height} mm.`,
+          "Si mide distinto, corrige la escala.",
+          "",
+          "Reglas rojas de las orillas: el primer",
+          "número que SÍ se ve es lo que tu",
+          "impresora deja sin imprimir.",
+          "Mueve las cartas para que nada",
+          "quede en esa zona.",
+          "",
+          `Margen: arriba ${mm(layout.margins.top)}, abajo ${mm(layout.margins.bottom)}`,
+          `izq. ${mm(layout.margins.left)}, der. ${mm(layout.margins.right)}`,
+          "",
+          "Imprime a «Tamaño real» / 100 %.",
+        ];
   lines.forEach((line) => {
     y += 4.2;
     if (line) pdf.text(line, left, y);

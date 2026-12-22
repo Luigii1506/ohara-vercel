@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useUser } from "@/app/context/UserContext";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import {
   DEFAULT_LIST_PRICING,
   ListPricingFields,
@@ -55,6 +56,13 @@ import {
   type ListPurpose,
 } from "@/lib/lists/purpose";
 
+const LIST_PURPOSE_LABELS_EN: Record<ListPurpose, string> = {
+  GENERAL: "General",
+  PERSONAL_COLLECTION: "Collection",
+  INVENTORY: "For sale",
+  WISHLIST: "General",
+};
+
 interface UserList {
   id: number;
   name: string;
@@ -86,6 +94,9 @@ const EditListPage = () => {
   const params = (useParams() ?? {}) as Record<string, string>;
   const router = useRouter();
   const { role } = useUser();
+  const { tx, lang, locale } = useI18n();
+  const purposeLabel = (purpose: ListPurpose) =>
+    lang === "en" ? LIST_PURPOSE_LABELS_EN[purpose] : LIST_PURPOSE_LABELS[purpose];
   const listId = params.id as string;
   const isAdmin = role === "ADMIN";
 
@@ -137,12 +148,12 @@ const EditListPage = () => {
           mpAccount: data.list.mpAccount ?? null,
         });
       } else {
-        toast.error("Error al cargar la lista");
+        toast.error(tx("Error al cargar la lista", "Couldn't load the folder"));
         router.push("/lists");
       }
     } catch (error) {
       console.error("Error fetching list:", error);
-      toast.error("Error al cargar la lista");
+      toast.error(tx("Error al cargar la lista", "Couldn't load the folder"));
       router.push("/lists");
     } finally {
       setLoading(false);
@@ -186,11 +197,11 @@ const EditListPage = () => {
     e.preventDefault();
 
     if (!formData.name.trim()) {
-      toast.error("El nombre de la lista es requerido");
+      toast.error(tx("El nombre de la lista es requerido", "The folder name is required"));
       return;
     }
 
-    const pricingProblem = isAdmin ? pricingError(pricing) : null;
+    const pricingProblem = isAdmin ? pricingError(pricing, lang) : null;
     if (pricingProblem) {
       toast.error(pricingProblem);
       return;
@@ -207,48 +218,48 @@ const EditListPage = () => {
       });
 
       if (response.ok) {
-        toast.success("Lista actualizada exitosamente");
+        toast.success(tx("Lista actualizada exitosamente", "Folder updated"));
         router.push(`/lists/${listId}`);
       } else {
         const error = await response.json();
-        toast.error(error.error || "Error al actualizar la lista");
+        toast.error(error.error || tx("Error al actualizar la lista", "Couldn't update the folder"));
       }
     } catch (error) {
       console.error("Error updating list:", error);
-      toast.error("Error al actualizar la lista");
+      toast.error(tx("Error al actualizar la lista", "Couldn't update the folder"));
     } finally {
       setSaving(false);
     }
   };
 
   const colorOptions = [
-    { value: "#3b82f6", label: "Azul" },
-    { value: "#10b981", label: "Verde" },
-    { value: "#f59e0b", label: "Amarillo" },
-    { value: "#ef4444", label: "Rojo" },
-    { value: "#8b5cf6", label: "Morado" },
-    { value: "#06b6d4", label: "Cian" },
-    { value: "#f97316", label: "Naranja" },
-    { value: "#ec4899", label: "Rosa" },
-    { value: "#64748b", label: "Gris" },
-    { value: "#059669", label: "Esmeralda" },
-    { value: "#dc2626", label: "Rojo Oscuro" },
-    { value: "#7c3aed", label: "Violeta" },
+    { value: "#3b82f6", label: tx("Azul", "Blue") },
+    { value: "#10b981", label: tx("Verde", "Green") },
+    { value: "#f59e0b", label: tx("Amarillo", "Yellow") },
+    { value: "#ef4444", label: tx("Rojo", "Red") },
+    { value: "#8b5cf6", label: tx("Morado", "Purple") },
+    { value: "#06b6d4", label: tx("Cian", "Cyan") },
+    { value: "#f97316", label: tx("Naranja", "Orange") },
+    { value: "#ec4899", label: tx("Rosa", "Pink") },
+    { value: "#64748b", label: tx("Gris", "Gray") },
+    { value: "#059669", label: tx("Esmeralda", "Emerald") },
+    { value: "#dc2626", label: tx("Rojo Oscuro", "Dark Red") },
+    { value: "#7c3aed", label: tx("Violeta", "Violet") },
   ];
 
   const getListTypeConfig = () => {
     if (list?.isOrdered) {
       return {
         icon: <Layout className="h-4 w-4" aria-hidden />,
-        label: "Carpeta",
-        description: "Cartas organizadas en páginas con posiciones específicas",
+        label: tx("Carpeta", "Folder"),
+        description: tx("Cartas organizadas en páginas con posiciones específicas", "Cards arranged in pages with set positions"),
       };
     }
 
     return {
       icon: <List className="h-4 w-4" aria-hidden />,
-      label: "Lista",
-      description: "Lista flexible sin orden específico",
+      label: tx("Lista", "List"),
+      description: tx("Lista flexible sin orden específico", "Flexible list with no set order"),
     };
   };
 
@@ -272,11 +283,11 @@ const EditListPage = () => {
       <div className="flex h-full w-full items-center justify-center bg-oh-bg p-4">
         <EmptyState
           icon={<AlertCircle className="h-6 w-6" aria-hidden />}
-          title="Lista no encontrada"
-          description="La lista que buscas no existe o no tienes permisos para editarla."
+          title={tx("Lista no encontrada", "Folder not found")}
+          description={tx("La lista que buscas no existe o no tienes permisos para editarla.", "This folder doesn't exist or you don't have permission to edit it.")}
           action={
             <Link href="/lists">
-              <Button>Volver a las listas</Button>
+              <Button>{tx("Volver a las listas", "Back to folders")}</Button>
             </Link>
           }
         />
@@ -289,11 +300,11 @@ const EditListPage = () => {
       <div className="flex h-full w-full items-center justify-center bg-oh-bg p-4">
         <EmptyState
           icon={<Lock className="h-6 w-6" aria-hidden />}
-          title="No se puede editar"
-          description="La colección no se puede modificar."
+          title={tx("No se puede editar", "Can't be edited")}
+          description={tx("La colección no se puede modificar.", "The collection can't be changed.")}
           action={
             <Link href={`/lists/${listId}`}>
-              <Button>Volver a la lista</Button>
+              <Button>{tx("Volver a la lista", "Back to folder")}</Button>
             </Link>
           }
         />
@@ -306,26 +317,26 @@ const EditListPage = () => {
   const saveLabel = saving ? (
     <>
       <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
-      Guardando...
+      {tx("Guardando...", "Saving...")}
     </>
   ) : (
     <>
       <Save className="mr-2 h-4 w-4" aria-hidden />
-      Guardar Cambios
+      {tx("Guardar Cambios", "Save Changes")}
     </>
   );
 
   const stats = (
     <dl className="grid grid-cols-2 gap-2">
-      <Stat label="Cartas totales" value={list._count.cards} />
+      <Stat label={tx("Cartas totales", "Total cards")} value={list._count.cards} />
       {list.isOrdered && (
         <>
-          <Stat label="Páginas" value={list.totalPages} />
-          <Stat label="Configuración" value={`${list.maxRows}×${list.maxColumns}`} />
+          <Stat label={tx("Páginas", "Pages")} value={list.totalPages} />
+          <Stat label={tx("Configuración", "Layout")} value={`${list.maxRows}×${list.maxColumns}`} />
         </>
       )}
-      <Stat label="Fecha creación" value={new Date(list.createdAt).toLocaleDateString("es-ES")} small />
-      <Stat label="Última actualización" value={new Date(list.updatedAt).toLocaleDateString("es-ES")} small />
+      <Stat label={tx("Fecha creación", "Created")} value={new Date(list.createdAt).toLocaleDateString(lang === "en" ? locale : "es-ES")} small />
+      <Stat label={tx("Última actualización", "Last updated")} value={new Date(list.updatedAt).toLocaleDateString(lang === "en" ? locale : "es-ES")} small />
     </dl>
   );
 
@@ -334,23 +345,23 @@ const EditListPage = () => {
       <form id="edit-list-form" onSubmit={handleSubmit} className="flex min-h-full flex-1 flex-col">
         <div className="mx-auto w-full max-w-5xl flex-1 px-4 pb-6 pt-4 md:px-8 md:pb-12 md:pt-8">
           {/* Migas (escritorio) */}
-          <nav aria-label="Ruta" className="mb-5 hidden items-center gap-1.5 text-sm text-oh-subtle md:flex">
+          <nav aria-label={tx("Ruta", "Breadcrumb")} className="mb-5 hidden items-center gap-1.5 text-sm text-oh-subtle md:flex">
             <Link href="/lists" className="flex items-center gap-1 hover:text-oh-ink">
               <Home className="h-4 w-4" aria-hidden />
-              <span>Listas</span>
+              <span>{tx("Listas", "Folders")}</span>
             </Link>
             <ChevronRightBreadcrumb className="h-4 w-4 text-oh-faint" aria-hidden />
             <Link href={`/lists/${listId}`} className="max-w-[18rem] truncate hover:text-oh-ink">
               {list.name}
             </Link>
             <ChevronRightBreadcrumb className="h-4 w-4 text-oh-faint" aria-hidden />
-            <span className="font-medium text-oh-ink">Editar</span>
+            <span className="font-medium text-oh-ink">{tx("Editar", "Edit")}</span>
           </nav>
 
           {/* Encabezado */}
           <header className="oh-rise flex items-start gap-3 md:items-end md:justify-between">
-            <Link href={`/lists/${listId}`} className="md:hidden" aria-label="Volver">
-              <IconButton aria-label="Volver" tone="ghost" tabIndex={-1}>
+            <Link href={`/lists/${listId}`} className="md:hidden" aria-label={tx("Volver", "Back")}>
+              <IconButton aria-label={tx("Volver", "Back")} tone="ghost" tabIndex={-1}>
                 <ArrowLeft className="h-5 w-5" aria-hidden />
               </IconButton>
             </Link>
@@ -363,7 +374,7 @@ const EditListPage = () => {
                 />
                 <Eyebrow className="truncate">{list.name}</Eyebrow>
               </div>
-              <DisplayTitle className="text-[30px] md:text-5xl">Editar Carpeta</DisplayTitle>
+              <DisplayTitle className="text-[30px] md:text-5xl">{tx("Editar Carpeta", "Edit Folder")}</DisplayTitle>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge tone="neutral">
                   {typeConfig.icon}
@@ -371,26 +382,31 @@ const EditListPage = () => {
                 </Badge>
                 <Badge tone="gold">
                   <Tag className="h-3 w-3" aria-hidden />
-                  {LIST_PURPOSE_LABELS[formData.purpose]}
+                  {purposeLabel(formData.purpose)}
                 </Badge>
                 {formData.isPublic && (
                   <Badge tone="ok">
                     <Eye className="h-3 w-3" aria-hidden />
-                    Pública
+                    {tx("Pública", "Public")}
                   </Badge>
                 )}
                 <span className="ml-1 font-oh-mono text-[12.5px] tabular-nums text-oh-subtle">
-                  {list._count.cards} cartas
-                  {list.isOrdered ? ` · ${formData.maxRows}×${formData.maxColumns} · ${list.totalPages} páginas` : ""}
+                  {tx(`${list._count.cards} cartas`, `${list._count.cards} cards`)}
+                  {list.isOrdered
+                    ? tx(
+                        ` · ${formData.maxRows}×${formData.maxColumns} · ${list.totalPages} páginas`,
+                        ` · ${formData.maxRows}×${formData.maxColumns} · ${list.totalPages} pages`
+                      )
+                    : ""}
                 </span>
               </div>
-              <p className="text-[15px] text-oh-subtle">Modifica la configuración y el uso de tu carpeta</p>
+              <p className="text-[15px] text-oh-subtle">{tx("Modifica la configuración y el uso de tu carpeta", "Change your folder's settings and use")}</p>
             </div>
             <div className="hidden shrink-0 items-center gap-2 md:flex">
               <Link href={`/lists/${listId}`}>
                 <Button variant="secondary" tabIndex={-1}>
                   <ArrowLeft className="mr-2 h-4 w-4" aria-hidden />
-                  Cancelar
+                  {tx("Cancelar", "Cancel")}
                 </Button>
               </Link>
               <Button type="submit" disabled={!canSave}>
@@ -402,31 +418,31 @@ const EditListPage = () => {
           <div className="mt-6 grid gap-4 md:mt-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
             {/* Columna principal */}
             <div className="flex min-w-0 flex-col gap-4">
-              <Section i={0} icon={<Edit3 className="h-4 w-4" aria-hidden />} title="Datos">
+              <Section i={0} icon={<Edit3 className="h-4 w-4" aria-hidden />} title={tx("Datos", "Details")}>
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="name" className="text-sm font-semibold text-oh-ink">
-                    Nombre de la carpeta *
+                    {tx("Nombre de la carpeta *", "Folder name *")}
                   </label>
                   <input
                     id="name"
                     name="name"
                     value={formData.name}
                     onChange={handleInputChange}
-                    placeholder="Ej: Binder de torneo, Master set de Ace..."
+                    placeholder={tx("Ej: Binder de torneo, Master set de Ace...", "E.g.: Tournament binder, Ace master set...")}
                     className={FIELD}
                     required
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="description" className="text-sm font-semibold text-oh-ink">
-                    Descripción
+                    {tx("Descripción", "Description")}
                   </label>
                   <textarea
                     id="description"
                     name="description"
                     value={formData.description}
                     onChange={handleInputChange}
-                    placeholder="Describe el propósito de esta lista..."
+                    placeholder={tx("Describe el propósito de esta lista...", "Describe what this folder is for...")}
                     className={`${FIELD} h-auto min-h-[104px] resize-none rounded-oh-card py-3`}
                     rows={4}
                   />
@@ -434,20 +450,22 @@ const EditListPage = () => {
 
                 {isAdmin ? (
                   <div className="flex flex-col gap-2">
-                    <span className="text-sm font-semibold text-oh-ink">Uso de la carpeta</span>
+                    <span className="text-sm font-semibold text-oh-ink">{tx("Uso de la carpeta", "Folder use")}</span>
                     <Segmented
                       full
-                      ariaLabel="Uso de la carpeta"
+                      ariaLabel={tx("Uso de la carpeta", "Folder use")}
                       value={formData.purpose}
                       onChange={(purpose) => setFormData((prev) => ({ ...prev, purpose }))}
                       options={creatablePurposes.map((purpose) => ({
                         value: purpose,
-                        label: LIST_PURPOSE_LABELS[purpose],
+                        label: purposeLabel(purpose),
                       }))}
                     />
                     <p className="text-xs text-oh-subtle">
-                      Usa General para binders, proyectos y faltantes. El modo de venta solo está disponible para
-                      administradores.
+                      {tx(
+                        "Usa General para binders, proyectos y faltantes. El modo de venta solo está disponible para administradores.",
+                        "Use General for binders, projects and missing cards. Sale mode is only available to admins."
+                      )}
                     </p>
                   </div>
                 ) : null}
@@ -457,68 +475,79 @@ const EditListPage = () => {
               <Section
                 i={1}
                 icon={typeConfig.icon}
-                title="Tipo de Lista"
+                title={tx("Tipo de Lista", "Folder Type")}
                 aside={<Badge tone="neutral">{typeConfig.label}</Badge>}
               >
                 <div className="flex items-start gap-3 rounded-xl bg-oh-muted p-3">
                   <Info className="mt-0.5 h-4 w-4 shrink-0 text-oh-subtle" aria-hidden />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-oh-ink">Configuración Fija</p>
+                    <p className="text-sm font-semibold text-oh-ink">{tx("Configuración Fija", "Fixed Setting")}</p>
                     <p className="text-sm text-oh-subtle">
-                      El tipo de lista no se puede cambiar después de la creación.
-                      {list.isOrdered && ` Configuración actual: ${list.maxRows}×${list.maxColumns} por página.`}
+                      {tx("El tipo de lista no se puede cambiar después de la creación.", "The folder type can't be changed after it's created.")}
+                      {list.isOrdered &&
+                        tx(
+                          ` Configuración actual: ${list.maxRows}×${list.maxColumns} por página.`,
+                          ` Current layout: ${list.maxRows}×${list.maxColumns} per page.`
+                        )}
                     </p>
                   </div>
                 </div>
               </Section>
 
               {list.isOrdered && (
-                <Section i={2} icon={<Grid3X3 className="h-4 w-4" aria-hidden />} title="Configuración de Grilla">
+                <Section i={2} icon={<Grid3X3 className="h-4 w-4" aria-hidden />} title={tx("Configuración de Grilla", "Grid Layout")}>
                   <div className="flex items-start gap-3 rounded-xl bg-oh-warn-soft p-3">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-oh-warn" aria-hidden />
                     <div className="min-w-0">
-                      <p className="text-sm font-semibold text-oh-warn">Cambios en la Grilla</p>
+                      <p className="text-sm font-semibold text-oh-warn">{tx("Cambios en la Grilla", "Grid Changes")}</p>
                       <p className="text-sm text-oh-ink/80">
-                        Modificar el tamaño de la grilla puede afectar las cartas existentes. Úsalo con precaución.
+                        {tx(
+                          "Modificar el tamaño de la grilla puede afectar las cartas existentes. Úsalo con precaución.",
+                          "Changing the grid size can affect the cards already in it. Use with care."
+                        )}
                       </p>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Stepper
-                      label="Filas por página"
+                      label={tx("Filas por página", "Rows per page")}
                       value={formData.maxRows}
                       onChange={(v) => handleNumberChange("maxRows", v)}
                     />
                     <Stepper
-                      label="Columnas por página"
+                      label={tx("Columnas por página", "Columns per page")}
                       value={formData.maxColumns}
                       onChange={(v) => handleNumberChange("maxColumns", v)}
                     />
                   </div>
                   <div className="flex items-center justify-between rounded-xl border border-oh-border px-4 py-3">
-                    <span className="text-sm text-oh-subtle">Capacidad por página:</span>
+                    <span className="text-sm text-oh-subtle">{tx("Capacidad por página:", "Capacity per page:")}</span>
                     <span className="font-oh-mono text-sm font-semibold tabular-nums text-oh-gold-ink">
-                      {formData.maxRows * formData.maxColumns} cartas
+                      {tx(`${formData.maxRows * formData.maxColumns} cartas`, `${formData.maxRows * formData.maxColumns} cards`)}
                     </span>
                   </div>
                 </Section>
               )}
 
               {/* Visibilidad y link */}
-              <Section i={3} icon={formData.isPublic ? <Eye className="h-4 w-4" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />} title="Visibilidad">
+              <Section i={3} icon={formData.isPublic ? <Eye className="h-4 w-4" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />} title={tx("Visibilidad", "Visibility")}>
                 <ToggleRow
-                  title={formData.isPublic ? "Pública" : "Privada"}
-                  hint={formData.isPublic ? "Otros usuarios podrán ver esta lista" : "Solo tú podrás ver esta lista"}
+                  title={formData.isPublic ? tx("Pública", "Public") : tx("Privada", "Private")}
+                  hint={
+                    formData.isPublic
+                      ? tx("Otros usuarios podrán ver esta lista", "Other users will be able to see this folder")
+                      : tx("Solo tú podrás ver esta lista", "Only you will be able to see this folder")
+                  }
                   checked={formData.isPublic}
                   onChange={(checked) => handleSwitchChange("isPublic", checked)}
                 />
                 {isAdmin ? (
                   <ToggleRow
-                    title="Ocultar link de TCGplayer"
+                    title={tx("Ocultar link de TCGplayer", "Hide TCGplayer link")}
                     hint={
                       formData.hideTcgLink
-                        ? "Solo se mostrará tu precio, sin redirigir a TCGplayer"
-                        : "Se mostrará el link para ver la carta en TCGplayer"
+                        ? tx("Solo se mostrará tu precio, sin redirigir a TCGplayer", "Only your price will show, without linking to TCGplayer")
+                        : tx("Se mostrará el link para ver la carta en TCGplayer", "A link to view the card on TCGplayer will show")
                     }
                     checked={formData.hideTcgLink}
                     onChange={(checked) => handleSwitchChange("hideTcgLink", checked)}
@@ -528,7 +557,7 @@ const EditListPage = () => {
 
               {/* Moneda y precio de venta (solo admin) */}
               {isAdmin ? (
-                <Section i={4} icon={<DollarSign className="h-4 w-4" aria-hidden />} title="Venta">
+                <Section i={4} icon={<DollarSign className="h-4 w-4" aria-hidden />} title={tx("Venta", "Sale")}>
                   <ListPricingFields value={pricing} onChange={setPricing} />
                 </Section>
               ) : null}
@@ -536,7 +565,7 @@ const EditListPage = () => {
 
             {/* Columna lateral (abajo en celular) */}
             <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6 lg:self-start">
-              <Section i={5} icon={<Palette className="h-4 w-4" aria-hidden />} title="Color de la Lista">
+              <Section i={5} icon={<Palette className="h-4 w-4" aria-hidden />} title={tx("Color de la Lista", "Folder Color")}>
                 <div className="grid grid-cols-6 gap-2.5">
                   {colorOptions.map((color) => {
                     const active = formData.color === color.value;
@@ -559,18 +588,18 @@ const EditListPage = () => {
                   })}
                 </div>
                 <p className="text-sm text-oh-subtle">
-                  Color seleccionado:{" "}
+                  {tx("Color seleccionado:", "Selected color:")}{" "}
                   <span className="font-semibold text-oh-ink">
-                    {colorOptions.find((c) => c.value === formData.color)?.label || "Personalizado"}
+                    {colorOptions.find((c) => c.value === formData.color)?.label || tx("Personalizado", "Custom")}
                   </span>
                 </p>
               </Section>
 
-              <Section i={6} icon={<BarChart3 className="h-4 w-4" aria-hidden />} title="Estadísticas">
+              <Section i={6} icon={<BarChart3 className="h-4 w-4" aria-hidden />} title={tx("Estadísticas", "Stats")}>
                 {stats}
                 <p className="flex items-center gap-1.5 text-xs text-oh-faint">
                   <Calendar className="h-3.5 w-3.5" aria-hidden />
-                  Creada {new Date(list.createdAt).toLocaleDateString("es-ES")}
+                  {tx("Creada", "Created")} {new Date(list.createdAt).toLocaleDateString(lang === "en" ? locale : "es-ES")}
                 </p>
               </Section>
             </aside>
@@ -581,7 +610,7 @@ const EditListPage = () => {
         <div className="sticky bottom-0 z-20 flex gap-2 border-t border-oh-border bg-oh-bg/95 px-4 py-3 backdrop-blur md:hidden">
           <Link href={`/lists/${listId}`} className="flex-1" tabIndex={-1}>
             <Button variant="secondary" size="lg" block>
-              Cancelar
+              {tx("Cancelar", "Cancel")}
             </Button>
           </Link>
           <Button type="submit" size="lg" className="flex-[2]" disabled={!canSave}>
@@ -654,11 +683,12 @@ function ToggleRow({
 }
 
 function Stepper({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  const { tx } = useI18n();
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-sm font-semibold text-oh-ink">{label}</span>
       <div className="flex items-center gap-2">
-        <IconButton aria-label={`Menos ${label.toLowerCase()}`} onClick={() => onChange(value - 1)} disabled={value <= 1}>
+        <IconButton aria-label={tx(`Menos ${label.toLowerCase()}`, `Fewer ${label.toLowerCase()}`)} onClick={() => onChange(value - 1)} disabled={value <= 1}>
           <Minus className="h-4 w-4" aria-hidden />
         </IconButton>
         <input
@@ -670,7 +700,7 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
           max={10}
           className="h-11 w-20 rounded-full border border-oh-border bg-oh-surface text-center font-oh-mono text-base tabular-nums text-oh-ink focus:border-oh-gold focus:outline-none focus:ring-2 focus:ring-oh-gold/30"
         />
-        <IconButton aria-label={`Más ${label.toLowerCase()}`} onClick={() => onChange(value + 1)} disabled={value >= 10}>
+        <IconButton aria-label={tx(`Más ${label.toLowerCase()}`, `More ${label.toLowerCase()}`)} onClick={() => onChange(value + 1)} disabled={value >= 10}>
           <Plus className="h-4 w-4" aria-hidden />
         </IconButton>
       </div>

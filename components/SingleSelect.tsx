@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 export interface Option {
   value: string;
@@ -52,8 +53,8 @@ export default function SingleSelect({
   options,
   selected,
   setSelected,
-  buttonLabel = "Select",
-  searchPlaceholder = "Search...",
+  buttonLabel: buttonLabelProp,
+  searchPlaceholder: searchPlaceholderProp,
   displaySelectedAs,
   isColor = false,
   isSearchable = false,
@@ -61,6 +62,9 @@ export default function SingleSelect({
   isFullWidth = false,
   isDisabled = false,
 }: SingleSelectProps): JSX.Element {
+  const { tx } = useI18n();
+  const buttonLabel = buttonLabelProp ?? tx("Elegir", "Select");
+  const searchPlaceholder = searchPlaceholderProp ?? tx("Buscar…", "Search...");
   const [open, setOpen] = React.useState<boolean>(false);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
@@ -154,7 +158,7 @@ export default function SingleSelect({
         e.stopPropagation(); // Evita que se active el toggle / se abra el popover
         setSelected("");
       }}
-      aria-label="Quitar selección"
+      aria-label={tx("Quitar selección", "Clear selection")}
       className="-ml-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors duration-200 hover:bg-oh-gold/25"
     >
       <X size={15} className="text-oh-gold-ink" />
@@ -197,7 +201,7 @@ export default function SingleSelect({
       )}
       <CommandList>
         <CommandEmpty className="py-6 text-center text-sm text-oh-subtle">
-          No se encontró ningún resultado.
+          {tx("No se encontró ningún resultado.", "No results found.")}
         </CommandEmpty>
         <CommandGroup className="max-h-[300px] overflow-auto p-1.5 text-oh-ink">
           {options.map((option) => {

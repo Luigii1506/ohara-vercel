@@ -20,6 +20,7 @@ import {
   Check,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { showSuccessToast, showErrorToast } from "@/lib/toastify";
 import { FolderContainer } from "@/components/folder";
 import { GridCard } from "@/components/folder/types";
@@ -38,10 +39,18 @@ import {
   type ListPurpose,
 } from "@/lib/lists/purpose";
 
+const LIST_PURPOSE_LABELS_EN: Record<ListPurpose, string> = {
+  GENERAL: "General",
+  PERSONAL_COLLECTION: "Collection",
+  INVENTORY: "For sale",
+  WISHLIST: "General",
+};
+
 function CreateFolderPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { role } = useUser();
+  const { tx, lang } = useI18n();
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -135,11 +144,11 @@ function CreateFolderPageContent() {
 
   const handleSubmit = async () => {
     if (!formData.name.trim()) {
-      showErrorToast("El nombre de la carpeta es requerido");
+      showErrorToast(tx("El nombre de la carpeta es requerido", "The folder name is required"));
       return;
     }
 
-    const pricingProblem = isAdmin ? pricingError(pricing) : null;
+    const pricingProblem = isAdmin ? pricingError(pricing, lang) : null;
     if (pricingProblem) {
       showErrorToast(pricingProblem);
       return;
@@ -161,18 +170,18 @@ function CreateFolderPageContent() {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Error al crear la carpeta");
+        throw new Error(errorData.error || tx("Error al crear la carpeta", "Couldn't create the folder"));
       }
 
       const result = await response.json();
-      showSuccessToast("Carpeta creada exitosamente");
+      showSuccessToast(tx("Carpeta creada exitosamente", "Folder created"));
 
       // Redirigir directamente a la vista de agregar cartas de la nueva carpeta
       router.push(`/lists/${result.list.id}/add-cards`);
     } catch (error) {
       console.error("Error creating folder:", error);
       showErrorToast(
-        error instanceof Error ? error.message : "Error al crear la carpeta"
+        error instanceof Error ? error.message : tx("Error al crear la carpeta", "Couldn't create the folder")
       );
     } finally {
       setIsSubmitting(false);
@@ -180,12 +189,12 @@ function CreateFolderPageContent() {
   };
 
   const colorOptions = [
-    { value: "#10B981", name: "Verde" },
-    { value: "#3B82F6", name: "Azul" },
-    { value: "#8B5CF6", name: "Púrpura" },
-    { value: "#F59E0B", name: "Naranja" },
-    { value: "#EF4444", name: "Rojo" },
-    { value: "#6B7280", name: "Gris" },
+    { value: "#10B981", name: tx("Verde", "Green") },
+    { value: "#3B82F6", name: tx("Azul", "Blue") },
+    { value: "#8B5CF6", name: tx("Púrpura", "Purple") },
+    { value: "#F59E0B", name: tx("Naranja", "Orange") },
+    { value: "#EF4444", name: tx("Rojo", "Red") },
+    { value: "#6B7280", name: tx("Gris", "Gray") },
   ];
 
   const purposeMeta: Record<
@@ -201,40 +210,40 @@ function CreateFolderPageContent() {
     }
   > = {
     GENERAL: {
-      pageTitle: "Nueva Carpeta",
-      pageSubtitle: "Configura tu carpeta y ve el preview en tiempo real",
-      nameLabel: "Nombre de la carpeta *",
-      namePlaceholder: "Ej: Binder de torneo, Alt arts favoritas",
-      descriptionPlaceholder: "Describe el propósito de esta carpeta...",
-      colorLabel: "Color de la carpeta",
-      previewName: "Nueva Carpeta",
+      pageTitle: tx("Nueva Carpeta", "New Folder"),
+      pageSubtitle: tx("Configura tu carpeta y ve el preview en tiempo real", "Set up your folder and see a live preview"),
+      nameLabel: tx("Nombre de la carpeta *", "Folder name *"),
+      namePlaceholder: tx("Ej: Binder de torneo, Alt arts favoritas", "E.g.: Tournament binder, Favorite alt arts"),
+      descriptionPlaceholder: tx("Describe el propósito de esta carpeta...", "Describe what this folder is for..."),
+      colorLabel: tx("Color de la carpeta", "Folder color"),
+      previewName: tx("Nueva Carpeta", "New Folder"),
     },
     INVENTORY: {
-      pageTitle: "Nuevo Inventario",
-      pageSubtitle: "Configura tu inventario para separar stock y precios",
-      nameLabel: "Nombre del inventario *",
-      namePlaceholder: "Ej: Stock OP09, Binder de venta premium",
-      descriptionPlaceholder: "Describe qué cartas o stock manejarás aquí...",
-      colorLabel: "Color de la carpeta de venta",
-      previewName: "Nueva Carpeta de Venta",
+      pageTitle: tx("Nuevo Inventario", "New Inventory"),
+      pageSubtitle: tx("Configura tu inventario para separar stock y precios", "Set up your inventory to keep stock and prices separate"),
+      nameLabel: tx("Nombre del inventario *", "Inventory name *"),
+      namePlaceholder: tx("Ej: Stock OP09, Binder de venta premium", "E.g.: OP09 stock, Premium sale binder"),
+      descriptionPlaceholder: tx("Describe qué cartas o stock manejarás aquí...", "Describe the cards or stock you'll keep here..."),
+      colorLabel: tx("Color de la carpeta de venta", "Sale folder color"),
+      previewName: tx("Nueva Carpeta de Venta", "New Sale Folder"),
     },
     WISHLIST: {
-      pageTitle: "Nueva Carpeta",
-      pageSubtitle: "Configura tu carpeta y ve el preview en tiempo real",
-      nameLabel: "Nombre de la carpeta *",
-      namePlaceholder: "Ej: Binder de torneo, Alt arts favoritas",
-      descriptionPlaceholder: "Describe el propósito de esta carpeta...",
-      colorLabel: "Color de la carpeta",
-      previewName: "Nueva Carpeta",
+      pageTitle: tx("Nueva Carpeta", "New Folder"),
+      pageSubtitle: tx("Configura tu carpeta y ve el preview en tiempo real", "Set up your folder and see a live preview"),
+      nameLabel: tx("Nombre de la carpeta *", "Folder name *"),
+      namePlaceholder: tx("Ej: Binder de torneo, Alt arts favoritas", "E.g.: Tournament binder, Favorite alt arts"),
+      descriptionPlaceholder: tx("Describe el propósito de esta carpeta...", "Describe what this folder is for..."),
+      colorLabel: tx("Color de la carpeta", "Folder color"),
+      previewName: tx("Nueva Carpeta", "New Folder"),
     },
     PERSONAL_COLLECTION: {
-      pageTitle: "Nueva Carpeta",
-      pageSubtitle: "Configura tu carpeta y ve el preview en tiempo real",
-      nameLabel: "Nombre de la carpeta *",
-      namePlaceholder: "Ej: Binder de torneo, Alt arts favoritas",
-      descriptionPlaceholder: "Describe el propósito de esta carpeta...",
-      colorLabel: "Color de la carpeta",
-      previewName: "Nueva Carpeta",
+      pageTitle: tx("Nueva Carpeta", "New Folder"),
+      pageSubtitle: tx("Configura tu carpeta y ve el preview en tiempo real", "Set up your folder and see a live preview"),
+      nameLabel: tx("Nombre de la carpeta *", "Folder name *"),
+      namePlaceholder: tx("Ej: Binder de torneo, Alt arts favoritas", "E.g.: Tournament binder, Favorite alt arts"),
+      descriptionPlaceholder: tx("Describe el propósito de esta carpeta...", "Describe what this folder is for..."),
+      colorLabel: tx("Color de la carpeta", "Folder color"),
+      previewName: tx("Nueva Carpeta", "New Folder"),
     },
   };
 
@@ -267,7 +276,7 @@ function CreateFolderPageContent() {
         <span className="text-sm font-medium text-oh-ink">{label}</span>
         <div className="flex items-center gap-1.5 rounded-full border border-oh-border bg-oh-surface p-1">
           <IconButton
-            aria-label={`Menos ${unit[1]}`}
+            aria-label={tx(`Menos ${unit[1]}`, `Fewer ${unit[1]}`)}
             tone="ghost"
             onClick={() => handleNumberChange(name, Math.max(1, value - 1))}
             disabled={value <= 1}
@@ -279,7 +288,7 @@ function CreateFolderPageContent() {
             {value === 1 ? unit[0] : unit[1]}
           </span>
           <IconButton
-            aria-label={`Más ${unit[1]}`}
+            aria-label={tx(`Más ${unit[1]}`, `More ${unit[1]}`)}
             tone="ghost"
             onClick={() => handleNumberChange(name, Math.min(4, value + 1))}
             disabled={value >= 4}
@@ -299,7 +308,7 @@ function CreateFolderPageContent() {
         onClick={() => router.push("/lists")}
         disabled={isSubmitting}
       >
-        Cancelar
+        {tx("Cancelar", "Cancel")}
       </Button>
       <Button
         onClick={handleSubmit}
@@ -309,12 +318,12 @@ function CreateFolderPageContent() {
         {isSubmitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            Creando...
+            {tx("Creando...", "Creating...")}
           </>
         ) : (
           <>
             <FolderOpen className="h-4 w-4" aria-hidden />
-            Crear carpeta
+            {tx("Crear carpeta", "Create folder")}
           </>
         )}
       </Button>
@@ -326,7 +335,7 @@ function CreateFolderPageContent() {
       {/* Formulario. Celular: página completa con la barra de acciones fija abajo. Escritorio: panel a la izquierda. */}
       <div className="flex min-h-0 w-full flex-col md:w-[400px] md:shrink-0 md:border-r md:border-oh-border md:bg-oh-surface lg:w-[440px]">
         <div className="oh-rise flex items-center gap-3 px-4 pb-2 pt-5 md:border-b md:border-oh-border md:px-6 md:py-5">
-          <IconButton aria-label="Volver a carpetas" onClick={() => router.push("/lists")}>
+          <IconButton aria-label={tx("Volver a carpetas", "Back to folders")} onClick={() => router.push("/lists")}>
             <ArrowLeft className="h-5 w-5" />
           </IconButton>
           <div className="flex min-w-0 flex-col gap-0.5">
@@ -345,7 +354,7 @@ function CreateFolderPageContent() {
           />
 
           {/* Información básica */}
-          <FormSection icon={<FolderOpen className="h-4 w-4" />} title="Información básica" index={1}>
+          <FormSection icon={<FolderOpen className="h-4 w-4" />} title={tx("Información básica", "Basic info")} index={1}>
             <label className="flex flex-col gap-2" htmlFor="name">
               <span className="text-sm font-medium text-oh-ink">{currentPurposeMeta.nameLabel}</span>
               <input
@@ -360,7 +369,7 @@ function CreateFolderPageContent() {
             </label>
 
             <label className="flex flex-col gap-2" htmlFor="description">
-              <span className="text-sm font-medium text-oh-ink">Descripción (opcional)</span>
+              <span className="text-sm font-medium text-oh-ink">{tx("Descripción (opcional)", "Description (optional)")}</span>
               <textarea
                 id="description"
                 name="description"
@@ -374,8 +383,8 @@ function CreateFolderPageContent() {
 
             {isAdmin ? (
               <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-oh-ink">Propósito</span>
-                <div role="radiogroup" aria-label="Propósito" className="grid gap-2">
+                <span className="text-sm font-medium text-oh-ink">{tx("Propósito", "Purpose")}</span>
+                <div role="radiogroup" aria-label={tx("Propósito", "Purpose")} className="grid gap-2">
                   {creatablePurposes.map((purpose) => (
                     <OptionTile
                       key={purpose}
@@ -387,22 +396,24 @@ function CreateFolderPageContent() {
                         }))
                       }
                     >
-                      {LIST_PURPOSE_LABELS[purpose]}
+                      {lang === "en" ? LIST_PURPOSE_LABELS_EN[purpose] : LIST_PURPOSE_LABELS[purpose]}
                     </OptionTile>
                   ))}
                 </div>
                 <p className="text-[13px] leading-relaxed text-oh-subtle">
-                  General para binders, master sets y faltantes. Venta para stock comercial y seguimiento de cartas
-                  vendidas.
+                  {tx(
+                    "General para binders, master sets y faltantes. Venta para stock comercial y seguimiento de cartas vendidas.",
+                    "General for binders, master sets and missing cards. For sale for store stock and tracking sold cards."
+                  )}
                 </p>
               </div>
             ) : null}
           </FormSection>
 
           {/* Tamaño de página */}
-          <FormSection icon={<LayoutGrid className="h-4 w-4" />} title="Tamaño de páginas" index={2}>
-            {stepper("Filas por página", "maxRows", ["fila", "filas"])}
-            {stepper("Columnas por página", "maxColumns", ["columna", "columnas"])}
+          <FormSection icon={<LayoutGrid className="h-4 w-4" />} title={tx("Tamaño de páginas", "Page size")} index={2}>
+            {stepper(tx("Filas por página", "Rows per page"), "maxRows", [tx("fila", "row"), tx("filas", "rows")])}
+            {stepper(tx("Columnas por página", "Columns per page"), "maxColumns", [tx("columna", "column"), tx("columnas", "columns")])}
             <div className="flex items-center gap-3 rounded-oh-card bg-oh-gold-soft p-3.5">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-oh-gold text-oh-on-gold">
                 <LayoutGrid className="h-5 w-5" aria-hidden />
@@ -412,32 +423,32 @@ function CreateFolderPageContent() {
                   Grid <span className="font-oh-mono tabular-nums">{formData.maxRows}×{formData.maxColumns}</span>
                 </span>
                 <span className="text-[13px] text-oh-subtle">
-                  <span className="font-oh-mono tabular-nums">{slotsPerPage}</span> cartas por página
+                  <span className="font-oh-mono tabular-nums">{slotsPerPage}</span> {tx("cartas por página", "cards per page")}
                 </span>
               </div>
             </div>
           </FormSection>
 
           {/* Visibilidad */}
-          <FormSection icon={<Globe className="h-4 w-4" />} title="Visibilidad" index={3}>
-            <div role="radiogroup" aria-label="Visibilidad" className="grid grid-cols-2 gap-2">
+          <FormSection icon={<Globe className="h-4 w-4" />} title={tx("Visibilidad", "Visibility")} index={3}>
+            <div role="radiogroup" aria-label={tx("Visibilidad", "Visibility")} className="grid grid-cols-2 gap-2">
               <OptionTile active={formData.isPublic} onClick={() => handleSwitchChange("isPublic", true)}>
                 <Globe className="h-4 w-4" aria-hidden />
-                Pública
+                {tx("Pública", "Public")}
               </OptionTile>
               <OptionTile active={!formData.isPublic} onClick={() => handleSwitchChange("isPublic", false)}>
                 <Lock className="h-4 w-4" aria-hidden />
-                Privada
+                {tx("Privada", "Private")}
               </OptionTile>
             </div>
             <p className="flex items-center gap-2 text-[13px] text-oh-subtle">
               {formData.isPublic ? (
                 <>
-                  <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden /> Visible para toda la comunidad
+                  <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden /> {tx("Visible para toda la comunidad", "Visible to the whole community")}
                 </>
               ) : (
                 <>
-                  <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden /> Solo visible para ti
+                  <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden /> {tx("Solo visible para ti", "Only visible to you")}
                 </>
               )}
             </p>
@@ -447,9 +458,9 @@ function CreateFolderPageContent() {
           {isAdmin ? (
             <div className="flex items-center justify-between gap-4 rounded-oh-card border border-oh-border bg-oh-surface p-4">
               <div className="flex flex-col gap-1">
-                <Label className="text-sm font-semibold text-oh-ink">Ocultar link de TCGplayer</Label>
+                <Label className="text-sm font-semibold text-oh-ink">{tx("Ocultar link de TCGplayer", "Hide TCGplayer link")}</Label>
                 <p className="text-[13px] leading-relaxed text-oh-subtle">
-                  Muestra solo tu precio, sin redirigir a TCGplayer. Ideal para carpetas de venta.
+                  {tx("Muestra solo tu precio, sin redirigir a TCGplayer. Ideal para carpetas de venta.", "Shows only your price, without linking to TCGplayer. Great for sale folders.")}
                 </p>
               </div>
               <Switch
@@ -492,7 +503,7 @@ function CreateFolderPageContent() {
                 );
               })}
             </div>
-            <p className="text-[13px] text-oh-subtle">Selecciona el color que represente tu carpeta</p>
+            <p className="text-[13px] text-oh-subtle">{tx("Selecciona el color que represente tu carpeta", "Pick the color that represents your folder")}</p>
           </FormSection>
         </div>
 
@@ -591,6 +602,7 @@ function OptionTile({
 
 /** Celular: en vez de la carpeta grande, una muestra chica con el color y la cuadrícula de la página. */
 function MiniPreview({ name, color, rows, columns }: { name: string; color: string; rows: number; columns: number }) {
+  const { tx } = useI18n();
   return (
     <div className="oh-rise flex items-center gap-4 rounded-oh-card border border-oh-border bg-oh-surface p-4 shadow-oh-xs md:hidden">
       <div
@@ -607,13 +619,13 @@ function MiniPreview({ name, color, rows, columns }: { name: string; color: stri
         ))}
       </div>
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">Vista previa</span>
+        <span className="text-xs font-semibold uppercase tracking-[0.16em] text-oh-subtle">{tx("Vista previa", "Preview")}</span>
         <span className="truncate font-oh-display text-xl leading-tight text-oh-ink">{name}</span>
         <span className="text-[13px] text-oh-subtle">
           <span className="font-oh-mono tabular-nums">
             {rows}×{columns}
           </span>{" "}
-          · <span className="font-oh-mono tabular-nums">{rows * columns}</span> cartas por página
+          · <span className="font-oh-mono tabular-nums">{rows * columns}</span> {tx("cartas por página", "cards per page")}
         </span>
       </div>
     </div>
@@ -621,13 +633,14 @@ function MiniPreview({ name, color, rows, columns }: { name: string; color: stri
 }
 
 export default function CreateFolderPage() {
+  const { tx } = useI18n();
   return (
     <Suspense
       fallback={
         <div className="flex min-h-[60vh] items-center justify-center bg-oh-bg font-oh-sans">
           <div className="flex items-center gap-3 rounded-oh-card border border-oh-border bg-oh-surface px-5 py-4 text-sm text-oh-subtle shadow-oh-xs">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            Cargando creador de carpeta...
+            {tx("Cargando creador de carpeta...", "Loading folder creator...")}
           </div>
         </div>
       }

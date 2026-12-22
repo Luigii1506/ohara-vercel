@@ -24,13 +24,14 @@ import {
   ChipRow,
   CameoFilterSections,
   Progress,
-  REGIONS,
+  regionLabel as regionLabelOf,
   Stat,
   useCameoChips,
   usd,
   useUrlParams,
   type PriceField,
 } from "../CameoUi";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 type Props = {
   character: { name: string; description: string | null };
@@ -51,12 +52,21 @@ type Group = "all" | "cameo" | "own" | "other";
 type Owned = "all" | "have" | "missing";
 type Sort = "price-desc" | "price-asc" | "code" | "name";
 
-const SORTS: { key: Sort; label: string }[] = [
-  { key: "price-desc", label: "Más caras" },
-  { key: "price-asc", label: "Más baratas" },
-  { key: "code", label: "Código" },
-  { key: "name", label: "Nombre" },
+const SORTS: { key: Sort; label: string; labelEn: string }[] = [
+  { key: "price-desc", label: "Más caras", labelEn: "Most expensive" },
+  { key: "price-asc", label: "Más baratas", labelEn: "Cheapest" },
+  { key: "code", label: "Código", labelEn: "Code" },
+  { key: "name", label: "Nombre", labelEn: "Name" },
 ];
+
+/** Por qué está la carta (en inglés; en español sale de `getMasterSetRelationTypeLabel`). */
+const RELATION_EN: Record<string, string> = {
+  DEPICTED_IN_ART: "Cameo in the art",
+  THEME_OF_CARD: "Card theme",
+  MENTIONED_IN_NAME: "Mentioned in the name",
+  MENTIONED_IN_TEXT: "Mentioned in the text",
+  MENTIONED_IN_TRIGGER: "Mentioned in the trigger",
+};
 
 /** Solo el precio elegido: Market nunca toma el Listed Median (puede venir inflado). */
 const priceOf = (card: MasterSetDetailCard, field: PriceField) =>
@@ -69,10 +79,12 @@ const groupOf = (card: MasterSetDetailCard): Exclude<Group, "all"> =>
       ? "own"
       : "other";
 
-const variantOf = (card: MasterSetDetailCard) =>
+const variantOf = (card: MasterSetDetailCard, lang: "es" | "en" = "es") =>
   card.alternateArt
     ? card.variantCategory === "BASE"
-      ? "Alterna"
+      ? lang === "en"
+        ? "Alt art"
+        : "Alterna"
       : getMasterSetVariantLabel(card.variantCategory)
     : null;
 
@@ -80,6 +92,7 @@ const setOf = (card: MasterSetDetailCard) => card.setCode?.trim() || card.code.s
 
 export default function MasterSetCardsClient({ character, cards, region, priceField, signedIn }: Props) {
   const { pending, set } = useUrlParams();
+  const { tx, lang } = useI18n();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const cameoChips = useCameoChips(region, priceField);
   const [group, setGroup] = useState<Group>("all");
@@ -117,9 +130,24 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
 
   const sections = (
     [
-      { key: "cameo", title: "Cameos", hint: `Sale en el arte de otras cartas`, list: groups.cameo },
-      { key: "own", title: `Cartas de ${character.name}`, hint: "Llevan su nombre", list: groups.own },
-      { key: "other", title: "Otras", hint: "Lo mencionan en el texto o el tema", list: groups.other },
+      {
+        key: "cameo",
+        title: "Cameos",
+        hint: tx(`Sale en el arte de otras cartas`, "Appears in the art of other cards"),
+        list: groups.cameo,
+      },
+      {
+        key: "own",
+        title: tx(`Cartas de ${character.name}`, `${character.name} cards`),
+        hint: tx("Llevan su nombre", "Carry their name"),
+        list: groups.own,
+      },
+      {
+        key: "other",
+        title: tx("Otras", "Other"),
+        hint: tx("Lo mencionan en el texto o el tema", "Mentioned in the text or theme"),
+        list: groups.other,
+      },
     ] as const
   )
     .filter((section) => group === "all" || group === section.key)
@@ -127,16 +155,16 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
     .filter((section) => section.list.length > 0);
 
   const tabs: { key: Group; label: string; count: number }[] = [
-    { key: "all" as Group, label: "Todas", count: cards.length },
+    { key: "all" as Group, label: tx("Todas", "All"), count: cards.length },
     { key: "cameo" as Group, label: "Cameos", count: groups.cameo.length },
-    { key: "own" as Group, label: "Sus cartas", count: groups.own.length },
-    { key: "other" as Group, label: "Otras", count: groups.other.length },
+    { key: "own" as Group, label: tx("Sus cartas", "Their cards"), count: groups.own.length },
+    { key: "other" as Group, label: tx("Otras", "Other"), count: groups.other.length },
   ].filter((tab) => tab.key === "all" || tab.count > 0);
 
   const backQuery = new URLSearchParams();
   if (region !== "US") backQuery.set("region", region);
   if (priceField !== "marketPrice") backQuery.set("priceField", priceField);
-  const regionLabel = REGIONS.find((item) => item.value === region)?.label ?? region;
+  const regionLabel = regionLabelOf(region, lang);
 
   const percent = cards.length ? (totals.have / cards.length) * 100 : 0;
   // El orden tiene su botón (no es filtro).
@@ -150,7 +178,10 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
         title={character.name}
         description={
           character.description ||
-          `${cards.length} cartas donde aparece ${character.name}${region === "all" ? "" : ` · ${regionLabel}`}.`
+          tx(
+            `${cards.length} cartas donde aparece ${character.name}${region === "all" ? "" : ` · ${regionLabel}`}.`,
+            `${cards.length} cards featuring ${character.name}${region === "all" ? "" : ` · ${regionLabel}`}.`
+          )
         }
       />
       <div className="mx-auto flex w-full max-w-7xl flex-col px-4 pb-24 md:px-8">
@@ -158,20 +189,21 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
         {signedIn ? (
           <div className="col-span-2 flex min-w-0 flex-col gap-2 rounded-oh-card border border-oh-border bg-oh-surface px-4 py-3 shadow-oh-xs md:col-span-1">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">Tu colección</span>
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">{tx("Tu colección", "Your collection")}</span>
               <span className="text-xs font-semibold tabular-nums text-oh-heading">{Math.round(percent)}%</span>
             </div>
             <span className="truncate text-[15px] text-oh-subtle">
-              Tienes <span className="text-2xl font-bold tabular-nums text-oh-ink">{totals.have}</span> de{" "}
+              {tx("Tienes", "You have")} <span className="text-2xl font-bold tabular-nums text-oh-ink">{totals.have}</span>{" "}
+              {tx("de", "of")}{" "}
               <span className="tabular-nums text-oh-ink">{cards.length}</span>
             </span>
             <Progress value={percent} className="h-2" />
           </div>
         ) : (
-          <Stat label="La más cara" value={totals.top ? usd(priceOf(totals.top, priceField)) : "—"} />
+          <Stat label={tx("La más cara", "Most expensive")} value={totals.top ? usd(priceOf(totals.top, priceField)) : "—"} />
         )}
-        <Stat tone="dark" label="Juntarlas todas" value={usd(totals.value)} />
-        <Stat label="Cartas" value={cards.length} />
+        <Stat tone="dark" label={tx("Juntarlas todas", "Collect them all")} value={usd(totals.value)} />
+        <Stat label={tx("Cartas", "Cards")} value={cards.length} />
         <Stat label="Cameos" value={groups.cameo.length} />
       </div>
 
@@ -189,21 +221,21 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
                 <>
                   <span className="mx-1 w-px self-stretch bg-oh-border" aria-hidden />
                   <Chip active={owned === "have"} onClick={() => setOwned(owned === "have" ? "all" : "have")} count={totals.have}>
-                    Tengo
+                    {tx("Tengo", "I have")}
                   </Chip>
                   <Chip
                     active={owned === "missing"}
                     onClick={() => setOwned(owned === "missing" ? "all" : "missing")}
                     count={cards.length - totals.have}
                   >
-                    Me faltan
+                    {tx("Me faltan", "Missing")}
                   </Chip>
                 </>
               )}
             </ChipRow>
           </div>
           <SortButton
-            options={SORTS.map((item) => ({ value: item.key, label: item.label }))}
+            options={SORTS.map((item) => ({ value: item.key, label: lang === "en" ? item.labelEn : item.label }))}
             value={sort}
             defaultValue="price-desc"
             onChange={(value) => setSort(value)}
@@ -217,7 +249,7 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
         onOpenChange={setFiltersOpen}
         canClear={chips.length > 0}
         onClear={() => set({ region: "US", priceField: "marketPrice" })}
-        applyLabel="Ver cartas"
+        applyLabel={tx("Ver cartas", "Show cards")}
       >
         <CameoFilterSections region={region} priceField={priceField} />
       </FilterPanel>
@@ -228,8 +260,12 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
           <div className="rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-xs">
             <EmptyState
               icon={<Search className="h-6 w-6" />}
-              title="Nada por aquí"
-              description={cards.length === 0 ? "No hay cartas en este idioma: prueba con «Todas»." : "Prueba con otro filtro."}
+              title={tx("Nada por aquí", "Nothing here")}
+              description={
+                cards.length === 0
+                  ? tx("No hay cartas en este idioma: prueba con «Todas».", "No cards in this language: try “All”.")
+                  : tx("Prueba con otro filtro.", "Try another filter.")
+              }
             />
           </div>
         ) : (
@@ -248,7 +284,7 @@ export default function MasterSetCardsClient({ character, cards, region, priceFi
                       {usd(section.list.reduce((sum, card) => sum + (priceOf(card, priceField) ?? 0), 0))}
                     </span>
                     <span className="text-xs text-oh-subtle">
-                      <span className="font-oh-mono tabular-nums">{section.list.length}</span> cartas
+                      <span className="font-oh-mono tabular-nums">{section.list.length}</span> {tx("cartas", "cards")}
                     </span>
                   </div>
                 </div>
@@ -322,14 +358,17 @@ function CardTile({
   eager: boolean;
   onOpen: () => void;
 }) {
-  const variant = variantOf(card);
+  const { tx, lang } = useI18n();
+  const variant = variantOf(card, lang);
   const missing = signedIn && !card.owned;
   return (
     <button
       type="button"
       onClick={onOpen}
       className="oh-press group flex w-full flex-col gap-1.5 rounded-xl text-left outline-none"
-      aria-label={`${card.name} ${card.code}${signedIn ? (card.owned ? ", la tienes" : ", te falta") : ""}`}
+      aria-label={`${card.name} ${card.code}${
+        signedIn ? (card.owned ? tx(", la tienes", ", you have it") : tx(", te falta", ", missing")) : ""
+      }`}
     >
       <span
         className={cn(
@@ -371,13 +410,16 @@ function CardTile({
 }
 
 function CardSheet({ card, signedIn, characterName }: { card: MasterSetDetailCard; signedIn: boolean; characterName: string }) {
-  const variant = variantOf(card) ?? "Base";
+  const { tx, lang } = useI18n();
+  const variant = variantOf(card, lang) ?? "Base";
   const relations = card.relationTypes.map((type) =>
     type === "DEPICTED_IN_ART"
-      ? `${characterName} sale en el arte`
+      ? tx(`${characterName} sale en el arte`, `${characterName} appears in the art`)
       : type === "MENTIONED_IN_NAME"
-        ? `Carta de ${characterName}`
-        : getMasterSetRelationTypeLabel(type)
+        ? tx(`Carta de ${characterName}`, `${characterName} card`)
+        : lang === "en"
+          ? RELATION_EN[type] ?? type
+          : getMasterSetRelationTypeLabel(type)
   );
   return (
     <div className="grid gap-5 pb-2 pt-1 md:grid-cols-[minmax(0,280px)_minmax(0,1fr)] md:gap-7">
@@ -403,7 +445,7 @@ function CardSheet({ card, signedIn, characterName }: { card: MasterSetDetailCar
         </div>
 
         <div className="flex flex-col gap-1.5 rounded-oh-card bg-oh-muted px-4 py-3">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">Por qué está aquí</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">{tx("Por qué está aquí", "Why it's here")}</span>
           {relations.map((text) => (
             <span key={text} className="text-sm font-medium text-oh-ink">
               {text}
@@ -419,10 +461,12 @@ function CardSheet({ card, signedIn, characterName }: { card: MasterSetDetailCar
             )}
           >
             {card.owned ? <Check className="h-4 w-4" strokeWidth={3} aria-hidden /> : null}
-            {card.owned ? "La tienes en tu colección" : "Todavía no la tienes"}
+            {card.owned ? tx("La tienes en tu colección", "It's in your collection") : tx("Todavía no la tienes", "You don't have it yet")}
           </div>
         )}
-        <span className="text-xs text-oh-subtle">Precios de TCGplayer en dólares, se actualizan cada día.</span>
+        <span className="text-xs text-oh-subtle">
+          {tx("Precios de TCGplayer en dólares, se actualizan cada día.", "TCGplayer prices in US dollars, updated daily.")}
+        </span>
       </div>
     </div>
   );

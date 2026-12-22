@@ -2,6 +2,7 @@
 
 import TcgplayerLogo from "@/components/Icons/TcgplayerLogo";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { CardStatusBadges, needsPacking, type CardSaleState } from "./CardStatusBadges";
 
 /**
@@ -35,6 +36,7 @@ export function CardTile({
   index?: number;
 }) {
   const packing = needsPacking(state);
+  const { tx } = useI18n();
   return (
     <div
       role="button"
@@ -80,8 +82,8 @@ export function CardTile({
               target="_blank"
               rel="noopener noreferrer"
               onClick={(event) => event.stopPropagation()}
-              title="Ver en TCGplayer"
-              aria-label="Ver en TCGplayer"
+              title={tx("Ver en TCGplayer", "View on TCGplayer")}
+              aria-label={tx("Ver en TCGplayer", "View on TCGplayer")}
               className="oh-press flex h-6 shrink-0 items-center gap-1 rounded-full border border-oh-border bg-oh-surface px-1.5 text-[11px] font-semibold text-oh-subtle hover:text-oh-ink"
             >
               <TcgplayerLogo className="h-3 w-auto" />
@@ -100,7 +102,7 @@ export function CardTile({
             {priceLabel}
           </span>
         ) : (
-          <span className="text-xs text-oh-faint">Sin precio</span>
+          <span className="text-xs text-oh-faint">{tx("Sin precio", "No price")}</span>
         )}
       </div>
     </div>

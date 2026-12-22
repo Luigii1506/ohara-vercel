@@ -8,6 +8,8 @@ import {
   validateListAccess,
 } from "@/lib/auth-helpers";
 import { normalizeListPurpose } from "@/lib/lists/purpose";
+import { langFromRequest } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/lang";
 
 const parseListId = (value: string | number | undefined | null) => {
   if (value === null || value === undefined) return null;
@@ -59,6 +61,7 @@ const getUniqueListName = async (userId: number, baseName: string) => {
 };
 
 export async function POST(request: NextRequest) {
+  const lang = langFromRequest(request);
   try {
     const user = await requireAuth();
     const body = await request.json();
@@ -66,7 +69,7 @@ export async function POST(request: NextRequest) {
 
     if (!listId) {
       return NextResponse.json(
-        { error: "URL o ID de lista inválido" },
+        { error: tx(lang, "URL o ID de lista inválido", "Invalid folder URL or ID") },
         { status: 400 }
       );
     }
@@ -74,7 +77,7 @@ export async function POST(request: NextRequest) {
     const access = await validateListAccess(listId, user.id);
     if (!access.hasAccess || !access.list) {
       return NextResponse.json(
-        { error: "Lista no encontrada o sin permisos" },
+        { error: tx(lang, "Lista no encontrada o sin permisos", "Folder not found or no permission") },
         { status: 404 }
       );
     }
@@ -89,7 +92,7 @@ export async function POST(request: NextRequest) {
 
     if (!sourceList) {
       return NextResponse.json(
-        { error: "Lista no encontrada" },
+        { error: tx(lang, "Lista no encontrada", "Folder not found") },
         { status: 404 }
       );
     }

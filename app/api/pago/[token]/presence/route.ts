@@ -2,6 +2,8 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest, NextResponse } from "next/server";
 import { abandonCart, isCartPresence, touchCartPresence } from "@/lib/lists/checkout";
+import { langFromRequest } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/lang";
 
 /**
  * Carrito en pago (público, por token):
@@ -15,6 +17,7 @@ import { abandonCart, isCartPresence, touchCartPresence } from "@/lib/lists/chec
 const NO_STORE = { "Cache-Control": "no-store" };
 
 export async function POST(request: NextRequest, { params }: { params: { token: string } }) {
+  const lang = langFromRequest(request);
   try {
     // sendBeacon manda texto plano: se lee a mano.
     const body = await request
@@ -25,11 +28,11 @@ export async function POST(request: NextRequest, { params }: { params: { token: 
     if (state === "cancel") {
       return NextResponse.json(await abandonCart(params.token), { headers: NO_STORE });
     }
-    if (!isCartPresence(state)) return NextResponse.json({ error: "Estado inválido" }, { status: 400, headers: NO_STORE });
+    if (!isCartPresence(state)) return NextResponse.json({ error: tx(lang, "Estado inválido", "Invalid state") }, { status: 400, headers: NO_STORE });
     const held = await touchCartPresence(params.token, state);
     return NextResponse.json({ held }, { headers: NO_STORE });
   } catch (error) {
     console.error("[pago] presence", error);
-    return NextResponse.json({ error: "Error del servidor" }, { status: 500, headers: NO_STORE });
+    return NextResponse.json({ error: tx(lang, "Error del servidor", "Server error") }, { status: 500, headers: NO_STORE });
   }
 }

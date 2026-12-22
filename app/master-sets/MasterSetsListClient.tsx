@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { MasterSetSummary, MasterSetSummariesPage } from "@/lib/master-sets/query";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import { CameoFilterSections, Progress, usd, useCameoChips, useUrlParams, type PriceField } from "./CameoUi";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 type Props = {
   initialPage: MasterSetSummariesPage;
@@ -27,6 +28,7 @@ const PAGE_SIZE = 24;
 
 export default function MasterSetsListClient({ initialPage, search, region, priceField, signedIn }: Props) {
   const { set, pending } = useUrlParams();
+  const { tx, lang } = useI18n();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const chips = useCameoChips(region, priceField);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -50,7 +52,7 @@ export default function MasterSetsListClient({ initialPage, search, region, pric
       params.set("limit", String(PAGE_SIZE));
       if (pageParam) params.set("cursor", String(pageParam));
       const response = await fetch(`/api/master-sets?${params.toString()}`, { cache: "no-store" });
-      if (!response.ok) throw new Error("No se pudieron cargar más personajes");
+      if (!response.ok) throw new Error(tx("No se pudieron cargar más personajes", "Couldn't load more characters"));
       return response.json();
     },
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -83,7 +85,10 @@ export default function MasterSetsListClient({ initialPage, search, region, pric
     <div className="w-full font-oh-sans text-oh-ink">
       <PageBand
         title="Cameos"
-        description="Todas las cartas donde aparece cada personaje: sus cartas, sus cameos en el arte y cuánto vale juntarlas."
+        description={tx(
+          "Todas las cartas donde aparece cada personaje: sus cartas, sus cameos en el arte y cuánto vale juntarlas.",
+          "Every card where each character appears: their own cards, their cameos in the art and what it costs to collect them all."
+        )}
       />
       <div className="mx-auto flex w-full max-w-7xl flex-col px-4 pb-24 md:px-8">
       {/* Buscador + Filtros (la barra de toda la web) y lo filtrado; se queda arriba al bajar. Fondo sólido. */}
@@ -92,7 +97,7 @@ export default function MasterSetsListClient({ initialPage, search, region, pric
           value={search}
           onChange={(value) => set({ search: value.trim() })}
           debounceMs={300}
-          placeholder="Busca un personaje…"
+          placeholder={tx("Busca un personaje…", "Search a character…")}
           count={chips.length}
           onOpenFilters={() => setFiltersOpen(true)}
           className="md:max-w-xl"
@@ -104,7 +109,7 @@ export default function MasterSetsListClient({ initialPage, search, region, pric
         onOpenChange={setFiltersOpen}
         canClear={chips.length > 0}
         onClear={() => set({ region: "US", priceField: "marketPrice" })}
-        applyLabel="Ver personajes"
+        applyLabel={tx("Ver personajes", "Show characters")}
       >
         <CameoFilterSections region={region} priceField={priceField} />
       </FilterPanel>
@@ -117,8 +122,12 @@ export default function MasterSetsListClient({ initialPage, search, region, pric
         <div className="mt-6 rounded-oh-card border border-oh-border bg-oh-surface shadow-oh-xs">
           <EmptyState
             icon={<Users className="h-6 w-6" />}
-            title={search ? `Nadie se llama «${search}»` : "Sin personajes"}
-            description="Prueba con otro nombre o cambia el idioma."
+            title={
+              search
+                ? tx(`Nadie se llama «${search}»`, `No one is named “${search}”`)
+                : tx("Sin personajes", "No characters")
+            }
+            description={tx("Prueba con otro nombre o cambia el idioma.", "Try another name or change the language.")}
           />
         </div>
       ) : (
@@ -147,7 +156,8 @@ export default function MasterSetsListClient({ initialPage, search, region, pric
       <div ref={loadMoreRef} className="h-8" />
       {!hasNextPage && items.length > 0 && (
         <p className="text-center text-xs text-oh-subtle">
-          <span className="font-oh-mono tabular-nums">{items.length}</span> personaje{items.length === 1 ? "" : "s"}
+          <span className="font-oh-mono tabular-nums">{items.length}</span>{" "}
+          {lang === "en" ? `character${items.length === 1 ? "" : "s"}` : `personaje${items.length === 1 ? "" : "s"}`}
         </p>
       )}
       </div>
@@ -205,6 +215,7 @@ function CharacterTile({
   signedIn: boolean;
   eager: boolean;
 }) {
+  const { tx, lang } = useI18n();
   const total = priceField === "midPrice" ? item.totalMidValue : item.totalMarketValue;
   return (
     <Link
@@ -215,7 +226,8 @@ function CharacterTile({
       <div className="flex flex-1 flex-col gap-1 p-3 md:p-4">
         <b className="truncate text-[15px] font-semibold leading-tight text-oh-ink md:text-base">{item.name}</b>
         <span className="truncate text-xs text-oh-subtle">
-          <span className="font-oh-mono tabular-nums">{item.totalCards}</span> carta{item.totalCards === 1 ? "" : "s"}
+          <span className="font-oh-mono tabular-nums">{item.totalCards}</span>{" "}
+          {lang === "en" ? `card${item.totalCards === 1 ? "" : "s"}` : `carta${item.totalCards === 1 ? "" : "s"}`}
           {item.cameoCount > 0 ? (
             <>
               {" · "}
@@ -229,8 +241,8 @@ function CharacterTile({
             <div className="flex flex-col gap-1">
               <Progress value={item.completionPercent} />
               <span className="text-[11px] text-oh-subtle">
-                Tienes <span className="font-oh-mono tabular-nums text-oh-ink">{item.ownedCards}</span> de{" "}
-                <span className="font-oh-mono tabular-nums">{item.totalCards}</span>
+                {tx("Tienes", "You have")} <span className="font-oh-mono tabular-nums text-oh-ink">{item.ownedCards}</span>{" "}
+                {tx("de", "of")} <span className="font-oh-mono tabular-nums">{item.totalCards}</span>
               </span>
             </div>
           )}

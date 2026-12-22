@@ -35,6 +35,7 @@ import {
 import { getColors } from "@/helpers/functions";
 import { Button, Chip } from "@/components/oh/primitives";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import {
   CategoryPicker,
   CodePicker,
@@ -43,6 +44,9 @@ import {
   EffectPicker,
   RarityPicker,
   ShowOptions,
+  cardOptionLabel,
+  localizeCardOptions,
+  type CardOptionKind,
   colorSummary,
   showSummary,
   type ShowToggle,
@@ -115,7 +119,13 @@ const POWER_SHORT = shortLabel(powerOptions, /^Poder\s*/i);
 const BLOCK_SHORT = shortLabel(blockOptions, /^Bloque\s*/i);
 
 const ANY = "__any__";
-const withAny = (options: Opt[]): FilterOption<string>[] => [{ value: ANY, label: "Cualquiera" }, ...options];
+const withAny = (options: Opt[], anyLabel = "Cualquiera"): FilterOption<string>[] => [{ value: ANY, label: anyLabel }, ...options];
+
+/** Texto en el idioma de la página dentro de algo que no es componente (las pastillas de `cardFilterChips`). */
+function Tx({ es, en }: { es: string; en: string }) {
+  const { tx } = useI18n();
+  return <>{tx(es, en)}</>;
+}
 
 /**
  * Qué filtros van A LA VISTA (`CardQuickFilters`) y por eso no se repiten en el panel, las pastillas ni el número de
@@ -188,44 +198,52 @@ export function cardFilterChips(
     values: string[],
     options: Opt[],
     set: Setter<string[]>,
-    format: (label: string) => string = (label) => label,
+    format: (label: string, en: boolean) => string = (label) => label,
     swatch?: (value: string) => string | undefined,
+    kind: CardOptionKind = "plain",
   ) => {
     for (const value of values) {
-      const label = options.find((option) => option.value === value)?.label ?? value;
+      const option = options.find((item) => item.value === value);
+      const label = option?.label ?? value;
+      const labelEn = option ? cardOptionLabel(kind, option, "en") : value;
       chips.push({
         key: `${group}:${value}`,
-        label: format(label),
+        label: <Tx es={format(label, false)} en={format(labelEn, true)} />,
         swatch: swatch?.(value),
         onRemove: () => set(values.filter((item) => item !== value)),
       });
     }
   };
-  if (!quickHas(quick, "category")) multi("cat", f.selectedCategories, categoryOptions, f.setSelectedCategories);
-  if (!quickHas(quick, "color")) multi("color", f.selectedColors, colorOptions, f.setSelectedColors, undefined, (value) => getColors(value));
+  if (!quickHas(quick, "category")) multi("cat", f.selectedCategories, categoryOptions, f.setSelectedCategories, undefined, undefined, "category");
+  if (!quickHas(quick, "color")) multi("color", f.selectedColors, colorOptions, f.setSelectedColors, undefined, (value) => getColors(value), "color");
   multi("set", f.selectedSets, setOptions, f.setSelectedSets);
   if (!quickHas(quick, "code")) multi("code", f.selectedCodes, setCodesOptions, f.setSelectedCodes);
-  if (!quickHas(quick, "rarity")) multi("rarity", f.selectedRarities, rarityOptions, f.setSelectedRarities, (label) => `Rareza ${label}`);
+  if (!quickHas(quick, "rarity")) multi("rarity", f.selectedRarities, rarityOptions, f.setSelectedRarities, (label, en) => (en ? `Rarity ${label}` : `Rareza ${label}`));
   multi("alt", f.selectedAltArts, altArtOptions, f.setSelectedAltArts);
-  if (!quickHas(quick, "cost")) multi("cost", f.selectedCosts, costOptions, f.setSelectedCosts);
-  multi("power", f.selectedPower, powerOptions, f.setSelectedPower);
+  if (!quickHas(quick, "cost")) multi("cost", f.selectedCosts, costOptions, f.setSelectedCosts, undefined, undefined, "cost");
+  multi("power", f.selectedPower, powerOptions, f.setSelectedPower, undefined, undefined, "power");
   if (f.selectedCounter) {
-    const label = counterOptions.find((option) => option.value === f.selectedCounter)?.label ?? f.selectedCounter;
-    chips.push({ key: "counter", label: label.startsWith("+") ? `Counter ${label}` : label, onRemove: () => f.setSelectedCounter("") });
+    const option = counterOptions.find((item) => item.value === f.selectedCounter);
+    const label = option?.label ?? f.selectedCounter;
+    const labelEn = option ? cardOptionLabel("counter", option, "en") : f.selectedCounter;
+    const fmt = (text: string) => (text.startsWith("+") ? `Counter ${text}` : text);
+    chips.push({ key: "counter", label: <Tx es={fmt(label)} en={fmt(labelEn)} />, onRemove: () => f.setSelectedCounter("") });
   }
   if (f.selectedTrigger) {
-    const label = triggerOptions.find((option) => option.value === f.selectedTrigger)?.label ?? f.selectedTrigger;
-    chips.push({ key: "trigger", label, onRemove: () => f.setSelectedTrigger("") });
+    const option = triggerOptions.find((item) => item.value === f.selectedTrigger);
+    const label = option?.label ?? f.selectedTrigger;
+    const labelEn = option ? cardOptionLabel("trigger", option, "en") : f.selectedTrigger;
+    chips.push({ key: "trigger", label: <Tx es={label} en={labelEn} />, onRemove: () => f.setSelectedTrigger("") });
   }
-  if (!quickHas(quick, "effect")) multi("effect", f.selectedEffects, effectsOptions, f.setSelectedEffects);
+  if (!quickHas(quick, "effect")) multi("effect", f.selectedEffects, effectsOptions, f.setSelectedEffects, undefined, undefined, "effect");
   multi("type", f.selectedTypes, typesOptions, f.setSelectedTypes);
-  multi("attr", f.selectedAttributes, atributeOptions, f.setSelectedAttributes);
+  multi("attr", f.selectedAttributes, atributeOptions, f.setSelectedAttributes, undefined, undefined, "attribute");
   if (f.setSelectedBlocks && f.selectedBlocks?.length) {
-    multi("block", f.selectedBlocks, blockOptions, f.setSelectedBlocks);
+    multi("block", f.selectedBlocks, blockOptions, f.setSelectedBlocks, undefined, undefined, "block");
   }
   if (!quick.quick && f.setStandardLegalOnly && f.standardLegalOnly) {
     const set = f.setStandardLegalOnly;
-    chips.push({ key: "legal", label: "Solo legales", onRemove: () => set(false) });
+    chips.push({ key: "legal", label: <Tx es="Solo legales" en="Legal only" />, onRemove: () => set(false) });
   }
   return chips;
 }
@@ -245,11 +263,12 @@ export function CardFilterSections({
   after?: React.ReactNode;
   quick?: CardQuick;
 }) {
+  const { tx, lang } = useI18n();
   return (
     <>
       {before}
       {quickHas(quick, "category") ? null : (
-        <FilterSection icon={<Shapes className={ICON} />} label="Tipo de carta">
+        <FilterSection icon={<Shapes className={ICON} />} label={tx("Tipo de carta", "Card type")}>
           <CategoryPicker selected={f.selectedCategories} onChange={f.setSelectedCategories} disabled={f.disabledTypes} />
         </FilterSection>
   
@@ -266,75 +285,75 @@ export function CardFilterSections({
         </FilterSection>
       )}
       {quickHas(quick, "code") ? null : (
-        <FilterSection icon={<Tag className={ICON} />} label="Código">
+        <FilterSection icon={<Tag className={ICON} />} label={tx("Código", "Code")}>
           <CodePicker selected={f.selectedCodes} onChange={f.setSelectedCodes} />
         </FilterSection>
       )}
       {quickHas(quick, "rarity") ? null : (
-        <FilterSection icon={<Sparkles className={ICON} />} label="Rareza">
+        <FilterSection icon={<Sparkles className={ICON} />} label={tx("Rareza", "Rarity")}>
           <RarityPicker selected={f.selectedRarities} onChange={f.setSelectedRarities} />
         </FilterSection>
       )}
-      <FilterSection icon={<Layers className={ICON} />} label="Versión">
+      <FilterSection icon={<Layers className={ICON} />} label={tx("Versión", "Version")}>
         <FilterMultiChoice
           options={altArtOptions}
           selected={f.selectedAltArts}
           onChange={f.setSelectedAltArts}
           searchable
-          searchPlaceholder="Buscar versión…"
+          searchPlaceholder={tx("Buscar versión…", "Search version…")}
           limit={8}
         />
       </FilterSection>
       {quickHas(quick, "cost") ? null : (
-        <FilterSection icon={<Coins className={ICON} />} label="Costo">
+        <FilterSection icon={<Coins className={ICON} />} label={tx("Costo", "Cost")}>
           <CostPad selected={f.selectedCosts} onChange={f.setSelectedCosts} />
         </FilterSection>
   
       )}
-      <FilterSection icon={<Swords className={ICON} />} label="Poder">
+      <FilterSection icon={<Swords className={ICON} />} label={tx("Poder", "Power")}>
         <FilterMultiChoice options={POWER_SHORT} selected={f.selectedPower} onChange={f.setSelectedPower} />
       </FilterSection>
       <FilterSection icon={<ShieldCheck className={ICON} />} label="Counter">
         <FilterChoice
-          options={withAny(counterOptions)}
+          options={withAny(localizeCardOptions(counterOptions, "counter", lang), tx("Cualquiera", "Any"))}
           value={f.selectedCounter || ANY}
           onChange={(value) => f.setSelectedCounter(value === ANY ? "" : value)}
         />
       </FilterSection>
-      <FilterSection icon={<Zap className={ICON} />} label="Activador (Trigger)">
+      <FilterSection icon={<Zap className={ICON} />} label={tx("Activador (Trigger)", "Trigger")}>
         <FilterChoice
-          options={withAny(triggerOptions)}
+          options={withAny(localizeCardOptions(triggerOptions, "trigger", lang), tx("Cualquiera", "Any"))}
           value={f.selectedTrigger || ANY}
           onChange={(value) => f.setSelectedTrigger(value === ANY ? "" : value)}
         />
       </FilterSection>
       {quickHas(quick, "effect") ? null : (
-        <FilterSection icon={<Eye className={ICON} />} label="Efectos">
+        <FilterSection icon={<Eye className={ICON} />} label={tx("Efectos", "Effects")}>
           <EffectPicker selected={f.selectedEffects} onChange={f.setSelectedEffects} />
         </FilterSection>
   
       )}
-      <FilterSection icon={<Users className={ICON} />} label="Familia">
+      <FilterSection icon={<Users className={ICON} />} label={tx("Familia", "Type")}>
         <FilterMultiChoice
           options={typesOptions}
           selected={f.selectedTypes}
           onChange={f.setSelectedTypes}
           searchable
-          searchPlaceholder="Buscar familia (Straw Hat Crew…)"
+          searchPlaceholder={tx("Buscar familia (Straw Hat Crew…)", "Search type (Straw Hat Crew…)")}
           limit={10}
         />
       </FilterSection>
-      <FilterSection icon={<Swords className={ICON} />} label="Atributo">
-        <FilterMultiChoice options={atributeOptions} selected={f.selectedAttributes} onChange={f.setSelectedAttributes} />
+      <FilterSection icon={<Swords className={ICON} />} label={tx("Atributo", "Attribute")}>
+        <FilterMultiChoice options={localizeCardOptions(atributeOptions, "attribute", lang)} selected={f.selectedAttributes} onChange={f.setSelectedAttributes} />
       </FilterSection>
       {f.setSelectedBlocks || f.setStandardLegalOnly ? (
-        <FilterSection icon={<ShieldCheck className={ICON} />} label="Formato">
+        <FilterSection icon={<ShieldCheck className={ICON} />} label={tx("Formato", "Format")}>
           <div className="flex flex-col gap-3">
             {f.setStandardLegalOnly && !quick.quick ? (
               <FilterChoice
                 options={[
-                  { value: "all", label: "Todas" },
-                  { value: "legal", label: "Solo legales (Standard)" },
+                  { value: "all", label: tx("Todas", "All") },
+                  { value: "legal", label: tx("Solo legales (Standard)", "Legal only (Standard)") },
                 ]}
                 value={f.standardLegalOnly ? "legal" : "all"}
                 onChange={(value) => f.setStandardLegalOnly?.(value === "legal")}
@@ -342,7 +361,10 @@ export function CardFilterSections({
             ) : null}
             {f.setSelectedBlocks ? (
               <FilterMultiChoice
-                options={BLOCK_SHORT.map((option) => ({ ...option, label: `Bloque ${option.label}` }))}
+                options={BLOCK_SHORT.map((option) => ({
+                  ...option,
+                  label: tx(`Bloque ${option.label}`, `Block ${option.label.replace(/\(rotado\)/i, "(rotated)")}`),
+                }))}
                 selected={f.selectedBlocks ?? []}
                 onChange={f.setSelectedBlocks}
               />
@@ -381,8 +403,14 @@ export function CardQuickFilters({
   onClearAll: () => void;
   className?: string;
 }) {
-  const summary = (options: Opt[], values: string[]) =>
-    values.length === 0 ? undefined : values.length === 1 ? labelOf(options, values[0]) : `${labelOf(options, values[0])} +${values.length - 1}`;
+  const { tx, lang, locale } = useI18n();
+  const summary = (options: Opt[], values: string[], kind: CardOptionKind = "plain") => {
+    const first = (value: string) => {
+      const option = options.find((item) => item.value === value);
+      return option ? cardOptionLabel(kind, option, lang) : value;
+    };
+    return values.length === 0 ? undefined : values.length === 1 ? first(values[0]) : `${first(values[0])} +${values.length - 1}`;
+  };
   const swatches = (values: string[]) => (
     <span className="flex items-center -space-x-1" aria-hidden>
       {values.slice(0, 3).map((value) => (
@@ -395,9 +423,12 @@ export function CardQuickFilters({
     : undefined;
   const applyLabel =
     typeof totalResults === "number"
-      ? `Ver ${totalResults.toLocaleString("es-MX")} ${totalResults === 1 ? "carta" : "cartas"}`
-      : "Listo";
-  const showText = showSummary(legal, baseOnly);
+      ? tx(
+          `Ver ${totalResults.toLocaleString(locale)} ${totalResults === 1 ? "carta" : "cartas"}`,
+          `Show ${totalResults.toLocaleString(locale)} ${totalResults === 1 ? "card" : "cards"}`,
+        )
+      : tx("Listo", "Done");
+  const showText = showSummary(legal, baseOnly, lang);
   return (
     // Celular: fila que se desliza, con la orilla derecha desvanecida (máscara, no color) para que se note que hay más.
     <div
@@ -407,8 +438,8 @@ export function CardQuickFilters({
         <button
           type="button"
           onClick={onClearAll}
-          aria-label="Limpiar todos los filtros"
-          title="Limpiar todos los filtros"
+          aria-label={tx("Limpiar todos los filtros", "Clear all filters")}
+          title={tx("Limpiar todos los filtros", "Clear all filters")}
           className="oh-press oh-fade flex h-10 w-10 shrink-0 items-center justify-center rounded-oh-control border border-oh-live/30 bg-oh-live-soft text-oh-live outline-none focus-visible:ring-2 focus-visible:ring-oh-gold md:hidden"
         >
           <X className="h-[18px] w-[18px]" strokeWidth={2.5} aria-hidden />
@@ -421,8 +452,8 @@ export function CardQuickFilters({
           on={legal.on}
           onChange={legal.onChange}
           icon={<ShieldCheck className={ICON} aria-hidden />}
-          label="Solo legales"
-          title="Solo las que se juegan en Standard"
+          label={tx("Solo legales", "Legal only")}
+          title={tx("Solo las que se juegan en Standard", "Only cards playable in Standard")}
         />
       ) : null}
       {baseOnly ? (
@@ -430,14 +461,14 @@ export function CardQuickFilters({
           on={baseOnly.on}
           onChange={baseOnly.onChange}
           icon={<Layers className={ICON} aria-hidden />}
-          label="Solo cartas base"
-          title="Esconde las alternas: solo la versión normal de cada carta"
+          label={tx("Solo cartas base", "Base cards only")}
+          title={tx("Esconde las alternas: solo la versión normal de cada carta", "Hides alt arts: only the regular version of each card")}
         />
       ) : null}
       {legal || baseOnly ? (
         <FilterDropdown
           className="md:hidden"
-          label="Mostrar"
+          label={tx("Mostrar", "Show")}
           summary={showText}
           active={!!showText}
           onClear={() => {
@@ -450,7 +481,7 @@ export function CardQuickFilters({
         </FilterDropdown>
       ) : null}
       <FilterDropdown
-        label="Código"
+        label={tx("Código", "Code")}
         summary={summary(setCodesOptions, f.selectedCodes)}
         active={f.selectedCodes.length > 0}
         onClear={() => f.setSelectedCodes([])}
@@ -461,7 +492,7 @@ export function CardQuickFilters({
       <FilterDropdown
         label="Color"
         icon={f.selectedColors.length > 0 ? swatches(f.selectedColors) : undefined}
-        summary={colorSummary(f.selectedColors, f.colorsAll)}
+        summary={colorSummary(f.selectedColors, f.colorsAll, lang)}
         active={f.selectedColors.length > 0}
         onClear={() => {
           f.setSelectedColors([]);
@@ -478,8 +509,8 @@ export function CardQuickFilters({
         />
       </FilterDropdown>
       <FilterDropdown
-        label="Tipo"
-        summary={summary(categoryOptions, f.selectedCategories)}
+        label={tx("Tipo", "Card type")}
+        summary={summary(categoryOptions, f.selectedCategories, "category")}
         active={f.selectedCategories.length > 0}
         onClear={() => f.setSelectedCategories([])}
         applyLabel={applyLabel}
@@ -487,8 +518,8 @@ export function CardQuickFilters({
         <CategoryPicker selected={f.selectedCategories} onChange={f.setSelectedCategories} disabled={f.disabledTypes} />
       </FilterDropdown>
       <FilterDropdown
-        label="Costo"
-        summary={summary(costOptions, f.selectedCosts)}
+        label={tx("Costo", "Cost")}
+        summary={summary(costOptions, f.selectedCosts, "cost")}
         active={f.selectedCosts.length > 0}
         onClear={() => f.setSelectedCosts([])}
         applyLabel={applyLabel}
@@ -496,7 +527,7 @@ export function CardQuickFilters({
         <CostPad selected={f.selectedCosts} onChange={f.setSelectedCosts} />
       </FilterDropdown>
       <FilterDropdown
-        label="Rareza"
+        label={tx("Rareza", "Rarity")}
         summary={summary(rarityOptions, f.selectedRarities)}
         active={f.selectedRarities.length > 0}
         onClear={() => f.setSelectedRarities([])}
@@ -505,7 +536,7 @@ export function CardQuickFilters({
         <RarityPicker selected={f.selectedRarities} onChange={f.setSelectedRarities} />
       </FilterDropdown>
       <FilterDropdown
-        label="Efecto"
+        label={tx("Efecto", "Effect")}
         summary={summary(EFFECT_KEYWORDS, f.selectedEffects)}
         active={f.selectedEffects.length > 0}
         onClear={() => f.setSelectedEffects([])}
@@ -521,7 +552,7 @@ export function CardQuickFilters({
           className="hidden h-10 shrink-0 text-oh-live hover:bg-oh-live-soft md:inline-flex"
         >
           <FilterX className="h-4 w-4" aria-hidden />
-          Limpiar
+          {tx("Limpiar", "Clear")}
         </Button>
       ) : null}
     </div>
@@ -571,8 +602,6 @@ const EFFECT_KEYWORDS = (effectsOptions as Opt[]).map((option) => ({
   search: `${option.value} ${option.label}`,
 }));
 
-const labelOf = (options: Opt[], value: string) => options.find((option) => option.value === value)?.label ?? value;
-
 /** El panel completo: el mismo de /lists con los filtros de carta. */
 export function CardFiltersPanel({
   open,
@@ -598,23 +627,31 @@ export function CardFiltersPanel({
   extraCount?: number;
   onClearExtra?: () => void;
 }) {
+  const { tx, locale } = useI18n();
   // Lo que está a la vista (`quick`) no cuenta aquí: el panel no lo enseña.
   const count = countCardFilters(filters, quick) + extraCount;
   return (
     <FilterPanel
       open={open}
       onOpenChange={onOpenChange}
-      title={quick?.quick ? "Más filtros" : "Filtros"}
+      title={quick?.quick ? tx("Más filtros", "More filters") : tx("Filtros", "Filters")}
       canClear={count > 0}
       onClear={() => {
         clearCardFilters(filters);
         onClearExtra?.();
       }}
-      description={count > 0 ? `${count} ${count === 1 ? "filtro activo" : "filtros activos"}` : undefined}
+      description={
+        count > 0
+          ? tx(`${count} ${count === 1 ? "filtro activo" : "filtros activos"}`, `${count} ${count === 1 ? "active filter" : "active filters"}`)
+          : undefined
+      }
       applyLabel={
         typeof totalResults === "number"
-          ? `Ver ${totalResults.toLocaleString("es-MX")} ${totalResults === 1 ? "carta" : "cartas"}`
-          : "Ver cartas"
+          ? tx(
+              `Ver ${totalResults.toLocaleString(locale)} ${totalResults === 1 ? "carta" : "cartas"}`,
+              `Show ${totalResults.toLocaleString(locale)} ${totalResults === 1 ? "card" : "cards"}`,
+            )
+          : tx("Ver cartas", "Show cards")
       }
     >
       <CardFilterSections filters={filters} before={before} after={after} quick={quick} />

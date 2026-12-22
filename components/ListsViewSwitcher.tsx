@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { LayoutGrid, List, Info } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 import {
   Tooltip,
@@ -19,6 +20,7 @@ export default function ListsViewSwitcher({
   viewSelected,
   setViewSelected,
 }: ListsViewSwitcherProps) {
+  const { tx } = useI18n();
   return (
     <div className="inline-flex rounded-lg border p-1 bg-white [&>button+button]:ml-1 h-[42px]">
       {/* Grid View */}
@@ -35,11 +37,11 @@ export default function ListsViewSwitcher({
               )}
             >
               <LayoutGrid className="w-5 h-5" />
-              <span className="sr-only">Vista de cuadrícula</span>
+              <span className="sr-only">{tx("Vista de cuadrícula", "Grid view")}</span>
             </button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>Vista Cuadrícula</p>
+            <p>{tx("Vista Cuadrícula", "Grid view")}</p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -58,11 +60,11 @@ export default function ListsViewSwitcher({
               )}
             >
               <List className="w-5 h-5" />
-              <span className="sr-only">Vista de lista</span>
+              <span className="sr-only">{tx("Vista de lista", "List view")}</span>
             </button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>Vista Lista</p>
+            <p>{tx("Vista Lista", "List view")}</p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -81,11 +83,11 @@ export default function ListsViewSwitcher({
               )}
             >
               <Info className="w-5 h-5" />
-              <span className="sr-only">Vista detallada</span>
+              <span className="sr-only">{tx("Vista detallada", "Detailed view")}</span>
             </button>
           </TooltipTrigger>
           <TooltipContent>
-            <p>Vista Detallada</p>
+            <p>{tx("Vista Detallada", "Detailed view")}</p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>

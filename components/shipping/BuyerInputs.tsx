@@ -8,6 +8,7 @@ import { joinStreet, SIN_NUMERO, splitStreet, streetProblem } from "@/lib/shippi
 import { fieldCls } from "@/components/shop/kit";
 import { cn } from "@/lib/utils";
 import { EnvioField, fieldErrorCls } from "./EnvioShell";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * Campos del comprador (/envio, link personal, «Mis direcciones»; dueño 2026-12-21):
@@ -32,6 +33,7 @@ export function PhoneInput({
   onError?: FieldError;
   disabled?: boolean;
 }) {
+  const { tx, lang } = useI18n();
   // Mientras escribe se aceptan hasta 13 dígitos (+52 1…); al salir del campo se quita el prefijo (normalizePhone).
   const digits = value.replace(/\D/g, "").slice(0, 13);
   const ok = digits.length === 10 && !phoneProblem(digits);
@@ -47,12 +49,12 @@ export function PhoneInput({
           const pasted = typed.length - digits.length > 1 && typed.length > 10;
           const next = pasted ? normalizePhone(raw).slice(0, 13) : typed;
           onChange(next);
-          if (error && !phoneProblem(next)) onError?.(undefined);
+          if (error && !phoneProblem(next, lang)) onError?.(undefined);
         }}
         onBlur={() => {
           const clean = digits.length > 10 ? normalizePhone(digits) : digits;
           if (clean !== digits) onChange(clean);
-          onError?.(clean ? phoneProblem(clean) ?? undefined : undefined);
+          onError?.(clean ? phoneProblem(clean, lang) ?? undefined : undefined);
         }}
         inputMode="numeric"
         autoComplete="tel-national"
@@ -60,7 +62,7 @@ export function PhoneInput({
         aria-invalid={Boolean(error)}
         className={cn(fieldCls, "pr-11 font-oh-mono tabular-nums", error && fieldErrorCls)}
       />
-      {ok ? <Check className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-oh-ok" aria-label="Teléfono completo" /> : null}
+      {ok ? <Check className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-oh-ok" aria-label={tx("Teléfono completo", "Phone number complete")} /> : null}
     </div>
   );
 }
@@ -78,6 +80,7 @@ export function EmailInput({
   onError?: FieldError;
   required?: boolean;
 }) {
+  const { tx, lang } = useI18n();
   const [touched, setTouched] = useState(false);
   const fix = touched ? emailTypoFix(value) : null;
   const ok = touched && !emailProblem(value, required) && !fix && Boolean(value.trim());
@@ -89,13 +92,13 @@ export function EmailInput({
           onChange={(e) => {
             const next = e.target.value.replace(/\s/g, "");
             onChange(next);
-            if (error && !emailProblem(next, required)) onError?.(undefined);
+            if (error && !emailProblem(next, required, lang)) onError?.(undefined);
           }}
           onBlur={() => {
             setTouched(true);
             const clean = value.trim().toLowerCase();
             if (clean !== value) onChange(clean);
-            onError?.(clean ? emailProblem(clean, required) ?? undefined : undefined);
+            onError?.(clean ? emailProblem(clean, required, lang) ?? undefined : undefined);
           }}
           type="email"
           inputMode="email"
@@ -107,7 +110,7 @@ export function EmailInput({
           aria-invalid={Boolean(error)}
           className={cn(fieldCls, "pr-11", error && fieldErrorCls)}
         />
-        {ok ? <Check className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-oh-ok" aria-label="Correo válido" /> : null}
+        {ok ? <Check className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-oh-ok" aria-label={tx("Correo válido", "Valid email")} /> : null}
       </div>
       {fix ? (
         <button
@@ -119,7 +122,9 @@ export function EmailInput({
           }}
           className="oh-press self-start rounded-oh-control bg-oh-gold-soft px-3 py-2 text-left text-[13px] text-oh-ink"
         >
-          ¿Quisiste decir <b className="font-semibold">{fix}</b>? Toca para corregir.
+          {tx("¿Quisiste decir ", "Did you mean ")}
+          <b className="font-semibold">{fix}</b>
+          {tx("? Toca para corregir.", "? Tap to fix it.")}
         </button>
       ) : null}
     </div>
@@ -145,6 +150,7 @@ export function StreetInputs({
   onError?: FieldError;
   hint?: string;
 }) {
+  const { tx, lang } = useI18n();
   const [parts, setParts] = useState(() => splitStreet(value));
   const last = useRef(value);
   // Si la calle cambia desde fuera (prellenar «Editar»), se vuelve a partir.
@@ -160,16 +166,20 @@ export function StreetInputs({
     const street = joinStreet(next.name, next.number);
     last.current = street;
     onChange(street);
-    if (error && !streetProblem(street)) onError?.(undefined);
+    if (error && !streetProblem(street, lang)) onError?.(undefined);
   };
-  const problem = error ? streetProblem(joinStreet(parts.name, parts.number)) : null;
+  const problem = error ? streetProblem(joinStreet(parts.name, parts.number), lang) : null;
   const nameError = error ? problem?.name ?? (problem ? undefined : error) : undefined;
   const numberError = error ? problem?.number : undefined;
   const sinNumero = parts.number === SIN_NUMERO;
 
   return (
     <>
-      <EnvioField label="Calle" hint={hint ?? "Solo el nombre: «Av. Revolución»."} error={nameError}>
+      <EnvioField
+        label={tx("Calle", "Street")}
+        hint={hint ?? tx("Solo el nombre: «Av. Revolución».", "Just the name: “Av. Revolución”.")}
+        error={nameError}
+      >
         <input
           value={parts.name}
           onChange={(e) => update({ ...parts, name: e.target.value })}
@@ -178,7 +188,11 @@ export function StreetInputs({
           className={cn(fieldCls, nameError && fieldErrorCls)}
         />
       </EnvioField>
-      <EnvioField label="Número exterior" hint="El de la fachada de tu casa." error={numberError}>
+      <EnvioField
+        label={tx("Número exterior", "Street number")}
+        hint={tx("El de la fachada de tu casa.", "The one on the front of your home.")}
+        error={numberError}
+      >
         <div className="flex gap-2">
           <input
             value={sinNumero ? "" : parts.number}
@@ -186,11 +200,11 @@ export function StreetInputs({
             onChange={(e) => update({ ...parts, number: e.target.value.replace(/[^\dA-Za-z\s-]/g, "").slice(0, 10) })}
             onBlur={() => {
               const street = joinStreet(parts.name, parts.number);
-              const p = streetProblem(street);
+              const p = streetProblem(street, lang);
               if (parts.name.trim()) onError?.(p ? p.number ?? p.name : undefined);
             }}
             inputMode="text"
-            placeholder={sinNumero ? "Sin número" : "1234"}
+            placeholder={sinNumero ? tx("Sin número", "No number") : "1234"}
             className={cn(fieldCls, "min-w-0 flex-1 font-oh-mono tabular-nums", numberError && fieldErrorCls)}
           />
           <button
@@ -206,7 +220,7 @@ export function StreetInputs({
             )}
           >
             {sinNumero ? <Check className="h-4 w-4" aria-hidden /> : null}
-            Sin número
+            {tx("Sin número", "No number")}
           </button>
         </div>
       </EnvioField>

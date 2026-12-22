@@ -9,7 +9,8 @@ import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import { cn } from "@/lib/utils";
 import type { TiendaData, TiendaFolder } from "@/lib/tienda/hub";
 import type { RankEntry, TiendaRanking } from "@/lib/tienda/ranking";
-import { HELP, FAQ, type HelpKey } from "@/components/tienda/help";
+import { HELP, faq, type HelpKey } from "@/components/tienda/help";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { HelpButton, HelpSheet, ShopShell, btnGhost, btnInk } from "@/components/shop/kit";
 import { Badge, DisplayTitle, Segmented, SheetCap, Skeleton } from "@/components/oh";
 
@@ -23,6 +24,7 @@ import { Badge, DisplayTitle, Segmented, SheetCap, Skeleton } from "@/components
 const rise = (i: number) => ({ "--i": i }) as CSSProperties;
 
 export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl?: string | null }) {
+  const { tx, lang } = useI18n();
   const [help, setHelp] = useState<HelpKey | null>(null);
   const { status } = useSession();
   const loggedIn = status === "authenticated";
@@ -46,19 +48,22 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
         >
           <div className="flex min-w-0 flex-col">
             <div className="oh-rise flex flex-wrap items-center gap-2.5">
-              <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-gold">Tienda Ohara</span>
+              <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-gold">{tx("Tienda Ohara", "Ohara Shop")}</span>
               {live.online ? (
                 <span className="inline-flex h-6 items-center gap-1.5 rounded-oh-badge bg-oh-live px-2 text-[12px] font-semibold text-white">
                   <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-white" aria-hidden />
-                  En vivo
+                  {tx("En vivo", "Live")}
                 </span>
               ) : null}
             </div>
             <DisplayTitle id="tienda-title" className="oh-rise mt-3 text-[30px] text-oh-on-bar md:text-[40px]" style={rise(1)}>
-              Todo Ohara en un lugar
+              {tx("Todo Ohara en un lugar", "All of Ohara in one place")}
             </DisplayTitle>
             <p className="oh-rise mt-3 max-w-xl text-[15px] leading-relaxed text-oh-bar-subtle md:text-[17px]" style={rise(2)}>
-              Tus compras, intercambios y dirección de envío, nuestras carpetas a la venta y el Mystery Pack.
+              {tx(
+                "Tus compras, intercambios y dirección de envío, nuestras carpetas a la venta y el Mystery Pack.",
+                "Your purchases, trades and shipping address, our folders for sale and the Mystery Pack."
+              )}
             </p>
 
             <div className="mt-7 grid grid-cols-1 gap-2 md:mt-9 md:grid-cols-3 md:gap-3">
@@ -66,9 +71,9 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
                 id="compras"
                 href="/compras"
                 icon={Package}
-                title="Mis compras"
-                text="Lo que compraste en nuestras carpetas, con o sin cuenta."
-                linkLabel="Ver lo que compré"
+                title={tx("Mis compras", "My purchases")}
+                text={tx("Lo que compraste en nuestras carpetas, con o sin cuenta.", "What you bought from our folders, with or without an account.")}
+                linkLabel={tx("Ver lo que compré", "See what I bought")}
                 onHelp={() => setHelp("compras")}
                 index={3}
               />
@@ -76,9 +81,9 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
                 id="intercambios"
                 href="/intercambios"
                 icon={ArrowLeftRight}
-                title="Intercambios"
-                text="¿Le diste cartas a alguien del live? Dínoslo y le llegan."
-                linkLabel="Dar cartas a alguien"
+                title={tx("Intercambios", "Trades")}
+                text={tx("¿Le diste cartas a alguien del live? Dínoslo y le llegan.", "Gave cards to someone from the live? Tell us and they'll get them.")}
+                linkLabel={tx("Dar cartas a alguien", "Give cards to someone")}
                 locked={!loggedIn}
                 onHelp={() => setHelp("intercambios")}
                 index={4}
@@ -87,9 +92,9 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
                 id="envio"
                 href="/envio"
                 icon={MapPin}
-                title="Mi dirección"
-                text="Para mandarte lo que compraste por J&T. Toma un minuto."
-                linkLabel="Dejar mi dirección"
+                title={tx("Mi dirección", "My address")}
+                text={tx("Para mandarte lo que compraste por J&T. Toma un minuto.", "So we can ship what you bought with J&T. It takes a minute.")}
+                linkLabel={tx("Dejar mi dirección", "Add my address")}
                 onHelp={() => setHelp("envio")}
                 index={5}
               />
@@ -119,8 +124,8 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
             <SectionHead
               id="mystery-title"
               title="Mystery Pack"
-              subtitle="Una carta real al azar en cada sobre."
-              help={<HelpButton onClick={() => setHelp("mystery")} label="¿Cómo funciona Mystery Pack?" />}
+              subtitle={tx("Una carta real al azar en cada sobre.", "One real random card in every pack.")}
+              help={<HelpButton onClick={() => setHelp("mystery")} label={tx("¿Cómo funciona Mystery Pack?", "How does the Mystery Pack work?")} />}
             />
             <MysteryCard mystery={mystery} />
           </section>
@@ -134,10 +139,10 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
         >
           <div className="flex flex-col gap-3">
             <DisplayTitle as="h2" id="dudas-title" className="text-[24px] md:text-[30px]">
-              Preguntas rápidas
+              {tx("Preguntas rápidas", "Quick questions")}
             </DisplayTitle>
             <p className="block text-[15px] leading-relaxed text-oh-subtle">
-              ¿No está tu duda? Escríbenos y te contestamos.
+              {tx("¿No está tu duda? Escríbenos y te contestamos.", "Don't see your question? Message us and we'll answer.")}
             </p>
             <div className="mt-1 flex flex-wrap gap-2">
               <ContactLink href="https://www.instagram.com/ohara.tcg" label="Instagram" icon={<Instagram className="h-[18px] w-[18px]" aria-hidden />} />
@@ -145,7 +150,7 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
             </div>
           </div>
           <div className="overflow-hidden rounded-2xl border border-oh-line bg-oh-surface px-5 shadow-oh-xs md:px-6">
-            {FAQ.map((item) => (
+            {faq(lang).map((item) => (
               <details key={item.q} className="group border-b border-oh-line last:border-b-0">
                 <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-4 py-4 text-[16px] font-semibold text-oh-heading outline-none focus-visible:bg-oh-muted [&::-webkit-details-marker]:hidden">
                   {item.q}
@@ -161,7 +166,7 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
         </section>
       </main>
 
-      {help ? <HelpSheet content={HELP[help]({ priceMxn: mystery?.priceMxn ?? null })} onClose={() => setHelp(null)} /> : null}
+      {help ? <HelpSheet content={HELP[help]({ priceMxn: mystery?.priceMxn ?? null, lang })} onClose={() => setHelp(null)} /> : null}
     </ShopShell>
   );
 }
@@ -170,12 +175,13 @@ export default function TiendaClient({ data }: { data: TiendaData; palmstreetUrl
 
 /** Link a una red: botón secundario con su logo y ↗ (se abre en otra pestaña). Colores neutros, como todo lo demás. */
 function ContactLink({ href, label, icon }: { href: string; label: string; icon: ReactNode }) {
+  const { tx } = useI18n();
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`${label} (se abre en otra pestaña)`}
+      aria-label={tx(`${label} (se abre en otra pestaña)`, `${label} (opens in a new tab)`)}
       className="oh-press group inline-flex h-11 items-center gap-2 rounded-oh-control border border-oh-border-strong bg-oh-surface pl-3 pr-3.5 text-sm font-semibold text-oh-heading outline-none transition-colors duration-200 hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-primary"
     >
       {icon}
@@ -254,6 +260,7 @@ function Shortcut({
   onHelp: () => void;
   index: number;
 }) {
+  const { tx } = useI18n();
   return (
     // oh-rise va afuera: su animación deja fijo «transform» y le ganaría al presionar de la tarjeta.
     <div id={id} className="oh-rise flex scroll-mt-24" style={rise(index)}>
@@ -262,7 +269,7 @@ function Shortcut({
           <span className="flex h-10 w-10 items-center justify-center rounded-oh-control bg-white/10 text-oh-gold" aria-hidden>
             <Icon className="h-5 w-5" />
           </span>
-          <HelpButton onClick={onHelp} label={`¿Cómo funciona ${title}?`} text="" tone="onPrimary" className="relative z-20 hidden md:inline-flex" />
+          <HelpButton onClick={onHelp} label={tx(`¿Cómo funciona ${title}?`, `How does ${title} work?`)} text="" tone="onPrimary" className="relative z-20 hidden md:inline-flex" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold leading-tight text-oh-on-bar md:text-base">
@@ -270,13 +277,13 @@ function Shortcut({
             {locked ? (
               <span className="inline-flex h-5 items-center gap-1 rounded-oh-badge bg-white/10 px-1.5 text-[11px] font-semibold text-oh-bar-subtle">
                 <Lock className="h-3 w-3" aria-hidden />
-                Con cuenta
+                {tx("Con cuenta", "Account needed")}
               </span>
             ) : null}
           </p>
           <p className="text-[13px] leading-snug text-oh-bar-subtle">{text}</p>
         </div>
-        <HelpButton onClick={onHelp} label={`¿Cómo funciona ${title}?`} text="" tone="onPrimary" className="relative z-20 md:hidden" />
+        <HelpButton onClick={onHelp} label={tx(`¿Cómo funciona ${title}?`, `How does ${title} work?`)} text="" tone="onPrimary" className="relative z-20 md:hidden" />
         <ArrowRight
           className="h-4 w-4 shrink-0 text-oh-gold transition-transform duration-300 group-hover:translate-x-1 md:hidden"
           aria-hidden
@@ -363,6 +370,7 @@ function Fan({
 const MOBILE_FOLDERS = 4;
 
 function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmin: boolean; onHelp: () => void }) {
+  const { tx } = useI18n();
   const [view, setView] = useState<"sale" | "master">("sale");
   const [master, setMaster] = useState<TiendaFolder[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -383,15 +391,18 @@ function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmi
     <>
       <SectionHead
         id="carpetas-title"
-        title="Carpetas a la venta"
-        subtitle="Nuestras carpetas reales: elige tus cartas y paga con Mercado Pago."
-        help={<HelpButton onClick={onHelp} label="¿Cómo funciona Carpetas a la venta?" />}
+        title={tx("Carpetas a la venta", "Folders for sale")}
+        subtitle={tx(
+          "Nuestras carpetas reales: elige tus cartas y paga con Mercado Pago.",
+          "Our real binders: pick your cards and pay with Mercado Pago."
+        )}
+        help={<HelpButton onClick={onHelp} label={tx("¿Cómo funciona Carpetas a la venta?", "How do folders for sale work?")} />}
       />
       <div className="flex flex-col gap-5">
         {isAdmin ? (
           <div className="flex flex-wrap items-center gap-3">
             <Segmented
-              ariaLabel="Qué carpetas ver"
+              ariaLabel={tx("Qué carpetas ver", "Which folders to show")}
               value={view}
               onChange={(next) => {
                 setFailed(false);
@@ -399,11 +410,11 @@ function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmi
                 setView(next);
               }}
               options={[
-                { value: "sale", label: "A la venta" },
+                { value: "sale", label: tx("A la venta", "For sale") },
                 { value: "master", label: "Master sets" },
               ]}
             />
-            <span className="text-[12px] font-medium text-oh-subtle">Solo tú lo ves</span>
+            <span className="text-[12px] font-medium text-oh-subtle">{tx("Solo tú lo ves", "Only you see this")}</span>
           </div>
         ) : null}
         {shown === null ? (
@@ -432,7 +443,7 @@ function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmi
               ))}
               {collapsible ? (
                 <button type="button" onClick={() => setExpanded((v) => !v)} className={cn(btnGhost, "w-full")}>
-                  {expanded ? "Ver menos" : `Ver las ${shown.length} carpetas`}
+                  {expanded ? tx("Ver menos", "Show less") : tx(`Ver las ${shown.length} carpetas`, `See all ${shown.length} folders`)}
                 </button>
               ) : null}
             </div>
@@ -449,7 +460,9 @@ function Folders({ folders, isAdmin, onHelp }: { folders: TiendaFolder[]; isAdmi
               <FolderOpen className="h-5 w-5" />
             </span>
             <p className="block text-[15px] text-oh-subtle">
-              {view === "master" ? "Aún no hay carpetas Master Set." : "No hay carpetas a la venta ahorita."}
+              {view === "master"
+                ? "Aún no hay carpetas Master Set."
+                : tx("No hay carpetas a la venta ahorita.", "No folders for sale right now.")}
             </p>
           </div>
         )}
@@ -465,12 +478,15 @@ function folderColor(folder: TiendaFolder) {
   return HEX.test(folder.color ?? "") ? folder.color! : "rgb(var(--oh-gold))";
 }
 
-const money = (n: number, currency: string) =>
-  currency === "MXN" ? `$${Math.round(n).toLocaleString("es-MX")} MXN` : `US$${n.toFixed(2)}`;
+const money = (n: number, currency: string, locale = "es-MX") =>
+  currency === "MXN" ? `$${Math.round(n).toLocaleString(locale)} MXN` : `US$${n.toFixed(2)}`;
 
 /** «60 cartas» o la línea propia de las Master Set. */
-const countOf = (folder: TiendaFolder) =>
-  folder.meta ?? `${folder.available} ${folder.available === 1 ? "carta" : "cartas"}`;
+const countOf = (folder: TiendaFolder, lang: "es" | "en" = "es") =>
+  folder.meta ??
+  (lang === "en"
+    ? `${folder.available} ${folder.available === 1 ? "card" : "cards"}`
+    : `${folder.available} ${folder.available === 1 ? "carta" : "cartas"}`);
 
 /**
  * Portada: el color de la carpeta de fondo (lo elige el dueño) y sus cartas más caras en abanico, chicas y poco
@@ -498,27 +514,30 @@ function FolderPage({ folder, size }: { folder: TiendaFolder; size: "row" | "til
 
 /** Precio «desde» de la carpeta. */
 function FolderFrom({ folder, className }: { folder: TiendaFolder; className?: string }) {
+  const { tx, locale } = useI18n();
   if (folder.from === null) return null;
   return (
     <p className={cn("whitespace-nowrap text-[13px] text-oh-subtle", className)}>
-      desde <span className="text-[15px] font-bold tabular-nums text-oh-ink">{money(folder.from, folder.currency)}</span>
+      {tx("desde", "from")}{" "}
+      <span className="text-[15px] font-bold tabular-nums text-oh-ink">{money(folder.from, folder.currency, locale)}</span>
     </p>
   );
 }
 
 /** Celular: renglón (página chica · nombre, cuántas y desde cuánto · flecha). Toda la tarjeta se toca. */
 function FolderRow({ folder, index }: { folder: TiendaFolder; index: number }) {
+  const { tx, lang } = useI18n();
   return (
     <div className="oh-rise flex" style={rise(index)}>
       <div className="oh-press group relative flex w-full items-center gap-3.5 rounded-oh-card border border-oh-border bg-oh-surface p-2 pr-4">
         <FolderPage folder={folder} size="row" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="line-clamp-2 text-[16px] font-bold leading-tight text-oh-heading">{folder.name}</p>
-          <p className="text-[13px] tabular-nums text-oh-subtle">{countOf(folder)}</p>
+          <p className="text-[13px] tabular-nums text-oh-subtle">{countOf(folder, lang)}</p>
           <FolderFrom folder={folder} className="mt-1" />
         </div>
         <ChevronRight className="h-5 w-5 shrink-0 text-oh-faint" aria-hidden />
-        <StretchedLink href={`/lists/${folder.id}`} label={`Ver carpeta ${folder.name}`} />
+        <StretchedLink href={`/lists/${folder.id}`} label={tx(`Ver carpeta ${folder.name}`, `View folder ${folder.name}`)} />
       </div>
     </div>
   );
@@ -526,6 +545,7 @@ function FolderRow({ folder, index }: { folder: TiendaFolder; index: number }) {
 
 /** Escritorio: la página de la carpeta + nombre, cuántas cartas y «desde $X →». Toda la tarjeta es el link. */
 function FolderTile({ folder, index }: { folder: TiendaFolder; index: number }) {
+  const { tx, lang } = useI18n();
   return (
     <div className="oh-rise flex" style={rise(index)}>
       <div className="oh-press oh-lift group relative flex w-full flex-col overflow-hidden rounded-oh-card border border-oh-border bg-oh-surface">
@@ -534,7 +554,7 @@ function FolderTile({ folder, index }: { folder: TiendaFolder; index: number }) 
           <p className="line-clamp-1 text-[16px] font-bold leading-snug text-oh-heading" title={folder.name}>
             {folder.name}
           </p>
-          <p className="mt-0.5 text-[13px] tabular-nums text-oh-subtle">{countOf(folder)}</p>
+          <p className="mt-0.5 text-[13px] tabular-nums text-oh-subtle">{countOf(folder, lang)}</p>
           <div className="mt-auto flex items-center justify-between gap-2 pt-3">
             <FolderFrom folder={folder} />
             <ArrowRight
@@ -543,7 +563,7 @@ function FolderTile({ folder, index }: { folder: TiendaFolder; index: number }) 
             />
           </div>
         </div>
-        <StretchedLink href={`/lists/${folder.id}`} label={`Ver carpeta ${folder.name}`} />
+        <StretchedLink href={`/lists/${folder.id}`} label={tx(`Ver carpeta ${folder.name}`, `View folder ${folder.name}`)} />
       </div>
     </div>
   );
@@ -551,12 +571,13 @@ function FolderTile({ folder, index }: { folder: TiendaFolder; index: number }) 
 
 /** Banner del Mystery: texto y acciones a la izquierda, premios (o el sobre) sobre marino a la derecha. */
 function MysteryCard({ mystery }: { mystery: TiendaData["mystery"] }) {
+  const { tx, locale } = useI18n();
   const available = Boolean(mystery?.selling && !mystery.soldOut);
   // Lo que sigue adentro; si ya se agotó, lo mejor que salió (nunca un panel vacío).
   const showcase = mystery?.preview.length
-    ? { label: "Siguen adentro", cards: mystery.preview }
+    ? { label: tx("Siguen adentro", "Still inside"), cards: mystery.preview }
     : mystery?.best.length
-      ? { label: "Lo mejor que salió", cards: mystery.best }
+      ? { label: tx("Lo mejor que salió", "Best pulls"), cards: mystery.best }
       : null;
   return (
     <div
@@ -570,42 +591,45 @@ function MysteryCard({ mystery }: { mystery: TiendaData["mystery"] }) {
           <>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span className="text-[28px] font-bold tabular-nums leading-none text-oh-heading md:text-[32px]">${mystery.priceMxn} MXN</span>
-              <span className="text-sm text-oh-subtle">el sobre</span>
+              <span className="text-sm text-oh-subtle">{tx("el sobre", "per pack")}</span>
               {available ? (
-                <Badge tone="ok">Disponible</Badge>
+                <Badge tone="ok">{tx("Disponible", "Available")}</Badge>
               ) : (
-                <Badge tone={mystery.soldOut ? "live" : "warn"}>{mystery.soldOut ? "Agotado por ahora" : "En pausa"}</Badge>
+                <Badge tone={mystery.soldOut ? "live" : "warn"}>{mystery.soldOut ? tx("Agotado por ahora", "Sold out for now") : tx("En pausa", "Paused")}</Badge>
               )}
             </div>
             {mystery.remaining > 0 ? (
               <dl className="grid max-w-sm grid-cols-2 divide-x divide-oh-border rounded-oh-control border border-oh-border">
                 <div className="flex flex-col gap-0.5 px-4 py-3">
-                  <dt className="text-[12px] font-medium text-oh-subtle">{mystery.remaining === 1 ? "Carta queda" : "Cartas quedan"}</dt>
+                  <dt className="text-[12px] font-medium text-oh-subtle">{mystery.remaining === 1 ? tx("Carta queda", "Card left") : tx("Cartas quedan", "Cards left")}</dt>
                   <dd className="text-xl font-bold tabular-nums text-oh-heading">{mystery.remaining}</dd>
                 </div>
                 <div className="flex flex-col gap-0.5 px-4 py-3">
                   <dt className="flex items-center gap-1 text-[12px] font-medium text-oh-subtle">
                     <Flame className="h-3.5 w-3.5" aria-hidden />
-                    {mystery.hitsLeft === 1 ? "Hit adentro" : "Hits adentro"}
+                    {mystery.hitsLeft === 1 ? tx("Hit adentro", "Hit inside") : tx("Hits adentro", "Hits inside")}
                   </dt>
                   <dd className="text-xl font-bold tabular-nums text-oh-heading">{mystery.hitsLeft}</dd>
                 </div>
               </dl>
             ) : (
               <p className="block max-w-md text-[15px] leading-relaxed text-oh-subtle">
-                Ya salieron las {mystery.total} cartas de este pool. Avisamos en el live cuando haya uno nuevo.
+                {tx(
+                  `Ya salieron las ${mystery.total} cartas de este pool. Avisamos en el live cuando haya uno nuevo.`,
+                  `All ${mystery.total} cards in this pool are gone. We'll announce on the live when there's a new one.`
+                )}
               </p>
             )}
           </>
         ) : (
           <p className="block max-w-md text-[15px] leading-relaxed text-oh-subtle">
-            Mira qué cartas salieron en cada sobre y cuánto valen.
+            {tx("Mira qué cartas salieron en cada sobre y cuánto valen.", "See which cards came out of each pack and what they're worth.")}
           </p>
         )}
         {/* Una sola acción: la ayuda ya está en «¿Cómo funciona?» del encabezado (abría lo mismo). */}
         <div className="mt-auto flex">
           <Link href="/mystery" className={cn(btnInk, "h-11 w-full sm:w-auto")}>
-            Ver qué le tocó a cada quien
+            {tx("Ver qué le tocó a cada quien", "See who pulled what")}
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>
@@ -620,7 +644,7 @@ function MysteryCard({ mystery }: { mystery: TiendaData["mystery"] }) {
                   <CardImg card={card} className="h-full w-full object-contain" />
                 </div>
                 {card.valueMxn ? (
-                  <span className="text-[13px] font-bold tabular-nums text-oh-on-bar">${card.valueMxn.toLocaleString("es-MX")}</span>
+                  <span className="text-[13px] font-bold tabular-nums text-oh-on-bar">${card.valueMxn.toLocaleString(locale)}</span>
                 ) : null}
               </li>
             ))}
@@ -635,12 +659,18 @@ function MysteryCard({ mystery }: { mystery: TiendaData["mystery"] }) {
 
 const TZ = "America/Mexico_City";
 
-const weekLabel = (iso: string) => {
+const weekLabel = (iso: string, lang: "es" | "en" = "es") => {
   const start = new Date(iso);
   const end = new Date(start.getTime() + 6 * 86_400_000);
-  const day = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, day: "numeric" });
-  const month = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, month: "short" });
+  const locale = lang === "en" ? "en-US" : "es-MX";
+  const day = new Intl.DateTimeFormat(locale, { timeZone: TZ, day: "numeric" });
+  const month = new Intl.DateTimeFormat(locale, { timeZone: TZ, month: "short" });
   const sameMonth = month.format(start) === month.format(end);
+  if (lang === "en") {
+    return sameMonth
+      ? `Week of ${month.format(start)} ${day.format(start)}–${day.format(end)}`
+      : `Week of ${month.format(start)} ${day.format(start)} – ${month.format(end)} ${day.format(end)}`;
+  }
   return sameMonth
     ? `Semana del ${day.format(start)} al ${day.format(end)} de ${month.format(end).replace(".", "")}`
     : `Semana del ${day.format(start)} de ${month.format(start).replace(".", "")} al ${day.format(end)} de ${month.format(end).replace(".", "")}`;
@@ -677,6 +707,7 @@ function Avatar({ entry, size, className }: { entry: RankEntry; size: number; cl
 
 /** Tarjeta sobre la portada marina (los dos modos). Solo orden, @ y foto: NUNCA montos. */
 function Ranking({ ranking, onHelp }: { ranking: TiendaRanking; onHelp: () => void }) {
+  const { tx, lang } = useI18n();
   const king = ranking.entries.find((e) => e.title === "king") ?? null;
   const yonko = ranking.entries.filter((e) => e.title === "yonko");
   const seats = Array.from({ length: 4 }, (_, i) => yonko[i] ?? null);
@@ -684,8 +715,8 @@ function Ranking({ ranking, onHelp }: { ranking: TiendaRanking; onHelp: () => vo
     <div className="relative overflow-hidden rounded-oh-card border border-white/10 bg-white/[0.04] p-5 text-oh-on-bar md:p-6">
       
       <div className="relative flex items-center justify-between gap-3">
-        <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-gold">Ranking de la semana</span>
-        <HelpButton onClick={onHelp} label="¿Cómo funciona Ranking de la semana?" text="" tone="onPrimary" className="-my-1" />
+        <span className="text-[12px] font-semibold uppercase tracking-[0.16em] text-oh-gold">{tx("Ranking de la semana", "Weekly ranking")}</span>
+        <HelpButton onClick={onHelp} label={tx("¿Cómo funciona Ranking de la semana?", "How does the weekly ranking work?")} text="" tone="onPrimary" className="-my-1" />
       </div>
 
       {/* Rey de los Piratas */}
@@ -706,12 +737,12 @@ function Ranking({ ranking, onHelp }: { ranking: TiendaRanking; onHelp: () => vo
           </span>
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[12px] font-medium text-oh-bar-subtle">Kaizoku-Ō · 1.er lugar</span>
-          <p className="block text-[22px] font-bold leading-tight">Rey de los Piratas</p>
+          <span className="text-[12px] font-medium text-oh-bar-subtle">{tx("Kaizoku-Ō · 1.er lugar", "Kaizoku-Ō · 1st place")}</span>
+          <p className="block text-[22px] font-bold leading-tight">{tx("Rey de los Piratas", "Pirate King")}</p>
           {king ? (
             <p className="block truncate text-[15px] font-semibold text-oh-gold">@{king.username}</p>
           ) : (
-            <p className="block text-sm text-oh-bar-subtle">El trono quedó vacío… ¿serás tú?</p>
+            <p className="block text-sm text-oh-bar-subtle">{tx("El trono quedó vacío… ¿serás tú?", "The throne is empty… will it be you?")}</p>
           )}
         </div>
       </div>
@@ -719,29 +750,29 @@ function Ranking({ ranking, onHelp }: { ranking: TiendaRanking; onHelp: () => vo
       <div aria-hidden className="relative my-5 h-px bg-white/10" />
 
       {/* Los Cuatro Emperadores */}
-      <p className="relative block text-[12px] font-medium text-oh-bar-subtle">Los Cuatro Emperadores · Yonko</p>
+      <p className="relative block text-[12px] font-medium text-oh-bar-subtle">{tx("Los Cuatro Emperadores · Yonko", "The Four Emperors · Yonko")}</p>
       <ol className="relative mt-3 grid grid-cols-4 gap-2">
         {seats.map((entry, i) =>
           entry ? (
             <li key={entry.username} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
               <Avatar entry={entry} size={48} className="ring-1 ring-white/20" />
               <span className="block w-full truncate text-[12px] font-semibold">@{entry.username}</span>
-              <span className="text-[11px] text-oh-bar-subtle">{i + 2}.º</span>
+              <span className="text-[11px] text-oh-bar-subtle">{lang === "en" ? `#${i + 2}` : `${i + 2}.º`}</span>
             </li>
           ) : (
             <li key={`free-${i}`} className="flex min-w-0 flex-col items-center gap-1.5 text-center">
               <span className="flex h-12 w-12 items-center justify-center rounded-full border border-dashed border-white/25">
                 <Anchor className="h-5 w-5 opacity-55" aria-hidden />
               </span>
-              <span className="block w-full truncate text-[12px] font-semibold text-oh-bar-subtle">Lugar libre</span>
-              <span className="text-[11px] text-oh-bar-subtle">¿Serás tú?</span>
+              <span className="block w-full truncate text-[12px] font-semibold text-oh-bar-subtle">{tx("Lugar libre", "Open spot")}</span>
+              <span className="text-[11px] text-oh-bar-subtle">{tx("¿Serás tú?", "Will it be you?")}</span>
             </li>
           ),
         )}
       </ol>
 
       <p className="relative mt-5 block border-t border-white/10 pt-4 text-[12px] text-oh-bar-subtle">
-        {weekLabel(ranking.weekStart)} · el lunes sale el nuevo
+        {weekLabel(ranking.weekStart, lang)} · {tx("el lunes sale el nuevo", "new one every Monday")}
       </p>
     </div>
   );

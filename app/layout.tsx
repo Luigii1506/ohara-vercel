@@ -8,6 +8,7 @@ import "./globals.css";
 import { NextAuthProvider } from "./Providers";
 import { UserProvider } from "@/app/context/UserContext";
 import ClientLayout from "@/components/ClientLayout";
+import { getRequestLang } from "@/lib/i18n/server";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { ToastProvider } from "@/components/ui/MobileToast";
@@ -61,7 +62,17 @@ const oswald = Oswald({
   display: "swap",
 });
 
-export const metadata: Metadata = {
+// Título y descripción en el idioma de la página (dueño 2026-12-22). Lo demás no cambia.
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = getRequestLang();
+  return {
+    ...metadata,
+    title: lang === "en" ? "All cards for One Piece TCG" : "Todas las cartas de One Piece TCG",
+    description: lang === "en" ? "THE ULTIMATE ONE PIECE TCG GUIDE" : "LA GUÍA DEFINITIVA DE ONE PIECE TCG",
+  };
+}
+
+const metadata: Metadata = {
   title: "All cards for One Piece TCG",
   description: "THE ULTIMATE ONE PIECE TCG GUIDE",
   icons: {
@@ -116,11 +127,13 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Idioma de la página (cookie del menú → idioma del teléfono → país: México español, resto inglés).
+  const lang = getRequestLang();
   return (
     // Sin traductor del navegador: el sitio ya trae su idioma (EN/ES, I18nProvider
     // cambia `lang`), y el traductor de Chrome le cambia el DOM a React →
     // "Application error" al abrir el carrito (le pasó a un comprador).
-    <html lang="en" translate="no" suppressHydrationWarning>
+    <html lang={lang} translate="no" suppressHydrationWarning>
       <head>
         {/* Modo claro/oscuro ANTES de pintar (sin parpadeo). No toca /overlay ni /studio. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
@@ -227,7 +240,7 @@ export default function RootLayout({
         <QueryProvider>
           <NextAuthProvider>
             <UserProvider>
-              <ClientLayout>
+              <ClientLayout initialLang={lang}>
                 <ToastProvider>
                   {children}
                 </ToastProvider>

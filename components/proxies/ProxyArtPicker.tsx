@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import { Button, IconButton, ResponsiveModal, Skeleton, useIsDesktop } from "@/components/oh";
 import { fetchCardsByCodes, versionLabel, versionsOf } from "@/lib/proxies/cards";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * «Elige el arte» (dueño 2026-12-22, idea de proxxied): tocar una carta de tu hoja abre TODAS sus versiones (normal,
@@ -36,6 +37,7 @@ export function ProxyArtPicker({
   onQuantityChange: (cardId: number, quantity: number) => void;
 }) {
   const desktop = useIsDesktop();
+  const { tx } = useI18n();
   const index = proxies.findIndex((proxy) => proxy.cardId === cardId);
   const proxy = index >= 0 ? proxies[index] : null;
   const code = proxy?.code ?? "";
@@ -106,7 +108,7 @@ export function ProxyArtPicker({
 
   const footer = (
     <div className="flex items-center gap-2">
-      <IconButton aria-label="Carta anterior" onClick={() => go(-1)} disabled={proxies.length < 2}>
+      <IconButton aria-label={tx("Carta anterior", "Previous card")} onClick={() => go(-1)} disabled={proxies.length < 2}>
         <ChevronLeft className="h-5 w-5" aria-hidden />
       </IconButton>
       <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
@@ -114,29 +116,36 @@ export function ProxyArtPicker({
           <button
             type="button"
             onClick={() => onQuantityChange(proxy.cardId, proxy.quantity - 1)}
-            aria-label={proxy.quantity <= 1 ? `Quitar ${proxy.name}` : `Una copia menos de ${proxy.name}`}
+            aria-label={
+              proxy.quantity <= 1
+                ? tx(`Quitar ${proxy.name}`, `Remove ${proxy.name}`)
+                : tx(`Una copia menos de ${proxy.name}`, `One less copy of ${proxy.name}`)
+            }
             className="oh-press flex h-10 w-10 items-center justify-center rounded-md text-oh-heading outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold"
           >
             {proxy.quantity <= 1 ? <Trash2 className="h-4 w-4" aria-hidden /> : <Minus className="h-4 w-4" aria-hidden />}
           </button>
           <span aria-live="polite" className="min-w-[4.5rem] text-center text-sm font-bold tabular-nums text-oh-ink">
-            {proxy.quantity} {proxy.quantity === 1 ? "copia" : "copias"}
+            {tx(
+              `${proxy.quantity} ${proxy.quantity === 1 ? "copia" : "copias"}`,
+              `${proxy.quantity} ${proxy.quantity === 1 ? "copy" : "copies"}`,
+            )}
           </span>
           <button
             type="button"
             onClick={() => onQuantityChange(proxy.cardId, proxy.quantity + 1)}
-            aria-label={`Una copia más de ${proxy.name}`}
+            aria-label={tx(`Una copia más de ${proxy.name}`, `One more copy of ${proxy.name}`)}
             className="oh-press flex h-10 w-10 items-center justify-center rounded-md text-oh-heading outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold"
           >
             <Plus className="h-4 w-4" aria-hidden />
           </button>
         </div>
       </div>
-      <IconButton aria-label="Carta siguiente" onClick={() => go(1)} disabled={proxies.length < 2}>
+      <IconButton aria-label={tx("Carta siguiente", "Next card")} onClick={() => go(1)} disabled={proxies.length < 2}>
         <ChevronRight className="h-5 w-5" aria-hidden />
       </IconButton>
       <Button onClick={() => onOpenChange(false)} className="hidden md:inline-flex">
-        Listo
+        {tx("Listo", "Done")}
       </Button>
     </div>
   );
@@ -150,8 +159,9 @@ export function ProxyArtPicker({
       title={proxy.name}
       description={
         <span className="font-oh-mono tabular-nums">
-          {proxy.code} · carta {index + 1} de {proxies.length}
-          {versions.length > 1 ? ` · ${versions.length} versiones` : ""}
+          {proxy.code} ·{" "}
+          {tx(`carta ${index + 1} de ${proxies.length}`, `card ${index + 1} of ${proxies.length}`)}
+          {versions.length > 1 ? tx(` · ${versions.length} versiones`, ` · ${versions.length} versions`) : ""}
         </span>
       }
       footer={footer}
@@ -171,12 +181,14 @@ export function ProxyArtPicker({
               <span className="text-sm font-semibold text-oh-heading">{current ? versionLabel(current) : "—"}</span>
               <span className="text-xs text-oh-subtle">{proxy.set || " "}</span>
             </div>
-            <p className="text-xs leading-snug text-oh-subtle">Usa ← → para pasar a la siguiente carta de tu hoja.</p>
+            <p className="text-xs leading-snug text-oh-subtle">
+              {tx("Usa ← → para pasar a la siguiente carta de tu hoja.", "Use ← → to go to the next card in your sheet.")}
+            </p>
           </div>
         ) : null}
 
         <div className="flex min-w-0 flex-col gap-3">
-          <h3 className="text-[15px] font-bold text-oh-heading">Elige el arte</h3>
+          <h3 className="text-[15px] font-bold text-oh-heading">{tx("Elige el arte", "Choose the art")}</h3>
           {isLoading ? (
             <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -185,7 +197,9 @@ export function ProxyArtPicker({
             </div>
           ) : isError || !versions.length ? (
             <p className="rounded-oh-card bg-oh-muted px-4 py-6 text-center text-sm text-oh-subtle">
-              {isError ? "No pudimos traer las versiones. Inténtalo de nuevo." : "Esta carta solo tiene una versión."}
+              {isError
+                ? tx("No pudimos traer las versiones. Inténtalo de nuevo.", "We couldn't load the versions. Try again.")
+                : tx("Esta carta solo tiene una versión.", "This card only has one version.")}
             </p>
           ) : (
             <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
@@ -201,7 +215,10 @@ export function ProxyArtPicker({
                       aria-pressed={selected}
                       aria-label={
                         elsewhere
-                          ? `${versionLabel(version)}: ya está en tu hoja (${elsewhere}). Ir a esa carta`
+                          ? tx(
+                              `${versionLabel(version)}: ya está en tu hoja (${elsewhere}). Ir a esa carta`,
+                              `${versionLabel(version)}: already in your sheet (${elsewhere}). Go to that card`,
+                            )
                           : undefined
                       }
                       onClick={() => {
@@ -229,7 +246,7 @@ export function ProxyArtPicker({
                         ) : null}
                         {elsewhere ? (
                           <span className="absolute inset-x-1 bottom-1 rounded-oh-badge bg-oh-navy/90 px-1.5 py-0.5 text-center text-[10.5px] font-semibold text-white">
-                            En tu hoja ×{elsewhere}
+                            {tx(`En tu hoja ×${elsewhere}`, `In your sheet ×${elsewhere}`)}
                           </span>
                         ) : null}
                       </span>

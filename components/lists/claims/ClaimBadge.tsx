@@ -1,6 +1,7 @@
 import { Badge } from "@/components/oh";
 import { cn } from "@/lib/utils";
-import type { ClaimBadge } from "./useListClaims";
+import { claimLabelText, type ClaimBadge } from "./useListClaims";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 type Tone = "gold" | "ok" | "warn" | "neutral";
 
@@ -30,9 +31,10 @@ export function ClaimRibbon({ badge, className }: { badge: ClaimBadge; className
 
 /** Chip (tabla / filas / esquinas de la carta). */
 export function ClaimChip({ badge, className }: { badge: ClaimBadge; className?: string }) {
+  const { lang } = useI18n();
   return (
     <Badge tone={claimToneOf(badge)} className={cn("h-5 min-w-0 overflow-hidden px-2 text-[10.5px]", className)}>
-      <span className="truncate">{badge.label}</span>
+      <span className="truncate">{claimLabelText(badge.label, lang)}</span>
     </Badge>
   );
 }

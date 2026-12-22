@@ -15,6 +15,8 @@ import { getColors } from "@/helpers/functions";
 import { Chip } from "@/components/oh/primitives";
 import { rarityStyle } from "@/components/card-list/rarity";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import type { Lang } from "@/lib/i18n/lang";
 
 /**
  * Lo de adentro de cada filtro a la vista (dueño 2026-12-21, eligió el diseño «A + Mostrar» en el lienzo): cada filtro
@@ -25,6 +27,59 @@ import { cn } from "@/lib/utils";
  */
 
 type Opt = { value: string; label: string };
+
+/* ───────────────────────────── Inglés de las opciones ─────────────────────────────
+ * Las opciones de `helpers/constants` traen la etiqueta en español; en inglés se arma con su `value` (que ya es el
+ * nombre en inglés del juego: «3 Cost», «Slash», «Leader»…). */
+
+const COLOR_EN: Record<string, string> = {
+  red: "Red",
+  green: "Green",
+  blue: "Blue",
+  purple: "Purple",
+  black: "Black",
+  yellow: "Yellow",
+};
+const CATEGORY_EN: Record<string, string> = { DON: "DON!!" };
+const TRIGGER_EN: Record<string, string> = { Trigger: "With Trigger", "No trigger": "No Trigger" };
+
+export type CardOptionKind = "color" | "category" | "cost" | "power" | "counter" | "trigger" | "attribute" | "block" | "effect" | "plain";
+
+/** La etiqueta de una opción en el idioma de la página (en español, la de siempre). */
+export function cardOptionLabel(kind: CardOptionKind, option: Opt, lang: Lang): string {
+  if (lang === "es") return option.label;
+  const v = option.value;
+  switch (kind) {
+    case "color":
+      return COLOR_EN[v] ?? option.label;
+    case "category":
+      return CATEGORY_EN[v] ?? v;
+    case "cost":
+      return `Cost ${v.replace(/\s*Cost$/i, "")}`;
+    case "power":
+      return `Power ${v.replace(/\s*Power$/i, "")}`;
+    case "counter":
+      return v === "No counter" ? "No Counter" : option.label;
+    case "trigger":
+      return TRIGGER_EN[v] ?? option.label;
+    case "attribute":
+    case "effect":
+      return v;
+    case "block":
+      return /rotado/i.test(option.label) ? `Block ${v} (rotated)` : `Block ${v}`;
+    default:
+      return option.label;
+  }
+}
+
+/** Las opciones con su etiqueta en el idioma de la página; `search` conserva las dos para buscar en cualquiera. */
+export function localizeCardOptions(options: Opt[], kind: CardOptionKind, lang: Lang) {
+  return options.map((option) => ({
+    value: option.value,
+    label: cardOptionLabel(kind, option, lang),
+    search: `${option.label} ${option.value}`,
+  }));
+}
 
 const toggleIn = (list: string[], value: string) =>
   list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
@@ -138,6 +193,7 @@ const OTHER_CODES = CODES.filter(
 const codeLabel = (code: string) => (setCodesOptions as Opt[]).find((option) => option.value === code)?.label ?? code;
 
 export function CodePicker({ selected, onChange }: { selected: string[]; onChange: (next: string[]) => void }) {
+  const { tx } = useI18n();
   const [query, setQuery] = React.useState("");
   const [allOp, setAllOp] = React.useState(false);
   const [allSt, setAllSt] = React.useState(false);
@@ -155,8 +211,8 @@ export function CodePicker({ selected, onChange }: { selected: string[]; onChang
     const matches = CODES.filter((code) => `${code} ${codeLabel(code)} ${setNameOf(code)}`.toLowerCase().includes(q));
     return (
       <div className="flex flex-col gap-4">
-        <SearchBox value={query} onChange={setQuery} placeholder="Buscar set: OP18, EB05, ST21…" />
-        {matches.length ? grid(matches) : <p className="text-sm text-oh-subtle">Nada con «{query}».</p>}
+        <SearchBox value={query} onChange={setQuery} placeholder={tx("Buscar set: OP18, EB05, ST21…", "Search set: OP18, EB05, ST21…")} />
+        {matches.length ? grid(matches) : <p className="text-sm text-oh-subtle">{tx(`Nada con «${query}».`, `Nothing matches “${query}”.`)}</p>}
       </div>
     );
   }
@@ -167,9 +223,9 @@ export function CodePicker({ selected, onChange }: { selected: string[]; onChang
   const stVisible = allSt ? ST_CODES : ST_CODES.filter((code) => selected.includes(code));
   return (
     <div className="flex flex-col gap-5">
-      <SearchBox value={query} onChange={setQuery} placeholder="Buscar set: OP18, EB05, ST21…" />
+      <SearchBox value={query} onChange={setQuery} placeholder={tx("Buscar set: OP18, EB05, ST21…", "Search set: OP18, EB05, ST21…")} />
       <section className="flex flex-col gap-2.5">
-        <GroupTitle>Lo más nuevo</GroupTitle>
+        <GroupTitle>{tx("Lo más nuevo", "Newest")}</GroupTitle>
         <div className="grid grid-cols-2 gap-2">
           {newest.map((code) => (
             <Tile
@@ -188,7 +244,7 @@ export function CodePicker({ selected, onChange }: { selected: string[]; onChang
         <GroupTitle>Booster</GroupTitle>
         {grid(opVisible)}
         {!allOp && OP_CODES.length > opVisible.length ? (
-          <MoreLink onClick={() => setAllOp(true)}>Ver los {OP_CODES.length}</MoreLink>
+          <MoreLink onClick={() => setAllOp(true)}>{tx(`Ver los ${OP_CODES.length}`, `Show all ${OP_CODES.length}`)}</MoreLink>
         ) : null}
       </section>
       <section className="flex flex-col gap-2.5">
@@ -197,14 +253,18 @@ export function CodePicker({ selected, onChange }: { selected: string[]; onChang
       </section>
       {PRB_CODES.length || OTHER_CODES.length ? (
         <section className="flex flex-col gap-2.5">
-          <GroupTitle>Premium y promos</GroupTitle>
+          <GroupTitle>{tx("Premium y promos", "Premium & promos")}</GroupTitle>
           {grid([...PRB_CODES, ...OTHER_CODES])}
         </section>
       ) : null}
       <section className="flex flex-col gap-2.5">
-        <GroupTitle>Mazos de inicio</GroupTitle>
+        <GroupTitle>{tx("Mazos de inicio", "Starter decks")}</GroupTitle>
         {stVisible.length ? grid(stVisible) : null}
-        {!allSt ? <MoreLink onClick={() => setAllSt(true)}>Ver los {ST_CODES.length} (ST01–ST{ST_CODES.length})</MoreLink> : null}
+        {!allSt ? (
+          <MoreLink onClick={() => setAllSt(true)}>
+            {tx(`Ver los ${ST_CODES.length} (ST01–ST${ST_CODES.length})`, `Show all ${ST_CODES.length} (ST01–ST${ST_CODES.length})`)}
+          </MoreLink>
+        ) : null}
       </section>
     </div>
   );
@@ -213,8 +273,10 @@ export function CodePicker({ selected, onChange }: { selected: string[]; onChang
 /* ───────────────────────────── Color ───────────────────────────── */
 
 /** Nombres en el orden de siempre (Rojo, Verde, Azul…), no en el que se tocaron: «Rojo y Azul». */
-const colorNames = (selected: string[]) =>
-  (colorOptions as Opt[]).filter((option) => selected.includes(option.value)).map((option) => option.label);
+const colorNames = (selected: string[], lang: Lang = "es") =>
+  (colorOptions as Opt[])
+    .filter((option) => selected.includes(option.value))
+    .map((option) => cardOptionLabel("color", option, lang));
 
 export function ColorPicker({
   selected,
@@ -230,7 +292,8 @@ export function ColorPicker({
   matchAll?: boolean;
   onMatchAllChange?: (next: boolean) => void;
 }) {
-  const names = colorNames(selected);
+  const { tx, lang } = useI18n();
+  const names = colorNames(selected, lang);
   const pair = names.length > 2 ? `${names.slice(0, -1).join(", ")} ${"%s"} ${names[names.length - 1]}` : `${names[0]} %s ${names[1]}`;
   return (
     <div className="flex flex-col gap-4">
@@ -248,21 +311,21 @@ export function ColorPicker({
               className="h-8 w-8 rounded-full ring-1 ring-black/10"
               style={{ backgroundColor: getColors(option.value) }}
             />
-            <span className="text-sm font-semibold">{option.label}</span>
+            <span className="text-sm font-semibold">{cardOptionLabel("color", option, lang)}</span>
           </Tile>
         ))}
       </div>
       {onMatchAllChange && selected.length >= 2 ? (
         <div className="oh-fade flex flex-col gap-2">
-          <GroupTitle>Que tenga</GroupTitle>
+          <GroupTitle>{tx("Que tenga", "Must have")}</GroupTitle>
           <div className="grid grid-cols-2 gap-2">
             <Tile selected={!matchAll} onClick={() => onMatchAllChange(false)} className="h-auto flex-col items-start gap-0.5 px-3 py-2.5 text-left">
-              <span className="pr-4 text-sm font-semibold">{pair.replace("%s", "o")}</span>
-              <span className="text-xs text-oh-subtle">Cualquiera de esos colores</span>
+              <span className="pr-4 text-sm font-semibold">{pair.replace("%s", tx("o", "or"))}</span>
+              <span className="text-xs text-oh-subtle">{tx("Cualquiera de esos colores", "Any of those colors")}</span>
             </Tile>
             <Tile selected={!!matchAll} onClick={() => onMatchAllChange(true)} className="h-auto flex-col items-start gap-0.5 px-3 py-2.5 text-left">
-              <span className="pr-4 text-sm font-semibold">{pair.replace("%s", "y")}</span>
-              <span className="text-xs text-oh-subtle">Cartas de varios colores</span>
+              <span className="pr-4 text-sm font-semibold">{pair.replace("%s", tx("y", "and"))}</span>
+              <span className="text-xs text-oh-subtle">{tx("Cartas de varios colores", "Multicolor cards")}</span>
             </Tile>
           </div>
         </div>
@@ -272,11 +335,14 @@ export function ColorPicker({
 }
 
 /** Lo que dice el botón de Color: «Rojo», «Rojo +1» o «Rojo y Azul». */
-export function colorSummary(selected: string[], matchAll?: boolean): string | undefined {
+export function colorSummary(selected: string[], matchAll?: boolean, lang: Lang = "es"): string | undefined {
   if (selected.length === 0) return undefined;
-  const names = colorNames(selected);
+  const names = colorNames(selected, lang);
   if (names.length === 1) return names[0];
-  if (matchAll) return names.length === 2 ? `${names[0]} y ${names[1]}` : `${names[0]} y ${names.length - 1} más`;
+  if (matchAll) {
+    if (lang === "en") return names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} more`;
+    return names.length === 2 ? `${names[0]} y ${names[1]}` : `${names[0]} y ${names.length - 1} más`;
+  }
   return `${names[0]} +${names.length - 1}`;
 }
 
@@ -289,6 +355,13 @@ const CATEGORY_HINT: Record<string, string> = {
   Stage: "Se queda en la mesa",
   DON: "Las cartas de energía",
 };
+const CATEGORY_HINT_EN: Record<string, string> = {
+  Leader: "Leads the deck",
+  Character: "Attack and block",
+  Event: "One effect, then gone",
+  Stage: "Stays on the field",
+  DON: "The energy cards",
+};
 
 export function CategoryPicker({
   selected,
@@ -299,6 +372,8 @@ export function CategoryPicker({
   onChange: (next: string[]) => void;
   disabled?: string[];
 }) {
+  const { lang } = useI18n();
+  const hints = lang === "en" ? CATEGORY_HINT_EN : CATEGORY_HINT;
   return (
     <div className="grid grid-cols-2 gap-2">
       {(categoryOptions as Opt[]).map((option) => (
@@ -309,8 +384,8 @@ export function CategoryPicker({
           onClick={() => onChange(toggleIn(selected, option.value))}
           className="h-auto min-h-[60px] flex-col items-start justify-center gap-0.5 px-3 py-2.5 text-left"
         >
-          <span className="pr-4 text-[15px] font-semibold">{option.label}</span>
-          {CATEGORY_HINT[option.value] ? <span className="text-xs text-oh-subtle">{CATEGORY_HINT[option.value]}</span> : null}
+          <span className="pr-4 text-[15px] font-semibold">{cardOptionLabel("category", option, lang)}</span>
+          {hints[option.value] ? <span className="text-xs text-oh-subtle">{hints[option.value]}</span> : null}
         </Tile>
       ))}
     </div>
@@ -320,6 +395,7 @@ export function CategoryPicker({
 /* ───────────────────────────── Costo ───────────────────────────── */
 
 export function CostPad({ selected, onChange }: { selected: string[]; onChange: (next: string[]) => void }) {
+  const { tx, lang } = useI18n();
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-6 gap-2">
@@ -330,7 +406,7 @@ export function CostPad({ selected, onChange }: { selected: string[]; onChange: 
               key={option.value}
               selected={selected.includes(option.value)}
               onClick={() => onChange(toggleIn(selected, option.value))}
-              label={option.label}
+              label={cardOptionLabel("cost", option, lang)}
               className="aspect-square h-auto text-lg font-bold tabular-nums"
             >
               {number}
@@ -338,7 +414,7 @@ export function CostPad({ selected, onChange }: { selected: string[]; onChange: 
           );
         })}
       </div>
-      <p className="text-xs text-oh-subtle">Puedes elegir varios.</p>
+      <p className="text-xs text-oh-subtle">{tx("Puedes elegir varios.", "You can pick more than one.")}</p>
     </div>
   );
 }
@@ -356,6 +432,7 @@ const RARITY_ES: Record<string, string> = {
 };
 
 export function RarityPicker({ selected, onChange }: { selected: string[]; onChange: (next: string[]) => void }) {
+  const { lang } = useI18n();
   return (
     <div className="grid grid-cols-3 gap-2">
       {(rarityOptions as Opt[]).map((option) => {
@@ -370,7 +447,7 @@ export function RarityPicker({ selected, onChange }: { selected: string[]; onCha
             <span className={cn("text-lg font-extrabold tracking-tight", style?.className ?? "text-oh-heading")}>
               {style?.short ?? option.label}
             </span>
-            <span className="text-xs text-oh-subtle">{RARITY_ES[option.value] ?? option.value}</span>
+            <span className="text-xs text-oh-subtle">{lang === "en" ? option.value : RARITY_ES[option.value] ?? option.value}</span>
           </Tile>
         );
       })}
@@ -383,6 +460,7 @@ export function RarityPicker({ selected, onChange }: { selected: string[]; onCha
 const POPULAR_EFFECTS = ["Blocker", "Rush", "On Play", "When Attacking", "Activate: Main", "Trigger", "Banish", "Double Attack"];
 
 export function EffectPicker({ selected, onChange }: { selected: string[]; onChange: (next: string[]) => void }) {
+  const { tx, lang } = useI18n();
   const [query, setQuery] = React.useState("");
   const all = (effectsOptions as Opt[]).filter((option) => option.value);
   const q = query.trim().toLowerCase();
@@ -393,10 +471,10 @@ export function EffectPicker({ selected, onChange }: { selected: string[]; onCha
   const toggle = (value: string) => onChange(toggleIn(selected, value));
   return (
     <div className="flex flex-col gap-4">
-      <SearchBox value={query} onChange={setQuery} placeholder="Buscar efecto (Blocker, Rush…)" />
+      <SearchBox value={query} onChange={setQuery} placeholder={tx("Buscar efecto (Blocker, Rush…)", "Search effect (Blocker, Rush…)")} />
       {!q ? (
         <section className="flex flex-col gap-2.5">
-          <GroupTitle>Los más usados</GroupTitle>
+          <GroupTitle>{tx("Los más usados", "Most used")}</GroupTitle>
           <div className="flex flex-wrap gap-2">
             {popular.map((value) => (
               <Chip key={value} active={selected.includes(value)} onClick={() => toggle(value)}>
@@ -407,8 +485,8 @@ export function EffectPicker({ selected, onChange }: { selected: string[]; onCha
         </section>
       ) : null}
       <section className="flex flex-col gap-1">
-        {!q ? <GroupTitle>Todos (A–Z)</GroupTitle> : null}
-        {list.length === 0 ? <p className="text-sm text-oh-subtle">Nada con «{query}».</p> : null}
+        {!q ? <GroupTitle>{tx("Todos (A–Z)", "All (A–Z)")}</GroupTitle> : null}
+        {list.length === 0 ? <p className="text-sm text-oh-subtle">{tx(`Nada con «${query}».`, `Nothing matches “${query}”.`)}</p> : null}
         <div className="flex flex-col">
           {list.map((option) => {
             const on = selected.includes(option.value);
@@ -422,7 +500,7 @@ export function EffectPicker({ selected, onChange }: { selected: string[]; onCha
               >
                 <span className="flex min-w-0 flex-col">
                   <span className={cn("text-[15px] font-semibold", on ? "text-oh-heading" : "text-oh-ink")}>{option.value}</span>
-                  {option.label && option.label !== option.value ? (
+                  {lang === "es" && option.label && option.label !== option.value ? (
                     <span className="truncate text-xs text-oh-subtle">{option.label}</span>
                   ) : null}
                 </span>
@@ -492,20 +570,31 @@ export type ShowToggle = { on: boolean; onChange: (next: boolean) => void };
 
 /** «Solo legales» + «Solo cartas base». */
 export function ShowOptions({ legal, baseOnly }: { legal?: ShowToggle; baseOnly?: ShowToggle }) {
+  const { tx } = useI18n();
   return (
     <div className="flex flex-col gap-2">
       {legal ? (
-        <SwitchRow on={legal.on} onChange={legal.onChange} label="Solo legales" hint="Solo las que se juegan en Standard" />
+        <SwitchRow
+          on={legal.on}
+          onChange={legal.onChange}
+          label={tx("Solo legales", "Legal only")}
+          hint={tx("Solo las que se juegan en Standard", "Only cards playable in Standard")}
+        />
       ) : null}
       {baseOnly ? (
-        <SwitchRow on={baseOnly.on} onChange={baseOnly.onChange} label="Solo cartas base" hint="Esconde las alternas" />
+        <SwitchRow
+          on={baseOnly.on}
+          onChange={baseOnly.onChange}
+          label={tx("Solo cartas base", "Base cards only")}
+          hint={tx("Esconde las alternas", "Hides alt arts")}
+        />
       ) : null}
     </div>
   );
 }
 
 /** «Legales», «Base» o «Legales · Base» (vacío = nada prendido). */
-export function showSummary(legal?: ShowToggle, baseOnly?: ShowToggle): string | undefined {
-  const parts = [legal?.on ? "Legales" : null, baseOnly?.on ? "Base" : null].filter(Boolean);
+export function showSummary(legal?: ShowToggle, baseOnly?: ShowToggle, lang: Lang = "es"): string | undefined {
+  const parts = [legal?.on ? (lang === "en" ? "Legal" : "Legales") : null, baseOnly?.on ? "Base" : null].filter(Boolean);
   return parts.length ? parts.join(" · ") : undefined;
 }

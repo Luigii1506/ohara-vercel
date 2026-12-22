@@ -26,6 +26,7 @@ import {
 import ClearFiltersButton from "../ClearFiltersButton";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { localizeCardOptions } from "@/components/oh/cardFilterPickers";
 
 interface SearchFiltersProps {
   search: string;
@@ -117,7 +118,17 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
   setStandardLegalOnly,
   searchInputRef,
 }) => {
-  const { t } = useI18n();
+  const { t, tx, lang } = useI18n();
+  // Opciones con su etiqueta en el idioma de la página (en español, las de siempre).
+  const categoryOpts = React.useMemo(() => localizeCardOptions(categoryOptions, "category", lang), [lang]);
+  const colorOpts = React.useMemo(() => localizeCardOptions(colorOptions, "color", lang), [lang]);
+  const costOpts = React.useMemo(() => localizeCardOptions(costOptions, "cost", lang), [lang]);
+  const powerOpts = React.useMemo(() => localizeCardOptions(powerOptions, "power", lang), [lang]);
+  const counterOpts = React.useMemo(() => localizeCardOptions(counterOptions, "counter", lang), [lang]);
+  const effectOpts = React.useMemo(() => localizeCardOptions(effectsOptions, "effect", lang), [lang]);
+  const triggerOpts = React.useMemo(() => localizeCardOptions(triggerOptions, "trigger", lang), [lang]);
+  const blockOpts = React.useMemo(() => localizeCardOptions(blockOptions, "block", lang), [lang]);
+  const attributeOpts = React.useMemo(() => localizeCardOptions(atributeOptions, "attribute", lang), [lang]);
   // Detectar si es desktop (1024px+) para habilitar búsqueda
   // En tablets/iPads (< 1024px) se deshabilita para evitar el teclado
   const isDesktop = useMediaQuery("(min-width: 1024px)");
@@ -200,9 +211,9 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedCodes}
               setSelected={setSelectedCodes}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, setCodesOptions, "Códigos")
+                oneLabel(selected, setCodesOptions, tx("Códigos", "Codes"))
               }
-              searchPlaceholder="Buscar código…"
+              searchPlaceholder={tx("Buscar código…", "Search code…")}
               isSearchable={isDesktop}
             />
 
@@ -213,7 +224,7 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               displaySelectedAs={(selected) =>
                 oneLabel(selected, setOptions, "Sets")
               }
-              searchPlaceholder="Buscar set…"
+              searchPlaceholder={tx("Buscar set…", "Search set…")}
               isSearchable={isDesktop}
             />
             <MultiSelect
@@ -221,28 +232,28 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedAltArts}
               setSelected={setSelectedAltArts}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, altArtOptions, "Versiones")
+                oneLabel(selected, altArtOptions, tx("Versiones", "Versions"))
               }
-              searchPlaceholder="Buscar versión…"
+              searchPlaceholder={tx("Buscar versión…", "Search version…")}
               isSearchable={isDesktop}
             />
 
             <MultiSelect
-              options={categoryOptions}
+              options={categoryOpts}
               selected={selectedCategories}
               setSelected={setSelectedCategories}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, categoryOptions, "Tipo")
+                oneLabel(selected, categoryOpts, tx("Tipo", "Card type"))
               }
-              searchPlaceholder="Buscar tipo…"
+              searchPlaceholder={tx("Buscar tipo…", "Search card type…")}
             />
 
             <MultiSelect
-              options={colorOptions}
+              options={colorOpts}
               selected={selectedColors}
               setSelected={setSelectedColors}
               buttonLabel="Color"
-              searchPlaceholder="Buscar color"
+              searchPlaceholder={tx("Buscar color", "Search color")}
               displaySelectedAs={(selected) =>
                 selected.length === 1
                   ? selected[0] // Si es un solo elemento, mostrar el valor seleccionado
@@ -251,29 +262,29 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               isColor={true}
             />
             <MultiSelect
-              options={costOptions}
+              options={costOpts}
               selected={selectedCosts}
               setSelected={setSelectedCosts}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, costOptions, "Costo")
+                oneLabel(selected, costOpts, tx("Costo", "Cost"))
               }
-              searchPlaceholder="Buscar costo…"
+              searchPlaceholder={tx("Buscar costo…", "Search cost…")}
               isSearchable={isDesktop}
             />
 
             <MultiSelect
-              options={powerOptions}
+              options={powerOpts}
               selected={selectedPower}
               setSelected={setSelectedPower}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, powerOptions, "Poder")
+                oneLabel(selected, powerOpts, tx("Poder", "Power"))
               }
-              searchPlaceholder="Buscar poder…"
+              searchPlaceholder={tx("Buscar poder…", "Search power…")}
               isSearchable={isDesktop}
             />
 
             <SingleSelect
-              options={counterOptions}
+              options={counterOpts}
               selected={selectedCounter}
               setSelected={setSelectedCounter}
               buttonLabel="Counter"
@@ -281,21 +292,21 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
             />
 
             <MultiSelect
-              options={effectsOptions}
+              options={effectOpts}
               selected={selectedEffects}
               setSelected={setSelectedEffects}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, effectsOptions, "Efectos")
+                oneLabel(selected, effectOpts, tx("Efectos", "Effects"))
               }
-              searchPlaceholder="Buscar efecto…"
+              searchPlaceholder={tx("Buscar efecto…", "Search effect…")}
               isSearchable={isDesktop}
             />
 
             <SingleSelect
-              options={triggerOptions}
+              options={triggerOpts}
               selected={selectedTrigger}
               setSelected={setSelectedTrigger}
-              buttonLabel="Activador"
+              buttonLabel={tx("Activador", "Trigger")}
               isColor={false}
             />
             <MultiSelect
@@ -303,20 +314,22 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedRarities}
               setSelected={setSelectedRarities}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, rarityOptions, "Rareza")
+                oneLabel(selected, rarityOptions, tx("Rareza", "Rarity"))
               }
-              searchPlaceholder="Buscar rareza…"
+              searchPlaceholder={tx("Buscar rareza…", "Search rarity…")}
             />
 
             {setSelectedBlocks && (
               <MultiSelect
-                options={blockOptions}
+                options={blockOpts}
                 selected={selectedBlocks ?? []}
                 setSelected={setSelectedBlocks}
                 displaySelectedAs={(selected) =>
-                  selected.length === 1 ? `Bloque ${selected[0]}` : "Bloque"
+                  selected.length === 1
+                    ? tx(`Bloque ${selected[0]}`, `Block ${selected[0]}`)
+                    : tx("Bloque", "Block")
                 }
-                searchPlaceholder="Bloque..."
+                searchPlaceholder={tx("Bloque...", "Block...")}
               />
             )}
 
@@ -342,7 +355,7 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
                 >
                   {standardLegalOnly ? <Check className="h-3 w-3" aria-hidden /> : null}
                 </span>
-                Solo legal
+                {tx("Solo legal", "Legal only")}
               </button>
             )}
 
@@ -351,20 +364,20 @@ const SearchFilters: React.FC<SearchFiltersProps> = ({
               selected={selectedTypes}
               setSelected={setSelectedTypes}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, typesOptions, "Familia")
+                oneLabel(selected, typesOptions, tx("Familia", "Type"))
               }
-              searchPlaceholder="Buscar familia…"
+              searchPlaceholder={tx("Buscar familia…", "Search type…")}
               isSearchable={isDesktop}
             />
 
             <MultiSelect
-              options={atributeOptions}
+              options={attributeOpts}
               selected={selectedAttributes}
               setSelected={setSelectedAttributes}
               displaySelectedAs={(selected) =>
-                oneLabel(selected, atributeOptions, "Atributo")
+                oneLabel(selected, attributeOpts, tx("Atributo", "Attribute"))
               }
-              searchPlaceholder="Buscar atributo…"
+              searchPlaceholder={tx("Buscar atributo…", "Search attribute…")}
             />
 
           </div>

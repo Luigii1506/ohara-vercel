@@ -5,6 +5,8 @@ import { ChevronUp, Eye, Loader2, Minus, PackagePlus, Plus, RotateCcw, X } from 
 import LazyImage from "@/components/LazyImage";
 import { cn } from "@/lib/utils";
 import { Button, EmptyState, Eyebrow, Sheet } from "@/components/oh";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { tx as txLang, type Lang } from "@/lib/i18n/lang";
 
 /**
  * Piezas de «Agregar cartas a la carpeta» (Noir & Oro, F3/F6). Solo forma: los datos y las acciones los manda
@@ -15,7 +17,8 @@ import { Button, EmptyState, Eyebrow, Sheet } from "@/components/oh";
  *   · PendingBar + PendingSheet: barra abajo «N por agregar · Agregar» y la hoja con la lista (celular).
  */
 
-export const pendingLabel = (count: number) => `${count} por agregar`;
+export const pendingLabel = (count: number, lang: Lang = "es") =>
+  txLang(lang, `${count} por agregar`, `${count} to add`);
 
 /* ─────────────── Mosaico del catálogo ─────────────── */
 
@@ -61,6 +64,7 @@ export const PickTile = React.memo(function PickTile({
   draggable?: boolean;
   onDragStart?: (event: React.DragEvent<HTMLDivElement>) => void;
 }) {
+  const { tx } = useI18n();
   const selected = quantity > 0 || Boolean(highlighted);
   return (
     <div
@@ -68,7 +72,7 @@ export const PickTile = React.memo(function PickTile({
       tabIndex={0}
       aria-pressed={selected}
       aria-disabled={disabled || undefined}
-      aria-label={`${name}${code ? ` · ${code}` : ""}${quantity > 0 ? ` · ${quantity} por agregar` : ""}`}
+      aria-label={`${name}${code ? ` · ${code}` : ""}${quantity > 0 ? tx(` · ${quantity} por agregar`, ` · ${quantity} to add`) : ""}`}
       title={title}
       onClick={onAdd}
       onKeyDown={(event) => {
@@ -113,7 +117,11 @@ export const PickTile = React.memo(function PickTile({
                 event.stopPropagation();
                 onDecrement();
               }}
-              aria-label={quantity <= 1 ? `Quitar ${name}` : `Una copia menos de ${name}`}
+              aria-label={
+                quantity <= 1
+                  ? tx(`Quitar ${name}`, `Remove ${name}`)
+                  : tx(`Una copia menos de ${name}`, `One less copy of ${name}`)
+              }
               className="absolute bottom-0 left-0 z-10 flex h-12 w-12 items-end justify-start p-1.5 outline-none animate-in fade-in duration-200 motion-reduce:animate-none"
             >
               <span className="oh-press flex h-9 w-9 items-center justify-center rounded-full border border-oh-border bg-oh-raised text-oh-ink shadow-oh-card hover:border-oh-ink/30">
@@ -138,8 +146,8 @@ export const PickTile = React.memo(function PickTile({
             event.stopPropagation();
             onPreview();
           }}
-          aria-label={`Ver ${name} en grande`}
-          title="Ver carta en grande"
+          aria-label={tx(`Ver ${name} en grande`, `View ${name} larger`)}
+          title={tx("Ver carta en grande", "View card larger")}
           className="absolute left-0 top-0 z-10 flex h-11 w-11 items-start justify-start p-1.5 outline-none"
         >
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-oh-ink/70 text-oh-bg backdrop-blur-sm transition-colors hover:bg-oh-ink/90">
@@ -199,6 +207,7 @@ export function PendingRow({
   onIncrement: () => void;
   onRemove: () => void;
 }) {
+  const { tx } = useI18n();
   const step =
     "oh-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-oh-ink outline-none hover:bg-oh-muted focus-visible:ring-2 focus-visible:ring-oh-gold md:h-9 md:w-9";
   return (
@@ -220,20 +229,20 @@ export function PendingRow({
         {detail ? <span className="truncate font-oh-mono text-xs tabular-nums text-oh-subtle">{detail}</span> : null}
       </div>
       <div className="flex shrink-0 items-center rounded-full border border-oh-border bg-oh-bg">
-        <button type="button" onClick={onDecrement} aria-label={`Una menos de ${name}`} className={step}>
+        <button type="button" onClick={onDecrement} aria-label={tx(`Una menos de ${name}`, `One less ${name}`)} className={step}>
           <Minus className="h-4 w-4" aria-hidden />
         </button>
         <span className="min-w-[1.5rem] text-center font-oh-mono text-sm font-semibold tabular-nums text-oh-ink">
           {quantity}
         </span>
-        <button type="button" onClick={onIncrement} aria-label={`Una más de ${name}`} className={step}>
+        <button type="button" onClick={onIncrement} aria-label={tx(`Una más de ${name}`, `One more ${name}`)} className={step}>
           <Plus className="h-4 w-4" aria-hidden />
         </button>
       </div>
       <button
         type="button"
         onClick={onRemove}
-        aria-label={`Quitar ${name}`}
+        aria-label={tx(`Quitar ${name}`, `Remove ${name}`)}
         className="oh-press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-oh-subtle outline-none hover:bg-oh-live-soft hover:text-oh-live focus-visible:ring-2 focus-visible:ring-oh-gold md:h-9 md:w-9"
       >
         <X className="h-4 w-4" aria-hidden />
@@ -243,11 +252,12 @@ export function PendingRow({
 }
 
 function PendingEmpty({ className }: { className?: string }) {
+  const { tx } = useI18n();
   return (
     <EmptyState
       icon={<PackagePlus className="h-6 w-6" aria-hidden />}
-      title="Nada por agregar"
-      description="Las cartas o los sleeves que elijas aparecerán aquí."
+      title={tx("Nada por agregar", "Nothing to add")}
+      description={tx("Las cartas o los sleeves que elijas aparecerán aquí.", "The cards or sleeves you pick will show up here.")}
       className={className}
     />
   );
@@ -292,16 +302,17 @@ export function PendingPanel({
   confirm?: React.ReactNode;
   className?: string;
 }) {
+  const { tx } = useI18n();
   const empty = count === 0;
   return (
     <aside
-      aria-label="Por agregar a la carpeta"
+      aria-label={tx("Por agregar a la carpeta", "To add to the folder")}
       className={cn("min-h-0 w-64 shrink-0 flex-col border-l border-oh-border bg-oh-surface lg:w-72 xl:w-80", className)}
     >
       <div className="flex shrink-0 items-end justify-between gap-3 border-b border-oh-border px-5 pb-4 pt-5">
         <div className="flex min-w-0 flex-col gap-1">
-          <Eyebrow>Tu carpeta</Eyebrow>
-          <span className="font-oh-display text-[26px] leading-none text-oh-ink">Por agregar</span>
+          <Eyebrow>{tx("Tu carpeta", "Your folder")}</Eyebrow>
+          <span className="font-oh-display text-[26px] leading-none text-oh-ink">{tx("Por agregar", "To add")}</span>
         </div>
         <span className="pb-0.5 font-oh-mono text-sm tabular-nums text-oh-subtle">{count}</span>
       </div>
@@ -313,7 +324,7 @@ export function PendingPanel({
           {confirm}
           <Button variant="ghost" size="sm" onClick={onClear} className="self-center text-oh-subtle">
             <RotateCcw className="h-4 w-4" aria-hidden />
-            Vaciar
+            {tx("Vaciar", "Clear")}
           </Button>
         </div>
       ) : null}
@@ -337,20 +348,21 @@ export function PendingBar({
   onConfirm: () => void;
   className?: string;
 }) {
+  const { tx, lang } = useI18n();
   return (
     <div className={cn("oh-safe-b shrink-0 border-t border-oh-border bg-oh-bg/95 px-3 pt-2.5 backdrop-blur-xl", className)}>
       <div className="oh-rise mb-2.5 flex items-center gap-2 rounded-oh-card bg-oh-primary p-2 text-oh-on-primary shadow-oh-pop">
         <button
           type="button"
           onClick={onOpen}
-          aria-label={`Ver las ${pendingLabel(count)}`}
+          aria-label={tx(`Ver las ${pendingLabel(count)}`, `View the ${pendingLabel(count, lang)}`)}
           className="oh-press flex min-h-[48px] min-w-0 flex-1 items-center gap-2 rounded-xl px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
         >
           <span
             key={count}
             className="truncate font-oh-mono text-[15px] font-semibold tabular-nums animate-in fade-in slide-in-from-bottom-1 duration-200 motion-reduce:animate-none"
           >
-            {pendingLabel(count)}
+            {pendingLabel(count, lang)}
           </span>
           <ChevronUp className="h-4 w-4 shrink-0 opacity-70" aria-hidden />
         </button>
@@ -361,7 +373,7 @@ export function PendingBar({
           className="oh-press flex h-12 shrink-0 items-center gap-2 rounded-xl bg-oh-on-primary px-5 text-[15px] font-semibold text-oh-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-[18px] w-[18px] animate-spin" aria-hidden /> : <Plus className="h-[18px] w-[18px]" aria-hidden />}
-          Agregar
+          {tx("Agregar", "Add")}
         </button>
       </div>
     </div>
@@ -384,13 +396,14 @@ export function PendingSheet({
   onClear: () => void;
   confirm?: React.ReactNode;
 }) {
+  const { tx, lang } = useI18n();
   const empty = count === 0;
   return (
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Por agregar"
-      description={empty ? undefined : `${pendingLabel(count)} a tu carpeta`}
+      title={tx("Por agregar", "To add")}
+      description={empty ? undefined : tx(`${pendingLabel(count)} a tu carpeta`, `${pendingLabel(count, lang)} to your folder`)}
       full
       footer={empty ? undefined : confirm}
     >
@@ -405,7 +418,7 @@ export function PendingSheet({
             className="oh-press -ml-2 flex h-11 items-center gap-1.5 self-start rounded-oh-control px-3 text-sm font-semibold text-oh-subtle hover:bg-oh-live-soft hover:text-oh-live"
           >
             <RotateCcw className="h-4 w-4" aria-hidden />
-            Vaciar
+            {tx("Vaciar", "Clear")}
           </button>
         </div>
       )}

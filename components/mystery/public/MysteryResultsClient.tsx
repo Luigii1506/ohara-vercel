@@ -8,6 +8,7 @@ import { HelpButton, HelpSheet, ShopHero, ShopSheet, ShopShell, ShopStat, SheetC
 import { ActionMenu, Badge, DisplayTitle, SearchField, useIsDesktopAfterMount } from "@/components/oh";
 import { cn } from "@/lib/utils";
 import { HELP } from "@/components/tienda/help";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * /mystery — resultados públicos de los Mystery Packs del live.
@@ -21,7 +22,7 @@ const TZ = "America/Mexico_City";
 /** Cartas por comprador antes de «Ver todas» (las de más valor primero). */
 const PREVIEW = 8;
 
-const money = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
+const money = (n: number, locale = "es-MX") => `$${Math.round(n).toLocaleString(locale)}`;
 const norm = (s: string) =>
   s
     .toLowerCase()
@@ -29,16 +30,17 @@ const norm = (s: string) =>
     .replace(/[̀-ͯ]/g, "")
     .replace(/^@/, "")
     .trim();
-const dateLabel = (iso: string) =>
-  new Intl.DateTimeFormat("es-MX", { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
-const timeLabel = (iso: string) =>
-  new Intl.DateTimeFormat("es-MX", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const dateLabel = (iso: string, locale = "es-MX") =>
+  new Intl.DateTimeFormat(locale, { timeZone: TZ, weekday: "short", day: "numeric", month: "short" }).format(new Date(iso));
+const timeLabel = (iso: string, locale = "es-MX") =>
+  new Intl.DateTimeFormat(locale, { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
 const rise = (i: number) => ({ "--i": i }) as CSSProperties;
 
 type Pick = { card: MysteryResultCard; buyer: MysteryResultBuyer };
 
 export default function MysteryResultsClient({ initial }: { initial: MysteryResults }) {
+  const { tx, lang, locale } = useI18n();
   const [data, setData] = useState(initial);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Pick | null>(null);
@@ -124,7 +126,7 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
   return (
     <ShopShell>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      {help ? <HelpSheet content={HELP.mystery({ priceMxn: data.pool?.priceMxn ?? null })} onClose={() => setHelp(false)} /> : null}
+      {help ? <HelpSheet content={HELP.mystery({ priceMxn: data.pool?.priceMxn ?? null, lang })} onClose={() => setHelp(false)} /> : null}
 
       {/* ───────── Portada ───────── */}
       <ShopHero
@@ -134,31 +136,42 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
           pool?.status === "ACTIVE" ? (
             <>
               <span className="oh-live-dot h-1.5 w-1.5 rounded-full bg-oh-live" aria-hidden />
-              Abriendo en vivo
+              {tx("Abriendo en vivo", "Opening live")}
             </>
           ) : null
         }
-        help={<HelpButton onClick={() => setHelp(true)} label="¿Qué es un Mystery Pack?" text="¿Qué es?" />}
+        help={<HelpButton onClick={() => setHelp(true)} label={tx("¿Qué es un Mystery Pack?", "What's a Mystery Pack?")} text={tx("¿Qué es?", "What is it?")} />}
         subtitle={
           pool ? (
-            <p>
-              Todas las cartas que salieron en <span className="font-semibold text-oh-on-bar">{pool.name}</span>, con su valor. Busca tu
-              usuario y mira tus hits.
-            </p>
+            lang === "en" ? (
+              <p>
+                Every card pulled from <span className="font-semibold text-oh-on-bar">{pool.name}</span>, with its value. Search your
+                username and see your hits.
+              </p>
+            ) : (
+              <p>
+                Todas las cartas que salieron en <span className="font-semibold text-oh-on-bar">{pool.name}</span>, con su valor. Busca tu
+                usuario y mira tus hits.
+              </p>
+            )
           ) : (
-            <p>Todavía no hay Mystery Packs. ¡Pronto en el live!</p>
+            <p>{tx("Todavía no hay Mystery Packs. ¡Pronto en el live!", "No Mystery Packs yet. Coming soon to the live!")}</p>
           )
         }
       >
         {pool ? (
           <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3">
-            <ShopStat label="Sobres abiertos" value={String(data.totals.packs)} />
-            <ShopStat dark label="Valor repartido" value={money(data.totals.valueMxn)} sub="MXN" />
+            <ShopStat label={tx("Sobres abiertos", "Packs opened")} value={String(data.totals.packs)} />
+            <ShopStat dark label={tx("Valor repartido", "Value given out")} value={money(data.totals.valueMxn, locale)} sub="MXN" />
             <ShopStat label="Hits" value={String(data.totals.hits)} />
             {data.totals.left !== null ? (
-              <ShopStat label="Quedan en el pool" value={String(data.totals.left)} sub={`${money(pool.priceMxn)} el sobre`} />
+              <ShopStat
+                label={tx("Quedan en el pool", "Left in the pool")}
+                value={String(data.totals.left)}
+                sub={tx(`${money(pool.priceMxn, locale)} el sobre`, `${money(pool.priceMxn, locale)} per pack`)}
+              />
             ) : (
-              <ShopStat label="Compradores" value={String(data.totals.buyers)} />
+              <ShopStat label={tx("Compradores", "Buyers")} value={String(data.totals.buyers)} />
             )}
           </div>
         ) : null}
@@ -171,7 +184,7 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
             <section className="mb-8" aria-label="Pools">
               <div className="md:hidden">
                 <ActionMenu
-                  title="Elige el pool"
+                  title={tx("Elige el pool", "Pick a pool")}
                   align="start"
                   trigger={
                     <button
@@ -193,9 +206,14 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
                     const active = p.id === pool.id;
                     return {
                       label: <span className={active ? "text-oh-gold-ink" : undefined}>{p.name}</span>,
-                      hint: `${i === 0 ? "Más reciente · " : ""}${dateLabel(p.startedAt)} · ${p.packs} sobre${p.packs === 1 ? "" : "s"}${
-                        loadingPool === p.id ? " · cargando…" : ""
-                      }`,
+                      hint:
+                        lang === "en"
+                          ? `${i === 0 ? "Most recent · " : ""}${dateLabel(p.startedAt, locale)} · ${p.packs} pack${p.packs === 1 ? "" : "s"}${
+                              loadingPool === p.id ? " · loading…" : ""
+                            }`
+                          : `${i === 0 ? "Más reciente · " : ""}${dateLabel(p.startedAt, locale)} · ${p.packs} sobre${p.packs === 1 ? "" : "s"}${
+                              loadingPool === p.id ? " · cargando…" : ""
+                            }`,
                       icon: active ? <Check className="h-5 w-5 text-oh-gold-ink" /> : <Layers className="h-5 w-5" />,
                       onSelect: () => void choosePool(p.id),
                     };
@@ -222,13 +240,14 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
                       )}
                     >
                       <span className={cn("text-[11px] font-semibold uppercase tracking-[0.14em]", active ? "text-oh-on-primary/75" : "text-oh-subtle")}>
-                        {i === 0 ? "Más reciente" : dateLabel(p.startedAt)}
+                        {i === 0 ? tx("Más reciente", "Most recent") : dateLabel(p.startedAt, locale)}
                       </span>
                       <span className="text-[15px] font-semibold leading-tight">{p.name}</span>
                       <span className={cn("text-xs", active ? "text-oh-on-primary/75" : "text-oh-subtle")}>
-                        {i === 0 ? `${dateLabel(p.startedAt)} · ` : ""}
-                        <span className="font-oh-mono tabular-nums">{p.packs}</span> sobre{p.packs === 1 ? "" : "s"}
-                        {loadingPool === p.id ? " · cargando…" : ""}
+                        {i === 0 ? `${dateLabel(p.startedAt, locale)} · ` : ""}
+                        <span className="font-oh-mono tabular-nums">{p.packs}</span>{" "}
+                        {lang === "en" ? `pack${p.packs === 1 ? "" : "s"}` : `sobre${p.packs === 1 ? "" : "s"}`}
+                        {loadingPool === p.id ? tx(" · cargando…", " · loading…") : ""}
                       </span>
                     </button>
                   );
@@ -239,8 +258,8 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
 
           {/* ───────── Mejores hits: fila deslizable en celular, cuadrícula en escritorio ───────── */}
           {topHits.length ? (
-            <section className="oh-reveal mb-10" aria-label="Mejores hits">
-              <SectionTitle icon={<Flame className="h-5 w-5" />}>Los mejores hits</SectionTitle>
+            <section className="oh-reveal mb-10" aria-label={tx("Mejores hits", "Top hits")}>
+              <SectionTitle icon={<Flame className="h-5 w-5" />}>{tx("Los mejores hits", "Top hits")}</SectionTitle>
               <div className="oh-scroll-x -mx-4 mt-4 flex gap-3 px-4 pb-2 pt-1 md:mx-0 md:grid md:grid-cols-5 md:gap-5 md:overflow-visible md:px-0">
                 {topHits.map((p, i) => (
                   <div key={p.card.id} className="oh-rise w-[132px] shrink-0 md:w-auto" style={rise(i)}>
@@ -261,7 +280,7 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
                       <div className="flex min-w-0 flex-col gap-0.5 px-0.5">
                         {p.card.valueMxn != null ? (
                           <span className="font-oh-mono text-[15px] font-semibold tabular-nums text-oh-gold-ink">
-                            {money(p.card.valueMxn)}
+                            {money(p.card.valueMxn, locale)}
                           </span>
                         ) : null}
                         <span className="truncate text-[13px] font-semibold text-oh-ink">@{p.buyer.username}</span>
@@ -279,27 +298,28 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onClear={() => setQuery("")}
-              placeholder="Busca tu @usuario o una carta (OP01-084, Kaido…)"
+              placeholder={tx("Busca tu @usuario o una carta (OP01-084, Kaido…)", "Search your @username or a card (OP01-084, Kaido…)")}
               inputMode="search"
               autoComplete="off"
-              aria-label="Buscar usuario o carta"
+              aria-label={tx("Buscar usuario o carta", "Search username or card")}
               wrapperClassName="shadow-oh-card"
             />
             {q ? (
               <p className="mt-2 px-2 text-sm text-oh-subtle">
                 {shown.length ? (
                   <>
-                    <span className="font-oh-mono tabular-nums text-oh-ink">{shown.length}</span> resultado{shown.length === 1 ? "" : "s"}
+                    <span className="font-oh-mono tabular-nums text-oh-ink">{shown.length}</span>{" "}
+                    {lang === "en" ? `result${shown.length === 1 ? "" : "s"}` : `resultado${shown.length === 1 ? "" : "s"}`}
                   </>
                 ) : (
-                  "Nadie con ese nombre o carta en este pool."
+                  tx("Nadie con ese nombre o carta en este pool.", "No one with that name or card in this pool.")
                 )}
               </p>
             ) : null}
           </div>
 
           {/* ───────── Compradores ───────── */}
-          <SectionTitle meta={!q ? data.totals.buyers : undefined}>{q ? "Resultados" : "Lo que se llevó cada quien"}</SectionTitle>
+          <SectionTitle meta={!q ? data.totals.buyers : undefined}>{q ? tx("Resultados", "Results") : tx("Lo que se llevó cada quien", "What everyone got")}</SectionTitle>
           {data.buyers.length ? (
             <div className="mt-4 grid items-start gap-3 md:grid-cols-2 md:gap-5 xl:grid-cols-3">
               {shown.map(({ buyer, rank }, i) => (
@@ -316,23 +336,32 @@ export default function MysteryResultsClient({ initial }: { initial: MysteryResu
             </div>
           ) : (
             <p className="mt-4 rounded-oh-card border border-oh-border bg-oh-surface p-6 text-center text-[15px] text-oh-subtle">
-              Todavía no se abre ningún sobre de este pool.
+              {tx("Todavía no se abre ningún sobre de este pool.", "No packs from this pool have been opened yet.")}
             </p>
           )}
 
           {data.totals.upcoming > 0 ? (
             <p className="mt-8 flex items-center justify-center gap-2 text-center text-sm text-oh-subtle">
               <Gift className="h-4 w-4 shrink-0 text-oh-gold-ink" aria-hidden />
-              <span>
-                <span className="font-oh-mono tabular-nums text-oh-ink">{data.totals.upcoming}</span> sobre
-                {data.totals.upcoming === 1 ? "" : "s"} por abrir en el stream: aparecen aquí cuando sale la carta.
-              </span>
+              {lang === "en" ? (
+                <span>
+                  <span className="font-oh-mono tabular-nums text-oh-ink">{data.totals.upcoming}</span> pack
+                  {data.totals.upcoming === 1 ? "" : "s"} still to open on stream: they show up here once the card is revealed.
+                </span>
+              ) : (
+                <span>
+                  <span className="font-oh-mono tabular-nums text-oh-ink">{data.totals.upcoming}</span> sobre
+                  {data.totals.upcoming === 1 ? "" : "s"} por abrir en el stream: aparecen aquí cuando sale la carta.
+                </span>
+              )}
             </p>
           ) : null}
 
           <footer className="mt-14 border-t border-oh-border pt-6 text-xs leading-relaxed text-oh-subtle">
-            Valores aproximados en pesos al momento de abrir el sobre (Market Price de TCGplayer × tipo de cambio del día, o el
-            valor que puso la tienda). Cada sobre trae 1 carta real de la colección de Ohara TCG, sin repetir.
+            {tx(
+              "Valores aproximados en pesos al momento de abrir el sobre (Market Price de TCGplayer × tipo de cambio del día, o el valor que puso la tienda). Cada sobre trae 1 carta real de la colección de Ohara TCG, sin repetir.",
+              "Approximate values in pesos at the moment the pack was opened (TCGplayer Market Price × that day's exchange rate, or the value set by the shop). Each pack has 1 real card from the Ohara TCG collection, never repeated."
+            )}
           </footer>
         </main>
       ) : null}
@@ -361,11 +390,12 @@ function SectionTitle({ children, icon, meta }: { children: React.ReactNode; ico
 }
 
 function TierBadge({ tier, className }: { tier: MysteryResultCard["tier"]; className?: string }) {
+  const { tx } = useI18n();
   if (tier === "normal") return null;
   return (
     <Badge tone={tier === "hit" ? "solid" : "gold"} className={cn("h-5 px-2 text-[11px] shadow-oh-xs", className)}>
       {tier === "hit" ? <Flame className="h-3 w-3" aria-hidden /> : null}
-      {tier === "hit" ? "Hit" : "Buena"}
+      {tier === "hit" ? "Hit" : tx("Buena", "Good")}
     </Badge>
   );
 }
@@ -385,6 +415,7 @@ function BuyerCard({
   fresh: Set<number>;
   onOpen: (card: MysteryResultCard) => void;
 }) {
+  const { tx, lang, locale } = useI18n();
   const gain = buyer.totalMxn - buyer.paidMxn;
   const [expanded, setExpanded] = useState(false);
   const desktop = useIsDesktopAfterMount();
@@ -409,7 +440,7 @@ function BuyerCard({
               "absolute -bottom-1 -left-1 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-oh-surface px-1 font-oh-mono text-[11px] font-semibold tabular-nums",
               rank <= 3 ? "bg-oh-gold text-oh-on-gold" : "bg-oh-muted text-oh-ink",
             )}
-            aria-label={`Lugar ${rank}`}
+            aria-label={tx(`Lugar ${rank}`, `Place ${rank}`)}
           >
             {rank === 1 ? <Crown className="h-3.5 w-3.5" aria-hidden /> : `#${rank}`}
           </span>
@@ -418,7 +449,8 @@ function BuyerCard({
           <span className="truncate text-base font-semibold leading-tight text-oh-ink">@{buyer.username}</span>
           <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-oh-subtle">
             <span>
-              <span className="font-oh-mono tabular-nums">{buyer.packs}</span> sobre{buyer.packs === 1 ? "" : "s"}
+              <span className="font-oh-mono tabular-nums">{buyer.packs}</span>{" "}
+              {lang === "en" ? `pack${buyer.packs === 1 ? "" : "s"}` : `sobre${buyer.packs === 1 ? "" : "s"}`}
             </span>
             {buyer.hits ? (
               <span className="inline-flex items-center gap-0.5 font-semibold text-oh-gold-ink">
@@ -429,11 +461,11 @@ function BuyerCard({
           </span>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">Se llevó</span>
-          <span className="font-oh-mono text-xl font-semibold leading-none tabular-nums text-oh-gold-ink">{money(buyer.totalMxn)}</span>
+          <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-oh-subtle">{tx("Se llevó", "Got")}</span>
+          <span className="font-oh-mono text-xl font-semibold leading-none tabular-nums text-oh-gold-ink">{money(buyer.totalMxn, locale)}</span>
           {gain > 0 ? (
             <Badge tone="ok" className="h-5 px-2 text-[11px]">
-              <span className="font-oh-mono tabular-nums">+{money(gain)}</span> de ganancia
+              <span className="font-oh-mono tabular-nums">+{money(gain, locale)}</span> {tx("de ganancia", "profit")}
             </Badge>
           ) : (
             <span className="text-[11px] text-oh-subtle">MXN</span>
@@ -455,10 +487,10 @@ function BuyerCard({
             type="button"
             onClick={() => setExpanded(true)}
             className="oh-press flex aspect-[5/7] w-[88px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-[10px] border border-dashed border-oh-border bg-oh-muted text-oh-ink outline-none focus-visible:ring-2 focus-visible:ring-oh-gold"
-            aria-label={`Ver sus ${buyer.cards.length} cartas`}
+            aria-label={tx(`Ver sus ${buyer.cards.length} cartas`, `See all ${buyer.cards.length} cards`)}
           >
             <span className="font-oh-mono text-lg font-semibold tabular-nums">+{buyer.cards.length - PREVIEW}</span>
-            <span className="text-[11px] text-oh-subtle">Ver todas</span>
+            <span className="text-[11px] text-oh-subtle">{tx("Ver todas", "See all")}</span>
           </button>
         ) : null}
       </div>
@@ -480,7 +512,7 @@ function BuyerCard({
             expanded ? "inline-flex" : "hidden md:inline-flex",
           )}
         >
-          {expanded ? "Ver menos" : `Ver sus ${buyer.cards.length} cartas`}
+          {expanded ? tx("Ver menos", "Show less") : tx(`Ver sus ${buyer.cards.length} cartas`, `See all ${buyer.cards.length} cards`)}
         </button>
       ) : null}
     </article>
@@ -498,12 +530,13 @@ function CardThumb({
   fresh: boolean;
   onOpen: () => void;
 }) {
+  const { tx, locale } = useI18n();
   return (
     <button
       type="button"
       onClick={onOpen}
       className="oh-press group relative flex w-full flex-col text-left outline-none"
-      aria-label={[card.name, card.code, card.valueMxn != null ? `${money(card.valueMxn)} pesos` : null].filter(Boolean).join(", ")}
+      aria-label={[card.name, card.code, card.valueMxn != null ? `${money(card.valueMxn, locale)} pesos` : null].filter(Boolean).join(", ")}
     >
       <div
         className={cn(
@@ -522,7 +555,7 @@ function CardThumb({
         <TierBadge tier={card.tier} className="absolute left-1 top-1" />
         {fresh ? (
           <Badge tone="ok" className="absolute right-1 top-1 h-5 px-1.5 text-[10px] shadow-oh-xs">
-            ¡Nueva!
+            {tx("¡Nueva!", "New!")}
           </Badge>
         ) : null}
       </div>
@@ -537,7 +570,7 @@ function CardThumb({
         </span>
       ) : null}
       {card.valueMxn != null ? (
-        <span className="font-oh-mono text-xs font-semibold leading-tight tabular-nums text-oh-gold-ink">{money(card.valueMxn)}</span>
+        <span className="font-oh-mono text-xs font-semibold leading-tight tabular-nums text-oh-gold-ink">{money(card.valueMxn, locale)}</span>
       ) : null}
     </button>
   );
@@ -595,6 +628,7 @@ function CardImage({ card, eager }: { card: MysteryResultCard; eager?: boolean }
 
 /** Detalle de una carta: hoja desde abajo en celular, diálogo al centro en escritorio. */
 function CardModal({ pick, onClose }: { pick: Pick; onClose: () => void }) {
+  const { tx, lang, locale } = useI18n();
   const { card, buyer } = pick;
   return (
     <ShopSheet onClose={onClose} label={card.name}>
@@ -619,7 +653,7 @@ function CardModal({ pick, onClose }: { pick: Pick; onClose: () => void }) {
           {card.tier !== "normal" ? (
             <Badge tone={card.tier === "hit" ? "solid" : "gold"} className="h-7 px-3 text-[13px]">
               {card.tier === "hit" ? <Flame className="h-3.5 w-3.5" aria-hidden /> : null}
-              {card.tier === "hit" ? "¡Hit!" : "¡Buena!"}
+              {card.tier === "hit" ? tx("¡Hit!", "Hit!") : tx("¡Buena!", "Good one!")}
             </Badge>
           ) : null}
           <DisplayTitle as="h2" className="text-[28px] leading-tight">
@@ -633,12 +667,12 @@ function CardModal({ pick, onClose }: { pick: Pick; onClose: () => void }) {
           ) : null}
           {card.valueMxn != null ? (
             <span className="mt-2 rounded-oh-badge bg-oh-gold-soft px-5 py-2 font-oh-mono text-xl font-semibold tabular-nums text-oh-gold-ink">
-              Vale ≈ {money(card.valueMxn)} MXN
+              {tx("Vale", "Worth")} ≈ {money(card.valueMxn, locale)} MXN
             </span>
           ) : null}
           <span className="mt-1 text-sm text-oh-subtle">
-            Le salió a <span className="font-semibold text-oh-ink">@{buyer.username}</span> · {dateLabel(card.revealedAt)},{" "}
-            {timeLabel(card.revealedAt)}
+            {lang === "en" ? "Pulled by" : "Le salió a"} <span className="font-semibold text-oh-ink">@{buyer.username}</span> ·{" "}
+            {dateLabel(card.revealedAt, locale)}, {timeLabel(card.revealedAt, locale)}
           </span>
         </div>
       </div>
@@ -648,7 +682,7 @@ function CardModal({ pick, onClose }: { pick: Pick; onClose: () => void }) {
           onClick={onClose}
           className="oh-press mb-3 flex h-12 w-full items-center justify-center rounded-full bg-oh-primary text-[15px] font-semibold text-oh-on-primary outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-oh-gold md:mb-0"
         >
-          Cerrar
+          {tx("Cerrar", "Close")}
         </button>
       </div>
     </ShopSheet>

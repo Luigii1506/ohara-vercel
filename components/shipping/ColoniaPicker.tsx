@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { matchColonia } from "@/lib/shipping/colonia";
 import { cityOf } from "@/lib/shipping/states";
 import { fieldCls } from "@/components/shop/kit";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 /**
  * C.P. → colonias oficiales de Correos de México (/api/envio/cp). SOLO se elige de la lista (dueño
@@ -37,6 +38,7 @@ export function ColoniaPicker({
   /** Lo que se sabe del C.P. (para mostrar ciudad/estado o validar). */
   onInfo?: (info: CpInfo | null) => void;
 }) {
+  const { tx } = useI18n();
   const cp = postalCode.replace(/\D/g, "");
   const [info, setInfo] = useState<CpInfo | null>(null);
   const [loading, setLoading] = useState(false);
@@ -73,7 +75,7 @@ export function ColoniaPicker({
   if (cp.length !== 5) {
     return (
       <span className="flex h-12 items-center rounded-oh-control border border-dashed border-oh-border px-4 text-[15px] text-oh-subtle">
-        Primero escribe tu código postal
+        {tx("Primero escribe tu código postal", "Enter your ZIP code first")}
       </span>
     );
   }
@@ -83,8 +85,8 @@ export function ColoniaPicker({
         className="flex h-12 items-center gap-2 rounded-oh-control border border-oh-border bg-oh-muted px-4 text-[15px] text-oh-subtle"
         aria-live="polite"
       >
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Buscando
-        colonias…
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />{" "}
+        {tx("Buscando colonias…", "Looking up neighborhoods…")}
       </span>
     );
   }
@@ -98,7 +100,9 @@ export function ColoniaPicker({
             onChange={(e) => onChange(e.target.value)}
             className={cn(inputCls, "appearance-none pr-11", error && errorCls)}
           >
-            <option value="">Elige tu colonia ({colonias.length})…</option>
+            <option value="">
+              {tx(`Elige tu colonia (${colonias.length})…`, `Pick your neighborhood (colonia) (${colonias.length})…`)}
+            </option>
             {colonias.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -115,17 +119,20 @@ export function ColoniaPicker({
           <input
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="Escribe tu colonia"
+            placeholder={tx("Escribe tu colonia", "Enter your neighborhood (colonia)")}
             className={cn(inputCls, error && errorCls)}
           />
           <span className="block rounded-oh-card bg-oh-warn-soft px-4 py-2.5 text-[13px] font-medium text-oh-warn">
-            No encontramos ese C.P. en el catálogo de Correos: revísalo.
+            {tx(
+              "No encontramos ese C.P. en el catálogo de Correos: revísalo.",
+              "We couldn't find that ZIP code in the Correos catalog: please check it.",
+            )}
           </span>
         </>
       )}
       {colonias.length ? (
         <span className="px-1 text-[13px] text-oh-subtle">
-          ¿No aparece tu colonia? Revisa tu código postal.
+          {tx("¿No aparece tu colonia? Revisa tu código postal.", "Don't see your neighborhood? Check your ZIP code.")}
         </span>
       ) : null}
       {info?.found && (info.city || info.state) ? (

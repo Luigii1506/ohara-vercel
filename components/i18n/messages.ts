@@ -858,7 +858,7 @@ export const messages: Record<SupportedLanguage, Messages> = {
     "sort.priceLowDesc": "Cheapest first",
     "sort.mostVariants": "Most variants",
     "sort.mostVariantsDesc": "Most variants first",
-    "sort.lessVariants": "Less variants",
+    "sort.lessVariants": "Fewest variants",
     "sort.lessVariantsDesc": "Least variants first",
     "view.title": "Select View",
     "view.subtitle": "Choose how to display cards",

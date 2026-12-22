@@ -40,6 +40,8 @@ import { EmptyState } from "@/components/lists/EmptyState";
 import { ActiveFilters } from "@/components/lists/ActiveFilters";
 import { ListsHeader } from "@/components/lists/ListsHeader";
 import { type ListPurpose } from "@/lib/lists/purpose";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { roleLabelOf } from "@/components/lists/sharing/roleText";
 
 type ListsWorkspaceProps = {
   title: string;
@@ -55,10 +57,10 @@ type ListsWorkspaceProps = {
 
 type Section = "general" | "sale" | "master";
 
-const SECTIONS: { key: Section; label: string; hint: string }[] = [
-  { key: "general", label: "Mis carpetas", hint: "Tus carpetas y las que te compartieron." },
-  { key: "sale", label: "Venta", hint: "Las carpetas a la venta: tuyas y las que te compartieron." },
-  { key: "master", label: "Master Set", hint: "Una por set, 4 de cada carta. Siempre existen y no se borran." },
+const SECTIONS: { key: Section; label: string; labelEn: string; hint: string; hintEn: string }[] = [
+  { key: "general", label: "Mis carpetas", labelEn: "My folders", hint: "Tus carpetas y las que te compartieron.", hintEn: "Your folders and the ones shared with you." },
+  { key: "sale", label: "Venta", labelEn: "For sale", hint: "Las carpetas a la venta: tuyas y las que te compartieron.", hintEn: "Folders for sale: yours and the ones shared with you." },
+  { key: "master", label: "Master Set", labelEn: "Master Set", hint: "Una por set, 4 de cada carta. Siempre existen y no se borran.", hintEn: "One per set, 4 of each card. They always exist and can't be deleted." },
 ];
 
 /** Campo de texto Noir & Oro (píldora, 16 px para que iOS no haga zoom). */
@@ -82,6 +84,7 @@ export function ListsWorkspace({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { status } = useSession();
+  const { tx, lang } = useI18n();
   const [lists, setLists] = useState<UserList[]>([]);
   // Pestañas (dueño 2026-12-20): Mis carpetas · Venta · Master Set (solo ADMIN). ?tab= en la URL.
   const [tab, setTabState] = useState<Section>(() => {
@@ -129,9 +132,9 @@ export function ListsWorkspace({
     if (!shareUrl) return;
     try {
       await navigator.clipboard.writeText(shareUrl);
-      toast.success("Enlace copiado al portapapeles");
+      toast.success(tx("Enlace copiado al portapapeles", "Link copied to clipboard"));
     } catch {
-      toast.error("No se pudo copiar el enlace");
+      toast.error(tx("No se pudo copiar el enlace", "Couldn't copy the link"));
     }
   };
 
@@ -316,11 +319,11 @@ export function ListsWorkspace({
       } else if (response.status === 401 || response.status === 403) {
         router.replace("/login");
       } else {
-        toast.error("Error al cargar las listas");
+        toast.error(tx("Error al cargar las listas", "Error loading folders"));
       }
     } catch (error) {
       console.error("Error fetching lists:", error);
-      toast.error("Error al cargar las listas");
+      toast.error(tx("Error al cargar las listas", "Error loading folders"));
     } finally {
       setLoading(false);
     }
@@ -388,27 +391,39 @@ export function ListsWorkspace({
         body: JSON.stringify({ listId: invite.listId, accept }),
       });
       const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.error || "No se pudo");
-      toast.success(accept ? `Ya tienes «${invite.listName}»` : "Invitación rechazada");
+      if (!res.ok) throw new Error(json?.error || tx("No se pudo", "Something went wrong"));
+      toast.success(
+        accept
+          ? tx(`Ya tienes «${invite.listName}»`, `You now have “${invite.listName}”`)
+          : tx("Invitación rechazada", "Invitation declined")
+      );
       if (accept) setTab(invite.sale ? "sale" : "general");
       await fetchLists();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo");
+      toast.error(error instanceof Error ? error.message : tx("No se pudo", "Something went wrong"));
     } finally {
       setInviteBusy(null);
     }
   };
 
   const leaveList = async (list: UserList) => {
-    if (!window.confirm(`¿Salir de «${list.name}»? Ya no la vas a ver hasta que te vuelvan a invitar.`)) return;
+    if (
+      !window.confirm(
+        tx(
+          `¿Salir de «${list.name}»? Ya no la vas a ver hasta que te vuelvan a invitar.`,
+          `Leave “${list.name}”? You won't see it again until you're invited back.`
+        )
+      )
+    )
+      return;
     try {
       const res = await fetch(`/api/lists/${list.id}/members?userId=self`, { method: "DELETE" });
       const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.error || "No se pudo");
-      toast.success(`Saliste de «${list.name}»`);
+      if (!res.ok) throw new Error(json?.error || tx("No se pudo", "Something went wrong"));
+      toast.success(tx(`Saliste de «${list.name}»`, `You left “${list.name}”`));
       await fetchLists();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo");
+      toast.error(error instanceof Error ? error.message : tx("No se pudo", "Something went wrong"));
     }
   };
 
@@ -420,15 +435,15 @@ export function ListsWorkspace({
         method: "DELETE",
       });
       if (response.ok) {
-        toast.success("Lista eliminada exitosamente");
+        toast.success(tx("Lista eliminada exitosamente", "Folder deleted"));
         setDeleteModal({ open: false, list: null });
         await fetchLists();
       } else {
-        toast.error("Error al eliminar la lista");
+        toast.error(tx("Error al eliminar la lista", "Error deleting the folder"));
       }
     } catch (error) {
       console.error("Error deleting list:", error);
-      toast.error("Error al eliminar la lista");
+      toast.error(tx("Error al eliminar la lista", "Error deleting the folder"));
     }
   };
 
@@ -468,7 +483,7 @@ export function ListsWorkspace({
   const showTabs = tabCounts.sale > 0 || tabCounts.master > 0;
   const tabOptions = visibleSections.map((section) => ({
     value: section.key,
-    label: section.label,
+    label: tx(section.label, section.labelEn),
     count: tabCounts[section.key],
   }));
   const activeSection = SECTIONS.find((section) => section.key === activeTab);
@@ -495,12 +510,12 @@ export function ListsWorkspace({
             </span>
             <div className="flex min-w-0 flex-col gap-0.5">
               <p className="text-[15px] leading-snug text-oh-ink">
-                <b className="font-semibold">{invite.owner.name}</b> te invitó a{" "}
-                <b className="font-semibold">«{invite.listName}»</b>
+                <b className="font-semibold">{invite.owner.name}</b> {tx("te invitó a", "invited you to")}{" "}
+                <b className="font-semibold">{tx(`«${invite.listName}»`, `“${invite.listName}”`)}</b>
               </p>
               <p className="text-[13px] text-oh-gold-ink">
-                {invite.sale ? "Carpeta de venta" : "Carpeta"} · Permiso:{" "}
-                <b className="font-semibold">{invite.roleLabel}</b>
+                {invite.sale ? tx("Carpeta de venta", "Sale folder") : tx("Carpeta", "Folder")} · {tx("Permiso:", "Permission:")}{" "}
+                <b className="font-semibold">{roleLabelOf(invite.role, lang, invite.roleLabel)}</b>
               </p>
             </div>
           </div>
@@ -512,7 +527,7 @@ export function ListsWorkspace({
               className="flex-1 md:flex-none"
             >
               <X className="h-4 w-4" aria-hidden />
-              Rechazar
+              {tx("Rechazar", "Decline")}
             </Button>
             <Button
               disabled={inviteBusy !== null}
@@ -524,7 +539,7 @@ export function ListsWorkspace({
               ) : (
                 <Check className="h-4 w-4" aria-hidden />
               )}
-              Aceptar
+              {tx("Aceptar", "Accept")}
             </Button>
           </div>
         </div>
@@ -534,7 +549,7 @@ export function ListsWorkspace({
 
   const goCreate = () =>
     router.push(createHref(activeTab === "sale" ? "INVENTORY" : purposeBaseline !== "all" ? purposeBaseline : null));
-  const sectionHint = showTabs ? activeSection?.hint : undefined;
+  const sectionHint = showTabs && activeSection ? tx(activeSection.hint, activeSection.hintEn) : undefined;
 
   return (
     <div className="min-h-dvh w-full bg-oh-bg font-oh-sans text-oh-ink">
@@ -548,7 +563,7 @@ export function ListsWorkspace({
         hideCount={showTabs}
         onCreateCollection={goCreate}
         onImport={() => setImportModalOpen(true)}
-        tabs={showTabs ? <BandTabs ariaLabel="Secciones de carpetas" options={tabOptions} value={activeTab} onChange={setTab} /> : undefined}
+        tabs={showTabs ? <BandTabs ariaLabel={tx("Secciones de carpetas", "Folder sections")} options={tabOptions} value={activeTab} onChange={setTab} /> : undefined}
       />
       <div className="flex w-full flex-col gap-5 px-4 pb-12 pt-3 md:gap-6 md:px-8 md:pt-4">
         {/* Buscador (+ invitaciones en celular). Las pestañas van en la banda. */}
@@ -562,7 +577,7 @@ export function ListsWorkspace({
               placeholder={searchPlaceholder}
               count={activeFilterCount}
               onOpenFilters={() => setShowFiltersSidebar(true)}
-              sort={<SortButton options={LIST_SORT_OPTIONS} value={sortBy} defaultValue="date-desc" onChange={setSortBy} />}
+              sort={<SortButton options={LIST_SORT_OPTIONS.map((o) => ({ value: o.value, label: tx(o.label, o.labelEn) }))} value={sortBy} defaultValue="date-desc" onChange={setSortBy} />}
               className="md:w-[34rem]"
             />
           </div>
@@ -600,7 +615,7 @@ export function ListsWorkspace({
             createLabel={createLabel}
           />
         ) : (
-          <section className="flex flex-col gap-3 md:gap-4" aria-label={activeSection?.label}>
+          <section className="flex flex-col gap-3 md:gap-4" aria-label={activeSection ? tx(activeSection.label, activeSection.labelEn) : undefined}>
             {/* Celular: lista de una columna. Escritorio: cuadrícula de 2–4. */}
             <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-5 lg:grid-cols-3 2xl:grid-cols-4">
               {filteredAndSortedLists.map((list, index) => (
@@ -625,7 +640,7 @@ export function ListsWorkspace({
                     try {
                       const response = await fetch(`/api/lists/${value.id}`);
                       if (!response.ok) {
-                        throw new Error("Error al cargar las cartas");
+                        throw new Error(tx("Error al cargar las cartas", "Error loading cards"));
                       }
                       const data = await response.json();
                       setPreviewDrawer({
@@ -636,7 +651,7 @@ export function ListsWorkspace({
                       });
                     } catch (error) {
                       console.error("Error fetching list cards:", error);
-                      toast.error("Error al cargar las cartas");
+                      toast.error(tx("Error al cargar las cartas", "Error loading cards"));
                       setPreviewDrawer((prev) => ({ ...prev, loading: false }));
                     }
                   }}
@@ -684,8 +699,11 @@ export function ListsWorkspace({
         open={importModalOpen}
         onOpenChange={setImportModalOpen}
         size="sm"
-        title="Importar carpeta"
-        description="Pega el URL de una carpeta de Ohara para crear una copia en tu cuenta."
+        title={tx("Importar carpeta", "Import folder")}
+        description={tx(
+          "Pega el URL de una carpeta de Ohara para crear una copia en tu cuenta.",
+          "Paste the URL of an Ohara folder to make a copy in your account."
+        )}
         footer={
           <div className="flex gap-3 md:justify-end">
             <Button
@@ -694,13 +712,13 @@ export function ListsWorkspace({
               disabled={isImporting}
               className="flex-1 md:flex-none"
             >
-              Cancelar
+              {tx("Cancelar", "Cancel")}
             </Button>
             <Button
               onClick={async () => {
                 const listId = extractListId(importUrl);
                 if (!listId) {
-                  toast.error("URL o ID de lista inválido");
+                  toast.error(tx("URL o ID de lista inválido", "Invalid folder URL or ID"));
                   return;
                 }
                 setIsImporting(true);
@@ -712,10 +730,10 @@ export function ListsWorkspace({
                   });
                   if (!response.ok) {
                     const errorData = await response.json();
-                    throw new Error(errorData.error || "Error al importar la carpeta");
+                    throw new Error(errorData.error || tx("Error al importar la carpeta", "Error importing the folder"));
                   }
                   const data = await response.json();
-                  toast.success("Carpeta importada");
+                  toast.success(tx("Carpeta importada", "Folder imported"));
                   setImportModalOpen(false);
                   setImportUrl("");
                   await fetchLists();
@@ -724,7 +742,7 @@ export function ListsWorkspace({
                   }
                 } catch (error: any) {
                   console.error("Error importing list:", error);
-                  toast.error(error?.message || "Error al importar la carpeta");
+                  toast.error(error?.message || tx("Error al importar la carpeta", "Error importing the folder"));
                 } finally {
                   setIsImporting(false);
                 }
@@ -735,12 +753,12 @@ export function ListsWorkspace({
               {isImporting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                  Importando...
+                  {tx("Importando...", "Importing...")}
                 </>
               ) : (
                 <>
                   <Download className="h-4 w-4" aria-hidden />
-                  Importar
+                  {tx("Importar", "Import")}
                 </>
               )}
             </Button>
@@ -752,11 +770,13 @@ export function ListsWorkspace({
             value={importUrl}
             onChange={(e) => setImportUrl(e.target.value)}
             placeholder="https://www.oharatcg.com/lists/34"
-            aria-label="URL o ID de la carpeta"
+            aria-label={tx("URL o ID de la carpeta", "Folder URL or ID")}
             inputMode="url"
             className={OH_INPUT}
           />
-          <p className="px-1 text-[13px] text-oh-subtle">También puedes ingresar solo el número ID de la carpeta.</p>
+          <p className="px-1 text-[13px] text-oh-subtle">
+            {tx("También puedes ingresar solo el número ID de la carpeta.", "You can also enter just the folder ID number.")}
+          </p>
         </div>
       </ResponsiveModal>
 
@@ -765,11 +785,11 @@ export function ListsWorkspace({
         open={shareModal.open}
         onOpenChange={(open) => setShareModal({ open, list: null })}
         size="sm"
-        title={shareModal.list?.isPublic ? "Compartir lista" : "Lista privada"}
+        title={shareModal.list?.isPublic ? tx("Compartir lista", "Share folder") : tx("Lista privada", "Private folder")}
         description={
           shareModal.list?.isPublic
-            ? `Comparte "${shareModal.list?.name}" con otros usuarios`
-            : "Esta lista es privada. Cámbiala a pública para compartirla."
+            ? tx(`Comparte "${shareModal.list?.name}" con otros usuarios`, `Share “${shareModal.list?.name}” with other users`)
+            : tx("Esta lista es privada. Cámbiala a pública para compartirla.", "This folder is private. Make it public to share it.")
         }
         footer={
           <div className="flex gap-3 md:justify-end">
@@ -778,18 +798,18 @@ export function ListsWorkspace({
               onClick={() => setShareModal({ open: false, list: null })}
               className="flex-1 md:flex-none"
             >
-              Cerrar
+              {tx("Cerrar", "Close")}
             </Button>
             {shareModal.list?.isPublic ? (
               canNativeShare ? (
                 <Button onClick={nativeShare} className="flex-1 md:flex-none">
                   <Share2 className="h-4 w-4" aria-hidden />
-                  Compartir
+                  {tx("Compartir", "Share")}
                 </Button>
               ) : (
                 <Button onClick={copyShareUrl} className="flex-1 md:flex-none">
                   <Copy className="h-4 w-4" aria-hidden />
-                  Copiar enlace
+                  {tx("Copiar enlace", "Copy link")}
                 </Button>
               )
             ) : (
@@ -802,7 +822,7 @@ export function ListsWorkspace({
                   }}
                   className="flex-1 md:flex-none"
                 >
-                  Editar lista
+                  {tx("Editar lista", "Edit folder")}
                 </Button>
               )
             )}
@@ -813,7 +833,7 @@ export function ListsWorkspace({
           <div className="flex flex-col gap-3">
             <p className="flex items-center gap-2 text-sm text-oh-subtle">
               <Globe className="h-4 w-4 text-oh-ok" aria-hidden />
-              Cualquiera con este enlace puede ver la lista.
+              {tx("Cualquiera con este enlace puede ver la lista.", "Anyone with this link can see the folder.")}
             </p>
             <div className="flex items-center gap-2">
               <input
@@ -821,9 +841,9 @@ export function ListsWorkspace({
                 value={shareUrl}
                 onFocus={(e) => e.currentTarget.select()}
                 className={`${OH_INPUT} font-oh-mono text-sm`}
-                aria-label="Enlace de la lista"
+                aria-label={tx("Enlace de la lista", "Folder link")}
               />
-              <IconButton aria-label="Copiar enlace" onClick={copyShareUrl} className="h-12 w-12">
+              <IconButton aria-label={tx("Copiar enlace", "Copy link")} onClick={copyShareUrl} className="h-12 w-12">
                 <Copy className="h-[18px] w-[18px]" />
               </IconButton>
             </div>
@@ -832,8 +852,10 @@ export function ListsWorkspace({
           <div className="flex gap-3 rounded-oh-card bg-oh-warn-soft p-4 text-oh-warn">
             <Lock className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
             <div className="flex flex-col gap-1">
-              <p className="text-sm font-semibold">Esta lista es privada</p>
-              <p className="text-[13px] leading-relaxed">Edita la lista y márcala como pública para poder compartirla.</p>
+              <p className="text-sm font-semibold">{tx("Esta lista es privada", "This folder is private")}</p>
+              <p className="text-[13px] leading-relaxed">
+                {tx("Edita la lista y márcala como pública para poder compartirla.", "Edit the folder and mark it public to share it.")}
+              </p>
             </div>
           </div>
         )}
@@ -844,11 +866,11 @@ export function ListsWorkspace({
         open={deleteModal.open}
         onOpenChange={(open) => setDeleteModal({ open, list: null })}
         size="sm"
-        title="Eliminar lista"
+        title={tx("Eliminar lista", "Delete folder")}
         description={
           deleteModal.list
-            ? `Esta acción eliminará "${deleteModal.list.name}" permanentemente.`
-            : "Esta acción eliminará la lista permanentemente."
+            ? tx(`Esta acción eliminará "${deleteModal.list.name}" permanentemente.`, `This will permanently delete “${deleteModal.list.name}”.`)
+            : tx("Esta acción eliminará la lista permanentemente.", "This will permanently delete the folder.")
         }
         footer={
           <div className="flex gap-3 md:justify-end">
@@ -857,11 +879,11 @@ export function ListsWorkspace({
               onClick={() => setDeleteModal({ open: false, list: null })}
               className="flex-1 md:flex-none"
             >
-              Cancelar
+              {tx("Cancelar", "Cancel")}
             </Button>
             <Button variant="danger" onClick={confirmDelete} className="flex-1 md:flex-none">
               <Trash2 className="h-4 w-4" aria-hidden />
-              Eliminar
+              {tx("Eliminar", "Delete")}
             </Button>
           </div>
         }
@@ -884,18 +906,20 @@ export function ListsWorkspace({
                 style={{ backgroundColor: previewDrawer.list.color }}
               />
             ) : null}
-            <span className="truncate">{previewDrawer.list?.name || "Vista rápida"}</span>
+            <span className="truncate">{previewDrawer.list?.name || tx("Vista rápida", "Quick view")}</span>
           </span>
         }
         description={
-          previewDrawer.loading ? "Cargando cartas…" : `${previewDrawer.cards.length} cartas en la lista`
+          previewDrawer.loading
+            ? tx("Cargando cartas…", "Loading cards…")
+            : tx(`${previewDrawer.cards.length} cartas en la lista`, `${previewDrawer.cards.length} cards in the folder`)
         }
         footer={
           previewDrawer.cards.length > 12 && !previewDrawer.loading ? (
             <div className="flex items-center justify-center">
               <p className="text-[13px] text-oh-subtle">
-                Mostrando <span className="font-oh-mono tabular-nums">12</span> de{" "}
-                <span className="font-oh-mono tabular-nums">{previewDrawer.cards.length}</span> cartas
+                {tx("Mostrando", "Showing")} <span className="font-oh-mono tabular-nums">12</span> {tx("de", "of")}{" "}
+                <span className="font-oh-mono tabular-nums">{previewDrawer.cards.length}</span> {tx("cartas", "cards")}
               </p>
             </div>
           ) : undefined
@@ -914,8 +938,8 @@ export function ListsWorkspace({
         ) : previewDrawer.cards.length === 0 ? (
           <OhEmptyState
             icon={<FolderOpen className="h-6 w-6" aria-hidden />}
-            title="Lista vacía"
-            description="Esta lista no tiene cartas para previsualizar"
+            title={tx("Lista vacía", "Empty folder")}
+            description={tx("Esta lista no tiene cartas para previsualizar", "This folder has no cards to preview")}
           />
         ) : (
           <div className="grid grid-cols-3 gap-3 md:grid-cols-4 md:gap-4">
@@ -929,7 +953,7 @@ export function ListsWorkspace({
                   <LazyImage
                     src={item.card?.src || ""}
                     fallbackSrc={item.card?.src || ""}
-                    alt={item.card?.name || "Carta"}
+                    alt={item.card?.name || tx("Carta", "Card")}
                     className="h-full"
                     objectFit="contain"
                   />

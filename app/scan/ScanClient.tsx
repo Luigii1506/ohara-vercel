@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 type ScanCandidate = {
   id: number;
@@ -83,6 +84,10 @@ function formatPercent(value: number) {
 }
 
 export default function ScanClient() {
+  const { tx } = useI18n();
+  // Los callbacks del escáner leen el texto por ref para no reiniciar la cámara ni el loop al cambiar de idioma.
+  const txRef = useRef(tx);
+  txRef.current = tx;
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -158,7 +163,10 @@ export default function ScanClient() {
       if (generation !== startCameraGenerationRef.current) return;
       console.error("Error opening camera:", error);
       setCameraError(
-        "No se pudo abrir la cámara. Revisa permisos o usa la opción de subir foto."
+        txRef.current(
+          "No se pudo abrir la cámara. Revisa permisos o usa la opción de subir foto.",
+          "Couldn't open the camera. Check permissions or use the upload photo option."
+        )
       );
     } finally {
       if (generation === startCameraGenerationRef.current) {
@@ -262,7 +270,7 @@ export default function ScanClient() {
 
     const data = await response.json();
     if (!response.ok) {
-      throw new Error(data?.error || "No se pudo escanear la carta.");
+      throw new Error(data?.error || txRef.current("No se pudo escanear la carta.", "Couldn't scan the card."));
     }
 
     return data as ScanResponse;
@@ -283,7 +291,7 @@ export default function ScanClient() {
         consecutiveFailuresRef.current = 0;
         setScanHint(null);
       } catch (error: any) {
-        setScanError(error?.message || "No se pudo escanear la carta.");
+        setScanError(error?.message || txRef.current("No se pudo escanear la carta.", "Couldn't scan the card."));
       } finally {
         setIsScanning(false);
       }
@@ -294,7 +302,7 @@ export default function ScanClient() {
   const runManualCapture = useCallback(async () => {
     const blob = await captureCropBlob();
     if (!blob) {
-      setScanError("La cámara todavía no está lista.");
+      setScanError(txRef.current("La cámara todavía no está lista.", "The camera isn't ready yet."));
       return;
     }
 
@@ -335,7 +343,10 @@ export default function ScanClient() {
           consecutiveFailuresRef.current >= MAX_CONSECUTIVE_FAILURES_BEFORE_HINT
         ) {
           setScanHint(
-            "No pudimos identificar la carta. Ajusta la luz o el encuadre, o usa \"Subir foto\"."
+            txRef.current(
+              "No pudimos identificar la carta. Ajusta la luz o el encuadre, o usa \"Subir foto\".",
+              "We couldn't identify the card. Adjust the lighting or framing, or use \"Upload photo\"."
+            )
           );
         }
       }
@@ -346,7 +357,10 @@ export default function ScanClient() {
       ) {
         setScanHint(
           error?.message ||
-            "No pudimos identificar la carta. Ajusta la luz o el encuadre."
+            txRef.current(
+              "No pudimos identificar la carta. Ajusta la luz o el encuadre.",
+              "We couldn't identify the card. Adjust the lighting or framing."
+            )
         );
       }
     } finally {
@@ -439,10 +453,10 @@ export default function ScanClient() {
 
   const statusLabel =
     autoScanStatus === "analyzing"
-      ? "Analizando..."
+      ? tx("Analizando...", "Analyzing...")
       : autoScanStatus === "holding-steady"
-        ? "Casi listo, no muevas la carta"
-        : "Buscando una carta...";
+        ? tx("Casi listo, no muevas la carta", "Almost there, hold the card still")
+        : tx("Buscando una carta...", "Looking for a card...");
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,_#1f2937,_#020617_58%)] text-white">
@@ -455,11 +469,13 @@ export default function ScanClient() {
             </span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight">
-            Escanear una carta
+            {tx("Escanear una carta", "Scan a card")}
           </h1>
           <p className="mt-2 text-sm text-slate-300">
-            Centra una sola carta dentro del marco. Se detecta y analiza
-            sola en cuanto se queda quieta — no necesitas tocar nada.
+            {tx(
+              "Centra una sola carta dentro del marco. Se detecta y analiza sola en cuanto se queda quieta — no necesitas tocar nada.",
+              "Center a single card inside the frame. It's detected and analyzed as soon as it holds still — no need to tap anything."
+            )}
           </p>
         </div>
 
@@ -479,7 +495,7 @@ export default function ScanClient() {
                   <div className="pointer-events-none absolute inset-x-0 top-5 flex flex-col items-center gap-2">
                     <div className="inline-flex items-center gap-2 rounded-full bg-slate-950/70 px-3 py-1 text-xs font-medium text-slate-200 backdrop-blur">
                       <Smartphone className="h-3.5 w-3.5" />
-                      Usa buena luz y evita reflejos
+                      {tx("Usa buena luz y evita reflejos", "Use good lighting and avoid glare")}
                     </div>
                     {!isStartingCamera && (
                       <div className="inline-flex items-center gap-2 rounded-full bg-slate-950/70 px-3 py-1 text-xs font-medium text-sky-200 backdrop-blur">
@@ -521,7 +537,7 @@ export default function ScanClient() {
                     <div className="absolute inset-0 flex items-center justify-center bg-slate-950/75">
                       <div className="flex items-center gap-2 rounded-full bg-slate-900/90 px-4 py-2 text-sm text-slate-200">
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Abriendo c&aacute;mara...
+                        {tx("Abriendo cámara...", "Opening camera...")}
                       </div>
                     </div>
                   )}
@@ -529,7 +545,7 @@ export default function ScanClient() {
               ) : (
                 <img
                   src={capturedUrl ?? undefined}
-                  alt="Carta capturada"
+                  alt={tx("Carta capturada", "Captured card")}
                   className="h-full w-full object-contain bg-black"
                 />
               )}
@@ -547,12 +563,13 @@ export default function ScanClient() {
                 disabled={isStartingCamera}
               >
                 <Camera className="h-4 w-4" />
-                Capturar ahora
+                {tx("Capturar ahora", "Capture now")}
               </Button>
               <Button
                 variant="outline"
                 size="icon"
                 className="h-11 w-11 border-slate-700 bg-slate-950/70 text-slate-100 hover:bg-slate-900"
+                aria-label={tx("Cambiar cámara", "Switch camera")}
                 onClick={() =>
                   setCameraFacing((prev) =>
                     prev === "environment" ? "user" : "environment"
@@ -574,7 +591,7 @@ export default function ScanClient() {
                 ) : (
                   <ScanLine className="h-4 w-4" />
                 )}
-                Reintentar escaneo
+                {tx("Reintentar escaneo", "Retry scan")}
               </Button>
               <Button
                 variant="outline"
@@ -582,7 +599,7 @@ export default function ScanClient() {
                 onClick={resetCapture}
               >
                 <RotateCcw className="mr-2 h-4 w-4" />
-                Escanear otra carta
+                {tx("Escanear otra carta", "Scan another card")}
               </Button>
             </>
           )}
@@ -595,7 +612,7 @@ export default function ScanClient() {
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload className="mr-2 h-4 w-4" />
-            Subir foto
+            {tx("Subir foto", "Upload photo")}
           </Button>
           <input
             ref={fileInputRef}
@@ -629,26 +646,28 @@ export default function ScanClient() {
           <Card className="border-slate-800 bg-slate-950/70">
             <CardHeader className="pb-3">
               <CardTitle className="text-base text-slate-100">
-                Lectura detectada
+                {tx("Lectura detectada", "Detected reading")}
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {!result ? (
                 <div className="rounded-lg border border-dashed border-slate-700 px-4 py-5 text-sm text-slate-400">
-                  Apunta la c&aacute;mara a una carta para ver c&oacute;digo,
-                  nombre, set e indicadores de confianza.
+                  {tx(
+                    "Apunta la cámara a una carta para ver código, nombre, set e indicadores de confianza.",
+                    "Point the camera at a card to see its code, name, set and confidence."
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2 text-sm">
-                  <InfoPill label="C&oacute;digo" value={result.recognition.code} />
+                  <InfoPill label={tx("Código", "Code")} value={result.recognition.code} />
                   <InfoPill label="Set" value={result.recognition.setCode} />
-                  <InfoPill label="Nombre" value={result.recognition.name} />
+                  <InfoPill label={tx("Nombre", "Name")} value={result.recognition.name} />
                   <InfoPill
-                    label="Confianza OCR"
+                    label={tx("Confianza OCR", "OCR confidence")}
                     value={formatPercent(result.recognition.confidence)}
                   />
-                  <InfoPill label="Rareza" value={result.recognition.rarity} />
-                  <InfoPill label="Regi&oacute;n" value={result.recognition.region} />
+                  <InfoPill label={tx("Rareza", "Rarity")} value={result.recognition.rarity} />
+                  <InfoPill label={tx("Región", "Region")} value={result.recognition.region} />
                   {result.recognition.notes ? (
                     <div className="col-span-2 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2 text-xs text-slate-300">
                       {result.recognition.notes}
@@ -662,13 +681,13 @@ export default function ScanClient() {
           <Card className="border-slate-800 bg-slate-950/70">
             <CardHeader className="pb-3">
               <CardTitle className="text-base text-slate-100">
-                Mejor coincidencia
+                {tx("Mejor coincidencia", "Best match")}
               </CardTitle>
             </CardHeader>
             <CardContent>
               {!bestCandidate ? (
                 <div className="rounded-lg border border-dashed border-slate-700 px-4 py-5 text-sm text-slate-400">
-                  Todav&iacute;a no hay una coincidencia confirmable.
+                  {tx("Todavía no hay una coincidencia confirmable.", "No confirmable match yet.")}
                 </div>
               ) : (
                 <div className="flex gap-3">
@@ -727,7 +746,7 @@ export default function ScanClient() {
             <Card className="border-slate-800 bg-slate-950/70">
               <CardHeader className="pb-3">
                 <CardTitle className="text-base text-slate-100">
-                  Otras opciones
+                  {tx("Otras opciones", "Other options")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2">
@@ -765,14 +784,14 @@ export default function ScanClient() {
           <div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-4 text-xs leading-5 text-slate-400">
             <div className="mb-2 flex items-center gap-2 text-slate-200">
               <ImagePlus className="h-4 w-4" />
-              Tips para mejor lectura
+              {tx("Tips para mejor lectura", "Tips for a better read")}
             </div>
             <ul className="space-y-1">
-              <li>Usa una sola carta por foto.</li>
-              <li>Evita brillo fuerte en el sleeve.</li>
-              <li>Llena el marco con la carta sin cortar las esquinas.</li>
-              <li>Mant&eacute;n la carta quieta un instante para que se detecte sola.</li>
-              <li>Si el OCR falla, prueba subir una foto m&aacute;s cerrada.</li>
+              <li>{tx("Usa una sola carta por foto.", "Use one card per photo.")}</li>
+              <li>{tx("Evita brillo fuerte en el sleeve.", "Avoid strong glare on the sleeve.")}</li>
+              <li>{tx("Llena el marco con la carta sin cortar las esquinas.", "Fill the frame with the card without cutting off the corners.")}</li>
+              <li>{tx("Mantén la carta quieta un instante para que se detecte sola.", "Hold the card still for a moment so it's detected automatically.")}</li>
+              <li>{tx("Si el OCR falla, prueba subir una foto más cerrada.", "If OCR fails, try uploading a closer photo.")}</li>
             </ul>
           </div>
         </div>
@@ -788,11 +807,12 @@ function InfoPill({
   label: string;
   value: string | null;
 }) {
+  const { tx } = useI18n();
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2">
       <p className="text-[11px] uppercase tracking-wide text-slate-500">{label}</p>
       <p className="mt-1 text-sm font-medium text-slate-100">
-        {value && value.trim() ? value : "Sin dato"}
+        {value && value.trim() ? value : tx("Sin dato", "No data")}
       </p>
     </div>
   );

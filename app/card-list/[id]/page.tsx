@@ -19,8 +19,10 @@ import "react-medium-image-zoom/dist/styles.css";
 import Image from "next/image";
 import SearchFilters from "@/components/home/SearchFilters";
 import Breadcrumb from "@/components/Breadcrumbs";
+import { useI18n } from "@/components/i18n/I18nProvider";
 
 const CardList = ({ params }: { params: { id: string } }) => {
+  const { tx } = useI18n();
   const { id } = params;
   const [cards, setCards] = useState<CardWithCollectionData[]>([]);
   const [selectedCard, setSelectedCard] = useState<CardWithCollectionData>();
@@ -450,7 +452,7 @@ const CardList = ({ params }: { params: { id: string } }) => {
                  border-0 shadow-sm
                  transition-all duration-200 ease-in-out"
                         onClick={() => setIsOpen(false)}
-                        aria-label="Close"
+                        aria-label={tx("Cerrar", "Close")}
                       >
                         <X className="h-5 w-5 text-gray-900" />
                       </Button>
@@ -564,7 +566,7 @@ const CardList = ({ params }: { params: { id: string } }) => {
                             </span>
                             <div>
                               <h3 className="text-sm font-bold uppercase tracking-wide mb-1">
-                                Aviso
+                                {tx("Aviso", "Notice")}
                               </h3>
                               <p className="text-sm leading-relaxed">
                                 {selectedCard.disclaimer}
@@ -577,7 +579,7 @@ const CardList = ({ params }: { params: { id: string } }) => {
                         {cardProducts.length > 0 && (
                           <div className="bg-gray-100 p-4 rounded-lg">
                             <h3 className="text-xl font-bold mb-3">
-                              Disponible en
+                              {tx("Disponible en", "Available in")}
                             </h3>
                             <div className="flex flex-col gap-2">
                               {cardProducts.slice(0, 6).map((p) => {

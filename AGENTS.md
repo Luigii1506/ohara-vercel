@@ -1598,6 +1598,25 @@ export function CardComponent({ cardId }: Props) {
 }
 ```
 
+### Idioma de la página: inglés y español (dueño 2026-12-22)
+
+TODA la web pública va en los dos idiomas (Studio, /admin y el overlay siguen solo en español: solo los ve el dueño).
+El menú (globo en escritorio, «Más» en celular) dice **«Idioma» / «Language»** primero: es el idioma de la PÁGINA, no el de
+las cartas (eso es la región, y en Proxies el «idioma de las cartas» impresas, que es otra cosa).
+
+- **Cómo se elige** (`lib/i18n/lang.ts`, puro): 1) lo que eligió en el menú (cookie `ohara-lang`, 1 año) → 2) el idioma
+  de su teléfono/navegador (`Accept-Language`) si es español o inglés → 3) si su teléfono está en otro idioma, por país
+  (`x-vercel-ip-country`): México = español, resto = inglés.
+- **Sin parpadeo**: `app/layout.tsx` lo calcula en el servidor (`getRequestLang()` de `lib/i18n/server.ts`), pone
+  `<html lang>` y lo pasa a `ClientLayout` → `I18nProvider initialLang` (UN solo proveedor arriba de todo). Cambiarlo en
+  el menú escribe la cookie y hace `router.refresh()`.
+- **Para traducir un texto**: `const { tx, lang, locale } = useI18n(); tx("Imprimir", "Print")` (con variables:
+  `` tx(`${n} cartas`, `${n} cards`) ``; `locale` = es-MX / en-US para fechas y números). Fuera de un componente:
+  `tx(lang, es, en)` de `lib/i18n/lang.ts`; en el servidor `getRequestLang()`, y en una ruta de API
+  `langFromRequest(request)` para los mensajes que ve el cliente. El diccionario viejo `t(key)` (`messages.ts`) sigue para
+  lo que ya lo usaba; lo nuevo usa `tx` en su mismo lugar. **Todo texto nuevo de la web pública va con `tx`.**
+- Menú: `PRIMARY_NAV`/`MORE_NAV` (`components/oh/shell/nav.ts`) traen `labelEn`/`hintEn`.
+
 ### Tema Ohara (web pública)
 
 Dueño 2026-12-20: la web pública usa el **Tema Ohara** de `docs/diseno.md` (azul marino `#102642` + dorado `#E9B83F`,

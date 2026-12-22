@@ -79,6 +79,7 @@ import {
   PickTile,
 } from "@/components/lists/add-cards/AddCardsPieces";
 import CardModal from "@/components/CardModal";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import DonModal from "@/components/DonModal";
 import { useAllCards } from "@/hooks/useCards";
 import { useQueryClient } from "@tanstack/react-query";
@@ -251,6 +252,7 @@ const FolderOptionsMenu = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const desktop = useIsDesktop();
+  const { tx } = useI18n();
 
   const items: Array<{
     label: string;
@@ -261,28 +263,28 @@ const FolderOptionsMenu = ({
     disabled?: boolean;
   }> = [
     {
-      label: "Ver lista",
+      label: tx("Ver lista", "View list"),
       icon: <Eye className="h-4 w-4" />,
       onClick: () => router.push(`/lists/${listId}`),
     },
     {
-      label: "Configurar",
+      label: tx("Configurar", "Settings"),
       icon: <Cog className="h-4 w-4" />,
       onClick: () => router.push(`/lists/${listId}/edit`),
     },
     {
-      label: "Compartir",
+      label: tx("Compartir", "Share"),
       icon: <Share2 className="h-4 w-4" />,
       onClick: () => {
         const url = window.location.href.replace("/add-cards", "");
         navigator.clipboard.writeText(url);
-        toast.success("Enlace copiado");
+        toast.success(tx("Enlace copiado", "Link copied"));
       },
     },
     ...(onRefresh
       ? [
           {
-            label: isRefreshing ? "Actualizando…" : "Actualizar cartas",
+            label: isRefreshing ? tx("Actualizando…", "Updating…") : tx("Actualizar cartas", "Update cards"),
             icon: isRefreshing ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -294,14 +296,14 @@ const FolderOptionsMenu = ({
         ]
       : []),
     {
-      label: "Exportar CSV",
+      label: tx("Exportar CSV", "Export CSV"),
       icon: <Download className="h-4 w-4" />,
       onClick: onExportCsv,
     },
     ...(onExportZip
       ? [
           {
-            label: zipLoading ? "Generando ZIP…" : "Imágenes ZIP",
+            label: zipLoading ? tx("Generando ZIP…", "Generating ZIP…") : tx("Imágenes ZIP", "Images ZIP"),
             icon: zipLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -315,7 +317,7 @@ const FolderOptionsMenu = ({
     ...(onOpenReport
       ? [
           {
-            label: "Generar reporte",
+            label: tx("Generar reporte", "Generate report"),
             icon: <FileText className="h-4 w-4" />,
             onClick: onOpenReport,
           },
@@ -333,7 +335,7 @@ const FolderOptionsMenu = ({
     ...(onOpenConsignmentReport
       ? [
           {
-            label: "Reporte de consignación",
+            label: tx("Reporte de consignación", "Consignment report"),
             icon: <Users className="h-4 w-4" />,
             onClick: onOpenConsignmentReport,
           },
@@ -342,7 +344,7 @@ const FolderOptionsMenu = ({
     ...(onOpenConsignorManager
       ? [
           {
-            label: "Consignatarios",
+            label: tx("Consignatarios", "Consignors"),
             icon: <Palette className="h-4 w-4" />,
             onClick: onOpenConsignorManager,
           },
@@ -351,7 +353,7 @@ const FolderOptionsMenu = ({
     ...(onToggleMoveMode
       ? [
           {
-            label: isMoveModeActive ? "Cancelar modo mover" : "Modo mover",
+            label: isMoveModeActive ? tx("Cancelar modo mover", "Cancel move mode") : tx("Modo mover", "Move mode"),
             icon: <Move className="h-4 w-4" />,
             onClick: onToggleMoveMode,
             active: isMoveModeActive,
@@ -361,7 +363,9 @@ const FolderOptionsMenu = ({
     ...(onToggleAssignMode
       ? [
           {
-            label: isAssignModeActive ? "Cancelar modo asignar" : "Modo asignar consignatario",
+            label: isAssignModeActive
+              ? tx("Cancelar modo asignar", "Cancel assign mode")
+              : tx("Modo asignar consignatario", "Assign consignor mode"),
             icon: <UserCog className="h-4 w-4" />,
             onClick: onToggleAssignMode,
             active: isAssignModeActive,
@@ -415,7 +419,7 @@ const FolderOptionsMenu = ({
           <div className="my-1 border-t border-oh-border" />
           <div className="flex flex-col gap-1.5 px-3 py-2">
             <label className="text-xs font-semibold text-oh-subtle">
-              Ir a la página
+              {tx("Ir a la página", "Go to page")}
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -424,7 +428,7 @@ const FolderOptionsMenu = ({
                 onKeyDown={(e) => {
                   if (e.key === "Enter") pageTools.onJumpToPage();
                 }}
-                placeholder="Página #"
+                placeholder={tx("Página #", "Page #")}
                 inputMode="numeric"
                 className={cn(OH_INPUT, desktop && "h-9 text-sm")}
               />
@@ -434,7 +438,7 @@ const FolderOptionsMenu = ({
                 size="sm"
                 className={cn("shrink-0", !desktop && "h-12 px-5 text-[15px]")}
               >
-                Ir
+                {tx("Ir", "Go")}
               </OhButton>
             </div>
           </div>
@@ -448,7 +452,7 @@ const FolderOptionsMenu = ({
               className={rowClass("default")}
             >
               {iconOf(<FilePlus2 className="h-4 w-4" />)}
-              <span>Insertar página en blanco</span>
+              <span>{tx("Insertar página en blanco", "Insert blank page")}</span>
             </button>
           )}
         </>
@@ -464,19 +468,19 @@ const FolderOptionsMenu = ({
         className={rowClass("danger")}
       >
         {iconOf(<Trash2 className="h-4 w-4" />)}
-        <span>Eliminar</span>
+        <span>{tx("Eliminar", "Delete")}</span>
       </button>
     </div>
   );
 
   const trigger = (onClick?: () => void) =>
     variant === "icon" ? (
-      <IconButton aria-label="Opciones" title="Opciones" onClick={onClick}>
+      <IconButton aria-label={tx("Opciones", "Options")} title={tx("Opciones", "Options")} onClick={onClick}>
         <MoreHorizontal className="h-5 w-5" aria-hidden />
       </IconButton>
     ) : (
       <OhButton variant="secondary" onClick={onClick}>
-        Opciones
+        {tx("Opciones", "Options")}
         <MoreHorizontal className="h-5 w-5" aria-hidden />
       </OhButton>
     );
@@ -485,7 +489,7 @@ const FolderOptionsMenu = ({
     return (
       <>
         {trigger(() => setIsOpen(true))}
-        <Sheet open={isOpen} onOpenChange={setIsOpen} title="Opciones">
+        <Sheet open={isOpen} onOpenChange={setIsOpen} title={tx("Opciones", "Options")}>
           {body}
         </Sheet>
       </>
@@ -526,6 +530,7 @@ const FiltersButton = ({
   isTouchable: boolean;
   onClearFilters: () => void;
 }) => {
+  const { tx } = useI18n();
   return (
     <>
       <button
@@ -538,10 +543,10 @@ const FiltersButton = ({
             ? "border-transparent bg-oh-primary text-oh-on-primary"
             : "border-oh-border bg-oh-surface text-oh-ink hover:border-oh-ink/30"
         )}
-        title="Filtros"
+        title={tx("Filtros", "Filters")}
       >
         <SlidersHorizontal className="h-4 w-4" aria-hidden />
-        Filtros
+        {tx("Filtros", "Filters")}
         {totalFilters > 0 && (
           <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-oh-primary px-1.5 font-oh-mono text-[11px] tabular-nums text-oh-on-primary">
             {totalFilters}
@@ -549,9 +554,13 @@ const FiltersButton = ({
         )}
       </button>
       {isTouchable && (
-        <Chip onClick={onClearFilters} aria-label="Quitar todos los filtros" title="Limpiar filtros">
+        <Chip
+          onClick={onClearFilters}
+          aria-label={tx("Quitar todos los filtros", "Remove all filters")}
+          title={tx("Limpiar filtros", "Clear filters")}
+        >
           <X className="h-3.5 w-3.5" aria-hidden />
-          Quitar filtros
+          {tx("Quitar filtros", "Clear filters")}
         </Chip>
       )}
     </>
@@ -573,6 +582,7 @@ const DeleteListModal = ({
   isDeleting: boolean;
 }) => {
   const [confirmText, setConfirmText] = useState("");
+  const { tx } = useI18n();
 
   const handleConfirm = () => {
     if (confirmText === list?.name) {
@@ -592,8 +602,8 @@ const DeleteListModal = ({
     <ResponsiveModal
       open={isOpen}
       onOpenChange={setIsOpen}
-      title="Eliminar Lista"
-      description="Esta acción no se puede deshacer"
+      title={tx("Eliminar Lista", "Delete List")}
+      description={tx("Esta acción no se puede deshacer", "This action can't be undone")}
       size="sm"
       footer={
         <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
@@ -602,7 +612,7 @@ const DeleteListModal = ({
             onClick={() => setIsOpen(false)}
             disabled={isDeleting}
           >
-            Cancelar
+            {tx("Cancelar", "Cancel")}
           </OhButton>
           <OhButton
             variant="danger"
@@ -612,12 +622,12 @@ const DeleteListModal = ({
             {isDeleting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                Eliminando...
+                {tx("Eliminando...", "Deleting...")}
               </>
             ) : (
               <>
                 <Trash2 className="h-4 w-4" aria-hidden />
-                Eliminar Definitivamente
+                {tx("Eliminar Definitivamente", "Delete Permanently")}
               </>
             )}
           </OhButton>
@@ -628,31 +638,31 @@ const DeleteListModal = ({
         <div className="flex flex-col gap-2 rounded-oh-card bg-oh-live-soft p-4">
           <h4 className="flex items-center gap-2 font-semibold text-oh-live">
             <AlertTriangle className="h-4 w-4" aria-hidden />
-            ¿Qué se eliminará?
+            {tx("¿Qué se eliminará?", "What will be deleted?")}
           </h4>
           <ul className="flex flex-col gap-1 text-sm text-oh-ink">
             <li>
-              • La lista "<span className="font-semibold">{list.name}</span>"
+              • {tx("La lista", "The list")} "<span className="font-semibold">{list.name}</span>"
             </li>
-            <li>• Todas las cartas de la lista</li>
+            <li>• {tx("Todas las cartas de la lista", "All the cards in the list")}</li>
             {list.isOrdered && (
               <li>
-                • Configuración de páginas (
+                • {tx("Configuración de páginas", "Page layout")} (
                 <span className="font-oh-mono tabular-nums">
                   {list.maxRows}×{list.maxColumns}
                 </span>
                 )
               </li>
             )}
-            <li>• Descripción y metadatos</li>
+            <li>• {tx("Descripción y metadatos", "Description and metadata")}</li>
           </ul>
         </div>
 
         <label className="flex flex-col gap-2 text-sm font-semibold text-oh-ink">
-          Para confirmar, escribe el nombre de la lista:
+          {tx("Para confirmar, escribe el nombre de la lista:", "To confirm, type the list name:")}
           <input
             type="text"
-            placeholder={`Escribe "${list.name}" para confirmar`}
+            placeholder={tx(`Escribe "${list.name}" para confirmar`, `Type “${list.name}” to confirm`)}
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
             className={cn(OH_INPUT, "font-normal")}
@@ -661,7 +671,7 @@ const DeleteListModal = ({
           />
         </label>
         {confirmText && confirmText !== list.name && (
-          <p className="-mt-2 text-sm text-oh-live">El nombre no coincide</p>
+          <p className="-mt-2 text-sm text-oh-live">{tx("El nombre no coincide", "The name doesn't match")}</p>
         )}
       </div>
     </ResponsiveModal>
@@ -679,6 +689,7 @@ const AddCardsPage = () => {
   const router = useRouter();
   const listId = params.id as string;
   const { region } = useRegion();
+  const { tx, locale, lang } = useI18n();
 
   // Core state
   const [list, setList] = useState<UserList | null>(null);
@@ -929,7 +940,7 @@ const AddCardsPage = () => {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Error al quitar el consignatario");
+        throw new Error(err.error || tx("Error al quitar el consignatario", "Couldn't remove the consignor"));
       }
       updateExistingCards((prev) => {
         const next = { ...prev };
@@ -940,9 +951,9 @@ const AddCardsPage = () => {
         });
         return next;
       });
-      toast.success("Consignatario quitado — esta carta vuelve a ser tuya");
+      toast.success(tx("Consignatario quitado — esta carta vuelve a ser tuya", "Consignor removed — this card is yours again"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Error al quitar el consignatario");
+      toast.error(error instanceof Error ? error.message : tx("Error al quitar el consignatario", "Couldn't remove the consignor"));
     }
   };
 
@@ -1117,20 +1128,20 @@ const AddCardsPage = () => {
     if (isRefreshing) return; // Prevent multiple simultaneous refreshes
 
     setIsRefreshing(true);
-    toast.info("🔄 Actualizando cartas...", {
+    toast.info(tx("🔄 Actualizando cartas...", "🔄 Updating cards..."), {
       position: "top-right",
       autoClose: 1000,
     });
 
     try {
       queryClient.invalidateQueries({ queryKey: ["cards"] });
-      toast.success("✅ Cartas actualizadas correctamente!", {
+      toast.success(tx("✅ Cartas actualizadas correctamente!", "✅ Cards updated!"), {
         position: "top-right",
         autoClose: 2000,
       });
     } catch (error) {
       console.error("Error refreshing cards:", error);
-      toast.error("❌ Error al actualizar cartas", {
+      toast.error(tx("❌ Error al actualizar cartas", "❌ Couldn't update cards"), {
         position: "top-right",
         autoClose: 3000,
       });
@@ -1479,11 +1490,11 @@ const AddCardsPage = () => {
           setIsOwnerFromApi(data.isOwner);
         }
       } else {
-        toast.error("Error al cargar la lista");
+        toast.error(tx("Error al cargar la lista", "Couldn't load the list"));
       }
     } catch (error) {
       console.error("Error fetching list:", error);
-      toast.error("Error al cargar la lista");
+      toast.error(tx("Error al cargar la lista", "Couldn't load the list"));
     } finally {
       setLoading(false);
     }
@@ -1543,7 +1554,7 @@ const AddCardsPage = () => {
     ).filter(Boolean) as CardWithCollectionData[];
 
     if (!cards.length) {
-      toast.info("No hay cartas para exportar");
+      toast.info(tx("No hay cartas para exportar", "No cards to export"));
       return;
     }
 
@@ -1633,14 +1644,14 @@ const AddCardsPage = () => {
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
-    toast.success(`${cards.length} cartas exportadas`);
+    toast.success(tx(`${cards.length} cartas exportadas`, `${cards.length} cards exported`));
   };
 
   // 🖼️ Descarga un ZIP con todas las imágenes de las cartas de la lista.
   const downloadImagesZip = async () => {
     if (zipLoading) return;
     setZipLoading(true);
-    const toastId = toast.loading("Generando ZIP de imágenes…");
+    const toastId = toast.loading(tx("Generando ZIP de imágenes…", "Generating images ZIP…"));
     try {
       const res = await fetch(`/api/lists/${listId}/images-zip`);
       if (!res.ok) throw new Error("zip failed");
@@ -1654,14 +1665,14 @@ const AddCardsPage = () => {
       anchor.remove();
       URL.revokeObjectURL(url);
       toast.update(toastId, {
-        render: "ZIP de imágenes listo",
+        render: tx("ZIP de imágenes listo", "Images ZIP ready"),
         type: "success",
         isLoading: false,
         autoClose: 2000,
       });
     } catch {
       toast.update(toastId, {
-        render: "No se pudo generar el ZIP",
+        render: tx("No se pudo generar el ZIP", "Couldn't generate the ZIP"),
         type: "error",
         isLoading: false,
         autoClose: 3000,
@@ -1709,16 +1720,16 @@ const AddCardsPage = () => {
       });
 
       if (response.ok) {
-        toast.success("Lista eliminada exitosamente");
+        toast.success(tx("Lista eliminada exitosamente", "List deleted"));
         // Redirect to lists page after successful deletion
         router.push("/lists");
       } else {
         const error = await response.text();
-        toast.error(`Error al eliminar la lista: ${error}`);
+        toast.error(tx(`Error al eliminar la lista: ${error}`, `Couldn't delete the list: ${error}`));
       }
     } catch (error) {
       console.error("Error deleting list:", error);
-      toast.error("Error al eliminar la lista");
+      toast.error(tx("Error al eliminar la lista", "Couldn't delete the list"));
     } finally {
       setDeletingId(null);
       setDeleteModalOpen(false);
@@ -2048,11 +2059,11 @@ const AddCardsPage = () => {
         });
       } else {
         const errorData = await response.json();
-        toast.error(errorData.error || "Error al modificar reverso");
+        toast.error(errorData.error || tx("Error al modificar reverso", "Couldn't update the sleeve"));
       }
     } catch (error) {
       console.error("Error en toggle de backcard:", error);
-      toast.error("Error de conexión");
+      toast.error(tx("Error de conexión", "Connection error"));
     }
   };
 
@@ -2130,7 +2141,7 @@ const AddCardsPage = () => {
 
           const data = await response.json();
           if (!response.ok) {
-            throw new Error(data.error || "Error al agregar las cartas");
+            throw new Error(data.error || tx("Error al agregar las cartas", "Couldn't add the cards"));
           }
 
           const cardById = new Map(
@@ -2204,7 +2215,7 @@ const AddCardsPage = () => {
 
           const data = await response.json();
           if (!response.ok) {
-            throw new Error(data.error || "Error al colocar los sleeves");
+            throw new Error(data.error || tx("Error al colocar los sleeves", "Couldn't place the sleeves"));
           }
 
           const assignments: Array<{
@@ -2244,12 +2255,18 @@ const AddCardsPage = () => {
         }
       }
 
-      if (cardCount > 0) toast.success(`${cardCount} carta(s) agregada(s)`);
+      if (cardCount > 0)
+        toast.success(
+          tx(`${cardCount} carta(s) agregada(s)`, cardCount === 1 ? "1 card added" : `${cardCount} cards added`)
+        );
       if (sleeveCount > 0) {
         toast.success(
-          `${sleeveCount} sleeve${sleeveCount !== 1 ? "s" : ""} colocado${
-            sleeveCount !== 1 ? "s" : ""
-          }`
+          tx(
+            `${sleeveCount} sleeve${sleeveCount !== 1 ? "s" : ""} colocado${
+              sleeveCount !== 1 ? "s" : ""
+            }`,
+            `${sleeveCount} sleeve${sleeveCount !== 1 ? "s" : ""} placed`
+          )
         );
       }
 
@@ -2258,7 +2275,7 @@ const AddCardsPage = () => {
       setTargetPosition(null);
     } catch (error: any) {
       console.error("Error confirmando carrito:", error);
-      toast.error(error.message || "Error al agregar");
+      toast.error(error.message || tx("Error al agregar", "Couldn't add"));
     } finally {
       setIsAddingBatch(false);
       setIsApplyingSleeve(false);
@@ -2297,7 +2314,7 @@ const AddCardsPage = () => {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Error al guardar precio");
+        throw new Error(errorData.error || tx("Error al guardar precio", "Couldn't save the price"));
       }
 
       if (priceEditListCard.page && priceEditListCard.row && priceEditListCard.column) {
@@ -2315,13 +2332,13 @@ const AddCardsPage = () => {
         });
       }
 
-      toast.success("Precio actualizado");
+      toast.success(tx("Precio actualizado", "Price updated"));
       setPriceEditOpen(false);
       setPriceEditCard(null);
       setPriceEditListCard(null);
     } catch (error) {
       console.error("Error guardando precio:", error);
-      toast.error("Error al guardar el precio");
+      toast.error(tx("Error al guardar el precio", "Couldn't save the price"));
     } finally {
       setIsPriceEditSaving(false);
     }
@@ -2371,7 +2388,7 @@ const AddCardsPage = () => {
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(
-          errorData.error || "Error al actualizar el estado de venta"
+          errorData.error || tx("Error al actualizar el estado de venta", "Couldn't update the sale status")
         );
       }
 
@@ -2396,7 +2413,9 @@ const AddCardsPage = () => {
       }
 
       toast.success(
-        nextIsSold ? "Carta marcada como vendida" : "Carta marcada como disponible"
+        nextIsSold
+          ? tx("Carta marcada como vendida", "Card marked as sold")
+          : tx("Carta marcada como disponible", "Card marked as available")
       );
       setSoldEditOpen(false);
       setSoldEditCard(null);
@@ -2406,7 +2425,7 @@ const AddCardsPage = () => {
       toast.error(
         error instanceof Error
           ? error.message
-          : "Error al actualizar el estado de venta"
+          : tx("Error al actualizar el estado de venta", "Couldn't update the sale status")
       );
     } finally {
       setIsSoldEditSaving(false);
@@ -2419,7 +2438,7 @@ const AddCardsPage = () => {
   }) => {
     if (!list || !isOwner) return;
     if (list.purpose !== "GENERAL") {
-      toast.error("Los faltantes solo se manejan en carpetas generales");
+      toast.error(tx("Los faltantes solo se manejan en carpetas generales", "Missing cards are only tracked in general folders"));
       return;
     }
 
@@ -2437,7 +2456,7 @@ const AddCardsPage = () => {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || "Error al actualizar faltante");
+        throw new Error(errorData.error || tx("Error al actualizar faltante", "Couldn't update missing status"));
       }
 
       if (entry.listCard.page && entry.listCard.row && entry.listCard.column) {
@@ -2463,13 +2482,13 @@ const AddCardsPage = () => {
 
       toast.success(
         nextIsMissing
-          ? "Carta marcada como faltante"
-          : "Carta marcada como conseguida"
+          ? tx("Carta marcada como faltante", "Card marked as missing")
+          : tx("Carta marcada como conseguida", "Card marked as acquired")
       );
     } catch (error) {
       console.error("Error actualizando faltante:", error);
       toast.error(
-        error instanceof Error ? error.message : "Error al actualizar faltante"
+        error instanceof Error ? error.message : tx("Error al actualizar faltante", "Couldn't update missing status")
       );
     }
   };
@@ -2516,7 +2535,7 @@ const AddCardsPage = () => {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(`Error agregando carta: ${errorData.error}`);
+        throw new Error(tx(`Error agregando carta: ${errorData.error}`, `Couldn't add card: ${errorData.error}`));
       }
 
       const data = await response.json();
@@ -2564,7 +2583,7 @@ const AddCardsPage = () => {
 
     if (!response.ok) {
       const errorData = await response.json();
-      throw new Error(`Error agregando carta: ${errorData.error}`);
+      throw new Error(tx(`Error agregando carta: ${errorData.error}`, `Couldn't add card: ${errorData.error}`));
     }
 
     const data = await response.json();
@@ -2599,7 +2618,7 @@ const AddCardsPage = () => {
       setPriceDraft(null);
     } catch (error) {
       console.error("Error guardando precio:", error);
-      toast.error("Error al guardar el precio");
+      toast.error(tx("Error al guardar el precio", "Couldn't save the price"));
     } finally {
       setIsPriceSaving(false);
     }
@@ -2650,8 +2669,8 @@ const AddCardsPage = () => {
   const pricingLabel = (() => {
     const short = PRICE_SOURCES.find((p) => p.value === activeSource)?.short ?? "Median";
     const min = minPriceOf(pricing);
-    const minText = min ? ` · mín ${min.currency === "MXN" ? "$" : "US$"}${min.amount}` : "";
-    return `${previewSource ? "Vista: " : ""}${short}${minText}`;
+    const minText = min ? ` · ${tx("mín", "min")} ${min.currency === "MXN" ? "$" : "US$"}${min.amount}` : "";
+    return `${previewSource ? tx("Vista: ", "Preview: ") : ""}${short}${minText}`;
   })();
 
   // Todas las cartas colocadas (carpeta ordenada o lista simple).
@@ -2688,13 +2707,18 @@ const AddCardsPage = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(next),
       });
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || "No se pudo guardar");
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || tx("No se pudo guardar", "Couldn't save"));
       const label = PRICE_SOURCES.find((p) => p.value === next.priceSource)?.label;
-      toast.success(`Listo: vende a ${label}${next.minPrice ? ` con mínimo de ${next.minPrice}` : ""}`);
+      toast.success(
+        tx(
+          `Listo: vende a ${label}${next.minPrice ? ` con mínimo de ${next.minPrice}` : ""}`,
+          `Done: sells at ${label}${next.minPrice ? ` with a minimum of ${next.minPrice}` : ""}`
+        )
+      );
       return true;
     } catch (error) {
       setList(before);
-      toast.error(error instanceof Error ? error.message : "No se pudo guardar");
+      toast.error(error instanceof Error ? error.message : tx("No se pudo guardar", "Couldn't save"));
       return false;
     }
   };
@@ -3089,7 +3113,7 @@ const AddCardsPage = () => {
 
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(`Error agregando carta: ${errorData.error}`);
+          throw new Error(tx(`Error agregando carta: ${errorData.error}`, `Couldn't add card: ${errorData.error}`));
         }
 
         const responseData = await response.json();
@@ -3118,7 +3142,7 @@ const AddCardsPage = () => {
         setPendingChanges((prev) => prev.filter((p) => p.id !== newChange.id));
       } catch (error) {
         console.error("Error en auto-guardado:", error);
-        toast.error("Error al guardar automáticamente");
+        toast.error(tx("Error al guardar automáticamente", "Couldn't auto-save"));
       }
     } else {
       // Handle simple list drop
@@ -3158,13 +3182,13 @@ const AddCardsPage = () => {
         if (!response.ok) {
           const errorData = await response.json();
           console.error("Error agregando carta:", errorData);
-          toast.error("Error al agregar carta automáticamente");
+          toast.error(tx("Error al agregar carta automáticamente", "Couldn't auto-add the card"));
         } else {
           console.log("Carta agregada automáticamente");
         }
       } catch (error) {
         console.error("Error en auto-guardado:", error);
-        toast.error("Error al guardar automáticamente");
+        toast.error(tx("Error al guardar automáticamente", "Couldn't auto-save"));
       }
     }
   };
@@ -3207,7 +3231,7 @@ const AddCardsPage = () => {
         if (!response.ok) {
           const errorData = await response.json();
           console.error("Error eliminando carta:", errorData);
-          toast.error("Error al eliminar carta automáticamente");
+          toast.error(tx("Error al eliminar carta automáticamente", "Couldn't auto-remove the card"));
         } else {
           console.log("Carta eliminada automáticamente");
         }
@@ -3226,14 +3250,14 @@ const AddCardsPage = () => {
         if (!response.ok) {
           const errorData = await response.json();
           console.error("Error actualizando cantidad:", errorData);
-          toast.error("Error al actualizar cantidad automáticamente");
+          toast.error(tx("Error al actualizar cantidad automáticamente", "Couldn't auto-update the quantity"));
         } else {
           console.log("Cantidad actualizada automáticamente");
         }
       }
     } catch (error) {
       console.error("Error en auto-guardado:", error);
-      toast.error("Error al guardar automáticamente");
+      toast.error(tx("Error al guardar automáticamente", "Couldn't auto-save"));
     }
   };
 
@@ -3300,7 +3324,10 @@ const AddCardsPage = () => {
 
     if (!sourceEntry?.id) {
       toast.error(
-        "No se pudo identificar la carta de origen, refresca la página e intenta de nuevo"
+        tx(
+            "No se pudo identificar la carta de origen, refresca la página e intenta de nuevo",
+            "Couldn't identify the source card, refresh the page and try again"
+          )
       );
       return;
     }
@@ -3322,7 +3349,7 @@ const AddCardsPage = () => {
 
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || "Error al mover la carta");
+        throw new Error(data.error || tx("Error al mover la carta", "Couldn't move the card"));
       }
 
       updateExistingCards((prev) => {
@@ -3355,7 +3382,7 @@ const AddCardsPage = () => {
       }
     } catch (error: any) {
       console.error("Error moviendo carta:", error);
-      toast.error(error.message || "Error al mover la carta");
+      toast.error(error.message || tx("Error al mover la carta", "Couldn't move the card"));
     }
   };
 
@@ -3466,7 +3493,7 @@ const AddCardsPage = () => {
 
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || "Error al mover las cartas");
+        throw new Error(data.error || tx("Error al mover las cartas", "Couldn't move the cards"));
       }
 
       if (insert) {
@@ -3517,12 +3544,15 @@ const AddCardsPage = () => {
 
       toast.success(
         insert && data.shiftedCount
-          ? `${cards.length} carta(s) insertada(s), ${data.shiftedCount} existente(s) recorrida(s)`
-          : `${cards.length} cartas movidas`
+          ? tx(
+              `${cards.length} carta(s) insertada(s), ${data.shiftedCount} existente(s) recorrida(s)`,
+              `${cards.length} card(s) inserted, ${data.shiftedCount} existing card(s) shifted`
+            )
+          : tx(`${cards.length} cartas movidas`, `${cards.length} cards moved`)
       );
     } catch (error: any) {
       console.error("Error moviendo cartas:", error);
-      toast.error(error.message || "Error al mover las cartas");
+      toast.error(error.message || tx("Error al mover las cartas", "Couldn't move the cards"));
     }
   };
 
@@ -3533,7 +3563,7 @@ const AddCardsPage = () => {
     const target = parseInt(jumpToPageInput, 10);
     const maxNavigablePage = getMaxNavigablePage();
     if (!Number.isInteger(target) || target < 0 || target > maxNavigablePage) {
-      toast.error(`Ingresa una página entre 0 y ${maxNavigablePage}`);
+      toast.error(tx(`Ingresa una página entre 0 y ${maxNavigablePage}`, `Enter a page between 0 and ${maxNavigablePage}`));
       return;
     }
     hasUserNavigated.current = true;
@@ -3552,7 +3582,7 @@ const AddCardsPage = () => {
 
     const afterPage = parseInt(insertAfterPageInput, 10);
     if (!Number.isInteger(afterPage) || afterPage < 0) {
-      toast.error("Ingresa un número de página válido");
+      toast.error(tx("Ingresa un número de página válido", "Enter a valid page number"));
       return;
     }
 
@@ -3566,10 +3596,10 @@ const AddCardsPage = () => {
 
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || "Error al insertar la página");
+        throw new Error(data.error || tx("Error al insertar la página", "Couldn't insert the page"));
       }
 
-      toast.success(`Página en blanco insertada como página ${data.insertedPage}`);
+      toast.success(tx(`Página en blanco insertada como página ${data.insertedPage}`, `Blank page inserted as page ${data.insertedPage}`));
       setInsertPageOpen(false);
 
       // Muchas cartas pueden haber cambiado de página, así que sí hace falta
@@ -3583,7 +3613,7 @@ const AddCardsPage = () => {
       await fetchExistingCards();
     } catch (error: any) {
       console.error("Error insertando página:", error);
-      toast.error(error.message || "Error al insertar la página en blanco");
+      toast.error(error.message || tx("Error al insertar la página en blanco", "Couldn't insert the blank page"));
     } finally {
       setIsInsertingPage(false);
     }
@@ -3619,7 +3649,7 @@ const AddCardsPage = () => {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(`Error agregando carta: ${errorData.error}`);
+        throw new Error(tx(`Error agregando carta: ${errorData.error}`, `Couldn't add card: ${errorData.error}`));
       }
 
       const data = await response.json();
@@ -3655,7 +3685,7 @@ const AddCardsPage = () => {
       });
     } catch (error) {
       console.error("Error en auto-guardado:", error);
-      toast.error("Error al guardar automáticamente");
+      toast.error(tx("Error al guardar automáticamente", "Couldn't auto-save"));
       entries.forEach((entry) => {
         const key = `${entry.page}-${entry.row}-${entry.column}`;
         addQueueRef.current.set(key, entry);
@@ -3783,7 +3813,7 @@ const AddCardsPage = () => {
     const position = findFirstAvailablePosition(pagesToCheck);
 
     if (!position) {
-      toast.info("No hay espacios disponibles en esta hoja");
+      toast.info(tx("No hay espacios disponibles en esta hoja", "No free slots on this page"));
       return;
     }
 
@@ -3895,7 +3925,7 @@ const AddCardsPage = () => {
 
             if (!response.ok) {
               const errorData = await response.json();
-              throw new Error(`Error eliminando carta: ${errorData.error}`);
+              throw new Error(tx(`Error eliminando carta: ${errorData.error}`, `Couldn't remove card: ${errorData.error}`));
             }
 
             // Update local state
@@ -3907,7 +3937,7 @@ const AddCardsPage = () => {
           }
         } catch (error) {
           console.error("Error eliminando carta:", error);
-          toast.error("Error al eliminar carta automáticamente");
+          toast.error(tx("Error al eliminar carta automáticamente", "Couldn't auto-remove the card"));
         }
       }
     }
@@ -3956,11 +3986,14 @@ const AddCardsPage = () => {
       <div className="flex h-full w-full items-center justify-center bg-oh-bg p-4">
         <EmptyState
           icon={<AlertCircle className="h-6 w-6" aria-hidden />}
-          title="Lista no encontrada"
-          description="La lista que buscas no existe o no tienes permisos para verla."
+          title={tx("Lista no encontrada", "List not found")}
+          description={tx(
+            "La lista que buscas no existe o no tienes permisos para verla.",
+            "The list you're looking for doesn't exist or you don't have permission to view it."
+          )}
           action={
             <Link href="/lists" className={OH_LINK_BUTTON}>
-              Volver a las listas
+              {tx("Volver a las listas", "Back to lists")}
             </Link>
           }
         />
@@ -3973,11 +4006,11 @@ const AddCardsPage = () => {
       <div className="flex h-full w-full items-center justify-center bg-oh-bg p-4">
         <EmptyState
           icon={<AlertTriangle className="h-6 w-6" aria-hidden />}
-          title="No tienes permisos"
-          description="Tu permiso en esta carpeta no deja editar sus cartas."
+          title={tx("No tienes permisos", "You don't have permission")}
+          description={tx("Tu permiso en esta carpeta no deja editar sus cartas.", "Your access to this folder doesn't allow editing its cards.")}
           action={
             <Link href="/lists" className={OH_LINK_BUTTON}>
-              Volver a las listas
+              {tx("Volver a las listas", "Back to lists")}
             </Link>
           }
         />
@@ -3991,7 +4024,7 @@ const AddCardsPage = () => {
   const assignHint = (
     <div className="oh-rise mb-3 flex items-center justify-between gap-3 rounded-oh-card border border-oh-border bg-oh-gold-soft/60 p-3">
       <p className="text-[13px] leading-snug text-oh-ink">
-        Toca cartas para agregarlas a la cola de asignación.
+        {tx("Toca cartas para agregarlas a la cola de asignación.", "Tap cards to add them to the assignment queue.")}
       </p>
       <OhButton
         size="sm"
@@ -4000,7 +4033,7 @@ const AddCardsPage = () => {
         className="shrink-0"
       >
         <Palette className="h-3.5 w-3.5" aria-hidden />
-        Ver consignatarios
+        {tx("Ver consignatarios", "View consignors")}
       </OhButton>
     </div>
   );
@@ -4014,19 +4047,22 @@ const AddCardsPage = () => {
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-oh-gold-ink">
-            {selectMode === "assign" ? "Asignar consignatario" : "Modo mover"}
+            {selectMode === "assign" ? tx("Asignar consignatario", "Assign consignor") : tx("Modo mover", "Move mode")}
           </p>
           <p className="text-xs leading-snug text-oh-ink/80">
             {selectMode === "move" && isChoosingDestination
               ? insertMode
-                ? "Modo insertar: lo que haya en la casilla se recorrerá"
-                : "Toca la casilla destino"
-              : `${movingCards.length} carta(s) seleccionada(s) — toca más cartas para agregarlas`}
+                ? tx("Modo insertar: lo que haya en la casilla se recorrerá", "Insert mode: whatever is in the slot will shift over")
+                : tx("Toca la casilla destino", "Tap the destination slot")
+              : tx(
+                  `${movingCards.length} carta(s) seleccionada(s) — toca más cartas para agregarlas`,
+                  `${movingCards.length} card(s) selected — tap more cards to add them`
+                )}
           </p>
         </div>
         <IconButton
-          aria-label="Cancelar"
-          title="Cancelar"
+          aria-label={tx("Cancelar", "Cancel")}
+          title={tx("Cancelar", "Cancel")}
           tone="ghost"
           onClick={cancelMovingCards}
           className="-mr-1"
@@ -4042,7 +4078,7 @@ const AddCardsPage = () => {
           onClick={() => setIsChoosingDestination(true)}
           disabled={movingCards.length === 0}
         >
-          Elegir destino
+          {tx("Elegir destino", "Choose destination")}
           <ChevronRight className="h-4 w-4" aria-hidden />
         </OhButton>
       )}
@@ -4055,10 +4091,13 @@ const AddCardsPage = () => {
             variant={insertMode ? "primary" : "secondary"}
             aria-pressed={insertMode}
             onClick={() => setInsertMode((prev) => !prev)}
-            title="En vez de acomodar en huecos vacíos, inserta aquí y recorre lo que ya había"
+            title={tx(
+              "En vez de acomodar en huecos vacíos, inserta aquí y recorre lo que ya había",
+              "Instead of filling empty slots, insert here and shift what was already there"
+            )}
           >
             {insertMode ? <Check className="h-4 w-4" aria-hidden /> : null}
-            Insertar (recorre lo existente)
+            {tx("Insertar (recorre lo existente)", "Insert (shifts existing cards)")}
           </OhButton>
           <OhButton
             size="sm"
@@ -4068,7 +4107,7 @@ const AddCardsPage = () => {
             className="text-oh-subtle"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
-            Volver a editar selección
+            {tx("Volver a editar selección", "Back to editing selection")}
           </OhButton>
         </>
       )}
@@ -4090,7 +4129,7 @@ const AddCardsPage = () => {
               disabled={movingCards.length === 0}
               className="oh-press inline-flex h-9 w-full items-center justify-center rounded-oh-control bg-oh-primary px-3.5 text-[13px] font-semibold text-oh-on-primary outline-none focus-visible:ring-2 focus-visible:ring-oh-gold disabled:cursor-not-allowed disabled:opacity-45"
             >
-              Asignar a…
+              {tx("Asignar a…", "Assign to…")}
             </button>
           }
         />
@@ -4100,14 +4139,14 @@ const AddCardsPage = () => {
 
   // Orden del catálogo (solo lo que de verdad cambia el orden).
   const sortChoices = [
-    { value: "", label: "Orden de colección" },
-    { value: "Most variants", label: "Más variantes" },
-    { value: "Less variants", label: "Menos variantes" },
+    { value: "", label: tx("Orden de colección", "Collection order") },
+    { value: "Most variants", label: tx("Más variantes", "Most variants") },
+    { value: "Less variants", label: tx("Menos variantes", "Fewest variants") },
   ];
   const currentSortLabel = sortChoices.find((o) => o.value === selectedSort)?.label;
   const sortChip = (
     <ActionMenu
-      title="Ordenar"
+      title={tx("Ordenar", "Sort")}
       items={sortChoices.map((option) => ({
         label: option.label,
         icon:
@@ -4130,7 +4169,7 @@ const AddCardsPage = () => {
         >
           <ArrowUpDown className="h-4 w-4" aria-hidden />
           <span className="max-w-[140px] truncate">
-            {selectedSort ? currentSortLabel : "Ordenar"}
+            {selectedSort ? currentSortLabel : tx("Ordenar", "Sort")}
           </span>
         </button>
       }
@@ -4164,10 +4203,12 @@ const AddCardsPage = () => {
   const confirmLabel = (() => {
     const parts = [];
     if (cartCardQty > 0)
-      parts.push(`${cartCardQty} carta${cartCardQty !== 1 ? "s" : ""}`);
+      parts.push(
+        tx(`${cartCardQty} carta${cartCardQty !== 1 ? "s" : ""}`, `${cartCardQty} card${cartCardQty !== 1 ? "s" : ""}`)
+      );
     if (cartSleeveQty > 0)
       parts.push(`${cartSleeveQty} sleeve${cartSleeveQty !== 1 ? "s" : ""}`);
-    return `Agregar ${parts.join(" y ")}`;
+    return tx(`Agregar ${parts.join(" y ")}`, `Add ${parts.join(" and ")}`);
   })();
   const confirmButton = (
     <ConfirmAddButton
@@ -4266,7 +4307,7 @@ const AddCardsPage = () => {
       <div className="flex flex-1 overflow-hidden">
         {!isMobile && (
           <aside
-            aria-label="Catálogo de cartas"
+            aria-label={tx("Catálogo de cartas", "Card catalog")}
             className="flex min-h-0 w-[300px] shrink-0 flex-col border-r border-oh-border bg-oh-surface lg:w-[400px] xl:w-[450px]"
           >
             <div className="hidden justify-center gap-5 border-b border-oh-border px-5 py-3">
@@ -4306,9 +4347,9 @@ const AddCardsPage = () => {
 
             <div className="flex shrink-0 flex-col gap-3 border-b border-oh-border px-4 pb-3 pt-4">
               <div className="flex items-baseline justify-between gap-2">
-                <Eyebrow>Catálogo</Eyebrow>
+                <Eyebrow>{tx("Catálogo", "Catalog")}</Eyebrow>
                 <span className="font-oh-mono text-xs tabular-nums text-oh-subtle">
-                  {allFilteredCards.length.toLocaleString()} cartas
+                  {allFilteredCards.length.toLocaleString(locale)} {tx("cartas", "cards")}
                 </span>
               </div>
               <DropdownSearch
@@ -4327,7 +4368,10 @@ const AddCardsPage = () => {
                 {sortChip}
               </div>
               <p className="text-xs leading-snug text-oh-subtle">
-                Haz clic para ponerla en el primer hueco libre o arrástrala a la carpeta.
+                {tx(
+                  "Haz clic para ponerla en el primer hueco libre o arrástrala a la carpeta.",
+                  "Click to place it in the first free slot or drag it into the folder."
+                )}
               </p>
             </div>
             <Transition
@@ -4521,8 +4565,8 @@ const AddCardsPage = () => {
                             name={card.name}
                             code={card?.code}
                             price={priceLabelOf(card)}
-                            tag={versionTag(card.alternateArt)}
-                            title={card?.sets?.[0]?.set?.title || "Sin set"}
+                            tag={versionTag(card.alternateArt, lang)}
+                            title={card?.sets?.[0]?.set?.title || tx("Sin set", "No set")}
                             index={cardIndex}
                             highlighted={movingCatalogCardIds.has(card.id)}
                             onAdd={() => handleSidebarCardClick(card)}
@@ -4540,8 +4584,8 @@ const AddCardsPage = () => {
                               name={alt.name || card.name}
                               code={card?.code}
                               price={priceLabelOf(alt)}
-                              tag={versionTag(alt.alternateArt)}
-                              title={alt?.sets?.[0]?.set?.title || "Sin set"}
+                              tag={versionTag(alt.alternateArt, lang)}
+                              title={alt?.sets?.[0]?.set?.title || tx("Sin set", "No set")}
                               index={cardIndex}
                               highlighted={movingCatalogCardIds.has(alt.id)}
                               onAdd={() => handleSidebarCardClick(alt)}
@@ -4568,14 +4612,14 @@ const AddCardsPage = () => {
                   <div className="oh-rise flex shrink-0 items-center justify-between gap-4 px-6 pb-3 pt-5">
                     <div className="flex min-w-0 items-center gap-3">
                       <IconButton
-                        aria-label="Volver a mis carpetas"
-                        title="Volver"
+                        aria-label={tx("Volver a mis carpetas", "Back to my folders")}
+                        title={tx("Volver", "Back")}
                         onClick={() => router.push("/lists")}
                       >
                         <ArrowLeft className="h-5 w-5" aria-hidden />
                       </IconButton>
                       <div className="flex min-w-0 flex-col gap-0.5">
-                        <Eyebrow>Agregar cartas</Eyebrow>
+                        <Eyebrow>{tx("Agregar cartas", "Add cards")}</Eyebrow>
                         <DisplayTitle className="truncate text-[26px] lg:text-[32px]">
                           {list.name}
                         </DisplayTitle>
@@ -4585,7 +4629,7 @@ const AddCardsPage = () => {
                     {/* Navegación de páginas (centro) */}
                     <div className="flex shrink-0 items-center gap-1 rounded-full border border-oh-border bg-oh-surface p-1 shadow-oh-xs">
                       <IconButton
-                        aria-label="Página anterior"
+                        aria-label={tx("Página anterior", "Previous page")}
                         tone="ghost"
                         size="sm"
                         onClick={navigatePrev}
@@ -4597,20 +4641,20 @@ const AddCardsPage = () => {
                       <div className="min-w-[104px] px-1 text-center">
                         <div className="font-oh-mono text-sm font-semibold tabular-nums text-oh-ink">
                           {currentPage === 0
-                            ? "Portada"
-                            : `Página ${currentPage}`}
+                            ? tx("Portada", "Cover")
+                            : tx(`Página ${currentPage}`, `Page ${currentPage}`)}
                         </div>
                         <div className="text-[11px] text-oh-subtle">
                           {currentPage === 0
                             ? "Cover"
                             : currentPage > getMaxUsedPage()
-                            ? "Nueva"
-                            : "Existente"}
+                            ? tx("Nueva", "New")
+                            : tx("Existente", "Existing")}
                         </div>
                       </div>
 
                       <IconButton
-                        aria-label="Página siguiente"
+                        aria-label={tx("Página siguiente", "Next page")}
                         tone="ghost"
                         size="sm"
                         onClick={navigateNext}
@@ -4624,7 +4668,7 @@ const AddCardsPage = () => {
                     <div className="flex min-w-0 items-center justify-end gap-3">
                       {totalValueLabel && (
                         <div className="flex flex-col items-end">
-                          <span className="text-xs text-oh-subtle">Valor Total</span>
+                          <span className="text-xs text-oh-subtle">{tx("Valor Total", "Total Value")}</span>
                           <span className="font-oh-mono text-lg font-semibold tabular-nums text-oh-gold-ink">
                             {totalValueLabel}
                           </span>
@@ -4644,7 +4688,7 @@ const AddCardsPage = () => {
                 {isMobile && (
                   <div className="oh-rise flex shrink-0 items-center gap-1.5 border-b border-oh-border/70 px-2 pb-2.5 pt-1.5">
                     <IconButton
-                      aria-label="Volver a mis carpetas"
+                      aria-label={tx("Volver a mis carpetas", "Back to my folders")}
                       tone="ghost"
                       onClick={() => router.push("/lists")}
                     >
@@ -4652,9 +4696,9 @@ const AddCardsPage = () => {
                     </IconButton>
 
                     <div className="flex min-w-0 flex-1 flex-col">
-                      <Eyebrow className="text-[11px]">Agregar cartas</Eyebrow>
+                      <Eyebrow className="text-[11px]">{tx("Agregar cartas", "Add cards")}</Eyebrow>
                       <h1 className="truncate font-oh-display text-[22px] leading-tight text-oh-ink">
-                        {list?.name || "Cargando..."}
+                        {list?.name || tx("Cargando...", "Loading...")}
                       </h1>
                       {totalValueLabel && (
                         <p className="font-oh-mono text-[13px] font-semibold tabular-nums text-oh-gold-ink">
@@ -4687,11 +4731,11 @@ const AddCardsPage = () => {
                       <div className="pointer-events-none absolute left-4 right-4 top-3 z-10 flex justify-center">
                         <div className="rounded-oh-control border border-oh-border bg-oh-raised/90 px-4 py-1.5 font-oh-mono text-[13px] font-semibold tabular-nums text-oh-ink shadow-oh-card backdrop-blur">
                           {currentPage === 0
-                            ? "Cubierta Interior"
-                            : `Página ${currentPage} de ${Math.max(
-                                getMaxNavigablePage(),
-                                getMaxUsedPage() || 1
-                              )}`}
+                            ? tx("Cubierta Interior", "Inside Cover")
+                            : tx(
+                                `Página ${currentPage} de ${Math.max(getMaxNavigablePage(), getMaxUsedPage() || 1)}`,
+                                `Page ${currentPage} of ${Math.max(getMaxNavigablePage(), getMaxUsedPage() || 1)}`
+                              )}
                         </div>
                       </div>
                     )}
@@ -4779,12 +4823,12 @@ const AddCardsPage = () => {
                           onClick={() => router.push("/lists")}
                         >
                           <ArrowLeft className="h-4 w-4" aria-hidden />
-                          Mis Listas
+                          {tx("Mis Listas", "My Lists")}
                         </OhButton>
                         <div className="flex min-w-0 flex-col gap-0.5">
                           <Eyebrow className="flex items-center gap-1.5">
                             <List className="h-3.5 w-3.5" aria-hidden />
-                            Lista
+                            {tx("Lista", "List")}
                           </Eyebrow>
                           <DisplayTitle className="truncate text-[30px]">
                             {list.name}
@@ -4798,7 +4842,7 @@ const AddCardsPage = () => {
                           <span className="font-oh-mono tabular-nums text-oh-ink">
                             {simpleListCards.length}
                           </span>{" "}
-                          cartas en tu lista
+                          {tx("cartas en tu lista", "cards in your list")}
                         </p>
                         {totalValueLabel && (
                           <p className="font-oh-mono text-lg font-semibold tabular-nums text-oh-gold-ink">
@@ -4816,7 +4860,7 @@ const AddCardsPage = () => {
                     <div className="oh-rise flex flex-col gap-1.5">
                       <div className="flex items-center gap-1.5">
                         <IconButton
-                          aria-label="Volver a mis listas"
+                          aria-label={tx("Volver a mis listas", "Back to my lists")}
                           tone="ghost"
                           onClick={() => router.push("/lists")}
                           className="-ml-2"
@@ -4825,7 +4869,7 @@ const AddCardsPage = () => {
                         </IconButton>
 
                         <div className="flex min-w-0 flex-1 flex-col">
-                          <Eyebrow className="text-[11px]">Lista</Eyebrow>
+                          <Eyebrow className="text-[11px]">{tx("Lista", "List")}</Eyebrow>
                           <h1 className="truncate font-oh-display text-[22px] leading-tight text-oh-ink">
                             {list.name}
                           </h1>
@@ -4839,7 +4883,7 @@ const AddCardsPage = () => {
                           <span className="font-oh-mono tabular-nums text-oh-ink">
                             {simpleListCards.length}
                           </span>{" "}
-                          cartas en tu lista
+                          {tx("cartas en tu lista", "cards in your list")}
                         </span>
                         {totalValueLabel && (
                           <>
@@ -4870,20 +4914,23 @@ const AddCardsPage = () => {
                     <div className="flex min-h-96 items-center justify-center">
                       <EmptyState
                         icon={<Plus className="h-6 w-6" aria-hidden />}
-                        title="Lista vacía"
-                        description="Agrega cartas arrastrándolas desde la barra lateral o haciendo click en ellas"
+                        title={tx("Lista vacía", "Empty list")}
+                        description={tx(
+                          "Agrega cartas arrastrándolas desde la barra lateral o haciendo click en ellas",
+                          "Add cards by dragging them from the sidebar or clicking them"
+                        )}
                         action={
                           <ul className="flex flex-col gap-1.5 text-sm text-oh-subtle">
                             <li className="flex items-center gap-2">
                               <Move className="h-4 w-4 text-oh-gold-ink" aria-hidden />
                               <span>
-                                <strong className="text-oh-ink">Arrastra</strong> una carta aquí
+                                <strong className="text-oh-ink">{tx("Arrastra", "Drag")}</strong> {tx("una carta aquí", "a card here")}
                               </span>
                             </li>
                             <li className="flex items-center gap-2">
                               <MousePointerClick className="h-4 w-4 text-oh-gold-ink" aria-hidden />
                               <span>
-                                <strong className="text-oh-ink">Click</strong> en cartas del sidebar
+                                <strong className="text-oh-ink">{tx("Click", "Click")}</strong> {tx("en cartas del sidebar", "cards in the sidebar")}
                               </span>
                             </li>
                           </ul>
@@ -4896,7 +4943,7 @@ const AddCardsPage = () => {
                       <div className="mb-4 flex items-center justify-between gap-3 border-b border-oh-border px-1 pb-3 md:mb-5 md:pb-4">
                         <h3 className="flex items-center gap-2 font-oh-display text-xl text-oh-ink">
                           <Layers className="h-5 w-5 text-oh-gold-ink" aria-hidden />
-                          Cartas en la lista
+                          {tx("Cartas en la lista", "Cards in the list")}
                         </h3>
                         <div className="text-sm text-oh-subtle">
                           Total:{" "}
@@ -4906,7 +4953,7 @@ const AddCardsPage = () => {
                               0
                             )}
                           </span>{" "}
-                          cartas
+                          {tx("cartas", "cards")}
                         </div>
                       </div>
 
@@ -4980,7 +5027,7 @@ const AddCardsPage = () => {
                             <div className="flex shrink-0 items-center rounded-full border border-oh-border bg-oh-surface">
                               <button
                                 type="button"
-                                aria-label={`Una menos de ${item.card.name}`}
+                                aria-label={tx(`Una menos de ${item.card.name}`, `One less ${item.card.name}`)}
                                 onClick={() =>
                                   handleSimpleQuantityChange(
                                     item.card.id,
@@ -4998,7 +5045,7 @@ const AddCardsPage = () => {
 
                               <button
                                 type="button"
-                                aria-label={`Una más de ${item.card.name}`}
+                                aria-label={tx(`Una más de ${item.card.name}`, `One more ${item.card.name}`)}
                                 onClick={() =>
                                   handleSimpleQuantityChange(
                                     item.card.id,
@@ -5019,8 +5066,8 @@ const AddCardsPage = () => {
                                 handleSimpleQuantityChange(item.card.id, 0);
                               }}
                               className="oh-press absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full border border-oh-border bg-oh-raised text-oh-live shadow-oh-card transition-opacity duration-200 hover:bg-oh-live-soft md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
-                              title="Eliminar carta"
-                              aria-label={`Eliminar ${item.card.name}`}
+                              title={tx("Eliminar carta", "Remove card")}
+                              aria-label={tx(`Eliminar ${item.card.name}`, `Remove ${item.card.name}`)}
                             >
                               <Trash2 className="h-4 w-4" aria-hidden />
                             </button>
@@ -5078,7 +5125,7 @@ const AddCardsPage = () => {
               <div className="flex min-w-0 flex-col">
                 <Eyebrow className="truncate text-[11px] md:text-xs">{list.name}</Eyebrow>
                 <DialogTitle className="font-oh-display text-[24px] font-normal leading-tight tracking-[-0.015em] text-oh-ink md:text-[28px]">
-                  Agregar cartas
+                  {tx("Agregar cartas", "Add cards")}
                 </DialogTitle>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -5090,14 +5137,14 @@ const AddCardsPage = () => {
                       setShowMobileCardModal(false);
                     }}
                     className="oh-press inline-flex h-10 items-center gap-1.5 rounded-oh-control bg-oh-live-soft px-3.5 text-[13px] font-semibold text-oh-live"
-                    title="Quitar el sleeve colocado en esta casilla"
+                    title={tx("Quitar el sleeve colocado en esta casilla", "Remove the sleeve placed in this slot")}
                   >
                     <X className="h-3.5 w-3.5" aria-hidden />
-                    Quitar sleeve
+                    {tx("Quitar sleeve", "Remove sleeve")}
                   </button>
                 )}
                 <DialogClose asChild>
-                  <IconButton aria-label="Cerrar" tone="ghost">
+                  <IconButton aria-label={tx("Cerrar", "Close")} tone="ghost">
                     <X className="h-5 w-5" aria-hidden />
                   </IconButton>
                 </DialogClose>
@@ -5141,14 +5188,14 @@ const AddCardsPage = () => {
               <div className="hidden min-h-0 w-60 shrink-0 flex-col border-r border-oh-border bg-oh-surface md:flex lg:w-64">
                 <div className="shrink-0 border-b border-oh-border p-2">
                   <Segmented<"cards" | "sets" | "sleeves">
-                    ariaLabel="Qué agregar"
+                    ariaLabel={tx("Qué agregar", "What to add")}
                     value={addModalTab}
                     onChange={setAddModalTab}
                     full
                     size="sm"
                     className="[&>button]:px-2"
                     options={[
-                      { value: "cards", label: "Cartas" },
+                      { value: "cards", label: tx("Cartas", "Cards") },
                       { value: "sets", label: "Sets" },
                       { value: "sleeves", label: "Sleeves" },
                     ]}
@@ -5197,7 +5244,7 @@ const AddCardsPage = () => {
                           type="text"
                           value={setsTabQuery}
                           onChange={(e) => setSetsTabQuery(e.target.value)}
-                          placeholder="Buscar set..."
+                          placeholder={tx("Buscar set...", "Search set...")}
                           className={cn(OH_INPUT, "h-10 text-sm")}
                         />
                       </div>
@@ -5241,13 +5288,15 @@ const AddCardsPage = () => {
                           type="text"
                           value={sleevesTabQuery}
                           onChange={(e) => setSleevesTabQuery(e.target.value)}
-                          placeholder="Buscar sleeve..."
+                          placeholder={tx("Buscar sleeve...", "Search sleeve...")}
                           className={cn(OH_INPUT, "h-10 text-sm")}
                         />
                       </div>
                       <p className="px-4 text-xs leading-relaxed text-oh-subtle">
-                        Elige un reverso temático para colocarlo en la casilla
-                        seleccionada.
+                        {tx(
+                          "Elige un reverso temático para colocarlo en la casilla seleccionada.",
+                          "Pick a themed sleeve to place in the selected slot."
+                        )}
                       </p>
                     </div>
                   )}
@@ -5262,13 +5311,13 @@ const AddCardsPage = () => {
                           <LazyImage
                             src={targetBackcardImageUrl}
                             fallbackSrc="/assets/images/backcard.webp"
-                            alt="Sleeve actual"
+                            alt={tx("Sleeve actual", "Current sleeve")}
                             className="h-full w-full object-cover"
                             size="small"
                           />
                         </div>
                         <p className="flex-1 text-sm text-oh-ink">
-                          Esta casilla ya tiene un sleeve colocado.
+                          {tx("Esta casilla ya tiene un sleeve colocado.", "This slot already has a sleeve.")}
                         </p>
                         <OhButton
                           size="sm"
@@ -5281,13 +5330,13 @@ const AddCardsPage = () => {
                           }}
                         >
                           <X className="h-3.5 w-3.5" aria-hidden />
-                          Quitar
+                          {tx("Quitar", "Remove")}
                         </OhButton>
                       </div>
                     )}
                     {isLoadingSleeves ? (
                       <div className={PICK_GRID} aria-busy>
-                        <span className="sr-only">Cargando sleeves...</span>
+                        <span className="sr-only">{tx("Cargando sleeves...", "Loading sleeves...")}</span>
                         {Array.from({ length: 10 }).map((_, index) => (
                           <Skeleton key={index} className="aspect-[5/7] w-full rounded-[10px]" />
                         ))}
@@ -5295,7 +5344,7 @@ const AddCardsPage = () => {
                     ) : sleeveProducts.length === 0 ? (
                       <EmptyState
                         icon={<Package className="h-6 w-6" aria-hidden />}
-                        title="No hay sleeves disponibles"
+                        title={tx("No hay sleeves disponibles", "No sleeves available")}
                       />
                     ) : (
                       <div className={PICK_GRID}>
@@ -5374,7 +5423,7 @@ const AddCardsPage = () => {
                       <span className="font-oh-mono tabular-nums">
                         {allFilteredCards.length}
                       </span>{" "}
-                      carta
+                      {tx("carta", "card")}
                       {allFilteredCards.length !== 1 ? "s" : ""}
                     </p>
                     <OhButton
@@ -5383,7 +5432,7 @@ const AddCardsPage = () => {
                       disabled={allFilteredCards.length === 0}
                       onClick={() => handleAddAllFromSet(allFilteredCards)}
                     >
-                      Agregar todas
+                      {tx("Agregar todas", "Add all")}
                     </OhButton>
                   </div>
                 )}
@@ -5394,7 +5443,7 @@ const AddCardsPage = () => {
                   ref={mobileModalScrollRef}
                 >
                   <p className="mb-3 text-[13px] text-oh-subtle md:hidden">
-                    Toca una carta para sumarla. Usa − para quitar una.
+                    {tx("Toca una carta para sumarla. Usa − para quitar una.", "Tap a card to add it. Use − to remove one.")}
                   </p>
 
                   {selectMode === "assign" && movingCards.length === 0 && isAdmin && assignHint}
@@ -5405,8 +5454,8 @@ const AddCardsPage = () => {
                   {addModalTab === "sets" && selectedSets.length === 0 ? (
                     <EmptyState
                       icon={<Package className="h-6 w-6" aria-hidden />}
-                      title="Elige un set"
-                      description="Elige un set a la izquierda para ver sus cartas"
+                      title={tx("Elige un set", "Pick a set")}
+                      description={tx("Elige un set a la izquierda para ver sus cartas", "Pick a set on the left to see its cards")}
                     />
                   ) : (
                     <>
@@ -5471,8 +5520,8 @@ const AddCardsPage = () => {
                                 name={card.name}
                                 code={card?.code}
                                 price={priceLabelOf(card)}
-                                tag={versionTag(card.alternateArt)}
-                                title={card?.sets?.[0]?.set?.title || "Sin set"}
+                                tag={versionTag(card.alternateArt, lang)}
+                                title={card?.sets?.[0]?.set?.title || tx("Sin set", "No set")}
                                 index={cardIndex}
                                 priority={cardIndex < 12}
                                 quantity={
@@ -5494,8 +5543,8 @@ const AddCardsPage = () => {
                                   name={alt.name || card.name}
                                   code={card?.code}
                                   price={priceLabelOf(alt)}
-                                  tag={versionTag(alt.alternateArt)}
-                                  title={alt?.sets?.[0]?.set?.title || "Sin set"}
+                                  tag={versionTag(alt.alternateArt, lang)}
+                                  title={alt?.sets?.[0]?.set?.title || tx("Sin set", "No set")}
                                   index={cardIndex}
                                   quantity={
                                     cartCardItems.find((s) => s.card.id === alt.id)
@@ -5564,7 +5613,7 @@ const AddCardsPage = () => {
             setTargetPosition(null);
           }
         }}
-        title="Agregar carta"
+        title={tx("Agregar carta", "Add card")}
         size="sm"
         footer={
           priceDraft ? (
@@ -5577,16 +5626,16 @@ const AddCardsPage = () => {
                   setTargetPosition(null);
                 }}
               >
-                Cancelar
+                {tx("Cancelar", "Cancel")}
               </OhButton>
               <OhButton onClick={handleConfirmPrice} disabled={isPriceSaving}>
                 {isPriceSaving ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                    Guardando...
+                    {tx("Guardando...", "Saving...")}
                   </>
                 ) : (
-                  "Agregar carta"
+                  tx("Agregar carta", "Add card")
                 )}
               </OhButton>
             </div>
@@ -5622,7 +5671,7 @@ const AddCardsPage = () => {
                             marketPrice,
                             priceDraft.card.priceCurrency
                           )
-                        : "Sin precio";
+                        : tx("Sin precio", "No price");
                     })()}
                   </span>
                 </p>
@@ -5632,9 +5681,9 @@ const AddCardsPage = () => {
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold text-oh-ink">Tu precio</p>
+                  <p className="text-sm font-semibold text-oh-ink">{tx("Tu precio", "Your price")}</p>
                   <p className="text-xs text-oh-subtle">
-                    Se mostrara en tu carpeta y venta.
+                    {tx("Se mostrara en tu carpeta y venta.", "It will show in your folder and sale.")}
                   </p>
                 </div>
                 <OhBadge className="font-oh-mono">{priceCurrency}</OhBadge>
@@ -5662,10 +5711,10 @@ const AddCardsPage = () => {
                     }
                   }}
                 >
-                  Usar precio TCG
+                  {tx("Usar precio TCG", "Use TCG price")}
                 </Chip>
                 <Chip onClick={() => setPriceInput("")} className="text-oh-subtle">
-                  Sin precio
+                  {tx("Sin precio", "No price")}
                 </Chip>
               </div>
             </div>
@@ -5677,8 +5726,11 @@ const AddCardsPage = () => {
       <ResponsiveModal
         open={insertPageOpen}
         onOpenChange={setInsertPageOpen}
-        title="Insertar página en blanco"
-        description="Las páginas siguientes se recorren una posición — ninguna carta se pierde ni cambia de página relativa."
+        title={tx("Insertar página en blanco", "Insert blank page")}
+        description={tx(
+          "Las páginas siguientes se recorren una posición — ninguna carta se pierde ni cambia de página relativa.",
+          "The following pages shift by one — no card is lost or changes its relative page."
+        )}
         size="sm"
         footer={
           <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
@@ -5687,29 +5739,29 @@ const AddCardsPage = () => {
               onClick={() => setInsertPageOpen(false)}
               disabled={isInsertingPage}
             >
-              Cancelar
+              {tx("Cancelar", "Cancel")}
             </OhButton>
             <OhButton
               onClick={handleConfirmInsertPage}
               disabled={isInsertingPage}
             >
-              {isInsertingPage ? "Insertando..." : "Insertar"}
+              {isInsertingPage ? tx("Insertando...", "Inserting...") : tx("Insertar", "Insert")}
             </OhButton>
           </div>
         }
       >
         <label className="flex flex-col gap-2 text-sm font-semibold text-oh-ink">
-          Insertar después de la página #
+          {tx("Insertar después de la página #", "Insert after page #")}
           <input
             value={insertAfterPageInput}
             onChange={(e) => setInsertAfterPageInput(e.target.value)}
-            placeholder="Ej. 3"
+            placeholder={tx("Ej. 3", "e.g. 3")}
             inputMode="numeric"
             className={cn(OH_INPUT, "font-normal")}
           />
         </label>
         <p className="mt-2 text-xs text-oh-subtle">
-          Usa 0 para insertarla antes de la página 1.
+          {tx("Usa 0 para insertarla antes de la página 1.", "Use 0 to insert it before page 1.")}
         </p>
       </ResponsiveModal>
 
@@ -5725,8 +5777,8 @@ const AddCardsPage = () => {
               }
             : setPriceEditOpen
         }
-        title="Editar precio"
-        description={priceEditCard?.name ?? "Carta seleccionada"}
+        title={tx("Editar precio", "Edit price")}
+        description={priceEditCard?.name ?? tx("Carta seleccionada", "Selected card")}
         size="sm"
         footer={
           <div className="flex gap-2 md:justify-end">
@@ -5736,31 +5788,31 @@ const AddCardsPage = () => {
               onClick={() => setPriceEditOpen(false)}
               disabled={isPriceEditSaving}
             >
-              Cancelar
+              {tx("Cancelar", "Cancel")}
             </OhButton>
             <OhButton
               className="flex-1 md:flex-none"
               onClick={handleSaveCustomPrice}
               disabled={isPriceEditSaving}
             >
-              {isPriceEditSaving ? "Guardando..." : "Guardar"}
+              {isPriceEditSaving ? tx("Guardando...", "Saving...") : tx("Guardar", "Save")}
             </OhButton>
           </div>
         }
       >
         <div className="flex flex-col gap-4">
           <label className="flex flex-col gap-2 text-sm font-semibold text-oh-ink">
-            Precio personalizado
+            {tx("Precio personalizado", "Custom price")}
             <input
               value={priceEditInput}
               onChange={(e) => setPriceEditInput(e.target.value)}
-              placeholder="Ej. 12.50"
+              placeholder={tx("Ej. 12.50", "e.g. 12.50")}
               inputMode="decimal"
               className={cn(OH_INPUT, "font-oh-mono font-normal tabular-nums")}
             />
           </label>
           <label className="flex flex-col gap-2 text-sm font-semibold text-oh-ink">
-            Moneda
+            {tx("Moneda", "Currency")}
             <input
               value={priceEditCurrency}
               onChange={(e) => setPriceEditCurrency(e.target.value)}
@@ -5785,10 +5837,10 @@ const AddCardsPage = () => {
         }
         title={
           soldEditListCard?.isSold
-            ? "Marcar como disponible"
-            : "Marcar como vendida"
+            ? tx("Marcar como disponible", "Mark as available")
+            : tx("Marcar como vendida", "Mark as sold")
         }
-        description={soldEditCard?.name ?? "Carta seleccionada"}
+        description={soldEditCard?.name ?? tx("Carta seleccionada", "Selected card")}
         size="sm"
         footer={
           <div className="flex gap-2 md:justify-end">
@@ -5798,7 +5850,7 @@ const AddCardsPage = () => {
               onClick={() => setSoldEditOpen(false)}
               disabled={isSoldEditSaving}
             >
-              Cancelar
+              {tx("Cancelar", "Cancel")}
             </OhButton>
             <OhButton
               className="flex-1 md:flex-none"
@@ -5808,26 +5860,28 @@ const AddCardsPage = () => {
               disabled={isSoldEditSaving}
             >
               {isSoldEditSaving
-                ? "Guardando..."
+                ? tx("Guardando...", "Saving...")
                 : soldEditListCard?.isSold
-                  ? "Marcar disponible"
-                  : "Marcar vendida"}
+                  ? tx("Marcar disponible", "Mark available")
+                  : tx("Marcar vendida", "Mark sold")}
             </OhButton>
           </div>
         }
       >
         {soldEditListCard?.isSold ? (
           <p className="text-[15px] leading-relaxed text-oh-subtle">
-            Esta carta se mostrará de nuevo con su color normal y
-            disponible para la venta.
+            {tx(
+              "Esta carta se mostrará de nuevo con su color normal y disponible para la venta.",
+              "This card will show in full color again and be available for sale."
+            )}
           </p>
         ) : (
           <label className="flex flex-col gap-2 text-sm font-semibold text-oh-ink">
-            Precio de venta
+            {tx("Precio de venta", "Sale price")}
             <input
               value={soldEditPriceInput}
               onChange={(e) => setSoldEditPriceInput(e.target.value)}
-              placeholder="Ej. 12.50"
+              placeholder={tx("Ej. 12.50", "e.g. 12.50")}
               inputMode="decimal"
               className={cn(OH_INPUT, "font-oh-mono font-normal tabular-nums")}
             />
@@ -5907,7 +5961,7 @@ const AddCardsPage = () => {
         >
           <div className="flex w-full max-w-3xl flex-col items-center gap-4">
             <span className="text-sm font-medium text-white/75">
-              Toca para cerrar
+              {tx("Toca para cerrar", "Tap to close")}
             </span>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img

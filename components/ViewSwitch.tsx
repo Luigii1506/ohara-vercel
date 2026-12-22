@@ -61,7 +61,7 @@ export default function ViewSwitcher({
   isText = true,
   isImages = true,
 }: ViewSwitcherProps) {
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   // Filter available options based on props
@@ -126,11 +126,11 @@ export default function ViewSwitcher({
                     size="18"
                     color="currentColor"
                   />
-                  <span className="sr-only">Description view</span>
+                  <span className="sr-only">{tx("Vista de descripción", "Description view")}</span>
                 </button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Description View</p>
+                <p>{tx("Vista de descripción", "Description View")}</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -153,11 +153,11 @@ export default function ViewSwitcher({
                     size="18"
                     color="currentColor"
                   />
-                  <span className="sr-only">Alternate</span>
+                  <span className="sr-only">{tx("Alternas", "Alternate")}</span>
                 </button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Alternates View</p>
+                <p>{tx("Vista de alternas", "Alternates View")}</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -180,11 +180,11 @@ export default function ViewSwitcher({
                     size="18"
                     color="currentColor"
                   />
-                  <span className="sr-only">Images view</span>
+                  <span className="sr-only">{tx("Vista de imágenes", "Images view")}</span>
                 </button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>Images View</p>
+                <p>{tx("Vista de imágenes", "Images View")}</p>
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>

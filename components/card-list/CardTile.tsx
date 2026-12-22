@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import { blockLabel, rarityStyle } from "@/components/card-list/rarity";
 import { BlockFruit } from "@/components/card-list/BlockFruit";
 import type { StandardStatus } from "@/lib/cards/legality";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import type { Lang } from "@/lib/i18n/lang";
 
 /**
  * Mosaico de carta Noir & Oro (docs/DESIGN_NOIR_ORO.md F2). Misma FORMA en celular y escritorio (solo cambia
@@ -20,7 +22,7 @@ import type { StandardStatus } from "@/lib/cards/legality";
  */
 
 /** Etiqueta corta de la versión (AA, Manga, SP…) para la esquina del arte. */
-export function versionTag(alternateArt?: string | null): string | null {
+export function versionTag(alternateArt?: string | null, lang: Lang = "es"): string | null {
   if (!alternateArt) return null;
   const value = alternateArt.toLowerCase();
   if (value.includes("manga")) return "Manga";
@@ -30,7 +32,7 @@ export function versionTag(alternateArt?: string | null): string | null {
   if (value.includes("serial")) return "Serial";
   if (value.includes("reprint")) return "Reprint";
   if (value.includes("winner")) return "Winner";
-  if (value.includes("anniversary")) return "Aniv.";
+  if (value.includes("anniversary")) return lang === "en" ? "Anniv." : "Aniv.";
   return alternateArt.split(" ")[0] ?? null;
 }
 
@@ -79,12 +81,13 @@ export const CardTile = React.memo(function CardTile({
   index,
   className,
 }: CardTileProps) {
+  const { tx, lang } = useI18n();
   const out = status === "rotated" || status === "banned";
   return (
     <div
       role="button"
       tabIndex={0}
-      aria-label={[name, code, price, status === "banned" ? "baneada" : status === "rotated" ? "rotada" : null].filter(Boolean).join(" · ")}
+      aria-label={[name, code, price, status === "banned" ? tx("baneada", "banned") : status === "rotated" ? tx("rotada", "rotated") : null].filter(Boolean).join(" · ")}
       onClick={onClick}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -108,7 +111,7 @@ export const CardTile = React.memo(function CardTile({
         <LazyImage
           src={src ?? undefined}
           fallbackSrc="/assets/images/backcard.webp"
-          alt={name ?? code ?? "Carta"}
+          alt={name ?? code ?? tx("Carta", "Card")}
           className={cn(
             "w-full transition-[filter,opacity] duration-300",
             out && "opacity-75 grayscale-[0.85] group-hover:opacity-100 group-hover:grayscale-0",
@@ -116,7 +119,7 @@ export const CardTile = React.memo(function CardTile({
           priority={priority}
           size={imageSize}
         />
-        {out ? <OutRibbon banned={status === "banned"} /> : null}
+        {out ? <OutRibbon banned={status === "banned"} lang={lang} /> : null}
         {tag ? (
           <span className="pointer-events-none absolute left-1.5 top-1.5 rounded-oh-badge bg-oh-gold px-2 py-0.5 text-[10.5px] font-bold leading-4 text-oh-on-gold shadow-oh-xs">
             {tag}
@@ -129,7 +132,7 @@ export const CardTile = React.memo(function CardTile({
               event.stopPropagation();
               onToggleCollection(event);
             }}
-            aria-label={inCollection ? "En tu colección" : "Agregar a tu colección"}
+            aria-label={inCollection ? tx("En tu colección", "In your collection") : tx("Agregar a tu colección", "Add to your collection")}
             aria-pressed={inCollection}
             className={cn(
               "oh-press absolute bottom-1.5 right-1.5 flex h-8 w-8 items-center justify-center rounded-full shadow-oh-card backdrop-blur",
@@ -143,7 +146,7 @@ export const CardTile = React.memo(function CardTile({
       <div className="flex min-w-0 flex-col gap-0.5 px-0.5">
         <span className="flex min-w-0 items-center gap-1.5">
           {name ? <span className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-tight text-oh-ink md:text-sm">{name}</span> : null}
-          <RarityBlock rarity={rarity} block={block} out={out} />
+          <RarityBlock rarity={rarity} block={block} out={out} lang={lang} />
         </span>
         <span className="flex min-w-0 flex-col font-oh-mono tabular-nums lg:flex-row lg:items-baseline lg:justify-between lg:gap-1.5">
           <span className={cn("text-[13px] font-semibold leading-tight", price ? "text-oh-gold-ink" : "text-oh-faint")}>
@@ -160,25 +163,34 @@ export const CardTile = React.memo(function CardTile({
  * Rareza + bloque junto al nombre, DEBAJO de la carta (dueño 2026-12-21: «que no cubran la carta»): la fruta del diablo
  * del bloque y la sigla de la rareza en su color.
  */
-function RarityBlock({ rarity, block, out }: { rarity?: string | null; block?: number | null; out?: boolean }) {
+function RarityBlock({ rarity, block, out, lang }: { rarity?: string | null; block?: number | null; out?: boolean; lang: Lang }) {
   const style = rarityStyle(rarity);
   const label = blockLabel(block);
   if (!style && !label) return null;
   return (
     <span
-      title={[style?.label, label ? `Bloque ${label}${out ? " · ya no se juega" : ""}` : null].filter(Boolean).join(" · ")}
+      title={[
+        style?.label,
+        label
+          ? lang === "en"
+            ? `Block ${label}${out ? " · no longer legal" : ""}`
+            : `Bloque ${label}${out ? " · ya no se juega" : ""}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
       className="ml-auto inline-flex shrink-0 items-center gap-1"
     >
       {style ? (
         <span className={cn("text-xs font-extrabold leading-none tracking-wide md:text-[13px]", style.className)}>{style.short}</span>
       ) : null}
-      {label ? <BlockFruit label={label} out={out} className="h-5 w-5 md:h-[22px] md:w-[22px]" /> : null}
+      {label ? <BlockFruit label={label} out={out} lang={lang} className="h-5 w-5 md:h-[22px] md:w-[22px]" /> : null}
     </span>
   );
 }
 
 /** Banda diagonal en la esquina de arriba a la derecha: «Rotada» (rojo vino) o «Baneada» (negro con filo rojo). */
-function OutRibbon({ banned }: { banned: boolean }) {
+function OutRibbon({ banned, lang }: { banned: boolean; lang: Lang }) {
   return (
     <span aria-hidden className="pointer-events-none absolute right-0 top-0 h-20 w-20 overflow-hidden md:h-24 md:w-24">
       <span
@@ -187,7 +199,7 @@ function OutRibbon({ banned }: { banned: boolean }) {
           banned ? "border-y border-red-500 bg-neutral-950" : "bg-red-700",
         )}
       >
-        {banned ? "Baneada" : "Rotada"}
+        {banned ? (lang === "en" ? "Banned" : "Baneada") : lang === "en" ? "Rotated" : "Rotada"}
       </span>
     </span>
   );

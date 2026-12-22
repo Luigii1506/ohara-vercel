@@ -10,6 +10,7 @@ import {
   Copy,
   Folder,
   Globe,
+  Languages,
   Layers,
   LogIn,
   LogOut,
@@ -40,8 +41,9 @@ import { OharaLogo } from "@/components/oh/OharaLogo";
 const NAV_ICON = { "card-list": Layers, lists: Folder, tienda: Store, proxies: Copy } as const;
 
 function Wordmark({ className, size }: { className?: string; size?: "sm" }) {
+  const { tx } = useI18n();
   return (
-    <Link href="/card-list" aria-label="Ohara TCG, inicio" className={cn("oh-press flex shrink-0 items-center text-oh-on-bar", className)}>
+    <Link href="/card-list" aria-label={tx("Ohara TCG, inicio", "Ohara TCG, home")} className={cn("oh-press flex shrink-0 items-center text-oh-on-bar", className)}>
       <OharaLogo label={null} className={size === "sm" ? "h-[18px]" : "h-[22px]"} />
     </Link>
   );
@@ -66,10 +68,11 @@ function Avatar({ size = 36 }: { size?: number }) {
 
 function ThemeIconButton({ size = "md" }: { size?: "sm" | "md" }) {
   const { mode, toggle, paused } = useTheme();
+  const { tx } = useI18n();
   if (paused) return null;
   return (
     <IconButton
-      aria-label={mode === "noche" ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
+      aria-label={mode === "noche" ? tx("Cambiar a modo claro", "Switch to light mode") : tx("Cambiar a modo oscuro", "Switch to dark mode")}
       onClick={toggle}
       size={size}
       tone="ghost"
@@ -80,30 +83,44 @@ function ThemeIconButton({ size = "md" }: { size?: "sm" | "md" }) {
   );
 }
 
-/* ─────────────── Preferencias (tema, región, idioma): mismas en la hoja y en el popover ─────────────── */
+/* ─────────────── Preferencias (idioma, tema, región): mismas en la hoja y en el popover ─────────────── */
 
 function Preferences() {
   const { pref, setPref } = useTheme();
-  const { lang, setLang, languages } = useI18n();
+  const { lang, setLang, languages, tx } = useI18n();
   const { selectedRegions, toggleRegion, regionOptions } = useRegion();
   return (
     <div className="flex flex-col gap-5">
+      {/* Idioma de la PÁGINA (dueño 2026-12-22: no el de las cartas). Primero: es lo que busca quien no entiende. */}
       <div className="flex flex-col gap-2">
-        <span className="text-sm font-semibold text-oh-subtle">Tema</span>
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-oh-subtle">
+          <Languages className="h-4 w-4" aria-hidden />
+          {tx("Idioma", "Language")}
+        </span>
+        <Segmented
+          ariaLabel={tx("Idioma de la página", "Page language")}
+          full
+          value={lang}
+          onChange={(value) => setLang(value as typeof lang)}
+          options={languages.map((option) => ({ value: option.code, label: option.label }))}
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-semibold text-oh-subtle">{tx("Tema", "Theme")}</span>
         <Segmented<ThemePref>
-          ariaLabel="Tema"
+          ariaLabel={tx("Tema", "Theme")}
           full
           value={pref}
           onChange={setPref}
           options={[
-            { value: "marfil", label: "Claro" },
-            { value: "noche", label: "Oscuro" },
-            { value: "system", label: "Automático" },
+            { value: "marfil", label: tx("Claro", "Light") },
+            { value: "noche", label: tx("Oscuro", "Dark") },
+            { value: "system", label: tx("Automático", "Auto") },
           ]}
         />
       </div>
       <div className="flex flex-col gap-2">
-        <span className="text-sm font-semibold text-oh-subtle">Región de las cartas</span>
+        <span className="text-sm font-semibold text-oh-subtle">{tx("Región de las cartas", "Card region")}</span>
         <div className="flex flex-wrap gap-2">
           {regionOptions.map((option) => {
             const active = selectedRegions.includes(option.code);
@@ -124,16 +141,6 @@ function Preferences() {
             );
           })}
         </div>
-      </div>
-      <div className="flex flex-col gap-2">
-        <span className="text-sm font-semibold text-oh-subtle">Idioma de las cartas</span>
-        <Segmented
-          ariaLabel="Idioma"
-          full
-          value={lang}
-          onChange={(value) => setLang(value as typeof lang)}
-          options={languages.map((option) => ({ value: option.code, label: option.label }))}
-        />
       </div>
     </div>
   );
@@ -170,14 +177,14 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
   const pathname = usePathname() ?? "";
   const { userId, role, loading } = useUser();
   const { selectedRegions } = useRegion();
-  const { lang } = useI18n();
+  const { lang, tx } = useI18n();
   const isAdmin = role === "ADMIN";
   const items = PRIMARY_NAV.filter((item) => !item.private || userId);
 
   return (
     <header className="sticky top-0 z-40 hidden h-16 shrink-0 items-center gap-10 bg-oh-bar px-6 text-oh-on-bar md:flex lg:px-10">
       <Wordmark />
-      <nav aria-label="Secciones" className="flex h-full items-center gap-7">
+      <nav aria-label={tx("Secciones", "Sections")} className="flex h-full items-center gap-7">
         {items.map((item) => {
           const active = isActive(pathname, item.match);
           return (
@@ -190,7 +197,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
                 active ? "text-oh-on-bar" : "text-oh-bar-subtle hover:text-oh-on-bar",
               )}
             >
-              {item.label}
+              {tx(item.label, item.labelEn)}
               {active ? <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-oh-gold" /> : null}
             </Link>
           );
@@ -202,6 +209,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
           <RP.Trigger asChild>
             <button
               type="button"
+              aria-label={tx("Idioma, tema y región", "Language, theme and region")}
               className={cn(BAR_CONTROL, "gap-2 px-3.5 text-sm font-semibold")}
             >
               <Globe className="h-4 w-4" aria-hidden />
@@ -261,7 +269,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
         ) : userId ? (
           <RP.Root>
             <RP.Trigger asChild>
-              <button type="button" aria-label="Mi cuenta" className="oh-press rounded-full ring-2 ring-transparent hover:ring-oh-gold">
+              <button type="button" aria-label={tx("Mi cuenta", "My account")} className="oh-press rounded-full ring-2 ring-transparent hover:ring-oh-gold">
                 <Avatar size={40} />
               </button>
             </RP.Trigger>
@@ -270,8 +278,8 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
                 {MORE_NAV.map((item) => (
                   <RP.Close asChild key={item.href}>
                     <Link href={item.href} className="flex flex-col rounded-oh-control px-3 py-2.5 transition-colors hover:bg-oh-muted">
-                      <span className="text-sm font-semibold">{item.label}</span>
-                      <span className="text-xs text-oh-subtle">{item.hint}</span>
+                      <span className="text-sm font-semibold">{tx(item.label, item.labelEn)}</span>
+                      <span className="text-xs text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
                     </Link>
                   </RP.Close>
                 ))}
@@ -282,7 +290,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
                   className="flex w-full items-center gap-2 rounded-oh-control px-3 py-2.5 text-left text-sm font-semibold text-oh-live transition-colors hover:bg-oh-live-soft"
                 >
                   <LogOut className="h-4 w-4" aria-hidden />
-                  Cerrar sesión
+                  {tx("Cerrar sesión", "Sign out")}
                 </button>
               </RP.Content>
             </RP.Portal>
@@ -293,7 +301,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
             onClick={onLogin}
             className="oh-press flex h-10 items-center gap-2 rounded-oh-control bg-oh-gold px-5 text-sm font-semibold text-oh-on-gold hover:brightness-105"
           >
-            Entrar
+            {tx("Entrar", "Sign in")}
           </button>
         )}
       </div>
@@ -305,6 +313,7 @@ function DesktopBar({ onLogin }: { onLogin: () => void }) {
 
 function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => void }) {
   const { userId, loading } = useUser();
+  const { tx } = useI18n();
   return (
     <header className="sticky top-0 z-40 flex shrink-0 items-center justify-between bg-oh-bar px-4 pb-2 pt-[calc(env(safe-area-inset-top)+8px)] text-oh-on-bar md:hidden">
       <Wordmark size="sm" />
@@ -313,7 +322,7 @@ function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => 
         {loading ? (
           <span className="h-9 w-9 rounded-full bg-oh-bar-field" />
         ) : userId ? (
-          <button type="button" aria-label="Mi cuenta y más opciones" onClick={onMore} className="oh-press rounded-full">
+          <button type="button" aria-label={tx("Mi cuenta y más opciones", "My account and more")} onClick={onMore} className="oh-press rounded-full">
             <Avatar size={36} />
           </button>
         ) : (
@@ -323,7 +332,7 @@ function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => 
             className="oh-press flex h-9 items-center gap-1.5 rounded-oh-control bg-oh-gold px-4 text-sm font-semibold text-oh-on-gold"
           >
             <LogIn className="h-4 w-4" aria-hidden />
-            Entrar
+            {tx("Entrar", "Sign in")}
           </button>
         )}
       </div>
@@ -334,9 +343,10 @@ function MobileTopBar({ onLogin, onMore }: { onLogin: () => void; onMore: () => 
 export function BottomTabs({ onMore, onLogin }: { onMore: () => void; onLogin: () => void }) {
   const pathname = usePathname() ?? "";
   const { userId } = useUser();
+  const { tx } = useI18n();
   return (
     <nav
-      aria-label="Secciones"
+      aria-label={tx("Secciones", "Sections")}
       className="oh-safe-b z-40 shrink-0 border-t border-oh-border bg-oh-surface/95 backdrop-blur-xl md:hidden"
     >
       <div className="grid h-[var(--oh-tabbar-h)] grid-cols-5 px-1.5">
@@ -368,7 +378,7 @@ export function BottomTabs({ onMore, onLogin }: { onMore: () => void; onLogin: (
               >
                 <Icon className="h-5 w-5" aria-hidden />
               </span>
-              {item.label}
+              {tx(item.label, item.labelEn)}
             </Link>
           );
         })}
@@ -380,7 +390,7 @@ export function BottomTabs({ onMore, onLogin }: { onMore: () => void; onLogin: (
           <span className="flex h-8 w-14 items-center justify-center">
             <MoreHorizontal className="h-5 w-5" aria-hidden />
           </span>
-          Más
+          {tx("Más", "More")}
         </button>
       </div>
     </nav>
@@ -391,14 +401,15 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
   const { userId, role } = useUser();
   const { data } = useSession();
   const isAdmin = role === "ADMIN";
+  const { tx } = useI18n();
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Más" full>
+    <Sheet open={open} onOpenChange={onOpenChange} title={tx("Más", "More")} full>
       <div className="flex flex-col gap-7 pt-1">
         {userId ? (
           <div className="flex items-center gap-3 rounded-oh-card bg-oh-muted p-3">
             <Avatar size={44} />
             <div className="flex min-w-0 flex-col">
-              <span className="truncate font-semibold">{data?.user?.name ?? "Tu cuenta"}</span>
+              <span className="truncate font-semibold">{data?.user?.name ?? tx("Tu cuenta", "Your account")}</span>
               <span className="truncate text-sm text-oh-subtle">{data?.user?.email}</span>
             </div>
           </div>
@@ -412,7 +423,7 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
             className="oh-press flex h-12 items-center justify-center gap-2 rounded-oh-control bg-oh-primary text-base font-semibold text-oh-on-primary"
           >
             <LogIn className="h-5 w-5" aria-hidden />
-            Entrar o crear cuenta
+            {tx("Entrar o crear cuenta", "Sign in or create an account")}
           </button>
         )}
 
@@ -424,8 +435,8 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
               onClick={() => onOpenChange(false)}
               className="oh-press flex min-h-[60px] flex-col justify-center border-b border-oh-border/70 px-1 last:border-b-0"
             >
-              <span className="text-base font-semibold">{item.label}</span>
-              <span className="text-[13px] text-oh-subtle">{item.hint}</span>
+              <span className="text-base font-semibold">{tx(item.label, item.labelEn)}</span>
+              <span className="text-[13px] text-oh-subtle">{tx(item.hint, item.hintEn)}</span>
             </Link>
           ))}
         </div>
@@ -452,7 +463,7 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
         ) : null}
 
         <div className="flex flex-col gap-2">
-          <span className="text-sm font-semibold text-oh-subtle">Síguenos</span>
+          <span className="text-sm font-semibold text-oh-subtle">{tx("Síguenos", "Follow us")}</span>
           <SocialRow />
         </div>
 
@@ -463,7 +474,7 @@ function MoreSheet({ open, onOpenChange, onLogin }: { open: boolean; onOpenChang
             className="oh-press flex h-12 items-center justify-center gap-2 rounded-oh-control bg-oh-live-soft text-[15px] font-semibold text-oh-live"
           >
             <LogOut className="h-4 w-4" aria-hidden />
-            Cerrar sesión
+            {tx("Cerrar sesión", "Sign out")}
           </button>
         ) : null}
       </div>

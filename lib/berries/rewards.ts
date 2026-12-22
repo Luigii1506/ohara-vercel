@@ -341,48 +341,80 @@ export async function berryWeek(now = new Date()): Promise<BerryWeek> {
   };
 }
 
-export async function berryBalances(limit = 200) {
+/**
+ * Saldos de todos. Por persona: lo que puede usar hoy, lo que tiene en camino y con cuánto CIERRA la semana (domingo,
+ * hora de México) = hoy + lo en camino que se libera antes del lunes (dueño 2026-12-22: «quiero ver cuántos Berries
+ * tendrán cuando termine la semana»). Sale también quien solo tiene Berries en camino.
+ */
+export async function berryBalances(limit = 300) {
   const now = new Date();
-  const [sums, totals, week] = await Promise.all([
-    prisma.berryEntry.groupBy({
-      by: ["customerId"],
-      where: { availableAt: { lte: now } },
-      _sum: { amount: true },
-      orderBy: { _sum: { amount: "desc" } },
-      take: limit,
-    }),
+  const weekEnd = new Date(weekStartMx(now.getTime()).getTime() + 7 * 24 * 60 * 60 * 1000);
+  const sumBy = (where: Prisma.BerryEntryWhereInput) =>
+    prisma.berryEntry.groupBy({ by: ["customerId"], where, _sum: { amount: true } });
+  const [availableRows, pendingRows, releasingRows, totals, week] = await Promise.all([
+    sumBy({ availableAt: { lte: now } }),
+    prisma.berryEntry.groupBy({ by: ["customerId"], where: { availableAt: { gt: now } }, _sum: { amount: true }, _min: { availableAt: true } }),
+    sumBy({ availableAt: { gt: now, lt: weekEnd } }),
     Promise.all([
       // Una devolución de canje no es un regalo: no cuenta como «dado», resta de «canjeado».
       prisma.berryEntry.aggregate({ where: { amount: { gt: 0 }, kind: { not: "refund" } }, _sum: { amount: true } }),
       prisma.berryEntry.aggregate({ where: { kind: { in: ["redeem", "refund"] } }, _sum: { amount: true } }),
       prisma.berryEntry.aggregate({ where: { availableAt: { gt: now } }, _sum: { amount: true } }),
       prisma.berryEntry.aggregate({ where: { availableAt: { lte: now } }, _sum: { amount: true } }),
+      prisma.berryEntry.aggregate({ where: { availableAt: { gt: now, lt: weekEnd } }, _sum: { amount: true } }),
     ]),
     berryWeek(now),
   ]);
-  const customers = sums.length
+  const toMap = (rows: { customerId: number; _sum: { amount: number | null } }[]) =>
+    new Map(rows.map((row) => [row.customerId, row._sum.amount ?? 0]));
+  const available = toMap(availableRows);
+  const pending = toMap(pendingRows);
+  const releasing = toMap(releasingRows);
+  const nextRelease = new Map(pendingRows.map((row) => [row.customerId, row._min.availableAt?.toISOString() ?? null]));
+  const ids = Array.from(new Set(Array.from(available.keys()).concat(Array.from(pending.keys())))).filter(
+    (id) => (available.get(id) ?? 0) !== 0 || (pending.get(id) ?? 0) !== 0
+  );
+  const people = ids
+    .map((id) => {
+      const balance = available.get(id) ?? 0;
+      const inTransit = pending.get(id) ?? 0;
+      return {
+        customerId: id,
+        balance,
+        pending: inTransit,
+        /** Cuándo se libera lo primero que tiene en camino. */
+        nextRelease: nextRelease.get(id) ?? null,
+        weekEnd: balance + (releasing.get(id) ?? 0),
+        /** Hoy + todo lo en camino. */
+        total: balance + inTransit,
+      };
+    })
+    .sort((a, b) => b.total - a.total || b.balance - a.balance)
+    .slice(0, limit);
+  const customers = people.length
     ? await prisma.customer.findMany({
-        where: { id: { in: sums.map((row) => row.customerId) } },
+        where: { id: { in: people.map((row) => row.customerId) } },
         select: { id: true, name: true, avatarUrl: true },
       })
     : [];
   const byId = new Map(customers.map((row) => [row.id, row]));
-  const [given, redeemed, pending, outstanding] = totals;
+  const [given, redeemed, pendingTotal, outstanding, releasingTotal] = totals;
   return {
     week,
+    /** Lunes 00:00 de México: hasta aquí cuenta «al cerrar la semana». */
+    weekEnd: weekEnd.toISOString(),
     totals: {
       given: given._sum.amount ?? 0,
       redeemed: -(redeemed._sum.amount ?? 0),
-      pending: pending._sum.amount ?? 0,
+      pending: pendingTotal._sum.amount ?? 0,
       outstanding: outstanding._sum.amount ?? 0,
+      /** Lo que se libera antes de que termine la semana. */
+      releasing: releasingTotal._sum.amount ?? 0,
     },
-    rows: sums
-      .filter((row) => (row._sum.amount ?? 0) !== 0)
-      .map((row) => ({
-        customerId: row.customerId,
-        name: byId.get(row.customerId)?.name ?? "Cliente",
-        avatarUrl: byId.get(row.customerId)?.avatarUrl ?? null,
-        balance: row._sum.amount ?? 0,
-      })),
+    rows: people.map((row) => ({
+      ...row,
+      name: byId.get(row.customerId)?.name ?? "Cliente",
+      avatarUrl: byId.get(row.customerId)?.avatarUrl ?? null,
+    })),
   };
 }

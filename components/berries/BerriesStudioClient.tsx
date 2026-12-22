@@ -1065,8 +1065,21 @@ function RewardDrawer({ draft, onClose }: { draft: Draft; onClose: () => void })
 
 type Balances = {
   week: BerryWeek;
-  totals: { given: number; redeemed: number; pending: number; outstanding: number };
-  rows: { customerId: number; name: string; avatarUrl: string | null; balance: number }[];
+  /** Lunes 00:00 de México: fin de la semana. */
+  weekEnd: string;
+  totals: { given: number; redeemed: number; pending: number; outstanding: number; releasing: number };
+  /** balance = puede usar hoy · pending = en camino (nextRelease = cuándo se libera lo primero) · weekEnd = con cuánto
+   * cierra la semana · total = hoy + todo lo en camino. */
+  rows: {
+    customerId: number;
+    name: string;
+    avatarUrl: string | null;
+    balance: number;
+    pending: number;
+    nextRelease: string | null;
+    weekEnd: number;
+    total: number;
+  }[];
 };
 type Person = { id: number; name: string; avatarUrl: string | null; handles: string[] };
 
@@ -1096,7 +1109,11 @@ function BalancesView() {
         <StudioStatStrip
           items={[
             { label: "Por usar", value: formatBerries(data.totals.outstanding), sub: `≈ ${mxn(berriesToMxn(data.totals.outstanding))} MXN que debes en premios`, tone: "gold" },
-            { label: "En camino", value: formatBerries(data.totals.pending), sub: "Compras de los últimos 7 días" },
+            {
+              label: "En camino",
+              value: formatBerries(data.totals.pending),
+              sub: `${formatBerries(data.totals.releasing)} se liberan antes del ${sundayLabel(data.weekEnd)}`,
+            },
             { label: "Dados en total", value: formatBerries(data.totals.given) },
             { label: "Canjeados", value: formatBerries(data.totals.redeemed), sub: `≈ ${mxn(berriesToMxn(data.totals.redeemed))} MXN` },
           ]}
@@ -1120,13 +1137,20 @@ function BalancesView() {
           <StudioEmpty icon={Coins} title="Nadie tiene Berries todavía" />
         </StudioCard>
       ) : data ? (
-        <StudioTable minWidth={560}>
+        <StudioTable minWidth={880}>
           <thead>
             <tr>
               <th className={STUDIO_TH}>#</th>
               <th className={STUDIO_TH}>Cliente</th>
-              <th className={cn(STUDIO_TH, "text-right")}>Berries</th>
+              <th className={cn(STUDIO_TH, "text-right")}>Hoy</th>
               <th className={cn(STUDIO_TH, "text-right")}>≈ MXN</th>
+              <th className={cn(STUDIO_TH, "text-right")}>En camino</th>
+              <th className={cn(STUDIO_TH, "text-right")} title="Lo que tiene hoy + lo en camino que se libera antes de que termine la semana">
+                Al cerrar el {sundayLabel(data.weekEnd)}
+              </th>
+              <th className={cn(STUDIO_TH, "text-right")} title="Lo que tiene hoy + todo lo en camino">
+                Total
+              </th>
               <th className={STUDIO_TH} />
             </tr>
           </thead>
@@ -1142,6 +1166,23 @@ function BalancesView() {
                 </td>
                 <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums", row.balance < 0 && "text-st-live-ink")}>{formatBerries(row.balance)}</td>
                 <td className={cn(STUDIO_TD, "text-right tabular-nums text-st-subtle")}>{mxn(berriesToMxn(row.balance))}</td>
+                <td className={cn(STUDIO_TD, "text-right")}>
+                  {row.pending ? (
+                    <span className="flex flex-col items-end">
+                      <span className="font-st-mono tabular-nums text-st-text">{formatBerries(row.pending)}</span>
+                      {row.nextRelease ? <span className="text-[11px] text-st-subtle">desde el {releaseLabel(row.nextRelease)}</span> : null}
+                    </span>
+                  ) : (
+                    <span className="text-st-faint">—</span>
+                  )}
+                </td>
+                <td className={cn(STUDIO_TD, "text-right font-st-mono tabular-nums")}>
+                  <span className="text-st-ink">{formatBerries(row.weekEnd)}</span>
+                  {row.weekEnd !== row.balance ? (
+                    <span className="ml-1.5 text-xs text-st-ok-ink">+{formatBerries(row.weekEnd - row.balance)}</span>
+                  ) : null}
+                </td>
+                <td className={cn(STUDIO_TD, "text-right font-st-mono font-semibold tabular-nums text-st-gold-ink")}>{formatBerries(row.total)}</td>
                 <td className={cn(STUDIO_TD, "text-right")}>
                   <StudioButton size="sm" variant="ghost" onClick={() => setHistoryOf(row.customerId)}>
                     Historial
@@ -1170,6 +1211,17 @@ function BalancesView() {
     </>
   );
 }
+
+const releaseLabel = (iso: string) =>
+  new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "America/Mexico_City" })
+    .format(new Date(iso))
+    .replace(/\./g, "");
+
+/** El domingo en que termina la semana (`weekEnd` es el lunes 00:00 de México). */
+const sundayLabel = (weekEndIso: string) =>
+  new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "America/Mexico_City" })
+    .format(new Date(new Date(weekEndIso).getTime() - 60_000))
+    .replace(/\./g, "");
 
 const weekLabel = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "America/Mexico_City" })

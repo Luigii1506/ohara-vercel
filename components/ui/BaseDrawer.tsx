@@ -52,6 +52,8 @@ interface BaseDrawerProps {
   fullScreenMobile?: boolean;
 }
 
+// Dentro de Ohara Studio (`[data-studio]`, Marfil o Noche) el cajón usa los tokens st-*: con los de la web pública
+// salía blanco con letra clara en Noche (dueño 2026-12-22, historial de Berries).
 const BaseDrawer: React.FC<BaseDrawerProps> = ({
   isOpen,
   onClose,
@@ -343,11 +345,11 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
         >
           <div
             ref={drawerRef}
-            className={`w-full overflow-hidden bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop ${
+            className={`w-full overflow-hidden bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop [[data-studio]_&]:border-st-border [[data-studio]_&]:bg-st-raised [[data-studio]_&]:font-st-sans [[data-studio]_&]:text-st-ink ${
               fullScreenMobile ? "h-full" : "rounded-t-[28px] border border-b-0 border-oh-border"
             } ${
               isDragging ? "transition-none" : "transition-all duration-300"
-            } ease-[cubic-bezier(0.32,0.72,0,1)] md:max-h-[85vh] ${desktopMaxWidthClass} md:rounded-oh-modal md:border md:border-b md:border-oh-border ${
+            } ease-[cubic-bezier(0.32,0.72,0,1)] md:max-h-[85vh] ${desktopMaxWidthClass} md:rounded-oh-modal md:border md:border-b md:border-oh-border [[data-studio]_&]:md:border-st-border ${
               isVisible
                 ? "translate-y-0 md:translate-y-0 md:scale-100 md:opacity-100"
                 : "translate-y-full md:translate-y-0 md:scale-95 md:opacity-0"
@@ -370,7 +372,7 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
             {/* Handle - mobile only */}
             {showHandle && (
               <div className="flex cursor-grab justify-center pb-1.5 pt-2.5 md:hidden">
-                <div className="h-1.5 w-10 rounded-full bg-oh-border" />
+                <div className="h-1.5 w-10 rounded-full bg-oh-border [[data-studio]_&]:bg-st-border" />
               </div>
             )}
 
@@ -400,7 +402,7 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
       <div className="fixed inset-0 z-50 flex items-end pointer-events-none">
         <div
           ref={drawerRef}
-          className={`w-full overflow-hidden rounded-t-[28px] border border-b-0 border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop ${
+          className={`w-full overflow-hidden rounded-t-[28px] border border-b-0 border-oh-border bg-oh-raised font-oh-sans text-oh-ink shadow-oh-pop [[data-studio]_&]:border-st-border [[data-studio]_&]:bg-st-raised [[data-studio]_&]:font-st-sans [[data-studio]_&]:text-st-ink ${
             isDragging ? "transition-none" : "transition-all duration-300"
           } ease-[cubic-bezier(0.32,0.72,0,1)] ${isVisible ? "translate-y-0" : "translate-y-full"} ${
             isVisible ? "pointer-events-auto" : "pointer-events-none"
@@ -417,7 +419,7 @@ const BaseDrawer: React.FC<BaseDrawerProps> = ({
           {/* Handle for mobile */}
           {showHandle && (
             <div className="flex cursor-grab justify-center pb-1.5 pt-2.5">
-              <div className="h-1.5 w-10 rounded-full bg-oh-border" />
+              <div className="h-1.5 w-10 rounded-full bg-oh-border [[data-studio]_&]:bg-st-border" />
             </div>
           )}
 

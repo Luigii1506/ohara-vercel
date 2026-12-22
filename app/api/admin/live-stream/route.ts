@@ -11,6 +11,7 @@ import {
   isLiveOnline,
   isPlatformVoided,
   packsOf,
+  queueBuyerKey,
   splitPollTokens,
   type LiveStreamOrderStatusValue,
   type LiveStreamPollOption,
@@ -31,6 +32,7 @@ import {
   buildOrderQueueFromRows,
   getQueueRankMatcher,
   getQueueLayout,
+  attendedBuyer,
   loadOrderQueue,
   dispatchCurrentOrder,
   pickCurrentLive,
@@ -213,6 +215,10 @@ export async function GET(request: NextRequest) {
   // Posición en la fila (1 = la que se abre ahora). Solo órdenes del live actual.
   const queuePosition = new Map(queue.rows.map((row, index) => [row.id, index + 1]));
   const queueRank = new Map(queue.rows.map((row) => [row.id, "rank" in row ? row.rank : null]));
+  // A quién estás atendiendo: sus órdenes guardan su lugar (no cuentan como «acomodadas a mano»).
+  const attended = queue.liveId && queue.rows.some((row) => row.queueKey !== null) ? await attendedBuyer(queue.liveId) : null;
+  const keepsPlace = (row: { createdAt: Date; userId?: string | null; username?: string | null }) =>
+    Boolean(attended?.buyer && attended.last?.lastOpenedAt && queueBuyerKey(row) === attended.buyer && row.createdAt <= attended.last.lastOpenedAt);
 
   // Conciliación contra la plataforma. Preferida: la lista de órdenes (orden
   // por orden, la extensión rellena las que falten). Si aún no hay lista
@@ -282,7 +288,7 @@ export async function GET(request: NextRequest) {
       strip: queueLayout?.strip ?? "top",
       boardUntil: queueLayout?.boardUntil ?? null,
       /** Hay órdenes acomodadas a mano (para el botón "Orden automático"). */
-      manual: queue.rows.some((row) => row.queueKey !== null),
+      manual: queue.rows.some((row) => row.queueKey !== null && !keepsPlace(row)),
     },
     vips: vips.map((vip) => ({ ...vip, active: isVipActive(vip) })),
     events: events.reverse(),

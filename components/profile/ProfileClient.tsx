@@ -695,6 +695,12 @@ function LinkPalmstreet({ profile, onChanged }: { profile: MyProfile; onChanged:
       </div>
 
       <div className="flex flex-col justify-center gap-5 p-5 md:p-8">
+        {profile.taken && !pending ? (
+          <p className="block rounded-oh-control bg-oh-live-soft px-3.5 py-3 text-[14px] text-oh-live">
+            @{profile.taken.username} ya la vinculó otra cuenta de Ohara antes que tú, así que tu código ya no sirve. Si esa cuenta de
+            Palmstreet es tuya, escríbenos.
+          </p>
+        ) : null}
         {pending ? (
           <PendingCode
             pending={pending}
@@ -816,8 +822,6 @@ function PendingCode({
   const left = useRemaining(pending.expiresAt);
   const [copied, setCopied] = useState(false);
   const command = `!cuenta ${pending.code}`;
-  const minutes = Math.floor(left / 60000);
-  const seconds = Math.floor((left % 60000) / 1000);
   const expired = left <= 0;
 
   return (
@@ -869,19 +873,14 @@ function PendingCode({
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-3 text-[13px]">
-            <span className="flex items-center gap-2 font-medium text-oh-heading">
-              <span className="oh-live-dot h-2 w-2 rounded-full bg-oh-ok" aria-hidden />
-              Esperando tu mensaje…
-            </span>
-            <span className="tabular-nums text-oh-subtle">
-              Vence en {minutes}:{String(seconds).padStart(2, "0")}
-            </span>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-oh-muted" aria-hidden>
-            <div className="h-full rounded-full bg-oh-primary transition-[width] duration-1000 ease-linear" style={{ width: `${(left / pending.ttlMs) * 100}%` }} />
-          </div>
+        <div className="flex flex-col gap-1.5 text-[13px]">
+          <span className="flex items-center gap-2 font-medium text-oh-heading">
+            <span className="oh-live-dot h-2 w-2 rounded-full bg-oh-ok" aria-hidden />
+            Esperando tu mensaje…
+          </span>
+          <span className="text-oh-subtle">
+            Tu código sirve hasta que lo escribas en el live (7 días). Si otra persona vincula @{pending.username} primero, se te quita.
+          </span>
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">

@@ -77,11 +77,12 @@ export const STUDIO_SECTIONS: StudioSection[] = [
     group: "ventas",
     href: "/studio/berries",
     label: "Berries",
-    hint: "Canjes de premios, la tienda de /canje y quién tiene cuántos Berries",
+    hint: "Canjes de premios, la tienda de /canje, quién tiene cuántos Berries y quién pide vincular su Palmstreet",
     tabs: [
       { href: "/studio/berries", label: "Canjes" },
       { href: "/studio/berries/premios", label: "Premios" },
       { href: "/studio/berries/saldos", label: "Saldos" },
+      { href: "/studio/berries/vincular", label: "Vincular" },
     ],
   },
   { key: "clientes", group: "ventas", href: "/studio/clientes", label: "Clientes", hint: "Cada persona: compras, chat, Muse, VIP y envío", mobile: true },

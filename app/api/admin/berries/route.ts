@@ -12,16 +12,17 @@ import {
   saveReward,
   setRewardActive,
 } from "@/lib/berries/rewards";
+import { approveLinkRequest, LinkError, ownerLinkRequests, rejectLinkRequest } from "@/lib/profile/link";
 
 /**
  * Studio → Berries (solo ADMIN, lo cuida middleware.ts).
- *   GET ?view=redemptions | rewards | balances
- *   POST op: save_reward | toggle_reward | delete_reward | cancel_redemption | adjust
+ *   GET ?view=redemptions | rewards | balances | links
+ *   POST op: save_reward | toggle_reward | delete_reward | cancel_redemption | adjust | link_approve | link_reject
  */
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const fail = (error: unknown) => {
-  if (error instanceof BerryError) return NextResponse.json({ error: error.message }, { status: 409, headers: NO_STORE });
+  if (error instanceof BerryError || error instanceof LinkError) return NextResponse.json({ error: error.message }, { status: 409, headers: NO_STORE });
   console.error("[admin/berries]", error);
   return NextResponse.json({ error: "Algo falló" }, { status: 500, headers: NO_STORE });
 };
@@ -31,6 +32,7 @@ export async function GET(request: NextRequest) {
     const view = request.nextUrl.searchParams.get("view");
     if (view === "rewards") return NextResponse.json({ rewards: await listRewards({ all: true }) }, { headers: NO_STORE });
     if (view === "balances") return NextResponse.json(await berryBalances(), { headers: NO_STORE });
+    if (view === "links") return NextResponse.json({ requests: await ownerLinkRequests() }, { headers: NO_STORE });
     return NextResponse.json({ redemptions: await ownerRedemptions(180) }, { headers: NO_STORE });
   } catch (error) {
     return fail(error);
@@ -54,6 +56,11 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(await cancelRedemption(id, body.reason), { headers: NO_STORE });
       case "adjust":
         return NextResponse.json(await adjustBerries(Math.floor(Number(body.customerId)), body.amount, body.reason), { headers: NO_STORE });
+      case "link_approve":
+        return NextResponse.json({ ok: true, ...(await approveLinkRequest(id)) }, { headers: NO_STORE });
+      case "link_reject":
+        await rejectLinkRequest(id);
+        return NextResponse.json({ ok: true }, { headers: NO_STORE });
       default:
         return NextResponse.json({ error: "Operación desconocida" }, { status: 400, headers: NO_STORE });
     }

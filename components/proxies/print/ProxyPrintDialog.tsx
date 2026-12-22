@@ -161,10 +161,11 @@ export default function ProxyPrintDialog({
   };
 
   const { margins } = layout;
+  // Va en el renglón de abajo de la hoja (alto fijo): si fuera en el pie, al salir y quitarse movía toda la vista.
   const warn = layout.issues.offPage
     ? "Hay cartas fuera de la hoja: se cortarían. Muévelas hacia el centro."
     : layout.issues.tight.length
-      ? `Las cartas quedan a menos de ${SAFE_MARGIN_MM} mm de la orilla (en rojo). Muchas impresoras no imprimen tan pegado.`
+      ? `En rojo: a menos de ${SAFE_MARGIN_MM} mm de la orilla. Muchas impresoras no imprimen tan pegado.`
       : null;
 
   const progress = busy && busy.kind !== "test" ? Math.round((busy.done / Math.max(1, busy.total)) * 100) : 0;
@@ -179,11 +180,21 @@ export default function ProxyPrintDialog({
       <div className="flex min-h-0 w-full flex-1 items-center justify-center">
         <SheetPreview layout={layout} cards={previewCards} guides={settings.guides} onNudge={nudge} />
       </div>
-      <div className="flex w-full items-center justify-between gap-2">
-        <span className="text-xs text-oh-subtle">
-          <span className="hidden md:inline">Arrastra las cartas o usa las flechas · </span>
-          {PAPERS[settings.paper].label} · {CARD_SIZES[settings.cardSize].detail}
-        </span>
+      <div className="flex h-9 w-full shrink-0 items-center justify-between gap-2">
+        {warn ? (
+          <p
+            role="status"
+            className="flex min-w-0 items-center gap-1.5 text-xs font-medium leading-snug text-oh-warn animate-in fade-in duration-200 motion-reduce:animate-none"
+          >
+            <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="line-clamp-2">{warn}</span>
+          </p>
+        ) : (
+          <span className="line-clamp-2 text-xs text-oh-subtle">
+            <span className="hidden md:inline">Arrastra las cartas o usa las flechas · </span>
+            {PAPERS[settings.paper].label} · {CARD_SIZES[settings.cardSize].detail}
+          </span>
+        )}
         {totalSheets > 1 ? (
           <div className="flex items-center gap-1">
             <IconButton
@@ -384,21 +395,10 @@ export default function ProxyPrintDialog({
 
   const footer = (
     <div className="flex flex-col gap-2.5">
-      {warn ? (
-        <p role="status" className="flex items-start gap-2 rounded-oh-control bg-oh-warn-soft px-3 py-2 text-[13px] leading-snug text-oh-warn">
-          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          {warn}
-        </p>
-      ) : null}
       {error ? (
         <p role="alert" className="rounded-oh-control bg-oh-live-soft px-3 py-2 text-[13px] text-oh-live">
           {error}
         </p>
-      ) : null}
-      {busy && busy.kind !== "test" ? (
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-oh-muted" aria-hidden>
-          <div className="h-full rounded-full bg-oh-gold transition-[width] duration-300" style={{ width: `${progress}%` }} />
-        </div>
       ) : null}
       <div className="flex items-center gap-2">
         <div className="hidden min-w-0 flex-1 md:block">{summary}</div>
@@ -472,7 +472,13 @@ export default function ProxyPrintDialog({
             </aside>
           </div>
 
-          <footer className="oh-safe-b shrink-0 border-t border-oh-border bg-oh-raised px-4 pt-3 md:px-6">
+          <footer className="oh-safe-b relative shrink-0 border-t border-oh-border bg-oh-raised px-4 pt-3 md:px-6">
+            {/* Progreso sobre la raya del pie: no le cambia el alto (si no, la hoja brincaba). */}
+            {busy && busy.kind !== "test" ? (
+              <div className="absolute inset-x-0 -top-px h-1 overflow-hidden bg-oh-muted" aria-hidden>
+                <div className="h-full bg-oh-gold transition-[width] duration-300" style={{ width: `${progress}%` }} />
+              </div>
+            ) : null}
             <div className="pb-3 md:pb-4">{footer}</div>
           </footer>
         </RD.Content>

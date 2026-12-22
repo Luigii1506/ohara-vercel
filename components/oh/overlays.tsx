@@ -43,6 +43,8 @@ export function Sheet({
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
   const onPointerDown = (event: React.PointerEvent) => {
+    // Sobre un botón (la ✕) no se arrastra: capturar el puntero le robaba el clic y la ✕ no cerraba.
+    if ((event.target as HTMLElement).closest("button, a, input, select, textarea, [role='button']")) return;
     start.current = event.clientY;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   };

@@ -207,6 +207,10 @@ export const buildFiltersFromSearchParams = (
       : undefined,
     sets: splitParam(params.get("sets")),
     setCodes: normalizeSetCodesParam(params.get("codes")),
+    exactCodes: splitParam(params.get("exact"))
+      ?.map((code) => code.trim().toUpperCase())
+      .filter(Boolean)
+      .slice(0, 200),
     colors: splitParam(params.get("colors")),
     colorsAll: params.get("colorsAll") === "true" ? true : undefined,
     rarities: splitParam(params.get("rarities")),
@@ -610,6 +614,11 @@ const buildWhere = (
         },
       ],
     });
+  }
+
+  if (filters.exactCodes?.length) {
+    // Las alternas comparten el código de su base: basta con la base (las alternas llegan con `include`).
+    andConditions.push({ code: { in: filters.exactCodes } });
   }
 
   if (filters.setCodes?.length) {
@@ -1725,6 +1734,10 @@ export const buildDirectWhere = (filters: CardsFilters): Prisma.CardWhereInput =
         code: { contains: code, mode: "insensitive" as const },
       })),
     });
+  }
+
+  if (filters.exactCodes?.length) {
+    andConditions.push({ code: { in: filters.exactCodes } });
   }
 
   if (filters.colors?.length) {

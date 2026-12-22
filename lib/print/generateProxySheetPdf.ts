@@ -1,5 +1,6 @@
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import { PrintLanguage } from "@/store/printQueueStore";
+import { useProxyPrintDialogStore } from "@/store/proxyPrintStore";
 
 export interface PrintableCard {
   cardId: string | number;
@@ -84,527 +85,107 @@ const TOKEN_REGEX = new RegExp(
 // and leave a stray "0" behind.
 const RESTED_ICON_REGEX = /(\/\/10|\/\/1|\/\/2|\/\/3|\/\/4|\/\/5|\/\/6|\/\/7|\/\/8|\/\/9)/g;
 
-export async function generateProxySheetPdf(
-  cards: PrintableCard[],
-  options: GenerateProxySheetPdfOptions = {}
-): Promise<void> {
-  const language = options.language ?? "en";
-  const expandedCards = cards.flatMap((card) =>
-    Array(card.quantity).fill(card)
-  );
+/** Dominios que no mandan CORS: sus imágenes pasan por nuestro proxy para poder pintarlas en un canvas. */
+const PROBLEMATIC_IMAGE_DOMAINS = [
+  "limitlesstcg.nyc3.digitaloceanspaces.com",
+  "digitaloceanspaces.com",
+  "limitlesstcg.nyc3.cdn.digitaloceanspaces.com",
+  "en.onepiece-cardgame.com",
+  "static.dotgg.gg",
+  "i.pinimg.com",
+  "assets.pokemon.com",
+  "bez3ta.com",
+  "spellmana.com",
+  "oharatcg-21eab.kxcdn.com",
+];
 
-  if (expandedCards.length === 0) {
-    alert("No cards in the proxy list to print");
-    return;
-  }
-
-  const overlayLookup =
-    language === "es" ? await fetchPrintOverlayData(cards, language) : null;
-
-  const getProxiedImageUrl = (originalUrl: string): string => {
-    const problematicDomains = [
-      "limitlesstcg.nyc3.digitaloceanspaces.com",
-      "digitaloceanspaces.com",
-      "limitlesstcg.nyc3.cdn.digitaloceanspaces.com",
-      "en.onepiece-cardgame.com",
-      "static.dotgg.gg",
-      "i.pinimg.com",
-      "assets.pokemon.com",
-      "bez3ta.com",
-      "spellmana.com",
-      "oharatcg-21eab.kxcdn.com",
-    ];
-
-    try {
-      const urlObj = new URL(originalUrl);
-      const needsProxy = problematicDomains.some(
-        (domain) =>
-          urlObj.hostname === domain || urlObj.hostname.endsWith("." + domain)
-      );
-
-      if (needsProxy) {
-        return `/api/proxy-image?url=${encodeURIComponent(originalUrl)}`;
-      }
-
-      return originalUrl;
-    } catch {
-      return originalUrl;
-    }
-  };
-
-  const printModal = document.createElement("div");
-
-  printModal.className = "print-modal";
-  printModal.innerHTML = `
-      <style>
-        .print-modal {
-          position: fixed;
-          top: 0;
-          left: 0;
-          right: 0;
-          bottom: 0;
-          background: rgba(0, 0, 0, 0.8);
-          z-index: 99999;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 12px;
-        }
-
-        .print-modal-content {
-          background: white;
-          border-radius: 12px;
-          width: 100%;
-          max-width: 900px;
-          max-height: 90vh;
-          display: flex;
-          flex-direction: column;
-          box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-        }
-
-        @media (max-width: 767px) {
-          .print-modal {
-            padding: 0;
-          }
-
-          .print-modal-content {
-            max-width: none;
-            max-height: none;
-            height: 100vh;
-            border-radius: 0;
-          }
-
-          .print-preview-container {
-            padding: 8px;
-          }
-
-          .print-preview-iframe {
-            height: calc(100vh - 140px);
-          }
-        }
-
-        .print-modal-header {
-          padding: 20px;
-          border-bottom: 1px solid #e0e0e0;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          flex-wrap: wrap;
-          gap: 10px;
-        }
-
-        .print-modal-header h2 {
-          margin: 0;
-          font-size: 20px;
-          font-weight: 600;
-        }
-
-        .print-modal-actions {
-          display: flex;
-          gap: 10px;
-        }
-
-        .print-modal-btn {
-          padding: 10px 20px;
-          border: none;
-          border-radius: 10px;
-          font-size: 14px;
-          cursor: pointer;
-          transition: all 0.2s;
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-weight: 600;
-        }
-
-        .print-modal-btn-primary {
-          background: #7c3aed;
-          color: white;
-        }
-
-        .print-modal-btn-primary:hover {
-          background: #6d28d9;
-        }
-
-        .print-modal-btn-primary:disabled {
-          background: #ccc;
-          cursor: not-allowed;
-        }
-
-        .print-modal-btn-close {
-          background: #f5f5f5;
-          color: #666;
-        }
-
-        .print-modal-btn-close:hover {
-          background: #e0e0e0;
-        }
-
-        .print-preview-container {
-          flex: 1;
-          overflow: auto;
-          padding: 20px;
-          background: #f5f5f5;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          min-height: 400px;
-        }
-
-        .print-preview-iframe {
-          width: 100%;
-          height: 600px;
-          border: none;
-          background: white;
-          box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-          border-radius: 4px;
-        }
-
-        .loading-container {
-          text-align: center;
-          padding: 40px;
-        }
-
-        .loading-spinner {
-          width: 50px;
-          height: 50px;
-          border: 3px solid #f3f3f3;
-          border-top: 3px solid #7c3aed;
-          border-radius: 50%;
-          animation: spin 1s linear infinite;
-          margin: 0 auto 20px;
-        }
-
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-
-        .loading-text {
-          font-size: 18px;
-          color: #666;
-          margin-bottom: 10px;
-        }
-
-        .loading-progress {
-          font-size: 14px;
-          color: #999;
-        }
-      </style>
-
-      <div class="print-modal-content">
-        <div class="print-modal-header">
-          <h2>Generate Proxy PDF</h2>
-          <div class="print-modal-actions">
-            <button id="print-btn" class="print-modal-btn print-modal-btn-primary" disabled>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/>
-              </svg>
-              Print PDF
-            </button>
-            <button class="print-modal-btn print-modal-btn-close" id="close-modal-btn">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M18 6L6 18M6 6l12 12"/>
-              </svg>
-              Close
-            </button>
-          </div>
-        </div>
-        <div class="print-preview-container">
-          <div class="loading-container">
-            <div class="loading-spinner"></div>
-            <div class="loading-text">Generating PDF...</div>
-            <div class="loading-progress">Preparing images</div>
-          </div>
-        </div>
-      </div>
-    `;
-
-  document.body.appendChild(printModal);
-
-  const closeModal = () => {
-    printModal.remove();
-    document.removeEventListener("keydown", handleEsc);
-  };
-
-  const closeBtn = document.getElementById("close-modal-btn");
-  if (closeBtn) {
-    closeBtn.addEventListener("click", closeModal);
-  }
-
-  const handleEsc = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      closeModal();
-    }
-  };
-  document.addEventListener("keydown", handleEsc);
-
-  printModal.addEventListener("click", (e) => {
-    if (e.target === printModal) {
-      closeModal();
-    }
-  });
-
-  await generatePDFContent(printModal);
-
-  async function generatePDFContent(modal: HTMLDivElement | null) {
-    try {
-      const loadingProgress = modal
-        ? (modal.querySelector(".loading-progress") as HTMLElement)
-        : null;
-
-      if (loadingProgress) {
-        loadingProgress.textContent = `Loading ${expandedCards.length} images...`;
-      }
-
-      const imageCache = new Map<number, string>();
-      const loadPromises: Promise<void>[] = [];
-
-      for (let i = 0; i < expandedCards.length; i++) {
-        const card = expandedCards[i];
-        const optimizedUrl = getOptimizedImageUrl(card.src, "large");
-        const proxiedUrl = getProxiedImageUrl(optimizedUrl);
-        const overlayData = overlayLookup?.get(normalizeCardId(card.cardId)) ?? null;
-
-        const promise = loadImageWithOverlay(proxiedUrl, {
-          language,
-          cardName: card.name,
-          overlay: overlayData,
-        })
-          .then((imgData: string) => {
-            imageCache.set(i, imgData);
-            if (loadingProgress) {
-              loadingProgress.textContent = `Loading images... ${imageCache.size}/${expandedCards.length}`;
-            }
-          })
-          .catch((error) => {
-            console.warn(`Error loading image ${i}:`, error);
-            imageCache.set(i, "error");
-          });
-        loadPromises.push(promise);
-      }
-
-      await Promise.all(loadPromises);
-
-      if (loadingProgress) {
-        loadingProgress.textContent = "Building print preview...";
-      }
-
-      const cardsPerPage = 9;
-      const pages: Array<Array<string | null>> = [];
-      for (let i = 0; i < expandedCards.length; i += cardsPerPage) {
-        const pageImages: Array<string | null> = [];
-        for (let j = 0; j < cardsPerPage; j += 1) {
-          pageImages.push(imageCache.get(i + j) ?? null);
-        }
-        pages.push(pageImages);
-      }
-
-      if (loadingProgress) {
-        loadingProgress.textContent = "Preparing print frame...";
-      }
-
-      const printHtml = buildPrintHtml(pages);
-
-      if (!modal) {
-        throw new Error("Print modal is not available");
-      }
-
-      const previewContainer = modal.querySelector(
-        ".print-preview-container"
-      ) as HTMLElement;
-
-      if (previewContainer) {
-        previewContainer.innerHTML = `
-            <div style="width: 100%; height: 100%; display: flex; flex-direction: column;">
-              <iframe id="pdf-preview" class="print-preview-iframe"></iframe>
-            </div>
-          `;
-      }
-
-      const iframe = document.getElementById("pdf-preview") as HTMLIFrameElement | null;
-      const printBtn = document.getElementById(
-        "print-btn"
-      ) as HTMLButtonElement;
-
-      if (!iframe) {
-        throw new Error("Preview frame could not be created");
-      }
-
-      iframe.srcdoc = printHtml;
-
-      await new Promise<void>((resolve) => {
-        iframe.onload = () => resolve();
-      });
-
-      if (printBtn) {
-        printBtn.disabled = false;
-        printBtn.onclick = () => {
-          if (iframe.contentWindow) {
-            iframe.contentWindow.focus();
-            iframe.contentWindow.print();
-          }
-        };
-      }
-    } catch (error) {
-      console.error("Error generating PDF:", error);
-      if (modal) {
-        const previewContainer = modal.querySelector(
-          ".print-preview-container"
-        ) as HTMLElement;
-
-        if (previewContainer) {
-          const errorMessage =
-            error instanceof Error ? error.message : "Unknown error";
-          previewContainer.innerHTML = `
-              <div class="loading-container">
-                <div style="color: #f44336; font-size: 18px;">Error generating PDF</div>
-                <div style="color: #666; margin-top: 10px;">Please try again</div>
-                <div style="color: #999; margin-top: 5px; font-size: 12px;">${errorMessage}</div>
-              </div>
-            `;
-        }
-      }
-    }
+function getProxiedImageUrl(originalUrl: string): string {
+  try {
+    const urlObj = new URL(originalUrl, typeof window !== "undefined" ? window.location.origin : "https://www.oharatcg.com");
+    const needsProxy = PROBLEMATIC_IMAGE_DOMAINS.some(
+      (domain) => urlObj.hostname === domain || urlObj.hostname.endsWith("." + domain)
+    );
+    return needsProxy ? `/api/proxy-image?url=${encodeURIComponent(originalUrl)}` : originalUrl;
+  } catch {
+    return originalUrl;
   }
 }
 
-function buildPrintHtml(pages: Array<Array<string | null>>) {
-  const pagesMarkup = pages
-    .map((page) => {
-      const cardsMarkup = page
-        .map((imageSrc) => {
-          if (!imageSrc || imageSrc === "error") {
-            return `<div class="card-slot card-slot-empty"></div>`;
-          }
+/** Llave de una imagen ya preparada (la misma carta en otro idioma es otra imagen). */
+export function printImageKey(cardId: string | number, language: PrintLanguage) {
+  return `${normalizeCardId(cardId)}|${language}`;
+}
 
-          return `
-            <div class="card-slot">
-              <img src="${imageSrc}" alt="Proxy card" />
-            </div>
-          `;
-        })
-        .join("");
+/**
+ * Prepara UNA imagen por carta distinta (no por copia): JPEG 744×1044 (300 ppp a 63×88 mm) con la traducción encima
+ * si se imprime en español. `cache` guarda lo ya hecho para que mover la hoja y volver a generar sea instantáneo.
+ * Una imagen que no carga queda como `null` (el PDF pinta un recuadro con el nombre).
+ */
+export async function preparePrintImages(
+  cards: PrintableCard[],
+  language: PrintLanguage,
+  {
+    cache,
+    onProgress,
+    concurrency = 6,
+  }: {
+    cache?: Map<string, string | null>;
+    onProgress?: (done: number, total: number) => void;
+    concurrency?: number;
+  } = {}
+): Promise<Map<string, string | null>> {
+  const result = cache ?? new Map<string, string | null>();
+  const unique = new Map<string, PrintableCard>();
+  for (const card of cards) {
+    const key = printImageKey(card.cardId, language);
+    if (!unique.has(key)) unique.set(key, card);
+  }
+  const pending = Array.from(unique.entries()).filter(([key]) => !result.has(key));
+  const total = unique.size;
+  let done = total - pending.length;
+  onProgress?.(done, total);
+  if (!pending.length) return result;
 
-      return `<section class="print-page">${cardsMarkup}</section>`;
-    })
-    .join("");
+  const overlayLookup =
+    language === "es"
+      ? await fetchPrintOverlayData(pending.map(([, card]) => card), language).catch(() => null)
+      : null;
 
-  return `
-    <!doctype html>
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Ohara Proxy Print</title>
-        <style>
-          :root {
-            --page-width: 210mm;
-            --page-height: 277mm;
-            --page-padding-top: 6mm;
-            --page-padding-right: 11mm;
-            --page-padding-bottom: 6mm;
-            --page-padding-left: 11mm;
-            --card-width: 62mm;
-            --card-height: 87mm;
-            --card-gap: 1mm;
-          }
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < pending.length) {
+      const [key, card] = pending[cursor];
+      cursor += 1;
+      const optimizedUrl = getOptimizedImageUrl(card.src, "large");
+      const overlay = overlayLookup?.get(normalizeCardId(card.cardId)) ?? null;
+      try {
+        const data = await loadImageWithOverlay(getProxiedImageUrl(optimizedUrl), {
+          language,
+          cardName: card.name,
+          overlay,
+        });
+        result.set(key, data);
+      } catch (error) {
+        console.warn(`No se pudo cargar la imagen de ${card.code}:`, error);
+        result.set(key, null);
+      }
+      done += 1;
+      onProgress?.(done, total);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, pending.length) }, worker));
+  return result;
+}
 
-          @page {
-            size: letter portrait;
-            margin: 0;
-          }
-
-          * {
-            box-sizing: border-box;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-
-          html,
-          body {
-            margin: 0;
-            padding: 0;
-            background: #dbe1ea;
-            font-family: Arial, sans-serif;
-          }
-
-          body {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 12px;
-            padding: 12px 0 24px;
-          }
-
-          .print-page {
-            width: var(--page-width);
-            height: var(--page-height);
-            padding:
-              var(--page-padding-top)
-              var(--page-padding-right)
-              var(--page-padding-bottom)
-              var(--page-padding-left);
-            background: white;
-            display: grid;
-            grid-template-columns: repeat(3, var(--card-width));
-            grid-auto-rows: var(--card-height);
-            gap: var(--card-gap);
-            align-content: start;
-            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16);
-            overflow: hidden;
-            page-break-after: always;
-            break-after: page;
-          }
-
-          .print-page:last-child {
-            page-break-after: auto;
-            break-after: auto;
-          }
-
-          .card-slot {
-            width: var(--card-width);
-            height: var(--card-height);
-            overflow: hidden;
-            background: white;
-          }
-
-          .card-slot img {
-            display: block;
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-          }
-
-          .card-slot-empty {
-            border: none;
-            background: transparent;
-          }
-
-          @media print {
-            html,
-            body {
-              width: var(--page-width);
-              background: white;
-            }
-
-            body {
-              gap: 0;
-              padding: 0;
-            }
-
-            .print-page {
-              margin: 0;
-              box-shadow: none;
-            }
-          }
-        </style>
-      </head>
-      <body>
-        ${pagesMarkup}
-      </body>
-    </html>
-  `;
+/**
+ * Abre el diálogo de impresión (vista previa + ajustes + PDF). Se conserva el nombre de antes: lo llaman /proxies y
+ * la cola de impresión.
+ */
+export function generateProxySheetPdf(
+  cards: PrintableCard[],
+  options: GenerateProxySheetPdfOptions = {}
+): void {
+  useProxyPrintDialogStore.getState().openDialog(cards, options.language ?? "en");
 }
 
 async function fetchPrintOverlayData(

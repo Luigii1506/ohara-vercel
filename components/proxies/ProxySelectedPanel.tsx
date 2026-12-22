@@ -1,6 +1,6 @@
 "use client";
 
-import { Printer, RotateCcw } from "lucide-react";
+import { ClipboardPaste, Printer, RotateCcw } from "lucide-react";
 import type { DeckCard } from "@/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/oh";
@@ -9,17 +9,18 @@ import {
   PrintLanguageSegmented,
   ProxySelectedRow,
   cardsLabel,
-  sheetsLabel,
+  useSheetInfo,
 } from "./ProxySelectedList";
 
 const STEPS = [
-  { title: "Elige cartas", text: "Haz clic en una carta del catálogo para sumarla. Cada clic es una copia más." },
-  { title: "Elige el idioma", text: "Inglés o español: así salen impresas." },
-  { title: "Genera el PDF", text: "9 cartas por hoja tamaño carta, listas para recortar." },
+  { title: "Elige cartas", text: "Haz clic en una carta del catálogo para sumarla, o pega la lista de tu mazo." },
+  { title: "Elige el arte", text: "Toca una carta de tu hoja para ver todas sus versiones." },
+  { title: "Ajusta y descarga", text: "Mueve las cartas para tu impresora y descarga el PDF listo para recortar." },
 ];
 
 /**
- * Panel lateral de escritorio (Noir & Oro, F4): lo elegido, idioma, totales y el gran «Generar PDF».
+ * Panel lateral de escritorio (Noir & Oro, F4): lo elegido («Pegar lista», tocar = «Elige el arte»), idioma, totales
+ * y el gran «Imprimir / PDF» (abre el diálogo con la vista previa y los ajustes de la impresora).
  * En celular esto vive en la barra fija de abajo + la hoja ProxiesDrawer.
  */
 export function ProxySelectedPanel({
@@ -32,6 +33,7 @@ export function ProxySelectedPanel({
   onQuantityChange,
   onClear,
   onGenerate,
+  onPasteList,
   className,
 }: {
   proxies: DeckCard[];
@@ -43,9 +45,11 @@ export function ProxySelectedPanel({
   onQuantityChange: (cardId: number, quantity: number) => void;
   onClear: () => void;
   onGenerate: () => void;
+  onPasteList: () => void;
   className?: string;
 }) {
   const empty = proxies.length === 0;
+  const { sheetsLabel } = useSheetInfo();
   return (
     <aside
       aria-label="Tu hoja de proxies"
@@ -55,7 +59,13 @@ export function ProxySelectedPanel({
       )}
     >
       <div className="flex shrink-0 flex-col gap-4 border-b border-oh-border px-6 pb-5 pt-6">
-        <h2 className="text-[22px] font-bold leading-tight text-oh-heading">Tu hoja</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[22px] font-bold leading-tight text-oh-heading">Tu hoja</h2>
+          <Button variant="secondary" size="sm" onClick={onPasteList}>
+            <ClipboardPaste className="h-4 w-4" aria-hidden />
+            Pegar lista
+          </Button>
+        </div>
         <div className="flex flex-col gap-2">
           <span className="text-[13px] font-medium text-oh-subtle">Idioma de impresión</span>
           <PrintLanguageSegmented value={printLanguage} onChange={onPrintLanguageChange} full />
@@ -107,7 +117,7 @@ export function ProxySelectedPanel({
         </dl>
         <Button size="lg" block onClick={onGenerate} disabled={empty}>
           <Printer className="h-[18px] w-[18px]" aria-hidden />
-          Generar PDF
+          Imprimir / PDF
         </Button>
         {empty ? (
           <p className="text-center text-[13px] text-oh-subtle">Agrega al menos una carta para generar el PDF.</p>

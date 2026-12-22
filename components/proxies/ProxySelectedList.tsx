@@ -1,31 +1,35 @@
 "use client";
 
-import { Eye, Minus, Plus } from "lucide-react";
+import { Eye, Images, Minus, Plus } from "lucide-react";
 import type { DeckCard } from "@/types";
 import { cn } from "@/lib/utils";
 import { getOptimizedImageUrl } from "@/lib/imageOptimization";
 import { Segmented } from "@/components/oh";
 import type { PrintLanguage } from "@/store/printQueueStore";
+import { useProxyPrintStore } from "@/store/proxyPrintStore";
+import { COLUMNS, sheetsFor } from "@/lib/print/proxyLayout";
 
 /**
  * Piezas compartidas de la lista de proxies elegidas (Noir & Oro, F4): la usan el panel lateral de escritorio
  * (ProxySelectedPanel) y la hoja de celular (ProxiesDrawer). Misma forma en los dos: solo cambian de tamaño.
  */
 
-/** El PDF pone 9 cartas por hoja tamaño carta (lib/print/generateProxySheetPdf.ts). */
-export const PROXIES_PER_SHEET = 9;
-
-export function sheetsFor(totalCards: number): number {
-  return Math.ceil(totalCards / PROXIES_PER_SHEET);
+/** Cuántas cartas caben por hoja y en qué papel: lo dicen los ajustes de impresión (se guardan en el navegador). */
+export function useSheetInfo() {
+  const settings = useProxyPrintStore((state) => state.settings);
+  const perPage = COLUMNS * settings.rows;
+  const paper = settings.paper === "a4" ? "A4" : "tamaño carta";
+  return {
+    perPage,
+    sheetsLabel: (totalCards: number) => {
+      const sheets = sheetsFor(totalCards, perPage);
+      return `${sheets} ${sheets === 1 ? "hoja" : "hojas"} ${paper}`;
+    },
+  };
 }
 
 export function cardsLabel(totalCards: number): string {
   return `${totalCards} ${totalCards === 1 ? "carta" : "cartas"}`;
-}
-
-export function sheetsLabel(totalCards: number): string {
-  const sheets = sheetsFor(totalCards);
-  return `${sheets} ${sheets === 1 ? "hoja" : "hojas"} tamaño carta`;
 }
 
 /** Idioma en el que se imprimen las cartas (mismo valor que el store de la cola de impresión). */
@@ -61,7 +65,7 @@ export function PrintLanguageSegmented({
   );
 }
 
-/** Fila de una carta elegida: miniatura (ver en grande), código, nombre y −/N/+. */
+/** Fila de una carta elegida: miniatura (ver en grande), código + nombre (abre «Elige el arte») y −/N/+. */
 export function ProxySelectedRow({
   proxy,
   index = 0,
@@ -110,7 +114,10 @@ export function ProxySelectedRow({
       >
         <span className="text-xs font-medium tabular-nums text-oh-subtle">{proxy.code}</span>
         <span className="line-clamp-1 text-[15px] font-semibold leading-snug text-oh-ink md:text-sm">{proxy.name}</span>
-        {proxy.set ? <span className="line-clamp-1 text-xs text-oh-subtle">{proxy.set}</span> : null}
+        <span className="inline-flex items-center gap-1 text-xs font-semibold text-oh-gold-ink">
+          <Images className="h-3.5 w-3.5" aria-hidden />
+          Cambiar arte
+        </span>
       </button>
 
       <div className="flex shrink-0 items-center gap-0.5 rounded-oh-control border border-oh-border-strong bg-oh-bg p-0.5">

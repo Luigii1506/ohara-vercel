@@ -1,6 +1,6 @@
 "use client";
 
-import { Layers, Printer, RotateCcw } from "lucide-react";
+import { ClipboardPaste, Layers, Printer, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { DeckCard, CardWithCollectionData } from "@/types";
 import { Button, EmptyState, Sheet } from "@/components/oh";
@@ -10,7 +10,7 @@ import {
   PrintLanguageSegmented,
   ProxySelectedRow,
   cardsLabel,
-  sheetsLabel,
+  useSheetInfo,
 } from "./ProxySelectedList";
 
 /**
@@ -24,7 +24,12 @@ interface ProxiesDrawerProps {
   proxies: DeckCard[];
   setProxies: React.Dispatch<React.SetStateAction<DeckCard[]>>;
   onGeneratePDF: () => void;
+  /** Tocar una carta = «Elige el arte». */
+  onOpenArt: (cardId: number) => void;
+  onPasteList: () => void;
   allCards?: CardWithCollectionData[];
+  /** «Elige el arte» va DENTRO de la hoja (diálogo anidado) para no pelear por el foco. */
+  artPicker?: React.ReactNode;
 }
 
 const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
@@ -33,8 +38,12 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
   proxies,
   setProxies,
   onGeneratePDF,
+  onOpenArt,
+  onPasteList,
   allCards = [],
+  artPicker,
 }) => {
+  const { sheetsLabel } = useSheetInfo();
   const [selectedCard, setSelectedCard] = useState<DeckCard | null>(null);
   const [selectedFullCard, setSelectedFullCard] =
     useState<CardWithCollectionData | null>(null);
@@ -139,7 +148,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
               className="flex-[1.6]"
             >
               <Printer className="h-[18px] w-[18px]" aria-hidden />
-              Generar PDF
+              Imprimir / PDF
             </Button>
           </div>
         }
@@ -155,6 +164,11 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
             />
           </div>
 
+          <Button variant="secondary" size="md" block onClick={onPasteList}>
+            <ClipboardPaste className="h-[18px] w-[18px]" aria-hidden />
+            Pegar lista de mi mazo
+          </Button>
+
           {empty ? (
             <EmptyState
               icon={<Layers className="h-6 w-6" aria-hidden />}
@@ -169,7 +183,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
                   proxy={proxy}
                   index={index}
                   touch
-                  onOpen={() => openCardPreview(proxy)}
+                  onOpen={() => onOpenArt(proxy.cardId)}
                   onPreview={() => openCardPreview(proxy)}
                   onQuantityChange={handleQuantityChange}
                 />
@@ -177,6 +191,7 @@ const ProxiesDrawer: React.FC<ProxiesDrawerProps> = ({
             </ul>
           )}
         </div>
+        {artPicker}
       </Sheet>
 
       {/* Card Preview Drawer */}

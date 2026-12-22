@@ -6,6 +6,7 @@ import { I18nProvider } from "@/components/i18n/I18nProvider";
 import AnnouncementGate from "@/components/announcements/AnnouncementGate";
 import { RegionProvider } from "@/components/region/RegionProvider";
 import PrintQueueFab from "@/components/print-queue/PrintQueueFab";
+import ProxyPrintDialogHost from "@/components/proxies/print/ProxyPrintDialogHost";
 import { ThemeProvider } from "@/components/oh/theme";
 import { BottomTabs, TopBars, useShellState } from "@/components/oh/shell/AppShell";
 
@@ -66,6 +67,7 @@ export default function ClientLayout({
             )}
           </main>
           <PrintQueueFab />
+          <ProxyPrintDialogHost />
         </I18nProvider>
       </RegionProvider>
     </ThemeProvider>

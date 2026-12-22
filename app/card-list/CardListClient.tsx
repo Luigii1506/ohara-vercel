@@ -1549,14 +1549,13 @@ const CardListClient = ({
           </div>
         </div>
         {/* Buscador + Filtros (como /lists y /proxies): igual en celular y escritorio; los filtros abren el MISMO panel. */}
-        {/* Celular: al bajar también se esconde (la barra de abajo trae Buscar · Ordenar · Mostrar · Filtros). */}
+        {/* Celular, al bajar (dueño 2026-12-22): el BUSCADOR se queda arriba flotando y lo demás (Ordenar, Filtros, filtros
+            rápidos, pastillas) se esconde; eso lo trae la barra de abajo (Arriba · Ordenar · Mostrar · Vista · Filtros). */}
         <div
-          className={`grid grid-cols-1 transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none md:grid-rows-[1fr] md:opacity-100 ${
-            titleHidden ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"
+          className={`flex flex-col border-b border-oh-border px-4 transition-[padding,box-shadow] duration-300 ease-out motion-reduce:transition-none md:px-8 md:pb-3 md:pt-5 md:shadow-none ${
+            titleHidden ? "pb-2 pt-2 shadow-[0_6px_16px_-12px_rgb(16_38_66/0.45)]" : "pb-3 pt-4"
           }`}
         >
-        <div className={`min-h-0 ${titleHidden ? "overflow-hidden md:overflow-visible" : ""}`}>
-        <div className="flex flex-col border-b border-oh-border px-4 pb-3 pt-4 md:px-8 md:pt-5">
           {/* Esta fila se queda siempre (también al bajar). Escritorio: buscador · ? · Ordenar · Filtros … vistas a la derecha.
               Celular (dueño 2026-12-21: «hermoso y sencillo»): solo buscador ancho + Filtros; «Ordenar» va primero en la fila
               de filtros rápidos y «?» junto al título. */}
@@ -1580,20 +1579,22 @@ const CardListClient = ({
             >
               <HelpCircle className="h-5 w-5" aria-hidden />
             </OhIconButton>
-            <SortButton
-              options={sortChoices}
-              value={selectedSort || "default"}
-              defaultValue="default"
-              onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
-            />
-            <FiltersButton
-              count={activeFilterCount}
-              onClick={() => {
-                setPanelFull(false);
-                setIsModalOpen(true);
-              }}
-              label="Más filtros"
-            />
+            <div className={`flex shrink-0 items-center gap-2 ${titleHidden ? "max-md:hidden" : ""}`}>
+              <SortButton
+                options={sortChoices}
+                value={selectedSort || "default"}
+                defaultValue="default"
+                onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+              />
+              <FiltersButton
+                count={activeFilterCount}
+                onClick={() => {
+                  setPanelFull(false);
+                  setIsModalOpen(true);
+                }}
+                label="Más filtros"
+              />
+            </div>
             <OhSegmented
               ariaLabel={t("view.title")}
               className="ml-auto hidden shrink-0 md:inline-flex"
@@ -1606,17 +1607,24 @@ const CardListClient = ({
               ]}
             />
           </div>
-          <CardQuickFilters
-            filters={cardFilterValues}
-            canClear={anyFilter}
-            onClearAll={clearEverything}
-            baseOnly={{ on: showOnlyBaseCards, onChange: setShowOnlyBaseCards }}
-            totalResults={!isCounting && typeof totalResults === "number" ? totalResults : undefined}
-            className="mt-3"
-          />
-          <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} hideClear className="mt-3" />
-        </div>
-        </div>
+          <div
+            className={`grid grid-cols-1 transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none md:grid-rows-[1fr] md:opacity-100 ${
+              titleHidden ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"
+            }`}
+            aria-hidden={(titleHidden && !isDesktop) || undefined}
+          >
+            <div className={`min-h-0 ${titleHidden ? "overflow-hidden md:overflow-visible" : ""}`}>
+              <CardQuickFilters
+                filters={cardFilterValues}
+                canClear={anyFilter}
+                onClearAll={clearEverything}
+                baseOnly={{ on: showOnlyBaseCards, onChange: setShowOnlyBaseCards }}
+                totalResults={!isCounting && typeof totalResults === "number" ? totalResults : undefined}
+                className="mt-3"
+              />
+              <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} hideClear className="mt-3" />
+            </div>
+          </div>
         </div>
 
         <CardFiltersPanel
@@ -1741,13 +1749,14 @@ const CardListClient = ({
           {showFab && isDesktop && <FAB onClick={handleScrollToTop} />}
           <CardsMobileBar
             visible={titleHidden && !isDesktop}
-            onSearch={() => {
-              scrollContainerRef.current?.scrollTo({ top: 0 });
-              titleHiddenRef.current = false;
-              setTitleHidden(false);
-              // Enfocar en el mismo toque: iOS solo abre el teclado así (no desde un setTimeout).
-              mobileSearchRef.current?.focus();
-            }}
+            onTop={() => scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
+            viewOptions={[
+              { value: "list", label: t("view.images") },
+              { value: "alternate", label: t("view.alternates") },
+              { value: "text", label: t("view.description") },
+            ]}
+            viewValue={viewSelected}
+            onViewChange={(value) => setViewSelected(value as typeof viewSelected)}
             sortOptions={sortChoices}
             sortValue={selectedSort || "default"}
             sortDefault="default"

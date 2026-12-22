@@ -1,21 +1,22 @@
 "use client";
 
 import React from "react";
-import { ArrowUpDown, Eye, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowUp, ArrowUpDown, Eye, LayoutGrid, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/oh/primitives";
 import { ActionMenu, Sheet } from "@/components/oh/overlays";
 import { ShowOptions, showSummary, type ShowToggle } from "@/components/oh/cardFilterPickers";
 import { cn } from "@/lib/utils";
 
 /**
- * Celular, al bajar por las cartas (dueño 2026-12-21, diseño «Al bajar»): arriba se esconde todo (título, buscador y
- * filtros) para que se vean más cartas, y abajo flota esta barra marina con lo que se usa sin regresar: Buscar (sube y
- * abre el buscador), Ordenar, Mostrar (Solo legales · Solo cartas base) y Filtros (con su número). Solo en celular,
- * encima de las pestañas de abajo (`--oh-tabbar-h`).
+ * Celular, al bajar por las cartas (dueño 2026-12-21, diseño «Al bajar»): arriba se esconde el título y los filtros para
+ * que se vean más cartas —el BUSCADOR se queda flotando arriba (dueño 2026-12-22)— y abajo flota esta barra marina con lo
+ * que se usa sin regresar: Arriba (al principio de la lista), Ordenar, Mostrar (Solo legales · Solo cartas base), Vista
+ * (Imágenes · Alternas · Descripción) y Filtros (con su número). Solo en celular, encima de las pestañas de abajo
+ * (`--oh-tabbar-h`).
  */
 export function CardsMobileBar({
   visible,
-  onSearch,
+  onTop,
   sortOptions,
   sortValue,
   sortDefault,
@@ -25,9 +26,15 @@ export function CardsMobileBar({
   filterCount,
   onOpenFilters,
   totalResults,
+  viewOptions,
+  viewValue,
+  onViewChange,
 }: {
   visible: boolean;
-  onSearch: () => void;
+  onTop: () => void;
+  viewOptions: { value: string; label: string }[];
+  viewValue: string;
+  onViewChange: (value: string) => void;
   sortOptions: { value: string; label: string }[];
   sortValue: string;
   sortDefault: string;
@@ -53,11 +60,11 @@ export function CardsMobileBar({
         aria-label="Buscar y filtrar"
         aria-hidden={!visible || undefined}
         className={cn(
-          "fixed inset-x-3 bottom-[calc(var(--oh-tabbar-h,64px)+env(safe-area-inset-bottom)+11px)] z-40 grid grid-cols-4 rounded-[14px] bg-oh-bar p-1 text-oh-on-bar shadow-[0_10px_30px_-8px_rgb(16_38_66/0.55),0_2px_6px_rgb(0_0_0/0.12)] transition-[transform,opacity] duration-300 ease-oh motion-reduce:transition-none md:hidden",
+          "fixed inset-x-3 bottom-[calc(var(--oh-tabbar-h,64px)+env(safe-area-inset-bottom)+11px)] z-40 grid grid-cols-5 rounded-[14px] bg-oh-bar p-1 text-oh-on-bar shadow-[0_10px_30px_-8px_rgb(16_38_66/0.55),0_2px_6px_rgb(0_0_0/0.12)] transition-[transform,opacity] duration-300 ease-oh motion-reduce:transition-none md:hidden",
           visible ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-[calc(100%+24px)] opacity-0",
         )}
       >
-        <BarButton icon={<Search className="h-5 w-5" aria-hidden />} label="Buscar" onClick={onSearch} tabIndex={visible ? 0 : -1} />
+        <BarButton icon={<ArrowUp className="h-5 w-5" aria-hidden />} label="Arriba" onClick={onTop} tabIndex={visible ? 0 : -1} />
         <ActionMenu
           title="Ordenar por"
           items={sortOptions.map((option) => ({
@@ -85,6 +92,22 @@ export function CardsMobileBar({
         ) : (
           <span />
         )}
+        <ActionMenu
+          title="Vista"
+          items={viewOptions.map((option) => ({
+            label: option.label,
+            selected: option.value === viewValue,
+            onSelect: () => onViewChange(option.value),
+          }))}
+          trigger={
+            <BarButton
+              icon={<LayoutGrid className="h-5 w-5" aria-hidden />}
+              label="Vista"
+              dot={viewValue !== viewOptions[0]?.value}
+              tabIndex={visible ? 0 : -1}
+            />
+          }
+        />
         <BarButton
           icon={<SlidersHorizontal className="h-5 w-5" aria-hidden />}
           label="Filtros"

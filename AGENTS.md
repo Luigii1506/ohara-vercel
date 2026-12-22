@@ -1644,9 +1644,10 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
   agrupado (Lo más nuevo · Booster · Extra booster · Premium y promos · Mazos de inicio plegados), Color con muestras
   grandes y, con 2+, «Rojo o Azul / Rojo y Azul» (`colorsAll`: la carta trae TODOS; `?colorsAll=true` → `AND` en
   `buildWhere`/`buildDirectWhere`), Tipo y Rareza en cuadros, Costo como teclado 0–10 y Efecto con «Los más usados» + A–Z.
-  Elegido = borde marino + palomita; la hoja dice «Ver N cartas». **Al bajar** en /card-list (celular) se esconde todo
-  arriba (título, buscador y filtros) y flota abajo `CardsMobileBar` (marina, encima de las pestañas `--oh-tabbar-h`):
-  Buscar (sube y enfoca el buscador) · Ordenar · Mostrar · Filtros (abre el panel con TODOS los filtros); el botón de
+  Elegido = borde marino + palomita; la hoja dice «Ver N cartas». **Al bajar** en /card-list (celular) se esconde el título y
+  los filtros, pero el BUSCADOR se queda flotando arriba (dueño 2026-12-22), y flota abajo `CardsMobileBar` (marina, encima
+  de las pestañas `--oh-tabbar-h`): Arriba · Ordenar · Mostrar · Vista (Imágenes · Alternas · Descripción, la única forma
+  de cambiarla en celular) · Filtros (abre el panel con TODOS los filtros); el botón de
   subir (FAB) queda solo en escritorio.
 - **Filtros de cartas** (`components/oh/cardFilters.tsx`): `CardFiltersPanel` + `CardQuickFilters` + `useCardQuick` + `cardFilterChips` +
   `countCardFilters`/`clearCardFilters`. Lo usan /card-list, /proxies e /intercambios; lo propio de la página

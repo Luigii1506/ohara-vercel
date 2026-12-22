@@ -8,7 +8,7 @@ import {
   useEffect,
   useMemo,
 } from "react";
-import { ChevronUp, Layers, Printer, SearchX } from "lucide-react";
+import { ChevronUp, Printer, SearchX } from "lucide-react";
 import { CardWithCollectionData } from "@/types";
 import React from "react";
 import { generateProxySheetPdf } from "@/lib/print/generateProxySheetPdf";
@@ -48,8 +48,6 @@ import {
   CardFiltersPanel,
   CardQuickFilters,
   EmptyState,
-  FilterSection,
-  FilterToggle,
   PageBand,
   SearchFilterBar,
   Skeleton,
@@ -644,10 +642,9 @@ const ProxiesBuilder = ({
 
   // El orden tiene su botón (no es filtro); código, color y rareza van a la vista (`CardQuickFilters`).
   const activeChips: ActiveFilterChip[] = [
-    ...(showOnlyBaseCards ? [{ key: "base", label: "Solo cartas base", onRemove: () => setShowOnlyBaseCards(false) }] : []),
     ...cardFilterChips(filterValues, cardQuick),
   ];
-  const activeCount = countCardFilters(filterValues, cardQuick) + (showOnlyBaseCards ? 1 : 0);
+  const activeCount = countCardFilters(filterValues, cardQuick);
   const anyFilter = countCardFilters(filterValues) > 0 || showOnlyBaseCards;
   const isBusy = isFetching || isFetchingNextPage || isCounting;
 
@@ -700,6 +697,7 @@ const ProxiesBuilder = ({
                 filters={filterValues}
                 canClear={anyFilter}
                 onClearAll={clearFilters}
+                baseOnly={{ on: showOnlyBaseCards, onChange: setShowOnlyBaseCards }}
                 sort={
                   <SortButton
                     chip
@@ -994,21 +992,7 @@ const ProxiesBuilder = ({
         onOpenChange={setIsFilterDrawerOpen}
         filters={filterValues}
         totalResults={Number(totalResults ?? 0)}
-        extraCount={showOnlyBaseCards ? 1 : 0}
-        onClearExtra={() => setShowOnlyBaseCards(false)}
         quick={cardQuick}
-        before={
-          <>
-            <FilterSection icon={<Layers className="h-4 w-4" />} label="Mostrar">
-              <FilterToggle
-                checked={showOnlyBaseCards}
-                onChange={setShowOnlyBaseCards}
-                label="Solo cartas base"
-                hint="Esconde las alternas: solo la versión normal de cada carta"
-              />
-            </FilterSection>
-          </>
-        }
       />
 
       {/* Lista elegida (celular) */}

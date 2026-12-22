@@ -91,6 +91,7 @@ const ProxiesBuilder = ({
   const [proxies, setProxies] = useState<DeckCard[]>([]);
   const [search, setSearch] = useState("");
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
+  const [colorsAll, setColorsAll] = useState(false);
   const [selectedSets, setSelectedSets] = useState<string[]>([]);
   const [selectedRarities, setSelectedRarities] = useState<string[]>([]);
   const [selectedCosts, setSelectedCosts] = useState<string[]>([]);
@@ -156,6 +157,7 @@ const ProxiesBuilder = ({
       sets: selectedSets.length > 0 ? selectedSets : undefined,
       setCodes: selectedCodes.length > 0 ? selectedCodes : undefined,
       colors: selectedColors.length > 0 ? selectedColors : undefined,
+      colorsAll: colorsAll && selectedColors.length > 1 ? true : undefined,
       rarities: selectedRarities.length > 0 ? selectedRarities : undefined,
       categories:
         selectedCategories.length > 0 ? selectedCategories : undefined,
@@ -185,6 +187,7 @@ const ProxiesBuilder = ({
     selectedSets,
     selectedCodes,
     selectedColors,
+    colorsAll,
     selectedRarities,
     selectedCategories,
     selectedCosts,
@@ -289,6 +292,7 @@ const ProxiesBuilder = ({
 
   const clearFilters = () => {
     setSelectedColors([]);
+    setColorsAll(false);
     setSelectedRarities([]);
     setSelectedCategories([]);
     setSelectedCounter("");
@@ -577,6 +581,8 @@ const ProxiesBuilder = ({
   const filterValues: CardFilterValues = {
     selectedColors,
     setSelectedColors,
+    colorsAll,
+    setColorsAll,
     selectedRarities,
     setSelectedRarities,
     selectedCategories,
@@ -682,9 +688,9 @@ const ProxiesBuilder = ({
                 placeholder="Busca la carta que quieres imprimir"
                 count={activeCount}
                 onOpenFilters={() => setIsFilterDrawerOpen(true)}
+                filtersLabel="Más filtros"
                 sort={
                   <SortButton
-                    className="hidden md:inline-flex"
                     options={[{ value: "default", label: "Colección" }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
                     value={selectedSort || "default"}
                     defaultValue="default"
@@ -698,15 +704,7 @@ const ProxiesBuilder = ({
                 canClear={anyFilter}
                 onClearAll={clearFilters}
                 baseOnly={{ on: showOnlyBaseCards, onChange: setShowOnlyBaseCards }}
-                sort={
-                  <SortButton
-                    chip
-                    options={[{ value: "default", label: "Colección" }, ...sortOptions.map((o) => ({ value: o.value, label: o.label }))]}
-                    value={selectedSort || "default"}
-                    defaultValue="default"
-                    onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
-                  />
-                }
+                totalResults={!isCounting && typeof totalResults === "number" ? totalResults : undefined}
               />
               <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} hideClear />
             </div>

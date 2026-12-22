@@ -26,16 +26,19 @@ export const FILTER_INPUT =
 export function FiltersButton({
   count,
   onClick,
+  label = "Filtros",
   className,
 }: {
   count: number;
   onClick: () => void;
+  /** Escritorio: «Filtros» o «Más filtros» (cuando los importantes ya están a la vista). */
+  label?: string;
   className?: string;
 }) {
   return (
     <>
       <IconButton
-        aria-label={count > 0 ? `Filtros (${count})` : "Filtros"}
+        aria-label={count > 0 ? `${label} (${count})` : label}
         onClick={onClick}
         className={cn(
           "relative h-12 w-12 shrink-0 md:hidden",
@@ -56,7 +59,7 @@ export function FiltersButton({
         className={cn("hidden h-12 shrink-0 md:inline-flex", className)}
       >
         <SlidersHorizontal className="h-4 w-4" aria-hidden />
-        Filtros
+        {label}
         {count > 0 ? <span className="font-oh-mono text-xs tabular-nums opacity-80">{count}</span> : null}
       </Button>
     </>
@@ -142,6 +145,7 @@ export function FilterDropdown({
   summary,
   active,
   onClear,
+  applyLabel = "Listo",
   children,
   className,
 }: {
@@ -151,6 +155,8 @@ export function FilterDropdown({
   summary?: React.ReactNode;
   active: boolean;
   onClear?: () => void;
+  /** Botón de la hoja en celular: «Listo» o «Ver 240 cartas». */
+  applyLabel?: string;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -207,7 +213,7 @@ export function FilterDropdown({
           <div className="flex items-center justify-between gap-3">
             {clear ?? <span />}
             <Button onClick={() => setOpen(false)} className="px-6">
-              Listo
+              {applyLabel}
             </Button>
           </div>
         }
@@ -230,6 +236,7 @@ export function SearchFilterBar({
   onOpenFilters,
   debounceMs,
   sort,
+  filtersLabel,
   className,
 }: {
   value: string;
@@ -238,6 +245,8 @@ export function SearchFilterBar({
   count: number;
   onOpenFilters: () => void;
   debounceMs?: number;
+  /** «Más filtros» cuando los importantes ya están a la vista. */
+  filtersLabel?: string;
   /** `SortButton` de la página: va entre el buscador y «Filtros». */
   sort?: React.ReactNode;
   className?: string;
@@ -279,7 +288,7 @@ export function SearchFilterBar({
         wrapperClassName="min-w-0 flex-1"
       />
       {sort}
-      <FiltersButton count={count} onClick={onOpenFilters} />
+      <FiltersButton count={count} onClick={onOpenFilters} label={filtersLabel} />
     </form>
   );
 }

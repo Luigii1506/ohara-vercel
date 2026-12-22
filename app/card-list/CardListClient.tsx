@@ -85,6 +85,7 @@ import {
   type CardFilterValues,
 } from "@/components/oh/cardFilters";
 import { CardTile, versionTag } from "@/components/card-list/CardTile";
+import { CardsMobileBar } from "@/components/card-list/CardsMobileBar";
 import { standardStatus } from "@/lib/cards/legality";
 import CardPreviewDialog from "@/components/deckbuilder/CardPreviewDialog";
 import VirtualizedCardGrid from "@/components/VirtualizedCardGrid";
@@ -380,6 +381,8 @@ const CardListClient = ({
   const [selectedColors, setSelectedColors] = useState<string[]>(
     getArrayParam("colors", initialFilters.colors ?? [])
   );
+  // «Rojo y Azul» (la carta trae todos los colores elegidos) en vez de «Rojo o Azul».
+  const [colorsAll, setColorsAll] = useState<boolean>(initialFilters.colorsAll === true);
   const [selectedSets, setSelectedSets] = useState<string[]>(
     getArrayParam("sets", initialFilters.sets ?? [])
   );
@@ -453,6 +456,8 @@ const CardListClient = ({
     selectedSort === "price_high" || selectedSort === "price_low";
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  // Abierto desde la barra de abajo (celular, al bajar): el panel trae TODOS los filtros, también los de la fila.
+  const [panelFull, setPanelFull] = useState(false);
   const [showFab, setShowFab] = useState(false);
   // Título escondido al bajar (con margen para que no parpadee: se esconde pasando 80 px y vuelve casi arriba).
   const [titleHidden, setTitleHidden] = useState(false);
@@ -709,6 +714,7 @@ const CardListClient = ({
       sets: selectedSets.length > 0 ? selectedSets : undefined,
       setCodes: selectedCodes.length > 0 ? selectedCodes : undefined,
       colors: selectedColors.length > 0 ? selectedColors : undefined,
+      colorsAll: colorsAll && selectedColors.length > 1 ? true : undefined,
       rarities: selectedRarities.length > 0 ? selectedRarities : undefined,
       regulationMarks:
         selectedBlocks.length > 0
@@ -742,6 +748,7 @@ const CardListClient = ({
     selectedCodes,
     selectedSets,
     selectedColors,
+    colorsAll,
     selectedRarities,
     selectedBlocks,
     standardLegalOnly,
@@ -1247,6 +1254,7 @@ const CardListClient = ({
     viewSelected,
     search,
     selectedColors,
+    colorsAll,
     selectedSets,
     selectedRarities,
     selectedCosts,
@@ -1430,6 +1438,8 @@ const CardListClient = ({
   const cardFilterValues: CardFilterValues = {
     selectedColors,
     setSelectedColors,
+    colorsAll,
+    setColorsAll,
     selectedRarities,
     setSelectedRarities,
     selectedCategories,
@@ -1529,6 +1539,13 @@ const CardListClient = ({
           </div>
         </div>
         {/* Buscador + Filtros (como /lists y /proxies): igual en celular y escritorio; los filtros abren el MISMO panel. */}
+        {/* Celular: al bajar también se esconde (la barra de abajo trae Buscar · Ordenar · Mostrar · Filtros). */}
+        <div
+          className={`grid grid-cols-1 transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none md:grid-rows-[1fr] md:opacity-100 ${
+            titleHidden ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"
+          }`}
+        >
+        <div className={`min-h-0 ${titleHidden ? "overflow-hidden md:overflow-visible" : ""}`}>
         <div className="flex flex-col border-b border-oh-border px-4 pb-3 pt-4 md:px-8 md:pt-5">
           {/* Esta fila se queda siempre (también al bajar). Escritorio: buscador · ? · Ordenar · Filtros … vistas a la derecha.
               Celular (dueño 2026-12-21: «hermoso y sencillo»): solo buscador ancho + Filtros; «Ordenar» va primero en la fila
@@ -1558,9 +1575,15 @@ const CardListClient = ({
               value={selectedSort || "default"}
               defaultValue="default"
               onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
-              className="hidden md:inline-flex"
             />
-            <FiltersButton count={activeFilterCount} onClick={() => setIsModalOpen(true)} />
+            <FiltersButton
+              count={activeFilterCount}
+              onClick={() => {
+                setPanelFull(false);
+                setIsModalOpen(true);
+              }}
+              label="Más filtros"
+            />
             <OhSegmented
               ariaLabel={t("view.title")}
               className="ml-auto hidden shrink-0 md:inline-flex"
@@ -1578,18 +1601,12 @@ const CardListClient = ({
             canClear={anyFilter}
             onClearAll={clearEverything}
             baseOnly={{ on: showOnlyBaseCards, onChange: setShowOnlyBaseCards }}
-            sort={
-              <SortButton
-                chip
-                options={sortChoices}
-                value={selectedSort || "default"}
-                defaultValue="default"
-                onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
-              />
-            }
+            totalResults={!isCounting && typeof totalResults === "number" ? totalResults : undefined}
             className="mt-3"
           />
           <ActiveFilterChips chips={activeFilterChips} onClearAll={clearEverything} hideClear className="mt-3" />
+        </div>
+        </div>
         </div>
 
         <CardFiltersPanel
@@ -1611,7 +1628,7 @@ const CardListClient = ({
               </FilterSection>
             ) : null
           }
-          quick={cardQuick}
+          quick={panelFull ? undefined : cardQuick}
         />
 
         {/* Celular = hoja desde abajo; escritorio = diálogo al centro (ResponsiveModal, la pieza de toda la web). */}
@@ -1711,7 +1728,29 @@ const CardListClient = ({
               : ""
           }
         >
-          {showFab && <FAB onClick={handleScrollToTop} />}
+          {showFab && isDesktop && <FAB onClick={handleScrollToTop} />}
+          <CardsMobileBar
+            visible={titleHidden && !isDesktop}
+            onSearch={() => {
+              scrollContainerRef.current?.scrollTo({ top: 0 });
+              titleHiddenRef.current = false;
+              setTitleHidden(false);
+              // Enfocar en el mismo toque: iOS solo abre el teclado así (no desde un setTimeout).
+              mobileSearchRef.current?.focus();
+            }}
+            sortOptions={sortChoices}
+            sortValue={selectedSort || "default"}
+            sortDefault="default"
+            onSortChange={(value) => setSelectedSort(value === "default" ? "" : value)}
+            legal={{ on: standardLegalOnly, onChange: setStandardLegalOnly }}
+            baseOnly={{ on: showOnlyBaseCards, onChange: setShowOnlyBaseCards }}
+            filterCount={countCardFilters(cardFilterValues) - (standardLegalOnly ? 1 : 0)}
+            onOpenFilters={() => {
+              setPanelFull(true);
+              setIsModalOpen(true);
+            }}
+            totalResults={!isCounting && typeof totalResults === "number" ? totalResults : undefined}
+          />
 
           {!showInitialOverlay && filteredCards.length === 0 ? (
             <OhEmptyState

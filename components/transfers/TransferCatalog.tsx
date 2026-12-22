@@ -87,6 +87,7 @@ export default function TransferCatalog({
   const [selectedEffects, setSelectedEffects] = useState<string[]>([]);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
+  const [colorsAll, setColorsAll] = useState(false);
   const [selectedCounter, setSelectedCounter] = useState("");
   const [selectedTrigger, setSelectedTrigger] = useState("");
   const [selectedSort, setSelectedSort] = useState("");
@@ -107,6 +108,7 @@ export default function TransferCatalog({
       sets: selectedSets.length ? selectedSets : undefined,
       setCodes: selectedCodes.length ? selectedCodes : undefined,
       colors: selectedColors.length ? selectedColors : undefined,
+      colorsAll: colorsAll && selectedColors.length > 1 ? true : undefined,
       rarities: selectedRarities.length ? selectedRarities : undefined,
       categories: selectedCategories.length ? selectedCategories : undefined,
       excludeCategories: sortBy && !selectedCategories.length ? ["DON"] : undefined,
@@ -127,6 +129,7 @@ export default function TransferCatalog({
     selectedSets,
     selectedCodes,
     selectedColors,
+    colorsAll,
     selectedRarities,
     selectedCategories,
     selectedCosts,
@@ -182,6 +185,8 @@ export default function TransferCatalog({
   const filterValues: CardFilterValues = {
     selectedColors,
     setSelectedColors,
+    colorsAll,
+    setColorsAll,
     selectedRarities,
     setSelectedRarities,
     selectedCategories,
@@ -230,9 +235,9 @@ export default function TransferCatalog({
           placeholder="Busca por nombre, código o efecto…"
           count={activeCount}
           onOpenFilters={() => setFiltersOpen(true)}
+          filtersLabel="Más filtros"
           sort={
             <SortButton
-              className="hidden md:inline-flex"
               options={SORT_OPTIONS.map((option) => ({ value: option.value || "default", label: option.label }))}
               value={selectedSort || "default"}
               defaultValue="default"
@@ -245,15 +250,7 @@ export default function TransferCatalog({
           canClear={anyFilter}
           onClearAll={clearEverything}
           baseOnly={{ on: baseOnly, onChange: setBaseOnly }}
-          sort={
-            <SortButton
-              chip
-              options={SORT_OPTIONS.map((option) => ({ value: option.value || "default", label: option.label }))}
-              value={selectedSort || "default"}
-              defaultValue="default"
-              onChange={(value) => setSelectedSort(value === "default" ? "" : value)}
-            />
-          }
+          totalResults={typeof total === "number" ? total : undefined}
         />
         <ActiveFilterChips chips={activeChips} onClearAll={clearEverything} hideClear />
       </div>

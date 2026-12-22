@@ -13,6 +13,7 @@ import {
   Swords,
   Tag,
   Users,
+  X,
   Zap,
 } from "lucide-react";
 import {
@@ -32,8 +33,19 @@ import {
   typesOptions,
 } from "@/helpers/constants";
 import { getColors } from "@/helpers/functions";
-import { Button, Chip } from "@/components/oh/primitives";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/oh/primitives";
+import {
+  CategoryPicker,
+  CodePicker,
+  ColorPicker,
+  CostPad,
+  EffectPicker,
+  RarityPicker,
+  ShowOptions,
+  colorSummary,
+  showSummary,
+  type ShowToggle,
+} from "@/components/oh/cardFilterPickers";
 import {
   FilterChoice,
   FilterDropdown,
@@ -56,6 +68,9 @@ type Setter<T> = (value: T) => void;
 export type CardFilterValues = {
   selectedColors: string[];
   setSelectedColors: Setter<string[]>;
+  /** Con 2+ colores: «Rojo y Azul» (la carta trae todos) en vez de «Rojo o Azul». */
+  colorsAll?: boolean;
+  setColorsAll?: Setter<boolean>;
   selectedRarities: string[];
   setSelectedRarities: Setter<string[]>;
   selectedCategories: string[];
@@ -95,7 +110,6 @@ type Opt = { value: string; label: string };
 const shortLabel = (options: Opt[], prefix: RegExp) =>
   options.map((option) => ({ value: option.value, label: option.label.replace(prefix, ""), search: option.label }));
 
-const COST_SHORT = shortLabel(costOptions, /^Costo\s*/i);
 const POWER_SHORT = shortLabel(powerOptions, /^Poder\s*/i);
 const BLOCK_SHORT = shortLabel(blockOptions, /^Bloque\s*/i);
 
@@ -144,6 +158,7 @@ export function countCardFilters(
 
 export function clearCardFilters(f: CardFilterValues) {
   f.setSelectedColors([]);
+  f.setColorsAll?.(false);
   f.setSelectedRarities([]);
   f.setSelectedCategories([]);
   f.setSelectedCounter("");
@@ -234,41 +249,29 @@ export function CardFilterSections({
       {before}
       {quickHas(quick, "category") ? null : (
         <FilterSection icon={<Shapes className={ICON} />} label="Tipo de carta">
-          <FilterMultiChoice
-            options={categoryOptions}
-            selected={f.selectedCategories}
-            onChange={f.setSelectedCategories}
-            disabledValues={f.disabledTypes}
-          />
+          <CategoryPicker selected={f.selectedCategories} onChange={f.setSelectedCategories} disabled={f.disabledTypes} />
         </FilterSection>
   
       )}
       {quickHas(quick, "color") ? null : (
         <FilterSection icon={<Palette className={ICON} />} label="Color">
-          <FilterMultiChoice
-            options={colorOptions}
+          <ColorPicker
             selected={f.selectedColors}
             onChange={f.setSelectedColors}
-            disabledValues={f.disabledColors}
-            swatchOf={(value) => getColors(value)}
+            disabled={f.disabledColors}
+            matchAll={f.colorsAll}
+            onMatchAllChange={f.setColorsAll}
           />
-          </FilterSection>
+        </FilterSection>
       )}
       {quickHas(quick, "code") ? null : (
         <FilterSection icon={<Tag className={ICON} />} label="Código">
-          <FilterMultiChoice
-            options={setCodesOptions}
-            selected={f.selectedCodes}
-            onChange={f.setSelectedCodes}
-            searchable
-            searchPlaceholder="Buscar código…"
-            limit={12}
-          />
-          </FilterSection>
+          <CodePicker selected={f.selectedCodes} onChange={f.setSelectedCodes} />
+        </FilterSection>
       )}
       {quickHas(quick, "rarity") ? null : (
         <FilterSection icon={<Sparkles className={ICON} />} label="Rareza">
-          <FilterMultiChoice options={rarityOptions} selected={f.selectedRarities} onChange={f.setSelectedRarities} />
+          <RarityPicker selected={f.selectedRarities} onChange={f.setSelectedRarities} />
         </FilterSection>
       )}
       <FilterSection icon={<Layers className={ICON} />} label="Versión">
@@ -283,7 +286,7 @@ export function CardFilterSections({
       </FilterSection>
       {quickHas(quick, "cost") ? null : (
         <FilterSection icon={<Coins className={ICON} />} label="Costo">
-          <FilterMultiChoice options={COST_SHORT} selected={f.selectedCosts} onChange={f.setSelectedCosts} />
+          <CostPad selected={f.selectedCosts} onChange={f.setSelectedCosts} />
         </FilterSection>
   
       )}
@@ -306,12 +309,7 @@ export function CardFilterSections({
       </FilterSection>
       {quickHas(quick, "effect") ? null : (
         <FilterSection icon={<Eye className={ICON} />} label="Efectos">
-          <FilterMultiChoice
-            options={effectsOptions}
-            selected={f.selectedEffects}
-            onChange={f.setSelectedEffects}
-            limit={10}
-          />
+          <EffectPicker selected={f.selectedEffects} onChange={f.setSelectedEffects} />
         </FilterSection>
   
       )}
@@ -357,25 +355,26 @@ export function CardFilterSections({
 }
 
 /**
- * Lo más usado A LA VISTA, bajo el buscador. Los más importantes según el dueño (2026-12-21): Código, Color, Tipo,
- * Costo, Rareza y Efecto (Blocker, Rush, Banish, On Play, Trigger…); cada uno es un `FilterDropdown` (menú en
- * escritorio, hoja con «Listo» en celular). «Limpiar» (borra TODO, también lo del panel) sale cuando hay algo prendido:
- * en celular va PRIMERO para verse sin deslizar la fila; en escritorio, al final. Va con `useCardQuick()` para no
- * repetir esto en el panel, las pastillas ni el número de «Filtros».
+ * Lo más usado A LA VISTA, bajo el buscador (dueño 2026-12-21, diseño «A + Mostrar»): «Mostrar» (Solo legales · Solo
+ * cartas base) y los 6 importantes (Código, Color, Tipo, Costo, Rareza, Efecto), cada uno con su forma propia adentro
+ * (`cardFilterPickers`): menú en escritorio, hoja en celular con «Ver N cartas». Sin íconos en las pastillas (el espacio
+ * es para lo elegido). «Limpiar» (borra TODO, también lo del panel) sale cuando hay algo prendido: en celular es una ✕
+ * roja AL PRINCIPIO de la fila; en escritorio, texto al final. Va con `useCardQuick()` para no repetir esto en el
+ * panel, las pastillas ni el número de «Más filtros».
  */
 export function CardQuickFilters({
   filters: f,
   canClear,
   onClearAll,
-  sort,
   baseOnly,
+  totalResults,
   className,
 }: {
   filters: CardFilterValues;
-  /** «Solo cartas base» a la vista junto a «Solo legales» (dueño 2026-12-21): esconde las alternas. */
-  baseOnly?: { on: boolean; onChange: (next: boolean) => void };
-  /** Celular: «Ordenar» (`SortButton chip`) va primero en esta fila, así el buscador queda ancho arriba. */
-  sort?: React.ReactNode;
+  /** «Solo cartas base» dentro de «Mostrar», junto a «Solo legales»: esconde las alternas. */
+  baseOnly?: ShowToggle;
+  /** Para el botón de la hoja en celular: «Ver 240 cartas». */
+  totalResults?: number;
   /** ¿Hay algo filtrado (aquí o en el panel)? Prende «Limpiar». */
   canClear: boolean;
   onClearAll: () => void;
@@ -390,163 +389,120 @@ export function CardQuickFilters({
       ))}
     </span>
   );
+  const legal: ShowToggle | undefined = f.setStandardLegalOnly
+    ? { on: !!f.standardLegalOnly, onChange: f.setStandardLegalOnly }
+    : undefined;
+  const applyLabel =
+    typeof totalResults === "number"
+      ? `Ver ${totalResults.toLocaleString("es-MX")} ${totalResults === 1 ? "carta" : "cartas"}`
+      : "Listo";
+  const showText = showSummary(legal, baseOnly);
   return (
     // Celular: fila que se desliza, con la orilla derecha desvanecida (máscara, no color) para que se note que hay más.
     <div
       className={`-mx-4 flex items-center gap-2 overflow-x-auto pl-4 pr-10 scrollbar-hide [mask-image:linear-gradient(to_right,black_calc(100%-48px),transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:[mask-image:none] ${className ?? ""}`}
     >
-      {sort ? (
-        <div className="flex shrink-0 items-center gap-2 md:hidden">
-          {sort}
-          <span aria-hidden className="h-6 w-px bg-oh-border" />
-        </div>
+      {canClear ? (
+        <button
+          type="button"
+          onClick={onClearAll}
+          aria-label="Limpiar todos los filtros"
+          title="Limpiar todos los filtros"
+          className="oh-press oh-fade flex h-10 w-10 shrink-0 items-center justify-center rounded-oh-control border border-oh-live/30 bg-oh-live-soft text-oh-live outline-none focus-visible:ring-2 focus-visible:ring-oh-gold md:hidden"
+        >
+          <X className="h-[18px] w-[18px]" strokeWidth={2.5} aria-hidden />
+        </button>
       ) : null}
-      {f.setStandardLegalOnly ? (
-        <ToggleChip
-          on={!!f.standardLegalOnly}
-          onChange={f.setStandardLegalOnly}
-          icon={<ShieldCheck className={ICON} aria-hidden />}
-          label="Solo legales"
-          title="Solo las que se juegan en Standard"
-        />
-      ) : null}
-      {baseOnly ? (
-        <ToggleChip
-          on={baseOnly.on}
-          onChange={baseOnly.onChange}
-          icon={<Layers className={ICON} aria-hidden />}
-          label="Solo cartas base"
-          title="Esconde las alternas: solo la versión normal de cada carta"
-        />
+      {legal || baseOnly ? (
+        <FilterDropdown
+          label="Mostrar"
+          summary={showText}
+          active={!!showText}
+          onClear={() => {
+            legal?.onChange(false);
+            baseOnly?.onChange(false);
+          }}
+          applyLabel={applyLabel}
+        >
+          <ShowOptions legal={legal} baseOnly={baseOnly} />
+        </FilterDropdown>
       ) : null}
       <FilterDropdown
         label="Código"
-        icon={<Tag className={ICON} aria-hidden />}
         summary={summary(setCodesOptions, f.selectedCodes)}
         active={f.selectedCodes.length > 0}
         onClear={() => f.setSelectedCodes([])}
+        applyLabel={applyLabel}
       >
-        <FilterMultiChoice
-          options={setCodesOptions}
-          selected={f.selectedCodes}
-          onChange={f.setSelectedCodes}
-          searchable
-          searchPlaceholder="Buscar código (OP01, EB02…)"
-        />
+        <CodePicker selected={f.selectedCodes} onChange={f.setSelectedCodes} />
       </FilterDropdown>
       <FilterDropdown
         label="Color"
-        icon={f.selectedColors.length > 0 ? swatches(f.selectedColors) : <Palette className={ICON} aria-hidden />}
-        summary={summary(colorOptions, f.selectedColors)}
+        icon={f.selectedColors.length > 0 ? swatches(f.selectedColors) : undefined}
+        summary={colorSummary(f.selectedColors, f.colorsAll)}
         active={f.selectedColors.length > 0}
-        onClear={() => f.setSelectedColors([])}
+        onClear={() => {
+          f.setSelectedColors([]);
+          f.setColorsAll?.(false);
+        }}
+        applyLabel={applyLabel}
       >
-        <FilterMultiChoice
-          options={colorOptions}
+        <ColorPicker
           selected={f.selectedColors}
           onChange={f.setSelectedColors}
-          disabledValues={f.disabledColors}
-          swatchOf={(value) => getColors(value)}
+          disabled={f.disabledColors}
+          matchAll={f.colorsAll}
+          onMatchAllChange={f.setColorsAll}
         />
       </FilterDropdown>
       <FilterDropdown
         label="Tipo"
-        icon={<Shapes className={ICON} aria-hidden />}
         summary={summary(categoryOptions, f.selectedCategories)}
         active={f.selectedCategories.length > 0}
         onClear={() => f.setSelectedCategories([])}
+        applyLabel={applyLabel}
       >
-        <FilterMultiChoice
-          options={categoryOptions}
-          selected={f.selectedCategories}
-          onChange={f.setSelectedCategories}
-          disabledValues={f.disabledTypes}
-        />
+        <CategoryPicker selected={f.selectedCategories} onChange={f.setSelectedCategories} disabled={f.disabledTypes} />
       </FilterDropdown>
       <FilterDropdown
         label="Costo"
-        icon={<Coins className={ICON} aria-hidden />}
         summary={summary(costOptions, f.selectedCosts)}
         active={f.selectedCosts.length > 0}
         onClear={() => f.setSelectedCosts([])}
+        applyLabel={applyLabel}
       >
-        <FilterMultiChoice options={COST_SHORT} selected={f.selectedCosts} onChange={f.setSelectedCosts} />
+        <CostPad selected={f.selectedCosts} onChange={f.setSelectedCosts} />
       </FilterDropdown>
       <FilterDropdown
         label="Rareza"
-        icon={<Sparkles className={ICON} aria-hidden />}
         summary={summary(rarityOptions, f.selectedRarities)}
         active={f.selectedRarities.length > 0}
         onClear={() => f.setSelectedRarities([])}
+        applyLabel={applyLabel}
       >
-        <FilterMultiChoice options={rarityOptions} selected={f.selectedRarities} onChange={f.setSelectedRarities} />
+        <RarityPicker selected={f.selectedRarities} onChange={f.setSelectedRarities} />
       </FilterDropdown>
       <FilterDropdown
         label="Efecto"
-        icon={<Eye className={ICON} aria-hidden />}
         summary={summary(EFFECT_KEYWORDS, f.selectedEffects)}
         active={f.selectedEffects.length > 0}
         onClear={() => f.setSelectedEffects([])}
+        applyLabel={applyLabel}
       >
-        <FilterMultiChoice
-          options={EFFECT_KEYWORDS}
-          selected={f.selectedEffects}
-          onChange={f.setSelectedEffects}
-          searchable
-          searchPlaceholder="Buscar efecto (Blocker, Rush…)"
-        />
+        <EffectPicker selected={f.selectedEffects} onChange={f.setSelectedEffects} />
       </FilterDropdown>
       {canClear ? (
         <Button
           variant="ghost"
           size="sm"
           onClick={onClearAll}
-          className="order-first h-10 shrink-0 text-oh-live hover:bg-oh-live-soft md:order-none"
+          className="hidden h-10 shrink-0 text-oh-live hover:bg-oh-live-soft md:inline-flex"
         >
           <FilterX className="h-4 w-4" aria-hidden />
           Limpiar
         </Button>
       ) : null}
     </div>
-  );
-}
-
-/**
- * Interruptor a la vista: «Solo legales» (dueño 2026-12-21: «un filtro que podamos hacer toggle»; apagado = todas, y
- * las que no se juegan salen marcadas) y «Solo cartas base» (esconde las alternas).
- */
-function ToggleChip({
-  on,
-  onChange,
-  icon,
-  label,
-  title,
-}: {
-  on: boolean;
-  onChange: (next: boolean) => void;
-  icon: React.ReactNode;
-  label: string;
-  title: string;
-}) {
-  return (
-    <Chip active={on} role="switch" aria-checked={on} onClick={() => onChange(!on)} title={title}>
-      {icon}
-      {label}
-      <span
-        aria-hidden
-        className={cn(
-          "relative ml-0.5 inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors duration-200",
-          on ? "bg-oh-gold" : "bg-oh-border-strong",
-        )}
-      >
-        <span
-          className={cn(
-            "absolute left-0.5 h-3.5 w-3.5 rounded-full bg-white shadow-[0_1px_2px_rgb(0_0_0/0.3)] transition-transform duration-200 ease-oh",
-            on && "translate-x-3.5",
-          )}
-        />
-      </span>
-    </Chip>
   );
 }
 
@@ -590,6 +546,7 @@ export function CardFiltersPanel({
     <FilterPanel
       open={open}
       onOpenChange={onOpenChange}
+      title={quick?.quick ? "Más filtros" : "Filtros"}
       canClear={count > 0}
       onClear={() => {
         clearCardFilters(filters);

@@ -186,6 +186,9 @@ const buildQueryString = (
   if (filters.baseOnly) {
     searchParams.set("baseOnly", "true");
   }
+  if (filters.colorsAll && (filters.colors?.length ?? 0) > 1) {
+    searchParams.set("colorsAll", "true");
+  }
 
   if ("limit" in params) {
     searchParams.set("includeRelations", "true");
@@ -288,6 +291,9 @@ const buildFullQueryString = (params: FetchAllCardsClientParams): string => {
   }
   if (filters.baseOnly) {
     searchParams.set("baseOnly", "true");
+  }
+  if (filters.colorsAll && (filters.colors?.length ?? 0) > 1) {
+    searchParams.set("colorsAll", "true");
   }
 
   return searchParams.toString();

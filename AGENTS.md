@@ -464,7 +464,7 @@ los puntos de Ohara «como BBVA». Estilo de /tienda (portada marina, tarjeta «
   «Tus canjes» en /canje: Preparando · Empacado · Enviado (+ guía) · Cancelado.
 - **Studio → Berries** (`/studio/berries`, `components/berries/BerriesStudioClient.tsx`, `/api/admin/berries`): **Canjes**
   (chips por etapa; «Cancelar» con razón = `refund:<id>` +costo y regresa la existencia; no si ya se envió) · **Premios**
-  (crear, editar se guarda solo, prender/apagar, borrar solo si nadie lo canjeó) · **Saldos** (totales, «Berries de la semana» = lunes a hoy vs semana pasada por tipo, personas y canjeados (`berryWeek`), quién tiene más,
+  (crear, editar se guarda solo, prender/apagar, borrar solo si nadie lo canjeó) · **Saldos** (totales, «Berries de la semana» = lunes a hoy vs semana pasada por tipo, personas y canjeados (`berryWeek`), tabla por persona: Hoy · En camino (desde cuándo) · Al cerrar el domingo · Total = hoy + en camino (`berryBalances`; también sale quien solo tiene en camino),
   «Dar o quitar» con razón = `adjust:<uuid>`, la razón la ve el cliente). Una devolución no cuenta como «dado». **Vincular**
   (`/studio/berries/vincular`, dueño 2026-12-21: «aceptarles como admin sin que tengan que esperar al live»): pedidos de
   /perfil (cuenta de Ohara con nombre y correo → @ de Palmstreet, «otras N cuentas también la piden»); «Aceptar» =
@@ -1669,6 +1669,11 @@ UNA pieza por cosa, todas en `components/oh`; nada de versiones propias por pág
 - **Pastillas** `Chip` (con `count`), **pestañas** `Segmented` (`ShopTabs` ya lo usa), **cifras** `StatCard`
   (`ShopStat` y el `Stat` de Cameos lo usan), buscador `SearchField` (`DropdownSearch` lo usa: busca al dejar de
   escribir, sin botón «Buscar»).
+
+### Cajones (BaseDrawer) dentro de Studio
+
+`components/ui/BaseDrawer.tsx` usa los tokens st-* dentro de `[data-studio]` (fondo, borde, letra): con los de la web pública
+salía blanco con letra clara en Noche (dueño 2026-12-22). Vale para todos los cajones de Studio (historial de Berries, VIP, unir…).
 
 ### Error tras un deploy
 

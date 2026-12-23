@@ -1502,6 +1502,39 @@ input[type="number"] {
     animation-duration: 0.46s;
     animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
+  /* Berries por reclamar (components/oh/shell/PendingRewards.tsx): punto dorado que late 3 veces y se queda quieto. */
+  .oh-reward-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 9999px;
+    background: rgb(var(--oh-gold));
+    animation: oh-reward-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .oh-reward-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: rgb(var(--oh-gold));
+    animation: oh-reward-ping 2.2s cubic-bezier(0, 0, 0.2, 1) 0.5s 3 both;
+  }
+  @keyframes oh-reward-in {
+    from { transform: scale(0); }
+    to { transform: none; }
+  }
+  @keyframes oh-reward-ping {
+    0% { transform: scale(1); opacity: 0.75; }
+    70%, 100% { transform: scale(2.6); opacity: 0; }
+  }
+  /* /perfil: lo que ya puedes reclamar brilla suave en dorado hasta que lo reclames. */
+  .oh-claim-glow {
+    border-color: rgb(var(--oh-gold) / 0.6) !important;
+    animation: oh-claim-glow 2.8s ease-in-out infinite;
+  }
+  @keyframes oh-claim-glow {
+    0%, 100% { box-shadow: 0 0 0 2px rgb(var(--oh-gold) / 0.55), 0 10px 26px -16px rgb(var(--oh-gold) / 0.75); }
+    50% { box-shadow: 0 0 0 5px rgb(var(--oh-gold) / 0.22), 0 14px 34px -14px rgb(var(--oh-gold) / 0.9); }
+  }
   @keyframes oh-pulse {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.35; }
@@ -1509,6 +1542,7 @@ input[type="number"] {
   @media (prefers-reduced-motion: reduce) {
     .oh-rise, .oh-fade, .oh-sheet, .oh-dialog, .oh-panel, .oh-overlay, .oh-live-dot, .oh-skeleton, .oh-reveal, .oh-bump,
     .oh-star-pop,
+    .oh-reward-dot, .oh-reward-dot::after, .oh-claim-glow,
     .oh-sheet[data-state], .oh-dialog[data-state], .oh-panel[data-state], .oh-overlay[data-state] {
       animation: none !important;
     }

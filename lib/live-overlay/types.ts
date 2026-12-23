@@ -139,6 +139,8 @@ export const LIVE_OVERLAY_SCENE_TYPES = [
   "hit",
   // Ruleta (Juegos → Ruleta): props = estado de lib/live-overlay/roulette.ts, visible = en pantalla.
   "roulette",
+  // Carrusel de fotos con @usuario en una esquina (Efectos; lib/live-overlay/gallery.ts).
+  "gallery",
 ] as const;
 
 export type LiveOverlaySceneType = (typeof LIVE_OVERLAY_SCENE_TYPES)[number];

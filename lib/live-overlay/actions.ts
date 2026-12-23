@@ -90,6 +90,7 @@ import {
   shuffleRouletteOptions,
   spinRoulette,
 } from "@/lib/live-overlay/rouletteServer";
+import { GalleryError, setGalleryItems, setGallerySettings, setGalleryVisible, showGalleryItem } from "@/lib/live-overlay/galleryServer";
 import { createEmptyBracket, inferClipKind } from "@/lib/live-overlay/types";
 import { broadcastLiveOverlayState } from "@/lib/live-overlay/broadcast";
 import {
@@ -337,6 +338,11 @@ export type OverlayAction =
   | { action: "roulette_restore"; token: string }
   | { action: "roulette_clear_history"; token: string }
   | { action: "roulette_reset"; token: string }
+  // Carrusel de fotos (lib/live-overlay/galleryServer.ts).
+  | { action: "gallery_visible"; token: string; visible: boolean | "toggle" }
+  | { action: "gallery_settings"; token: string; settings: Record<string, unknown> }
+  | { action: "gallery_items"; token: string; items: unknown }
+  | { action: "gallery_show"; token: string; itemId: string }
   // «Adivina la palabra» (lib/live-stream/wordGame.ts).
   | { action: "word_active"; token: string; active: boolean | "toggle" }
   | { action: "word_settings"; token: string; settings: Record<string, unknown> }
@@ -357,7 +363,7 @@ export type OverlayAction =
 const sanitizeSceneType = (value: unknown): LiveOverlaySceneType | null => {
   const normalized = String(value ?? "").trim() as LiveOverlaySceneType;
   // La ruleta tiene sus acciones (roulette_*): trigger_scene le borraría las opciones.
-  if (normalized === "roulette") return null;
+  if (normalized === "roulette" || normalized === "gallery") return null;
   return LIVE_OVERLAY_SCENE_TYPES.includes(normalized) ? normalized : null;
 };
 
@@ -468,7 +474,7 @@ export async function executeLiveOverlayAction(
     if (error instanceof LiveOverlayCounterError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
-    if (error instanceof ColorBreakError || error instanceof DuelError || error instanceof WordGameError || error instanceof RouletteError) {
+    if (error instanceof ColorBreakError || error instanceof DuelError || error instanceof WordGameError || error instanceof RouletteError || error instanceof GalleryError) {
       return NextResponse.json({ error: error.message }, { status: error.status });
     }
     throw error;
@@ -892,6 +898,18 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
       break;
     case "roulette_reset":
       nextState = await resetRoulette(overlayToken);
+      break;
+    case "gallery_visible":
+      nextState = await setGalleryVisible(overlayToken, body.visible === "toggle" ? "toggle" : body.visible === true);
+      break;
+    case "gallery_settings":
+      nextState = await setGallerySettings(overlayToken, body.settings ?? {});
+      break;
+    case "gallery_items":
+      nextState = await setGalleryItems(overlayToken, body.items);
+      break;
+    case "gallery_show":
+      nextState = await showGalleryItem(overlayToken, body.itemId);
       break;
     case "word_active":
     case "word_settings":

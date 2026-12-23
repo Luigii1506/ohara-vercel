@@ -40,6 +40,7 @@ import ColorBreakStage, { COLOR_BREAK_CENTER } from "@/components/live-overlay/s
 import { DUEL_BAR_H, DuelBar, DuelSplash } from "@/components/live-overlay/scenes/Duel";
 import { WORD_BAR_H, WORD_BOARD_W, WordGameBar, WordGameSplash, WordLeaderboard } from "@/components/live-overlay/scenes/WordGame";
 import RouletteScene from "@/components/live-overlay/scenes/Roulette";
+import GalleryScene from "@/components/live-overlay/scenes/Gallery";
 import MysteryReveal, { MYSTERY_BOARD_H, MysteryBoardStrip, useMysteryPlaying } from "@/components/live-overlay/scenes/MysteryReveal";
 import { MYSTERY_SHOWCASE_H, MysteryShowcase, MysteryVideoLayer } from "@/components/live-overlay/scenes/MysteryExtras";
 import { noteServerTime, overlayNow } from "@/lib/live-overlay/clock";
@@ -1696,6 +1697,9 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
 
         {/* Adivina la palabra: ¡A adivinar!, quién la atinó, nadie la sacó y el podio final */}
         {wordGame?.active ? <WordGameSplash game={wordGame} className={hudFont.className} onPlaying={setWordSplash} /> : null}
+
+        {/* Carrusel de fotos con @usuario en la esquina que diga el dueño (Efectos → Carrusel de fotos) */}
+        <GalleryScene scenes={state.scenes} className={hudFont.className} />
 
         {/* Ruleta (Juegos → Ruleta): gira con la hora del servidor; Mystery, ¡HIT! y Ranking pasan por encima */}
         <RouletteScene

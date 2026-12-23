@@ -799,6 +799,15 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   rayos + confeti + fanfarria (7 s) y luego «Salió: X» abajo. «Quitar la que salga» (la ganadora deja la lista; «Regresar
   todas») y «Ocultar sola al terminar». «Reiniciar» (`roulette_reset`) la deja neutral: sin resultado ni ganadora brillando, derecha; las
   opciones, las quitadas y el historial se quedan. Acciones `roulette_visible|settings|options|paste|shuffle|spin|restore|clear_history|reset`.
+- **Carrusel de fotos** (dueño 2026-12-22; `lib/live-overlay/gallery.ts` puro + `lib/live-overlay/galleryServer.ts`; panel
+  `components/live-overlay/GalleryPanel.tsx` al final de Live Desk → Efectos; overlay `components/live-overlay/scenes/Gallery.tsx`).
+  Fotos con el @ de quien sale en una ESQUINA (arriba/abajo, izq./der.) que NO respeta la zona segura (decisión del dueño):
+  separación de lado y de arriba/abajo (0–400 px), tamaño 120–480 px (Chica/Mediana/Grande/Enorme), forma Cuadrada/Vertical/
+  Horizontal, cambia cada 4–20 s, @ opcional. Hasta 40; «Subir fotos» las achica en el navegador (1080 px, WebP) y las sube a
+  R2 `overlay-images/` con el link firmado del overlay (en localhost no: pegar link); también link https. Sin columna nueva:
+  escena `gallery` de `scenes` (como la ruleta; `clear_scenes` solo la oculta). Qué foto toca = hora del servidor (`startedAt`
+  + intervalo): pasar de foto no escribe nada; «Mostrar esta» mueve `startedAt`; reordenar/editar deja la que se ve. Tarjeta
+  sticker con fundido + zoom lento, barrita de progreso y etiqueta «@usuario». Acciones `gallery_visible|settings|items|show`.
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para

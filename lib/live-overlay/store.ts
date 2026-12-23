@@ -875,12 +875,12 @@ export const removeLiveOverlayScene = (token: string, id: string) =>
     scenes: state.scenes.filter((s) => s.id !== id),
   }));
 
-/** Limpia todo el stack de escenas (la ruleta solo se oculta: sus opciones se quedan). */
+/** Limpia todo el stack de escenas (la ruleta y el carrusel solo se ocultan: sus opciones y fotos se quedan). */
 export const clearLiveOverlayScenes = (token: string) =>
   updateState(token, (state) => ({
     currentCard: state.currentCard,
     counters: state.counters,
-    scenes: state.scenes.filter((s) => s.type === "roulette").map((s) => ({ ...s, visible: false })),
+    scenes: state.scenes.filter((s) => s.type === "roulette" || s.type === "gallery").map((s) => ({ ...s, visible: false })),
   }));
 
 /**

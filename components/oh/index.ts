@@ -8,3 +8,4 @@ export { ThemeProvider, useTheme, THEME_SCRIPT, type ThemePref, type ThemeMode }
 export * from "@/components/oh/PageBand";
 export * from "@/components/oh/PageSheet";
 export * from "@/components/oh/cardFilters";
+export { animateLayout } from "@/components/oh/layoutTransition";

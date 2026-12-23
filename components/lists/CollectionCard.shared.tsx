@@ -1,6 +1,7 @@
 "use client";
 
-import { Eye, FolderOpen, Globe, Lock, LogOut, Pencil, Plus, Share2, Trash2, UserPlus } from "lucide-react";
+import { useState } from "react";
+import { Eye, FolderOpen, Globe, Lock, LogOut, Pencil, Plus, Share2, Star, Trash2, UserPlus } from "lucide-react";
 import type { ActionItem } from "@/components/oh";
 import { cn } from "@/lib/utils";
 import type { UserList } from "@/types";
@@ -28,6 +29,72 @@ export interface CollectionCardProps {
   formatCurrency: (value: number, currency?: string | null, listForCurrency?: UserList | null) => string;
   /** Posición en la lista: entrada escalonada (oh-rise). */
   index?: number;
+  /** ★ Marcar / quitar de favoritas (salen primero). */
+  onToggleFavorite?: (list: UserList) => void;
+}
+
+/** Nombre único para View Transitions: la tarjeta «vuela» a su lugar nuevo al marcarla favorita. */
+export const folderTransitionName = (id: number) => `oh-folder-${id}`;
+
+/**
+ * ★ de la carpeta. Al marcarla: la estrella se llena con un brinco y suelta chispas doradas (solo al tocarla, nunca al
+ * cargar la página). Con «reducir movimiento» solo cambia.
+ */
+export function FavoriteStar({
+  active,
+  name,
+  onToggle,
+  size = "md",
+  className,
+}: {
+  active: boolean;
+  name: string;
+  onToggle: () => void;
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  const { tx } = useI18n();
+  const [burst, setBurst] = useState(0);
+  const label = active
+    ? tx(`Quitar «${name}» de favoritas`, `Remove “${name}” from favorites`)
+    : tx(`Marcar «${name}» como favorita`, `Mark “${name}” as favorite`);
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      aria-label={label}
+      title={active ? tx("Quitar de favoritas", "Remove from favorites") : tx("Marcar como favorita", "Mark as favorite")}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (!active) setBurst((value) => value + 1);
+        onToggle();
+      }}
+      className={cn(
+        "oh-press relative flex shrink-0 items-center justify-center rounded-oh-control outline-none transition-colors focus-visible:ring-2 focus-visible:ring-oh-gold",
+        size === "md" ? "h-11 w-11" : "h-9 w-9",
+        active ? "text-oh-gold" : "text-oh-faint hover:bg-oh-muted hover:text-oh-gold-ink",
+        className,
+      )}
+    >
+      <Star
+        key={active ? `on-${burst}` : "off"}
+        aria-hidden
+        strokeWidth={active ? 1.6 : 2}
+        className={cn(
+          "h-5 w-5 transition-transform duration-200",
+          active && "fill-current drop-shadow-[0_1px_2px_rgb(var(--oh-gold)/0.45)]",
+          active && burst > 0 && "oh-star-pop",
+        )}
+      />
+      {active && burst > 0 ? (
+        <span key={burst} aria-hidden className="oh-star-burst pointer-events-none absolute inset-0">
+          {Array.from({ length: 8 }, (_, i) => (
+            <i key={i} style={{ "--a": `${i * 45 + 22}deg` } as React.CSSProperties} />
+          ))}
+        </span>
+      ) : null}
+    </button>
+  );
 }
 
 export function useCollectionCardModel(props: CollectionCardProps) {

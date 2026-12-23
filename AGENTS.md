@@ -328,6 +328,13 @@ con `section` y `access` (mi permiso + el dueño) y las invitaciones sin contest
   «Compartir» en la carpeta y «Dar acceso» en el menú de la tarjeta). La persona acepta/rechaza arriba de `/lists`
   (`/api/lists/invites`) y la carpeta le sale con «de <dueño> · <permiso>». Pendiente = nada de acceso. Quitar/rechazar/salir
   borra la fila (`DELETE /api/lists/[id]/members?userId=N|self`). Máx. 30 por carpeta. La colección no se comparte.
+- **★ Favoritas** (dueño 2026-12-22): cada persona marca con la estrella las suyas o las compartidas y salen primero en su
+  pestaña (Mis carpetas, Venta, Master Set) con títulos «Favoritas · N» / «Las demás · N» (solo si hay de los dos).
+  `UserListFavorite` (userId+listId único; es de la persona, no de la carpeta), `isFavorite` en `GET /api/lists`,
+  `PUT /api/lists/[id]/favorite { favorite }` (solo carpetas de MI /lists). Cambia al instante y, si falla, regresa.
+  Animación: la estrella brinca y suelta chispas (`FavoriteStar`, solo al tocarla) y la tarjeta se desliza a su lugar
+  (`animateLayout` de `components/oh/layoutTransition.ts` = View Transitions; títulos y tarjetas en la MISMA cuadrícula
+  para no volver a montarse).
 - **Master Set** (`UserList.masterSetCode`, `isDeletable: false`): siempre existen; un set nuevo se crea solo al abrir
   `/lists` un ADMIN (`ensureMissingMasterSets`, para el dueño de las que ya hay). Cualquier ADMIN las ve (Lector si no son suyas).
 

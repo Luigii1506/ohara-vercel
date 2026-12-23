@@ -647,6 +647,7 @@ model User {
   buylistSessions    BuylistSession[]
   consignors         Consignor[]
   listMemberships    UserListMember[]    @relation("ListMemberUser")
+  listFavorites      UserListFavorite[]
   listInvitesSent    UserListMember[]    @relation("ListMemberInviter")
 }
 
@@ -759,6 +760,7 @@ model UserList {
   buylistResults   BuylistSession[]   @relation("BuylistResultList")
   claims           UserListClaim[]
   checkouts        UserListCheckout[]
+  favorites        UserListFavorite[]
 
   @@unique([userId, name])
   @@index([masterSetCode])
@@ -790,6 +792,20 @@ model UserListMember {
 
   @@unique([listId, userId])
   @@index([userId, status])
+}
+
+/// Carpeta favorita (dueño 2026-12-22): cada persona marca con ★ las suyas o las que le compartieron y salen primero
+/// en su pestaña de /lists. Es de la persona, no de la carpeta (otro con acceso no ve mis favoritas).
+model UserListFavorite {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  listId    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  list      UserList @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listId])
+  @@index([userId])
 }
 
 model UserListCard {

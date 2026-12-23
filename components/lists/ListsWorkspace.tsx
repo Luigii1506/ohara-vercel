@@ -13,6 +13,7 @@ import {
   Loader2,
   Lock,
   Share2,
+  Star,
   Trash2,
   Users,
   X,
@@ -30,6 +31,7 @@ import {
   PageBand,
   SortButton,
   Skeleton,
+  animateLayout,
 } from "@/components/oh";
 import { UserList, UserListCard } from "@/types";
 import { convertForListDisplay } from "@/lib/lists/currency";
@@ -294,7 +296,9 @@ export function ListsWorkspace({
       }
     });
 
-    return filtered;
+    // ★ Favoritas primero (en el mismo orden elegido).
+    const favorites = filtered.filter((list) => list.isFavorite);
+    return favorites.length ? [...favorites, ...filtered.filter((list) => !list.isFavorite)] : filtered;
   }, [
     lists,
     activeTab,
@@ -307,6 +311,30 @@ export function ListsWorkspace({
     selectedCardsRange,
     sortBy,
   ]);
+
+  const favoriteCount = useMemo(
+    () => filteredAndSortedLists.filter((list) => list.isFavorite).length,
+    [filteredAndSortedLists],
+  );
+
+  // ★ Marcar / quitar favorita: cambia al instante (la tarjeta se desliza a su lugar) y si el servidor falla, regresa.
+  const toggleFavorite = async (list: UserList) => {
+    const next = !list.isFavorite;
+    const apply = (value: boolean) =>
+      setLists((prev) => prev.map((item) => (item.id === list.id ? { ...item, isFavorite: value } : item)));
+    animateLayout(() => apply(next));
+    try {
+      const response = await fetch(`/api/lists/${list.id}/favorite`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ favorite: next }),
+      });
+      if (!response.ok) throw new Error(String(response.status));
+    } catch {
+      animateLayout(() => apply(!next));
+      toast.error(tx("No se pudo guardar. Inténtalo de nuevo.", "Couldn't save it. Try again."));
+    }
+  };
 
   const fetchLists = async () => {
     try {
@@ -619,10 +647,16 @@ export function ListsWorkspace({
             {/* Celular: lista de una columna. Escritorio: cuadrícula de 2–4. */}
             <div className="flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-5 lg:grid-cols-3 2xl:grid-cols-4">
               {filteredAndSortedLists.map((list, index) => (
+                <React.Fragment key={list.id}>
+                {/* Títulos solo si hay de los dos grupos. Van DENTRO de la misma cuadrícula: así la tarjeta no se
+                    vuelve a montar al cambiar de grupo y la animación la desliza. */}
+                {favoriteCount > 0 && favoriteCount < filteredAndSortedLists.length && (index === 0 || index === favoriteCount) ? (
+                  <FavoritesHeading favorites={index === 0} count={index === 0 ? favoriteCount : filteredAndSortedLists.length - favoriteCount} />
+                ) : null}
                 <CollectionCard
-                  key={list.id}
                   index={index}
                   list={list}
+                  onToggleFavorite={toggleFavorite}
                   onView={(value) => router.push(`/lists/${value.id}`)}
                   onAddCards={(value) => router.push(`/lists/${value.id}/add-cards`)}
                   onEdit={(value) => router.push(`/lists/${value.id}/edit`)}
@@ -657,6 +691,7 @@ export function ListsWorkspace({
                   }}
                   formatCurrency={formatCurrency}
                 />
+                </React.Fragment>
               ))}
             </div>
           </section>
@@ -973,5 +1008,20 @@ export function ListsWorkspace({
         )}
       </ResponsiveModal>
     </div>
+  );
+}
+
+/** «★ Favoritas · 3» / «Las demás · 12»: título de cada grupo de /lists (ocupa todo el ancho de la cuadrícula). */
+function FavoritesHeading({ favorites, count }: { favorites: boolean; count: number }) {
+  const { tx } = useI18n();
+  return (
+    <h2
+      className="col-span-full flex items-center gap-2 pt-1 text-[15px] font-semibold text-oh-heading first:pt-0 md:text-base"
+      style={{ viewTransitionName: favorites ? "oh-folders-fav" : "oh-folders-rest" } as React.CSSProperties}
+    >
+      {favorites ? <Star className="h-4 w-4 fill-oh-gold text-oh-gold" aria-hidden /> : null}
+      {favorites ? tx("Favoritas", "Favorites") : tx("Las demás", "Everything else")}
+      <span className="font-oh-mono text-sm font-medium tabular-nums text-oh-subtle">{count}</span>
+    </h2>
   );
 }

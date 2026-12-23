@@ -295,6 +295,8 @@ export interface UserList {
   masterSetCode?: string | null;
   /** Pestaña de /lists (GET /api/lists). */
   section?: "general" | "sale" | "master";
+  /** ★ Favorita de quien la ve: sale primero en su pestaña de /lists. */
+  isFavorite?: boolean;
   /** Mía o compartida conmigo (lib/lists/access.ts). */
   access?: {
     role: "OWNER" | "ADMIN" | "EDIT" | "SALES" | "VIEW";

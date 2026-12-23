@@ -1666,6 +1666,15 @@ export function CardComponent({ cardId }: Props) {
 }
 ```
 
+### Hora de la tienda: Tijuana (dueño 2026-12-22)
+
+«Todo pasa aquí en Tijuana»: días (diario de Berries, cumpleaños, «Tus compras»), semanas (ranking Rey/Yonko, Berries de la
+semana), fin de día de los VIP y TODAS las fechas/horas que se ven usan `SHOP_TZ = "America/Tijuana"` de
+`lib/time/shopZone.ts` (`shopDay`, `startOfShopDay`, `shopWeekStart`, `endOfShopDay`, `shopOffsetMs`). Antes era
+«America/Mexico_City» y todo cambiaba 2 h antes. Tijuana SÍ cambia de horario (UTC−8 invierno / UTC−7 verano): nunca un
+desfase fijo ni «semana = 7 × 24 h». Donde este archivo dice «hora de México» = hora de la tienda (Tijuana). Fechas fijas ya
+guardadas (`PURCHASES_SINCE`, `LIVES_SINCE`) son instantes y no cambian; el export de Palmstreet sigue en hora de Los Ángeles.
+
 ### Idioma de la página: inglés y español (dueño 2026-12-22)
 
 TODA la web pública va en los dos idiomas (Studio, /admin y el overlay siguen solo en español: solo los ve el dueño).

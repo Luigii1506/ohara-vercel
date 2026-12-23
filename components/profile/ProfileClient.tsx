@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -131,7 +132,7 @@ function CountUpValue({ value, active, format }: { value: number; active: boolea
   const n = useCountUp(active ? value : 0, 1100);
   return <>{format(n)}</>;
 }
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 
 const shortDate = (iso: string, locale = "es-MX") =>
   new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: TZ }).format(new Date(iso)).replace(".", "");

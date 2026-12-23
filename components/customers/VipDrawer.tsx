@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight, Crown, X } from "lucide-react";
@@ -29,7 +30,7 @@ export type VipItem = {
 export type VipAct = (payload: Record<string, unknown>, key: string) => Promise<boolean>;
 
 const untilLabel = (until: string) =>
-  new Date(until).toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" });
+  new Date(until).toLocaleDateString("es-MX", { day: "numeric", month: "short", timeZone: SHOP_TZ });
 
 export default function VipDrawer({
   open,

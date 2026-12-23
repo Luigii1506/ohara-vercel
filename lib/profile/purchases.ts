@@ -1,3 +1,4 @@
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import prisma from "@/lib/prisma";
 import type { Sale } from "@/lib/sales/center";
 import type { PalmstreetAccounts } from "@/lib/berries";
@@ -37,7 +38,7 @@ export type PurchaseHistory = {
   orders: number;
 };
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 const dayOf = (iso: string | Date) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 const norm = (s: string) => s.trim().replace(/\s+/g, " ");

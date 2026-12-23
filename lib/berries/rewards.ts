@@ -310,7 +310,7 @@ export type BerryWeek = {
  */
 export async function berryWeek(now = new Date()): Promise<BerryWeek> {
   const start = weekStartMx(now.getTime());
-  const prev = new Date(start.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const prev = weekStartMx(start.getTime() - 24 * 60 * 60 * 1000);
   const range = (from: Date, to: Date) => ({ createdAt: { gte: from, lt: to } });
   const [byKindNow, byKindPrev, peopleNow, peoplePrev] = await Promise.all([
     prisma.berryEntry.groupBy({ by: ["kind"], where: range(start, now), _sum: { amount: true } }),
@@ -348,7 +348,7 @@ export async function berryWeek(now = new Date()): Promise<BerryWeek> {
  */
 export async function berryBalances(limit = 300) {
   const now = new Date();
-  const weekEnd = new Date(weekStartMx(now.getTime()).getTime() + 7 * 24 * 60 * 60 * 1000);
+  const weekEnd = weekStartMx(weekStartMx(now.getTime()).getTime() + 8 * 24 * 60 * 60 * 1000);
   const sumBy = (where: Prisma.BerryEntryWhereInput) =>
     prisma.berryEntry.groupBy({ by: ["customerId"], where, _sum: { amount: true } });
   const [availableRows, pendingRows, releasingRows, totals, week] = await Promise.all([

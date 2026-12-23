@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { siblingKeys } from "@/lib/customers";
+import { endOfShopDay } from "@/lib/time/shopZone";
 
 /**
  * Clientes VIP del stream (suscriptores): sus órdenes se saltan la fila (ver
@@ -53,13 +54,13 @@ export const isVipActive = (vip: { until: Date | null }, now = Date.now()) =>
   !vip.until || now <= vip.until.getTime();
 
 /**
- * "YYYY-MM-DD" → final de ese día en hora de México (lo que dice Palmstreet:
+ * "YYYY-MM-DD" → final de ese día en la hora de la tienda (Tijuana; lo que dice Palmstreet:
  * "Access until Dec 28"). null si viene vacío o no es fecha.
  */
 export function parseVipUntil(value: unknown): Date | null {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value.trim())) return null;
-  const date = new Date(`${value.trim()}T23:59:59-06:00`);
-  return Number.isNaN(date.getTime()) ? null : date;
+  const date = endOfShopDay(value);
+  return date && !Number.isNaN(date.getTime()) ? date : null;
 }
 
 const vipListCache = new Map<string, { at: number; rows: LiveStreamVipRow[] }>();

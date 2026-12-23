@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useSession } from "next-auth/react";
 import {
@@ -54,7 +55,7 @@ import {
  * dos columnas (las que diste · las que te dieron) en escritorio.
  */
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 const dayLabel = (iso: string, locale = "es-MX") =>
   new Intl.DateTimeFormat(locale, { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(
     new Date(iso)

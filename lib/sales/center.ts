@@ -1,3 +1,4 @@
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import prisma from "@/lib/prisma";
 import { viewerKeyOf } from "@/lib/live-assistant/chat";
 import { packMysteryDraws } from "@/lib/live-stream/mystery";
@@ -128,7 +129,7 @@ const dispatchedAtOf = (history: unknown) => {
 };
 
 const liveLabel = (date: Date) =>
-  `Live ${new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" })
+  `Live ${new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: SHOP_TZ })
     .format(date)
     .replace(".", "")}`;
 

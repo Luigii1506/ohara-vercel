@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, AtSign, ChevronRight, FolderOpen, KeyRound, Layers, Loader2, Search, X, type LucideIcon } from "lucide-react";
@@ -29,7 +30,7 @@ import { useI18n } from "@/components/i18n/I18nProvider";
  * cartas en renglones; en escritorio la carpeta va a la izquierda y sus cartas en cuadrícula a la derecha.
  */
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 const KEY_STORAGE = "ohara-claim-key";
 const KEY_RE = /^[A-Za-z0-9_-]{20,100}$/;
 

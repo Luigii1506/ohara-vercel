@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Film, HelpCircle, Loader2, MessagesSquare, MoreHorizontal, Play, RefreshCw, ShieldCheck, Tv, Users } from "lucide-react";
@@ -66,7 +67,7 @@ function describe(report: RunReport): string[] {
 
 type Filter = "all" | "chat" | "video";
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 const monthFmt = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, month: "long", year: "numeric" });
 const dayNumFmt = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, day: "numeric" });
 const weekdayFmt = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, weekday: "short" });

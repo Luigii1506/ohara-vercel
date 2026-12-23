@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
@@ -657,7 +658,7 @@ function MysteryCard({ mystery }: { mystery: TiendaData["mystery"] }) {
 
 // ─── Ranking ──────────────────────────────────────────────────────────────
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 
 const weekLabel = (iso: string, lang: "es" | "en" = "es") => {
   const start = new Date(iso);

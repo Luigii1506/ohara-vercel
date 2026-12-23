@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Check, Coins, FolderOpen, Gift, Loader2, Package, PackageCheck, RefreshCw, Truck, Undo2 } from "lucide-react";
@@ -48,7 +49,7 @@ const PERIODS = [
   ["365", "1 año"],
 ] as const;
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 const shortDate = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: TZ }).format(new Date(iso)).replace(".", "");
 const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;

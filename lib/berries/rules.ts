@@ -1,3 +1,5 @@
+import { SHOP_TZ } from "@/lib/time/shopZone";
+
 /**
  * Berries (฿) = los puntos de Ohara (dueño 2026-12-21: «como BBVA»). Puro: lo usan el servidor y la página.
  *
@@ -54,7 +56,7 @@ export const purchaseBerries = (mxn: number, vip: boolean) =>
 /** Lo que valen en pesos (para «≈ $125 MXN»). */
 export const berriesToMxn = (berries: number) => Math.round(berries * BERRY_MXN * 100) / 100;
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 /** «2026-12-21» en hora de México. */
 export const mxDay = (date: Date) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);

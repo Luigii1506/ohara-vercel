@@ -1,3 +1,4 @@
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getUsdMxnRate } from "@/lib/fx/usdMxn";
@@ -150,7 +151,7 @@ export async function syncPurchaseBerries(customerId: number, sales: Sale[], vip
 // ─── Lives ────────────────────────────────────────────────────────────────
 
 const liveLabel = (date: Date) =>
-  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" }).format(date).replace(".", "");
+  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: SHOP_TZ }).format(date).replace(".", "");
 
 export type LiveStreak = {
   streak: number;

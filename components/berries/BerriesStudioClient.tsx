@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Coins, Gift, Link2, Package, Plus, RefreshCw, Trash2, X } from "lucide-react";
@@ -66,7 +67,7 @@ const BERRY_KIND_ES: Record<string, string> = {
 };
 const mxn = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
 const shortDate = (iso: string) =>
-  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" })
+  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: SHOP_TZ })
     .format(new Date(iso))
     .replace(".", "");
 
@@ -1213,18 +1214,18 @@ function BalancesView() {
 }
 
 const releaseLabel = (iso: string) =>
-  new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "America/Mexico_City" })
+  new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: SHOP_TZ })
     .format(new Date(iso))
     .replace(/\./g, "");
 
 /** El domingo en que termina la semana (`weekEnd` es el lunes 00:00 de México). */
 const sundayLabel = (weekEndIso: string) =>
-  new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "America/Mexico_City" })
+  new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: SHOP_TZ })
     .format(new Date(new Date(weekEndIso).getTime() - 60_000))
     .replace(/\./g, "");
 
 const weekLabel = (iso: string) =>
-  new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: "America/Mexico_City" })
+  new Intl.DateTimeFormat("es-MX", { weekday: "short", day: "numeric", month: "short", timeZone: SHOP_TZ })
     .format(new Date(iso))
     .replace(/\./g, "");
 

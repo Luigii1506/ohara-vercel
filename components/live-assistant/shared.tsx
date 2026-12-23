@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Check, Copy, Loader2, type LucideIcon } from "lucide-react";
 import { STUDIO_FOCUS, studioControlClass } from "@/components/studio/ui";
@@ -165,7 +166,7 @@ export function useBusy() {
 
 // ─── Fechas (hora de CDMX, como el stream) ─────────────────────────────────
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-MX", { timeZone: TZ, ...opts });
 const dayFmt = fmt({ weekday: "short", day: "numeric", month: "short" });
 const longDayFmt = fmt({ weekday: "long", day: "numeric", month: "long" });

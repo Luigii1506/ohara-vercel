@@ -1,8 +1,11 @@
 /**
- * La hora de la tienda (dueño 2026-12-22: «todo pasa aquí en Tijuana»; antes todo era hora del centro de México y
- * el diario, el ranking y los lives cambiaban 2 horas antes). UNA sola zona para todo: días, semanas y fechas que se
- * ven. Tijuana sí cambia de horario (como California): UTC−8 en invierno, UTC−7 en verano, así que NUNCA usar un
- * desfase fijo: siempre estas funciones.
+ * Dos relojes (dueño 2026-12-22):
+ *   · Lo PERSONAL va en la hora local de cada quien (su navegador manda su zona en `x-tz`, `lib/time/localZone.ts`):
+ *     el diario de Berries, «Tus compras» por día, las fechas y horas que ve. Usa `dayIn(fecha, zona)`.
+ *   · Lo que es UNO para todos (ranking Rey/Yonko, Berries de la semana, fin de día de un VIP, lo que no sabe de quién es
+ *     —un «hoy es mi cumple» del chat—) cierra con la hora de la tienda: `SHOP_TZ` (la del dueño, Tijuana). Antes todo
+ *     era hora del centro de México y cambiaba 2 h antes para el dueño.
+ * Tijuana sí cambia de horario (UTC−8 invierno / UTC−7 verano): NUNCA un desfase fijo ni «semana = 7 × 24 h».
  *
  * Puro (sin servidor): lo usan también los componentes.
  */
@@ -29,6 +32,32 @@ const partsFormatter = new Intl.DateTimeFormat("en-US", {
 
 /** «2026-12-21» en la hora de la tienda. */
 export const shopDay = (date: Date | number) => ymdFormatter.format(typeof date === "number" ? new Date(date) : date);
+
+/** ¿Es una zona IANA que este motor conoce? («America/Mexico_City», «Europe/Madrid»…) */
+export function isTimeZone(value: unknown): value is string {
+  if (typeof value !== "string" || !value || value.length > 64) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** La zona si es válida; si no, la de la tienda. */
+export const zoneOr = (value: unknown) => (isTimeZone(value) ? value : SHOP_TZ);
+
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+/** «2026-12-21» en la zona de esa persona (sin zona válida = hora de la tienda). */
+export function dayIn(date: Date | number | string, timeZone?: string | null): string {
+  const zone = zoneOr(timeZone);
+  let formatter = dayFormatters.get(zone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
+    dayFormatters.set(zone, formatter);
+  }
+  return formatter.format(new Date(date));
+}
 
 /** Cuánto va la hora de la tienda adelante de UTC en ese instante (negativo: −8 h en invierno). */
 export function shopOffsetMs(at: Date | number): number {

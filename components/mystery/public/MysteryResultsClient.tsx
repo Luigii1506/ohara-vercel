@@ -1,6 +1,6 @@
 "use client";
 
-import { SHOP_TZ } from "@/lib/time/shopZone";
+import { browserTimeZone } from "@/lib/time/localZone";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Check, ChevronDown, Crown, Flame, Gift, Layers, Loader2 } from "lucide-react";
 import type { MysteryResultBuyer, MysteryResultCard, MysteryResults } from "@/lib/live-stream/mysteryResults";
@@ -19,7 +19,8 @@ import { useI18n } from "@/components/i18n/I18nProvider";
  * Los hits llevan aro dorado + insignia; los valores van en mono oro.
  */
 
-const TZ = SHOP_TZ;
+// Hora local de cada quien: la fecha solo sale en la carta abierta (en el navegador).
+const TZ = browserTimeZone();
 /** Cartas por comprador antes de «Ver todas» (las de más valor primero). */
 const PREVIEW = 8;
 

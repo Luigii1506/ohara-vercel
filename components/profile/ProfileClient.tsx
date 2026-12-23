@@ -1,6 +1,6 @@
 "use client";
 
-import { SHOP_TZ } from "@/lib/time/shopZone";
+import { browserTimeZone, timeZoneHeaders } from "@/lib/time/localZone";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -132,7 +132,8 @@ function CountUpValue({ value, active, format }: { value: number; active: boolea
   const n = useCountUp(active ? value : 0, 1100);
   return <>{format(n)}</>;
 }
-const TZ = SHOP_TZ;
+// Las fechas se ven en la hora local de cada quien (solo se pintan en el navegador: los datos llegan por fetch).
+const TZ = browserTimeZone();
 
 const shortDate = (iso: string, locale = "es-MX") =>
   new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: TZ }).format(new Date(iso)).replace(".", "");
@@ -214,7 +215,7 @@ export default function ProfileClient() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch("/api/perfil", { cache: "no-store" });
+      const res = await fetch("/api/perfil", { cache: "no-store", headers: timeZoneHeaders() });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || tx("No pudimos cargar tu perfil", "We couldn’t load your profile"));
       const next = json.profile as MyProfile;

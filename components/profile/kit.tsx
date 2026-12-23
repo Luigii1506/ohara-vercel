@@ -1,12 +1,13 @@
 "use client";
 
+import { timeZoneHeaders } from "@/lib/time/localZone";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { formatBerries } from "@/lib/berries/rules";
 
 /** Piezas del perfil y de /canje: pedir a /api/perfil, cifra que sube y el festejo (confeti + «+N Berries»). */
 
 export async function post<T = Record<string, unknown>>(body: Record<string, unknown>): Promise<T> {
-  const res = await fetch("/api/perfil", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch("/api/perfil", { method: "POST", headers: { "Content-Type": "application/json", ...timeZoneHeaders() }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
     // El idioma de la página (lo pone I18nProvider en <html lang>): esta función no es un componente.

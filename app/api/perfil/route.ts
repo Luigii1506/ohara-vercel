@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { getMyProfile, setProfileAvatar } from "@/lib/profile";
+import { timeZoneOf } from "@/lib/time/requestZone";
 import { cancelLink, LinkError, previewLink, startLink, type WebUser } from "@/lib/profile/link";
 import { BerryError, claimAddress, claimDaily, claimLinkBonus, claimLiveBerries, palmstreetAccounts, primaryKeyOf } from "@/lib/berries";
 import prisma from "@/lib/prisma";
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
   const user = await webUser();
   if (!user) return unauthorized(lang);
   try {
-    return NextResponse.json({ profile: await getMyProfile(user) }, { headers: NO_STORE });
+    return NextResponse.json({ profile: await getMyProfile(user, timeZoneOf(request)) }, { headers: NO_STORE });
   } catch (error) {
     console.error("[perfil]", error);
     return NextResponse.json({ error: profileMessage(lang, "No pudimos cargar tu perfil") }, { status: 500, headers: NO_STORE });
@@ -98,12 +99,12 @@ export async function POST(request: NextRequest) {
         if (!linked) throw new BerryError("Primero vincula tu cuenta de Palmstreet.");
         const result =
           op === "daily"
-            ? await claimDaily(linked.customerId, linked.primary)
+            ? await claimDaily(linked.customerId, linked.primary, new Date(), timeZoneOf(request))
             : op === "address"
               ? await claimAddress(linked.customerId, linked.ps)
               : op === "link_bonus"
                 ? await claimLinkBonus(linked.customerId, linked.ps, linked.username)
-                : await claimLiveBerries(linked.customerId, linked.ps);
+                : await claimLiveBerries(linked.customerId, linked.ps, timeZoneOf(request));
         return NextResponse.json({ ok: true, ...result }, { headers: NO_STORE });
       }
       case "redeem": {

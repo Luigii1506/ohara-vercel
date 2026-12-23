@@ -40,6 +40,7 @@ import ColorBreakPanel from "@/components/live-overlay/ColorBreakPanel";
 import DuelPanel from "@/components/live-overlay/DuelPanel";
 import WordGamePanel from "@/components/live-overlay/WordGamePanel";
 import RoulettePanel from "@/components/live-overlay/RoulettePanel";
+import GalleryPanel from "@/components/live-overlay/GalleryPanel";
 import SandboxPanel from "@/components/live-overlay/SandboxPanel";
 import LiveCountersManager, {
   CountersMasterToggle,
@@ -1448,6 +1449,10 @@ export default function LiveDeskClient({
           </div>
         ) : null}
       </section>
+      {/* Carrusel de fotos con @usuario en una esquina (todo el ancho) */}
+      <div className="lg:col-span-2">
+        <GalleryPanel scenes={state.scenes} runAction={runAction} actionLoading={actionLoading} />
+      </div>
     </div>
   );
 

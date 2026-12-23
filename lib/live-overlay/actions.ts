@@ -82,6 +82,7 @@ import {
   RouletteError,
   clearRouletteHistory,
   pasteRouletteOptions,
+  resetRoulette,
   restoreRouletteOptions,
   setRouletteOptions,
   setRouletteSettings,
@@ -335,6 +336,7 @@ export type OverlayAction =
   | { action: "roulette_spin"; token: string }
   | { action: "roulette_restore"; token: string }
   | { action: "roulette_clear_history"; token: string }
+  | { action: "roulette_reset"; token: string }
   // «Adivina la palabra» (lib/live-stream/wordGame.ts).
   | { action: "word_active"; token: string; active: boolean | "toggle" }
   | { action: "word_settings"; token: string; settings: Record<string, unknown> }
@@ -887,6 +889,9 @@ async function runAction(overlayToken: string, body: OverlayAction): Promise<Nex
       break;
     case "roulette_clear_history":
       nextState = await clearRouletteHistory(overlayToken);
+      break;
+    case "roulette_reset":
+      nextState = await resetRoulette(overlayToken);
       break;
     case "word_active":
     case "word_settings":

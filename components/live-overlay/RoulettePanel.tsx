@@ -232,10 +232,21 @@ export default function RoulettePanel({
               </div>
             </div>
           </div>
-          <StudioButton variant="primary" size="lg" className="w-full max-w-[300px]" disabled={!canSpin || actionLoading === "roulette-spin"} onClick={spin}>
-            {actionLoading === "roulette-spin" || spinning ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-            {spinning ? "Girando…" : "Girar"}
-          </StudioButton>
+          <div className="flex w-full max-w-[300px] gap-2">
+            <StudioButton variant="primary" size="lg" className="flex-1" disabled={!canSpin || actionLoading === "roulette-spin"} onClick={spin}>
+              {actionLoading === "roulette-spin" || spinning ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+              {spinning ? "Girando…" : "Girar"}
+            </StudioButton>
+            {/* Regresa a neutral: sin resultado ni la ganadora brillando. Las opciones se quedan. */}
+            <StudioButton
+              size="lg"
+              title="Quita el resultado y deja la ruleta derecha (las opciones se quedan)"
+              disabled={!game.spin || spinning || actionLoading === "roulette-reset"}
+              onClick={() => act({ action: "roulette_reset" }, "roulette-reset")}
+            >
+              <RotateCcw className="h-4 w-4" aria-hidden /> Reiniciar
+            </StudioButton>
+          </div>
           <div className="min-h-[22px] text-center text-sm">
             {landed ? (
               <span className="inline-flex items-center gap-2 font-semibold text-st-ink">

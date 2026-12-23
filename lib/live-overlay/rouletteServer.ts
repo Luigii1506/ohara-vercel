@@ -179,3 +179,15 @@ export function clearRouletteHistory(token: string) {
     game.history = [];
   });
 }
+
+/**
+ * «Reiniciar» (dueño 2026-12-22): regresa la ruleta a neutral (sin resultado, sin la ganadora brillando ni «Salió: X»,
+ * derecha). NO toca las opciones, las que ya se quitaron ni el historial.
+ */
+export function resetRoulette(token: string) {
+  return updateRoulette(token, (game) => {
+    if (isSpinning(game, Date.now())) throw new RouletteError("Espera a que termine de girar");
+    game.spin = null;
+    game.restDeg = 0;
+  });
+}

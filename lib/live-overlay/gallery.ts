@@ -9,7 +9,7 @@
  */
 
 export const GALLERY_SCENE_ID = "gallery";
-export const GALLERY_MAX = 40;
+export const GALLERY_MAX = 150;
 export const GALLERY_USERNAME_MAX = 30;
 
 /** Lienzo del overlay (px). */

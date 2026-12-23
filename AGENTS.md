@@ -803,8 +803,14 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   `components/live-overlay/GalleryPanel.tsx` al final de Live Desk → Efectos; overlay `components/live-overlay/scenes/Gallery.tsx`).
   Fotos con el @ de quien sale en una ESQUINA (arriba/abajo, izq./der.) que NO respeta la zona segura (decisión del dueño):
   separación de lado y de arriba/abajo (0–400 px), tamaño 120–480 px (Chica/Mediana/Grande/Enorme), forma Cuadrada/Vertical/
-  Horizontal, cambia cada 4–20 s, @ opcional. Hasta 40; «Subir fotos» las achica en el navegador (1080 px, WebP) y las sube a
-  R2 `overlay-images/` con el link firmado del overlay (en localhost no: pegar link); también link https. Sin columna nueva:
+  Horizontal, cambia cada 4–20 s, @ opcional. Hasta 150; se achican en el navegador (1080 px, WebP) y se suben a R2
+  `overlay-images/` con el link firmado del overlay (en localhost no: pegar link); también link https. **Subida masiva**
+  (dueño 2026-12-22: «un folder de muchas fotos de un golpe»; `lib/live-overlay/galleryUpload.ts` puro): arrastrar fotos o
+  CARPETAS completas (con subcarpetas, `webkitGetAsEntry`) sobre el panel, o «Elegir carpeta» (`webkitdirectory`); orden de la
+  carpeta (2 antes que 10), 4 a la vez, van entrando al carrusel conforme terminan (en orden), «Detener», resumen (repetidas,
+  no eran fotos, no cupieron, fallaron y por qué; HEIC solo desde Safari). El @ sale de: Nada · Nombre del archivo («roy (2).jpg»
+  → @roy; IMG_1234/Screenshot → sin @) · Nombre de la carpeta (se recuerda en el navegador). La misma foto (nombre+tamaño+fecha)
+  no se sube dos veces: el navegador recuerda su link (`ohara-gallery-uploaded`). «Mezclar» y «Quitar todas». Sin columna nueva:
   escena `gallery` de `scenes` (como la ruleta; `clear_scenes` solo la oculta). Qué foto toca = hora del servidor (`startedAt`
   + intervalo): pasar de foto no escribe nada; «Mostrar esta» mueve `startedAt`; reordenar/editar deja la que se ve. Tarjeta
   sticker con fundido + zoom lento, barrita de progreso y etiqueta «@usuario». Acciones `gallery_visible|settings|items|show`.

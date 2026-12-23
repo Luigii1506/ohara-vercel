@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { shopWeekStart } from "@/lib/time/shopZone";
 import { loadSales } from "@/lib/sales/center";
 import { getUsdMxnRate } from "@/lib/fx/usdMxn";
 import { optOutKeys } from "@/lib/live-assistant/chat";
@@ -28,16 +29,15 @@ export type TiendaRanking = {
 
 export const RANK_SEATS: RankTitle[] = ["king", "yonko", "yonko", "yonko", "yonko"];
 
-const MX_OFFSET_MS = 6 * 60 * 60 * 1000; // México no tiene horario de verano desde 2022.
-
-/** Lunes 00:00 hora de México de la semana de `now`. */
+/** Lunes 00:00 hora de la tienda (Tijuana, `lib/time/shopZone.ts`) de la semana de `now`. */
 export function weekStartMx(now = Date.now()): Date {
-  const mx = new Date(now - MX_OFFSET_MS);
-  const sinceMonday = (mx.getUTCDay() + 6) % 7;
-  return new Date(Date.UTC(mx.getUTCFullYear(), mx.getUTCMonth(), mx.getUTCDate() - sinceMonday) + MX_OFFSET_MS);
+  return shopWeekStart(now);
 }
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Lunes de la semana anterior / siguiente (Tijuana cambia de horario: una semana no siempre mide 7 × 24 h). */
+const prevWeekStart = (start: Date) => shopWeekStart(start.getTime() - DAY_MS);
+const nextWeekStart = (start: Date) => shopWeekStart(start.getTime() + 8 * DAY_MS);
 
 /** Un lugar del ranking con lo que solo ve el servidor: sus cuentas de Palmstreet (para reconocerlo en el live) y
  * cuánto lleva (solo para Studio). NUNCA sale a la página pública. */
@@ -103,7 +103,7 @@ async function computeRankingRange(start: Date, end: Date, limit = RANK_SEATS.le
 /** La última semana completa (la que se muestra en /tienda y la que manda en el stream). */
 const computeShownWeek = () => {
   const end = weekStartMx();
-  return computeRankingRange(new Date(end.getTime() - WEEK_MS), end);
+  return computeRankingRange(prevWeekStart(end), end);
 };
 
 /** Ranking con las cuentas de cada lugar (servidor: stream y Studio). 5 min de caché; la llave lleva la semana. */
@@ -113,7 +113,7 @@ export const getRankingSeats = () =>
 /** La semana que va a la mitad (solo Studio: quién va ganando el trono del lunes). Hasta 8 lugares. */
 export const getRankingRace = () => {
   const start = weekStartMx();
-  return unstable_cache(() => computeRankingRange(start, new Date(start.getTime() + WEEK_MS), 8), ["ranking-race-v1", start.toISOString()], {
+  return unstable_cache(() => computeRankingRange(start, nextWeekStart(start), 8), ["ranking-race-v1", start.toISOString()], {
     revalidate: 120,
   })();
 };

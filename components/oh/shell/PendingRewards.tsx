@@ -1,5 +1,6 @@
 "use client";
 
+import { timeZoneHeaders } from "@/lib/time/localZone";
 import Link from "next/link";
 import { forwardRef } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -25,7 +26,7 @@ export function usePendingRewards(): PendingRewards | null {
   const { data } = useQuery({
     queryKey: PENDING_REWARDS_KEY,
     queryFn: async () => {
-      const res = await fetch("/api/perfil/pendientes", { cache: "no-store" });
+      const res = await fetch("/api/perfil/pendientes", { cache: "no-store", headers: timeZoneHeaders() });
       if (!res.ok) throw new Error(String(res.status));
       return (await res.json()) as PendingRewards;
     },

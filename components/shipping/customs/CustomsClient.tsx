@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -44,7 +45,7 @@ import type { CustomsGuide } from "@/lib/shipping/customs";
  * «Detalles del envío». Solo lectura. Mes y guía abierta van en la URL sin pedirle la página al servidor.
  */
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 
 const money = (n: number | null | undefined, decimals = false) =>
   n == null

@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Crown, Film, History, Link2, MonitorPlay, Play, Radio, Sparkles, Trash2, Trophy, Upload } from "lucide-react";
 import {
@@ -50,7 +51,7 @@ const API = "/api/admin/ranking-moments";
 const mxn = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const shortDate = (iso: string) =>
-  new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", day: "numeric", month: "short" }).format(new Date(iso)).replace(".", "");
+  new Intl.DateTimeFormat("es-MX", { timeZone: SHOP_TZ, day: "numeric", month: "short" }).format(new Date(iso)).replace(".", "");
 const timeAgo = (iso: string) => {
   const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
   if (min < 1) return "ahora";

@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -92,7 +93,7 @@ const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
 const priceOf = (sale: Sale) =>
   sale.amountMxn !== null ? mxn(sale.amountMxn) : sale.amountUsd !== null ? `US$${sale.amountUsd.toFixed(2)}` : "";
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 const dayKey = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(iso));
 const dayLabel = (iso: string) => {
   const key = dayKey(iso);

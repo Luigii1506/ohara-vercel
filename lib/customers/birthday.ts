@@ -1,3 +1,5 @@
+import { SHOP_TZ } from "@/lib/time/shopZone";
+
 /**
  * Cumpleaños de los clientes (dueño 2026-12-18: «estaría bien actualizar las fechas del cumpleaños»). Solo día y mes:
  * el año NUNCA se guarda aunque lo escriban. Puro (sin BD): lo usan el ingest, el backfill, la ficha y Muse.
@@ -11,7 +13,7 @@
 export type Birthday = { month: number; day: number };
 export type ParsedBirthday = Birthday & { today: boolean };
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 
 const MONTHS: Record<string, number> = {
   enero: 1, ene: 1, january: 1, jan: 1,

@@ -1,3 +1,4 @@
+import { dayIn } from "@/lib/time/shopZone";
 import prisma from "@/lib/prisma";
 import type { Sale } from "@/lib/sales/center";
 import type { PalmstreetAccounts } from "@/lib/berries";
@@ -37,14 +38,13 @@ export type PurchaseHistory = {
   orders: number;
 };
 
-const TZ = "America/Mexico_City";
-const dayOf = (iso: string | Date) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 const norm = (s: string) => s.trim().replace(/\s+/g, " ");
 
 const MAX_CARDS_PER_LINE = 40;
 
-export async function purchaseHistoryOf(sales: Sale[], ps: PalmstreetAccounts): Promise<PurchaseHistory> {
+/** `timeZone` = la de la persona: cada compra cae en SU día (hora local). */
+export async function purchaseHistoryOf(sales: Sale[], ps: PalmstreetAccounts, timeZone?: string | null): Promise<PurchaseHistory> {
+  const dayOf = (at: string | Date) => dayIn(at, timeZone);
   // Export de Palmstreet: solo lo que NO vimos en vivo (lo visto ya viene en `sales`, con sus cartas) y sin canceladas.
   const seenOrders = new Set(sales.map((sale) => sale.orderNumber).filter((n): n is string => Boolean(n)));
   const rows =

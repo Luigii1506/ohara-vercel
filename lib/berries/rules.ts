@@ -1,3 +1,5 @@
+import { dayIn } from "@/lib/time/shopZone";
+
 /**
  * Berries (฿) = los puntos de Ohara (dueño 2026-12-21: «como BBVA»). Puro: lo usan el servidor y la página.
  *
@@ -54,10 +56,8 @@ export const purchaseBerries = (mxn: number, vip: boolean) =>
 /** Lo que valen en pesos (para «≈ $125 MXN»). */
 export const berriesToMxn = (berries: number) => Math.round(berries * BERRY_MXN * 100) / 100;
 
-const TZ = "America/Mexico_City";
-/** «2026-12-21» en hora de México. */
-export const mxDay = (date: Date) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+/** «2026-12-21» en la hora local de la persona (`timeZone` de su navegador); sin ella, la de la tienda. */
+export const mxDay = (date: Date, timeZone?: string | null) => dayIn(date, timeZone);
 
 /** Día anterior de un «YYYY-MM-DD». */
 export const prevDay = (day: string) => {

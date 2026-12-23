@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -57,7 +58,7 @@ import { streetIncomplete } from "@/lib/shipping/address";
 type Profile = NonNullable<CustomerProfile>;
 type Tab = "sales" | "history" | "chat" | "muse" | "shipping";
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 const mxn = (value: number) => `$${Math.round(value).toLocaleString("es-MX")}`;
 const norm = (text: string) =>
   text
@@ -407,7 +408,7 @@ function BirthdayCard({
   const soon = birthday ? birthdaySoon(birthday, new Date(), 30) : null;
   const invalid = Boolean(day && month && !validBirthday(Number(month), Number(day)));
   const said = birthday?.at
-    ? new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" }).format(new Date(birthday.at)).replace(".", "")
+    ? new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: SHOP_TZ }).format(new Date(birthday.at)).replace(".", "")
     : null;
 
   return (

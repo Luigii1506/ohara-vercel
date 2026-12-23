@@ -87,7 +87,8 @@ const weekOf = (today: string, days: Set<string>) => {
   return out;
 };
 
-export async function getMyProfile(user: WebUser): Promise<MyProfile> {
+/** `timeZone` = la del navegador de la persona (días del diario y de «Tus compras» en su hora local). */
+export async function getMyProfile(user: WebUser, timeZone?: string | null): Promise<MyProfile> {
   const customerId = await existingWebCustomerId(user.id);
   const customer = customerId
     ? await prisma.customer.findUnique({
@@ -141,12 +142,12 @@ export async function getMyProfile(user: WebUser): Promise<MyProfile> {
   if (customer) await expireIfInactive(customer.id).catch(() => 0);
   const [statement, daily, addressInfo, redemptions] = await Promise.all([
     customer ? berryStatement(customer.id) : Promise.resolve(null),
-    customer ? dailyState(customer.id) : Promise.resolve(null),
+    customer ? dailyState(customer.id, new Date(), timeZone) : Promise.resolve(null),
     linkedIdentity ? addressCheck(ps) : Promise.resolve({ complete: false, missing: [] as LinkMissing[] }),
     customer ? redemptionsOf(customer.id) : Promise.resolve([] as MyRedemption[]),
   ]);
 
-  const purchases = await purchaseHistoryOf(sales, ps).catch((error) => {
+  const purchases = await purchaseHistoryOf(sales, ps, timeZone).catch((error) => {
     console.error("[perfil] compras", error);
     return { days: [], counts: { palmstreet: 0, mystery: 0, folder: 0 }, orders: 0 } satisfies PurchaseHistory;
   });

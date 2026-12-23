@@ -1,3 +1,4 @@
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { LIVE_SANDBOX_LIVE_ID } from "@/lib/live-stream/sandbox";
@@ -62,12 +63,12 @@ export async function optOutKeys(platform: string): Promise<Set<string>> {
 }
 
 const formatterDay = new Intl.DateTimeFormat("es-MX", {
-  timeZone: "America/Mexico_City",
+  timeZone: SHOP_TZ,
   day: "numeric",
   month: "short",
 });
 const formatterTime = new Intl.DateTimeFormat("es-MX", {
-  timeZone: "America/Mexico_City",
+  timeZone: SHOP_TZ,
   hour: "2-digit",
   minute: "2-digit",
   hour12: false,

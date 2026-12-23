@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, BellOff, Bug, ChevronLeft, MessageSquare, MoreHorizontal, PanelRightClose, Users } from "lucide-react";
 import { playOverlaySfx, unlockOverlayAudio } from "@/lib/live-overlay/sfx";
@@ -524,7 +525,7 @@ const liveLabel = (iso: string) => {
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
-      timeZone: "America/Mexico_City",
+      timeZone: SHOP_TZ,
     })
       .formatToParts(new Date(iso))
       .map((part) => [part.type, part.value])

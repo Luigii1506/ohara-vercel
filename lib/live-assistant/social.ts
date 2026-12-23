@@ -1,3 +1,4 @@
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import type { LiveViewer } from "@prisma/client";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
@@ -120,7 +121,7 @@ export async function firstPurchases(keys: string[]): Promise<Map<string, Date>>
   return new Map(rows.map((r) => [r.key, r.first]));
 }
 
-const ymdFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City", year: "numeric", month: "2-digit", day: "2-digit" });
+const ymdFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: SHOP_TZ, year: "numeric", month: "2-digit", day: "2-digit" });
 /** Día de calendario en México como número de días (para comparar fechas sin horas). */
 const localDay = (date: Date) => {
   const [y, m, d] = ymdFormatter.format(date).split("-").map(Number);

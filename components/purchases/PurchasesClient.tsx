@@ -1,5 +1,6 @@
 "use client";
 
+import { browserTimeZone } from "@/lib/time/localZone";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, AtSign, ChevronRight, FolderOpen, KeyRound, Layers, Loader2, Search, X, type LucideIcon } from "lucide-react";
@@ -29,7 +30,8 @@ import { useI18n } from "@/components/i18n/I18nProvider";
  * cartas en renglones; en escritorio la carpeta va a la izquierda y sus cartas en cuadrícula a la derecha.
  */
 
-const TZ = "America/Mexico_City";
+// Hora local de cada quien (los datos llegan por fetch: solo se pinta en el navegador).
+const TZ = browserTimeZone();
 const KEY_STORAGE = "ohara-claim-key";
 const KEY_RE = /^[A-Za-z0-9_-]{20,100}$/;
 

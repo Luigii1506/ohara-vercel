@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOP_TZ } from "@/lib/time/shopZone";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ArrowRightLeft, Check, Clock, ExternalLink, MessageSquare, Package, RotateCcw, Undo2, X } from "lucide-react";
@@ -29,7 +30,7 @@ import { TRANSFER_STATUS_LABEL, type OwnerTransferRow, type TransferStatus } fro
 
 type Filter = "PENDING" | "ACCEPTED" | "PACKED" | "CLOSED" | "ALL";
 
-const TZ = "America/Mexico_City";
+const TZ = SHOP_TZ;
 const when = (iso: string) =>
   new Intl.DateTimeFormat("es-MX", { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(
     new Date(iso)

@@ -1,3 +1,4 @@
+import { zoneOr } from "@/lib/time/shopZone";
 import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { getUsdMxnRate } from "@/lib/fx/usdMxn";
@@ -149,8 +150,8 @@ export async function syncPurchaseBerries(customerId: number, sales: Sale[], vip
 
 // ─── Lives ────────────────────────────────────────────────────────────────
 
-const liveLabel = (date: Date) =>
-  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" }).format(date).replace(".", "");
+const liveLabel = (date: Date, timeZone?: string | null) =>
+  new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: zoneOr(timeZone) }).format(date).replace(".", "");
 
 export type LiveStreak = {
   streak: number;
@@ -251,8 +252,9 @@ export async function liveStreakOf(customerId: number, ps: PalmstreetAccounts) {
   return (await liveBerriesState(customerId, ps)).state;
 }
 
-/** «Reclamar» de los lives: da cada live pendiente (y su bono de racha) que no se ha perdido. */
-export async function claimLiveBerries(customerId: number, ps: PalmstreetAccounts) {
+/** «Reclamar» de los lives: da cada live pendiente (y su bono de racha) que no se ha perdido. `timeZone` = la de la
+ * persona (solo para el texto «Viniste al live del 22 dic»). */
+export async function claimLiveBerries(customerId: number, ps: PalmstreetAccounts, timeZone?: string | null) {
   const primary = primaryKeyOf(ps);
   if (!primary) throw new BerryError("Primero vincula tu cuenta de Palmstreet.");
   const { claims } = await liveBerriesState(customerId, ps);
@@ -265,7 +267,7 @@ export async function claimLiveBerries(customerId: number, ps: PalmstreetAccount
       amount: LIVE_BERRIES,
       kind: "live",
       sourceKey: `live:${claim.liveId}:${primary}`,
-      label: `Viniste al live del ${liveLabel(claim.firstSeenAt)}`,
+      label: `Viniste al live del ${liveLabel(claim.firstSeenAt, timeZone)}`,
       availableAt: claim.firstSeenAt,
     });
     if (!ok) continue;
@@ -310,19 +312,29 @@ async function streakBonusPaidRecently(customerId: number, kind: "daily_streak" 
 
 // ─── Diario y dirección ───────────────────────────────────────────────────
 
-export async function dailyState(customerId: number, now = new Date()) {
+/**
+ * Diario en la hora LOCAL de la persona (`timeZone` de su navegador; sin ella, la de la tienda). «Ya reclamó hoy» = ya
+ * tiene un día igual o MÁS NUEVO que su hoy: cambiar la zona del teléfono para adelantarse no da otro diario (a lo más
+ * se adelanta una vez y luego espera a que su día lo alcance).
+ */
+export async function dailyState(customerId: number, now = new Date(), timeZone?: string | null) {
   const rows = await prisma.berryEntry.findMany({
     where: { customerId, kind: "daily", createdAt: { gte: new Date(now.getTime() - 60 * DAY_MS) } },
     select: { meta: true },
   });
   const days = new Set(rows.map((row) => (row.meta as { day?: string } | null)?.day).filter((d): d is string => Boolean(d)));
-  const today = mxDay(now);
-  return { today, claimedToday: days.has(today), streak: dailyStreak(days, today), days };
+  const today = mxDay(now, timeZone);
+  const latest = Array.from(days).sort().pop() ?? null;
+  const claimedToday = Boolean(latest && latest >= today);
+  // Si su último diario «va adelante» (lo reclamó con otra zona), la racha cuenta desde ese día.
+  return { today, claimedToday, streak: dailyStreak(days, claimedToday && latest ? latest : today), days };
 }
 
-/** «Reclamar» del día (una vez por día de México) + bono si con esto llega a 3, 7, 14 o 30 días seguidos. */
-export async function claimDaily(customerId: number, primary: string, now = new Date()) {
-  const today = mxDay(now);
+/** «Reclamar» del día (una vez por día, en su hora local) + bono si con esto llega a 3, 7, 14 o 30 días seguidos. */
+export async function claimDaily(customerId: number, primary: string, now = new Date(), timeZone?: string | null) {
+  const before = await dailyState(customerId, now, timeZone);
+  if (before.claimedToday) throw new BerryError("Ya reclamaste hoy. Vuelve mañana.");
+  const today = before.today;
   const created = await award(customerId, {
     amount: DAILY_BERRIES,
     kind: "daily",
@@ -331,7 +343,7 @@ export async function claimDaily(customerId: number, primary: string, now = new 
     meta: { day: today },
   });
   if (!created) throw new BerryError("Ya reclamaste hoy. Vuelve mañana.");
-  const { streak } = await dailyState(customerId, now);
+  const { streak } = await dailyState(customerId, now, timeZone);
   const bonus = DAILY_STREAK_BONUS[streak];
   let bonusGiven = 0;
   if (bonus && !(await streakBonusPaidRecently(customerId, "daily_streak", streak, now, today))) {

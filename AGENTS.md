@@ -1666,6 +1666,24 @@ export function CardComponent({ cardId }: Props) {
 }
 ```
 
+### Hora: la de cada quien + la de la tienda para lo compartido (dueño 2026-12-22)
+
+Antes todo era «America/Mexico_City» y para el dueño (Tijuana) cambiaba 2 h antes. Ahora hay DOS relojes
+(`lib/time/shopZone.ts`):
+
+- **Lo personal = hora local de cada quien**: el navegador manda su zona (`x-tz`, `timeZoneHeaders()` de
+  `lib/time/localZone.ts`) y el servidor la lee con `timeZoneOf(request)` (`lib/time/requestZone.ts`; inválida = la de la
+  tienda). Así va el diario de Berries (`dailyState`/`claimDaily` con `timeZone`; «ya reclamó» = tiene un día ≥ su hoy, así
+  cambiar la zona del teléfono no da otro diario), «Tus compras» por día (`purchaseHistoryOf`), «Viniste al live del…» y el
+  aviso de pendientes. Las fechas de la web pública (perfil, compras, intercambios, canje, Mystery) se pintan con
+  `browserTimeZone()` (solo en el navegador: esos datos llegan por fetch; si una fecha se pinta en el servidor, ojo con la
+  hidratación).
+- **Lo que es uno para todos = hora de la tienda** `SHOP_TZ = "America/Tijuana"` (la del dueño; el dueño eligió «tu hora»
+  para el ranking): ranking Rey/Yonko (lunes 00:00 a domingo 23:59, `shopWeekStart`), Berries de la semana, fin de día de un
+  VIP, cumpleaños del chat, Muse y todo Studio. Tijuana cambia de horario (UTC−8/−7): nunca un desfase fijo ni «semana =
+  7 × 24 h». Donde este archivo dice «hora de México» para algo compartido = hora de la tienda.
+- Instantes fijos (`PURCHASES_SINCE`, `LIVES_SINCE`) no cambian; el export de Palmstreet sigue en hora de Los Ángeles.
+
 ### Idioma de la página: inglés y español (dueño 2026-12-22)
 
 TODA la web pública va en los dos idiomas (Studio, /admin y el overlay siguen solo en español: solo los ve el dueño).

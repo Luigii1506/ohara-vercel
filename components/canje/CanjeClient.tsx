@@ -1,5 +1,6 @@
 "use client";
 
+import { browserTimeZone } from "@/lib/time/localZone";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
@@ -25,7 +26,7 @@ type Data = { rewards: Reward[]; me: Me | null };
 
 const rise = (i: number) => ({ "--i": i }) as CSSProperties;
 const shortDate = (iso: string, locale = "es-MX") =>
-  new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "America/Mexico_City" }).format(new Date(iso)).replace(".", "");
+  new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: browserTimeZone() }).format(new Date(iso)).replace(".", "");
 
 function helpOf(lang: Lang): HelpContent {
   const t = (es: string, en: string) => txl(lang, es, en);

@@ -17,6 +17,7 @@ import { join } from "node:path";
 import prisma from "@/lib/prisma";
 import { archivedPlaylist } from "@/lib/live-stream/recordingArchive";
 import { orderWindow, parseRecordingUrl, readTimeline, videoSecondAt, type Anchor } from "@/lib/live-stream/recordings";
+import { SHOP_TZ } from "@/lib/time/shopZone";
 
 const PLATFORM = "palmstreet";
 
@@ -29,7 +30,7 @@ const args = Object.fromEntries(
 
 const safe = (value: string) => value.replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "x";
 const hhmm = (date: Date) =>
-  new Intl.DateTimeFormat("es-MX", { timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", hour12: false })
+  new Intl.DateTimeFormat("es-MX", { timeZone: SHOP_TZ, hour: "2-digit", minute: "2-digit", hour12: false })
     .format(date)
     .replace(":", "");
 

@@ -21,7 +21,7 @@ export type PendingRewards = { linked: boolean; items: PendingReward[]; total: n
 
 const NONE: PendingRewards = { linked: false, items: [], total: 0, linkBonus: LINK_BONUS };
 
-export async function pendingRewardsFor(userId: number, now = new Date()): Promise<PendingRewards> {
+export async function pendingRewardsFor(userId: number, now = new Date(), timeZone?: string | null): Promise<PendingRewards> {
   const own = await prisma.customerIdentity.findUnique({ where: { key: `u:${userId}` }, select: { customerId: true } });
   if (!own) return NONE;
   const customerId = own.customerId;
@@ -33,7 +33,7 @@ export async function pendingRewardsFor(userId: number, now = new Date()): Promi
   const ps = palmstreetAccounts(identities);
 
   const [daily, claimed, address, lives] = await Promise.all([
-    dailyState(customerId, now),
+    dailyState(customerId, now, timeZone),
     prisma.berryEntry.findMany({ where: { customerId, kind: { in: ["link", "address"] } }, select: { kind: true } }),
     addressCheck(ps).catch(() => ({ complete: false, missing: [] })),
     liveStreakOf(customerId, ps).catch(() => null),

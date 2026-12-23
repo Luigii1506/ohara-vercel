@@ -39,6 +39,7 @@ import BattleArena from "@/components/live-overlay/BattleArena";
 import ColorBreakStage, { COLOR_BREAK_CENTER } from "@/components/live-overlay/scenes/ColorBreak";
 import { DUEL_BAR_H, DuelBar, DuelSplash } from "@/components/live-overlay/scenes/Duel";
 import { WORD_BAR_H, WORD_BOARD_W, WordGameBar, WordGameSplash, WordLeaderboard } from "@/components/live-overlay/scenes/WordGame";
+import RouletteScene from "@/components/live-overlay/scenes/Roulette";
 import MysteryReveal, { MYSTERY_BOARD_H, MysteryBoardStrip, useMysteryPlaying } from "@/components/live-overlay/scenes/MysteryReveal";
 import { MYSTERY_SHOWCASE_H, MysteryShowcase, MysteryVideoLayer } from "@/components/live-overlay/scenes/MysteryExtras";
 import { noteServerTime, overlayNow } from "@/lib/live-overlay/clock";
@@ -1030,6 +1031,8 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
   useEffect(() => setRankBusy(Boolean(rankMoment)), [rankMoment]);
   const hitPlaying = useHitPlaying(hitScene);
   const [wordSplash, setWordSplash] = useState(false);
+  // Ruleta en pantalla: el resto del HUD de la zona segura se oculta (scenes/Roulette.tsx).
+  const [rouletteShowing, setRouletteShowing] = useState(false);
   const stageH =
     SAFE_ZONE.height -
     (showDuelBar ? DUEL_BAR_H + STAGE_GAP : 0) -
@@ -1408,7 +1411,7 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
             // Mientras se revela un mystery pack, la escena usa toda la zona segura.
             // (y mientras sale un ¡HIT! del escáner).
             // (y mientras sale una escena de «Adivina la palabra»).
-            opacity: mysteryPlaying || hitPlaying || rankMoment || (wordSplash && Boolean(wordGame?.active)) ? 0 : 1,
+            opacity: mysteryPlaying || hitPlaying || rankMoment || rouletteShowing || (wordSplash && Boolean(wordGame?.active)) ? 0 : 1,
             transition: "opacity 250ms ease",
           }}
         >
@@ -1693,6 +1696,14 @@ export default function OverlayCanvasClient({ token, hideMysteryVideos = false }
 
         {/* Adivina la palabra: ¡A adivinar!, quién la atinó, nadie la sacó y el podio final */}
         {wordGame?.active ? <WordGameSplash game={wordGame} className={hudFont.className} onPlaying={setWordSplash} /> : null}
+
+        {/* Ruleta (Juegos → Ruleta): gira con la hora del servidor; Mystery, ¡HIT! y Ranking pasan por encima */}
+        <RouletteScene
+          scenes={state.scenes}
+          hidden={mysteryPlaying || hitPlaying || Boolean(rankMoment)}
+          className={hudFont.className}
+          onShowing={setRouletteShowing}
+        />
 
         {/* Mystery packs: cada sobre comprado se revela solo, uno tras otro */}
         <MysteryReveal mystery={state.mystery} className={hudFont.className} onShown={onMysteryShown} />

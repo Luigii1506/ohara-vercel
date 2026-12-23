@@ -39,6 +39,7 @@ import { useSetsQuery } from "@/hooks/queries/useSetsQuery";
 import ColorBreakPanel from "@/components/live-overlay/ColorBreakPanel";
 import DuelPanel from "@/components/live-overlay/DuelPanel";
 import WordGamePanel from "@/components/live-overlay/WordGamePanel";
+import RoulettePanel from "@/components/live-overlay/RoulettePanel";
 import SandboxPanel from "@/components/live-overlay/SandboxPanel";
 import LiveCountersManager, {
   CountersMasterToggle,
@@ -359,7 +360,7 @@ const MODE_PRESETS: { label: string; emoji: string; accent: string }[] = [
 // (barra inferior) y los encabezados de cada sección.
 
 type DeskTab = "cards" | "polls" | "counters" | "games" | "scenes" | "orders";
-type GameTab = "duel" | "color_break" | "word";
+type GameTab = "duel" | "color_break" | "word" | "roulette";
 
 const DESK_TABS: {
   key: DeskTab;
@@ -525,6 +526,7 @@ export default function LiveDeskClient({
   );
   const [desktopTab, setDesktopTab] = useState<DeskTab>("cards");
   const [gameTab, setGameTab] = useState<GameTab>("duel");
+  const rouletteOn = state.scenes.some((s) => s.id === "roulette" && s.visible);
   const [bannerText, setBannerText] = useState("");
   const [bannerSubtitle, setBannerSubtitle] = useState("");
   // TikTok LIVE: usuario a escuchar + estado de la conexión (worker ↔ Eulerstream).
@@ -2863,6 +2865,11 @@ export default function LiveDeskClient({
                         label: "Adivina la palabra",
                         dot: state.wordGame?.active ? "bg-st-ok-dot animate-pulse" : undefined,
                       },
+                      {
+                        value: "roulette",
+                        label: "Ruleta",
+                        dot: rouletteOn ? "bg-st-ok-dot animate-pulse" : undefined,
+                      },
                     ]}
                   />
                   <span className="text-xs text-st-subtle">
@@ -2881,6 +2888,8 @@ export default function LiveDeskClient({
                       actionLoading={actionLoading}
                     />
                   </div>
+                ) : gameTab === "roulette" ? (
+                  <RoulettePanel variant="desktop" scenes={state.scenes} runAction={runAction} actionLoading={actionLoading} />
                 ) : gameTab === "word" ? (
                   <WordGamePanel
                     variant="desktop"
@@ -3362,6 +3371,7 @@ export default function LiveDeskClient({
                 { value: "duel", label: "Duelo 1vs1", dot: state.duel?.active ? "bg-st-ok-dot" : undefined },
                 { value: "color_break", label: "Break", dot: state.colorBreak?.active ? "bg-st-ok-dot" : undefined },
                 { value: "word", label: "Adivina", dot: state.wordGame?.active ? "bg-st-ok-dot" : undefined },
+                { value: "roulette", label: "Ruleta", dot: rouletteOn ? "bg-st-ok-dot" : undefined },
               ]}
             />
             {gameTab === "duel" ? (
@@ -3372,6 +3382,8 @@ export default function LiveDeskClient({
                 runAction={runAction}
                 actionLoading={actionLoading}
               />
+            ) : gameTab === "roulette" ? (
+              <RoulettePanel variant="mobile" scenes={state.scenes} runAction={runAction} actionLoading={actionLoading} />
             ) : gameTab === "word" ? (
               <WordGamePanel
                 variant="mobile"

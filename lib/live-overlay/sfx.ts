@@ -178,6 +178,16 @@ export const playOverlaySfx = (id: string) => {
       tone(ctx, { freq: 330, start: t, duration: 0.22, type: "sawtooth", gain: 0.22 });
       tone(ctx, { freq: 220, start: t + 0.16, duration: 0.35, type: "sawtooth", gain: 0.22 });
       break;
+    // Ruleta: el «clac» de la flecha al pasar cada rebanada y la fanfarria al caer (no salen en la lista de sonidos).
+    case "tick":
+      tone(ctx, { freq: 2200, start: t, duration: 0.025, type: "square", gain: 0.07 });
+      thump(ctx, t, 0.03, 2500, 0.12);
+      break;
+    case "fanfare":
+      [523, 659, 784].forEach((f, i) => tone(ctx, { freq: f, start: t + i * 0.11, duration: 0.16, type: "square", gain: 0.16 }));
+      tone(ctx, { freq: 1047, start: t + 0.33, duration: 0.55, type: "square", gain: 0.18 });
+      tone(ctx, { freq: 1319, start: t + 0.33, duration: 0.55, type: "sine", gain: 0.1 });
+      break;
     default:
       tone(ctx, { freq: 880, start: t, duration: 0.15, type: "sine", gain: 0.25 });
   }

@@ -137,6 +137,8 @@ export const LIVE_OVERLAY_SCENE_TYPES = [
   "scan",
   // La carta que leyó el escáner, en grande con su precio (scenes/HitCard.tsx).
   "hit",
+  // Ruleta (Juegos → Ruleta): props = estado de lib/live-overlay/roulette.ts, visible = en pantalla.
+  "roulette",
 ] as const;
 
 export type LiveOverlaySceneType = (typeof LIVE_OVERLAY_SCENE_TYPES)[number];

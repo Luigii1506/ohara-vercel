@@ -779,6 +779,18 @@ Palmstreet no tiene API pública. Una extensión de Chrome propia
   `word_*` de `actions.ts`. Overlay: barra arriba (casillas que voltean, pista, reloj) + tabla de puntos SOLO avatares a la
   IZQUIERDA (corona, racha 🔥, +N; mientras sale, la fila de compras se va a la derecha y los contadores se ocultan) + escenas
   (inicio, «¡@x la adivinó!» con confeti / nuevo líder / racha, «nadie la sacó», podio final); el HUD se oculta durante la escena.
+- **Ruleta** (dueño 2026-12-22; `lib/live-overlay/roulette.ts` puro + `lib/live-overlay/rouletteServer.ts`; panel
+  `components/live-overlay/RoulettePanel.tsx` en Live Desk → Juegos → Ruleta; overlay `components/live-overlay/scenes/Roulette.tsx`).
+  SIN columna nueva: vive como la escena `roulette` de `LiveOverlayState.scenes` (`props` = estado, `visible` = en pantalla,
+  `triggeredAt` = cuándo apareció; `clear_scenes` solo la oculta y `trigger_scene` no la acepta). Hasta 30 opciones (color
+  por opción, «Pegar varias», Mezclar; se guardan solas). «Girar» = `roulette_spin`: el SERVIDOR elige con `crypto.randomInt`
+  y guarda `spin` (`fromDeg`→`toDeg`, hora, duración Rápida 5 s / Normal 8 s / Larga 12 s, copia de las opciones); el overlay
+  y la vista previa solo animan con la hora del servidor (recargar OBS retoma en el mismo punto; cae dentro del 18–82 % de la
+  rebanada y el «asentarse» del final nunca cruza la raya). Gira → sale sola en OBS. Mientras está en pantalla el HUD de la
+  zona segura se oculta; Mystery, ¡HIT! y Ranking pasan por encima. Escena: entra girando, focos del aro corriendo, flecha
+  que aletea con «clac» por rebanada (`tick`), cae → la ganadora brilla y las demás se apagan, a 1.1 s cartel «¡Salió!» con
+  rayos + confeti + fanfarria (7 s) y luego «Salió: X» abajo. «Quitar la que salga» (la ganadora deja la lista; «Regresar
+  todas») y «Ocultar sola al terminar». Acciones `roulette_visible|settings|options|paste|shuffle|spin|restore|clear_history`.
 - **Sandbox local** (`lib/live-stream/sandbox.ts`): con `LIVE_SANDBOX=1` en `.env.local` y SOLO en
   `next dev`, el live actual es `sandbox-local` y el overlay usa el token `<LIVE_OVERLAY_TOKEN>-sandbox`:
   el stream real no se toca. En el Live Desk (pestañas Duelo y Órdenes) aparece "Fila de prueba" para
